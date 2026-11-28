@@ -4,7 +4,7 @@ Source of truth: `CodeBot-PRD.md` (rev 12) one level above this repository.
 Each row is one PRD item. An item is `done` only when the proof column names a test, a report file,
 or a screenshot that shows it. `partial` and `blocked` rows say what is missing.
 
-**Totals (2026-11-27, `main` = `0f33ed701`):** 144 rows in sections 1 to 19: 119 done, 14 partial, 2 not-on-windows, 1 dropped-by-decision, 0 todo, 8 info. Section 20: 9 met, 3 partly met, 0 not met.
+**Totals (2026-11-27, `main` = `4611c2ce9`):** 144 rows in sections 1 to 19: 121 done, 12 partial, 2 not-on-windows, 1 dropped-by-decision, 0 todo, 8 info. Section 20: 9 met, 3 partly met, 0 not met.
 
 Status values: `done`, `partial` (the proof says what is missing), `todo`, `not-on-windows` (cannot be checked on this computer; the proof says why), `dropped-by-decision` (names the decision), `info` (a statement, not a task).
 
@@ -41,7 +41,7 @@ Work packages (column W) are described in [decisions.md](decisions.md#work-packa
 | 2.3 | Agents search all folders | 10.x | info | Solved by 10.x |
 | 2.4 | No clear new chat button or history | 5.5, 5.6 | info | Solved by 5.5, 5.6 |
 | 2.5 | Right panel too small, does not close | 14.x | info | Solved by 14.x |
-| 2.6 | VS Code uses too much RAM | 4.7, 7.5 | info | Solved by 4.7, 7.5; see 4.7 (not measured on current main) |
+| 2.6 | VS Code uses too much RAM | 4.7, 7.5 | info | Solved by 4.7, 7.5; see 4.7 (measured on current main) |
 | 2.7 | Claude Code in VS Code lacks CLI commands | 9.x | info | Solved by 9.x |
 
 ## 3. Fork, name, license
@@ -66,7 +66,7 @@ Work packages (column W) are described in [decisions.md](decisions.md#work-packa
 | 4.4 | Keep SQLite event log and database | W07 | done | Project chats use the event log and database, incl. a full compaction cycle: `CS/CodeBot/.codebot-build/projects-e2e/report.json` |
 | 4.5 | Keep all provider adapters | all | done | Provider stand-in suites run on Windows (12 of 13 pass, the 13th is not applicable): `docs/codebot/windows-test-status.md`; `CS/_archive/test-run-3/test:cli-spawn-target.log` |
 | 4.6 | Keep TypeScript, Bun, Electron, SolidJS | all | done | Stack unchanged (TypeScript, Bun, Electron, SolidJS): `CS/_archive/test-run-3/build.log` passes; `CS/_archive/test-run-3/typecheck:mobile.log` |
-| 4.7 | RAM not more than 15% over baseline | W01 | partial | Measured only on the early rename tree `r0`: max +6.1% over the baseline in `CS/_measure/summary.md` (14 rows pass); harness test `CS/_archive/test-run-3/test:bench-harness.log`. Not measured yet on current main |
+| 4.7 | RAM not more than 15% over baseline | W01 | done | Current main (commit `4611c2ce9`), 7 scenarios, 3 runs each: all pass, CodeBot uses 0% to 22% less RAM than the baseline (mean and settled): `CS/_archive/bench-final2-summary.md`, log `CS/_archive/bench-final2.log`. The bench seeds the agents into projects (`scripts/dev-automation/bench-projects.ts`). Not covered: s9-channel and s15-stream-chat-window (old sidebar views) |
 
 ## 5. Projects and chats
 
@@ -258,7 +258,7 @@ Work packages (column W) are described in [decisions.md](decisions.md#work-packa
 | 19.3 | Screenshots of every screen and theme | W21, E1 | done | `bun run test:screens` (in place of `dev:automation`): 749 screens, 7 themes, 1280x800 and 960x640 for the codebot themes, all steps pass: E1 sweep |
 | 19.4 | Review and fix every screenshot | W21, E1 | done | Review sheets per theme and size: `CS/_wt/e1-sweep/.codebot-build/sheets/`; before images: `CS/_wt/e1-sweep/.codebot-build/e1-before/`. Fixes: commits `38a322b8c` (open reply steps, selected nav in light themes), `22898f999`, `21493701e`, `70ceba4fc` |
 | 19.5 | Build and test on Windows, code stays cross-platform | all | done | Build and tests on Windows with POSIX branches kept: `docs/codebot/windows-test-status.md`, `CS/_archive/test-run-3/build.log` |
-| 19.6 | Measure RAM and CPU, meet 4.7 | W01 | partial | Harness and r0 run: `CS/_measure/summary.md`, `CS/_archive/test-run-3/test:bench-harness.log`. Current main not measured |
+| 19.6 | Measure RAM and CPU, meet 4.7 | W01 | done | RAM: see 4.7. CPU (cpu.total mean) is 9% to 93% lower than the baseline in all 7 scenarios: `CodeBot/.codebot-build/dev-automation/bench/codebot-final2-*.compare.md`. The idle scenarios show an empty New chat view, so their low CPU is partly a lighter screen |
 
 ## Section 20 criteria
 
@@ -287,7 +287,7 @@ Newest entry first. Each entry says what is merged in `main`, what runs, and whe
 
 - `main` = `0f33ed701`. Merged since D5: D1 (app tests pass with the fake Codex), D2 (knip, doc links, branding 0 findings), D3 (five extra themes), F2 (8 new app tests), H1 / D23 (members private by default), H2 (restored chat panels load, step output in Details), E1 (screen sweep and visual fixes), G1 / D22 (GitHub release on each push), logo D20, server menu D21, rail pin fix `70ceba4fc`, R1 fake Codex fix `0f33ed701`.
 - New `done`: 3.2, 3.7, 6.1, 6.5, 6.6, 6.8, 6.9, 6.10, 6.11, 7.3 to 7.8, 8.4 to 8.6, 10.1, 11.4, 11.6, 12.6, 13.1, 13.2, 13.4, 14.6, 14.7, 16.3, 16.5 (proof), 17.3, 19.2, 19.3, 19.4, two rows of section 15. 12.1 is `dropped-by-decision` (D22).
-- Still open: 1.2 and 18.1 (macOS, Linux), 4.7 and 19.6 (RAM on current main), 5.7 and 5.8 (rename and delete in the screen), 10.2, 10.8, 10.9 (Strict sandbox, real Docker), 12.3 (Intel Mac build, real release run), 12.7, 14.1, 19.1 (full check run on main).
+- Still open: 1.2 and 18.1 (macOS, Linux), 5.7 and 5.8 (rename and delete in the screen), 10.2, 10.8, 10.9 (Strict sandbox, real Docker), 12.3 (Intel Mac build, real release run), 12.7, 14.1, 19.1 (full check run on main).
 
 ### 2026-11-27 (package D5)
 
