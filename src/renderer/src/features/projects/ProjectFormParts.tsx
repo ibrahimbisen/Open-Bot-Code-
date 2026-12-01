@@ -1,19 +1,21 @@
 import { type AvatarColor, PROJECT_ACCESS_LEVELS, type ProjectAccessLevel } from "@codebot/contracts/ipc";
 import type { AppTextKey } from "@codebot/i18n";
-import { Button, Check, RadioGroup } from "@codebot/ui";
+import { Button, buttonVariants, Check, ChevronDown, DropdownMenu, Input, RadioGroup } from "@codebot/ui";
 import { useText } from "@codebot/ui/text";
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { PROJECT_COLORS } from "./project-colors";
 
 const LEVEL_LABEL = {
   strict: "project.access.strict",
   normal: "project.access.normal",
+  edit: "project.access.edit",
   open: "project.access.open",
 } as const satisfies Record<ProjectAccessLevel, AppTextKey>;
 
 const LEVEL_HINT = {
   strict: "project.access.strictHint",
   normal: "project.access.normalHint",
+  edit: "project.access.editHint",
   open: "project.access.openHint",
 } as const satisfies Record<ProjectAccessLevel, AppTextKey>;
 
@@ -95,5 +97,65 @@ export function ProjectColorPicker(props: {
         )}
       </For>
     </fieldset>
+  );
+}
+
+const ROLE_PRESETS = [
+  "project.agent.rolePreset.developer",
+  "project.agent.rolePreset.frontend",
+  "project.agent.rolePreset.backend",
+  "project.agent.rolePreset.tests",
+  "project.agent.rolePreset.reviewer",
+  "project.agent.rolePreset.designer",
+  "project.agent.rolePreset.researcher",
+  "project.agent.rolePreset.writer",
+  "project.agent.rolePreset.manager",
+] as const satisfies readonly AppTextKey[];
+
+/** A role text field with a list of common roles. The user can pick one or type any other role. */
+export function ProjectRoleInput(props: {
+  id: string;
+  value: string;
+  placeholder: string;
+  maxlength: number;
+  disabled?: boolean;
+  onChange: (role: string) => void;
+}) {
+  const { t } = useText();
+  const [box, setBox] = createSignal<HTMLElement>();
+  // Inside a dialog, a menu on document.body sits under the dialog overlay, so it mounts in the overlay.
+  const mount = () => box()?.closest(".ui-dialog-overlay") ?? undefined;
+  return (
+    <div class="project-role-input" ref={setBox}>
+      <Input
+        id={props.id}
+        autocomplete="off"
+        placeholder={props.placeholder}
+        value={props.value}
+        maxlength={props.maxlength}
+        disabled={props.disabled}
+        onValueChange={props.onChange}
+      />
+      <DropdownMenu.Root placement="bottom-end" gutter={4}>
+        <DropdownMenu.Trigger
+          class={`${buttonVariants({ variant: "ghost", size: "icon-sm" })} project-role-trigger`}
+          aria-label={t("project.agent.roleChoose")}
+          disabled={props.disabled}
+        >
+          <ChevronDown aria-hidden="true" />
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal mount={mount()}>
+          <DropdownMenu.Content class="project-role-menu" aria-label={t("project.agent.roleChoose")}>
+            <For each={ROLE_PRESETS}>
+              {(key) => (
+                <DropdownMenu.Item onSelect={() => props.onChange(t(key))}>
+                  <span>{t(key)}</span>
+                </DropdownMenu.Item>
+              )}
+            </For>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+    </div>
   );
 }

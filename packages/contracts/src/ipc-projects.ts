@@ -18,7 +18,7 @@ import { isBoolean, isDynamicRecord, isOneOf } from "./runtime-values";
 
 export const PROJECTS_CAPABILITY = "projects-v1";
 
-export const PROJECT_ACCESS_LEVELS = ["strict", "normal", "open"] as const;
+export const PROJECT_ACCESS_LEVELS = ["strict", "normal", "edit", "open"] as const;
 export type ProjectAccessLevel = (typeof PROJECT_ACCESS_LEVELS)[number];
 export const DEFAULT_PROJECT_ACCESS_LEVEL: ProjectAccessLevel = "normal";
 

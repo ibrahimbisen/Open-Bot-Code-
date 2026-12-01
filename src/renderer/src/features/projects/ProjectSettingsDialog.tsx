@@ -29,7 +29,7 @@ import {
 import { useText } from "@codebot/ui/text";
 import { createEffect, createSignal, For, Show, untrack } from "solid-js";
 import { useAgents } from "../agents/agents-context";
-import { AccessLevelPicker, ProjectColorPicker } from "./ProjectFormParts";
+import { AccessLevelPicker, ProjectColorPicker, ProjectRoleInput } from "./ProjectFormParts";
 import { ProjectModelPicker } from "./ProjectModelPicker";
 import { runtimeOfProfile } from "./project-runtime";
 import { projectSlots } from "./project-slots";
@@ -492,13 +492,12 @@ function AgentForm(props: { projectId: string; agent: ProjectAgent | null; onDon
       }}
     >
       <Field label={t("project.agent.role")} htmlFor="project-agent-role">
-        <Input
+        <ProjectRoleInput
           id="project-agent-role"
-          autocomplete="off"
           placeholder={t("project.agent.rolePlaceholder")}
           value={role()}
           maxlength={PROJECT_LIMITS.agentRole}
-          onValueChange={setRole}
+          onChange={setRole}
         />
       </Field>
       <Field label={t("project.agent.name")} htmlFor="project-agent-name">

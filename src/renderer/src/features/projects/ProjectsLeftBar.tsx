@@ -36,6 +36,7 @@ const ACTIVITY_LABEL = {
 const ACCESS_LABEL = {
   strict: "project.access.strict",
   normal: "project.access.normal",
+  edit: "project.access.edit",
   open: "project.access.open",
 } as const satisfies Record<ProjectAccessLevel, AppTextKey>;
 

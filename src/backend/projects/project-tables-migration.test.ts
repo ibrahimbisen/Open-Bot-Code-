@@ -8,7 +8,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CodeBotDatabase } from "../codebot-database";
 import { LATEST_SCHEMA_VERSION, migrateCodeBotDatabase, NewerDatabaseError } from "../codebot-database-schema";
 import type { ProjectMigration } from "./migrations/migration";
-import { PROJECT_MIGRATIONS } from "./migrations/registry";
+import { PROJECT_MIGRATIONS as ALL_PROJECT_MIGRATIONS } from "./migrations/registry";
+
+// The framework tests below run on the first migration only and add their own test migrations.
+const PROJECT_MIGRATIONS = ALL_PROJECT_MIGRATIONS.slice(0, 1);
+
 import { migrateProjectTables, NewerProjectSchemaError, PROJECT_SCHEMA_VERSION_TABLE } from "./project-schema";
 
 const CORE_APPLIED_AT = "2026-11-01T10:00:00.000Z";
@@ -171,7 +175,7 @@ describe("project table migrations", () => {
     const coreBefore = declarations(db, false);
     const versionsBefore = coreVersions(db);
 
-    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT });
+    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT, migrations: PROJECT_MIGRATIONS });
 
     expect(declarations(db, true).map((row) => `${row.type} ${row.name}`)).toEqual([
       "index cb_project_chats_unseen",
@@ -191,7 +195,7 @@ describe("project table migrations", () => {
     const db = coreDatabase();
     const before = contents(db);
 
-    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT });
+    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT, migrations: PROJECT_MIGRATIONS });
 
     expect(contents(db, Object.keys(before))).toEqual(before);
     expectHealthy(db);
@@ -199,7 +203,7 @@ describe("project table migrations", () => {
 
   it("upgrades from one version to the next and keeps the rows of the earlier version", () => {
     const db = coreDatabase();
-    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT });
+    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT, migrations: PROJECT_MIGRATIONS });
     insertProject(db);
     insertChat(db);
     const coreBefore = contents(
@@ -225,7 +229,7 @@ describe("project table migrations", () => {
 
   it("rolls back a migration that fails in its change, with its version row, then retries", () => {
     const db = coreDatabase();
-    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT });
+    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT, migrations: PROJECT_MIGRATIONS });
     insertProject(db);
     insertChat(db);
     const before = contents(db);
@@ -260,7 +264,7 @@ describe("project table migrations", () => {
 
   it("rolls back a migration whose version row cannot be written", () => {
     const db = coreDatabase();
-    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT });
+    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT, migrations: PROJECT_MIGRATIONS });
     insertProject(db);
     const before = contents(db);
     const declared = declarations(db, true);
@@ -300,20 +304,20 @@ describe("project table migrations", () => {
     expect(contents(db)).toEqual(before);
     expectHealthy(db);
 
-    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT });
+    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT, migrations: PROJECT_MIGRATIONS });
     expect(projectVersions(db).map((row) => row.version)).toEqual([1]);
   });
 
   it("changes nothing on a second start", () => {
     const db = coreDatabase();
-    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT });
+    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT, migrations: PROJECT_MIGRATIONS });
     insertProject(db);
     insertChat(db);
     const before = contents(db);
     const declared = [...declarations(db, true), ...declarations(db, false)];
 
     migrateCodeBotDatabase(db, { appliedAt: SECOND_APPLIED_AT });
-    migrateProjectTables(db, { appliedAt: SECOND_APPLIED_AT });
+    migrateProjectTables(db, { appliedAt: SECOND_APPLIED_AT, migrations: PROJECT_MIGRATIONS });
 
     expect(contents(db)).toEqual(before);
     expect([...declarations(db, true), ...declarations(db, false)]).toEqual(declared);
@@ -323,16 +327,18 @@ describe("project table migrations", () => {
 
   it("refuses project tables from a newer application and changes nothing", () => {
     const db = coreDatabase();
-    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT });
+    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT, migrations: PROJECT_MIGRATIONS });
     insertProject(db);
     db.prepare(`INSERT INTO ${PROJECT_SCHEMA_VERSION_TABLE} (version, name, applied_at) VALUES (2, 'later', ?)`).run(
       SECOND_APPLIED_AT,
     );
     const before = contents(db);
 
-    expect(() => migrateProjectTables(db)).toThrow(NewerProjectSchemaError);
-    expect(() => migrateProjectTables(db)).toThrow(NewerDatabaseError);
-    expect(() => migrateProjectTables(db)).toThrow("newer than this application supports (1)");
+    expect(() => migrateProjectTables(db, { migrations: PROJECT_MIGRATIONS })).toThrow(NewerProjectSchemaError);
+    expect(() => migrateProjectTables(db, { migrations: PROJECT_MIGRATIONS })).toThrow(NewerDatabaseError);
+    expect(() => migrateProjectTables(db, { migrations: PROJECT_MIGRATIONS })).toThrow(
+      "newer than this application supports (1)",
+    );
     expect(contents(db)).toEqual(before);
   });
 
@@ -352,7 +358,7 @@ describe("project table migrations", () => {
 
     db.exec(`DELETE FROM ${PROJECT_SCHEMA_VERSION_TABLE}`);
     db.exec(`INSERT INTO ${PROJECT_SCHEMA_VERSION_TABLE} (version, name, applied_at) VALUES (0, 'zero', 'now')`);
-    expect(() => migrateProjectTables(db)).toThrow("invalid migration version");
+    expect(() => migrateProjectTables(db, { migrations: PROJECT_MIGRATIONS })).toThrow("invalid migration version");
   });
 
   it("refuses a registry that is not contiguous or names a migration two times", () => {
@@ -369,7 +375,7 @@ describe("project table migrations", () => {
 
   it("refuses a bad project row and a bad chat row", () => {
     const db = coreDatabase();
-    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT });
+    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT, migrations: PROJECT_MIGRATIONS });
 
     expect(() => insertProject(db, { project_id: "" })).toThrow("CHECK constraint failed");
     expect(() => insertProject(db, { name: "" })).toThrow("CHECK constraint failed");
@@ -396,9 +402,22 @@ describe("project table migrations", () => {
     expectHealthy(db);
   });
 
+  it("keeps the rows and accepts the edit access level after version 2", () => {
+    const db = coreDatabase();
+    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT, migrations: PROJECT_MIGRATIONS });
+    insertProject(db);
+    const before = contents(db, ["cb_projects"]);
+    migrateProjectTables(db, { appliedAt: SECOND_APPLIED_AT });
+    expect(contents(db, ["cb_projects"])).toEqual(before);
+    db.exec("UPDATE cb_projects SET access_level = 'edit'");
+    expect(db.prepare("SELECT access_level FROM cb_projects").all()).toEqual([{ access_level: "edit" }]);
+    expect(() => db.exec("UPDATE cb_projects SET access_level = 'other'")).toThrow("CHECK constraint failed");
+    expectHealthy(db);
+  });
+
   it("keeps the project rows when a core thread or agent is deleted", () => {
     const db = coreDatabase();
-    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT });
+    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT, migrations: PROJECT_MIGRATIONS });
     insertProject(db);
     insertChat(db);
     const before = contents(db, ["cb_projects", "cb_project_chats"]);
@@ -418,7 +437,7 @@ describe("project table migrations", () => {
     facades.push(first);
     await Effect.runPromise(first.initialize());
     expect(projectVersions(first.connection).map((row) => row.version)).toEqual(
-      PROJECT_MIGRATIONS.map((migration) => migration.version),
+      ALL_PROJECT_MIGRATIONS.map((migration) => migration.version),
     );
     expect(coreVersions(first.connection).at(-1)).toBe(LATEST_SCHEMA_VERSION);
     first.dispatch(

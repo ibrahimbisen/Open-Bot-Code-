@@ -2676,7 +2676,7 @@ export class ProviderRuntime implements ProviderPort {
               excludedFolders: workspaceExcludedFolders(agent),
               ...(lock
                 ? {
-                    lockLevel: lock.lock.level,
+                    lockLevel: lock.lock.level === "strict" ? "strict" : "normal",
                     readableFolders: lock.lock.readOnlyFolders,
                     ...(lock.container
                       ? { container: lock.container, environmentNames: Object.keys(process.env) }

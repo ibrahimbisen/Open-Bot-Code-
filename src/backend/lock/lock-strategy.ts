@@ -35,11 +35,11 @@ export function lockStrategy(facts: LockFacts): LockStrategy {
     return container ? { kind: "container" } : { kind: "refuse", reason: "container-missing" };
   }
   if (facts.enforcement === "tool-sandbox") {
-    if (facts.level === "normal" || facts.claudeSandbox !== false) return { kind: "native" };
+    if (facts.level !== "strict" || facts.claudeSandbox !== false) return { kind: "native" };
     return container ? { kind: "container" } : { kind: "refuse", reason: "claude-strict-no-sandbox" };
   }
   if (facts.enforcement === "command-sandbox") {
-    if (facts.level === "normal") return { kind: "native" };
+    if (facts.level !== "strict") return { kind: "native" };
     return container ? { kind: "container" } : { kind: "refuse", reason: "codex-strict-needs-container" };
   }
   if (facts.platform === "darwin")

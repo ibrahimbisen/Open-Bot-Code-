@@ -52,7 +52,7 @@ export function providerLock(
 
 export function lockRefusalMessage(reason: LockRefusal, provider: AgentProvider, level: FolderLock["level"]): string {
   const name = agentProviderName(provider);
-  const label = level === "strict" ? "Strict" : "Normal";
+  const label = level === "strict" ? "Strict" : level === "edit" ? "Edit" : "Normal";
   switch (reason) {
     case "container-missing":
       return sourceText("error.lock.containerMissing", {});

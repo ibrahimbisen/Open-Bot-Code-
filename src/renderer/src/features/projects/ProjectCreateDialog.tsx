@@ -22,7 +22,7 @@ import {
 import { useText } from "@codebot/ui/text";
 import { createSignal, Show } from "solid-js";
 import { useAgents } from "../agents/agents-context";
-import { AccessLevelPicker, ProjectColorPicker } from "./ProjectFormParts";
+import { AccessLevelPicker, ProjectColorPicker, ProjectRoleInput } from "./ProjectFormParts";
 import { ProjectModelPicker } from "./ProjectModelPicker";
 import { folderBaseName } from "./project-colors";
 import { runtimeOfProfile } from "./project-runtime";
@@ -164,14 +164,13 @@ export function ProjectCreateDialog(props: { onClose: () => void }) {
                 htmlFor="project-create-role"
                 error={showErrors() && !role().trim() ? t("project.agent.roleRequired") : undefined}
               >
-                <Input
+                <ProjectRoleInput
                   id="project-create-role"
-                  autocomplete="off"
                   placeholder={t("project.agent.rolePlaceholder")}
                   value={role()}
                   maxlength={PROJECT_LIMITS.agentRole}
                   disabled={busy()}
-                  onValueChange={setRole}
+                  onChange={setRole}
                 />
               </Field>
               <Field label={t("project.field.model")} description={t("project.field.modelHint")}>

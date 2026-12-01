@@ -88,6 +88,7 @@ export function claudeLockSandbox(
   home: string = homedir(),
 ): NonNullable<Settings["sandbox"]> {
   const base = claudeWorkspaceSandbox(lock.allowedFolders, lock.excludedFolders);
+  if (lock.level === "edit") return base;
   const hidden =
     lock.level === "strict"
       ? strictHiddenFolders(platform, process.env, home)
@@ -152,6 +153,7 @@ const claudeLockVerdict = Effect.fn("ClaudeLock.verdict")(function* (
   const input: DynamicRecord = isDynamicRecord(toolInput) ? toolInput : {};
   if (WRITE_TOOLS.has(toolName)) return yield* writeVerdict(context, toolName, input, cwd);
   if (SHELL_TOOLS.has(toolName) || isString(input.command)) return shellVerdict(context, input);
+  if (context.lock.level === "edit") return ALLOW;
   if (isString(input.url) && /^\s*file:/iu.test(input.url))
     return deny(`Folder lock: ${toolName} cannot open a file address. ${OUTSIDE_RULE}`);
   const targets = readTargets(toolName, input, cwd);
