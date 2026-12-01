@@ -71,6 +71,12 @@ export function projectChatKey(ref: ProjectChatRef): string {
 
 const PROBE_PROJECT_ID = "codebot-projects-probe";
 
+// Values read from a Solid store are proxies, and Electron IPC cannot clone a proxy ("An object could not be cloned").
+// Every input is plain JSON data, so a JSON copy removes the proxies before the call.
+function plain<Value>(value: Value): Value {
+  return JSON.parse(JSON.stringify(value));
+}
+
 function ipcProjectsPort(serverId: string): EngineProjectsPort {
   const projects = () => window.codebot.projects;
   const own =
@@ -81,23 +87,23 @@ function ipcProjectsPort(serverId: string): EngineProjectsPort {
   return {
     list: () => projects().list(serverId),
     get: (projectId) => projects().get(projectId, serverId),
-    create: (input) => projects().create(input, serverId),
-    update: (input) => projects().update(input, serverId),
+    create: (input) => projects().create(plain(input), serverId),
+    update: (input) => projects().update(plain(input), serverId),
     archive: (projectId) => projects().archive(projectId, serverId),
     restore: (projectId) => projects().restore(projectId, serverId),
     delete: (projectId) => projects().delete(projectId, serverId),
-    chooseFolder: (input) => projects().chooseFolder(input),
-    addFolder: (input) => projects().addFolder(input, serverId),
-    removeFolder: (input) => projects().removeFolder(input, serverId),
-    createAgent: (input) => projects().createAgent(input, serverId),
-    updateAgent: (input) => projects().updateAgent(input, serverId),
-    removeAgent: (input) => projects().removeAgent(input, serverId),
-    listChats: (input) => projects().listChats(input, serverId),
-    getChat: (input) => projects().getChat(input, serverId),
-    searchChats: (input) => projects().searchChats(input, serverId),
-    startChat: (input) => projects().startChat(input, serverId),
-    setChatArchived: (input) => projects().setChatArchived(input, serverId),
-    setChatPinned: (input) => projects().setChatPinned(input, serverId),
+    chooseFolder: (input) => projects().chooseFolder(plain(input)),
+    addFolder: (input) => projects().addFolder(plain(input), serverId),
+    removeFolder: (input) => projects().removeFolder(plain(input), serverId),
+    createAgent: (input) => projects().createAgent(plain(input), serverId),
+    updateAgent: (input) => projects().updateAgent(plain(input), serverId),
+    removeAgent: (input) => projects().removeAgent(plain(input), serverId),
+    listChats: (input) => projects().listChats(plain(input), serverId),
+    getChat: (input) => projects().getChat(plain(input), serverId),
+    searchChats: (input) => projects().searchChats(plain(input), serverId),
+    startChat: (input) => projects().startChat(plain(input), serverId),
+    setChatArchived: (input) => projects().setChatArchived(plain(input), serverId),
+    setChatPinned: (input) => projects().setChatPinned(plain(input), serverId),
     markChatShown: async (input) => {
       await window.codebot.agent.markTaskRead(input, serverId);
     },
