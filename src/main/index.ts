@@ -312,8 +312,11 @@ if (commandLineUserDataDirectory) {
       ),
     ),
   );
+} else {
+  // D18: the visible name is "OpenBot Code", but the data folder stays "CodeBot".
+  app.setPath("userData", join(app.getPath("appData"), "CodeBot"));
 }
-app.setName("CodeBot");
+app.setName("OpenBot Code");
 const systemTimezone =
   serverMode || localServerChild
     ? applyServerTimezone(join(app.getPath("userData"), SERVER_TIMEZONE_PREFERENCE_FILE), process.env)

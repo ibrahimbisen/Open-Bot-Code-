@@ -69,4 +69,4 @@ for tenant in "$@"; do
     echo "LaunchAgent for $tenant will load at the next GUI login."
   fi
 done
-ls -ld /Applications/CodeBot.app "$ROOT"
+ls -ld "/Applications/OpenBot Code.app" "$ROOT"

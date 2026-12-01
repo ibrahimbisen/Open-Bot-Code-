@@ -6,6 +6,39 @@ All notable changes to CodeBot will be documented here. The project follows
 
 ## [Unreleased]
 
+## [0.80.0] - 2026-12-01
+
+### Added
+
+- Projects show as folders in the sidebar. Right-click a project for a new chat, its settings, or a new
+  project. You can drag a project into one of your folders.
+- Archive an agent from its right-click menu. Archived agents leave the list but keep their folder;
+  right-click the folder to open or unarchive them. Deleting a folder that has archived agents asks first.
+- An "Edit here" access level for projects: agents read files anywhere but change files only in the
+  project folders.
+- A role menu in project and agent settings, with common roles to pick from.
+- Bot size in the sidebar filter menu: Large, Medium or Small rows.
+- Live previews of the backdrops and themes in Settings.
+- The page rail tooltips say what each page is for.
+- Right-click a provider's usage ring to sign in to a provider that needs it, or to add a provider.
+- The sidebar shows how many subagents an agent has working, and its avatar moves while it works.
+- A short start-up animation after the bots drop in.
+
+### Changed
+
+- The app is called OpenBot Code everywhere on macOS. The old layout with the top bar and the chat
+  tabs is back.
+- The role tag no longer shows in the sidebar rows, and the "Projects" title and the back button no
+  longer sit under the window buttons at small interface sizes.
+
+### Fixed
+
+- Chats did not open on a computer with no account ("The conversation could not load").
+- Saving project settings failed with "An object could not be cloned".
+- Kimi usage showed "Unavailable" for sign-ins that use the api.kimi.ai address.
+- The effort menu of the model picker did not open inside a dialog.
+- Slash commands showed two slashes.
+
 ## [0.79.0] - 2026-11-25
 
 ### Added

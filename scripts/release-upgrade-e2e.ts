@@ -185,9 +185,9 @@ function previousTag(ageDays?: number): string {
 }
 
 function artifactName(version: string): string {
-  if (target === "macos") return `CodeBot-${version}-${process.arch === "arm64" ? "arm64" : "x64"}.zip`;
-  if (target === "windows") return `CodeBot-${version}-x64.exe`;
-  return `CodeBot-${version}-${target === "linux" ? "x86_64" : "arm64"}.AppImage`;
+  if (target === "macos") return `OpenBot-Code-${version}-${process.arch === "arm64" ? "arm64" : "x64"}.zip`;
+  if (target === "windows") return `OpenBot-Code-${version}-x64.exe`;
+  return `OpenBot-Code-${version}-${target === "linux" ? "x86_64" : "arm64"}.AppImage`;
 }
 
 async function sha256(path: string): Promise<string> {
@@ -239,13 +239,13 @@ async function newArtifact(): Promise<string> {
 }
 
 const macApplications = join(root, "Applications");
-const macBundle = join(macApplications, "CodeBot.app");
+const macBundle = join(macApplications, "OpenBot Code.app");
 const windowsFolder = join(process.env.LOCALAPPDATA ?? "", "Programs", "CodeBot");
 const linuxAppImage = "/opt/CodeBot/CodeBot.AppImage";
 
 function executablePath(): string {
-  if (target === "macos") return join(macBundle, "Contents", "MacOS", "CodeBot");
-  if (target === "windows") return join(windowsFolder, "CodeBot.exe");
+  if (target === "macos") return join(macBundle, "Contents", "MacOS", "OpenBot Code");
+  if (target === "windows") return join(windowsFolder, "OpenBot Code.exe");
   return linuxAppImage;
 }
 
@@ -287,7 +287,7 @@ async function installPrevious(artifact: string): Promise<void> {
     check(!existsSync(executablePath()), `${windowsFolder} already has CodeBot. Use a computer with no CodeBot.`);
     const exitCode = await runInstaller(artifact, "/S");
     check(exitCode === 0, `The installer of the previous release exited with code ${exitCode}.`);
-    check(existsSync(executablePath()), "The installer of the previous release did not install CodeBot.exe.");
+    check(existsSync(executablePath()), "The installer of the previous release did not install OpenBot Code.exe.");
     return;
   }
   await access("/opt/CodeBot", constants.W_OK).catch(() => {
@@ -304,7 +304,7 @@ async function installNew(artifact: string): Promise<void> {
     await mkdir(staging);
     extractMacZip(artifact, staging);
     await rm(macBundle, { recursive: true, force: true });
-    await rename(join(staging, "CodeBot.app"), macBundle);
+    await rename(join(staging, "OpenBot Code.app"), macBundle);
     verifyMacSignature();
     return;
   }

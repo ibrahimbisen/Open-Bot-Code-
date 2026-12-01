@@ -1,12 +1,13 @@
 appId: app.codebot.desktop
-productName: CodeBot
+productName: OpenBot Code
 copyright: Copyright © 2026 Synthetify Labs spółka z ograniczoną odpowiedzialnością
 protocols:
   - name: OpenBot Code invitations
     schemes:
       - codebot
 asar: true
-artifactName: ${productName}-${version}-${arch}.${ext}
+# No space in file names: GitHub turns a space in a release file name into a dot, and the update manifest would not match.
+artifactName: OpenBot-Code-${version}-${arch}.${ext}
 electronUpdaterCompatibility: ">=2.16"
 electronFuses:
   resetAdHocDarwinSignature: true
@@ -111,7 +112,6 @@ mac:
   darkModeSupport: true
   extendInfo:
     CFBundleDisplayName: OpenBot Code
-    CFBundleName: OpenBot Code
     NSMicrophoneUsageDescription: OpenBot Code uses the microphone to transcribe voice prompts locally on this Mac.
     NSLocationUsageDescription: OpenBot Code shares the location of this Mac with a page in the OpenBot Code browser only when you allow it.
     NSLocationWhenInUseUsageDescription: OpenBot Code shares the location of this Mac with a page in the OpenBot Code browser only when you allow it.

@@ -33,10 +33,10 @@ const architecture = process.arch === "arm64" ? "arm64" : process.arch === "x64"
 if (!architecture) throw new Error(`CodeBot does not ship for macOS ${process.arch}.`);
 const machOArchitecture = architecture === "arm64" ? "arm64" : "x86_64";
 const appPath = resolve(
-  process.argv[2] ?? (architecture === "arm64" ? "dist/mac-arm64/CodeBot.app" : "dist/mac/CodeBot.app"),
+  process.argv[2] ?? (architecture === "arm64" ? "dist/mac-arm64/OpenBot Code.app" : "dist/mac/OpenBot Code.app"),
 );
 const contentsPath = resolve(appPath, "Contents");
-const executablePath = resolve(contentsPath, "MacOS/CodeBot");
+const executablePath = resolve(contentsPath, "MacOS/OpenBot Code");
 const resourcesPath = resolve(contentsPath, "Resources");
 const packagedIconPath = resolve(resourcesPath, "icon.icns");
 const sourceIconPath = resolve("build/icon-production.icns");
@@ -112,8 +112,8 @@ await assertAbsent(
 
 const plist = JSON.parse(run("plutil", ["-convert", "json", "-o", "-", plistPath]));
 if (!isDynamicRecord(plist)) throw new Error("Info.plist is not a JSON object.");
-expectEqual(plist.CFBundleDisplayName, "CodeBot", "display name");
-expectEqual(plist.CFBundleExecutable, "CodeBot", "executable name");
+expectEqual(plist.CFBundleDisplayName, "OpenBot Code", "display name");
+expectEqual(plist.CFBundleExecutable, "OpenBot Code", "executable name");
 expectEqual(plist.CFBundleIdentifier, "app.codebot.desktop", "bundle identifier");
 expectEqual(plist.CFBundleIconFile, "icon.icns", "application icon");
 expectEqual(plist.LSMinimumSystemVersion, "13.0", "minimum macOS version");

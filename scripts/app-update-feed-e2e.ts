@@ -305,13 +305,13 @@ try {
 
   await check("macOS without a Developer ID: no silent install, Download opens the release page", async () => {
     const developerId = [
-      "Executable=/Applications/CodeBot.app/Contents/MacOS/CodeBot",
+      "Executable=/Applications/OpenBot Code.app/Contents/MacOS/OpenBot Code",
       "Authority=Developer ID Application: Example (ABCDE12345)",
       "Authority=Developer ID Certification Authority",
       "TeamIdentifier=ABCDE12345",
     ].join("\n");
     const adhoc = [
-      "Executable=/Applications/CodeBot.app/Contents/MacOS/CodeBot",
+      "Executable=/Applications/OpenBot Code.app/Contents/MacOS/OpenBot Code",
       "Signature=adhoc",
       "TeamIdentifier=not set",
     ].join("\n");
