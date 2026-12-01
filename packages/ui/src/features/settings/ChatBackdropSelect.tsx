@@ -1,7 +1,8 @@
-import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@codebot/ui";
+import { Ban, Button, Image, Input, RadioGroup } from "@codebot/ui";
 import type { JSX } from "@solidjs/web";
-import { createMemo, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { useText } from "../../text";
+import { ChatBackdrop } from "../conversation/ChatBackdrop";
 import {
   CHAT_BACKDROP_LABEL,
   CHAT_BACKDROP_SCENES,
@@ -54,44 +55,66 @@ export function ChatBackdropSelect(props: ChatBackdropSelectProps): JSX.Element 
   };
   return (
     <div class="settings-backdrop-control">
-      <Input
-        ref={(element: HTMLInputElement) => (fileInput = element)}
-        hidden
-        type="file"
-        tabindex={-1}
-        aria-label={t("settings.chatBackdrop.upload")}
-        accept={props.accept}
-        onChange={(event: Event & { currentTarget: HTMLInputElement }) => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = "";
-          if (file) props.onUpload(file);
-        }}
-      />
-      <Show when={selectedCustomId()}>
-        {(id) => (
-          <Button variant="ghost" size="sm" type="button" disabled={props.busy} onClick={() => props.onRemove(id())}>
-            {t("common.remove")}
-          </Button>
-        )}
-      </Show>
-      <Button variant="outline" size="sm" type="button" disabled={props.busy} onClick={() => fileInput?.click()}>
-        {t("settings.chatBackdrop.upload")}
-      </Button>
-      <Select<Option>
-        class="settings-modal-select"
-        options={options()}
+      <RadioGroup.Root
+        class="settings-backdrop-gallery"
+        aria-label={t("settings.chatBackdrop.title")}
         value={value()}
-        onChange={(option) =>
-          option && props.onChange(option !== "none" && isChatBackdropChoice(option) ? option : null)
-        }
-        placement="bottom-end"
-        itemComponent={(itemProps) => <SelectItem item={itemProps.item}>{label(itemProps.item.rawValue)}</SelectItem>}
+        onChange={(next) => {
+          const option = options().find((entry) => entry === next);
+          if (option) props.onChange(option !== "none" && isChatBackdropChoice(option) ? option : null);
+        }}
       >
-        <SelectTrigger size="sm" aria-label={t("settings.chatBackdrop.title")}>
-          <SelectValue<Option>>{(state) => label(state.selectedOption())}</SelectValue>
-        </SelectTrigger>
-        <SelectContent mount={props.mount} />
-      </Select>
+        <For each={options()}>
+          {(option) => (
+            <RadioGroup.Item class="settings-backdrop-tile" value={option}>
+              <RadioGroup.ItemInput />
+              <RadioGroup.ItemControl class="settings-backdrop-card">
+                <span class="settings-backdrop-thumb">
+                  <Show
+                    when={option !== "none" && isChatBackdropScene(option) ? option : undefined}
+                    fallback={
+                      <Show
+                        when={option !== "none"}
+                        fallback={<Ban class="settings-backdrop-icon" aria-hidden="true" />}
+                      >
+                        <Image class="settings-backdrop-icon" aria-hidden="true" />
+                      </Show>
+                    }
+                  >
+                    {(scene) => <ChatBackdrop scene={scene()} preview />}
+                  </Show>
+                </span>
+                <RadioGroup.ItemLabel class="settings-backdrop-name">{label(option)}</RadioGroup.ItemLabel>
+              </RadioGroup.ItemControl>
+            </RadioGroup.Item>
+          )}
+        </For>
+      </RadioGroup.Root>
+      <div class="settings-backdrop-actions">
+        <Input
+          ref={(element: HTMLInputElement) => (fileInput = element)}
+          hidden
+          type="file"
+          tabindex={-1}
+          aria-label={t("settings.chatBackdrop.upload")}
+          accept={props.accept}
+          onChange={(event: Event & { currentTarget: HTMLInputElement }) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (file) props.onUpload(file);
+          }}
+        />
+        <Show when={selectedCustomId()}>
+          {(id) => (
+            <Button variant="ghost" size="sm" type="button" disabled={props.busy} onClick={() => props.onRemove(id())}>
+              {t("common.remove")}
+            </Button>
+          )}
+        </Show>
+        <Button variant="outline" size="sm" type="button" disabled={props.busy} onClick={() => fileInput?.click()}>
+          {t("settings.chatBackdrop.upload")}
+        </Button>
+      </div>
     </div>
   );
 }

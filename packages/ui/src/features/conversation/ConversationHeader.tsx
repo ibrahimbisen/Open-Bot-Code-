@@ -3,6 +3,7 @@ import { ProviderModelPicker } from "@codebot/ui/components/ProviderModelPicker"
 import type { AgentProfile } from "@codebot/ui/data";
 import { AgentAvatar } from "@codebot/ui/features/agents/AgentAvatar";
 import { agentAccessLockLabel } from "@codebot/ui/features/agents/agent-access";
+import { RunningSubagents } from "@codebot/ui/features/agents/RunningSubagents";
 import { RemoteDesktopIcon } from "@codebot/ui/features/conversation/ConversationIcons";
 import { PinnedMessages, type PinnedMessagesProps } from "@codebot/ui/features/conversation/PinnedMessages";
 import { TabShape } from "@codebot/ui/features/conversation/TabShape";
@@ -23,6 +24,8 @@ export interface ConversationHeaderProps {
   pinnedMessages?: PinnedMessagesProps | undefined;
   threads?: JSX.Element | undefined;
   titleSelected?: boolean | undefined;
+  /** The agent's running subagents in all its chats; `0` when some run but the count is unknown. */
+  subagents?: number | undefined;
 }
 
 export interface ConversationHeaderPendingModel {
@@ -152,6 +155,9 @@ export function ConversationHeader(props: ConversationHeaderProps) {
               <Lock aria-hidden="true" />
             </span>
           )}
+        </Show>
+        <Show when={props.agent && props.subagents !== undefined}>
+          <RunningSubagents count={props.subagents ?? 0} />
         </Show>
         {props.threads}
       </div>

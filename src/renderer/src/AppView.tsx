@@ -17,6 +17,7 @@ import { useUpdates } from "./features/updates/updates-context";
 import { WhatsNewOverlay } from "./features/updates/WhatsNewOverlay";
 import { QuitShortcutHint } from "./features/window/QuitShortcutHint";
 import { startsAfterRestart } from "./features/window/restarted-start";
+import { assembleWindowOnce } from "./features/window/window-assemble";
 import { useI18n } from "./i18n-context";
 import { FirstRunFlow, InitialSetup, LanguageStep } from "./lazy-views";
 import { usePlatform } from "./platform";
@@ -72,6 +73,15 @@ export function AppAccessGate() {
     !!shownAccount() && (setup.setupState()?.completed === true || !scope.connection.hasContent);
   const splashReady = () =>
     started() && auth.centralAuth().status !== "loading" && (!workspaceShown() || workspaceReady() || updateRequired());
+  // Only the first splash of a cold start hands over to the window entrance, and only onto the workspace.
+  const assembleWindow = () =>
+    assembleWindowOnce(
+      !startupSplashPlayed &&
+        platform.chatWindow === null &&
+        workspaceShown() &&
+        !updateRequired() &&
+        startupLoadingScene() === "pile",
+    );
   createEffect(
     () => auth.centralAuth().status === "signed_in",
     (signedIn) => {
@@ -192,7 +202,9 @@ export function AppAccessGate() {
           ready={splashReady()}
           exit={splashExit()}
           onMountViews={() => setSplashOpen(true)}
+          onExitStart={assembleWindow}
           onExited={() => {
+            assembleWindow();
             startupSplashPlayed = true;
             setSplashShown(false);
           }}

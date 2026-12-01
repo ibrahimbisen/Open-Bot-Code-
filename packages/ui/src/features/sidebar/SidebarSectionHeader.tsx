@@ -1,5 +1,7 @@
 import { SIDEBAR_FOLDER_LEVELS } from "@codebot/contracts/ipc";
 import {
+  Archive,
+  ArchiveRestore,
   ArrowDown,
   ArrowUp,
   Badge,
@@ -12,12 +14,14 @@ import {
   FolderInput,
   FolderOpen,
   FolderPlus,
+  MessageCircle,
   Pencil,
   Trash2,
 } from "@codebot/ui";
 import { createMemo, For, Show } from "solid-js";
 import { useText } from "../../text";
 import { SidebarSectionEditor } from "./SidebarSectionEditor";
+import { sidebarArchivedInSection } from "./sidebar-archived";
 import { useSidebarScope } from "./sidebar-scope";
 
 export function SidebarSectionHeader(headerProps: { sectionId: string; name: string; depth?: number }) {
@@ -55,10 +59,12 @@ export function SidebarSectionHeader(headerProps: { sectionId: string; name: str
   };
   const collapsed = () => sectionIsCollapsed(headerProps.sectionId);
   const custom = () => customSectionById().has(headerProps.sectionId);
+  const locked = () => props.lockedSectionIds?.has(headerProps.sectionId) ?? false;
+  const extraItems = () => props.sectionMenu?.(headerProps.sectionId) ?? [];
+  const archivedHere = () => sidebarArchivedInSection(props.archivedAgents, props.layout, headerProps.sectionId);
   const sibling = () => sectionSiblingIndex(headerProps.sectionId);
   const depth = () => headerProps.depth ?? 0;
   const parentId = () => sectionParent(headerProps.sectionId);
-  const parentName = () => customSectionById().get(parentId() ?? "")?.name;
   const unread = () => (collapsed() ? sectionUnreadCount(headerProps.sectionId) : 0);
   const hidden = createMemo(() => (collapsed() ? sectionChatCount(headerProps.sectionId) : 0));
   const empty = () =>
@@ -106,9 +112,6 @@ export function SidebarSectionHeader(headerProps: { sectionId: string; name: str
               class="sidebar-section-name"
               title={custom() ? sectionLabel(headerProps.sectionId) : headerProps.name}
             >
-              <Show when={custom() ? parentName() : undefined}>
-                {(name) => <span class="sidebar-folder-parent">{name()} / </span>}
-              </Show>
               {headerProps.name}
             </span>
             <Show when={hidden() > 0}>
@@ -142,87 +145,146 @@ export function SidebarSectionHeader(headerProps: { sectionId: string; name: str
               </Show>
             </span>
           </ContextMenu.Trigger>
-          <Show when={layoutMutable()}>
+          <Show when={(layoutMutable() && !locked()) || extraItems().length > 0 || archivedHere().length > 0}>
             <ContextMenu.Portal>
               <ContextMenu.Content class="agent-context-menu" aria-label={t("sidebar.section.actions")}>
-                <Show when={custom()}>
-                  <ContextMenu.Item onSelectAfterClose={() => startRenameSection(headerProps.sectionId)}>
-                    <Pencil class="agent-context-icon size-4" aria-hidden="true" />
-                    <span>{t("common.rename")}</span>
-                  </ContextMenu.Item>
-                  <Show when={foldersSupported()}>
-                    <ContextMenu.Item disabled={!canHoldFolder()} onSelectAfterClose={createInside}>
-                      <FolderPlus class="agent-context-icon size-4" aria-hidden="true" />
-                      <span>{t("sidebar.folder.newInside")}</span>
+                <For each={extraItems()}>
+                  {(item) => (
+                    <ContextMenu.Item onSelectAfterClose={item.onSelect}>
+                      <item.icon class="agent-context-icon size-4" aria-hidden="true" />
+                      <span>{item.label}</span>
                     </ContextMenu.Item>
-                  </Show>
-                  <Show when={props.sectionDuplicateSupported && props.onDuplicateSection}>
-                    <ContextMenu.Item
-                      disabled={props.duplicatingSectionIds?.has(headerProps.sectionId) ?? false}
-                      onSelect={() => duplicateSection(headerProps.sectionId)}
-                    >
-                      <Copy class="agent-context-icon size-4" aria-hidden="true" />
-                      <span>
-                        {props.duplicatingSectionIds?.has(headerProps.sectionId)
-                          ? t("sidebar.section.duplicating")
-                          : t("sidebar.section.duplicate")}
-                      </span>
-                    </ContextMenu.Item>
-                  </Show>
-                </Show>
-                <Show when={custom() && foldersSupported() && (parentId() !== null || destinations().length > 0)}>
+                  )}
+                </For>
+                <Show when={archivedHere().length > 0}>
                   <ContextMenu.Sub>
                     <ContextMenu.SubTrigger>
-                      <FolderInput class="agent-context-icon size-4" aria-hidden="true" />
-                      <span>{t("sidebar.moveTo")}</span>
+                      <Archive class="agent-context-icon size-4" aria-hidden="true" />
+                      <span>{t("sidebar.archived.title")}</span>
+                      <span class="ui-menu-trailing">{archivedHere().length}</span>
                       <ChevronRight class="agent-context-submenu-chevron size-4" aria-hidden="true" />
                     </ContextMenu.SubTrigger>
                     <ContextMenu.Portal>
                       <ContextMenu.SubContent
                         class="ui-action-menu agent-context-menu agent-context-submenu"
-                        aria-label={t("sidebar.moveTo")}
+                        aria-label={t("sidebar.archived.title")}
                       >
-                        <Show when={parentId() !== null}>
-                          <ContextMenu.Item onSelect={() => moveFolderTo(headerProps.sectionId, null)}>
-                            <FolderOpen class="agent-context-icon size-4" aria-hidden="true" />
-                            <span>{t("sidebar.folder.topLevel")}</span>
-                          </ContextMenu.Item>
-                        </Show>
-                        <For each={destinations()}>
-                          {(sectionId) => (
-                            <ContextMenu.Item onSelect={() => moveFolderTo(headerProps.sectionId, sectionId)}>
-                              <Folder class="agent-context-icon size-4" aria-hidden="true" />
-                              <span>{sectionLabel(sectionId)}</span>
-                            </ContextMenu.Item>
+                        <For each={archivedHere()}>
+                          {(agent) => (
+                            <ContextMenu.Sub>
+                              <ContextMenu.SubTrigger>
+                                <span>{agent.name}</span>
+                                <ChevronRight class="agent-context-submenu-chevron size-4" aria-hidden="true" />
+                              </ContextMenu.SubTrigger>
+                              <ContextMenu.Portal>
+                                <ContextMenu.SubContent
+                                  class="ui-action-menu agent-context-menu agent-context-submenu"
+                                  aria-label={agent.name}
+                                >
+                                  <ContextMenu.Item onSelectAfterClose={() => props.onSelectAgent(agent.id)}>
+                                    <MessageCircle class="agent-context-icon size-4" aria-hidden="true" />
+                                    <span>{t("sidebar.archived.open")}</span>
+                                  </ContextMenu.Item>
+                                  <Show when={props.onUnarchiveAgent}>
+                                    {(unarchive) => (
+                                      <ContextMenu.Item onSelectAfterClose={() => unarchive()(agent.id)}>
+                                        <ArchiveRestore class="agent-context-icon size-4" aria-hidden="true" />
+                                        <span>{t("sidebar.agentMenu.unarchive")}</span>
+                                      </ContextMenu.Item>
+                                    )}
+                                  </Show>
+                                </ContextMenu.SubContent>
+                              </ContextMenu.Portal>
+                            </ContextMenu.Sub>
                           )}
                         </For>
                       </ContextMenu.SubContent>
                     </ContextMenu.Portal>
                   </ContextMenu.Sub>
                 </Show>
-                <ContextMenu.Item
-                  disabled={sibling().index <= 0}
-                  onSelect={() => moveSection(headerProps.sectionId, "up")}
-                >
-                  <ArrowUp class="agent-context-icon size-4" aria-hidden="true" />
-                  <span>{t("sidebar.section.moveUp")}</span>
-                </ContextMenu.Item>
-                <ContextMenu.Item
-                  disabled={sibling().index < 0 || sibling().index >= sibling().total - 1}
-                  onSelect={() => moveSection(headerProps.sectionId, "down")}
-                >
-                  <ArrowDown class="agent-context-icon size-4" aria-hidden="true" />
-                  <span>{t("sidebar.section.moveDown")}</span>
-                </ContextMenu.Item>
-                <Show when={custom()}>
-                  <ContextMenu.Separator />
+                <Show when={layoutMutable() && !locked()}>
+                  <Show when={extraItems().length > 0 || archivedHere().length > 0}>
+                    <ContextMenu.Separator />
+                  </Show>
+                  <Show when={custom()}>
+                    <ContextMenu.Item onSelectAfterClose={() => startRenameSection(headerProps.sectionId)}>
+                      <Pencil class="agent-context-icon size-4" aria-hidden="true" />
+                      <span>{t("common.rename")}</span>
+                    </ContextMenu.Item>
+                    <Show when={foldersSupported()}>
+                      <ContextMenu.Item disabled={!canHoldFolder()} onSelectAfterClose={createInside}>
+                        <FolderPlus class="agent-context-icon size-4" aria-hidden="true" />
+                        <span>{t("sidebar.folder.newInside")}</span>
+                      </ContextMenu.Item>
+                    </Show>
+                    <Show when={props.sectionDuplicateSupported && props.onDuplicateSection}>
+                      <ContextMenu.Item
+                        disabled={props.duplicatingSectionIds?.has(headerProps.sectionId) ?? false}
+                        onSelect={() => duplicateSection(headerProps.sectionId)}
+                      >
+                        <Copy class="agent-context-icon size-4" aria-hidden="true" />
+                        <span>
+                          {props.duplicatingSectionIds?.has(headerProps.sectionId)
+                            ? t("sidebar.section.duplicating")
+                            : t("sidebar.section.duplicate")}
+                        </span>
+                      </ContextMenu.Item>
+                    </Show>
+                  </Show>
+                  <Show when={custom() && foldersSupported() && (parentId() !== null || destinations().length > 0)}>
+                    <ContextMenu.Sub>
+                      <ContextMenu.SubTrigger>
+                        <FolderInput class="agent-context-icon size-4" aria-hidden="true" />
+                        <span>{t("sidebar.moveTo")}</span>
+                        <ChevronRight class="agent-context-submenu-chevron size-4" aria-hidden="true" />
+                      </ContextMenu.SubTrigger>
+                      <ContextMenu.Portal>
+                        <ContextMenu.SubContent
+                          class="ui-action-menu agent-context-menu agent-context-submenu"
+                          aria-label={t("sidebar.moveTo")}
+                        >
+                          <Show when={parentId() !== null}>
+                            <ContextMenu.Item onSelect={() => moveFolderTo(headerProps.sectionId, null)}>
+                              <FolderOpen class="agent-context-icon size-4" aria-hidden="true" />
+                              <span>{t("sidebar.folder.topLevel")}</span>
+                            </ContextMenu.Item>
+                          </Show>
+                          <For each={destinations()}>
+                            {(sectionId) => (
+                              <ContextMenu.Item onSelect={() => moveFolderTo(headerProps.sectionId, sectionId)}>
+                                <Folder class="agent-context-icon size-4" aria-hidden="true" />
+                                <span>{sectionLabel(sectionId)}</span>
+                              </ContextMenu.Item>
+                            )}
+                          </For>
+                        </ContextMenu.SubContent>
+                      </ContextMenu.Portal>
+                    </ContextMenu.Sub>
+                  </Show>
                   <ContextMenu.Item
-                    class="ui-action-menu-danger agent-context-danger"
-                    onSelect={() => openDelete("section", headerProps.sectionId)}
+                    disabled={sibling().index <= 0}
+                    onSelect={() => moveSection(headerProps.sectionId, "up")}
                   >
-                    <Trash2 class="agent-context-icon agent-context-danger-icon size-4" aria-hidden="true" />
-                    <span>{t("common.delete")}</span>
+                    <ArrowUp class="agent-context-icon size-4" aria-hidden="true" />
+                    <span>{t("sidebar.section.moveUp")}</span>
                   </ContextMenu.Item>
+                  <ContextMenu.Item
+                    disabled={sibling().index < 0 || sibling().index >= sibling().total - 1}
+                    onSelect={() => moveSection(headerProps.sectionId, "down")}
+                  >
+                    <ArrowDown class="agent-context-icon size-4" aria-hidden="true" />
+                    <span>{t("sidebar.section.moveDown")}</span>
+                  </ContextMenu.Item>
+                  <Show when={custom()}>
+                    <ContextMenu.Separator />
+                    <ContextMenu.Item
+                      class="ui-action-menu-danger agent-context-danger"
+                      onSelect={() => openDelete("section", headerProps.sectionId)}
+                    >
+                      <Trash2 class="agent-context-icon agent-context-danger-icon size-4" aria-hidden="true" />
+                      <span>{t("common.delete")}</span>
+                    </ContextMenu.Item>
+                  </Show>
                 </Show>
               </ContextMenu.Content>
             </ContextMenu.Portal>

@@ -1,10 +1,11 @@
-import { AppWindow, Badge, buttonVariants, Clock3, ContextMenu, Lock } from "@codebot/ui";
+import { AppWindow, buttonVariants, Clock3, ContextMenu, Lock } from "@codebot/ui";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Show } from "solid-js";
 import type { AgentProfile } from "../../data";
 import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { agentAccessLockLabel } from "../agents/agent-access";
+import { RunningSubagents, runningSubagentsLabel } from "../agents/RunningSubagents";
 import { SidebarAgentContextMenu } from "./SidebarAgentContextMenu";
 import { SidebarAgentIndicator, SidebarWaitChip, SidebarWaitTooltip } from "./SidebarAgentIndicator";
 import { SidebarAgentThreads } from "./SidebarAgentThreads";
@@ -39,6 +40,12 @@ export function SidebarAgentRow(rowProps: { agent: AgentProfile; waiting?: boole
       : "";
   };
   const mood = () => (paused() ? "asleep" : (props.agentMoods[rowProps.agent.id] ?? "idle"));
+  const subagents = () => (paused() ? undefined : props.agentSubagents?.[rowProps.agent.id]);
+  const subagentLabel = () => {
+    const count = subagents();
+    return count === undefined ? "" : runningSubagentsLabel(count, t);
+  };
+  const working = () => mood() === "working" || subagents() !== undefined;
   const hiddenLabel = () => (hiddenByUser() ? `${t("sidebar.hidden.title")}. ` : "");
   const draggable = () => chatsDraggable() && !props.compact && !rowProps.waiting && !rowProps.userHidden;
   const wait = () => {
@@ -64,6 +71,7 @@ export function SidebarAgentRow(rowProps: { agent: AgentProfile; waiting?: boole
       : "";
   };
   const routineLabel = () => (state()?.kind === "routine" || limit() ? stateLabel() : "");
+  const tooltipDetail = () => [routineLabel(), subagentLabel()].filter(Boolean).join(". ");
   const row = (): JSX.Element => (
     <ContextMenu.Root modal={false} onOpenChange={setMenuOpen}>
       <ContextMenu.Trigger
@@ -78,7 +86,7 @@ export function SidebarAgentRow(rowProps: { agent: AgentProfile; waiting?: boole
             "sidebar-agent-row-dragging": draggedChatId() === rowProps.agent.id,
           },
         ]}
-        aria-label={`${rowProps.agent.name}${title() ? `, ${title()}` : ""}${accessLabel()}${windowLabel()}${labelDetail()}${stateLabel() ? `. ${stateLabel()}` : ""}`}
+        aria-label={`${rowProps.agent.name}${title() ? `, ${title()}` : ""}${accessLabel()}${windowLabel()}${labelDetail()}${stateLabel() ? `. ${stateLabel()}` : ""}${subagentLabel() ? `. ${subagentLabel()}` : ""}`}
         title={props.compact ? undefined : routineLabel() || undefined}
         aria-pressed={props.activeAgentId === rowProps.agent.id ? "true" : "false"}
         data-cuelume-navigate=""
@@ -86,7 +94,7 @@ export function SidebarAgentRow(rowProps: { agent: AgentProfile; waiting?: boole
           if (!sidebarClickIsSuppressed(event)) props.onSelectAgent(rowProps.agent.id);
         }}
       >
-        <span class="agent-row-avatar">
+        <span class="agent-row-avatar" data-working={working() ? "" : undefined}>
           <AgentAvatar agent={rowProps.agent} motion="idle" mood={mood()} workingFaces />
           <SidebarAgentIndicator state={state} />
         </span>
@@ -105,14 +113,10 @@ export function SidebarAgentRow(rowProps: { agent: AgentProfile; waiting?: boole
                     <AppWindow aria-hidden="true" />
                   </span>
                 </Show>
+                <Show when={subagents() !== undefined}>
+                  <RunningSubagents count={subagents() ?? 0} />
+                </Show>
               </span>
-              <Show when={title()}>
-                {(label) => (
-                  <Badge class="agent-role-badge" title={label()}>
-                    <span dir="auto">{label()}</span>
-                  </Badge>
-                )}
-              </Show>
             </span>
             <Show
               when={wait()}
@@ -185,7 +189,7 @@ export function SidebarAgentRow(rowProps: { agent: AgentProfile; waiting?: boole
             name={rowProps.agent.name}
             title={title()}
             preview={detail()}
-            detail={routineLabel()}
+            detail={tooltipDetail()}
             menuOpen={coverOpen()}
           >
             {row()}

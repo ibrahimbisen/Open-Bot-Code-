@@ -38,6 +38,15 @@ export function ProjectsWorkspace() {
           </>
         )}
       </Show>
+    </div>
+  );
+}
+
+/** The project dialogs, mounted by the shell so that they work in every layout. */
+export function ProjectDialogsHost() {
+  const projects = useProjects();
+  return (
+    <>
       <Show when={projects.createOpen()}>
         <ProjectCreateDialog onClose={() => projects.setCreateOpen(false)} />
       </Show>
@@ -51,6 +60,6 @@ export function ProjectsWorkspace() {
           <ProjectChatPicker placement={request().placement} onClose={() => projects.setPickerOpen(null)} />
         )}
       </Show>
-    </div>
+    </>
   );
 }

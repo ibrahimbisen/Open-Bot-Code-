@@ -1,13 +1,15 @@
-import type { ChatWindowTarget } from "@codebot/contracts/ipc";
+import type { ChatWindowTarget, SidebarLayoutAction, SidebarLayoutSnapshot } from "@codebot/contracts/ipc";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@codebot/contracts/team-protocol/agent-notification-levels-v1";
 import { CONVERSATION_UNREAD_FROM_CAPABILITY } from "@codebot/contracts/team-protocol/conversation-unread-from-v1";
 import { AGENT_HIDDEN_CAPABILITY } from "@codebot/contracts/team-protocol/current";
+import { BriefcaseBusiness, MessageCirclePlus, Settings } from "@codebot/ui";
 import { MAIN_THREAD_ID } from "@codebot/ui/features/conversation/threads/thread-types";
 import { Sidebar } from "@codebot/ui/features/sidebar/Sidebar";
 import { sidebarChannelWaits } from "@codebot/ui/features/sidebar/sidebar-agent-states";
 import { teamMemberName } from "@codebot/ui/features/team/TeamPersonAvatar";
 import { useText } from "@codebot/ui/text";
-import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
+import { z } from "zod";
 import { appPort } from "../../app-port";
 import { type ChatHistoryEntry, chatHistoryKeys } from "../../chat-history";
 import { useLayout } from "../../layout";
@@ -26,6 +28,7 @@ import { useAgents } from "../agents/agents-context";
 import { useChannels } from "../channels/channels-context";
 import { useConversation } from "../conversation/conversation-context";
 import { useDirectMessages } from "../conversation/direct-messages-context";
+import { useProjects } from "../projects/projects-context";
 import { useServerActions } from "../servers/server-actions";
 import { serverRoleCanAdminister } from "../servers/server-capabilities";
 import { useServerScope } from "../servers/server-scope";
@@ -33,13 +36,23 @@ import { useServerSettings } from "../servers/server-settings";
 import { serverUpdateBadge, showServerUpdate } from "../servers/server-update-flow";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
-import { StatusBarMount } from "../status-bar/StatusBarMount";
 import { usePresence } from "../team/team-context";
 import { SidebarUpdateIsland } from "../updates/SidebarUpdateIsland";
 import { useWindowPage } from "../window/window-page-context";
 import { DevWorktreeLabel } from "./DevWorktreeLabel";
 import { createSidebarAlertCards, SidebarAlertCards } from "./SidebarAlertCards";
 import { useSidebar } from "./sidebar-context";
+
+// Where the user dragged each project folder: a parent server folder and a sibling to sit before.
+// Saved on this computer only, because project folders are not part of the server layout.
+const projectPlacementsSchema = z.record(
+  z.string(),
+  z.object({ parentId: z.string().nullable(), beforeSectionId: z.string().nullable() }),
+);
+type ProjectPlacements = z.infer<typeof projectPlacementsSchema>;
+
+// Archived agents leave the list but keep their folder. Saved on this computer for each server.
+const archivedAgentsSchema = z.array(z.string());
 
 export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
   const { t } = useText();
@@ -134,6 +147,162 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     reorderPinnedSidebarItems,
     reorderSidebarPeople,
   } = useSidebar();
+  const projects = useProjects();
+  const projectSectionId = (projectId: string) => `project:${projectId}`;
+  const projectIdOfSection = (sectionId: string) =>
+    sectionId.startsWith("project:") ? sectionId.slice("project:".length) : null;
+  const projectSectionIds = createMemo(
+    () => new Set(projects.visibleProjects().map((project) => projectSectionId(project.id))),
+  );
+  // Projects show as folders of the old sidebar. The project folders are not saved in the server layout.
+  const placementKey = () => `codebot:project-folder-placement:${activeServerId()}`;
+  const readPlacements = (): ProjectPlacements => {
+    try {
+      const parsed = projectPlacementsSchema.safeParse(JSON.parse(window.localStorage.getItem(placementKey()) ?? "{}"));
+      return parsed.success ? parsed.data : {};
+    } catch {
+      return {};
+    }
+  };
+  const archivedKey = () => `codebot:archived-agents:${activeServerId()}`;
+  const readArchived = (): ReadonlySet<string> => {
+    try {
+      const parsed = archivedAgentsSchema.safeParse(JSON.parse(window.localStorage.getItem(archivedKey()) ?? "[]"));
+      return new Set(parsed.success ? parsed.data : []);
+    } catch {
+      return new Set();
+    }
+  };
+  const [archivedIds, setArchivedIds] = createSignal<ReadonlySet<string>>(readArchived());
+  createEffect(activeServerId, () => {
+    setArchivedIds(readArchived());
+  });
+  const setArchived = (agentId: string, archived: boolean) => {
+    const next = new Set(archivedIds());
+    if (archived) next.add(agentId);
+    else next.delete(agentId);
+    setArchivedIds(next);
+    try {
+      window.localStorage.setItem(archivedKey(), JSON.stringify([...next]));
+    } catch {
+      // The choice then lasts until the app restarts.
+    }
+  };
+  const listedAgents = createMemo(() => agentList().filter((agent) => !archivedIds().has(agent.id)));
+  const archivedAgents = createMemo(() => agentList().filter((agent) => archivedIds().has(agent.id)));
+  const [placements, setPlacements] = createSignal<ProjectPlacements>(readPlacements());
+  createEffect(activeServerId, () => {
+    setPlacements(readPlacements());
+  });
+  const placeProject = (projectId: string, placement: ProjectPlacements[string]) => {
+    const next = { ...placements(), [projectId]: placement };
+    setPlacements(next);
+    try {
+      window.localStorage.setItem(placementKey(), JSON.stringify(next));
+    } catch {
+      // The placement then lasts until the app restarts.
+    }
+  };
+  const mergedLayout = createMemo((): SidebarLayoutSnapshot => {
+    const base = sidebarLayout();
+    const list = projects.visibleProjects();
+    if (list.length === 0) return base;
+    const known = new Set(agentList().map((agent) => agent.id));
+    const assignments = { ...base.agentAssignments };
+    for (const project of list) {
+      for (const agentId of project.agentIds) {
+        if (known.has(agentId)) assignments[agentId] = projectSectionId(project.id);
+      }
+    }
+    const serverSectionIds = new Set(base.sections.map((section) => section.id));
+    const saved = placements();
+    const peopleFirst = base.order[0] === "people" ? ["people"] : [];
+    const order = [...base.order];
+    const topLevel: string[] = [];
+    const sections = list.map((project) => {
+      const id = projectSectionId(project.id);
+      const placement = saved[project.id];
+      const parentId = placement?.parentId && serverSectionIds.has(placement.parentId) ? placement.parentId : null;
+      if (!parentId) {
+        topLevel.push(id);
+        return { id, name: project.name };
+      }
+      const before = placement?.beforeSectionId ? order.indexOf(placement.beforeSectionId) : -1;
+      order.splice(before >= 0 ? before : order.indexOf(parentId) + 1, 0, id);
+      return { id, name: project.name, parentId };
+    });
+    order.splice(peopleFirst.length, 0, ...topLevel);
+    return {
+      ...base,
+      sections: [...sections, ...base.sections],
+      order,
+      agentAssignments: assignments,
+    };
+  });
+  const mutateLayout = (action: SidebarLayoutAction): Promise<void> => {
+    const ids = projectSectionIds();
+    if (action.type === "nest") {
+      const projectId = projectIdOfSection(action.sectionId);
+      if (projectId) {
+        if (action.parentId && ids.has(action.parentId)) return Promise.resolve();
+        placeProject(projectId, { parentId: action.parentId, beforeSectionId: action.beforeSectionId });
+        return Promise.resolve();
+      }
+      if (action.parentId && ids.has(action.parentId)) return Promise.resolve();
+      if (action.beforeSectionId && ids.has(action.beforeSectionId)) {
+        return mutateSidebarLayout({ ...action, beforeSectionId: null });
+      }
+      return mutateSidebarLayout(action);
+    }
+    if (actionTouchesProject(action)) return Promise.resolve();
+    return mutateSidebarLayout(action);
+  };
+  const actionTouchesProject = (action: SidebarLayoutAction) => {
+    const ids = projectSectionIds();
+    if ("sectionId" in action && action.sectionId && ids.has(action.sectionId)) return true;
+    if ("parentId" in action && action.parentId && ids.has(action.parentId)) return true;
+    if ("beforeSectionId" in action && action.beforeSectionId && ids.has(action.beforeSectionId)) return true;
+    const agentId = "agentId" in action ? action.agentId : undefined;
+    if (agentId) {
+      if (projects.visibleProjects().some((project) => project.agentIds.includes(agentId))) return true;
+    }
+    return false;
+  };
+  const newProjectChat = (projectId: string) => {
+    const agentId = projects.visibleProjects().find((project) => project.id === projectId)?.agentIds[0];
+    if (!agentId) {
+      projects.setSettingsProjectId(projectId);
+      return;
+    }
+    const start = newAgentThread();
+    if (start) start(agentId);
+    else selectAgent(agentId);
+  };
+  const sectionMenu = (sectionId: string) => {
+    const projectId = projectIdOfSection(sectionId);
+    const create = {
+      id: "new-project",
+      label: t("project.new"),
+      icon: BriefcaseBusiness,
+      onSelect: () => projects.setCreateOpen(true),
+    };
+    if (!projectId) return [create];
+    return [
+      {
+        id: "new-chat",
+        label: t("project.chat.new"),
+        icon: MessageCirclePlus,
+        onSelect: () => newProjectChat(projectId),
+      },
+      {
+        id: "settings",
+        label: t("project.settings.title"),
+        icon: Settings,
+        onSelect: () => projects.setSettingsProjectId(projectId),
+      },
+      create,
+    ];
+  };
   const alertCards = createSidebarAlertCards(activeServer);
   createEffect(serverSettingsOpen, (open, wasOpen) => {
     if (!open && wasOpen) alertCards.refresh();
@@ -152,7 +321,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
           : [];
   const visibleChannels = createMemo(() => sidebarChannels().filter((channel) => !channel.archived));
 
-  const { agentStates: sidebarAgentStates, agentMoods } = createAgentActivity();
+  const { agentStates: sidebarAgentStates, agentMoods, agentSubagents } = createAgentActivity();
 
   const waits = createMemo((): ThreadWaits => {
     const prompts = Object.values(pendingPrompts());
@@ -196,7 +365,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
           void channels.markAllRead();
         }}
         hasUnread={
-          agentList().some(
+          listedAgents().some(
             (agent) => !userPausedAgentIds().has(agent.id) && (agentUnreadReplies()[agent.id] ?? 0) > 0,
           ) || channels.hasUnread()
         }
@@ -232,7 +401,10 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
               }
             : undefined
         }
-        agents={agentList()}
+        agents={listedAgents()}
+        archivedAgents={archivedAgents()}
+        onArchiveAgent={(agentId) => setArchived(agentId, true)}
+        onUnarchiveAgent={(agentId) => setArchived(agentId, false)}
         activeAgentId={activeAgentId()}
         showPeople={props.peopleEnabled}
         people={directPeople()}
@@ -242,15 +414,21 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         channelWaits={channelWaits()}
         channelPreviewsPending={!channels.state.listed}
         agentMoods={agentMoods()}
-        layout={sidebarLayout()}
+        agentSubagents={agentSubagents()}
+        layout={mergedLayout()}
         layoutMutable={activeServerSupportsCapability("sidebar-layout")}
         chatOrder={layout.sidebarChatOrder()}
         onChatOrderChange={layout.setSidebarChatOrder}
+        rowSize={layout.sidebarRowSize()}
+        onRowSizeChange={layout.setSidebarRowSize}
         tabIds={sidebarTabIds()}
         onTabIdsChange={setSidebarTabIds}
         foldersSupported={activeServerSupportsCapability("sidebar-folders-v1")}
         collapsedSectionIds={collapsedSidebarSectionIds()}
-        onMutateLayout={mutateSidebarLayout}
+        onMutateLayout={mutateLayout}
+        sectionMenu={sectionMenu}
+        onCreateProject={() => projects.setCreateOpen(true)}
+        lockedSectionIds={projectSectionIds()}
         sectionDuplicateSupported={
           activeServerSupportsCapability("agent-duplication") && activeServerSupportsCapability("sidebar-layout")
         }
@@ -309,15 +487,6 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
               onOpenStorage={(serverId) => openServerSettings(serverId, null, "storage")}
             />
             <SidebarUpdateIsland />
-            <Show when={!platform.landingPreview}>
-              <StatusBarMount
-                onManageMachines={
-                  activeServer()?.kind === "local"
-                    ? () => openServerSettings(activeServerId(), null, "local-models")
-                    : undefined
-                }
-              />
-            </Show>
           </>
         }
         onOpenMarketplace={() => setSkillsMarketplaceOpen(true)}

@@ -1,15 +1,18 @@
-import { isUpdateActivePhase } from "@codebot/contracts/ipc";
+import { agentProviderName, isUpdateActivePhase } from "@codebot/contracts/ipc";
 import { AGENT_TASKS_CAPABILITY } from "@codebot/contracts/team-protocol/agent-tasks-v1";
 import { CRM_CAPABILITY } from "@codebot/contracts/team-protocol/crm-v1";
+import { LogIn, Plus } from "@codebot/ui";
 import { ServerMenu } from "@codebot/ui/features/servers/ServerMenu";
-import { PageRail, type PageRailPage } from "@codebot/ui/features/window/PageRail";
+import { PageRail, type PageRailPage, type RailMenuItem } from "@codebot/ui/features/window/PageRail";
 import { useText } from "@codebot/ui/text";
 import { Show } from "solid-js";
 import { appPort } from "../../app-port";
 import { useLayout } from "../../layout";
 import { WorkflowsPage } from "../../lazy-views";
 import { usePlatform } from "../../platform";
+import { useProviders } from "../../providers";
 import { useAdvancedFeatures } from "../advanced/advanced-features-context";
+import { useAgents } from "../agents/agents-context";
 import { useCustomAgents } from "../custom-agents/custom-agents-context";
 import { serverHasStorage } from "../files/storage-usage";
 import { useServerActions } from "../servers/server-actions";
@@ -68,6 +71,22 @@ export function WorkspacePageRail(props: { hidden: boolean; projects?: boolean }
     if (!server || !activeServerHasProviderSettings(server)) return undefined;
     return (button: HTMLElement) => openServerSettings(server.id, button, "providers");
   };
+  const { agentStatus } = useAgents();
+  const providers = useProviders();
+  // Right-click on a provider ring: sign in to each provider that needs it, and add another provider.
+  const usageMenu = (): RailMenuItem[] => {
+    const signIns = (agentStatus().providers ?? [])
+      .filter((provider) => provider.off !== true && provider.state === "sign-in-required")
+      .map(
+        (provider): RailMenuItem => ({
+          label: text.t("app.rail.signIn", { name: provider.displayName ?? agentProviderName(provider.id) }),
+          icon: LogIn,
+          open: () => void providers.connectProvider(provider.id),
+        }),
+      );
+    const open = openProviders();
+    return [...signIns, ...(open ? [{ label: text.t("app.rail.addProvider"), icon: Plus, open }] : [])];
+  };
   const crmShown = () => serverCanAdminister(activeServer(), CRM_CAPABILITY) && usage.crmEnabled() === true;
   function crmRailAction(): ((button: HTMLElement) => void) | undefined {
     return crmShown() ? windowPage.openCrm : undefined;
@@ -93,6 +112,7 @@ export function WorkspacePageRail(props: { hidden: boolean; projects?: boolean }
       pinned={layout.railPinned()}
       onPinChange={layout.setRailPinned}
       usageRows={usageRows()}
+      usageMenu={usageMenu}
       customAgentUsage={localAgentUsage()}
       mediaCredits={mediaCredits()}
       onMediaCredits={(provider) => {

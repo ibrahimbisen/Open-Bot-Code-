@@ -3,6 +3,7 @@ import { Show } from "solid-js";
 import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { ChannelAvatar } from "../channels/ChannelAvatar";
+import { sidebarArchivedInSection } from "./sidebar-archived";
 import { useSidebarScope } from "./sidebar-scope";
 
 export function SidebarDialogs() {
@@ -75,7 +76,12 @@ export function SidebarDialogs() {
             pending={deleting()}
             error={deleteError()}
             title={t("sidebar.delete.title", { name: section().name })}
-            description={t("sidebar.delete.sectionDescription")}
+            description={(() => {
+              const archived = sidebarArchivedInSection(props.archivedAgents, props.layout, section().id).length;
+              return archived > 0
+                ? `${t("sidebar.delete.sectionDescription")} ${t("sidebar.delete.sectionArchived", { count: archived })}`
+                : t("sidebar.delete.sectionDescription");
+            })()}
             onConfirm={confirmSectionDelete}
           />
         )}

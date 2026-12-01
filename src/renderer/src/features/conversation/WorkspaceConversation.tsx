@@ -35,12 +35,14 @@ import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import { conversationThreads } from "../agent-threads/conversation-threads";
 import { useAgentActions } from "../agents/agent-actions";
+import { useSubagentLists } from "../agents/agent-activity";
 import { attentionKey } from "../agents/agent-runtime-snapshot";
 import { agentTakeoverTabIds, agentThreadAttention } from "../agents/agent-thread-attention";
 import { useAgents } from "../agents/agents-context";
 import { agentsPort } from "../agents/agents-port";
 import { withHostAccountUsage } from "../agents/host-provider-accounts";
 import { createRemoteAgentAdmin, updateRemoteAgent } from "../agents/remote-agent-admin";
+import { runningSubagentCounts } from "../agents/running-subagents";
 import { useBrowserTabs } from "../browser/browser-context";
 import { useChannels } from "../channels/channels-context";
 import { useConnectors } from "../connectors/connectors-context";
@@ -153,6 +155,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     reorderQueue,
     stopActiveTurn,
     stoppableSubagentTurn,
+    subagentTurns,
     backgroundWork,
     usageLimits,
     usageLimitedModels,
@@ -189,6 +192,14 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
   } = useBrowserTabs();
   const browserTabNoticeShown = () => !platform.landingPreview && activeServerSupportsCapability("browser-control");
   const { activeRemoteDesktopSession, remoteDesktopWorkspaceVisible, openRemoteDesktopWorkspace } = useRemoteDesktop();
+  const subagentLists = useSubagentLists();
+  const runningSubagents = createMemo(() => {
+    const agentId = activeAgent()?.id;
+    if (!agentId) return undefined;
+    return runningSubagentCounts({ agentIds: [agentId], subagentTurns: subagentTurns(), lists: subagentLists })[
+      agentId
+    ];
+  });
   const remoteLoading = () =>
     activeServer()?.kind === "remote" && (!serverScope.loaded() || !conversations[activeAgent()?.id ?? ""]?.loaded);
   const panelAgentStatus = () => (remoteLoading() ? { ...agentStatus(), phase: "starting" as const } : agentStatus());
@@ -587,6 +598,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         browserTakeover={activeBrowserTakeover()}
         activeTurnId={activeAgent() ? activeTurns()[activeAgent()?.id ?? ""] : null}
         subagentTurnId={stoppableSubagentTurn(activeAgent())}
+        runningSubagents={runningSubagents()}
         activityDetail={activeAgent() ? turnProgress()[activeAgent()?.id ?? ""]?.detail : undefined}
         activityRunning={activeAgent() ? turnProgress()[activeAgent()?.id ?? ""]?.running : undefined}
         activityKind={activeAgent() ? turnProgress()[activeAgent()?.id ?? ""]?.activity : undefined}

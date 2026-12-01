@@ -10,6 +10,7 @@ import { WindowBackdropBubbles } from "./features/window/backdrop-bubbles";
 import { readChatWindowTarget } from "./features/window/chat-window";
 import { syncLogoColor } from "./logo-color";
 import { startRendererTiming } from "./renderer-timing";
+import { syncWindowZoom } from "./window-zoom";
 import "./styles.css";
 
 const root = document.getElementById("root");
@@ -26,6 +27,7 @@ if (__CODEBOT_PERF_PROBES__) {
 installPointerFocusGuard();
 syncAppearance({ windowGlass: true });
 syncLogoColor();
+syncWindowZoom();
 startActionSounds();
 startRendererTiming();
 

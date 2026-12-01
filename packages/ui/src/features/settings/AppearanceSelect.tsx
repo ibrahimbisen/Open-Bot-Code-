@@ -1,8 +1,14 @@
-import { APP_APPEARANCES, type AppAppearance, isAppAppearance } from "@codebot/contracts/app-appearance";
+import {
+  APP_APPEARANCES,
+  type AppAppearance,
+  type AppThemePalette,
+  isAppAppearance,
+} from "@codebot/contracts/app-appearance";
+import { CODEBOT_DARK_PALETTE, CODEBOT_LIGHT_PALETTE } from "@codebot/contracts/app-theme-defaults";
 import type { AppTextKey } from "@codebot/i18n";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@codebot/ui";
+import { RadioGroup, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@codebot/ui";
 import type { JSX } from "@solidjs/web";
-import { createMemo } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { useText } from "../../text";
 
 export type AppearanceSelectValue = AppAppearance | `palette:${string}`;
@@ -41,6 +47,8 @@ function sameValues(before: readonly AppearanceSelectValue[], after: readonly Ap
 export interface AppearanceSelectPalette {
   id: string;
   name: string;
+  scheme?: "light" | "dark";
+  colors?: AppThemePalette["colors"];
 }
 
 export interface AppearanceSelectProps {
@@ -48,6 +56,8 @@ export interface AppearanceSelectProps {
   onChange: (value: AppearanceSelectValue) => void;
   palettes?: readonly AppearanceSelectPalette[] | undefined;
   mount?: HTMLElement | undefined;
+  /** "gallery" shows a small preview of each theme instead of a dropdown. */
+  variant?: "select" | "gallery";
 }
 
 export function AppearanceSelect(props: AppearanceSelectProps): JSX.Element {
@@ -66,6 +76,52 @@ export function AppearanceSelect(props: AppearanceSelectProps): JSX.Element {
     return props.palettes?.find((palette) => palette.id === id)?.name ?? "";
   };
 
+  // The built-in palettes all start with the product name; the tile drops it to stay readable.
+  const shortLabel = (value: AppearanceSelectValue) => label(value).replace(/^OpenBot Code /u, "");
+  const colorsOf = (value: AppearanceSelectValue): AppThemePalette["colors"] | undefined => {
+    if (value === "light") return CODEBOT_LIGHT_PALETTE.colors;
+    if (value === "dark" || value === "system") return CODEBOT_DARK_PALETTE.colors;
+    const id = paletteOfSelectValue(value);
+    return props.palettes?.find((palette) => palette.id === id)?.colors;
+  };
+
+  if (props.variant === "gallery")
+    return (
+      <RadioGroup.Root
+        class="settings-backdrop-gallery settings-theme-gallery"
+        aria-label={t("settings.appearance.theme.title")}
+        value={props.value}
+        onChange={(next) => {
+          const value = options().find((entry) => entry === next);
+          if (value && value !== props.value) props.onChange(value);
+        }}
+      >
+        <For each={options()}>
+          {(option) => (
+            <RadioGroup.Item class="settings-backdrop-tile" value={option}>
+              <RadioGroup.ItemInput />
+              <RadioGroup.ItemControl class="settings-backdrop-card">
+                <span class="settings-backdrop-thumb settings-theme-thumb">
+                  <Show
+                    when={option === "system"}
+                    fallback={<ThemeMiniWindow colors={colorsOf(option) ?? CODEBOT_DARK_PALETTE.colors} />}
+                  >
+                    <span class="settings-theme-split">
+                      <ThemeMiniWindow colors={CODEBOT_LIGHT_PALETTE.colors} />
+                      <ThemeMiniWindow colors={CODEBOT_DARK_PALETTE.colors} />
+                    </span>
+                  </Show>
+                </span>
+                <RadioGroup.ItemLabel class="settings-backdrop-name" title={label(option)}>
+                  {shortLabel(option)}
+                </RadioGroup.ItemLabel>
+              </RadioGroup.ItemControl>
+            </RadioGroup.Item>
+          )}
+        </For>
+      </RadioGroup.Root>
+    );
+
   return (
     <Select<AppearanceSelectValue>
       class="settings-modal-select settings-modal-theme-select"
@@ -80,5 +136,27 @@ export function AppearanceSelect(props: AppearanceSelectProps): JSX.Element {
       </SelectTrigger>
       <SelectContent mount={props.mount} />
     </Select>
+  );
+}
+
+/** A tiny window drawn in the colors of a theme: frame, sidebar rows, a message and the accent. */
+function ThemeMiniWindow(props: { colors: AppThemePalette["colors"] }): JSX.Element {
+  return (
+    <span class="settings-theme-window" style={{ background: props.colors.frame }} aria-hidden="true">
+      <span class="settings-theme-sidebar" style={{ background: props.colors.sidebar }}>
+        <span class="settings-theme-line" style={{ background: props.colors.textMuted }} />
+        <span class="settings-theme-line" style={{ background: props.colors.textMuted }} />
+        <span class="settings-theme-line" style={{ background: props.colors.textMuted }} />
+      </span>
+      <span class="settings-theme-canvas" style={{ background: props.colors.canvas }}>
+        <span
+          class="settings-theme-bubble"
+          style={{ background: props.colors.surface, "border-color": props.colors.border }}
+        >
+          <span class="settings-theme-line" style={{ background: props.colors.text }} />
+        </span>
+        <span class="settings-theme-accent" style={{ background: props.colors.accent }} />
+      </span>
+    </span>
   );
 }

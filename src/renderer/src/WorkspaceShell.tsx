@@ -11,6 +11,7 @@ import { useText } from "@codebot/ui/text";
 import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { useAccountUsagePolling } from "./features/account/account-usage-polling";
 import { AgentDockHost, useAgentDockPlacement } from "./features/agent-dock/AgentDockHost";
+import { useAgentThreads } from "./features/agent-threads/agent-threads-context";
 import { useAgents } from "./features/agents/agents-context";
 import { WorkspaceAgentSetup } from "./features/agents/WorkspaceAgentSetup";
 import { useChannels } from "./features/channels/channels-context";
@@ -24,7 +25,7 @@ import { useCustomAgentUsagePolling } from "./features/custom-agents/custom-agen
 import { serverHasStorage } from "./features/files/storage-usage";
 import { WorkspaceServerOnboarding } from "./features/onboarding/WorkspaceServerOnboarding";
 import { ProjectsLeftBar } from "./features/projects/ProjectsLeftBar";
-import { ProjectsWorkspace } from "./features/projects/ProjectsWorkspace";
+import { ProjectDialogsHost, ProjectsWorkspace } from "./features/projects/ProjectsWorkspace";
 import { useProjects } from "./features/projects/projects-context";
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
 import { createRoutineTimezonePrompt, desktopRoutineZoneTargets } from "./features/schedule/routine-timezone-prompt";
@@ -60,7 +61,8 @@ export function WorkspaceShell(props: {
 }) {
   const platform = usePlatform();
   const chatWindow = platform.chatWindow !== null;
-  const projectShell = !chatWindow;
+  // The owner chose the OpenBot layout (sidebar + top bar). Projects show as sidebar folders.
+  const projectShell = false;
   const { sourceText, t } = useText();
   const scope = useServerScope();
   const settings = useSettings();
@@ -84,7 +86,14 @@ export function WorkspaceShell(props: {
   const agentDockPlacement = useAgentDockPlacement();
   const windowAgentDock = () => agentDockPlacement() === "window" && activeServer() !== undefined;
   const { agentSetupOpen, serverOnboardingOpen, activeAgent, agentList, agentListSettled } = useAgents();
-  const projects = projectShell ? useProjects() : undefined;
+  const projects = chatWindow ? undefined : useProjects();
+  const agentThreadsForShortcuts = useAgentThreads();
+  const startChatForActiveAgent = () => {
+    const agent = activeAgent();
+    if (!agent) return false;
+    agentThreadsForShortcuts.startNew(agent.id);
+    return true;
+  };
   const { globalSearchOpen, setGlobalSearchVisibility } = useNavigation();
   const { conversations, retryConversation } = useConversation();
   const activeConversation = () => conversations[activeAgent()?.id ?? ""];
@@ -309,8 +318,7 @@ export function WorkspaceShell(props: {
     useWorkspaceShortcuts({
       newAgent: () => {
         if (!activeServer() || platform.landingPreview) return false;
-        projects?.newChat();
-        return true;
+        return startChatForActiveAgent();
       },
       toggleSidebar: () => {
         if (layout.sidebarClosed()) layout.expandSidebar();
@@ -318,9 +326,8 @@ export function WorkspaceShell(props: {
         return true;
       },
       newChat: () => {
-        if (!activeServer() || platform.landingPreview || !projects) return false;
-        projects.newChat();
-        return true;
+        if (!activeServer() || platform.landingPreview) return false;
+        return startChatForActiveAgent();
       },
       switchProject: () => {
         const list = projects?.visibleProjects() ?? [];
@@ -414,6 +421,7 @@ export function WorkspaceShell(props: {
               <WorkspaceOverlays account={props.account} />
               <Show when={!chatWindow}>
                 <ServerUpdateDialogHost hosts={remoteHosts()} />
+                <ProjectDialogsHost />
                 <AgentDockHost />
               </Show>
             </>

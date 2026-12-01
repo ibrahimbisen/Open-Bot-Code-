@@ -6,6 +6,11 @@
   pointer-events: none;
 }
 
+.chat-backdrop.chat-backdrop-preview {
+  position: absolute;
+  z-index: auto;
+}
+
 .chat-backdrop > canvas {
   display: block;
   image-rendering: pixelated;

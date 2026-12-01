@@ -4,19 +4,22 @@ import { REDUCED_MOTION_QUERY } from "../../utils";
 import { CHAT_BACKDROP_BASE, type ChatBackdropScene, paintChatBackdrop } from "./chat-backdrop";
 
 const CELL = 6;
+const PREVIEW_CELL = 3;
 const FRAME_MS = 50;
 const STILL_TIME = 42;
 
-export function ChatBackdrop(props: { scene: ChatBackdropScene }) {
+/** `preview` draws a small copy that fills its parent box, with finer pixels. */
+export function ChatBackdrop(props: { scene: ChatBackdropScene; preview?: boolean }) {
   let host: HTMLDivElement | undefined;
   let canvas: HTMLCanvasElement | undefined;
   createEffect(
-    () => ({ scene: props.scene, dark: documentColorScheme() === "dark" }),
-    ({ scene, dark }) => {
+    () => ({ scene: props.scene, dark: documentColorScheme() === "dark", preview: props.preview === true }),
+    ({ scene, dark, preview }) => {
       const box = host;
       const context = canvas?.getContext("2d");
       if (!box || !canvas || !context) return;
       const element = canvas;
+      const cell = preview ? PREVIEW_CELL : CELL;
       const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
       const start = performance.now();
       let width = 0;
@@ -43,15 +46,15 @@ export function ChatBackdrop(props: { scene: ChatBackdropScene }) {
         request = window.requestAnimationFrame(tick);
       }
       const resize = () => {
-        const nextWidth = Math.max(1, Math.ceil(box.clientWidth / CELL));
-        const nextHeight = Math.max(1, Math.ceil(box.clientHeight / CELL));
+        const nextWidth = Math.max(1, Math.ceil(box.clientWidth / cell));
+        const nextHeight = Math.max(1, Math.ceil(box.clientHeight / cell));
         if (nextWidth === width && nextHeight === height) return;
         width = nextWidth;
         height = nextHeight;
         element.width = width;
         element.height = height;
-        element.style.width = `${width * CELL}px`;
-        element.style.height = `${height * CELL}px`;
+        element.style.width = `${width * cell}px`;
+        element.style.height = `${height * cell}px`;
         paint(performance.now());
       };
       const motionChanged = () => {
@@ -82,7 +85,7 @@ export function ChatBackdrop(props: { scene: ChatBackdropScene }) {
       ref={(element) => {
         host = element;
       }}
-      class="chat-backdrop"
+      class={props.preview ? "chat-backdrop chat-backdrop-preview" : "chat-backdrop"}
       style={{ "background-color": CHAT_BACKDROP_BASE[props.scene][documentColorScheme()] }}
       aria-hidden="true"
     >

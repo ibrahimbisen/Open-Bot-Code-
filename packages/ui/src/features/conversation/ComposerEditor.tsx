@@ -7,7 +7,7 @@ import {
 } from "@codebot/contracts/chat-tag-references";
 import { INPUT_LIMITS } from "@codebot/contracts/input-limits";
 import type { DraftAttachment, SlashCommandEntry, SlashCommandScreen } from "@codebot/contracts/ipc";
-import { AppWindow, Badge, Blocks, Listbox, Puzzle, Slash, Split, UsersRound } from "@codebot/ui";
+import { AppWindow, Badge, Blocks, Listbox, Puzzle, Split, UsersRound } from "@codebot/ui";
 import { usesTouchLayout } from "@codebot/ui/utils";
 import { Dynamic, type JSX, Portal } from "@solidjs/web";
 import {
@@ -1302,11 +1302,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                         <span class="mention-picker-skill-icon" aria-hidden="true">
                           <UsersRound />
                         </span>
-                      ) : option.type === "command" ? (
-                        <span class="mention-picker-skill-icon" aria-hidden="true">
-                          <Slash />
-                        </span>
-                      ) : option.type === "skill" ? (
+                      ) : option.type === "command" ? null : option.type === "skill" ? (
                         <span class="mention-picker-skill-icon" aria-hidden="true">
                           <Puzzle />
                         </span>

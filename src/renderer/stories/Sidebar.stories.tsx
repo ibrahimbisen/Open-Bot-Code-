@@ -468,6 +468,22 @@ export const UsageLimit: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
+/** The main turn has ended while 14 background subagents still run; another bot's count is not loaded yet. */
+export const RunningSubagents: Story = {
+  args: {
+    agentStates: { chief: { kind: "working" }, research: { kind: "working" } },
+    agentMoods: { chief: "working", research: "working" },
+    agentSubagents: { chief: 14, research: 0 },
+    pinnedItems: [],
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const RunningSubagentsSmall: Story = {
+  args: { ...RunningSubagents.args, rowSize: "small" },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
 function storyThread(id: string, title: string, minutes: number, status: ThreadItem["status"], unread = 0): ThreadItem {
   return {
     id,

@@ -1,4 +1,15 @@
-import { ArrowDownWideNarrow, Badge, Check, ChevronRight, DropdownMenu, Filter, Folder, Minus, X } from "@codebot/ui";
+import {
+  ArrowDownWideNarrow,
+  Badge,
+  Bot,
+  Check,
+  ChevronRight,
+  DropdownMenu,
+  Filter,
+  Folder,
+  Minus,
+  X,
+} from "@codebot/ui";
 import { For, Show } from "solid-js";
 import { useText } from "../../text";
 import {
@@ -13,7 +24,12 @@ import {
   sidebarToggleFolder,
 } from "./sidebar-list-filter";
 import { useSidebarScope } from "./sidebar-scope";
-import { SIDEBAR_CHAT_ORDER_LABEL, SIDEBAR_CHAT_ORDERS } from "./sidebar-types";
+import {
+  SIDEBAR_CHAT_ORDER_LABEL,
+  SIDEBAR_CHAT_ORDERS,
+  SIDEBAR_ROW_SIZE_LABEL,
+  SIDEBAR_ROW_SIZES,
+} from "./sidebar-types";
 
 export function MenuMark(props: { on: boolean; mixed?: boolean }) {
   return (
@@ -204,6 +220,43 @@ export function SidebarFilterMenu() {
                             <DropdownMenu.RadioItem value={order} closeOnSelect>
                               <MenuMark on={(props.chatOrder ?? "manual") === order} />
                               <span>{t(SIDEBAR_CHAT_ORDER_LABEL[order])}</span>
+                            </DropdownMenu.RadioItem>
+                          )}
+                        </For>
+                      </DropdownMenu.RadioGroup>
+                    </DropdownMenu.SubContent>
+                  </DropdownMenu.Portal>
+                </DropdownMenu.Sub>
+              </>
+            )}
+          </Show>
+          <Show when={props.onRowSizeChange}>
+            {(onRowSizeChange) => (
+              <>
+                <DropdownMenu.Separator />
+                <DropdownMenu.Sub overlap gutter={4}>
+                  <DropdownMenu.SubTrigger>
+                    <Bot class="agent-context-icon size-4" aria-hidden="true" />
+                    <span>{t("sidebar.rowSize.title")}</span>
+                    <ChevronRight class="sidebar-filter-sub-chevron size-4" aria-hidden="true" />
+                  </DropdownMenu.SubTrigger>
+                  <DropdownMenu.Portal>
+                    <DropdownMenu.SubContent
+                      class="ui-action-menu sidebar-filter-menu-content"
+                      aria-label={t("sidebar.rowSize.title")}
+                    >
+                      <DropdownMenu.RadioGroup
+                        value={props.rowSize ?? "large"}
+                        onChange={(value: string) => {
+                          const size = SIDEBAR_ROW_SIZES.find((candidate) => candidate === value);
+                          if (size) onRowSizeChange()(size);
+                        }}
+                      >
+                        <For each={SIDEBAR_ROW_SIZES}>
+                          {(size) => (
+                            <DropdownMenu.RadioItem value={size} closeOnSelect>
+                              <MenuMark on={(props.rowSize ?? "large") === size} />
+                              <span>{t(SIDEBAR_ROW_SIZE_LABEL[size])}</span>
                             </DropdownMenu.RadioItem>
                           )}
                         </For>

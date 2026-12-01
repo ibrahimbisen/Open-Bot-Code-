@@ -1,4 +1,7 @@
 .app-window {
+  /* macOS draws the window buttons in screen pixels; --window-zoom (set by window-zoom.ts) turns that into CSS pixels
+     when the interface size is not 100%. The page rail is 52px wide. */
+  --window-buttons-clear: max(var(--codebot-space-6), calc(78px / var(--window-zoom, 1) - 52px));
   --window-frame: var(--codebot-bg-frame);
   --window-edge: var(--codebot-space-1);
   --window-hairline-height: var(--codebot-icon-lg);
@@ -45,7 +48,7 @@
     > .app-frame-platform-darwin:not(.app-frame-with-server-rail, .web-app-frame)
     > .sidebar:not(.sidebar-compact)
     .sidebar-topbar {
-    padding-inline-start: var(--codebot-space-6);
+    padding-inline-start: var(--window-buttons-clear);
   }
 
   .app-window > .window-rail:not([hidden]) ~ .app-frame-edge {
@@ -73,7 +76,7 @@
   .app-window
     > .window-rail:not([hidden])
     ~ .app-frame-edge.app-frame-platform-darwin:not(.app-frame-with-server-rail, .web-app-frame) {
-    --top-row-controls-start: var(--codebot-space-6);
+    --top-row-controls-start: var(--window-buttons-clear);
   }
 
   .app-window > .window-rail:not([hidden]) ~ .app-frame-edge:has(> .sidebar .sidebar-history-button) {
@@ -1266,5 +1269,87 @@
     :is(.conversation-panel > .conversation-header, .side-panel-docked > .side-panel-header)
     > .tab-shape {
     transition: none;
+  }
+}
+
+/* The one-time entrance after the cold-start splash. window-assemble.ts sets the root attribute and each
+   piece's attribute and delay, then removes them; every keyframe ends on the element's own values. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-codebot-window-assemble] .app-window {
+    --window-assemble-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --window-assemble-blur: 14px;
+    animation: window-assemble-open 900ms var(--window-assemble-ease) both;
+  }
+
+  :root[data-codebot-window-assemble][data-codebot-no-blur] .app-window {
+    --window-assemble-blur: 0px;
+  }
+
+  :root[data-codebot-window-assemble] .app-window::after {
+    position: fixed;
+    z-index: var(--codebot-layer-dropdown);
+    inset: 0;
+    background: linear-gradient(
+      100deg,
+      var(--codebot-transparent) 30%,
+      var(--codebot-accent-strong) 50%,
+      var(--codebot-transparent) 70%
+    );
+    content: "";
+    pointer-events: none;
+    animation: window-assemble-sweep 1100ms ease 750ms both;
+  }
+
+  :root[data-codebot-window-assemble] .app-window [data-window-assemble] {
+    animation: window-assemble-up 550ms var(--window-assemble-ease) var(--window-assemble-delay, 0ms) both;
+  }
+
+  :root[data-codebot-window-assemble] .app-window [data-window-assemble="left"] {
+    animation-name: window-assemble-left;
+  }
+
+  :root[data-codebot-window-assemble] .app-window [data-window-assemble] > .agent-row-avatar {
+    animation: window-assemble-pop 500ms cubic-bezier(0.3, 1.6, 0.5, 1) calc(var(--window-assemble-delay, 0ms) + 100ms)
+      both;
+  }
+}
+
+@keyframes window-assemble-open {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    filter: blur(var(--window-assemble-blur));
+  }
+}
+
+@keyframes window-assemble-up {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+@keyframes window-assemble-left {
+  from {
+    opacity: 0;
+    translate: calc(-1 * var(--codebot-space-3)) 0;
+  }
+}
+
+@keyframes window-assemble-pop {
+  from {
+    scale: 0.3;
+  }
+}
+
+@keyframes window-assemble-sweep {
+  from {
+    opacity: 1;
+    translate: -120% 0;
+  }
+
+  to {
+    opacity: 0;
+    translate: 120% 0;
   }
 }

@@ -111,6 +111,8 @@ export interface AppLoadingScreenProps {
   ready?: boolean | undefined;
   onExited?: (() => void) | undefined;
   onMountViews?: (() => void) | undefined;
+  /** The screen has started fading out over the views behind it. */
+  onExitStart?: (() => void) | undefined;
   scene?: "pile" | "thinking" | "quiet";
   seed?: number;
   label?: string;
@@ -226,7 +228,9 @@ export function AppLoadingScreen(props: AppLoadingScreenProps) {
 
   function handleAnimationStart(event: AnimationEvent): void {
     if (event.animationName === ENTER_ANIMATION) shownAt = performance.now();
-    if (event.animationName === EXIT_ANIMATION && event.target === event.currentTarget) mountViews();
+    if (event.animationName !== EXIT_ANIMATION || event.target !== event.currentTarget) return;
+    mountViews();
+    props.onExitStart?.();
   }
 
   function handleAnimationEnd(event: AnimationEvent): void {

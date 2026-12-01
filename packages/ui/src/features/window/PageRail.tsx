@@ -30,7 +30,7 @@ import { useText } from "@codebot/ui/text";
 import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 
-interface RailMenuItem {
+export interface RailMenuItem {
   label: string;
   icon: typeof Bot;
   open: (button: HTMLElement) => void;
@@ -62,8 +62,23 @@ function RailContextMenu(props: {
   );
 }
 
+/** Tooltip body: the page name, and on a second line what the page is for. */
+function RailTip(props: { label: string; hint?: string | undefined }) {
+  return (
+    <Show when={props.hint} fallback={props.label}>
+      {(hint) => (
+        <span class="window-rail-tip">
+          <span class="window-rail-tip-name">{props.label}</span>
+          <span class="window-rail-tip-hint">{hint()}</span>
+        </span>
+      )}
+    </Show>
+  );
+}
+
 function RailButton(props: {
   label: string;
+  hint?: string | undefined;
   card?: () => JSX.Element;
   current?: boolean;
   class?: string;
@@ -120,7 +135,7 @@ function RailButton(props: {
     <Show
       when={props.card}
       fallback={
-        <MotionTooltip content={props.label} suppressed={menuOpen()}>
+        <MotionTooltip content={<RailTip label={props.label} hint={props.hint} />} suppressed={menuOpen()}>
           {button()}
         </MotionTooltip>
       }
@@ -161,6 +176,7 @@ function UsageRings(props: {
   row: AccountUsageProviderRow;
   shared: readonly AccountUsageProviderRow[];
   onOpen: (button: HTMLElement) => void;
+  menu?: readonly RailMenuItem[] | undefined;
 }) {
   const { t, format } = useText();
   const rows = () => [props.row, ...props.shared];
@@ -188,6 +204,7 @@ function UsageRings(props: {
       label={label()}
       card={() => <UsageCard rows={rows()} />}
       class="window-rail-usage"
+      menu={props.menu && props.menu.length > 0 ? props.menu : undefined}
       onClick={props.onOpen}
     >
       <svg class="window-rail-usage-ring" viewBox={`0 0 ${RING.size} ${RING.size}`} fill="none" aria-hidden="true">
@@ -426,6 +443,8 @@ export interface PageRailProps {
   pinned: readonly PageRailPinnablePage[];
   onPinChange: (page: PageRailPinnablePage, pinned: boolean) => void;
   usageRows: readonly AccountUsageProviderRow[];
+  /** Right-click items of a provider usage ring, such as sign-in and add provider. */
+  usageMenu?: ((row: AccountUsageProviderRow) => readonly RailMenuItem[]) | undefined;
   customAgentUsage?: readonly CustomAgentUsageRailRow[] | undefined;
   mediaCredits?: readonly MediaCreditsRailRow[] | undefined;
   onMediaCredits?: ((provider: MediaCreditsRailRow["provider"]) => void) | undefined;
@@ -453,6 +472,7 @@ export interface PageRailProps {
 interface RailPage {
   id: PageRailPinnablePage;
   label: string;
+  hint: string;
   icon: typeof Bot;
   open: (button: HTMLElement) => void;
   preload?: (() => void) | undefined;
@@ -482,7 +502,10 @@ function RailMoreMenu(props: {
       onOpenChange={changeOpen}
       getAnchorRect={(element?: HTMLElement) => anchor ?? element?.getBoundingClientRect()}
     >
-      <MotionTooltip content={t("app.rail.more")} suppressed={open()}>
+      <MotionTooltip
+        content={<RailTip label={t("app.rail.more")} hint={t("app.rail.hint.more")} />}
+        suppressed={open()}
+      >
         <DropdownMenu.Trigger
           ref={(element: HTMLElement) => {
             trigger = element;
@@ -644,30 +667,56 @@ export function PageRail(props: PageRailProps) {
       list.push({
         id: "workflows",
         label: t("app.rail.workflows"),
+        hint: t("app.rail.hint.workflows"),
         icon: Waypoints,
         open: () => onWorkflows(),
         preload: props.onPreloadWorkflows,
       });
     }
     if (onTasks) {
-      list.push({ id: "tasks", label: t("app.rail.tasks"), icon: ListChecks, open: onTasks });
+      list.push({
+        id: "tasks",
+        label: t("app.rail.tasks"),
+        hint: t("app.rail.hint.tasks"),
+        icon: ListChecks,
+        open: onTasks,
+      });
     }
     if (onSchedule) {
       list.push({
         id: "schedule",
         label: t("app.rail.schedule"),
+        hint: t("app.rail.hint.schedule"),
         icon: CalendarClock,
         open: onSchedule,
       });
     }
-    list.push({ id: "usage", label: t("app.rail.usage"), icon: ChartArea, open: props.onUsage });
+    list.push({
+      id: "usage",
+      label: t("app.rail.usage"),
+      hint: t("app.rail.hint.usage"),
+      icon: ChartArea,
+      open: props.onUsage,
+    });
     const onLibrary = props.onLibrary;
     if (onLibrary) {
-      list.push({ id: "library", label: t("app.rail.library"), icon: GalleryVerticalEnd, open: onLibrary });
+      list.push({
+        id: "library",
+        label: t("app.rail.library"),
+        hint: t("app.rail.hint.library"),
+        icon: GalleryVerticalEnd,
+        open: onLibrary,
+      });
     }
     const onProviders = props.onProviders;
     if (onProviders) {
-      list.push({ id: "providers", label: t("app.rail.providers"), icon: Sparkles, open: onProviders });
+      list.push({
+        id: "providers",
+        label: t("app.rail.providers"),
+        hint: t("app.rail.hint.providers"),
+        icon: Sparkles,
+        open: onProviders,
+      });
     }
     const onCrm = props.onCrm;
     if (onCrm) {
@@ -675,6 +724,7 @@ export function PageRail(props: PageRailProps) {
       list.push({
         id: "crm",
         label: t("app.rail.crm"),
+        hint: t("app.rail.hint.crm"),
         icon: BriefcaseBusiness,
         open: onCrm,
         menu: onConnectors && [{ label: t("crm.connectors.title"), icon: Plug, open: onConnectors }],
@@ -708,6 +758,7 @@ export function PageRail(props: PageRailProps) {
         >
           <RailButton
             label={props.agentsLabel ?? t("app.rail.agents")}
+            hint={t("app.rail.hint.agents")}
             current={props.current === "agents"}
             onClick={props.onAgents}
           >
@@ -717,6 +768,7 @@ export function PageRail(props: PageRailProps) {
             {(page) => (
               <RailButton
                 label={page().label}
+                hint={page().hint}
                 current={props.current === page().id}
                 menu={[
                   ...(page().menu ?? []),
@@ -744,7 +796,14 @@ export function PageRail(props: PageRailProps) {
             }}
           >
             <For each={ringLayout().shown} keyed={(ring) => accountUsageRowKey(ring.row)}>
-              {(ring) => <UsageRings row={ring().row} shared={ring().shared} onOpen={props.onUsage} />}
+              {(ring) => (
+                <UsageRings
+                  row={ring().row}
+                  shared={ring().shared}
+                  onOpen={props.onUsage}
+                  menu={props.usageMenu?.(ring().row)}
+                />
+              )}
             </For>
             <Show when={ringLayout().more.length > 0}>
               <MoreUsageRings rings={ringLayout().more} onOpen={props.onUsage} />
@@ -759,6 +818,7 @@ export function PageRail(props: PageRailProps) {
               {(onMarketplace) => (
                 <RailButton
                   label={t("app.rail.marketplace")}
+                  hint={t("app.rail.hint.marketplace")}
                   current={props.current === "marketplace"}
                   onClick={() => onMarketplace()()}
                 >
@@ -773,6 +833,7 @@ export function PageRail(props: PageRailProps) {
                   ? t("app.rail.settingsNotice", { notice: props.settingsNotice })
                   : t("app.rail.settings")
               }
+              hint={t("app.rail.hint.settings")}
               current={props.current === "settings"}
               onClick={props.onSettings}
             >

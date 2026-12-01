@@ -1,4 +1,4 @@
-import { Bot, Button, DropdownMenu, FolderPlus, Hash } from "@codebot/ui";
+import { Bot, BriefcaseBusiness, Button, DropdownMenu, FolderPlus, Hash } from "@codebot/ui";
 import { Show } from "solid-js";
 import { useText } from "../../text";
 import { SidebarFilterMenu } from "./SidebarFilterMenu";
@@ -24,7 +24,7 @@ export function SidebarSearch() {
         <span class="sidebar-search-placeholder">{t("common.search")}</span>
       </Button>
       <SidebarFilterMenu />
-      <Show when={props.createSupported !== false || props.onCreateChannel || layoutMutable()}>
+      <Show when={props.createSupported !== false || props.onCreateChannel || props.onCreateProject || layoutMutable()}>
         <DropdownMenu.Root placement="bottom-end" gutter={4}>
           <DropdownMenu.Trigger
             class="sidebar-icon-button sidebar-new-button no-drag"
@@ -36,6 +36,12 @@ export function SidebarSearch() {
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
             <DropdownMenu.Content>
+              <Show when={props.onCreateProject}>
+                <DropdownMenu.Item onSelectAfterClose={() => props.onCreateProject?.()}>
+                  <BriefcaseBusiness aria-hidden="true" />
+                  {t("project.new")}
+                </DropdownMenu.Item>
+              </Show>
               <Show when={props.createSupported !== false}>
                 <DropdownMenu.Item onSelectAfterClose={props.onCreateAgent}>
                   <Bot aria-hidden="true" />

@@ -178,6 +178,7 @@ export function ConversationHeader() {
         </Show>
       }
       pinnedMessages={pinnedMessages()}
+      subagents={props.runningSubagents}
     />
   );
 }

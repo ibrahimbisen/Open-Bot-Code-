@@ -144,6 +144,19 @@
   padding-inline: 0;
 }
 
+/* macOS: keep the header clear of the window buttons (they end near 78px; the page rail is 52px). */
+.app-frame-platform-darwin:not(.app-frame-with-server-rail, .web-app-frame)
+  .project-left-bar:not([data-compact])
+  .project-left-bar-header {
+  padding-inline-start: max(var(--codebot-space-6), calc(78px / var(--window-zoom, 1) - 52px));
+}
+
+.app-frame-platform-darwin:not(.app-frame-with-server-rail, .web-app-frame)
+  .project-left-bar[data-compact]
+  .project-left-bar-header {
+  padding-block-start: 36px;
+}
+
 .project-left-bar-title {
   min-width: 0;
   overflow: hidden;
@@ -1387,4 +1400,24 @@
   min-height: 0;
   flex: 1 1 auto;
   background: var(--codebot-bg-canvas);
+}
+
+/* Role field: free text with a menu of common roles at its end. */
+.project-role-input {
+  position: relative;
+}
+
+.project-role-input > input {
+  padding-inline-end: var(--codebot-space-8);
+}
+
+.project-role-trigger {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--codebot-space-1);
+  margin-block: auto;
+}
+
+.project-role-menu {
+  min-width: 180px;
 }

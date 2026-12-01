@@ -340,7 +340,7 @@ export function SidebarPinnedAvatar(props: {
   agentState: () => SidebarAgentState | undefined;
 }) {
   return (
-    <span class="agent-row-avatar sidebar-pinned-avatar">
+    <span class="agent-row-avatar sidebar-pinned-avatar" data-working={props.mood === "working" ? "" : undefined}>
       <AgentAvatar agent={props.agent} motion="idle" mood={props.mood} workingFaces />
       <SidebarAgentIndicator state={props.agentState} />
     </span>

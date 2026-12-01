@@ -1,4 +1,4 @@
-import { Bot, Button, CheckCheck, ContextMenu, FolderPlus, Hash } from "@codebot/ui";
+import { Bot, BriefcaseBusiness, Button, CheckCheck, ContextMenu, FolderPlus, Hash } from "@codebot/ui";
 import { For, Show } from "solid-js";
 import { useText } from "../../text";
 import { SidebarChannelRow } from "./SidebarChannelRow";
@@ -103,6 +103,12 @@ export function SidebarNav() {
           <ContextMenu.Trigger class="sidebar-list-context-trigger" aria-label={t("sidebar.nav.freeArea")} />
           <ContextMenu.Portal>
             <ContextMenu.Content class="agent-context-menu" aria-label={t("sidebar.nav.actions")}>
+              <Show when={props.onCreateProject}>
+                <ContextMenu.Item onSelectAfterClose={() => props.onCreateProject?.()}>
+                  <BriefcaseBusiness class="agent-context-icon size-4" aria-hidden="true" />
+                  <span>{t("project.new")}</span>
+                </ContextMenu.Item>
+              </Show>
               <Show when={props.createSupported !== false}>
                 <ContextMenu.Item onSelect={() => props.onCreateAgent()}>
                   <Bot class="agent-context-icon size-4" aria-hidden="true" />

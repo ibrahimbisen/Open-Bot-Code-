@@ -2,6 +2,7 @@ import { coordinatorText } from "@codebot/contracts/coordinator-text";
 import { Badge, buttonVariants, ContextMenu } from "@codebot/ui";
 import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import { useText } from "../../text";
+import { runningSubagentsLabel } from "../agents/RunningSubagents";
 import { ChannelAvatar } from "../channels/ChannelAvatar";
 import { SidebarAgentContextMenu } from "./SidebarAgentContextMenu";
 import { SidebarAgentIndicator, SidebarPinnedAvatar } from "./SidebarAgentIndicator";
@@ -69,11 +70,15 @@ export function SidebarPinnedGroup() {
                   ? sidebarUnreadBadge(item.chat.channel.unreadCount, channelWait())
                   : undefined,
               );
+              const subagents = () => (item.chat.kind === "agent" ? props.agentSubagents?.[item.chat.id] : undefined);
               const stateLabel = () => {
                 const state = item.chat.kind === "agent" ? props.agentStates[item.chat.id] : channelWait();
-                return state?.kind === "routine" || state?.kind === "waiting" || state?.kind === "limited"
-                  ? sidebarAgentStateLabel(state, t, format)
-                  : "";
+                const label =
+                  state?.kind === "routine" || state?.kind === "waiting" || state?.kind === "limited"
+                    ? sidebarAgentStateLabel(state, t, format)
+                    : "";
+                const count = subagents();
+                return [label, count === undefined ? "" : runningSubagentsLabel(count, t)].filter(Boolean).join(". ");
               };
               const rowLabel = () => {
                 if (item.chat.kind === "channel") {

@@ -462,7 +462,149 @@
 
 .settings-backdrop-control {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: var(--codebot-space-3);
+  margin-top: var(--codebot-space-3);
+}
+
+/* Small live previews of each backdrop. */
+.settings-backdrop-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: var(--codebot-space-2);
+}
+
+.settings-backdrop-tile {
+  display: block;
+  min-width: 0;
+}
+
+.settings-backdrop-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--codebot-space-1-5);
+  border-radius: var(--codebot-radius-lg);
+  padding: var(--codebot-space-1);
+  cursor: pointer;
+}
+
+.settings-backdrop-thumb {
+  position: relative;
+  display: grid;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--codebot-border);
+  border-radius: var(--codebot-radius-md);
+  background: var(--codebot-bg-surface);
+  place-items: center;
+}
+
+.settings-backdrop-tile:hover .settings-backdrop-thumb {
+  border-color: var(--codebot-border-strong);
+}
+
+.settings-backdrop-tile:has(input:checked) .settings-backdrop-thumb {
+  border-color: var(--codebot-accent);
+  box-shadow: 0 0 0 1px var(--codebot-accent);
+}
+
+.settings-backdrop-tile:has(input:focus-visible) .settings-backdrop-thumb {
+  box-shadow: 0 0 0 2px var(--codebot-border-focus);
+}
+
+.settings-backdrop-icon {
+  width: var(--codebot-icon-md);
+  height: var(--codebot-icon-md);
+  color: var(--codebot-text-muted);
+}
+
+.settings-backdrop-name {
+  overflow: hidden;
+  color: var(--codebot-text-secondary);
+  font-size: var(--codebot-text-sm);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-backdrop-tile:has(input:checked) .settings-backdrop-name {
+  color: var(--codebot-text-primary);
+}
+
+.settings-theme-control {
+  margin-top: var(--codebot-space-3);
+}
+
+/* Theme previews: a tiny window in the colors of each theme. */
+.settings-theme-thumb {
+  display: block;
+}
+
+.settings-theme-split {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  grid-template-columns: 1fr 1fr;
+}
+
+.settings-theme-split > .settings-theme-window {
+  border-radius: 0;
+}
+
+.settings-theme-window {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.settings-theme-sidebar {
+  display: flex;
+  width: 34%;
+  flex-direction: column;
+  gap: var(--codebot-space-1);
+  padding: var(--codebot-space-1-5);
+}
+
+.settings-theme-canvas {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  margin: var(--codebot-space-1) var(--codebot-space-1) 0 0;
+  border-radius: var(--codebot-radius-sm) var(--codebot-radius-sm) 0 0;
+  padding: var(--codebot-space-1-5);
+}
+
+.settings-theme-line {
+  display: block;
+  height: 3px;
+  border-radius: var(--codebot-radius-pill);
+  opacity: 0.7;
+}
+
+.settings-theme-bubble {
+  display: block;
+  width: 70%;
+  margin-inline-start: auto;
+  border: 1px solid;
+  border-radius: var(--codebot-radius-sm);
+  padding: var(--codebot-space-1);
+}
+
+.settings-theme-accent {
+  position: absolute;
+  inset-block-start: var(--codebot-space-1-5);
+  inset-inline-start: var(--codebot-space-1-5);
+  width: var(--codebot-space-2);
+  height: var(--codebot-space-2);
+  border-radius: var(--codebot-radius-pill);
+}
+
+.settings-backdrop-actions {
+  display: flex;
+  justify-content: flex-end;
   gap: var(--codebot-space-2);
 }
 

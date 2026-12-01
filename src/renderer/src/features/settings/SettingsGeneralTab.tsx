@@ -273,15 +273,16 @@ function AppearanceRows(props: SettingsGeneralTabProps) {
             <ItemContent>
               <ItemTitle>{i18n.t("settings.appearance.theme.title")}</ItemTitle>
               <ItemDescription>{i18n.t("settings.appearance.theme.description")}</ItemDescription>
+              <div class="settings-theme-control">
+                <AppearanceSelect
+                  variant="gallery"
+                  value={appearance.theme()}
+                  onChange={appearance.changeTheme}
+                  palettes={appearance.palettes()}
+                  mount={props.selectMount}
+                />
+              </div>
             </ItemContent>
-            <ItemActions>
-              <AppearanceSelect
-                value={appearance.theme()}
-                onChange={appearance.changeTheme}
-                palettes={appearance.palettes()}
-                mount={props.selectMount}
-              />
-            </ItemActions>
           </Item>
           <Show when={props.platform === "darwin"}>
             <SwitchField
@@ -342,10 +343,8 @@ function AppearanceRows(props: SettingsGeneralTabProps) {
             <ItemContent>
               <ItemTitle>{i18n.t("settings.chatBackdrop.title")}</ItemTitle>
               <ItemDescription>{i18n.t("settings.chatBackdrop.description")}</ItemDescription>
-            </ItemContent>
-            <ItemActions>
               <ChatBackdropSetting mount={props.selectMount} />
-            </ItemActions>
+            </ItemContent>
           </Item>
         </ItemGroup>
       </SettingsSection>

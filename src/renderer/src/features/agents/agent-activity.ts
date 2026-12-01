@@ -1,3 +1,4 @@
+import { CONVERSATION_SUBAGENTS_ITEM_TYPE } from "@codebot/contracts/ipc";
 import { computeAgentAvatarMoods } from "@codebot/ui/features/agents/agent-avatar-mood";
 import { computeSidebarAgentStates } from "@codebot/ui/features/sidebar/sidebar-agent-states";
 import type { SidebarAgentState } from "@codebot/ui/features/sidebar/sidebar-types";
@@ -8,6 +9,7 @@ import { useConversation } from "../conversation/conversation-context";
 import { attentionByAgent, keepEqualRecord } from "./agent-runtime-snapshot";
 import { agentThreadAttention } from "./agent-thread-attention";
 import { useAgents } from "./agents-context";
+import { runningSubagentCounts, type SubagentList } from "./running-subagents";
 
 export function createAgentActivity() {
   const { agentList } = useAgents();
@@ -15,6 +17,7 @@ export function createAgentActivity() {
     useTurns();
   const { unreadReplies, recentReplies } = useConversation();
   const agentTasks = useAgentTasks();
+  const subagentLists = useSubagentLists();
 
   const workingTurns = createMemo((previous?: Record<string, string | null>) => {
     const turns = { ...activeTurns() };
@@ -60,7 +63,34 @@ export function createAgentActivity() {
     ),
   );
 
-  return { workingTurns, agentStates, agentMoods };
+  const agentSubagents = createMemo((previous?: Record<string, number>) =>
+    keepPrevious(
+      previous,
+      runningSubagentCounts({
+        agentIds: agentList().map((agent) => agent.id),
+        subagentTurns: subagentTurns(),
+        lists: subagentLists,
+      }),
+    ),
+  );
+
+  return { workingTurns, agentStates, agentMoods, agentSubagents };
+}
+
+/** The subagent cards this window holds for an agent, in its main chat and its side threads. */
+export function useSubagentLists(): (agentId: string) => Iterable<SubagentList> {
+  const { conversations } = useConversation();
+  const agentTasks = useAgentTasks();
+  return function* subagentLists(agentId) {
+    for (const message of conversations[agentId]?.messages ?? []) {
+      if (message.kind === "subagents") yield message.subagents;
+    }
+    for (const task of agentTasks.snapshot(agentId)?.tasks ?? []) {
+      for (const message of agentTasks.conversation(task.id)?.messages ?? []) {
+        if (message.itemType === CONVERSATION_SUBAGENTS_ITEM_TYPE) yield message.subagents;
+      }
+    }
+  };
 }
 
 function keepPrevious<Value>(

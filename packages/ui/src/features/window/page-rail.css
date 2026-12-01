@@ -330,3 +330,21 @@
   > .agent-context-icon {
   color: var(--codebot-text-primary);
 }
+
+/* Rail tooltip with a short description under the page name. */
+.window-rail-tip {
+  display: flex;
+  max-width: 220px;
+  flex-direction: column;
+  gap: var(--codebot-space-0-5);
+}
+
+.window-rail-tip-name {
+  font-weight: var(--codebot-weight-semibold);
+}
+
+.window-rail-tip-hint {
+  opacity: 0.75;
+  font-size: var(--codebot-text-sm);
+  white-space: normal;
+}

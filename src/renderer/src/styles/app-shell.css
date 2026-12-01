@@ -1088,7 +1088,7 @@ textarea {
 }
 
 .app-frame-platform-darwin:not(.app-frame-with-server-rail, .web-app-frame) .sidebar-topbar {
-  padding-inline-start: 78px;
+  padding-inline-start: calc(78px / var(--window-zoom, 1));
 }
 
 .app-frame-platform-darwin:not(.app-frame-with-server-rail, .web-app-frame) .sidebar-compact .sidebar-topbar {
@@ -1944,9 +1944,9 @@ textarea {
   font-weight: 500;
 }
 
-.sidebar-folder-parent {
-  color: var(--codebot-text-muted);
-  font-weight: 500;
+/* A subfolder sits a little to the right of its parent folder. */
+.sidebar:not(.sidebar-compact) .sidebar-folder:not([data-depth="0"]) {
+  padding-inline-start: var(--codebot-space-3);
 }
 
 .sidebar-folder-end {
@@ -2358,6 +2358,27 @@ textarea {
     background-color var(--codebot-duration-hover) ease,
     border-color var(--codebot-duration-hover) ease,
     transform var(--codebot-duration-normal) ease;
+}
+
+/* Bot size, chosen in the sidebar filter menu. */
+.sidebar[data-row-size="medium"] .agent-row {
+  --agent-row-avatar-size: 34px;
+
+  height: 48px;
+  min-height: 48px;
+  padding-block: 6px;
+}
+
+.sidebar[data-row-size="small"] .agent-row {
+  --agent-row-avatar-size: 24px;
+
+  height: 34px;
+  min-height: 34px;
+  padding-block: 4px;
+}
+
+.sidebar[data-row-size="small"] .agent-row-preview {
+  display: none;
 }
 
 .agent-row + .agent-row {
@@ -2774,7 +2795,7 @@ textarea {
   margin-top: 0;
   overflow: hidden;
   color: var(--codebot-text-muted);
-  font-size: var(--codebot-text-md);
+  font-size: var(--codebot-text-sm);
   line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;

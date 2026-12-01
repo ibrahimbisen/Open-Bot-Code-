@@ -152,6 +152,8 @@ export interface ConversationProps {
   olderError?: string | null | undefined;
   activeTurnId: string | null | undefined;
   subagentTurnId?: string | null | undefined;
+  /** Running subagents in all of this agent's chats; `0` when some run but the count is unknown. */
+  runningSubagents?: number | undefined;
   activityDetail?: string | undefined;
   activityRunning?: boolean | undefined;
   activityKind?: string | undefined;
