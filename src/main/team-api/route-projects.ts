@@ -70,8 +70,13 @@ async function memberFolder(root: string, memberId: string, path: string): Promi
   return real;
 }
 
+// A member may only lock a project to its folders. "open" and "edit" both reach files of the whole
+// server computer (edit reads them), so only an owner or admin may choose them.
+const MEMBER_ACCESS_LEVELS: ReadonlySet<string> = new Set(["strict", "normal"]);
+
 function refuseOpenAccess(level: CreateProjectInput["accessLevel"]): void {
-  if (level === "open") throw new HttpError(403, sourceText("error.project.memberOpenAccess"));
+  if (level !== undefined && !MEMBER_ACCESS_LEVELS.has(level))
+    throw new HttpError(403, sourceText("error.project.memberOpenAccess"));
 }
 
 /**

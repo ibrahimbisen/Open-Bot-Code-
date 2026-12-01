@@ -53,6 +53,7 @@ const ALLOW: ClaudeLockVerdict = { kind: "allow" };
 const WRITE_TOOLS: ReadonlySet<string> = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
 const SHELL_TOOLS: ReadonlySet<string> = new Set(["Bash", "PowerShell"]);
 const SEARCH_ROOT_TOOLS: ReadonlySet<string> = new Set(["Grep", "LS"]);
+const EDIT_LEVEL_READ_TOOLS: ReadonlySet<string> = new Set(["Read", "NotebookRead", "Grep", "LS", "Glob"]);
 const PATH_KEY =
   /(?:^|_)(?:path|paths|file|files|dir|dirs|directory|directories|folder|folders|cwd)$|(?:Path|Paths|File|Files|Dir|Directory|Folder)$/u;
 const GLOB_CHARACTERS = /[*?[\]{}]/u;
@@ -153,7 +154,8 @@ const claudeLockVerdict = Effect.fn("ClaudeLock.verdict")(function* (
   const input: DynamicRecord = isDynamicRecord(toolInput) ? toolInput : {};
   if (WRITE_TOOLS.has(toolName)) return yield* writeVerdict(context, toolName, input, cwd);
   if (SHELL_TOOLS.has(toolName) || isString(input.command)) return shellVerdict(context, input);
-  if (context.lock.level === "edit") return ALLOW;
+  // "edit" lets the built-in read tools read anywhere; other tools still keep their paths in the project folders.
+  if (context.lock.level === "edit" && EDIT_LEVEL_READ_TOOLS.has(toolName)) return ALLOW;
   if (isString(input.url) && /^\s*file:/iu.test(input.url))
     return deny(`Folder lock: ${toolName} cannot open a file address. ${OUTSIDE_RULE}`);
   const targets = readTargets(toolName, input, cwd);
