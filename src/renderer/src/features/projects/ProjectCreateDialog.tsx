@@ -1,5 +1,11 @@
 import { INPUT_LIMITS } from "@codebot/contracts/input-limits";
-import { type AvatarColor, PROJECT_LIMITS, type ProjectAccessLevel, type ProjectRuntime } from "@codebot/contracts/ipc";
+import {
+  type AvatarColor,
+  DEFAULT_PROJECT_ACCESS_LEVEL,
+  PROJECT_LIMITS,
+  type ProjectAccessLevel,
+  type ProjectRuntime,
+} from "@codebot/contracts/ipc";
 import {
   Alert,
   AlertContent,
@@ -16,13 +22,13 @@ import {
 import { useText } from "@codebot/ui/text";
 import { createSignal, Show } from "solid-js";
 import { useAgents } from "../agents/agents-context";
+import { serverRoleCanAdminister } from "../servers/server-capabilities";
+import { useServers } from "../servers/servers-context";
 import { AccessLevelPicker, ProjectColorPicker, ProjectRoleInput } from "./ProjectFormParts";
 import { ProjectModelPicker } from "./ProjectModelPicker";
 import { folderBaseName } from "./project-colors";
 import { runtimeOfProfile } from "./project-runtime";
 import { useProjects } from "./projects-context";
-
-const NEW_PROJECT_ACCESS_LEVEL: ProjectAccessLevel = "open";
 
 export function ProjectCreateDialog(props: { onClose: () => void }) {
   const { t, errorMessage } = useText();
@@ -31,7 +37,10 @@ export function ProjectCreateDialog(props: { onClose: () => void }) {
   const [name, setName] = createSignal("");
   const [nameTouched, setNameTouched] = createSignal(false);
   const [folder, setFolder] = createSignal("");
-  const [level, setLevel] = createSignal<ProjectAccessLevel>(NEW_PROJECT_ACCESS_LEVEL);
+  const { activeServer } = useServers();
+  const [level, setLevel] = createSignal<ProjectAccessLevel>(
+    serverRoleCanAdminister(activeServer()) ? "open" : DEFAULT_PROJECT_ACCESS_LEVEL,
+  );
   const [color, setColor] = createSignal<AvatarColor | null>(null);
   const [role, setRole] = createSignal(t("project.agent.roleDefault"));
   const [instructions, setInstructions] = createSignal("");
