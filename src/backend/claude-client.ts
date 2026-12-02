@@ -27,7 +27,12 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 import { attachmentMimeTypeForName } from "@codebot/contracts/attachment-files";
 import { INPUT_LIMITS } from "@codebot/contracts/input-limits";
-import { type AgentContextCategoryUsage, agentProviderName, defaultProviderModel } from "@codebot/contracts/ipc";
+import {
+  type AgentContextCategoryUsage,
+  type AgentReasoningEffort,
+  agentProviderName,
+  defaultProviderModel,
+} from "@codebot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isNumber, isOneOf, isString } from "@codebot/contracts/runtime-values";
 import { sourceText } from "@codebot/i18n/source";
 import { createCodeBotLogger, redactText } from "@codebot/logging";
@@ -207,6 +212,7 @@ const execFileAsync = promisify(execFile);
 const CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 const CLAUDE_IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
 type ClaudeEffort = (typeof CLAUDE_EFFORTS)[number];
+const CLAUDE_ULTRACODE_EFFORT = "xhigh" satisfies ClaudeEffort;
 const CLAUDE_NATIVE_SCHEDULING = [
   "CronCreate",
   "CronDelete",
@@ -216,7 +222,9 @@ const CLAUDE_NATIVE_SCHEDULING = [
   "Skill(schedule)",
   "Skill(loop)",
 ];
-const CLAUDE_DUPLICATE_TOOLS = ["ListAgents", "Workflow", "Skill(workflow-authoring)"];
+const CLAUDE_DUPLICATE_TOOLS = ["ListAgents"];
+const CLAUDE_WORKFLOW_SKILL = "workflow-authoring";
+const CLAUDE_WORKFLOW_TOOLS = ["Workflow", `Skill(${CLAUDE_WORKFLOW_SKILL})`];
 export const CLAUDE_HOST_TOOLS = [
   "ReportFindings",
   "DesignSync",
@@ -260,6 +268,7 @@ const claudeFlagSettings = Effect.fn("claudeFlagSettings")(function* (
   sources: NonNullable<Options["settingSources"]>,
   processEnvironment: NodeJS.ProcessEnv,
   excludedInstructionFiles: readonly string[],
+  workflowTools: boolean,
 ) {
   const projectFiles = [
     ...(sources.includes("project") ? [join(cwd, ".claude", "settings.json")] : []),
@@ -281,7 +290,9 @@ const claudeFlagSettings = Effect.fn("claudeFlagSettings")(function* (
   const ownOverride = (skill: string) =>
     ownSettings.some((file) => isDynamicRecord(file.skillOverrides) && Object.hasOwn(file.skillOverrides, skill));
   const overrides: Array<[string, "off" | "name-only"]> = [
-    ...CLAUDE_UNFIT_SKILLS.map((skill): [string, "off"] => [skill, "off"]),
+    ...CLAUDE_UNFIT_SKILLS.filter((skill) => !workflowTools || skill !== CLAUDE_WORKFLOW_SKILL).map(
+      (skill): [string, "off"] => [skill, "off"],
+    ),
     ...CLAUDE_NAME_ONLY_SKILLS.map((skill): [string, "name-only"] => [skill, "name-only"]),
   ];
   const ownAttribution = ownSettings.some((file) => "attribution" in file || "includeCoAuthoredBy" in file);
@@ -456,6 +467,8 @@ interface ThreadRuntime {
   compacting: boolean;
   config: ThreadConfig;
   appliedEffort: string | undefined;
+  appliedUltracode: boolean;
+  workflowTools: boolean;
   appliedFastMode: boolean | undefined;
   fastModeDisabledReason: string | null;
   input: AsyncMessageQueue;
@@ -643,7 +656,11 @@ interface ClaudeQuery extends AsyncIterable<ClaudeStreamMessage> {
   mcpServerStatus?(): Promise<unknown>;
   setModel(model?: string): Promise<void>;
   setPermissionMode(mode: PermissionMode): Promise<void>;
-  applyFlagSettings(settings: { effortLevel?: ClaudeEffort | null; fastMode?: boolean }): Promise<void>;
+  applyFlagSettings(settings: {
+    effortLevel?: ClaudeEffort | null;
+    ultracode?: boolean;
+    fastMode?: boolean;
+  }): Promise<void>;
   usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET?(options?: { skipBehaviors?: boolean }): Promise<unknown>;
   close(): void;
 }
@@ -1368,7 +1385,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           model: id,
           displayName: model.displayName,
           defaultReasoningEffort,
-          supportedReasoningEfforts: supportedReasoningEfforts.map((reasoningEffort) => ({ reasoningEffort })),
+          supportedReasoningEfforts: withUltracode(supportedReasoningEfforts).map((reasoningEffort) => ({
+            reasoningEffort,
+          })),
           ...(model.supportsFastMode ? { serviceTiers: [{ id: CLAUDE_FAST_SERVICE_TIER, name: "Fast" }] } : {}),
         };
       });
@@ -1635,6 +1654,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this.#decideApiKey();
     const input = new AsyncMessageQueue();
     const appliedEffort = this.#resolveEffort(config.model, config.effort);
+    const ultracode = this.#usesUltracode(config);
     let lockShell: ClaudeShellGate = "sandbox";
     const canUseTool: CanUseTool = (toolName, toolInput, options) =>
       runCauseEffect(
@@ -1777,9 +1797,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           settingSources,
           cliEnvironment,
           config.excludedInstructionFiles,
+          ultracode,
         );
+    const ultracodeSettings: Settings = ultracode ? { ultracode: true } : {};
     const flagSettings: Settings = {
       ...codeBotSettings,
+      ...ultracodeSettings,
       ...nodeOptionsSettings,
       ...(codeBotSettings.env || nodeOptionsSettings.env
         ? { env: { ...codeBotSettings.env, ...nodeOptionsSettings.env } }
@@ -1801,6 +1824,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           ? yield* writeClaudeFlagSettings(stateDirectory, threadId, {
               ...signInSettings,
               ...codeBotSettings,
+              ...ultracodeSettings,
               env: { ...signInSettings.env, ...codeBotSettings.env, ...nodeOptionsSettings.env },
               ...(sandbox ? { sandbox } : {}),
             }).pipe(
@@ -1852,7 +1876,14 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           ...(config.outputSchema ? { outputFormat: { type: "json_schema", schema: config.outputSchema } } : {}),
           ...(config.profileGeneration
             ? { tools: [] }
-            : { disallowedTools: [...CLAUDE_NATIVE_SCHEDULING, ...CLAUDE_DUPLICATE_TOOLS, ...CLAUDE_HOST_TOOLS] }),
+            : {
+                disallowedTools: [
+                  ...CLAUDE_NATIVE_SCHEDULING,
+                  ...CLAUDE_DUPLICATE_TOOLS,
+                  ...(ultracode ? [] : CLAUDE_WORKFLOW_TOOLS),
+                  ...CLAUDE_HOST_TOOLS,
+                ],
+              }),
           settingSources,
           strictMcpConfig: true,
           permissionMode: "default",
@@ -1902,6 +1933,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       compacting: false,
       config,
       appliedEffort,
+      appliedUltracode: ultracode,
+      workflowTools: ultracode,
       appliedFastMode: undefined,
       fastModeDisabledReason: null,
       input,
@@ -1965,6 +1998,30 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     runtime.appliedFastMode = fastMode;
   });
 
+  readonly #withWorkflowTools = Effect.fn("ClaudeAgentClient.withWorkflowTools")(function* (
+    this: ClaudeAgentClient,
+    runtime: ThreadRuntime,
+    effort: string | undefined,
+  ): Effect.fn.Return<ThreadRuntime, ProviderClientOperationError> {
+    const config: ThreadConfig = { ...runtime.config, effort };
+    if (
+      runtime.workflowTools ||
+      !config.persistSession ||
+      runtime.backgroundTasks > 0 ||
+      runtime.awaitsResultTurn ||
+      !this.#usesUltracode(config)
+    )
+      return runtime;
+    const resume = runtime.resumedUsage || runtime.answered || runtime.promptIds.size > 0;
+    queryLogger.info("Restarting a Claude query.", { reason: "ultracode", count: ++this.#queryRestarts });
+    yield* this.#threads.close(runtime).pipe(toProviderClientOperationError);
+    yield* this.#threads
+      .opening(runtime.id, () => this.#startThread(runtime.id, config, resume))
+      .pipe(toProviderClientOperationError);
+    yield* this.#threads.opened(runtime.id);
+    return yield* providerSync(() => this.#requireThread(runtime.id));
+  });
+
   readonly #openTurn = Effect.fn("ClaudeAgentClient.openTurn")(function* (
     this: ClaudeAgentClient,
     threadId: string,
@@ -1972,7 +2029,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   ): Effect.fn.Return<TurnResponse, ProviderClientOperationError> {
     this.#lostWork.delete(threadId);
     yield* this.#threads.wake(threadId).pipe(toProviderClientOperationError);
-    const runtime = yield* providerSync(() => this.#requireThread(threadId));
+    let runtime = yield* providerSync(() => this.#requireThread(threadId));
     if (runtime.activeTurn) return yield* providerFailure(this.#turnActiveError(runtime.activeTurn));
     runtime.contextRequest += 1;
 
@@ -1989,14 +2046,21 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     }
     const requestedEffort = getString(params, "effort");
     const selectedEffort = requestedEffort ?? runtime.config.effort;
+    runtime = yield* this.#withWorkflowTools(runtime, selectedEffort);
     const appliedEffort = this.#resolveEffort(runtime.config.model, selectedEffort);
-    if (!appliedEffort) {
-      if (runtime.appliedEffort !== undefined)
-        yield* providerCall(() => runtime.query.applyFlagSettings({ effortLevel: null }));
-      runtime.appliedEffort = undefined;
-    } else if (modelChanged || appliedEffort !== runtime.appliedEffort) {
-      yield* providerCall(() => runtime.query.applyFlagSettings({ effortLevel: appliedEffort }));
+    const ultracode = runtime.workflowTools && this.#usesUltracode({ ...runtime.config, effort: selectedEffort });
+    const effortChanged = appliedEffort
+      ? modelChanged || appliedEffort !== runtime.appliedEffort
+      : runtime.appliedEffort !== undefined;
+    if (effortChanged || ultracode !== runtime.appliedUltracode) {
+      yield* providerCall(() =>
+        runtime.query.applyFlagSettings({
+          ...(effortChanged ? { effortLevel: appliedEffort ?? null } : {}),
+          ...(ultracode || runtime.appliedUltracode ? { ultracode } : {}),
+        }),
+      );
       runtime.appliedEffort = appliedEffort;
+      runtime.appliedUltracode = ultracode;
     }
     if (requestedEffort) runtime.config.effort = requestedEffort;
     yield* this.#applyFastMode(runtime, params);
@@ -3475,6 +3539,15 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     return capability.defaultEffort;
   }
 
+  #usesUltracode(config: ThreadConfig): boolean {
+    return (
+      config.effort === "ultra" &&
+      !config.workspaceOnly &&
+      !config.profileGeneration &&
+      this.#resolveEffort(config.model, config.effort) === CLAUDE_ULTRACODE_EFFORT
+    );
+  }
+
   #sdkModel(model: string): string {
     return this.#modelSdkValues.get(model) ?? (CLAUDE_LISTED_MODELS.has(model) ? model : normalizeClaudeModel(model));
   }
@@ -4039,7 +4112,12 @@ function normalizeClaudeModel(model: string): string {
   return model.startsWith("claude-") ? model : defaultProviderModel("claude");
 }
 
+function withUltracode(efforts: readonly ClaudeEffort[]): AgentReasoningEffort[] {
+  return efforts.includes(CLAUDE_ULTRACODE_EFFORT) ? [...efforts, "ultra"] : [...efforts];
+}
+
 function normalizeClaudeEffort(effort: string): ClaudeEffort {
+  if (effort === "ultra") return CLAUDE_ULTRACODE_EFFORT;
   return isOneOf(CLAUDE_EFFORTS, effort) ? effort : "high";
 }
 

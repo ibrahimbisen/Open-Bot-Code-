@@ -102,7 +102,8 @@ export function ConversationHeader() {
     ];
     if (runtime.provider !== other.provider) parts.unshift(providerName(runtime.provider));
     else if (accountId(runtime) !== accountId(other)) parts.unshift(accountName(runtime));
-    if (runtime.reasoningEffort !== other.reasoningEffort) parts.push(reasoningLabel(runtime.reasoningEffort, t));
+    if (runtime.reasoningEffort !== other.reasoningEffort)
+      parts.push(reasoningLabel(runtime.reasoningEffort, t, runtime.provider));
     return parts.join(" · ");
   };
   const pendingModel = () => {

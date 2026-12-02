@@ -34,7 +34,7 @@ import { Hint, useBoard } from "./workflow-board";
 import { type WorkflowCatalogs, workflowModelProviders } from "./workflow-model";
 import { type WfProvider, wfProviderLogo } from "./workflow-node-parts";
 
-export const EFFORT_LABEL = {
+const EFFORT_LABEL = {
   none: "provider.effort.none",
   minimal: "provider.effort.minimal",
   low: "provider.effort.low",
@@ -44,6 +44,10 @@ export const EFFORT_LABEL = {
   max: "provider.effort.max",
   ultra: "provider.effort.ultra",
 } as const satisfies Record<AgentReasoningEffort, AppTextKey>;
+
+export function effortLabelKey(effort: AgentReasoningEffort, provider: string | undefined): AppTextKey {
+  return effort === "ultra" && provider === "claude" ? "provider.effort.ultracode" : EFFORT_LABEL[effort];
+}
 
 export function modelOption(models: readonly ClientAgentModelOption[], id: AgentModelId) {
   return models.find((option) => option.id === id);
@@ -62,8 +66,11 @@ function modelChips(t: AppTranslate, option: ClientAgentModelOption): PickerChip
       icon: () => <ChartNoAxesColumnIncreasing aria-hidden="true" />,
       text:
         first === last
-          ? t(EFFORT_LABEL[first])
-          : t("workflow.model.effortRange", { from: t(EFFORT_LABEL[first]), to: t(EFFORT_LABEL[last]) }),
+          ? t(effortLabelKey(first, option.provider))
+          : t("workflow.model.effortRange", {
+              from: t(effortLabelKey(first, option.provider)),
+              to: t(effortLabelKey(last, option.provider)),
+            }),
     });
   }
   if (option.fastServiceTier) chips.push({ icon: () => <Zap aria-hidden="true" />, text: t("provider.picker.fast") });
@@ -262,6 +269,7 @@ function EffortMeter(props: { effort: AgentReasoningEffort }) {
 }
 
 export function EffortPill(props: {
+  provider: string | undefined;
   efforts: readonly AgentReasoningEffort[];
   value: AgentReasoningEffort;
   disabled?: boolean;
@@ -272,11 +280,11 @@ export function EffortPill(props: {
     <DropdownMenu.Root placement="bottom-end" gutter={6}>
       <DropdownMenu.Trigger
         class={`${buttonVariants({ variant: "ghost", size: "xs" })} wfn-pill`}
-        aria-label={t("workflow.model.effort", { name: t(EFFORT_LABEL[props.value]) })}
+        aria-label={t("workflow.model.effort", { name: t(effortLabelKey(props.value, props.provider)) })}
         disabled={props.disabled || props.efforts.length < 2}
       >
         <ChartNoAxesColumnIncreasing aria-hidden="true" />
-        <span>{t(EFFORT_LABEL[props.value])}</span>
+        <span>{t(effortLabelKey(props.value, props.provider))}</span>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <PickerMenu
@@ -285,7 +293,7 @@ export function EffortPill(props: {
             {
               options: props.efforts.map((choice) => ({
                 value: choice,
-                label: t(EFFORT_LABEL[choice]),
+                label: t(effortLabelKey(choice, props.provider)),
                 tile: () => <EffortMeter effort={choice} />,
               })),
             },

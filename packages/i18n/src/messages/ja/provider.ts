@@ -179,6 +179,7 @@ export const messages = {
   "provider.effort.xhigh": "最高",
   "provider.effort.max": "最大",
   "provider.effort.ultra": "ウルトラ",
+  "provider.effort.ultracode": "Ultracode",
   "provider.museKey.title": "Muse 用の Meta API キー",
   "provider.museKey.description": "ホストに Meta API キーを保存するか、Muse CLI を使ってサインインしてください。",
   "provider.museKey.label": "Meta API キー",

@@ -175,6 +175,7 @@ export const messages = {
   "provider.effort.xhigh": "Ekstra yüksek",
   "provider.effort.max": "Maksimum",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.ultracode": "Ultracode",
 
   "provider.museKey.title": "Muse için Meta API anahtarı",
   "provider.museKey.description":

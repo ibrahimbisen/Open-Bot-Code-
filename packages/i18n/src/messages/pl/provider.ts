@@ -192,6 +192,7 @@ export const messages = {
   "provider.effort.xhigh": "Bardzo wysoki",
   "provider.effort.max": "Maks.",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.ultracode": "Ultracode",
 
   "provider.museKey.title": "Klucz API Meta dla Muse",
   "provider.museKey.description": "Zapisz klucz API Meta na hoście lub zaloguj się przez Muse CLI.",

@@ -169,7 +169,11 @@ of reset, message existence, and message content. Channel history continues thro
 and its assignment checks. Messaging history stays within the current link's execution thread.
 
 Claude model and effort changes use its live setters at the next turn, without replacing the
-native session or restarting its query. Standing instruction or access changes retain the existing
+native session or restarting its query. The exception is the `ultra` effort, which Claude shows as
+Ultracode: it runs at `xhigh` with the `ultracode` setting and needs the Workflow tool, which other
+Claude queries do not have. The first Ultracode turn of a query without that tool restarts the query
+and resumes the session, when no background work runs. While background work runs, the turn uses
+`xhigh` only. A Workspace only agent does not get Ultracode. Standing instruction or access changes retain the existing
 refresh path. No-op profile saves do not unload sessions. Logs count provider-session starts by
 reason and Claude configuration restarts, without conversation text.
 

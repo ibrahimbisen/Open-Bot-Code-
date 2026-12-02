@@ -112,6 +112,7 @@ export function ConditionNode(props: { id: string; rule?: string }) {
             />
             <Show when={model()}>
               <EffortPill
+                provider={chosen()?.provider}
                 efforts={chosen()?.supportedReasoningEfforts ?? []}
                 value={effort() || chosen()?.defaultReasoningEffort || "medium"}
                 disabled={locked()}

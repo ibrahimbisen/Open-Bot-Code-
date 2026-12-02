@@ -179,6 +179,7 @@ export const messages = {
   "provider.effort.xhigh": "Très élevé",
   "provider.effort.max": "Max",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.ultracode": "Ultracode",
 
   "provider.museKey.title": "Clé d’API Meta pour Muse",
   "provider.museKey.description":

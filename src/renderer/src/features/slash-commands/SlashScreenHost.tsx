@@ -87,7 +87,7 @@ function SlashScreen(props: { request: NonNullable<ReturnType<typeof slashScreen
   const effortOptions = (): SlashScreenOption[] =>
     (currentModel()?.supportedReasoningEfforts ?? []).map((effort) => ({
       id: effort,
-      label: reasoningLabel(effort, t),
+      label: reasoningLabel(effort, t, currentModel()?.provider),
       current: effort === agent()?.reasoningEffort,
     }));
   const chooseEffort = (id: string) => {

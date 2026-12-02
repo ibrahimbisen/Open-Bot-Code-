@@ -254,7 +254,11 @@ export function AgentRuntimeFields({
                     : []),
                   ...(selected?.supportedReasoningEfforts.map((effort) => ({
                     value: effort,
-                    label: t(EFFORT_LABELS[effort]),
+                    label: t(
+                      effort === "ultra" && provider === "claude"
+                        ? "mobile.agent.runtime.effort.ultracode"
+                        : EFFORT_LABELS[effort],
+                    ),
                   })) ?? []),
                 ]}
                 enabled={enabled && Boolean(selected?.supportedReasoningEfforts.length)}
