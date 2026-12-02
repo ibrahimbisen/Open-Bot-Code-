@@ -21,6 +21,8 @@ export const messages = {
   "error.project.cursorInvalid": "チャット一覧のこの部分は無効になりました。チャットを再読み込みしてください。",
   "error.project.folderMissing": "このフォルダーは存在しません。",
   "error.project.folderProtected": "OpenBot Code はこのフォルダーを使えません。別のフォルダーを選んでください。",
+  "error.project.workspaceOutside":
+    "プロジェクトエージェントのワークスペースは、プロジェクトのフォルダか、その中のフォルダにする必要があります。別のフォルダを選んでください。",
   "error.project.mainFolderMissing":
     "このプロジェクトのメインフォルダーが見つかりません: {path}。フォルダーを復元するか、新しいメインフォルダーを選んでください。",
   "error.project.ownerOnly": "このプロジェクトを作成した人だけが使えます。",

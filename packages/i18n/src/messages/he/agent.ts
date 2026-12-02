@@ -14,6 +14,8 @@ export const messages = {
   "agent.setup.name": "שם",
   "agent.setup.purpose": "במה הסוכן הזה יעזור?",
   "agent.setup.purposePlaceholder": "תכנון טיולים, השוואת אפשרויות או עזרה בעבודה היומיומית.",
+  "agent.setup.project": "פרויקט",
+  "agent.setup.projectNone": "ללא פרויקט",
   "agent.description.tooLong": "יש לקצר את התיאור ל-{limit} תווים. תיאור ארוך יותר לא נשמר.",
   "agent.instructions.length": "{length} / {limit}",
   "agent.instructions.tooLong": "יש לקצר את ההוראות ל-{limit} תווים. הוראות ארוכות יותר לא נשמרות.",

@@ -21,6 +21,8 @@ export const messages = {
   "error.project.cursorInvalid": "Sohbet listesinin bu bölümü artık geçerli değil. Sohbetleri yeniden yükleyin.",
   "error.project.folderMissing": "Bu klasör yok.",
   "error.project.folderProtected": "OpenBot Code bu klasörü kullanamıyor. Başka bir klasör seçin.",
+  "error.project.workspaceOutside":
+    "Proje ajanının çalışma alanı bir proje klasörü ya da içindeki bir klasör olmalıdır. Başka bir klasör seçin.",
   "error.project.mainFolderMissing":
     "Bu projenin ana klasörü eksik: {path}. Klasörü geri yükleyin veya yeni bir ana klasör seçin.",
   "error.project.ownerOnly": "Bu projeyi yalnızca onu oluşturan kişi kullanabilir.",

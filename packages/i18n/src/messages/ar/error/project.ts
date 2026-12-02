@@ -20,6 +20,7 @@ export const messages = {
   "error.project.cursorInvalid": "هذا الجزء من قائمة المحادثات لم يعد صالحًا. حمّل المحادثات مرة أخرى.",
   "error.project.folderMissing": "هذا المجلد غير موجود.",
   "error.project.folderProtected": "لا يستطيع OpenBot Code استخدام هذا المجلد. اختر مجلدًا آخر.",
+  "error.project.workspaceOutside": "يجب أن تكون مساحة عمل وكيل المشروع مجلد مشروع أو مجلدًا داخله. اختر مجلدًا آخر.",
   "error.project.mainFolderMissing":
     "المجلد الرئيسي لهذا المشروع مفقود: {path}. استعد المجلد أو اختر مجلدًا رئيسيًا جديدًا.",
   "error.project.ownerOnly": "يمكن فقط للشخص الذي أنشأ هذا المشروع استخدامه.",

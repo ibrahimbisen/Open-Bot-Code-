@@ -21,6 +21,8 @@ export const messages = {
   "error.project.cursorInvalid": "Esta parte de la lista de chats ya no es válida. Vuelve a cargar los chats.",
   "error.project.folderMissing": "Esta carpeta no existe.",
   "error.project.folderProtected": "OpenBot Code no puede usar esta carpeta. Elige otra carpeta.",
+  "error.project.workspaceOutside":
+    "El espacio de trabajo de un agente de proyecto debe ser una carpeta del proyecto o una carpeta dentro de ella. Elige otra carpeta.",
   "error.project.mainFolderMissing":
     "Falta la carpeta principal de este proyecto: {path}. Restaura la carpeta o elige una nueva carpeta principal.",
   "error.project.ownerOnly": "Solo la persona que creó este proyecto puede usarlo.",

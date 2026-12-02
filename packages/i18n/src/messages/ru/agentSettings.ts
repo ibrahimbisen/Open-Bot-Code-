@@ -39,6 +39,11 @@ export const messages = {
   "agentSettings.folders.added": "Добавлена",
   "agentSettings.folders.workspace": "Рабочее пространство",
   "agentSettings.folders.shared": "Общая папка",
+  "agentSettings.folders.fromProject": "Из проекта",
+  "agentSettings.folders.changeWorkspace": "Изменить",
+  "agentSettings.folders.resetWorkspace": "Основная папка",
+  "agentSettings.folders.projectNote":
+    "{agent} работает в проекте {project}. Папки проекта меняются в настройках проекта.",
   "agentSettings.folders.notFound": "Не найдена в {path}",
   "agentSettings.folders.locate": "Найти…",
   "agentSettings.folders.remove": "Убрать {folder}",

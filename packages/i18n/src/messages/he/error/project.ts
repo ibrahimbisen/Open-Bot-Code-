@@ -20,6 +20,8 @@ export const messages = {
   "error.project.cursorInvalid": "החלק הזה של רשימת הצ'אטים כבר לא תקף. טען את הצ'אטים שוב.",
   "error.project.folderMissing": "התיקייה הזו לא קיימת.",
   "error.project.folderProtected": "OpenBot Code לא יכול להשתמש בתיקייה הזו. בחר תיקייה אחרת.",
+  "error.project.workspaceOutside":
+    "סביבת העבודה של סוכן פרויקט חייבת להיות תיקיית פרויקט או תיקייה בתוכה. יש לבחור תיקייה אחרת.",
   "error.project.mainFolderMissing":
     "התיקייה הראשית של הפרויקט הזה חסרה: {path}. שחזר את התיקייה או בחר תיקייה ראשית חדשה.",
   "error.project.ownerOnly": "רק מי שיצר את הפרויקט הזה יכול להשתמש בו.",

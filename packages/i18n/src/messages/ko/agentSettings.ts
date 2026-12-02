@@ -29,6 +29,11 @@ export const messages = {
   "agentSettings.folders.added": "추가됨",
   "agentSettings.folders.workspace": "워크스페이스",
   "agentSettings.folders.shared": "공유 폴더",
+  "agentSettings.folders.fromProject": "프로젝트에서",
+  "agentSettings.folders.changeWorkspace": "변경",
+  "agentSettings.folders.resetWorkspace": "기본 폴더 사용",
+  "agentSettings.folders.projectNote":
+    "{agent}은(는) 프로젝트 {project}에서 작업해요. 프로젝트 폴더는 프로젝트 설정에서 바꿀 수 있어요.",
   "agentSettings.folders.notFound": "{path}에서 찾을 수 없음",
   "agentSettings.folders.locate": "찾기…",
   "agentSettings.folders.remove": "{folder} 제거",

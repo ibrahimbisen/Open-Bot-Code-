@@ -21,6 +21,8 @@ export const messages = {
   "error.project.cursorInvalid": "Dieser Teil der Chatliste ist nicht mehr gültig. Lade die Chats erneut.",
   "error.project.folderMissing": "Dieser Ordner existiert nicht.",
   "error.project.folderProtected": "OpenBot Code kann diesen Ordner nicht verwenden. Wähle einen anderen Ordner.",
+  "error.project.workspaceOutside":
+    "Der Arbeitsbereich eines Projekt-Agenten muss ein Projektordner oder ein Ordner darin sein. Wähle einen anderen Ordner.",
   "error.project.mainFolderMissing":
     "Der Hauptordner dieses Projekts fehlt: {path}. Stelle den Ordner wieder her oder wähle einen neuen Hauptordner.",
   "error.project.ownerOnly": "Nur die Person, die dieses Projekt erstellt hat, kann es verwenden.",

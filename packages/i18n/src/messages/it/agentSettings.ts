@@ -28,6 +28,11 @@ export const messages = {
   "agentSettings.folders.added": "Aggiunta",
   "agentSettings.folders.workspace": "Workspace",
   "agentSettings.folders.shared": "Cartella condivisa",
+  "agentSettings.folders.fromProject": "Dal progetto",
+  "agentSettings.folders.changeWorkspace": "Cambia",
+  "agentSettings.folders.resetWorkspace": "Usa cartella principale",
+  "agentSettings.folders.projectNote":
+    "{agent} lavora nel progetto {project}. Cambia le cartelle del progetto nelle impostazioni del progetto.",
   "agentSettings.folders.notFound": "Non trovata in {path}",
   "agentSettings.folders.locate": "Trova…",
   "agentSettings.folders.remove": "Rimuovi {folder}",

@@ -22,6 +22,8 @@ export const messages = {
     "Cette partie de la liste des discussions n'est plus valide. Recharge les discussions.",
   "error.project.folderMissing": "Ce dossier n'existe pas.",
   "error.project.folderProtected": "OpenBot Code ne peut pas utiliser ce dossier. Choisis un autre dossier.",
+  "error.project.workspaceOutside":
+    "L’espace de travail d’un agent de projet doit être un dossier du projet ou un dossier à l’intérieur. Choisissez un autre dossier.",
   "error.project.mainFolderMissing":
     "Le dossier principal de ce projet est introuvable : {path}. Restaure le dossier ou choisis un nouveau dossier principal.",
   "error.project.ownerOnly": "Seule la personne qui a créé ce projet peut l'utiliser.",

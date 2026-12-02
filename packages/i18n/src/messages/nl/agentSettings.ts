@@ -29,6 +29,11 @@ export const messages = {
   "agentSettings.folders.added": "Toegevoegd",
   "agentSettings.folders.workspace": "Werkruimte",
   "agentSettings.folders.shared": "Gedeelde map",
+  "agentSettings.folders.fromProject": "Uit het project",
+  "agentSettings.folders.changeWorkspace": "Wijzigen",
+  "agentSettings.folders.resetWorkspace": "Hoofdmap gebruiken",
+  "agentSettings.folders.projectNote":
+    "{agent} werkt in het project {project}. Wijzig de projectmappen in de projectinstellingen.",
   "agentSettings.folders.notFound": "Niet gevonden in {path}",
   "agentSettings.folders.locate": "Zoeken…",
   "agentSettings.folders.remove": "{folder} verwijderen",

@@ -29,6 +29,11 @@ export const messages = {
   "agentSettings.folders.added": "追加済み",
   "agentSettings.folders.workspace": "ワークスペース",
   "agentSettings.folders.shared": "共有フォルダー",
+  "agentSettings.folders.fromProject": "プロジェクトから",
+  "agentSettings.folders.changeWorkspace": "変更",
+  "agentSettings.folders.resetWorkspace": "メインフォルダを使う",
+  "agentSettings.folders.projectNote":
+    "{agent} はプロジェクト {project} で作業しています。プロジェクトのフォルダはプロジェクト設定で変更してください。",
   "agentSettings.folders.notFound": "{path} に見つかりません",
   "agentSettings.folders.locate": "場所を指定…",
   "agentSettings.folders.remove": "{folder} を削除",

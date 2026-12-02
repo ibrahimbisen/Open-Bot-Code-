@@ -14,6 +14,8 @@ export const messages = {
   "agent.setup.name": "Nazwa",
   "agent.setup.purpose": "W czym ten agent ma pomagać?",
   "agent.setup.purposePlaceholder": "Planowanie podróży, porównywanie opcji lub pomoc w codziennej pracy.",
+  "agent.setup.project": "Projekt",
+  "agent.setup.projectNone": "Brak projektu",
   "agent.description.tooLong": "Skróć opis do {limit} znaków. Dłuższy opis nie jest zapisywany.",
   "agent.instructions.length": "{length} / {limit}",
   "agent.instructions.tooLong": "Skróć instrukcje do {limit} znaków. Dłuższe instrukcje nie są zapisywane.",

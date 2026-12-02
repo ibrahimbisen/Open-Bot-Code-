@@ -21,6 +21,8 @@ export const messages = {
   "error.project.cursorInvalid": "채팅 목록의 이 부분은 더 이상 유효하지 않습니다. 채팅을 다시 불러오세요.",
   "error.project.folderMissing": "이 폴더가 없습니다.",
   "error.project.folderProtected": "OpenBot Code가 이 폴더를 사용할 수 없습니다. 다른 폴더를 선택하세요.",
+  "error.project.workspaceOutside":
+    "프로젝트 에이전트의 워크스페이스는 프로젝트 폴더이거나 그 안의 폴더여야 해요. 다른 폴더를 선택하세요.",
   "error.project.mainFolderMissing":
     "이 프로젝트의 기본 폴더가 없습니다: {path}. 폴더를 복원하거나 새 기본 폴더를 선택하세요.",
   "error.project.ownerOnly": "이 프로젝트를 만든 사람만 사용할 수 있어요.",

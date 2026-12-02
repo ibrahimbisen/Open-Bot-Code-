@@ -21,6 +21,8 @@ export const messages = {
   "error.project.cursorInvalid": "Dit deel van de chatlijst is niet meer geldig. Laad de chats opnieuw.",
   "error.project.folderMissing": "Deze map bestaat niet.",
   "error.project.folderProtected": "OpenBot Code kan deze map niet gebruiken. Kies een andere map.",
+  "error.project.workspaceOutside":
+    "De werkruimte van een projectagent moet een projectmap zijn of een map daarin. Kies een andere map.",
   "error.project.mainFolderMissing":
     "De hoofdmap van dit project ontbreekt: {path}. Herstel de map of kies een nieuwe hoofdmap.",
   "error.project.ownerOnly": "Alleen de persoon die dit project heeft gemaakt, kan het gebruiken.",

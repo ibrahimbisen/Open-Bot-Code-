@@ -21,6 +21,8 @@ export const messages = {
   "error.project.cursorInvalid": "Эта часть списка чатов больше недействительна. Загрузите чаты снова.",
   "error.project.folderMissing": "Этой папки не существует.",
   "error.project.folderProtected": "OpenBot Code не может использовать эту папку. Выберите другую папку.",
+  "error.project.workspaceOutside":
+    "Рабочее пространство агента проекта должно быть папкой проекта или папкой внутри неё. Выберите другую папку.",
   "error.project.mainFolderMissing":
     "Основная папка этого проекта отсутствует: {path}. Восстановите папку или выберите новую основную папку.",
   "error.project.ownerOnly": "Пользоваться этим проектом может только тот, кто его создал.",

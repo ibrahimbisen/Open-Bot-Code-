@@ -21,6 +21,8 @@ export const messages = {
   "error.project.cursorInvalid": "Ta część listy czatów nie jest już prawidłowa. Wczytaj czaty ponownie.",
   "error.project.folderMissing": "Ten folder nie istnieje.",
   "error.project.folderProtected": "OpenBot Code nie może użyć tego folderu. Wybierz inny folder.",
+  "error.project.workspaceOutside":
+    "Obszar roboczy agenta projektu musi być folderem projektu lub folderem w nim. Wybierz inny folder.",
   "error.project.mainFolderMissing":
     "Brakuje głównego folderu tego projektu: {path}. Przywróć folder albo wybierz nowy folder główny.",
   "error.project.ownerOnly": "Tylko osoba, która utworzyła ten projekt, może go używać.",

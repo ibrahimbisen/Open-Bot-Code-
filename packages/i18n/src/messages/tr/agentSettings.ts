@@ -29,6 +29,11 @@ export const messages = {
   "agentSettings.folders.added": "Eklendi",
   "agentSettings.folders.workspace": "Çalışma alanı",
   "agentSettings.folders.shared": "Paylaşılan klasör",
+  "agentSettings.folders.fromProject": "Projeden",
+  "agentSettings.folders.changeWorkspace": "Değiştir",
+  "agentSettings.folders.resetWorkspace": "Ana klasörü kullan",
+  "agentSettings.folders.projectNote":
+    "{agent}, {project} projesinde çalışıyor. Proje klasörlerini proje ayarlarından değiştirin.",
   "agentSettings.folders.notFound": "{path} içinde bulunamadı",
   "agentSettings.folders.locate": "Bul…",
   "agentSettings.folders.remove": "{folder} klasörünü kaldır",

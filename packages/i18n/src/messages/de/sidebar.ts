@@ -31,6 +31,10 @@ export const messages = {
   "sidebar.tabs.all": "Alle",
   "sidebar.tabs.edit": "Tabs bearbeiten",
   "sidebar.order.title": "Chats sortieren",
+  "sidebar.rowSize.title": "Bot-Größe",
+  "sidebar.rowSize.large": "Groß",
+  "sidebar.rowSize.medium": "Mittel",
+  "sidebar.rowSize.small": "Klein",
   "sidebar.order.manual": "Manuell",
   "sidebar.order.recent": "Letzte Aktivität",
   "sidebar.order.unreadGroup": "Ungelesen als Gruppe",
@@ -88,6 +92,10 @@ export const messages = {
   "sidebar.agentMenu.unmute": "Stummschaltung aufheben",
   "sidebar.agentMenu.delete": "Agenten löschen",
   "sidebar.agentMenu.hide": "Agenten ausblenden",
+  "sidebar.agentMenu.archive": "Agent archivieren",
+  "sidebar.agentMenu.unarchive": "Archivierung aufheben",
+  "sidebar.archived.title": "Archivierte Agenten",
+  "sidebar.archived.open": "Chat öffnen",
   "sidebar.agentMenu.restore": "Wiederherstellen",
   "sidebar.agentMenu.restoreTo": "In {section} wiederherstellen",
   "sidebar.agentMenu.openWindow": "In neuem Fenster öffnen",
@@ -115,6 +123,8 @@ export const messages = {
     other: "{count} ungelesene Direktnachrichten",
   },
   "sidebar.state.working": "Denkt nach",
+  "sidebar.state.subagents": { one: "{count} Subagent arbeitet", other: "{count} Subagenten arbeiten" },
+  "sidebar.state.subagentsUnknown": "Subagenten arbeiten",
   "sidebar.state.responded": "Hat geantwortet",
   "sidebar.state.unread": {
     one: "{count} neue Antwort",
@@ -167,6 +177,11 @@ export const messages = {
     "Dies stoppt den Kanal. Sein Verlauf bleibt unter „Gelöschte Kanäle“ nur zur Ansicht erhalten. Dort kannst du ihn wiederherstellen. Die zugehörigen Agenten bleiben erhalten.",
   "sidebar.delete.sectionDescription":
     "Die Chats und Ordner in diesem Ordner werden eine Ebene nach oben verschoben. Es werden keine Agenten oder Kanäle gelöscht.",
+  "sidebar.delete.sectionArchived": {
+    one: "Dieser Ordner enthält {count} archivierten Agenten. Bist du sicher? Er bleibt archiviert und wandert eine Ebene nach oben.",
+    other:
+      "Dieser Ordner enthält {count} archivierte Agenten. Bist du sicher? Sie bleiben archiviert und wandern eine Ebene nach oben.",
+  },
   "sidebar.delete.failed": "Dieses Element konnte nicht gelöscht werden. Versuche es erneut.",
   "sidebar.announce.updateFailed": "Die Seitenleiste konnte nicht aktualisiert werden. Versuche es erneut.",
   "sidebar.announce.movedToPosition": "{name} wurde an Position {position} von {total} verschoben.",
