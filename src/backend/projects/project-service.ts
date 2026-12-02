@@ -704,11 +704,13 @@ export class ProjectService implements ProjectOperations {
         },
         false,
       );
-      await runCauseEffect(this.#options.agents.deleteAgent(agent.id));
+      const createdHere = agent.projectId === project.id;
+      if (createdHere) await runCauseEffect(this.#options.agents.deleteAgent(agent.id));
+      else await runCauseEffect(this.#options.agents.updateAgent({ agentId: agent.id, access: "workspace" }));
       this.#store.forgetChats(threadIds);
       for (const threadId of threadIds) this.#unseen.delete(threadId);
       for (const taskId of taskIds) this.#open.delete(taskId);
-      this.#changed(next);
+      this.#changed(next, createdHere ? next.agentIds : [...next.agentIds, agent.id]);
       this.#emit({
         type: "chats-changed",
         projectId: project.id,

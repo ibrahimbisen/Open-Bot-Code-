@@ -137,7 +137,8 @@ export const messages = defineMessages("project", {
   "project.agent.edit": "Edit {name}",
   "project.agent.remove": "Remove {name}",
   "project.agent.removeTitle": "Remove this agent?",
-  "project.agent.removeDescription": 'The agent "{name}" and its chats are deleted.',
+  "project.agent.removeDescription":
+    'If "{name}" was made for this project, it is deleted with its chats. If you added it to the project, it leaves the project and stays in your agents.',
   "project.agent.removeConfirm": "Remove agent",
   "project.agent.last": "A project needs at least one agent.",
   "project.agent.save": "Save agent",

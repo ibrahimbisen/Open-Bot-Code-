@@ -35,7 +35,7 @@ import {
 } from "../ipc/project-inputs";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
-import { memberSender, readJson, requireAdmin, requireAgentLevel } from "./request-helpers";
+import { memberSender, readJson, requireAdmin } from "./request-helpers";
 
 const PROJECT_PATHS: ReadonlySet<string> = new Set(Object.values(PROJECTS_V1_ROUTES));
 
@@ -166,13 +166,8 @@ export async function routeProjects(
     case PROJECTS_V1_ROUTES.addAgent: {
       if (!capabilities.has(PROJECT_AGENT_PLACEMENT_CAPABILITY))
         throw new HttpError(400, sourceText("error.project.serverTooOld"));
-      const added = own(parse(parseProjectAgentRef, input));
-      if (!admin) {
-        requireAgentLevel(context, added.agentId, "manage");
-        const source = projects.list().find((project) => project.agentIds.includes(added.agentId));
-        if (source && !mine(source)) throw new HttpError(403, sourceText("error.project.ownerOnly"));
-      }
-      return json(200, await run(() => projects.addAgent(added)));
+      requireAdmin(member);
+      return json(200, await run(() => projects.addAgent(parse(parseProjectAgentRef, input))));
     }
     case PROJECTS_V1_ROUTES.setAgentWorkspace: {
       if (!capabilities.has(PROJECT_AGENT_PLACEMENT_CAPABILITY))

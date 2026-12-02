@@ -233,7 +233,8 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     };
   });
   const projectAgentAddSupported = () =>
-    activeServer()?.kind === "local" || activeServerSupportsCapability(PROJECT_AGENT_PLACEMENT_CAPABILITY);
+    serverRoleCanAdminister(activeServer()) &&
+    (activeServer()?.kind === "local" || activeServerSupportsCapability(PROJECT_AGENT_PLACEMENT_CAPABILITY));
   const projectDrop = (action: SidebarLayoutAction): { projectId: string; agentId: string } | null => {
     if ((action.type !== "assign" && action.type !== "move-agent") || !action.sectionId) return null;
     const projectId = projectSectionIds().has(action.sectionId) ? projectIdOfSection(action.sectionId) : null;
