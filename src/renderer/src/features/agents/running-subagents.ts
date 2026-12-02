@@ -2,7 +2,7 @@ import type { ConversationSubagent } from "@codebot/contracts/ipc";
 
 export type SubagentList = readonly ConversationSubagent[] | undefined;
 
-export function countRunningSubagents(lists: Iterable<SubagentList>): number {
+function countRunningSubagents(lists: Iterable<SubagentList>): number {
   const running = new Set<string>();
   for (const list of lists) {
     for (const subagent of list ?? []) if (subagent.status === "running") running.add(subagent.id);
