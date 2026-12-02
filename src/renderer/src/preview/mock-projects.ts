@@ -8,6 +8,7 @@ import {
   DEFAULT_PROJECT_ACCESS_LEVEL,
   emptyProjectActivity,
   folderInside,
+  insideProjectFolders,
   isAgentProvider,
   LOCAL_SERVER_ID,
   PROJECT_LIMITS,
@@ -596,6 +597,41 @@ export function createMockProjects(seeds: readonly MockProjectSeed[], host: Mock
         ),
       );
       const next = touch(project, {});
+      emitProjects(next.id);
+      return detail(next);
+    },
+    addAgent: async ({ projectId, agentId }) => {
+      const project = requireProject(projectId);
+      if (project.archivedAt !== null) fail("error.project.archived");
+      if (!host.agents().some((candidate) => candidate.id === agentId))
+        throw new Error(sourceText("error.agent.selectedGone"));
+      if (project.agentIds.includes(agentId)) return detail(project);
+      if (project.agentIds.length >= PROJECT_LIMITS.agents)
+        throw new Error(sourceText("error.project.agentLimit", { limit: PROJECT_LIMITS.agents }));
+      const source = [...projects.values()].find((entry) => entry.agentIds.includes(agentId));
+      if (source && source.agentIds.length === 1) fail("error.project.agentRequired");
+      const movedTaskIds = host.tasks(agentId).map((task) => task.id);
+      const next = touch(project, { agentIds: [...project.agentIds, agentId] });
+      if (source) touch(source, { agentIds: source.agentIds.filter((id) => id !== agentId) });
+      host.setAgents(
+        host
+          .agents()
+          .map((entry) =>
+            entry.id === agentId ? { ...entry, access: next.accessLevel === "open" ? "full" : "workspace" } : entry,
+          ),
+      );
+      emitProjects(next.id);
+      if (source) emitChats(requireProject(source.id), [], movedTaskIds);
+      return detail(next);
+    },
+    setAgentWorkspace: async ({ projectId, agentId, path }) => {
+      const project = requireProject(projectId);
+      if (!project.agentIds.includes(agentId)) fail("error.project.agentNotFound");
+      if (path !== null && !insideProjectFolders(project, path)) fail("error.project.workspaceOutside");
+      const { [agentId]: _previous, ...others } = project.agentWorkspaces ?? {};
+      const next = touch(project, {
+        agentWorkspaces: path === null || path === project.mainFolder ? others : { ...others, [agentId]: path },
+      });
       emitProjects(next.id);
       return detail(next);
     },

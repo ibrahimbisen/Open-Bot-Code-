@@ -11,6 +11,7 @@ import {
 import { legacyAgentId } from "@codebot/contracts/validation";
 import { sourceText } from "@codebot/i18n/source";
 import { Effect, Result } from "effect";
+import { agentWorkingDirectory } from "./agent/workspace-sandbox";
 import { type AttachmentOperationError, attachmentCall, attachmentFailure } from "./attachment-effects";
 import { isRecord } from "./protocol";
 
@@ -39,7 +40,12 @@ export function sharedPathFromInput(sharedRoot: string, written: string): string
   return isAbsolute(inputPath) ? inputPath : join(sharedRoot, normalized);
 }
 
-export function workspacePathFromInput(workspaceRoot: string, agentId: string, inputPath: string): string {
+export function workspacePathFromInput(
+  workspaceRoot: string,
+  agentId: string,
+  inputPath: string,
+  baseFolder = workspaceRoot,
+): string {
   const decoded = withoutSlashBeforeDrive(decodePath(inputPath.trim()));
   const normalized = decoded.replaceAll("\\", "/");
   const legacyId = legacyAgentId(agentId);
@@ -52,7 +58,7 @@ export function workspacePathFromInput(workspaceRoot: string, agentId: string, i
     if (normalized.startsWith(prefix)) return join(workspaceRoot, normalized.slice(prefix.length));
   }
   if (normalized.startsWith("~/")) return join(homedir(), normalized.slice(2));
-  return isAbsolute(decoded) ? decoded : join(workspaceRoot, normalized);
+  return isAbsolute(decoded) ? decoded : join(baseFolder, normalized);
 }
 
 export function rebaseLegacyWorkspacePath(workspacePath: string, agentId: string, candidate: string): string | null {
@@ -141,15 +147,25 @@ interface ToolHistory {
   workFolders?: readonly string[];
 }
 
+const workspaceBase = Effect.fn("Workspace.workspaceBase")(function* (
+  agent: Pick<AgentSummary, "id" | "workspacePath">,
+) {
+  const working = agentWorkingDirectory(agent);
+  const found = yield* Effect.result(attachmentCall(() => realpath(working)));
+  if (Result.isSuccess(found)) return { folder: working, root: found.success };
+  return { folder: agent.workspacePath, root: yield* attachmentCall(() => realpath(agent.workspacePath)) };
+});
+
 const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(function* (
   agent: Pick<AgentSummary, "id" | "workspacePath">,
   inputPath: string,
   options: WorkspacePathAccess & { allowRoot?: boolean; exactPath?: boolean } & ToolHistory,
 ) {
-  const workspaceRoot = yield* attachmentCall(() => realpath(agent.workspacePath));
-  const candidatePath = workspacePathFromInput(agent.workspacePath, agent.id, inputPath);
+  const { folder: baseFolder, root: workspaceRoot } = yield* workspaceBase(agent);
+  const candidatePath = workspacePathFromInput(agent.workspacePath, agent.id, inputPath, baseFolder);
   const memberMessage = sourceText("error.backend.workspacePathMissingForMember", { path: inputPath });
-  const readAllowedRoots = yield* Effect.cached(realRoots(options.allowedRoots ?? []));
+  const privateFolder = baseFolder === agent.workspacePath ? [] : [agent.workspacePath];
+  const readAllowedRoots = yield* Effect.cached(realRoots([...(options.allowedRoots ?? []), ...privateFolder]));
   const resolvedPath = yield* realpathWithLegacyRoot(agent, candidatePath).pipe(
     Effect.catch((error) => {
       const withoutLocation = candidatePath.replace(LOCATION_SUFFIX, "");
@@ -160,9 +176,14 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
       if (!isMissing(error) || options.exactPath) return Effect.fail(error);
       const requestedPath = decodePath(inputPath.trim());
       if (isAbsolute(requestedPath) || requestedPath.replaceAll("\\", "/").startsWith("~/")) return Effect.fail(error);
-      return findOutsideWorkspace(agent, workspaceRoot, candidatePath, requestedPath, readAllowedRoots, options).pipe(
-        Effect.flatMap((found) => (found === null ? Effect.fail(error) : Effect.succeed(found))),
-      );
+      return findOutsideWorkspace(
+        baseFolder,
+        workspaceRoot,
+        candidatePath,
+        requestedPath,
+        readAllowedRoots,
+        options,
+      ).pipe(Effect.flatMap((found) => (found === null ? Effect.fail(error) : Effect.succeed(found))));
     }),
     Effect.catch((error) =>
       isMissing(error)
@@ -170,7 +191,7 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
             "missing",
             sourceText("error.backend.workspacePathMissing", {
               path: homeRelative(inputPath),
-              root: homeRelative(agent.workspacePath),
+              root: homeRelative(baseFolder),
             }),
             memberMessage,
           )
@@ -185,7 +206,7 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
     return yield* refuse("outside", sourceText("error.backend.workspaceFileOutside"), memberMessage);
   }
   const metadata = yield* attachmentCall(() => stat(resolvedPath));
-  return { workspaceRoot, mayAccess, resolvedPath, insideWorkspace, metadata };
+  return { baseFolder, workspaceRoot, mayAccess, resolvedPath, insideWorkspace, metadata };
 });
 
 function realRoots(roots: readonly string[]) {
@@ -202,7 +223,7 @@ function accessCheck(workspaceRoot: string, allowedRoots: readonly string[], opt
 }
 
 const findOutsideWorkspace = Effect.fn("Workspace.findOutsideWorkspace")(function* (
-  agent: Pick<AgentSummary, "workspacePath">,
+  baseFolder: string,
   workspaceRoot: string,
   candidatePath: string,
   requestedPath: string,
@@ -211,9 +232,7 @@ const findOutsideWorkspace = Effect.fn("Workspace.findOutsideWorkspace")(functio
 ): Effect.fn.Return<string | null, AttachmentOperationError> {
   const allowedRoots = yield* readAllowedRoots;
   const mayAccess = accessCheck(workspaceRoot, allowedRoots, options);
-  const relativePath = isWithin(agent.workspacePath, candidatePath)
-    ? relative(agent.workspacePath, candidatePath)
-    : null;
+  const relativePath = isWithin(baseFolder, candidatePath) ? relative(baseFolder, candidatePath) : null;
   const relativePaths = relativePath === null ? [] : withLocationVariants(relativePath);
   const inAddedFolder = yield* onlyMatch(allowedRoots, relativePaths, mayAccess);
   if (inAddedFolder !== null) return inAddedFolder;
@@ -294,7 +313,7 @@ export const listWorkspaceDirectory = Effect.fn("Workspace.listWorkspaceDirector
   inputPath: string,
   options: WorkspacePathAccess = {},
 ): Effect.fn.Return<WorkspaceDirectory, AttachmentOperationError> {
-  const { workspaceRoot, mayAccess, resolvedPath, insideWorkspace, metadata } = yield* resolveWorkspacePath(
+  const { baseFolder, workspaceRoot, mayAccess, resolvedPath, insideWorkspace, metadata } = yield* resolveWorkspacePath(
     agent,
     inputPath,
     { ...options, allowRoot: true },
@@ -345,9 +364,9 @@ export const listWorkspaceDirectory = Effect.fn("Workspace.listWorkspaceDirector
   );
   const parent = dirname(resolvedPath);
   return {
-    name: resolvedPath === workspaceRoot ? basename(agent.workspacePath) : basename(resolvedPath),
+    name: resolvedPath === workspaceRoot ? basename(baseFolder) : basename(resolvedPath),
     path: pathFor(resolvedPath),
-    root: agent.workspacePath,
+    root: baseFolder,
     parentPath:
       resolvedPath === workspaceRoot || parent === resolvedPath || (!insideWorkspace && !mayAccess(parent))
         ? null

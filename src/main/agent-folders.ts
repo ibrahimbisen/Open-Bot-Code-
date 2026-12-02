@@ -18,6 +18,8 @@ import {
 import { effectiveAgentFolders } from "../backend/agent/workspace-sandbox";
 import type { AgentService } from "../backend/agent-service";
 import { runCauseEffect } from "../backend/effect-boundary";
+import { lockEnforced } from "../backend/lock/lock-level";
+import { agentProjectContext } from "../backend/projects/project-context";
 import { oneAtATimePerKey } from "./ipc/one-at-a-time";
 
 export interface AgentFoldersDependencies {
@@ -152,7 +154,13 @@ export function createAgentFolders({ service, userDataPath }: AgentFoldersDepend
       return { outcome: "refused", path: picked, refusal: "missing", list: await list(agent) };
     const path = await realFolder(picked);
     const [workspace, shared] = await Promise.all([realFolder(agent.workspacePath), realFolder(service.sharedRoot)]);
-    const coverage = agentFolderCoverage(path, { workspace, shared, folders: others });
+    const project = agentProjectContext(agent.id);
+    const projectFolders = await Promise.all((project?.folders ?? []).map(realFolder));
+    const coverage = agentFolderCoverage(path, {
+      workspace: project ? await realFolder(project.workspace) : workspace,
+      shared: project && lockEnforced(agent) ? null : shared,
+      folders: [...projectFolders, ...others],
+    });
     if (coverage) return { outcome: "covered", path, coverage, list: await list(agent) };
     if (await isProtected(path, [workspace, shared]))
       return { outcome: "refused", path, refusal: "protected", list: await list(agent) };

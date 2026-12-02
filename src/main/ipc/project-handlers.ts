@@ -12,6 +12,7 @@ import {
 } from "@codebot/contracts/ipc";
 import { guardedDecoder } from "@codebot/contracts/ipc-decoding";
 import {
+  PROJECT_AGENT_PLACEMENT_CAPABILITY,
   PROJECTS_V1_CAPABILITY,
   PROJECTS_V1_ROUTES,
   type ProjectsV1Operation,
@@ -37,6 +38,7 @@ import {
   parseProjectFolder,
   parseProjectId,
   parseSearchProjectChats,
+  parseSetProjectAgentWorkspace,
   parseSetProjectChatArchived,
   parseSetProjectChatPinned,
   parseSetProjectChatRuntime,
@@ -47,7 +49,10 @@ import {
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 
 interface ProjectRemoteServers {
-  supportsCapability(serverId: string, capability: typeof PROJECTS_V1_CAPABILITY): boolean;
+  supportsCapability(
+    serverId: string,
+    capability: typeof PROJECTS_V1_CAPABILITY | typeof PROJECT_AGENT_PLACEMENT_CAPABILITY,
+  ): boolean;
   request<T>(
     serverId: string,
     path: string,
@@ -155,6 +160,22 @@ export function projectIpcHandlers({
       updateAgent: scopedHandler(parseUpdateProjectAgent, {
         local: (input) => runCauseEffect(projects.updateAgent(input)),
         remote: (input, serverId) => remote(serverId, "updateAgent", decodeDetail, input),
+      }),
+      addAgent: scopedHandler(parseProjectAgentRef, {
+        local: (input) => runCauseEffect(projects.addAgent(input)),
+        remote: (input, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, PROJECT_AGENT_PLACEMENT_CAPABILITY))
+            throw new Error(sourceText("error.project.serverTooOld"));
+          return remote(serverId, "addAgent", decodeDetail, input);
+        },
+      }),
+      setAgentWorkspace: scopedHandler(parseSetProjectAgentWorkspace, {
+        local: (input) => runCauseEffect(projects.setAgentWorkspace(input)),
+        remote: (input, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, PROJECT_AGENT_PLACEMENT_CAPABILITY))
+            throw new Error(sourceText("error.project.serverTooOld"));
+          return remote(serverId, "setAgentWorkspace", decodeDetail, input);
+        },
       }),
       removeAgent: scopedHandler(parseProjectAgentRef, {
         local: (input) => runCauseEffect(projects.removeAgent(input)),

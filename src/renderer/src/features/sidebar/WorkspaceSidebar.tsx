@@ -2,6 +2,7 @@ import type { ChatWindowTarget, SidebarLayoutAction, SidebarLayoutSnapshot } fro
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@codebot/contracts/team-protocol/agent-notification-levels-v1";
 import { CONVERSATION_UNREAD_FROM_CAPABILITY } from "@codebot/contracts/team-protocol/conversation-unread-from-v1";
 import { AGENT_HIDDEN_CAPABILITY } from "@codebot/contracts/team-protocol/current";
+import { PROJECT_AGENT_PLACEMENT_CAPABILITY } from "@codebot/contracts/team-protocol/projects-v1";
 import { BriefcaseBusiness, MessageCirclePlus, Settings } from "@codebot/ui";
 import { MAIN_THREAD_ID } from "@codebot/ui/features/conversation/threads/thread-types";
 import { Sidebar } from "@codebot/ui/features/sidebar/Sidebar";
@@ -231,8 +232,23 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
       agentAssignments: assignments,
     };
   });
+  const projectAgentAddSupported = () =>
+    activeServer()?.kind === "local" || activeServerSupportsCapability(PROJECT_AGENT_PLACEMENT_CAPABILITY);
+  const projectDrop = (action: SidebarLayoutAction): { projectId: string; agentId: string } | null => {
+    if ((action.type !== "assign" && action.type !== "move-agent") || !action.sectionId) return null;
+    const projectId = projectSectionIds().has(action.sectionId) ? projectIdOfSection(action.sectionId) : null;
+    return projectId ? { projectId, agentId: action.agentId } : null;
+  };
   const mutateLayout = (action: SidebarLayoutAction): Promise<void> => {
     const ids = projectSectionIds();
+    const drop = projectDrop(action);
+    if (drop) {
+      const target = projects.visibleProjects().find((project) => project.id === drop.projectId);
+      const known = agentList().some((agent) => agent.id === drop.agentId);
+      if (!projectAgentAddSupported() || !target || !known || target.agentIds.includes(drop.agentId))
+        return Promise.resolve();
+      return projects.addAgent(drop.projectId, drop.agentId);
+    }
     if (action.type === "nest") {
       const projectId = projectIdOfSection(action.sectionId);
       if (projectId) {

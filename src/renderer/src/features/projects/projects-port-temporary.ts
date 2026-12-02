@@ -557,6 +557,32 @@ export function createTemporaryProjectsPort(deps: TemporaryProjectsDeps): Engine
       return detail(input.projectId);
     },
 
+    addAgent: async ({ projectId, agentId }) => {
+      const target = project(projectId);
+      if (target.agentIds.includes(agentId)) return detail(projectId);
+      await addFolders(agentId, projectFolders(target));
+      save((stored) => ({
+        ...stored,
+        projects: stored.projects.map((entry) => ({
+          ...entry,
+          agentIds: entry.agentIds.filter((id) => id !== agentId),
+        })),
+      }));
+      change(projectId, (entry) => ({
+        ...entry,
+        agentIds: [...entry.agentIds.filter((id) => id !== agentId), agentId],
+      }));
+      return detail(projectId);
+    },
+
+    setAgentWorkspace: async ({ projectId, agentId, path }) => {
+      change(projectId, (entry) => {
+        const { [agentId]: _previous, ...others } = entry.agentWorkspaces ?? {};
+        return { ...entry, agentWorkspaces: path === null ? others : { ...others, [agentId]: path } };
+      });
+      return detail(projectId);
+    },
+
     removeAgent: async ({ projectId, agentId }) => {
       await deps.deleteAgent(agentId);
       change(projectId, (entry) => ({ ...entry, agentIds: entry.agentIds.filter((id) => id !== agentId) }));

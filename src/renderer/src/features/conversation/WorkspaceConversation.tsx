@@ -5,6 +5,8 @@ import {
   agentPermissionUpdate,
   type CentralAuthUser,
   DEFAULT_AGENT_ACCESS,
+  projectAgentWorkspace,
+  projectFolders,
   sameAgentModelChoice,
   type UpdateAgentAdminSettingsInput,
   type UpdateAgentInput,
@@ -13,6 +15,10 @@ import { BROWSER_PROFILES_CAPABILITY } from "@codebot/contracts/team-protocol/br
 import { CONVERSATION_UNREAD_FROM_CAPABILITY } from "@codebot/contracts/team-protocol/conversation-unread-from-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "@codebot/contracts/team-protocol/message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY } from "@codebot/contracts/team-protocol/message-pins-v1";
+import {
+  PROJECT_AGENT_PLACEMENT_CAPABILITY,
+  PROJECTS_V1_CAPABILITY,
+} from "@codebot/contracts/team-protocol/projects-v1";
 import { THREAD_MESSAGE_SEARCH_CAPABILITY } from "@codebot/contracts/team-protocol/thread-message-search-v1";
 import type { AgentMessage } from "@codebot/ui/data";
 import type { UsageLimitAskCardProps } from "@codebot/ui/features/conversation/BackupModels";
@@ -48,6 +54,7 @@ import { useChannels } from "../channels/channels-context";
 import { useConnectors } from "../connectors/connectors-context";
 import { useCustomAgents } from "../custom-agents/custom-agents-context";
 import { useCustomProviders } from "../custom-providers/custom-providers-context";
+import { useProjects } from "../projects/projects-context";
 import { useRemoteDesktop } from "../remote-desktop/remote-desktop-context";
 import {
   remoteMcpSignIn,
@@ -70,7 +77,7 @@ import { Conversation } from "./Conversation";
 import { useConversation } from "./conversation-context";
 import { useConversationController } from "./conversation-controller-context";
 import { messagePromptRequestKey, promptRequestKey } from "./conversation-keys";
-import type { ConversationThreads } from "./conversation-types";
+import type { ConversationFolderProject, ConversationThreads } from "./conversation-types";
 import {
   createAgentMessageDeleteAccess,
   desktopAgentMessageDeleteAccess,
@@ -490,9 +497,43 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     return ask && agent ? { agentId: agent.id, ask } : undefined;
   });
 
+  const projects = platform.chatWindow ? undefined : useProjects();
+  const projectsServed = () =>
+    activeServer()?.kind !== "remote" || activeServerSupportsCapability(PROJECTS_V1_CAPABILITY);
+  const placementServed = () =>
+    activeServer()?.kind !== "remote" || activeServerSupportsCapability(PROJECT_AGENT_PLACEMENT_CAPABILITY);
+  const agentFolderProject = createMemo((): ConversationFolderProject | undefined => {
+    const agentId = activeAgent()?.id;
+    const project = agentId ? projects?.state.projects.find((entry) => entry.agentIds.includes(agentId)) : undefined;
+    if (!projects || !agentId || !project || !projectsServed()) return undefined;
+    const workspace = projectAgentWorkspace(project, agentId);
+    const found = new Map(projects.detailOf(project.id)?.folders.map((folder) => [folder.path, folder.found]) ?? []);
+    return {
+      name: project.name,
+      mainFolder: project.mainFolder,
+      workspace,
+      folders: projectFolders(project)
+        .filter((folder) => folder !== workspace)
+        .map((path) => ({ path, found: found.get(path) ?? true })),
+      sharedIncluded: project.accessLevel === "open",
+      chooseLocalFolder: async () => {
+        try {
+          const choice = await projects.chooseFolder(project.id);
+          return choice.outcome === "cancelled" ? null : choice.path;
+        } catch {
+          return null;
+        }
+      },
+      setWorkspace: placementServed()
+        ? (path: string | null) => projects.setAgentWorkspace(project.id, agentId, path)
+        : undefined,
+    };
+  });
+
   return (
     <>
       <Conversation
+        agentFolderProject={agentFolderProject()}
         contextState={contextStates()[activeAgent()?.id ?? ""]}
         platform={platform.appInfo()?.platform}
         onOpenMarketplace={() => setSkillsMarketplaceOpen(true)}

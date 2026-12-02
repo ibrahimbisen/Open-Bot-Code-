@@ -66,11 +66,11 @@ export function folderInside(root: string, path: string): boolean {
 
 export function agentFolderCoverage(
   path: string,
-  roots: { workspace: string; shared: string; folders: readonly string[] },
+  roots: { workspace: string; shared: string | null; folders: readonly string[] },
 ): AgentFolderCoverage | null {
   if (roots.folders.includes(path)) return { reason: "already-added", folder: path };
   if (folderInside(roots.workspace, path)) return { reason: "in-workspace", folder: roots.workspace };
-  if (folderInside(roots.shared, path)) return { reason: "in-shared", folder: roots.shared };
+  if (roots.shared !== null && folderInside(roots.shared, path)) return { reason: "in-shared", folder: roots.shared };
   const parent = roots.folders.find((folder) => folderInside(folder, path));
   return parent === undefined ? null : { reason: "in-folder", folder: parent };
 }

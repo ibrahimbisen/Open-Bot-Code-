@@ -1,6 +1,7 @@
 import {
   AGENT_FOLDER_LIMIT,
   type AgentExclusionChange,
+  type AgentFolder,
   type AgentFolderChange,
   type AgentFolderCoverageReason,
   type AgentFolderList,
@@ -9,6 +10,7 @@ import {
   agentFolderParent,
 } from "@codebot/contracts/ipc";
 import {
+  BriefcaseBusiness,
   Button,
   Folder,
   FolderInput,
@@ -23,6 +25,7 @@ import {
   X,
 } from "@codebot/ui";
 import { SettingsLinkGroup, SettingsLinkRow } from "@codebot/ui/components/SettingsPanel";
+import type { JSX } from "@solidjs/web";
 import { createSignal, createStore, For, onSettled, Show } from "solid-js";
 import { useText } from "../../text";
 
@@ -35,6 +38,16 @@ export interface AgentFolderCalls {
   exclude: (agentId: string) => Promise<AgentExclusionChange>;
   addExclusion: (agentId: string, path: string) => Promise<AgentExclusionChange>;
   include: (agentId: string, path: string) => Promise<AgentExclusionChange>;
+}
+
+export interface AgentFolderProject {
+  name: string;
+  mainFolder: string;
+  workspace: string;
+  folders: readonly AgentFolder[];
+  sharedIncluded: boolean;
+  onChangeWorkspace?: (() => void) | undefined;
+  onResetWorkspace?: (() => void) | undefined;
 }
 
 interface AgentFolderSource {
@@ -365,6 +378,7 @@ export function FolderRow(props: {
   onFlashEnd?: () => void;
   onLocate?: () => void;
   onRemove?: () => void;
+  actions?: JSX.Element;
 }) {
   const { t } = useText();
   const name = () => props.name ?? agentFolderName(props.path);
@@ -399,6 +413,7 @@ export function FolderRow(props: {
           </Button>
         )}
       </Show>
+      {props.actions}
       <Show when={props.onRemove}>
         {(remove) => (
           <IconButton
@@ -464,12 +479,44 @@ function ExclusionRow(props: {
 export function AgentFoldersPage(props: {
   folders: AgentFolders;
   agentName: string;
+  project?: AgentFolderProject | undefined;
   wideAccess: string | null;
   workspaceAccess: string;
   showExclusions: boolean;
   onChangeAccess: () => void;
 }) {
   const { t } = useText();
+  const workspaceOf = (list: AgentFolderList) => props.project?.workspace ?? list.workspace;
+  const placeList = (list: AgentFolderList): AgentFolderList =>
+    props.project
+      ? {
+          ...list,
+          workspace: props.project.workspace,
+          folders: [{ path: props.project.mainFolder, found: true }, ...props.project.folders, ...list.folders],
+        }
+      : list;
+  const workspaceActions = () => {
+    const project = props.project;
+    if (!project) return undefined;
+    return (
+      <>
+        <Show when={project.workspace !== project.mainFolder ? project.onResetWorkspace : undefined}>
+          {(reset) => (
+            <Button variant="ghost" size="sm" onClick={() => reset()()}>
+              {t("agentSettings.folders.resetWorkspace")}
+            </Button>
+          )}
+        </Show>
+        <Show when={project.onChangeWorkspace}>
+          {(change) => (
+            <Button variant="outline" size="sm" onClick={() => change()()}>
+              {t("agentSettings.folders.changeWorkspace")}
+            </Button>
+          )}
+        </Show>
+      </>
+    );
+  };
   const drop = createFolderDropTarget((folders) => void props.folders.drop(folders), props.folders.canDrop);
   let opened = false;
   onSettled(() => {
@@ -500,23 +547,49 @@ export function AgentFoldersPage(props: {
           </SettingsLinkGroup>
         )}
       </Show>
+      <Show when={props.project}>
+        {(project) => (
+          <SettingsLinkGroup inset>
+            <div class="agent-folders-access" role="status">
+              <span class="settings-link-icon">
+                <BriefcaseBusiness aria-hidden="true" />
+              </span>
+              <span class="agent-folders-access-text">
+                {t("agentSettings.folders.projectNote", { agent: props.agentName, project: project().name })}
+              </span>
+            </div>
+          </SettingsLinkGroup>
+        )}
+      </Show>
       <Show when={props.folders.state.list}>
         {(list) => (
           <>
             <SettingsLinkGroup inset title={t("agentSettings.folders.always")}>
               <FolderRow
                 name={t("agentSettings.folders.workspace")}
-                path={list().workspace}
-                flash={flash() === list().workspace}
+                path={workspaceOf(list())}
+                flash={flash() === workspaceOf(list())}
                 onFlashEnd={clearFlash}
+                actions={workspaceActions()}
               />
-              <FolderRow
-                name={t("agentSettings.folders.shared")}
-                path={list().shared}
-                flash={flash() === list().shared}
-                onFlashEnd={clearFlash}
-              />
+              <Show when={props.project?.sharedIncluded ?? true}>
+                <FolderRow
+                  name={t("agentSettings.folders.shared")}
+                  path={list().shared}
+                  flash={flash() === list().shared}
+                  onFlashEnd={clearFlash}
+                />
+              </Show>
             </SettingsLinkGroup>
+            <Show when={props.project?.folders.length ? props.project.folders : undefined}>
+              {(folders) => (
+                <SettingsLinkGroup inset title={t("agentSettings.folders.fromProject")}>
+                  <For each={folders()} keyed={(folder) => folder.path}>
+                    {(folder) => <FolderRow path={folder().path} missing={!folder().found} />}
+                  </For>
+                </SettingsLinkGroup>
+              )}
+            </Show>
             <div class="agent-folders-drop-target" data-dragging={drop.over() ? "" : undefined} {...drop.handlers}>
               <SettingsLinkGroup inset title={t("agentSettings.folders.added")}>
                 <For each={list().folders} keyed={(folder) => folder.path}>
@@ -560,7 +633,7 @@ export function AgentFoldersPage(props: {
                     return (
                       <ExclusionRow
                         path={path()}
-                        place={agentExclusionPlace(path(), list(), {
+                        place={agentExclusionPlace(path(), placeList(list()), {
                           workspace: t("agentSettings.folders.workspace"),
                           shared: t("agentSettings.folders.shared"),
                         })}

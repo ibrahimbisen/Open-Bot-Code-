@@ -20,6 +20,8 @@ export const messages = defineMessages("error.project", {
   "error.project.cursorInvalid": "This part of the chat list is no longer valid. Load the chats again.",
   "error.project.folderMissing": "This folder does not exist.",
   "error.project.folderProtected": "OpenBot Code cannot use this folder. Choose a different folder.",
+  "error.project.workspaceOutside":
+    "The workspace of a project agent must be a project folder or a folder in one. Choose a different folder.",
   "error.project.mainFolderMissing":
     "The main folder of this project is missing: {path}. Restore the folder or choose a new main folder.",
   "error.project.ownerOnly": "Only the person who created this project can use it.",

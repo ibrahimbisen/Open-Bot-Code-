@@ -261,7 +261,11 @@ import { MODEL_STEERING_CAPABILITY } from "@codebot/contracts/team-protocol/mode
 import { MODEL_VISIBILITY_KEPT_CAPABILITY } from "@codebot/contracts/team-protocol/model-visibility-kept-v1";
 import { type OptionalTeamEvent, optionalTeamEvent } from "@codebot/contracts/team-protocol/optional-events";
 import { OWNER_TRANSFER_CAPABILITY } from "@codebot/contracts/team-protocol/owner-transfer-v1";
-import { PROJECTS_V1_CAPABILITY, type ProjectsWireEvent } from "@codebot/contracts/team-protocol/projects-v1";
+import {
+  PROJECT_AGENT_PLACEMENT_CAPABILITY,
+  PROJECTS_V1_CAPABILITY,
+  type ProjectsWireEvent,
+} from "@codebot/contracts/team-protocol/projects-v1";
 import {
   TEAM_PROMPT_DETAIL_CAPABILITY,
   withPromptQuestionDetails,
@@ -3029,7 +3033,8 @@ export class TeamApiServer {
         if (capability === WORKFLOW_FOLDERS_CAPABILITY)
           return this.#options.workflows !== undefined && this.#options.workflowFolders !== undefined;
         if (capability === CRM_CAPABILITY) return this.#options.crm !== undefined;
-        if (capability === PROJECTS_V1_CAPABILITY) return this.#options.projects !== undefined;
+        if (capability === PROJECTS_V1_CAPABILITY || capability === PROJECT_AGENT_PLACEMENT_CAPABILITY)
+          return this.#options.projects !== undefined;
         if (capability === SLASH_COMMANDS_CAPABILITY) return this.#options.slashCommands !== undefined;
         if (capability === REPLY_RULE_CAPABILITY || capability === TURN_STEP_DETAILS_CAPABILITY)
           return this.#options.replies !== undefined;

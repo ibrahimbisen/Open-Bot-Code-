@@ -23,6 +23,9 @@ All notable changes to CodeBot will be documented here. The project follows
 - Right-click a provider's usage ring to sign in to a provider that needs it, or to add a provider.
 - The sidebar shows how many subagents an agent has working, and its avatar moves while it works.
 - A short start-up animation after the bots drop in.
+- A Project menu in the New agent form, and drag an agent onto a project in the sidebar to add it to that
+  project. In the Folders settings of a project agent, you can change its workspace to a project folder.
+  On a joined server, the drag and the workspace change need this version on the server too.
 
 ### Changed
 
@@ -31,6 +34,8 @@ All notable changes to CodeBot will be documented here. The project follows
 - The role tag no longer shows in the sidebar rows, and the "Projects" title and the back button no
   longer sit under the window buttons at small interface sizes.
 - A new project starts with the Open access level.
+- A project agent uses its project folder for /resume, the Files list and the Explorer. The Folders settings
+  show the project folders, and the folders that you add to or exclude from the agent also apply.
 
 ### Fixed
 
@@ -38,6 +43,8 @@ All notable changes to CodeBot will be documented here. The project follows
 - Saving project settings failed with "An object could not be cloned".
 - Kimi usage showed "Unavailable" for sign-ins that use the api.kimi.ai address.
 - Typing /clear, /new or /reset in a chat failed with "Claude ended the turn with no answer". It now starts a new chat.
+- At small interface sizes, the chat window header, the full browser view, the image viewer and the remote
+  desktop header no longer sit under the macOS window buttons.
 - The effort menu of the model picker did not open inside a dialog.
 - Slash commands showed two slashes.
 

@@ -66,6 +66,7 @@ setAgentProjectContextSource(() => ({
   projectId: "project-lock",
   projectName: "Lock",
   mainFolder: project,
+  workspace: project,
   folders: [extra],
   accessLevel: level,
   replyRule: null,

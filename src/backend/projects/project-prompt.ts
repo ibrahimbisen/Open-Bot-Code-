@@ -5,7 +5,11 @@ function tagSafe(text: string): string {
 }
 
 export function projectWorkingDirectoryText(project: AgentProjectContext, ownFolder: string): string {
-  return `You work in the project ${JSON.stringify(project.projectName)}. Your working directory is ${project.mainFolder}, the main folder of the project. Your own folder for notes that are not part of the project is ${ownFolder}.`;
+  const workingDirectory =
+    project.workspace === project.mainFolder
+      ? `${project.mainFolder}, the main folder of the project`
+      : `${project.workspace}. The main folder of the project is ${project.mainFolder}`;
+  return `You work in the project ${JSON.stringify(project.projectName)}. Your working directory is ${workingDirectory}. Your own folder for notes that are not part of the project is ${ownFolder}.`;
 }
 
 export function projectInstructionLines(project: AgentProjectContext): string[] {

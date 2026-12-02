@@ -17,7 +17,7 @@ import { isWithin, rebaseLegacyWorkspacePath, sharedPathFromInput, workspacePath
 import type { ConversationRuntime } from "./conversation-runtime";
 import { type AgentLibraryFolders, placeInLibraryFolder } from "./library-folder-tools";
 import { type CodeBotToolResponse, codeBotToolResult } from "./routine-tools";
-import { effectiveAgentFolders } from "./workspace-sandbox";
+import { agentWorkingDirectory, effectiveAgentFolders } from "./workspace-sandbox";
 
 export interface AttachmentGatewayHooks {
   emit(event: AgentEvent): void;
@@ -334,7 +334,13 @@ export class AttachmentGateway {
       ? [value, rebaseLegacyWorkspacePath(agent.workspacePath, agent.id, value)].filter((path) => path !== null)
       : sharedReference
         ? [sharedPathFromInput(this.#sharedRoot, value)]
-        : [workspacePathFromInput(agent.workspacePath, agent.id, value), sharedPathFromInput(this.#sharedRoot, value)];
+        : [
+            ...new Set([
+              workspacePathFromInput(agent.workspacePath, agent.id, value, agentWorkingDirectory(agent)),
+              workspacePathFromInput(agent.workspacePath, agent.id, value),
+            ]),
+            sharedPathFromInput(this.#sharedRoot, value),
+          ];
 
     const reasons: string[] = [];
     for (const candidate of candidates) {

@@ -12,6 +12,7 @@ import { sourceText } from "@codebot/i18n/source";
 import { createCodeBotLogger, redactText } from "@codebot/logging";
 import { Effect, Schema } from "effect";
 import { sessionSettingsIdentity } from "../agent/session-settings";
+import { agentWorkingDirectory } from "../agent/workspace-sandbox";
 import type { AgentClient } from "../agent-client";
 import type { AppServerNotification } from "../protocol";
 import { providerFailure } from "../provider-client-effects";
@@ -137,7 +138,7 @@ export class SlashCommands {
     return client
       .request(
         SLASH_COMMANDS_CUSTOM_METHOD,
-        { cwd: agent.workspacePath, workspaceOnly },
+        { cwd: agentWorkingDirectory(agent), workspaceOnly },
         decodeClaudeCustomListing,
         CUSTOM_LISTING_TIMEOUT_MS,
       )

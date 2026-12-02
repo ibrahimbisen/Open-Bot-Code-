@@ -570,6 +570,40 @@ try {
       !carolList.text.includes(bobProjectId),
     { ...carolReads, list: carolList.status },
   );
+  const bobWeb = join(bobFolder, "web");
+  mkdirSync(bobWeb, { recursive: true });
+  const workspaceInput = (path: string) => ({ input: { projectId: bobProjectId, agentId: bobAgentId, path } });
+  const bobWorkspace = await call("POST", PROJECTS_V1_ROUTES.setAgentWorkspace, {
+    token: bobToken,
+    body: workspaceInput(bobWeb),
+  });
+  const bobWorkspaceOutside = await call("POST", PROJECTS_V1_ROUTES.setAgentWorkspace, {
+    token: bobToken,
+    body: workspaceInput(folder),
+  });
+  const carolWorkspace = await call("POST", PROJECTS_V1_ROUTES.setAgentWorkspace, {
+    token: carolToken,
+    body: workspaceInput(bobWeb),
+  });
+  const bobTakesOwnerAgent = await call("POST", PROJECTS_V1_ROUTES.addAgent, {
+    token: bobToken,
+    body: { input: { projectId: bobProjectId, agentId } },
+  });
+  check(
+    "Bob moves the workspace of his agent into his project, but not outside it; Carol cannot change it; Bob cannot take the owner's agent",
+    bobWorkspace.status === 200 &&
+      bobWorkspace.text.includes(bobWeb) &&
+      bobWorkspaceOutside.status === 400 &&
+      carolWorkspace.status === 403 &&
+      bobTakesOwnerAgent.status === 403 &&
+      projects.find(bobProjectId)?.agentIds.includes(agentId) === false,
+    {
+      workspace: bobWorkspace.status,
+      outside: bobWorkspaceOutside.status,
+      carol: carolWorkspace.status,
+      take: bobTakesOwnerAgent.status,
+    },
+  );
   const ownerSeesBob = await call("POST", PROJECTS_V1_ROUTES.list, { token: ownerToken, body: {} });
   check(
     "the owner (an admin) still sees Bob's project",

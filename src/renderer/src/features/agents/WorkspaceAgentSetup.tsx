@@ -1,12 +1,22 @@
+import type { ProjectRuntime } from "@codebot/contracts/ipc";
 import { TEAM_AGENT_CREATE_MODEL_CAPABILITY } from "@codebot/contracts/team-protocol/current";
+import { PROJECTS_V1_CAPABILITY } from "@codebot/contracts/team-protocol/projects-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@codebot/contracts/team-protocol/provider-accounts-v1";
 import { resolveCreationModel } from "@codebot/ui/features/agents/agent-creation-model";
-import { FIRST_AGENT_SUGGESTIONS, FirstAgentSetup } from "@codebot/ui/features/agents/FirstAgentSetup";
-import { createEffect, createMemo } from "solid-js";
+import {
+  FIRST_AGENT_SUGGESTIONS,
+  type FirstAgentDraft,
+  FirstAgentSetup,
+} from "@codebot/ui/features/agents/FirstAgentSetup";
+import { useText } from "@codebot/ui/text";
+import { createEffect, createMemo, createSignal } from "solid-js";
+import { useNavigation } from "../../navigation";
+import { usePlatform } from "../../platform";
 import { useProviders } from "../../providers";
 import { useAuth } from "../account/account-context";
 import { useCustomAgents } from "../custom-agents/custom-agents-context";
 import { useSetup } from "../onboarding/onboarding-context";
+import { useProjects } from "../projects/projects-context";
 import { serverCanAdminister } from "../servers/server-capabilities";
 import { useServerSettings } from "../servers/server-settings";
 import { useServers } from "../servers/servers-context";
@@ -29,8 +39,15 @@ export function WorkspaceAgentSetup() {
     serverSetupChoice,
     hostAccountLimits,
     developmentCreation,
+    setCreatingAgent,
+    setAgentSetupError,
+    updateAgent,
   } = useAgents();
   const { createAgent } = useAgentActions();
+  const { t, errorMessage } = useText();
+  const projects = usePlatform().chatWindow ? undefined : useProjects();
+  const { openCreatedAgent } = useNavigation();
+  const [chosenProjectId, setChosenProjectId] = createSignal<string | null>(null);
   const { setupState } = useSetup();
   const { customAgents } = useCustomAgents();
   const { activeServer, activeServerSupportsCapability } = useServers();
@@ -57,6 +74,56 @@ export function WorkspaceAgentSetup() {
   const createModelSupported = createMemo(
     () => activeServer()?.kind !== "remote" || activeServerSupportsCapability(TEAM_AGENT_CREATE_MODEL_CAPABILITY),
   );
+  const projectChoices = createMemo(() =>
+    projects && (activeServer()?.kind !== "remote" || activeServerSupportsCapability(PROJECTS_V1_CAPABILITY))
+      ? projects.visibleProjects().map((project) => ({ id: project.id, name: project.name }))
+      : [],
+  );
+  const projectId = () => {
+    const chosen = chosenProjectId();
+    return chosen && projectChoices().some((project) => project.id === chosen) ? chosen : null;
+  };
+  const projectRuntime = (draft: FirstAgentDraft): ProjectRuntime | null => {
+    if (!createModelSupported()) return null;
+    const reasoningEffort =
+      draft.reasoningEffort ??
+      modelOptions()?.find((option) => option.provider === draft.provider && option.id === draft.model)
+        ?.defaultReasoningEffort;
+    if (!reasoningEffort) return null;
+    return {
+      provider: draft.provider,
+      model: draft.model,
+      reasoningEffort,
+      ...(draft.providerAccountId ? { providerAccountId: draft.providerAccountId } : {}),
+    };
+  };
+  async function createInProject(draft: FirstAgentDraft, targetId: string): Promise<void> {
+    if (!projects || creatingAgent()) return;
+    setCreatingAgent(true);
+    setAgentSetupError(null);
+    try {
+      const before = new Set(projects.project(targetId)?.agentIds ?? []);
+      const detail = await projects.createAgent(targetId, {
+        name: draft.name.trim(),
+        role: t("project.agent.roleDefault"),
+        instructions: draft.purpose.trim(),
+        runtime: projectRuntime(draft),
+      });
+      const agentId = detail.project.agentIds.find((id) => !before.has(id));
+      if (!agentId) return;
+      await updateAgent(agentId, {
+        avatarSeed: draft.avatarSeed,
+        avatarHue: draft.avatarHue,
+        avatarColor: draft.avatarColor ?? null,
+      });
+      setChosenProjectId(null);
+      openCreatedAgent(agentId);
+    } catch (error) {
+      setAgentSetupError(errorMessage(error, t("agent.error.createFailed")));
+    } finally {
+      setCreatingAgent(false);
+    }
+  }
   createEffect(
     () => ({
       touched: agentSetupModelTouched(),
@@ -115,7 +182,13 @@ export function WorkspaceAgentSetup() {
           setAgentSetupModelTouched(true);
         setAgentSetupDraft(next);
       }}
-      onSubmit={createAgent}
+      projects={projectChoices()}
+      projectId={projectId()}
+      onProjectChange={setChosenProjectId}
+      onSubmit={(draft) => {
+        const targetId = projectId();
+        return targetId ? createInProject(draft, targetId) : createAgent(draft);
+      }}
       onCancel={agentList().length > 0 ? cancelAgentSetup : undefined}
     />
   );

@@ -358,6 +358,26 @@ const Projects = createSimpleContext({
       return change;
     }
 
+    async function addAgent(projectId: string, agentId: string): Promise<void> {
+      const source = untrack(() => state.projects.find((entry) => entry.agentIds.includes(agentId)));
+      try {
+        await changeDetail(() => port.addAgent({ projectId, agentId }));
+        await refreshProjects();
+        for (const id of [projectId, source?.id]) if (id && untrack(() => listOf(id, false).loaded)) void loadChats(id);
+        if (source && untrack(() => state.details[source.id])) void loadDetail(source.id);
+      } catch (error) {
+        report("project.error.action", error);
+      }
+    }
+
+    async function setAgentWorkspace(projectId: string, agentId: string, path: string | null): Promise<void> {
+      try {
+        await changeDetail(() => port.setAgentWorkspace({ projectId, agentId, path }));
+      } catch (error) {
+        report("project.error.action", error);
+      }
+    }
+
     async function setChatArchived(chat: ProjectChat, archived: boolean): Promise<void> {
       try {
         const updated = await port.setChatArchived({ agentId: chat.agentId, taskId: chat.taskId, archived });
@@ -505,6 +525,8 @@ const Projects = createSimpleContext({
       createAgent: (projectId: string, input: ProjectAgentInput) =>
         changeDetail(() => port.createAgent({ projectId, ...input })),
       updateAgent: (input: UpdateProjectAgentInput) => changeDetail(() => port.updateAgent(input)),
+      addAgent,
+      setAgentWorkspace,
       removeAgent: (projectId: string, agentId: string) => changeDetail(() => port.removeAgent({ projectId, agentId })),
       chooseFolder: (projectId?: string) => port.chooseFolder(projectId ? { projectId } : {}),
       addFolder: (projectId: string, path: string) => changeFolder(() => port.addFolder({ projectId, path })),

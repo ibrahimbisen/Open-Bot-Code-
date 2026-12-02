@@ -139,6 +139,7 @@ setAgentProjectContextSource(() => ({
   projectId: "project-container",
   projectName: "Container",
   mainFolder: project,
+  workspace: project,
   folders: [extra],
   accessLevel: "strict",
   replyRule: null,

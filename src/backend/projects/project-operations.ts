@@ -15,6 +15,7 @@ import type {
   ProjectFolderInput,
   ProjectSummary,
   SearchProjectChatsInput,
+  SetProjectAgentWorkspaceInput,
   SetProjectChatArchivedInput,
   SetProjectChatPinnedInput,
   SetProjectChatRuntimeInput,
@@ -50,6 +51,8 @@ export interface ProjectOperations {
   removeFolder(input: ProjectFolderInput): Effect.Effect<ProjectFolderChange, ProjectFailed>;
   createAgent(input: CreateProjectAgentInput): Effect.Effect<ProjectDetail, ProjectFailed>;
   updateAgent(input: UpdateProjectAgentInput): Effect.Effect<ProjectDetail, ProjectFailed>;
+  addAgent(input: ProjectAgentRef): Effect.Effect<ProjectDetail, ProjectFailed>;
+  setAgentWorkspace(input: SetProjectAgentWorkspaceInput): Effect.Effect<ProjectDetail, ProjectFailed>;
   removeAgent(input: ProjectAgentRef): Effect.Effect<ProjectDetail, ProjectFailed>;
   listChats(input: ListProjectChatsInput): ProjectChatsPage;
   getChat(input: ProjectChatRef): ProjectChat;

@@ -14,7 +14,17 @@ import type {
   ProviderRuntimeStatus,
 } from "@codebot/contracts/ipc";
 import type { AppTextKey, AppTranslate } from "@codebot/i18n";
-import { Button, Field, Input, Textarea } from "@codebot/ui";
+import {
+  Button,
+  Field,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
+} from "@codebot/ui";
 import type { ExpressionId } from "@norbert_bodziony/bloub";
 import { createSignal, For, onSettled, Show } from "solid-js";
 import {
@@ -54,8 +64,16 @@ export interface FirstAgentSuggestion {
   animationOffset: number;
 }
 
+export interface FirstAgentProjectChoice {
+  id: string;
+  name: string;
+}
+
 export interface FirstAgentSetupProps {
   value: FirstAgentDraft;
+  projects?: readonly FirstAgentProjectChoice[] | undefined;
+  projectId?: string | null | undefined;
+  onProjectChange?: ((projectId: string | null) => void) | undefined;
   suggestions: FirstAgentSuggestion[];
   mode?: "first" | "additional";
   submitting?: boolean;
@@ -100,6 +118,7 @@ const SUGGESTION_MOMENTUM_MAXIMUM = 1.75;
 const SUGGESTION_DRAG_THRESHOLD = 8;
 const MOTION_FRAME_DURATION = 1000 / 60;
 const FACE_CHOICE_EYE_SCALE = 1.25;
+const NO_PROJECT = "none";
 
 export function createFirstAgentDraft(random: () => number = Math.random): FirstAgentDraft {
   const index = Math.min(FIRST_AGENT_AVATAR_SEEDS.length - 1, Math.floor(random() * FIRST_AGENT_AVATAR_SEEDS.length));
@@ -199,6 +218,11 @@ export function FirstAgentSetup(props: FirstAgentSetupProps) {
   const canSubmit = () =>
     Boolean(props.value.name.trim()) && !instructionsTooLong(props.value.purpose) && !props.submitting;
   const displayName = () => props.value.name.trim() || t("agent.setup.nameFallback");
+  const [projectField, setProjectField] = createSignal<HTMLElement>();
+  const projectMenuMount = () => projectField()?.closest(".ui-dialog-overlay") ?? undefined;
+  const projectChoices = () => (props.onProjectChange && props.projects?.length ? props.projects : undefined);
+  const projectLabel = (projectId: string) =>
+    props.projects?.find((project) => project.id === projectId)?.name ?? t("agent.setup.projectNone");
 
   function updateSuggestionFades(): void {
     if (!suggestionList) return;
@@ -516,6 +540,32 @@ export function FirstAgentSetup(props: FirstAgentSetupProps) {
               />
               <InstructionsLimit text={props.value.purpose} />
             </Field>
+            <Show when={projectChoices()}>
+              {(choices) => (
+                <div ref={setProjectField}>
+                  <Field label={t("agent.setup.project")}>
+                    <Select<string>
+                      options={[NO_PROJECT, ...choices().map((project) => project.id)]}
+                      value={props.projectId ?? NO_PROJECT}
+                      disallowEmptySelection={true}
+                      disabled={props.submitting}
+                      placement="bottom-start"
+                      onChange={(next) => {
+                        if (next !== null) props.onProjectChange?.(next === NO_PROJECT ? null : next);
+                      }}
+                      itemComponent={(item) => (
+                        <SelectItem item={item.item}>{projectLabel(item.item.rawValue)}</SelectItem>
+                      )}
+                    >
+                      <SelectTrigger aria-label={t("agent.setup.project")}>
+                        <SelectValue<string>>{(state) => projectLabel(state.selectedOption())}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent mount={projectMenuMount()} />
+                    </Select>
+                  </Field>
+                </div>
+              )}
+            </Show>
             <Show when={props.modelOptions}>
               {(options) => (
                 <Show when={props.agentStatus}>

@@ -10,6 +10,7 @@ import {
   DEFAULT_PROJECT_ACCESS_LEVEL,
   emptyProjectActivity,
   folderInside,
+  insideProjectFolders,
   type ListProjectChatsInput,
   PROJECT_LIMITS,
   type ProjectActivity,
@@ -28,8 +29,10 @@ import {
   type ProjectRuntime,
   type ProjectSummary,
   projectActivityState,
+  projectAgentWorkspace,
   projectFolders,
   type SearchProjectChatsInput,
+  type SetProjectAgentWorkspaceInput,
   type SetProjectChatArchivedInput,
   type SetProjectChatPinnedInput,
   type SetProjectChatRuntimeInput,
@@ -113,6 +116,10 @@ function accessFor(level: ProjectSummary["accessLevel"]): "full" | "workspace" {
   return level === "open" ? "full" : "workspace";
 }
 
+function withoutWorkspace(project: ProjectSummary, agentId: string): Record<string, string> {
+  return Object.fromEntries(Object.entries(project.agentWorkspaces ?? {}).filter(([id]) => id !== agentId));
+}
+
 function runtimeOf(agent: AgentSummary): ProjectRuntime {
   return {
     provider: providerForAgent(agent),
@@ -133,7 +140,8 @@ function fail(
     | "error.project.chatNotFound"
     | "error.project.runtimeProviderMismatch"
     | "error.project.folderMissing"
-    | "error.project.folderProtected",
+    | "error.project.folderProtected"
+    | "error.project.workspaceOutside",
 ): never {
   throw new Error(sourceText(key));
 }
@@ -261,6 +269,7 @@ export class ProjectService implements ProjectOperations {
         projectId: project.id,
         projectName: project.name,
         mainFolder: project.mainFolder,
+        workspace: projectAgentWorkspace(project, agentId),
         folders: projectFolders(project),
         accessLevel: project.accessLevel,
         replyRule: project.replyRule,
@@ -511,13 +520,25 @@ export class ProjectService implements ProjectOperations {
       const project = this.#projects.get(projectId);
       if (!project) return;
       const threadIds = this.#queries.threadIds(project.agentIds);
+      const created = new Set(
+        this.#options.agents
+          .listAgents()
+          .filter((agent) => agent.projectId === projectId)
+          .map((agent) => agent.id),
+      );
       this.#projects.delete(projectId);
       this.#store.delete(projectId);
-      for (const agentId of project.agentIds) await runCauseEffect(this.#options.agents.deleteAgent(agentId));
+      for (const agentId of project.agentIds) {
+        if (created.has(agentId)) await runCauseEffect(this.#options.agents.deleteAgent(agentId));
+        else await Effect.runPromise(Effect.result(this.#options.agents.updateAgent({ agentId, access: "workspace" })));
+      }
       this.#store.forgetChats(threadIds);
       for (const threadId of threadIds) this.#unseen.delete(threadId);
       for (const [taskId, chat] of this.#open) if (project.agentIds.includes(chat.agentId)) this.#open.delete(taskId);
-      this.#changed(null, []);
+      this.#changed(
+        null,
+        project.agentIds.filter((agentId) => !created.has(agentId)),
+      );
     });
   }
 
@@ -569,6 +590,72 @@ export class ProjectService implements ProjectOperations {
     });
   }
 
+  addAgent(input: ProjectAgentRef) {
+    return projectIo(async () => {
+      const project = this.#requireActive(input.projectId);
+      const agent = this.#options.agents.listAgents().find((candidate) => candidate.id === input.agentId);
+      if (!agent) throw new Error(sourceText("error.agent.selectedGone"));
+      if (project.agentIds.includes(agent.id)) return this.#detail(project);
+      if (project.agentIds.length >= PROJECT_LIMITS.agents)
+        throw new Error(sourceText("error.project.agentLimit", { limit: PROJECT_LIMITS.agents }));
+      const source = this.#projectOfAgent(agent.id);
+      if (source && source.agentIds.length <= 1) fail("error.project.agentRequired");
+      const movedTaskIds = [...this.#open].filter(([, chat]) => chat.agentId === agent.id).map(([taskId]) => taskId);
+      const next = this.#update(project.id, { agentIds: [...project.agentIds, agent.id] }, false);
+      if (source) {
+        try {
+          this.#update(
+            source.id,
+            {
+              agentIds: source.agentIds.filter((id) => id !== agent.id),
+              agentWorkspaces: withoutWorkspace(source, agent.id),
+            },
+            false,
+          );
+        } catch (error) {
+          this.#update(project.id, { agentIds: project.agentIds }, false);
+          throw error;
+        }
+      }
+      await runCauseEffect(
+        this.#options.agents.updateAgent({ agentId: agent.id, access: accessFor(next.accessLevel) }),
+      );
+      this.#changed(next, [agent.id]);
+      if (source)
+        this.#emit({
+          type: "chats-changed",
+          projectId: source.id,
+          chats: [],
+          removedTaskIds: movedTaskIds.slice(0, PROJECT_LIMITS.chatsPage),
+        });
+      this.#tasksChanged({ agentId: agent.id, tasks: this.#options.agents.listTasks(agent.id).tasks });
+      return this.#detail(next);
+    });
+  }
+
+  setAgentWorkspace(input: SetProjectAgentWorkspaceInput) {
+    return projectIo(async () => {
+      this.#requireActive(input.projectId);
+      const { project, agent } = this.#requireAgent(input);
+      let chosen: string | null = null;
+      if (input.path !== null) {
+        const checked = await this.#checkedFolder(input.path);
+        if (!checked.ok)
+          fail(checked.refusal === "missing" ? "error.project.folderMissing" : "error.project.folderProtected");
+        if (!insideProjectFolders(project, checked.path)) fail("error.project.workspaceOutside");
+        chosen = checked.path === project.mainFolder ? null : checked.path;
+      }
+      const workspaces = withoutWorkspace(project, agent.id);
+      const next = this.#update(
+        project.id,
+        { agentWorkspaces: chosen === null ? workspaces : { ...workspaces, [agent.id]: chosen } },
+        false,
+      );
+      this.#changed(next, [agent.id]);
+      return this.#detail(next);
+    });
+  }
+
   #requireAgent(ref: ProjectAgentRef): { project: ProjectSummary; agent: AgentSummary } {
     const project = this.#require(ref.projectId);
     const agent = this.#options.agents.listAgents().find((candidate) => candidate.id === ref.agentId);
@@ -609,7 +696,14 @@ export class ProjectService implements ProjectOperations {
       if (project.agentIds.length <= 1) fail("error.project.agentRequired");
       const threadIds = this.#queries.threadIds([agent.id]);
       const taskIds = [...this.#open].filter(([, chat]) => chat.agentId === agent.id).map(([taskId]) => taskId);
-      const next = this.#update(project.id, { agentIds: project.agentIds.filter((id) => id !== agent.id) }, false);
+      const next = this.#update(
+        project.id,
+        {
+          agentIds: project.agentIds.filter((id) => id !== agent.id),
+          agentWorkspaces: withoutWorkspace(project, agent.id),
+        },
+        false,
+      );
       await runCauseEffect(this.#options.agents.deleteAgent(agent.id));
       this.#store.forgetChats(threadIds);
       for (const threadId of threadIds) this.#unseen.delete(threadId);

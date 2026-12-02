@@ -1016,6 +1016,36 @@ try {
         extraAgent.agents.length === 2,
       { outcome: addedFolder.outcome, agents: extraAgent.agents.length },
     );
+    const secondAgent = nth(extraAgent.agents, 1);
+    const workspaceSet = await ok(
+      PROJECTS_V1_ROUTES.setAgentWorkspace,
+      { projectId: createdRemote.project.id, agentId: secondAgent.id, path: remoteExtra },
+      isProjectDetail,
+    );
+    const workspaceOutside = await wire(PROJECTS_V1_ROUTES.setAgentWorkspace, ownerToken, {
+      projectId: createdRemote.project.id,
+      agentId: secondAgent.id,
+      path: repos,
+    });
+    const otherRemote = await ok(
+      PROJECTS_V1_ROUTES.create,
+      { name: "Remote other", mainFolder: remoteExtra, agents: [{ name: "Other", role: "Any" }] },
+      isProjectDetail,
+    );
+    const movedRemote = await ok(
+      PROJECTS_V1_ROUTES.addAgent,
+      { projectId: otherRemote.project.id, agentId: secondAgent.id },
+      isProjectDetail,
+    );
+    pass(
+      "Over the Team API a project agent works in a project folder, a folder outside the project is refused, and the agent moves to another project",
+      workspaceSet.project.agentWorkspaces?.[secondAgent.id] === remoteExtra &&
+        workspaceOutside.status === 400 &&
+        JSON.stringify(workspaceOutside.body).includes(sourceText("error.project.workspaceOutside")) &&
+        movedRemote.project.agentIds.includes(secondAgent.id) &&
+        projects.find(createdRemote.project.id)?.agentIds.includes(secondAgent.id) === false,
+      { workspaces: workspaceSet.project.agentWorkspaces, outside: workspaceOutside.body },
+    );
     const remoteAgent = nth(extraAgent.agents, 0);
     const remoteChat = await ok(
       PROJECTS_V1_ROUTES.startChat,

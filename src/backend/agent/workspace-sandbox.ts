@@ -33,13 +33,12 @@ export function setChannelFolderSource(source: (agentId: string) => readonly str
 }
 
 export function agentWorkingDirectory(agent: Pick<AgentSummary, "id" | "workspacePath">): string {
-  return agentProjectContext(agent.id)?.mainFolder ?? agent.workspacePath;
+  return agentProjectContext(agent.id)?.workspace ?? agent.workspacePath;
 }
 
 export function effectiveAgentFolders(agent: FolderAgent): string[] {
   const project = agentProjectContext(agent.id);
-  const own = project ? [...project.folders] : (agent.additionalFolders ?? []);
-  return [...own, ...channelFoldersOf(agent.id).filter((folder) => !own.includes(folder))];
+  return [...new Set([...(project?.folders ?? []), ...(agent.additionalFolders ?? []), ...channelFoldersOf(agent.id)])];
 }
 
 export const checkAgentFolders = Effect.fn("checkAgentFolders")(function* (agent: FolderAgent) {

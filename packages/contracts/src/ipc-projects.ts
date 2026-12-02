@@ -1,5 +1,5 @@
 import { INPUT_LIMITS } from "./input-limits";
-import { AGENT_FOLDER_LIMIT, isAgentAdditionalFolders } from "./ipc-agent-folders";
+import { AGENT_FOLDER_LIMIT, folderInside, isAgentAdditionalFolders } from "./ipc-agent-folders";
 import {
   type AgentModelId,
   type AgentReasoningEffort,
@@ -73,10 +73,20 @@ export interface ProjectSummary {
   replyRule: string | null;
   instructions: string;
   agentIds: string[];
+  agentWorkspaces?: Record<string, string>;
   ownerId: string | null;
   createdAt: string;
   updatedAt: string;
   archivedAt: string | null;
+}
+
+export function isProjectAgentWorkspaces(value: unknown): value is Record<string, string> {
+  if (!isDynamicRecord(value)) return false;
+  const entries = Object.entries(value);
+  return (
+    entries.length <= PROJECT_LIMITS.agents &&
+    entries.every(([agentId, folder]) => isIdentifier(agentId) && isBoundedString(folder, INPUT_LIMITS.path))
+  );
 }
 
 export function isProjectSummary(value: unknown): value is ProjectSummary {
@@ -94,6 +104,7 @@ export function isProjectSummary(value: unknown): value is ProjectSummary {
     Array.isArray(value.agentIds) &&
     value.agentIds.length <= PROJECT_LIMITS.agents &&
     value.agentIds.every(isIdentifier) &&
+    (value.agentWorkspaces === undefined || isProjectAgentWorkspaces(value.agentWorkspaces)) &&
     (value.ownerId === null || isIdentifier(value.ownerId)) &&
     isBoundedString(value.createdAt, 160) &&
     isBoundedString(value.updatedAt, 160) &&
@@ -107,6 +118,22 @@ export function isProjectSummaryList(value: unknown): value is ProjectSummary[] 
 
 export function projectFolders(project: Pick<ProjectSummary, "mainFolder" | "additionalFolders">): string[] {
   return [project.mainFolder, ...project.additionalFolders.filter((folder) => folder !== project.mainFolder)];
+}
+
+export function insideProjectFolders(
+  project: Pick<ProjectSummary, "mainFolder" | "additionalFolders">,
+  path: string,
+): boolean {
+  return projectFolders(project).some((folder) => folderInside(folder, path));
+}
+
+export function projectAgentWorkspace(
+  project: Pick<ProjectSummary, "mainFolder" | "additionalFolders" | "agentWorkspaces">,
+  agentId: string,
+): string {
+  const workspaces = project.agentWorkspaces ?? {};
+  const chosen = Object.hasOwn(workspaces, agentId) ? workspaces[agentId] : undefined;
+  return chosen !== undefined && insideProjectFolders(project, chosen) ? chosen : project.mainFolder;
 }
 
 export interface ProjectAgent {
@@ -219,6 +246,10 @@ export interface UpdateProjectAgentInput {
 export interface ProjectAgentRef {
   projectId: string;
   agentId: string;
+}
+
+export interface SetProjectAgentWorkspaceInput extends ProjectAgentRef {
+  path: string | null;
 }
 
 export interface ProjectFolderInput {

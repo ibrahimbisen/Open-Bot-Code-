@@ -8,6 +8,7 @@ import type {
 } from "@codebot/contracts/ipc";
 import { sourceText } from "@codebot/i18n/source";
 import { Effect } from "effect";
+import { agentWorkingDirectory } from "../agent/workspace-sandbox";
 import type { AgentClient } from "../agent-client";
 import type { AgentThreadRecord } from "../agent-threads/agent-thread-store";
 import type { CodeBotDatabase } from "../codebot-database";
@@ -87,7 +88,7 @@ export class ClaudeSessionResume {
     const found = yield* client
       .request(
         CLAUDE_SESSIONS_LIST_METHOD,
-        { cwd: agent.workspacePath, limit: SESSION_LIMIT },
+        { cwd: agentWorkingDirectory(agent), limit: SESSION_LIMIT },
         decodeClaudeSessionSummaries,
         30_000,
       )
@@ -103,7 +104,7 @@ export class ClaudeSessionResume {
       taskId: used.get(session.sessionId) ?? null,
       current: used.has(session.sessionId),
     }));
-    const list: ResumableSessionList = { agentId: agent.id, folder: agent.workspacePath, sessions };
+    const list: ResumableSessionList = { agentId: agent.id, folder: agentWorkingDirectory(agent), sessions };
     return list;
   });
 
@@ -122,7 +123,7 @@ export class ClaudeSessionResume {
     const found = yield* client
       .request(
         CLAUDE_SESSIONS_LIST_METHOD,
-        { cwd: agent.workspacePath, limit: 500 },
+        { cwd: agentWorkingDirectory(agent), limit: 500 },
         decodeClaudeSessionSummaries,
         30_000,
       )
@@ -186,7 +187,7 @@ export class ClaudeSessionResume {
         }
         return messages.length < IMPORTED_MESSAGE_LIMIT;
       });
-    yield* read({ threadId: session.sessionId, cwd: agent.workspacePath, items: "full" }, (fragment) =>
+    yield* read({ threadId: session.sessionId, cwd: agentWorkingDirectory(agent), items: "full" }, (fragment) =>
       consume(fragment),
     ).pipe(Effect.catch(() => Effect.void));
     return messages;

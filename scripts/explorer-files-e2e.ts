@@ -171,6 +171,7 @@ try {
             projectId: "project-1",
             projectName: "Project",
             mainFolder: rootB,
+            workspace: rootB,
             folders: [rootB, outside],
             accessLevel: "normal",
             replyRule: null,
@@ -178,7 +179,7 @@ try {
           }
         : null,
     );
-    assert.deepEqual(explorerScopeFolders(SCOPE, agents), [rootB, rootB, outside]);
+    assert.deepEqual(explorerScopeFolders(SCOPE, agents), [rootB, outside]);
     setAgentProjectContextSource(() => null);
   });
 

@@ -6,7 +6,11 @@ import {
   type ProjectDetail,
   type ProjectSummary,
 } from "@codebot/contracts/ipc";
-import { PROJECTS_V1_CAPABILITY, PROJECTS_V1_ROUTES } from "@codebot/contracts/team-protocol/projects-v1";
+import {
+  PROJECT_AGENT_PLACEMENT_CAPABILITY,
+  PROJECTS_V1_CAPABILITY,
+  PROJECTS_V1_ROUTES,
+} from "@codebot/contracts/team-protocol/projects-v1";
 import { sourceText } from "@codebot/i18n/source";
 import { Effect } from "effect";
 import { isPathInside } from "../../backend/path-containment";
@@ -21,6 +25,7 @@ import {
   parseProjectFolder,
   parseProjectId,
   parseSearchProjectChats,
+  parseSetProjectAgentWorkspace,
   parseSetProjectChatArchived,
   parseSetProjectChatPinned,
   parseSetProjectChatRuntime,
@@ -30,7 +35,7 @@ import {
 } from "../ipc/project-inputs";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
-import { memberSender, readJson, requireAdmin } from "./request-helpers";
+import { memberSender, readJson, requireAdmin, requireAgentLevel } from "./request-helpers";
 
 const PROJECT_PATHS: ReadonlySet<string> = new Set(Object.values(PROJECTS_V1_ROUTES));
 
@@ -158,6 +163,23 @@ export async function routeProjects(
       return json(200, await claim(await run(() => projects.createAgent(own(parse(parseCreateProjectAgent, input))))));
     case PROJECTS_V1_ROUTES.updateAgent:
       return json(200, await run(() => projects.updateAgent(own(parse(parseUpdateProjectAgent, input)))));
+    case PROJECTS_V1_ROUTES.addAgent: {
+      if (!capabilities.has(PROJECT_AGENT_PLACEMENT_CAPABILITY))
+        throw new HttpError(400, sourceText("error.project.serverTooOld"));
+      const added = own(parse(parseProjectAgentRef, input));
+      if (!admin) {
+        requireAgentLevel(context, added.agentId, "manage");
+        const source = projects.list().find((project) => project.agentIds.includes(added.agentId));
+        if (source && !mine(source)) throw new HttpError(403, sourceText("error.project.ownerOnly"));
+      }
+      return json(200, await run(() => projects.addAgent(added)));
+    }
+    case PROJECTS_V1_ROUTES.setAgentWorkspace: {
+      if (!capabilities.has(PROJECT_AGENT_PLACEMENT_CAPABILITY))
+        throw new HttpError(400, sourceText("error.project.serverTooOld"));
+      const workspace = own(parse(parseSetProjectAgentWorkspace, input));
+      return json(200, await run(() => projects.setAgentWorkspace(workspace)));
+    }
     case PROJECTS_V1_ROUTES.removeAgent:
       return json(200, await run(() => projects.removeAgent(own(parse(parseProjectAgentRef, input)))));
     case PROJECTS_V1_ROUTES.listChats:

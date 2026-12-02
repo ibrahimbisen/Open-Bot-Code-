@@ -4,6 +4,7 @@ import {
   isAgentAdditionalFolders,
   isAvatarColor,
   isProjectAccessLevel,
+  isProjectAgentWorkspaces,
   isProjectRuntime,
   isProjectSummary,
   PROJECT_LIMITS,
@@ -46,6 +47,7 @@ export type ProjectRecordChange = Partial<
     | "replyRule"
     | "instructions"
     | "agentIds"
+    | "agentWorkspaces"
     | "archivedAt"
   >
 >;
@@ -109,9 +111,9 @@ export class ProjectStore {
         db.prepare(
           `INSERT INTO cb_projects
              (project_id, name, color, main_folder, additional_folders_json, access_level, default_runtime_json,
-              reply_rule, instructions, agent_ids_json, owner_id, created_at, updated_at, archived_at,
-              last_event_sequence)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              reply_rule, instructions, agent_ids_json, agent_workspaces_json, owner_id, created_at, updated_at,
+              archived_at, last_event_sequence)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).run(
           project.id,
           project.name,
@@ -123,6 +125,7 @@ export class ProjectStore {
           project.replyRule,
           project.instructions,
           JSON.stringify(project.agentIds),
+          JSON.stringify(project.agentWorkspaces ?? {}),
           project.ownerId,
           project.createdAt,
           project.updatedAt,
@@ -154,8 +157,8 @@ export class ProjectStore {
         db.prepare(
           `UPDATE cb_projects
            SET name = ?, color = ?, main_folder = ?, additional_folders_json = ?, access_level = ?,
-               default_runtime_json = ?, reply_rule = ?, instructions = ?, agent_ids_json = ?, updated_at = ?,
-               archived_at = ?, last_event_sequence = ?
+               default_runtime_json = ?, reply_rule = ?, instructions = ?, agent_ids_json = ?,
+               agent_workspaces_json = ?, updated_at = ?, archived_at = ?, last_event_sequence = ?
            WHERE project_id = ?`,
         ).run(
           next.name,
@@ -167,6 +170,7 @@ export class ProjectStore {
           next.replyRule,
           next.instructions,
           JSON.stringify(next.agentIds),
+          JSON.stringify(next.agentWorkspaces ?? {}),
           next.updatedAt,
           next.archivedAt,
           sequences[0] ?? 0,
@@ -335,6 +339,7 @@ function decodeProject(row: DynamicRecord): ProjectSummary {
     replyRule: optionalStringColumn(row, "reply_rule"),
     instructions: requiredStringColumn(row, "instructions"),
     agentIds: parsedColumn(row, "agent_ids_json", isIdentifierList) ?? [],
+    agentWorkspaces: parsedColumn(row, "agent_workspaces_json", isProjectAgentWorkspaces) ?? {},
     ownerId: optionalStringColumn(row, "owner_id"),
     createdAt: requiredStringColumn(row, "created_at"),
     updatedAt: requiredStringColumn(row, "updated_at"),

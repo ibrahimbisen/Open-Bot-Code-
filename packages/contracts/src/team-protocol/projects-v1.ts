@@ -11,6 +11,7 @@ import { type AdminDecoder, adminRoute, fields, type OptionalRouteCodec } from "
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
 export const PROJECTS_V1_CAPABILITY = "projects-v1";
+export const PROJECT_AGENT_PLACEMENT_CAPABILITY = "project-agent-placement-v1";
 
 export const PROJECTS_V1_ROUTES = {
   list: "/v1/projects/list",
@@ -24,6 +25,8 @@ export const PROJECTS_V1_ROUTES = {
   removeFolder: "/v1/projects/folders/remove",
   createAgent: "/v1/projects/agents/create",
   updateAgent: "/v1/projects/agents/update",
+  addAgent: "/v1/projects/agents/add",
+  setAgentWorkspace: "/v1/projects/agents/workspace",
   removeAgent: "/v1/projects/agents/remove",
   listChats: "/v1/projects/chats/list",
   getChat: "/v1/projects/chats/get",

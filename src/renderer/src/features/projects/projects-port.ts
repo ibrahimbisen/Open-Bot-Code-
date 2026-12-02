@@ -21,6 +21,7 @@ import {
   type ProjectSummary,
   type ProjectsChangedEvent,
   type SearchProjectChatsInput,
+  type SetProjectAgentWorkspaceInput,
   type SetProjectChatArchivedInput,
   type SetProjectChatPinnedInput,
   type StartProjectChatInput,
@@ -43,6 +44,8 @@ export interface EngineProjectsPort {
   removeFolder(input: ProjectFolderInput): Promise<ProjectFolderChange>;
   createAgent(input: CreateProjectAgentInput): Promise<ProjectDetail>;
   updateAgent(input: UpdateProjectAgentInput): Promise<ProjectDetail>;
+  addAgent(input: ProjectAgentRef): Promise<ProjectDetail>;
+  setAgentWorkspace(input: SetProjectAgentWorkspaceInput): Promise<ProjectDetail>;
   removeAgent(input: ProjectAgentRef): Promise<ProjectDetail>;
   listChats(input: ListProjectChatsInput): Promise<ProjectChatsPage>;
   getChat(input: ProjectChatRef): Promise<ProjectChat>;
@@ -95,6 +98,8 @@ function ipcProjectsPort(serverId: string): EngineProjectsPort {
     removeFolder: (input) => projects().removeFolder(plain(input), serverId),
     createAgent: (input) => projects().createAgent(plain(input), serverId),
     updateAgent: (input) => projects().updateAgent(plain(input), serverId),
+    addAgent: (input) => projects().addAgent(plain(input), serverId),
+    setAgentWorkspace: (input) => projects().setAgentWorkspace(plain(input), serverId),
     removeAgent: (input) => projects().removeAgent(plain(input), serverId),
     listChats: (input) => projects().listChats(plain(input), serverId),
     getChat: (input) => projects().getChat(plain(input), serverId),
@@ -150,6 +155,8 @@ function deferredPort(resolve: () => Promise<EngineProjectsPort>): EngineProject
     removeFolder: (input) => resolve().then((port) => port.removeFolder(input)),
     createAgent: (input) => resolve().then((port) => port.createAgent(input)),
     updateAgent: (input) => resolve().then((port) => port.updateAgent(input)),
+    addAgent: (input) => resolve().then((port) => port.addAgent(input)),
+    setAgentWorkspace: (input) => resolve().then((port) => port.setAgentWorkspace(input)),
     removeAgent: (input) => resolve().then((port) => port.removeAgent(input)),
     listChats: (input) => resolve().then((port) => port.listChats(input)),
     getChat: (input) => resolve().then((port) => port.getChat(input)),

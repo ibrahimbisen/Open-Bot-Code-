@@ -999,6 +999,8 @@ const codebotApi: CodeBotDesktopApi = {
     removeFolder: decodeProjectFolderChange,
     createAgent: decodeProjectDetail,
     updateAgent: decodeProjectDetail,
+    addAgent: decodeProjectDetail,
+    setAgentWorkspace: decodeProjectDetail,
     removeAgent: decodeProjectDetail,
     listChats: decodeProjectChatsPage,
     getChat: decodeProjectChat,

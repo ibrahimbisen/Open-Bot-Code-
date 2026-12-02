@@ -406,11 +406,27 @@ describe("project table migrations", () => {
     migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT, migrations: PROJECT_MIGRATIONS });
     insertProject(db);
     const before = contents(db, ["cb_projects"]);
-    migrateProjectTables(db, { appliedAt: SECOND_APPLIED_AT });
+    migrateProjectTables(db, { appliedAt: SECOND_APPLIED_AT, migrations: ALL_PROJECT_MIGRATIONS.slice(0, 2) });
     expect(contents(db, ["cb_projects"])).toEqual(before);
     db.exec("UPDATE cb_projects SET access_level = 'edit'");
     expect(db.prepare("SELECT access_level FROM cb_projects").all()).toEqual([{ access_level: "edit" }]);
     expect(() => db.exec("UPDATE cb_projects SET access_level = 'other'")).toThrow("CHECK constraint failed");
+    expectHealthy(db);
+  });
+
+  it("keeps the rows and adds an empty agent workspace map after version 3", () => {
+    const db = coreDatabase();
+    migrateProjectTables(db, { appliedAt: FIRST_APPLIED_AT, migrations: ALL_PROJECT_MIGRATIONS.slice(0, 2) });
+    insertProject(db, { access_level: "edit" });
+    const [before] = contents(db, ["cb_projects"]).cb_projects ?? [];
+    migrateProjectTables(db, { appliedAt: SECOND_APPLIED_AT });
+    expect(contents(db, ["cb_projects"])).toEqual({ cb_projects: [{ ...before, agent_workspaces_json: "{}" }] });
+    expect(projectVersions(db).map((row) => row.version)).toEqual([1, 2, 3]);
+    db.exec(`UPDATE cb_projects SET agent_workspaces_json = '{"agent-1":"/work/web shop/src"}'`);
+    expect(() => db.exec("UPDATE cb_projects SET agent_workspaces_json = '[]'")).toThrow("CHECK constraint failed");
+    expect(() => db.exec("UPDATE cb_projects SET agent_workspaces_json = 'not json'")).toThrow(
+      "CHECK constraint failed",
+    );
     expectHealthy(db);
   });
 

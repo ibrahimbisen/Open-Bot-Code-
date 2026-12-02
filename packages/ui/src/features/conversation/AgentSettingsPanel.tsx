@@ -123,7 +123,13 @@ import { SERVER_NOTIFICATION_LEVEL_LABELS } from "../servers/ServerActionItems";
 import { AgentChatColorRow } from "../settings/ChatColorSetting";
 import { AgentDeleteDialog } from "./AgentDeleteDialog";
 import { AgentDeleteHistoryDialog } from "./AgentDeleteHistoryDialog";
-import { type AgentFolderCalls, AgentFoldersPage, AgentFoldersRow, createAgentFolders } from "./AgentFolders";
+import {
+  type AgentFolderCalls,
+  type AgentFolderProject,
+  AgentFoldersPage,
+  AgentFoldersRow,
+  createAgentFolders,
+} from "./AgentFolders";
 import { AgentNewChatDialog } from "./AgentNewChatDialog";
 import {
   AGENT_SETTING_LINK_ROWS,
@@ -167,6 +173,7 @@ export interface AgentSettingsPanelProps {
   busyMessageDefaultIsHost?: boolean;
   backupModelsEditable?: boolean;
   folders?: AgentFolderCalls | undefined;
+  folderProject?: AgentFolderProject | undefined;
   usageLimited?: ((choice: AgentModelChoice) => boolean) | undefined;
   providerFailed?: ((choice: AgentModelChoice) => boolean) | undefined;
   defaultBusyMessageMode?: BusyMessageMode | undefined;
@@ -1486,6 +1493,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
               <AgentFoldersPage
                 folders={agentFolders}
                 agentName={props.agent.name}
+                project={props.folderProject}
                 wideAccess={wideAccess()}
                 workspaceAccess={t(ACCESS_LABEL.workspace)}
                 showExclusions={draft.permission === "workspace" || wideAccess() !== null}

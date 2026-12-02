@@ -15,6 +15,7 @@ import {
   type ProjectFolderInput,
   type ProjectRuntime,
   type SearchProjectChatsInput,
+  type SetProjectAgentWorkspaceInput,
   type SetProjectChatArchivedInput,
   type SetProjectChatPinnedInput,
   type SetProjectChatRuntimeInput,
@@ -146,6 +147,12 @@ export function parseProjectAgentRef(value: unknown): ProjectAgentRef {
     projectId: parseProjectId(value.projectId),
     agentId: requireString(value.agentId, "agentId", INPUT_LIMITS.identifier),
   };
+}
+
+export function parseSetProjectAgentWorkspace(value: unknown): SetProjectAgentWorkspaceInput {
+  const ref = parseProjectAgentRef(value);
+  if (!isObject(value)) throw new Error("Invalid project agent.");
+  return { ...ref, path: value.path === null ? null : folderPath(value.path, "path") };
 }
 
 export function parseUpdateProjectAgent(value: unknown): UpdateProjectAgentInput {

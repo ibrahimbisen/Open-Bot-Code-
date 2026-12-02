@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
-import { type AgentSummary, agentProviderDescriptor, agentProviderName } from "@codebot/contracts/ipc";
+import { type AgentSummary, agentProviderDescriptor, agentProviderName, folderInside } from "@codebot/contracts/ipc";
 import { sourceText } from "@codebot/i18n/source";
+import { agentWorkingDirectory } from "../agent/workspace-sandbox";
 import type { AgentProvider } from "../agent-client";
 import { type ContainerPlan, containerPlan, containerPolicy, findContainerTool } from "./container";
 import { agentFolderLock, type FolderLock } from "./folder-lock";
@@ -37,6 +38,7 @@ export function providerLock(
     containerPolicy: containerPolicy(),
     claudeSandbox: null,
   });
+  const workingDirectory = agentWorkingDirectory(agent);
   const container =
     strategy.kind === "container" && tool && enforcement === "confined-process"
       ? containerPlan({
@@ -44,7 +46,9 @@ export function providerLock(
           projectId: lock.projectId ?? agent.workspacePath,
           writableFolders: lock.allowedFolders,
           readOnlyFolders: lock.readOnlyFolders,
-          workdir: agent.workspacePath,
+          workdir: lock.allowedFolders.some((folder) => folderInside(folder, workingDirectory))
+            ? workingDirectory
+            : agent.workspacePath,
         })
       : null;
   return { lock, strategy, container };

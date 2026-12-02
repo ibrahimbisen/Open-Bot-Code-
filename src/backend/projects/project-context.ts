@@ -4,6 +4,7 @@ export interface AgentProjectContext {
   projectId: string;
   projectName: string;
   mainFolder: string;
+  workspace: string;
   folders: readonly string[];
   accessLevel: ProjectAccessLevel;
   replyRule: string | null;

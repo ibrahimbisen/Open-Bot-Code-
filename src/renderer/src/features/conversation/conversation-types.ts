@@ -37,6 +37,7 @@ import type { ConversationUiBlock } from "@codebot/contracts/ui-blocks";
 import type { AgentMessage, AgentProfile, ComposerThreadMessageMatch } from "@codebot/ui/data";
 import type { BrowserViewRuntime } from "@codebot/ui/features/browser/BrowserLiveView";
 import type { ChannelWorker } from "@codebot/ui/features/channels/ChannelActivityIndicator";
+import type { AgentFolderProject } from "@codebot/ui/features/conversation/AgentFolders";
 import type { AwaitingReplyItem } from "@codebot/ui/features/conversation/AwaitingReplies";
 import type { UsageLimitAskCardProps } from "@codebot/ui/features/conversation/BackupModels";
 import type { ChatMessageAuthor } from "@codebot/ui/features/conversation/ChatMessageRow";
@@ -102,8 +103,14 @@ export interface ConversationChannelSettingsPaneProps {
   onClose: () => void;
 }
 
+export type ConversationFolderProject = Omit<AgentFolderProject, "onChangeWorkspace" | "onResetWorkspace"> & {
+  chooseLocalFolder: () => Promise<string | null>;
+  setWorkspace?: ((path: string | null) => Promise<void>) | undefined;
+};
+
 export interface ConversationProps {
   channel?: ConversationChannelSource | undefined;
+  agentFolderProject?: ConversationFolderProject | undefined;
   contextState?: AgentContextState | undefined;
   runtime?: ConversationRuntime | undefined;
   notice?: JSX.Element | undefined;
