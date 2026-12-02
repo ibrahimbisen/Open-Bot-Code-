@@ -36,6 +36,7 @@ All notable changes to CodeBot will be documented here. The project follows
 - Chats did not open on a computer with no account ("The conversation could not load").
 - Saving project settings failed with "An object could not be cloned".
 - Kimi usage showed "Unavailable" for sign-ins that use the api.kimi.ai address.
+- Typing /clear, /new or /reset in a chat failed with "Claude ended the turn with no answer". It now starts a new chat.
 - The effort menu of the model picker did not open inside a dialog.
 - Slash commands showed two slashes.
 

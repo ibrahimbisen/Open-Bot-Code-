@@ -68,6 +68,7 @@ import { composerDraftKey } from "./conversation-keys";
 import { useConversationViewScope } from "./conversation-scope";
 import { conversationOwnerId, currentConversationTarget } from "./stores/composer-store";
 
+const NEW_CHAT_COMMANDS: ReadonlySet<string> = new Set(["/clear", "/new", "/reset"]);
 const [dismissedCompactions, setDismissedCompactions] = createSignal<Record<string, string>>({});
 const [dismissedUsageLimits, setDismissedUsageLimits] = createStore<Record<string, Record<string, string>>>({});
 
@@ -251,6 +252,25 @@ export function ConversationComposer() {
       : undefined;
   const newChat = () =>
     props.agent && props.onClearAgentContext ? { agent: props.agent, start: props.onClearAgentContext } : undefined;
+  const submitOrStartNewChat = () => {
+    const draft = currentDraft();
+    const start = newChat()?.start;
+    if (
+      !start ||
+      channel ||
+      editingDeliveryId() ||
+      draft.attachments.length > 0 ||
+      !NEW_CHAT_COMMANDS.has(draft.text.trim().toLowerCase())
+    ) {
+      submitComposer();
+      return;
+    }
+    updateCurrentDraft({ text: "" });
+    start().catch((error) => {
+      updateCurrentDraft({ text: draft.text });
+      toast.error(errorMessage(error, t("agentSettings.newChat.failed")));
+    });
+  };
   const newChatMenuItem = () => {
     const action = newChat();
     return action && { ...action, disabled: context()?.compaction?.status === "running" };
@@ -477,7 +497,7 @@ export function ConversationComposer() {
       ? undefined
       : t(sendShortcutHintKey(deviceSendShortcut(props.platform), editingDeliveryId() ? "save" : "send"));
   const sendFromButton = () => {
-    submitComposer();
+    submitOrStartNewChat();
     if (!usesTouchLayout()) setComposerFocusRequest((current) => current + 1);
   };
   const SendControl = () => (
@@ -866,7 +886,7 @@ export function ConversationComposer() {
                 updateCurrentDraft({ text });
                 updateTeamTyping(text);
               }}
-              onSubmit={submitComposer}
+              onSubmit={submitOrStartNewChat}
               onSteer={steerOnTab()}
               sendShortcut={deviceSendShortcut(props.platform)}
               dictation={{ text: voiceLiveText(), final: voicePhase() === "transcribing" }}
