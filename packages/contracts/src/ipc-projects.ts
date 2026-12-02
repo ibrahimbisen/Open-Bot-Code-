@@ -43,7 +43,7 @@ export const PROJECT_LIMITS = {
 } as const;
 
 export const DEFAULT_REPLY_RULE =
-  "Reply short and plain. Answer only what the user asked. No filler. Use Simplified Technical English.";
+  "I read your replies quickly, between other work, and I am not an expert in most topics. Long or technical replies cost me time and I end up asking you to say it again simpler. So write what I need to know or do next, in everyday words, and leave the rest for my next question. Give more when I ask for it, or when leaving it out would cause a mistake.";
 
 export interface ProjectRuntime {
   provider: AgentProviderId;

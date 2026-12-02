@@ -84,7 +84,7 @@ await check("The default reply rule is the first instruction line", () => {
   const lines = replyRuleInstruction(undefined);
   assert.equal(lines.length, 1);
   assert.ok(lines[0]?.includes(DEFAULT_REPLY_RULE));
-  assert.ok(DEFAULT_REPLY_RULE.startsWith("Reply short and plain."));
+  assert.ok(DEFAULT_REPLY_RULE.startsWith("I read your replies quickly"));
 });
 
 await check("A custom rule replaces the default and an empty rule sends none", () => {

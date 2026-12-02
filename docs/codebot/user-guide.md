@@ -138,10 +138,10 @@ fold it.
 Settings, in **Settings > General**:
 
 - **Reply view**: **Short** or **Detailed**. Detailed also shows the steps in the chat.
-- **Reply rule**: the rule that every chat gets before all other style guidance. The default is:
-  "Reply short and plain. Answer only what the user asked. No filler. Use Simplified Technical
-  English." Edit it and choose **Save rule**, or choose **Use default rule**. An empty rule sends no
-  rule. A change applies from the next turn.
+- **Reply rule**: the rule that every chat gets before all other style guidance. The default says why
+  short replies help, asks for what you need to know or do next in everyday words, and lets the agent
+  give more when you ask or when less would cause a mistake. Edit it and choose **Save rule**, or
+  choose **Use default rule**. An empty rule sends no rule. A change applies from the next turn.
 
 A project can have its own reply rule. The engine supports it, but the project settings screen has no
 field for it yet.
