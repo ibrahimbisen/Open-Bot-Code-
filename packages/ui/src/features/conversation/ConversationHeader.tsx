@@ -24,7 +24,6 @@ export interface ConversationHeaderProps {
   pinnedMessages?: PinnedMessagesProps | undefined;
   threads?: JSX.Element | undefined;
   titleSelected?: boolean | undefined;
-  /** The agent's running subagents in all its chats; `0` when some run but the count is unknown. */
   subagents?: number | undefined;
 }
 

@@ -10,7 +10,6 @@ import { LATEST_SCHEMA_VERSION, migrateCodeBotDatabase, NewerDatabaseError } fro
 import type { ProjectMigration } from "./migrations/migration";
 import { PROJECT_MIGRATIONS as ALL_PROJECT_MIGRATIONS } from "./migrations/registry";
 
-// The framework tests below run on the first migration only and add their own test migrations.
 const PROJECT_MIGRATIONS = ALL_PROJECT_MIGRATIONS.slice(0, 1);
 
 import { migrateProjectTables, NewerProjectSchemaError, PROJECT_SCHEMA_VERSION_TABLE } from "./project-schema";

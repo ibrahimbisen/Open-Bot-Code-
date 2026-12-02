@@ -43,15 +43,12 @@ import { DevWorktreeLabel } from "./DevWorktreeLabel";
 import { createSidebarAlertCards, SidebarAlertCards } from "./SidebarAlertCards";
 import { useSidebar } from "./sidebar-context";
 
-// Where the user dragged each project folder: a parent server folder and a sibling to sit before.
-// Saved on this computer only, because project folders are not part of the server layout.
 const projectPlacementsSchema = z.record(
   z.string(),
   z.object({ parentId: z.string().nullable(), beforeSectionId: z.string().nullable() }),
 );
 type ProjectPlacements = z.infer<typeof projectPlacementsSchema>;
 
-// Archived agents leave the list but keep their folder. Saved on this computer for each server.
 const archivedAgentsSchema = z.array(z.string());
 
 export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
@@ -154,7 +151,6 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
   const projectSectionIds = createMemo(
     () => new Set(projects.visibleProjects().map((project) => projectSectionId(project.id))),
   );
-  // Projects show as folders of the old sidebar. The project folders are not saved in the server layout.
   const placementKey = () => `codebot:project-folder-placement:${activeServerId()}`;
   const readPlacements = (): ProjectPlacements => {
     try {
@@ -184,9 +180,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     setArchivedIds(next);
     try {
       window.localStorage.setItem(archivedKey(), JSON.stringify([...next]));
-    } catch {
-      // The choice then lasts until the app restarts.
-    }
+    } catch {}
   };
   const listedAgents = createMemo(() => agentList().filter((agent) => !archivedIds().has(agent.id)));
   const archivedAgents = createMemo(() => agentList().filter((agent) => archivedIds().has(agent.id)));
@@ -199,9 +193,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     setPlacements(next);
     try {
       window.localStorage.setItem(placementKey(), JSON.stringify(next));
-    } catch {
-      // The placement then lasts until the app restarts.
-    }
+    } catch {}
   };
   const mergedLayout = createMemo((): SidebarLayoutSnapshot => {
     const base = sidebarLayout();

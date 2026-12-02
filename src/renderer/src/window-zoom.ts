@@ -1,8 +1,3 @@
-/**
- * Publishes the window's zoom factor as the CSS variable --window-zoom.
- * The interface size setting zooms the page, but macOS draws the window buttons at their real size,
- * so CSS that keeps clear of them divides its screen-pixel offset by this factor.
- */
 export function syncWindowZoom(): void {
   const root = document.documentElement;
   const update = () => {

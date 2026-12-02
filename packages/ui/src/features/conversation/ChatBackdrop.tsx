@@ -8,7 +8,6 @@ const PREVIEW_CELL = 3;
 const FRAME_MS = 50;
 const STILL_TIME = 42;
 
-/** `preview` draws a small copy that fills its parent box, with finer pixels. */
 export function ChatBackdrop(props: { scene: ChatBackdropScene; preview?: boolean }) {
   let host: HTMLDivElement | undefined;
   let canvas: HTMLCanvasElement | undefined;

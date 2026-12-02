@@ -116,8 +116,6 @@ export const readKimiUsage = Effect.fn("Kimi.readUsage")(function* (python: bool
   const usage = yield* getUsages(`${signIn.value.apiUrl}/usages`, signIn.value.accessToken).pipe(
     Effect.catch((error) => (signIn.value.apiUrl === KIMI_CODE_BASE_URL ? Effect.fail(error) : Effect.succeed(null))),
   );
-  // Some Kimi sign-ins save the base URL api.kimi.ai, whose usage endpoint refuses programs (Cloudflare 1010).
-  // The same token reads usage at the default address, so try that one before giving up.
   const fallback =
     usage === null && signIn.value.apiUrl !== KIMI_CODE_BASE_URL
       ? yield* getUsages(`${KIMI_CODE_BASE_URL}/usages`, signIn.value.accessToken)

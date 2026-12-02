@@ -71,8 +71,6 @@ export function projectChatKey(ref: ProjectChatRef): string {
 
 const PROBE_PROJECT_ID = "codebot-projects-probe";
 
-// Values read from a Solid store are proxies, and Electron IPC cannot clone a proxy ("An object could not be cloned").
-// Every input is plain JSON data, so a JSON copy removes the proxies before the call.
 function plain<Value>(value: Value): Value {
   return JSON.parse(JSON.stringify(value));
 }

@@ -111,7 +111,6 @@ export interface AppLoadingScreenProps {
   ready?: boolean | undefined;
   onExited?: (() => void) | undefined;
   onMountViews?: (() => void) | undefined;
-  /** The screen has started fading out over the views behind it. */
   onExitStart?: (() => void) | undefined;
   scene?: "pile" | "thinking" | "quiet";
   seed?: number;

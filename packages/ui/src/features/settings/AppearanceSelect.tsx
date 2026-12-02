@@ -56,7 +56,6 @@ export interface AppearanceSelectProps {
   onChange: (value: AppearanceSelectValue) => void;
   palettes?: readonly AppearanceSelectPalette[] | undefined;
   mount?: HTMLElement | undefined;
-  /** "gallery" shows a small preview of each theme instead of a dropdown. */
   variant?: "select" | "gallery";
 }
 
@@ -76,7 +75,6 @@ export function AppearanceSelect(props: AppearanceSelectProps): JSX.Element {
     return props.palettes?.find((palette) => palette.id === id)?.name ?? "";
   };
 
-  // The built-in palettes all start with the product name; the tile drops it to stay readable.
   const shortLabel = (value: AppearanceSelectValue) => label(value).replace(/^OpenBot Code /u, "");
   const colorsOf = (value: AppearanceSelectValue): AppThemePalette["colors"] | undefined => {
     if (value === "light") return CODEBOT_LIGHT_PALETTE.colors;
@@ -139,7 +137,6 @@ export function AppearanceSelect(props: AppearanceSelectProps): JSX.Element {
   );
 }
 
-/** A tiny window drawn in the colors of a theme: frame, sidebar rows, a message and the accent. */
 function ThemeMiniWindow(props: { colors: AppThemePalette["colors"] }): JSX.Element {
   return (
     <span class="settings-theme-window" style={{ background: props.colors.frame }} aria-hidden="true">

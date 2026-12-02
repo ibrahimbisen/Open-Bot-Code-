@@ -1,6 +1,4 @@
 .app-window {
-  /* macOS draws the window buttons in screen pixels; --window-zoom (set by window-zoom.ts) turns that into CSS pixels
-     when the interface size is not 100%. The page rail is 52px wide. */
   --window-buttons-clear: max(var(--codebot-space-6), calc(78px / var(--window-zoom, 1) - 52px));
   --window-frame: var(--codebot-bg-frame);
   --window-edge: var(--codebot-space-1);
@@ -1272,8 +1270,6 @@
   }
 }
 
-/* The one-time entrance after the cold-start splash. window-assemble.ts sets the root attribute and each
-   piece's attribute and delay, then removes them; every keyframe ends on the element's own values. */
 @media (prefers-reduced-motion: no-preference) {
   :root[data-codebot-window-assemble] .app-window {
     --window-assemble-ease: cubic-bezier(0.2, 0.8, 0.2, 1);

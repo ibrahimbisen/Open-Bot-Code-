@@ -2108,7 +2108,6 @@ export class HostService extends EventEmitter<HostEvents> {
   }
 
   #currentAgentReaderId(): string {
-    // D9: with no account, the local profile reads the chats. Without this the chat fails to load with a 401.
     const accountId = this.#signedInAccountId();
     if (accountId === null) return SIGNED_OUT_CHANNEL_MEMBER_ID;
     const accountReaderId = `local-user:${accountId}`;

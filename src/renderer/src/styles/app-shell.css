@@ -1944,7 +1944,6 @@ textarea {
   font-weight: 500;
 }
 
-/* A subfolder sits a little to the right of its parent folder. */
 .sidebar:not(.sidebar-compact) .sidebar-folder:not([data-depth="0"]) {
   padding-inline-start: var(--codebot-space-3);
 }
@@ -2360,7 +2359,6 @@ textarea {
     transform var(--codebot-duration-normal) ease;
 }
 
-/* Bot size, chosen in the sidebar filter menu. */
 .sidebar[data-row-size="medium"] .agent-row {
   --agent-row-avatar-size: 34px;
 

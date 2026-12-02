@@ -61,7 +61,6 @@ export function WorkspaceShell(props: {
 }) {
   const platform = usePlatform();
   const chatWindow = platform.chatWindow !== null;
-  // The owner chose the OpenBot layout (sidebar + top bar). Projects show as sidebar folders.
   const projectShell = false;
   const { sourceText, t } = useText();
   const scope = useServerScope();

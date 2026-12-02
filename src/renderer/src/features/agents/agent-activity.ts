@@ -77,7 +77,6 @@ export function createAgentActivity() {
   return { workingTurns, agentStates, agentMoods, agentSubagents };
 }
 
-/** The subagent cards this window holds for an agent, in its main chat and its side threads. */
 export function useSubagentLists(): (agentId: string) => Iterable<SubagentList> {
   const { conversations } = useConversation();
   const agentTasks = useAgentTasks();

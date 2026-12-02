@@ -313,7 +313,6 @@ if (commandLineUserDataDirectory) {
     ),
   );
 } else {
-  // D18: the visible name is "OpenBot Code", but the data folder stays "CodeBot".
   app.setPath("userData", join(app.getPath("appData"), "CodeBot"));
 }
 app.setName("OpenBot Code");

@@ -468,7 +468,6 @@ export const UsageLimit: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/** The main turn has ended while 14 background subagents still run; another bot's count is not loaded yet. */
 export const RunningSubagents: Story = {
   args: {
     agentStates: { chief: { kind: "working" }, research: { kind: "working" } },

@@ -73,7 +73,6 @@ export function WorkspacePageRail(props: { hidden: boolean; projects?: boolean }
   };
   const { agentStatus } = useAgents();
   const providers = useProviders();
-  // Right-click on a provider ring: sign in to each provider that needs it, and add another provider.
   const usageMenu = (): RailMenuItem[] => {
     const signIns = (agentStatus().providers ?? [])
       .filter((provider) => provider.off !== true && provider.state === "sign-in-required")

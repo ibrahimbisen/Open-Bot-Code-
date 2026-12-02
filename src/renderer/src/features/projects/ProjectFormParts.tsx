@@ -112,7 +112,6 @@ const ROLE_PRESETS = [
   "project.agent.rolePreset.manager",
 ] as const satisfies readonly AppTextKey[];
 
-/** A role text field with a list of common roles. The user can pick one or type any other role. */
 export function ProjectRoleInput(props: {
   id: string;
   value: string;
@@ -123,7 +122,6 @@ export function ProjectRoleInput(props: {
 }) {
   const { t } = useText();
   const [box, setBox] = createSignal<HTMLElement>();
-  // Inside a dialog, a menu on document.body sits under the dialog overlay, so it mounts in the overlay.
   const mount = () => box()?.closest(".ui-dialog-overlay") ?? undefined;
   return (
     <div class="project-role-input" ref={setBox}>

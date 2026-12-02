@@ -467,7 +467,6 @@
   margin-top: var(--codebot-space-3);
 }
 
-/* Small live previews of each backdrop. */
 .settings-backdrop-gallery {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
@@ -535,7 +534,6 @@
   margin-top: var(--codebot-space-3);
 }
 
-/* Theme previews: a tiny window in the colors of each theme. */
 .settings-theme-thumb {
   display: block;
 }

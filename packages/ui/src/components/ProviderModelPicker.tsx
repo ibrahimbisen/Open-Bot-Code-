@@ -170,7 +170,6 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
   const providerButtons = new Map<RailKey, HTMLButtonElement>();
   let root: HTMLDivElement | undefined;
   let popover: HTMLElement | undefined;
-  // Inside a dialog, a list on document.body sits under the dialog overlay. Mount it in the overlay instead.
   const selectMount = () => root?.closest(".ui-dialog-overlay") ?? undefined;
 
   const visibleProviders = createMemo(() =>

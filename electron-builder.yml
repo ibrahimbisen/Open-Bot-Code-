@@ -6,7 +6,6 @@ protocols:
     schemes:
       - codebot
 asar: true
-# No space in file names: GitHub turns a space in a release file name into a dot, and the update manifest would not match.
 artifactName: OpenBot-Code-${version}-${arch}.${ext}
 electronUpdaterCompatibility: ">=2.16"
 electronFuses:

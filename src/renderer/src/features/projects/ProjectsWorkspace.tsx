@@ -42,7 +42,6 @@ export function ProjectsWorkspace() {
   );
 }
 
-/** The project dialogs, mounted by the shell so that they work in every layout. */
 export function ProjectDialogsHost() {
   const projects = useProjects();
   return (

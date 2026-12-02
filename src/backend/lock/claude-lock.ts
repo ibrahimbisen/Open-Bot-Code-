@@ -154,7 +154,6 @@ const claudeLockVerdict = Effect.fn("ClaudeLock.verdict")(function* (
   const input: DynamicRecord = isDynamicRecord(toolInput) ? toolInput : {};
   if (WRITE_TOOLS.has(toolName)) return yield* writeVerdict(context, toolName, input, cwd);
   if (SHELL_TOOLS.has(toolName) || isString(input.command)) return shellVerdict(context, input);
-  // "edit" lets the built-in read tools read anywhere; other tools still keep their paths in the project folders.
   if (context.lock.level === "edit" && EDIT_LEVEL_READ_TOOLS.has(toolName)) return ALLOW;
   if (isString(input.url) && /^\s*file:/iu.test(input.url))
     return deny(`Folder lock: ${toolName} cannot open a file address. ${OUTSIDE_RULE}`);

@@ -331,7 +331,6 @@
   color: var(--codebot-text-primary);
 }
 
-/* Rail tooltip with a short description under the page name. */
 .window-rail-tip {
   display: flex;
   max-width: 220px;

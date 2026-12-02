@@ -62,7 +62,6 @@ function RailContextMenu(props: {
   );
 }
 
-/** Tooltip body: the page name, and on a second line what the page is for. */
 function RailTip(props: { label: string; hint?: string | undefined }) {
   return (
     <Show when={props.hint} fallback={props.label}>
@@ -443,7 +442,6 @@ export interface PageRailProps {
   pinned: readonly PageRailPinnablePage[];
   onPinChange: (page: PageRailPinnablePage, pinned: boolean) => void;
   usageRows: readonly AccountUsageProviderRow[];
-  /** Right-click items of a provider usage ring, such as sign-in and add provider. */
   usageMenu?: ((row: AccountUsageProviderRow) => readonly RailMenuItem[]) | undefined;
   customAgentUsage?: readonly CustomAgentUsageRailRow[] | undefined;
   mediaCredits?: readonly MediaCreditsRailRow[] | undefined;

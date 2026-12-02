@@ -1,7 +1,5 @@
 import type { ProjectMigration } from "./migration";
 
-// Adds the access level "edit": the agent reads anywhere and writes only in the project folders.
-// SQLite cannot change a CHECK constraint, so the table is copied into a new one.
 const EDIT_ACCESS_LEVEL_SQL = `
   CREATE TABLE cb_projects_next (
     project_id TEXT NOT NULL PRIMARY KEY CHECK(length(project_id) BETWEEN 1 AND 128),

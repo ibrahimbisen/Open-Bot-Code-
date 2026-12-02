@@ -1,11 +1,8 @@
 import { prefersReducedMotion } from "@codebot/ui/utils";
 
-// The one-time entrance after the cold-start splash: the window opens from a blur, its pieces follow in
-// order and one light sweep crosses it. window.css draws it while the root carries ASSEMBLE_ATTRIBUTE.
 const ASSEMBLE_ATTRIBUTE = "data-codebot-window-assemble";
 const PIECE_ATTRIBUTE = "data-window-assemble";
 const DELAY_PROPERTY = "--window-assemble-delay";
-// Later than the last piece (650 + 10 * 120 + 550 ms) and the sweep (750 + 1100 ms) end.
 const ASSEMBLE_MS = 2600;
 const MAX_STAGGER = 10;
 
@@ -40,7 +37,6 @@ function onScreen(element: Element): boolean {
   );
 }
 
-// Staggers only what is on screen, in document order, and leaves anything with its own animation alone.
 function markPieces(appWindow: Element, startedAt: number): void {
   const elapsed = performance.now() - startedAt;
   for (const piece of PIECES) {
@@ -54,7 +50,6 @@ function markPieces(appWindow: Element, startedAt: number): void {
   }
 }
 
-/** Decides once per renderer, on the first call: plays the entrance when `wanted`, otherwise never. */
 export function assembleWindowOnce(wanted: boolean): void {
   if (decided) return;
   decided = true;
@@ -64,8 +59,6 @@ export function assembleWindowOnce(wanted: boolean): void {
   const startedAt = performance.now();
   root.setAttribute(ASSEMBLE_ATTRIBUTE, "");
   markPieces(appWindow, startedAt);
-  // The chat mounts as the splash starts to fade, so mark what mounts later before it is drawn.
-  // A late piece keeps its place on the timeline, so one past its turn simply shows.
   let frame = 0;
   const mounts = new MutationObserver(() => {
     frame ||= requestAnimationFrame(() => {

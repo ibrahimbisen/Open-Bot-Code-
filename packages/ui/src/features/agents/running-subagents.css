@@ -1,5 +1,3 @@
-/* Running subagents: a count beside the bot name, and a calm bob on a working sidebar bot. */
-
 .running-subagents {
   display: inline-flex;
   flex: none;
@@ -43,7 +41,6 @@
     animation: agent-row-avatar-bob 2.4s ease-in-out infinite;
   }
 
-  /* Keep the breathing that working photo and flat avatars already have. */
   .sidebar .agent-row-avatar[data-working] > .agent-avatar[data-breathe] {
     animation:
       agent-avatar-breathe 2.6s ease-in-out infinite,

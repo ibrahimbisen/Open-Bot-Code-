@@ -84,10 +84,6 @@ export interface SidebarProps {
   channelWaits?: Record<string, SidebarChannelWait> | undefined;
   channelPreviewsPending?: boolean | undefined;
   agentMoods: Record<string, AvatarMood>;
-  /**
-   * Agents with running subagents, in any of their chats, and how many. `0` means some run but
-   * the count is not known here. An agent with none is absent.
-   */
   agentSubagents?: Record<string, number> | undefined;
   layout: SidebarLayoutSnapshot;
   layoutMutable?: boolean | undefined;
@@ -102,18 +98,13 @@ export interface SidebarProps {
   duplicatingSectionIds?: ReadonlySet<string> | undefined;
   onDuplicateSection?: ((sectionId: string) => Promise<void>) | undefined;
   onToggleSection: (sectionId: string) => void;
-  /** Agents the user archived. They are not in the list; each folder menu lists the ones in that folder. */
   archivedAgents?: AgentProfile[] | undefined;
   onArchiveAgent?: ((agentId: string) => void) | undefined;
   onUnarchiveAgent?: ((agentId: string) => void) | undefined;
-  /** Size of the bot rows. Default: large. */
   rowSize?: SidebarRowSize | undefined;
   onRowSizeChange?: ((size: SidebarRowSize) => void) | undefined;
-  /** Shows a "New project" action in the + menu and the free-area menu. */
   onCreateProject?: (() => void) | undefined;
-  /** Extra context-menu items for a folder header, shown first. */
   sectionMenu?: ((sectionId: string) => SidebarSectionMenuItem[]) | undefined;
-  /** Folders that the app owns (for example projects): no rename or delete. They can still be dragged. */
   lockedSectionIds?: ReadonlySet<string> | undefined;
   pinnedItems: SidebarPinnedItem[];
   peopleOrder: string[];
