@@ -282,6 +282,7 @@ import type {
 } from "./ipc-chat-channels";
 import type { ClaudeCompactWindowSetting } from "./ipc-claude-compact-window";
 import type { ClaudeUserSetupSetting } from "./ipc-claude-user-setup";
+import type { CloudSyncConnectInput, CloudSyncStatus } from "./ipc-cloud-sync";
 import type {
   CancelMessageLinkInput,
   ConversationFileSearchPage,
@@ -410,6 +411,16 @@ import type {
   InstanceTransferUploadProgress,
 } from "./ipc-instance-transfer";
 import type { LibraryFolderAction, LibraryFoldersSnapshot } from "./ipc-library-folders";
+import type {
+  LivePagePeopleInput,
+  LivePagePerson,
+  LivePageShare,
+  LivePageShareAddInput,
+  LivePageShareChangeInput,
+  LivePageShareRemoveInput,
+  LivePageSharesInput,
+} from "./ipc-live-page-shares";
+import type { LivePageOpenInput, LivePagePlacement, LivePageState, LivePagesList } from "./ipc-live-pages";
 import type {
   LocalModelServerCandidate,
   LocalModelServerRefreshInput,
@@ -1354,6 +1365,28 @@ export const IPC_ENDPOINTS = {
     setAgentAccess: scopedRequest<AgentAccessChange, AgentAccessSnapshot, "required">()("host-admin:set-agent-access"),
     getAuditLog: scopedQuery<ServerAuditLog, "required">()("host-admin:get-audit-log"),
   },
+  cloudSync: {
+    status: request<undefined, CloudSyncStatus>()("cloud-sync:status"),
+    connect: request<CloudSyncConnectInput, CloudSyncStatus>()("cloud-sync:connect"),
+    cancel: request<undefined, CloudSyncStatus>()("cloud-sync:cancel"),
+    disconnect: request<undefined, CloudSyncStatus>()("cloud-sync:disconnect"),
+    changed: event<CloudSyncStatus>()("cloud-sync:changed"),
+  },
+  livePages: {
+    list: request<undefined, LivePagesList>()("live-pages:list"),
+    open: request<LivePageOpenInput, LivePageState>()("live-pages:open"),
+    close: request<undefined, void>()("live-pages:close"),
+    reload: request<undefined, void>()("live-pages:reload"),
+    place: request<LivePagePlacement, void>()("live-pages:place"),
+    changed: event<LivePageState>()("live-pages:changed"),
+  },
+  livePageShares: {
+    list: request<LivePageSharesInput, LivePageShare[]>()("live-page-shares:list"),
+    people: request<LivePagePeopleInput, LivePagePerson[]>()("live-page-shares:people"),
+    add: request<LivePageShareAddInput, LivePageShare[]>()("live-page-shares:add"),
+    change: request<LivePageShareChangeInput, LivePageShare[]>()("live-page-shares:change"),
+    remove: request<LivePageShareRemoveInput, LivePageShare[]>()("live-page-shares:remove"),
+  },
   githubConnector: {
     status: request<undefined, GitHubConnectorStatus>()("github-connector:status"),
     connect: request<undefined, GitHubConnectorStatus>()("github-connector:connect"),
@@ -2149,6 +2182,9 @@ export const IPC_GROUP_PATHS = {
   providerAdmin: "providerAdmin",
   messaging: "messaging",
   hostAdmin: "hostAdmin",
+  cloudSync: "cloudSync",
+  livePages: "livePages",
+  livePageShares: "livePageShares",
   githubConnector: "githubConnector",
   onePasswordConnector: "onePasswordConnector",
   bitwardenConnector: "bitwardenConnector",

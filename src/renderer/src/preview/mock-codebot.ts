@@ -242,6 +242,7 @@ import { createMockAuth, type MockAuthOptions } from "./mock-auth";
 import { createMockBitwardenConnector } from "./mock-bitwarden-connector";
 import { createMockBrowser, type MockBrowserOptions } from "./mock-browser";
 import { createMockChannels, type MockChannelSeed } from "./mock-channels";
+import { createMockCloudSync } from "./mock-cloud-sync";
 import { type MockCrmSeed, mockCrm } from "./mock-crm";
 import { createMockEvents } from "./mock-events";
 import { createMockExplorer } from "./mock-explorer";
@@ -252,6 +253,8 @@ import { createMockHostTimezone } from "./mock-host-timezone";
 import { createMockHostTurnLimits } from "./mock-host-turn-limits";
 import { createMockHostUpdate, type MockHostUpdateOptions } from "./mock-host-update";
 import { createMockHostVoiceModel } from "./mock-host-voice-model";
+import { createMockLivePageShares } from "./mock-live-page-shares";
+import { createMockLivePages } from "./mock-live-pages";
 import { createMockLocalModelServers } from "./mock-local-model-servers";
 import { createMockMessaging } from "./mock-messaging";
 import { createMockOnePasswordConnector } from "./mock-onepassword-connector";
@@ -1739,6 +1742,9 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     ),
     auth: mockAuth.auth,
     skills: mockSkills.skills,
+    cloudSync: createMockCloudSync(),
+    livePages: createMockLivePages(),
+    livePageShares: createMockLivePageShares(),
     githubConnector: createMockGitHubConnector(),
     onePasswordConnector: createMockOnePasswordConnector(),
     bitwardenConnector: createMockBitwardenConnector(),

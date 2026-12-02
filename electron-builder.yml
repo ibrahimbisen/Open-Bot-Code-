@@ -49,6 +49,12 @@ extraResources:
     to: cli
   - from: resources/agent-runtime
     to: agent-runtime
+  - from: vendor/live-editor
+    to: live-editor
+    filter:
+      - live-editor.html
+      - live-editor.js
+      - live-editor.css
   - from: build/icon-production.png
     to: icons/icon-production.png
   - from: build/icon-dev.png
@@ -61,6 +67,8 @@ extraResources:
     to: licenses/Electron-LICENSE
   - from: node_modules/electron/dist/LICENSES.chromium.html
     to: licenses/LICENSES.chromium.html
+  - from: vendor/live-editor/LICENSES.txt
+    to: licenses/live-editor-LICENSES.txt
   - from: build/licenses/sherpa-onnx-LICENSE
     to: licenses/sherpa-onnx-LICENSE
   - from: build/licenses/onnxruntime-LICENSE

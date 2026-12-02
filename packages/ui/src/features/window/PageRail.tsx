@@ -1,6 +1,7 @@
 import { AppLogo, type AppLogoVariant, ProviderLogo } from "@codebot/brand";
 import { usageTone } from "@codebot/team-client/plan-limits";
 import {
+  AppWindow,
   Bot,
   BriefcaseBusiness,
   Button,
@@ -417,6 +418,7 @@ export type PageRailPage =
   | "schedule"
   | "usage"
   | "library"
+  | "livePages"
   | "providers"
   | "crm"
   | "marketplace"
@@ -428,6 +430,7 @@ export const PAGE_RAIL_PINNABLE_PAGES = [
   "schedule",
   "usage",
   "library",
+  "livePages",
   "providers",
   "crm",
 ] as const satisfies readonly PageRailPage[];
@@ -454,6 +457,8 @@ export interface PageRailProps {
   onSchedule?: ((button: HTMLElement) => void) | undefined;
   onUsage: (button: HTMLElement) => void;
   onLibrary?: ((button: HTMLElement) => void) | undefined;
+  onLivePages?: ((button: HTMLElement) => void) | undefined;
+  onPreloadLivePages?: (() => void) | undefined;
   onProviders?: ((button: HTMLElement) => void) | undefined;
   onCrm?: ((button: HTMLElement) => void) | undefined;
   onCrmConnectors?: ((button: HTMLElement) => void) | undefined;
@@ -704,6 +709,17 @@ export function PageRail(props: PageRailProps) {
         hint: t("app.rail.hint.library"),
         icon: GalleryVerticalEnd,
         open: onLibrary,
+      });
+    }
+    const onLivePages = props.onLivePages;
+    if (onLivePages) {
+      list.push({
+        id: "livePages",
+        label: t("app.rail.livePages"),
+        hint: t("app.rail.hint.livePages"),
+        icon: AppWindow,
+        open: onLivePages,
+        preload: props.onPreloadLivePages,
       });
     }
     const onProviders = props.onProviders;

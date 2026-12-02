@@ -1,6 +1,6 @@
 import { useText } from "@codebot/ui/text";
 import { Loading, Match, Show, Switch } from "solid-js";
-import { AgentUsagePanel, CrmPage, LibraryPanel, WorkflowsPage } from "../../lazy-views";
+import { AgentUsagePanel, CrmPage, LibraryPanel, LivePagesPage, WorkflowsPage } from "../../lazy-views";
 import { SkillsMarketplace } from "../../WorkspaceOverlays";
 import { SchedulePanel } from "../schedule/SchedulePanel";
 import { useServers } from "../servers/servers-context";
@@ -21,15 +21,26 @@ export function WindowPageView() {
   };
   const hostName = (serverId: string) =>
     servers().find((server) => server.id === serverId)?.name ?? t("app.page.serverFallback");
+  const livePages = () => windowPage.page() === "livePages";
   return (
     <Show
       when={windowPage.page() !== "pricing"}
       fallback={<div class="window-page-portal" ref={windowPage.setPricingMount} />}
     >
       <Show
-        when={settingsKind() ? null : usage.state.serverId}
+        when={settingsKind() || livePages() ? null : usage.state.serverId}
         fallback={
-          <Show when={settingsKind()} keyed fallback={<SkillsMarketplace />}>
+          <Show
+            when={settingsKind()}
+            keyed
+            fallback={
+              <Show when={livePages()} fallback={<SkillsMarketplace />}>
+                <Loading>
+                  <LivePagesPage />
+                </Loading>
+              </Show>
+            }
+          >
             {(kind) => <SettingsPage kind={kind} />}
           </Show>
         }

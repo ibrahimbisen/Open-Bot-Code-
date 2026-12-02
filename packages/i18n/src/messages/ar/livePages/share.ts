@@ -1,0 +1,31 @@
+import type { PartialTranslation } from "../../../message";
+import type { messages as source } from "../../en/livePages/share";
+
+export const messages = {
+  "livePages.share.action": "مشاركة",
+  "livePages.share.title": "مشاركة {name}",
+  "livePages.share.description": "يمكن للأشخاص والمجموعات على خادم Cloud Sync لديك فتح هذه الصفحة الحية.",
+  "livePages.share.ownerNote": "مالك هذه الصفحة الحية هو {owner}. لا يمكنك مشاركتها إلا إذا سمح المالك بذلك.",
+  "livePages.share.search": "البحث عن أشخاص أو مجموعات",
+  "livePages.share.searchHint": "اكتب حرفين على الأقل.",
+  "livePages.share.searching": "جارٍ البحث…",
+  "livePages.share.results": "نتائج البحث",
+  "livePages.share.add": "إضافة {name}",
+  "livePages.share.newAccess": "وصول الأشخاص الجدد",
+  "livePages.share.access": "من لديه وصول",
+  "livePages.share.empty": "لم تتم مشاركتها مع أحد بعد.",
+  "livePages.share.permission": "وصول {name}",
+  "livePages.share.canView": "عرض",
+  "livePages.share.canEdit": "تعديل",
+  "livePages.share.group": "مجموعة",
+  "livePages.share.link": "رابط عام",
+  "livePages.share.email": "رابط بريد",
+  "livePages.share.other": "مشاركة أخرى",
+  "livePages.share.readOnly": "يمكنك تغيير هذا في Cloud Sync فقط.",
+  "livePages.share.remove": "إزالة {name}",
+  "livePages.share.removeTitle": "هل تريد إزالة وصول {name}؟",
+  "livePages.share.removeDescription": "لن يتمكن {name} من فتح هذه الصفحة الحية عبر هذه المشاركة.",
+  "livePages.share.loadFailed": "تعذر على OpenBot Code قراءة من لديه وصول.",
+  "livePages.share.searchFailed": "فشل البحث.",
+  "livePages.share.actionFailed": "فشل تغيير المشاركة.",
+} as const satisfies PartialTranslation<typeof source>;

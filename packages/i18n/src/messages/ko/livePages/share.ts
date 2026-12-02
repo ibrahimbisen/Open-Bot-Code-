@@ -1,0 +1,31 @@
+import type { PartialTranslation } from "../../../message";
+import type { messages as source } from "../../en/livePages/share";
+
+export const messages = {
+  "livePages.share.action": "공유",
+  "livePages.share.title": "{name} 공유",
+  "livePages.share.description": "Cloud Sync 서버의 사용자와 그룹이 이 라이브 페이지를 열 수 있어요.",
+  "livePages.share.ownerNote": "이 라이브 페이지의 소유자는 {owner}이에요. 소유자가 허용한 경우에만 공유할 수 있어요.",
+  "livePages.share.search": "사용자 또는 그룹 검색",
+  "livePages.share.searchHint": "두 글자 이상 입력하세요.",
+  "livePages.share.searching": "검색 중…",
+  "livePages.share.results": "검색 결과",
+  "livePages.share.add": "{name} 추가",
+  "livePages.share.newAccess": "새 사용자 권한",
+  "livePages.share.access": "접근 가능한 사용자",
+  "livePages.share.empty": "아직 아무와도 공유하지 않았어요.",
+  "livePages.share.permission": "{name} 권한",
+  "livePages.share.canView": "보기 가능",
+  "livePages.share.canEdit": "편집 가능",
+  "livePages.share.group": "그룹",
+  "livePages.share.link": "공개 링크",
+  "livePages.share.email": "이메일 링크",
+  "livePages.share.other": "기타 공유",
+  "livePages.share.readOnly": "이 항목은 Cloud Sync에서만 변경할 수 있어요.",
+  "livePages.share.remove": "{name} 제거",
+  "livePages.share.removeTitle": "{name}의 접근 권한을 제거할까요?",
+  "livePages.share.removeDescription": "{name}은(는) 더 이상 이 공유로 이 라이브 페이지를 열 수 없어요.",
+  "livePages.share.loadFailed": "OpenBot Code가 접근 가능한 사용자를 읽지 못했어요.",
+  "livePages.share.searchFailed": "검색하지 못했어요.",
+  "livePages.share.actionFailed": "공유를 변경하지 못했어요.",
+} as const satisfies PartialTranslation<typeof source>;

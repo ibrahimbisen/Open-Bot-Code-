@@ -1,0 +1,31 @@
+import type { PartialTranslation } from "../../../message";
+import type { messages as source } from "../../en/livePages/share";
+
+export const messages = {
+  "livePages.share.action": "Paylaş",
+  "livePages.share.title": "Paylaş: {name}",
+  "livePages.share.description": "Cloud Sync sunucundaki kişiler ve gruplar bu canlı sayfayı açabilir.",
+  "livePages.share.ownerNote": "Bu canlı sayfanın sahibi: {owner}. Yalnızca sahibi izin verirse paylaşabilirsin.",
+  "livePages.share.search": "Kişi veya grup ara",
+  "livePages.share.searchHint": "En az iki karakter yaz.",
+  "livePages.share.searching": "Aranıyor…",
+  "livePages.share.results": "Arama sonuçları",
+  "livePages.share.add": "Ekle: {name}",
+  "livePages.share.newAccess": "Yeni kişilerin erişimi",
+  "livePages.share.access": "Erişimi olanlar",
+  "livePages.share.empty": "Henüz kimseyle paylaşılmadı.",
+  "livePages.share.permission": "Erişim: {name}",
+  "livePages.share.canView": "Görebilir",
+  "livePages.share.canEdit": "Düzenler",
+  "livePages.share.group": "Grup",
+  "livePages.share.link": "Herkese açık bağlantı",
+  "livePages.share.email": "E-posta bağlantısı",
+  "livePages.share.other": "Diğer paylaşım",
+  "livePages.share.readOnly": "Bunu yalnızca Cloud Sync'te değiştirebilirsin.",
+  "livePages.share.remove": "Kaldır: {name}",
+  "livePages.share.removeTitle": "Erişim kaldırılsın mı: {name}?",
+  "livePages.share.removeDescription": "{name} bu canlı sayfayı artık bu paylaşımla açamaz.",
+  "livePages.share.loadFailed": "OpenBot Code kimlerin erişimi olduğunu okuyamadı.",
+  "livePages.share.searchFailed": "Arama başarısız oldu.",
+  "livePages.share.actionFailed": "Paylaşım değişikliği başarısız oldu.",
+} as const satisfies PartialTranslation<typeof source>;

@@ -18,6 +18,7 @@ app does not have yet.
 - [Themes](#themes)
 - [Advanced features](#advanced-features)
 - [Local models](#local-models)
+- [Live Pages](#live-pages)
 - [Status bar](#status-bar)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Account](#account)
@@ -231,6 +232,22 @@ vLLM on a DGX Spark.
 Each machine is its own entry. Then pick a model of that machine as the default model of a project or
 as the model of a chat. Without a local server, CodeBot works as before. Details are in
 [local-models.md](local-models.md).
+
+## Live Pages
+
+Live Pages shows the live pages of your Cloud Sync (Nextcloud) account and the pages that other people
+share with you.
+
+1. Open **Settings > Cloud Sync**, enter the server address and choose **Sign in**. Finish the sign-in
+   in your browser.
+2. Choose **Live Pages** in the left bar.
+3. Search the list, show **All**, **Mine** or **Shared with me**, and sort by date or by name.
+4. Choose a page to open it. The header shows if the page is live, saved, offline or read only.
+   **Back** returns to the list.
+
+**Share** on a row or in an open page shows who can use that page. The list refreshes when you return to
+the app. Live Pages uses the Cloud Sync account of this computer, so it does not change with the server.
+The web client and separate chat windows do not have it. You can unpin the button under **More**.
 
 ## Status bar
 

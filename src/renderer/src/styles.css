@@ -70,6 +70,7 @@
 @import "./features/files/library.css";
 @import "./features/explorer/explorer.css";
 @import "./features/crm/crm-page.css";
+@import "./features/live-pages/live-pages.css";
 @import "@codebot/ui/features/settings/opencode-key-dialog.css";
 @import "./features/settings/settings-mobile-connect.css";
 @import "@codebot/ui/features/settings/integration-layout.css";
@@ -95,6 +96,7 @@
 @import "@codebot/ui/features/custom-providers/custom-providers.css";
 @import "@codebot/ui/features/browser/browser-profiles.css";
 @import "@codebot/ui/features/vault/vault.css";
+@import "@codebot/ui/features/live-pages/live-page-share.css";
 @import "@codebot/ui/features/agents/agent-template.css";
 @import "@codebot/ui/features/status-bar/status-bar.css";
 @import "@codebot/ui/features/agents/agent-delete-undo-toast.css";

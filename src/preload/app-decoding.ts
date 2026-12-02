@@ -22,6 +22,7 @@ import {
   type CentralAuthUser,
   type ChatBackgroundColor,
   type ChatWindowTarget,
+  type CloudSyncStatus,
   CUSTOM_AGENT_LIMITS,
   type CustomAgentCheckResult,
   type CustomAgentResult,
@@ -84,6 +85,10 @@ import {
   isVoiceServerSettings,
   isVoiceTurnPause,
   isXaiSpeechVoice,
+  type LivePagePerson,
+  type LivePageShare,
+  type LivePageState,
+  type LivePagesList,
   type MobileConnectedDevice,
   type MobileConnectLink,
   type MobileConnectTicket,
@@ -91,8 +96,13 @@ import {
   type NotificationPreference,
   type OnePasswordConnectorStatus,
   type ProviderDetectionSettings,
+  parseCloudSyncStatus,
   parseGitHubConnectorRepositories,
   parseGitHubConnectorStatus,
+  parseLivePagePeople,
+  parseLivePageShares,
+  parseLivePageState,
+  parseLivePagesList,
   parseOnePasswordConnectorStatus,
   QUIT_GUARDS,
   type RemoteDesktopSetupStatus,
@@ -691,6 +701,36 @@ export function decodeAgentImportSkill(value: unknown): string {
 }
 
 export const decodeVoid = emptyDecoder("IPC returned unexpected data.");
+
+export function decodeCloudSyncStatus(value: unknown): CloudSyncStatus {
+  const status = parseCloudSyncStatus(value);
+  if (!status) throw new Error("Invalid Cloud Sync response.");
+  return status;
+}
+
+export function decodeLivePagesList(value: unknown): LivePagesList {
+  const list = parseLivePagesList(value);
+  if (!list) throw new Error("Invalid live pages response.");
+  return list;
+}
+
+export function decodeLivePageState(value: unknown): LivePageState {
+  const state = parseLivePageState(value);
+  if (!state) throw new Error("Invalid live page response.");
+  return state;
+}
+
+export function decodeLivePageShares(value: unknown): LivePageShare[] {
+  const shares = parseLivePageShares(value);
+  if (!shares) throw new Error("Invalid live page shares response.");
+  return shares;
+}
+
+export function decodeLivePagePeople(value: unknown): LivePagePerson[] {
+  const people = parseLivePagePeople(value);
+  if (!people) throw new Error("Invalid live page people response.");
+  return people;
+}
 
 export function decodeGitHubConnectorStatus(value: unknown): GitHubConnectorStatus {
   const status = parseGitHubConnectorStatus(value);

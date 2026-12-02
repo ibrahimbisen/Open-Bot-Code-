@@ -584,6 +584,14 @@ export function createRendererForwarders({
     for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.providerRuntimes.event, snapshot);
   }
 
+  function forwardCloudSyncStatus(status: import("@codebot/contracts/ipc").CloudSyncStatus): void {
+    for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.cloudSync.changed, status);
+  }
+
+  function forwardLivePageState(state: import("@codebot/contracts/ipc").LivePageState): void {
+    sendToRenderer(getMainWindow(), IPC_ENDPOINTS.livePages.changed, state);
+  }
+
   function forwardGitHubConnectorStatus(status: import("@codebot/contracts/ipc").GitHubConnectorStatus): void {
     for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.githubConnector.changed, status);
   }
@@ -720,6 +728,8 @@ export function createRendererForwarders({
     forwardSpeechModelStatus,
     forwardVoiceServerSettings,
     forwardProviderRuntimeStatus,
+    forwardCloudSyncStatus,
+    forwardLivePageState,
     forwardGitHubConnectorStatus,
     forwardOnePasswordConnectorStatus,
     forwardBitwardenConnectorStatus,

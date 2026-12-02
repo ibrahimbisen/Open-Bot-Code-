@@ -813,6 +813,12 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   the CodeBot GitHub App's installation tokens in plain text, with mode 0600, for `gh` and `git` in
   agent tools. CodeBot deletes that folder when you disconnect and when the app closes; after a crash
   it stays until the next start. The tokens are redacted from logs, exports and diagnostics.
+- The Cloud Sync sign-in (Settings › Cloud Sync) is kept in
+  `~/Library/Application Support/CodeBot/codebot-cloud-sync-v1.json`. It holds the server address, the
+  account name and the app password, encrypted by the operating system's secret storage. Sign out
+  deletes the file and asks the server to remove the app password.
+  Values that a live page stores for this computer only are kept in `codebot-live-page-keys-v1.json` in the
+  same folder, without encryption.
 - The Link payment account (Server settings › Vault › Cards) is kept in
   `~/Library/Application Support/CodeBot/codebot-link-account-v1.json`, encrypted by the operating
   system's secret storage. It holds the Link access and refresh tokens and the account email.
@@ -1157,6 +1163,12 @@ Network traffic can also occur when:
   subscriptions, invoices and products of that Stripe account, when the key is connected,
   every 5 minutes, and on Sync now. CodeBot only reads: it sends no CRM data to Stripe, and the
   requests carry no other user data. Disconnect stops the requests;
+- the user signs in to a Cloud Sync (Nextcloud) server in **Settings → Cloud Sync**. CodeBot connects
+  only to the server that the user enters. The sign-in page opens in the system browser, and the server
+  returns an app password. Live Pages lists the user's live pages on that server, reads a page when the
+  user opens it, and saves the changes there. Sharing a page sends the search for a person and the
+  chosen rights to that server. An open live page can itself load content from public internet
+  addresses;
 - the user presses Install on the 1Password page. CodeBot downloads the 1Password CLI release that it
   pins from `cache.agilebits.com`, checks its SHA-256, and keeps it in
   `~/Library/Application Support/CodeBot/provider-state/1password-cli`. The request carries no user

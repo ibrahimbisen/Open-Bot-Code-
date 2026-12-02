@@ -12,6 +12,7 @@ import { messages as billing } from "./billing";
 import { messages as browser } from "./browser";
 import { messages as channel } from "./channel";
 import { messages as chat } from "./chat";
+import { messages as cloudSync } from "./cloudSync";
 import { messages as composer } from "./composer";
 import { messages as computerUse } from "./computerUse";
 import { messages as connector } from "./connector";
@@ -24,6 +25,8 @@ import { messages as extension } from "./extension";
 import { messages as files } from "./files";
 import { messages as importAgent } from "./import";
 import { messages as island } from "./island";
+import { messages as livePages } from "./livePages";
+import { messages as livePagesShare } from "./livePages/share";
 import { messages as localServerArea } from "./localServer";
 import { messages as lockArea } from "./lock";
 import { messages as marketplace } from "./marketplace";
@@ -114,6 +117,9 @@ export const it = {
   ...files,
   ...island,
   ...computerUse,
+  ...livePagesShare,
+  ...cloudSync,
+  ...livePages,
   ...connector,
   ...vault,
   ...uiBlock,

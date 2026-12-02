@@ -13,6 +13,7 @@ export type WindowPage =
   | "workflows"
   | "usage"
   | "library"
+  | "livePages"
   | "crm"
   | "marketplace"
   | "settings"
@@ -45,6 +46,9 @@ const context = createSimpleContext({
     const [serverSettingsQuery, setServerSettingsQuery] = createSignal("");
     const [openFirstServerSectionRequest, setOpenFirstServerSectionRequest] = createSignal(0);
 
+    const [livePagesOpen, setLivePagesOpen] = createSignal(false);
+    let livePagesTrigger: HTMLElement | null = null;
+
     const [pricingLeave, setPricingLeave] = createSignal<(() => void) | null>(null);
     const [pricingMount, setPricingMount] = createSignal<HTMLElement | undefined>();
     function leavePricing() {
@@ -69,6 +73,7 @@ const context = createSimpleContext({
       if (serverSettings.serverSettingsOpen()) return "server-settings";
       if (settings.appSettingsOpen()) return "settings";
       if (settings.skillsMarketplaceOpen()) return "marketplace";
+      if (livePagesOpen()) return "livePages";
       return usage.state.serverId ? usage.state.view : "agents";
     });
     const page = createMemo<WindowPage>(() => {
@@ -83,6 +88,7 @@ const context = createSimpleContext({
     createEffect(settings.appSettingsOpenRequest, (request, previous) => {
       if (previous === undefined || request === previous) return;
       leavePricing();
+      setLivePagesOpen(false);
       usage.dismissUsage();
       if (untrack(settings.skillsMarketplaceOpen)) settings.setSkillsMarketplaceOpen(false);
       if (untrack(serverSettings.serverSettingsOpen)) serverSettings.setServerSettingsOpen(false);
@@ -91,6 +97,7 @@ const context = createSimpleContext({
     createEffect(serverSettings.serverSettingsOpenRequest, (request, previous) => {
       if (previous === undefined || request === previous) return;
       leavePricing();
+      setLivePagesOpen(false);
       usage.dismissUsage();
       if (untrack(settings.skillsMarketplaceOpen)) settings.setSkillsMarketplaceOpen(false);
       if (untrack(settings.appSettingsOpen)) settings.setAppSettingsOpen(false);
@@ -100,6 +107,7 @@ const context = createSimpleContext({
       () => usage.state.serverId,
       (serverId) => {
         if (!serverId) return;
+        setLivePagesOpen(false);
         if (untrack(settings.appSettingsOpen)) settings.setAppSettingsOpen(false);
         if (untrack(serverSettings.serverSettingsOpen)) serverSettings.setServerSettingsOpen(false);
         if (untrack(settings.skillsMarketplaceOpen)) settings.setSkillsMarketplaceOpen(false);
@@ -108,6 +116,7 @@ const context = createSimpleContext({
 
     createEffect(settings.skillsMarketplaceOpen, (open) => {
       if (!open) return;
+      setLivePagesOpen(false);
       usage.dismissUsage();
       if (untrack(settings.appSettingsOpen)) settings.setAppSettingsOpen(false);
       if (untrack(serverSettings.serverSettingsOpen)) serverSettings.setServerSettingsOpen(false);
@@ -155,6 +164,7 @@ const context = createSimpleContext({
         settings.setAppSettingsOpen(false);
         serverSettings.setServerSettingsOpen(false);
         settings.setSkillsMarketplaceOpen(false);
+        setLivePagesOpen(false);
         usage.dismissUsage();
       },
       openTasks(source: HTMLElement | null) {
@@ -181,6 +191,21 @@ const context = createSimpleContext({
         leavePricing();
         const serverId = activeServerId();
         if (serverId) usage.openLibrary(serverId, source);
+      },
+      openLivePages(source: HTMLElement | null) {
+        leavePricing();
+        livePagesTrigger = source;
+        settings.setAppSettingsOpen(false);
+        serverSettings.setServerSettingsOpen(false);
+        settings.setSkillsMarketplaceOpen(false);
+        usage.dismissUsage();
+        setLivePagesOpen(true);
+      },
+      closeLivePages() {
+        setLivePagesOpen(false);
+        queueMicrotask(() => {
+          if (livePagesTrigger?.isConnected) livePagesTrigger.focus({ preventScroll: true });
+        });
       },
       openCrm(source: HTMLElement | null, connectors = false) {
         leavePricing();

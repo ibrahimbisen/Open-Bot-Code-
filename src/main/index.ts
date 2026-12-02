@@ -11,6 +11,7 @@ import {
   IPC_ENDPOINTS,
   type QuitGuard,
 } from "@codebot/contracts/ipc";
+import { LIVE_PAGE_SCHEME } from "@codebot/contracts/live-page-bridge";
 import { createFormat, localeDirection, resolveLocale, translateFor, withHourCycle } from "@codebot/i18n";
 import { localizeSourceText } from "@codebot/i18n/source";
 import { createCodeBotLogger, toLogValue } from "@codebot/logging";
@@ -84,6 +85,7 @@ import { browserIpcHandlers } from "./ipc/browser-handlers";
 import { channelFolderIpcHandlers } from "./ipc/channel-folder-handlers";
 import { channelMemoryIpcHandlers } from "./ipc/channel-memory-handlers";
 import { channelRoutineIpcHandlers } from "./ipc/channel-routine-handlers";
+import { cloudSyncIpcHandlers } from "./ipc/cloud-sync-handlers";
 import { computerUseIpcHandlers } from "./ipc/computer-use-handlers";
 import { crmIpcHandlers } from "./ipc/crm-handlers";
 import { customAgentIpcHandlers } from "./ipc/custom-agent-handlers";
@@ -95,9 +97,12 @@ import { explorerIpcHandlers } from "./ipc/explorer-handlers";
 import { githubConnectorIpcHandlers } from "./ipc/github-connector-handlers";
 import { hostAdminIpcHandlers } from "./ipc/host-admin-handlers";
 import { instanceTransferIpcHandlers } from "./ipc/instance-transfer-handlers";
+import { livePageSharesIpcHandlers } from "./ipc/live-page-shares-handlers";
+import { livePagesIpcHandlers } from "./ipc/live-pages-handlers";
 import { localModelServersIpcHandlers } from "./ipc/local-model-servers-handlers";
 import { localServerIpcHandlers } from "./ipc/local-server-handlers";
 import { macAutomationIpcHandlers } from "./ipc/mac-automation-handlers";
+import { requireMainRenderer } from "./ipc/main-renderer-sender";
 import { marketplaceAgentIpcHandlers } from "./ipc/marketplace-agent-handlers";
 import { marketplaceLinkIpcHandlers } from "./ipc/marketplace-link-handlers";
 import { mcpServerIpcHandlers } from "./ipc/mcp-server-handlers";
@@ -432,6 +437,10 @@ protocol.registerSchemesAsPrivileged([
     privileges: { standard: true, secure: true, supportFetchAPI: true },
   },
   {
+    scheme: LIVE_PAGE_SCHEME,
+    privileges: { standard: true, secure: true },
+  },
+  {
     scheme: "codebot-attachment",
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
   },
@@ -527,6 +536,8 @@ const {
   forwardSpeechModelStatus,
   forwardVoiceServerSettings,
   forwardProviderRuntimeStatus,
+  forwardCloudSyncStatus,
+  forwardLivePageState,
   forwardGitHubConnectorStatus,
   forwardOnePasswordConnectorStatus,
   forwardBitwardenConnectorStatus,
@@ -776,6 +787,9 @@ function registerIpcHandlers({
   remoteServers,
   centralAuth,
   skills,
+  cloudSync,
+  livePages,
+  livePageShares,
   githubConnector,
   onePasswordConnector,
   bitwardenConnector,
@@ -910,6 +924,12 @@ function registerIpcHandlers({
       translate: language.translate,
     }),
     ...agentInstructionsIpcHandlers({ files: agentInstructions, remoteServers }),
+    ...cloudSyncIpcHandlers({ cloudSync }),
+    ...livePagesIpcHandlers({ livePages, requireMainRenderer: requireMainRenderer(() => windowHolder.current) }),
+    ...livePageSharesIpcHandlers({
+      livePageShares,
+      fromMainRenderer: requireMainRenderer(() => windowHolder.current),
+    }),
     ...githubConnectorIpcHandlers({ githubConnector, remoteServers, openExternal: openLink }),
     ...onePasswordConnectorIpcHandlers({ onePasswordConnector, remoteServers }),
     ...bitwardenConnectorIpcHandlers({ bitwardenConnector, remoteServers }),
@@ -1635,6 +1655,8 @@ if (!hasSingleInstanceLock) {
       host.on("directMessage", (event) => forwardDirectMessage("local", event));
       host.on("directTyping", (event) => forwardDirectTyping("local", event));
       remoteDesktop.on("changed", forwardRemoteDesktopSessions);
+      built.cloudSync.onChanged(forwardCloudSyncStatus);
+      built.livePages.onChanged(forwardLivePageState);
       built.githubConnector.onChanged(forwardGitHubConnectorStatus);
       built.onePasswordConnector.onChanged(forwardOnePasswordConnectorStatus);
       built.bitwardenConnector.onChanged(forwardBitwardenConnectorStatus);

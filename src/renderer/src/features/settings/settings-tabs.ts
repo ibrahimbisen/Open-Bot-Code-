@@ -4,6 +4,7 @@ import type { AppTextKey } from "@codebot/i18n";
 import {
   Bell,
   CircleArrowDown,
+  Cloud,
   Keyboard,
   Mic,
   MousePointer2,
@@ -30,6 +31,7 @@ export type SettingsTab =
   | "agent-dock"
   | "computer-use"
   | "profile"
+  | "cloud-sync"
   | "mobile-connect"
   | "updates"
   | "advanced-features";
@@ -148,6 +150,17 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
     rows: [
       { titleKey: "settings.profile.email.title", descriptionKey: "settings.profile.email.description" },
       { titleKey: "settings.profile.sessions.title", descriptionKey: "settings.profile.sessions.description" },
+    ],
+  },
+  {
+    value: "cloud-sync",
+    titleKey: "cloudSync.title",
+    descriptionKey: "cloudSync.description",
+    icon: Cloud,
+    group: "settings.sections.group.account",
+    rows: [
+      { titleKey: "cloudSync.address.title", descriptionKey: "cloudSync.address.description" },
+      { titleKey: "cloudSync.account.title", descriptionKey: "cloudSync.account.description" },
     ],
   },
   {

@@ -12,6 +12,9 @@ export const LibraryPanel = lazy(() =>
   import("./features/files/LibraryPanel").then((module) => ({ default: module.LibraryPanel })),
 );
 export const CrmPage = lazy(() => import("./features/crm/CrmPage").then((module) => ({ default: module.CrmPage })));
+export const LivePagesPage = lazy(() =>
+  import("./features/live-pages/LivePagesPage").then((module) => ({ default: module.LivePagesPage })),
+);
 export const CrmScreen = lazy(() =>
   import("./features/crm/CrmScreen").then((module) => ({ default: module.CrmScreen })),
 );

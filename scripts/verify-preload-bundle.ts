@@ -9,6 +9,7 @@ import {
   type IpcEndpoint,
   type IpcGroupName,
 } from "@codebot/contracts/ipc";
+import { LIVE_PAGE_SEED_CHANNEL } from "@codebot/contracts/live-page-bridge";
 import { createCodeBotLogger } from "@codebot/logging";
 
 const HAND_WRITTEN_METHODS: ReadonlyMap<string, IpcEndpoint | null> = new Map<string, IpcEndpoint | null>([
@@ -30,7 +31,7 @@ const PRELOAD_DIRECTORY = resolve(import.meta.dirname, "../out/preload");
 type BridgeMethod = (payloadOrListener: unknown) => unknown;
 
 interface IpcCall {
-  readonly method: "invoke" | "on" | "once";
+  readonly method: "invoke" | "on" | "once" | "send" | "sendSync";
   readonly channel: string;
 }
 
@@ -38,6 +39,13 @@ interface ExpectedMethod {
   readonly channel: string;
   readonly kind: IpcEndpoint["kind"];
 }
+
+interface PreloadEnvironment {
+  readonly mainFrame: boolean;
+  readonly syncReply: unknown;
+}
+
+const PLAIN_ENVIRONMENT: PreloadEnvironment = { mainFrame: true, syncReply: null };
 
 interface PreloadRun {
   readonly worlds: ReadonlyMap<string, unknown>;
@@ -95,13 +103,40 @@ if (
   failures.push("browserPage.cjs must run exactly one function in the page world.");
 }
 
+verifyLivePage();
+
 if (failures.length > 0) {
   logger.error(["The built preload does not match the IPC contract:", ...failures.map((f) => `  ${f}`)].join("\n"));
   process.exit(1);
 }
 logger.info(`The built preload exposes ${exposed.size} methods, and each one matches its endpoint.`);
 
-function runPreload(fileName: string): PreloadRun {
+function verifyLivePage(): void {
+  const app = { kind: "app", storage: "{}", local: "{}", restore: null };
+  const runs = [
+    { name: "app page", environment: { mainFrame: true, syncReply: app }, scripts: 2, channels: ["sendSync"] },
+    {
+      name: "document",
+      environment: { mainFrame: true, syncReply: { kind: "doc" } },
+      scripts: 1,
+      channels: ["sendSync"],
+    },
+    { name: "refused frame", environment: PLAIN_ENVIRONMENT, scripts: 0, channels: ["sendSync"] },
+    { name: "subframe", environment: { mainFrame: false, syncReply: app }, scripts: 0, channels: [] },
+  ];
+  for (const { name, environment, scripts, channels } of runs) {
+    const run = runPreload("livePage.cjs", environment);
+    if (run.worlds.size > 0) failures.push(`livePage.cjs must expose no world (${name}).`);
+    if (run.mainWorldScripts.length !== scripts)
+      failures.push(`livePage.cjs ran ${run.mainWorldScripts.length} page functions for the ${name}, not ${scripts}.`);
+    const used = run.calls.map((call) => `${call.method} ${call.channel}`);
+    const expectedCalls = channels.map((method) => `${method} ${LIVE_PAGE_SEED_CHANNEL}`);
+    if (used.join() !== expectedCalls.join())
+      failures.push(`livePage.cjs used other IPC for the ${name}: ${used.join(", ")}.`);
+  }
+}
+
+function runPreload(fileName: string, environment: PreloadEnvironment = PLAIN_ENVIRONMENT): PreloadRun {
   const source = readFileSync(resolve(PRELOAD_DIRECTORY, fileName), "utf8");
   if (/\bimport\s*\(/.test(source)) failures.push(`${fileName} calls import().`);
   for (const [, specifier] of source.matchAll(/\brequire\(([^)]*)\)/g)) {
@@ -128,6 +163,11 @@ function runPreload(fileName: string): PreloadRun {
       on: (channel: string) => calls.push({ method: "on", channel }),
       once: (channel: string) => calls.push({ method: "once", channel }),
       removeListener: () => undefined,
+      send: (channel: string) => calls.push({ method: "send", channel }),
+      sendSync: (channel: string) => {
+        calls.push({ method: "sendSync", channel });
+        return environment.syncReply;
+      },
     },
     webUtils: { getPathForFile: () => "" },
   };
@@ -142,6 +182,7 @@ function runPreload(fileName: string): PreloadRun {
     module,
     exports: module.exports,
     window,
+    process: { isMainFrame: environment.mainFrame },
     console,
     URL,
     URLSearchParams,
