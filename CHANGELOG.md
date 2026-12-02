@@ -30,6 +30,7 @@ All notable changes to CodeBot will be documented here. The project follows
   tabs is back.
 - The role tag no longer shows in the sidebar rows, and the "Projects" title and the back button no
   longer sit under the window buttons at small interface sizes.
+- A new project starts with the Open access level.
 
 ### Fixed
 

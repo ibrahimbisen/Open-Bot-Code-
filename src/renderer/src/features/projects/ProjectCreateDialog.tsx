@@ -1,11 +1,5 @@
 import { INPUT_LIMITS } from "@codebot/contracts/input-limits";
-import {
-  type AvatarColor,
-  DEFAULT_PROJECT_ACCESS_LEVEL,
-  PROJECT_LIMITS,
-  type ProjectAccessLevel,
-  type ProjectRuntime,
-} from "@codebot/contracts/ipc";
+import { type AvatarColor, PROJECT_LIMITS, type ProjectAccessLevel, type ProjectRuntime } from "@codebot/contracts/ipc";
 import {
   Alert,
   AlertContent,
@@ -28,6 +22,8 @@ import { folderBaseName } from "./project-colors";
 import { runtimeOfProfile } from "./project-runtime";
 import { useProjects } from "./projects-context";
 
+const NEW_PROJECT_ACCESS_LEVEL: ProjectAccessLevel = "open";
+
 export function ProjectCreateDialog(props: { onClose: () => void }) {
   const { t, errorMessage } = useText();
   const projects = useProjects();
@@ -35,7 +31,7 @@ export function ProjectCreateDialog(props: { onClose: () => void }) {
   const [name, setName] = createSignal("");
   const [nameTouched, setNameTouched] = createSignal(false);
   const [folder, setFolder] = createSignal("");
-  const [level, setLevel] = createSignal<ProjectAccessLevel>(DEFAULT_PROJECT_ACCESS_LEVEL);
+  const [level, setLevel] = createSignal<ProjectAccessLevel>(NEW_PROJECT_ACCESS_LEVEL);
   const [color, setColor] = createSignal<AvatarColor | null>(null);
   const [role, setRole] = createSignal(t("project.agent.roleDefault"));
   const [instructions, setInstructions] = createSignal("");
