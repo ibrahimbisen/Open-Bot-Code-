@@ -149,11 +149,19 @@ interface ToolHistory {
 
 const workspaceBase = Effect.fn("Workspace.workspaceBase")(function* (
   agent: Pick<AgentSummary, "id" | "workspacePath">,
+  readRoots: Effect.Effect<string[]>,
+  options: WorkspacePathAccess,
 ) {
+  const privateRoot = yield* attachmentCall(() => realpath(agent.workspacePath));
+  const privateBase = { folder: agent.workspacePath, root: privateRoot };
   const working = agentWorkingDirectory(agent);
+  if (working === agent.workspacePath) return privateBase;
   const found = yield* Effect.result(attachmentCall(() => realpath(working)));
-  if (Result.isSuccess(found)) return { folder: working, root: found.success };
-  return { folder: agent.workspacePath, root: yield* attachmentCall(() => realpath(agent.workspacePath)) };
+  if (Result.isFailure(found)) return privateBase;
+  const roots = yield* readRoots;
+  const callerMayRead =
+    options.allowOutside === true || roots.some((root) => root === found.success || isWithin(root, found.success));
+  return callerMayRead ? { folder: working, root: found.success } : privateBase;
 });
 
 const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(function* (
@@ -161,7 +169,8 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
   inputPath: string,
   options: WorkspacePathAccess & { allowRoot?: boolean; exactPath?: boolean } & ToolHistory,
 ) {
-  const { folder: baseFolder, root: workspaceRoot } = yield* workspaceBase(agent);
+  const readRoots = yield* Effect.cached(realRoots(options.allowedRoots ?? []));
+  const { folder: baseFolder, root: workspaceRoot } = yield* workspaceBase(agent, readRoots, options);
   const candidatePath = workspacePathFromInput(agent.workspacePath, agent.id, inputPath, baseFolder);
   const memberMessage = sourceText("error.backend.workspacePathMissingForMember", { path: inputPath });
   const privateFolder = baseFolder === agent.workspacePath ? [] : [agent.workspacePath];
