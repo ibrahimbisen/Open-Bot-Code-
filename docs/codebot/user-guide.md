@@ -140,8 +140,9 @@ Settings, in **Settings > General**:
 
 - **Reply view**: **Short** or **Detailed**. Detailed also shows the steps in the chat.
 - **Reply rule**: the rule that every chat gets before all other style guidance. The default says why
-  short replies help, asks for what you need to know or do next in everyday words, and lets the agent
-  give more when you ask or when less would cause a mistake. Edit it and choose **Save rule**, or
+  short replies help and asks for what you need to know or do next, as short, direct and simple as
+  possible, in everyday words and simplified technical English (ASD-STE100). It lets the agent give more
+  when you ask or when less would cause a mistake. Edit it and choose **Save rule**, or
   choose **Use default rule**. An empty rule sends no rule. A change applies from the next turn.
 - **Working style**: how agents work in their chats. The default asks an agent to act as a manager: it
   hands each task to background subagents, says in one line what it handed out, and ends its turn so that
