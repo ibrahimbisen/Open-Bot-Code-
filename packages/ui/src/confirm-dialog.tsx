@@ -23,6 +23,8 @@ export interface ConfirmDialogProps {
   confirmLabel: JSX.Element;
   pendingLabel?: string;
   cancelLabel?: string;
+  alternativeLabel?: JSX.Element;
+  onAlternative?: () => void;
   pending?: boolean;
   error?: JSX.Element;
   initialFocus?: "confirm" | "cancel" | "field";
@@ -141,6 +143,11 @@ export function ConfirmDialog(props: ConfirmDialogProps): JSX.Element {
                   onClick={() => props.onCancel()}
                 >
                   {props.cancelLabel ?? t("common.cancel")}
+                </Button>
+              </Show>
+              <Show when={props.alternativeLabel}>
+                <Button variant="outline" type="button" disabled={pending()} onClick={() => props.onAlternative?.()}>
+                  {props.alternativeLabel}
                 </Button>
               </Show>
               <Button

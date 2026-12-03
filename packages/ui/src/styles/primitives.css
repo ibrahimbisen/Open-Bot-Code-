@@ -2607,6 +2607,7 @@ html.ui-textarea-resizing {
 .ui-confirm-dialog-actions {
   display: flex;
   flex: 0 0 auto;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--codebot-space-2);
   border-top: 1px solid var(--codebot-dialog-ring);

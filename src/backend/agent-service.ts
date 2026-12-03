@@ -268,6 +268,7 @@ import {
   developmentDefaultsApply,
   type ModelChoice,
   modelUnavailableError,
+  newAgentStartingModel,
   type ProviderPreference,
   runnableStartingChoice,
   startingChoice,
@@ -3887,7 +3888,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       models.some((model) => model.provider === choice.provider && model.id === choice.model);
     const models = this.#agentModels({ provider: choice.provider, providerAccountId: accountId });
     if (lists(models) || !lists(this.#providers.accountModels(choice.provider, choice.providerAccountId))) return null;
-    const model = startingModel(choice.provider, models, this.#preference());
+    const model = newAgentStartingModel(choice.provider, models, this.#preference());
     if (!model) return null;
     return {
       model: model.id,

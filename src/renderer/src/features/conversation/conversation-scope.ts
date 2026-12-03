@@ -50,6 +50,7 @@ import { followDictatedChannelReply } from "../speech/speech-replies";
 import { insideOverlay } from "../window/workspace-shortcuts";
 import { createAttachmentImportSounds } from "./attachment-import-sounds";
 import { createChangeMarkerActions } from "./change-marker-actions";
+import { chatModelConfirm } from "./chat-model-confirm";
 import type { ChatSearchMatch } from "./chat-search";
 import { appendDraftText, EMPTY_DRAFT } from "./composer-draft";
 import { useConversationController } from "./conversation-controller-context";
@@ -397,7 +398,7 @@ export function createConversationViewScope(props: ConversationProps) {
       const result = await save?.catch(() => null);
       if (result?.saved === true) return "saved";
     }
-    return sendCardReplyNow(reply, target) ? "sent" : null;
+    return (await sendCardReplyNow(reply, target)) ? "sent" : null;
   }
   const skills = createSkillsStore({ props, settingsOpen });
   const { installedSkills, installedSkillsLoadFailed } = skills;
@@ -1400,7 +1401,7 @@ export function createConversationViewScope(props: ConversationProps) {
     viewIsMounted,
     saveAgentPatch,
   });
-  const { updateRuntimeSettings, selectAndConfirmModel, selectAndConfirmReasoning } = settings;
+  const { confirmRuntimeSettings, updateRuntimeSettings, selectAndConfirmModel, selectAndConfirmReasoning } = settings;
   let scrollElement: HTMLDivElement | undefined;
   let virtualRoot: HTMLDivElement | undefined;
   let agentActivitySlot: HTMLDivElement | undefined;
@@ -1935,6 +1936,8 @@ export function createConversationViewScope(props: ConversationProps) {
     const thread = previewSideThread(messageId);
     const side = thread ? props.threads?.side.thread(thread.id) : undefined;
     if (!thread || !side) return sendSelectionInstruction(messageId, body);
+    const confirmModel = chatModelConfirm(props, currentTarget(), body);
+    if (confirmModel && !(await confirmModel())) return false;
     const sent = await side.onSend(body, [], null);
     if (sent) openPanelThread(thread.id);
     return sent;
@@ -2941,6 +2944,7 @@ export function createConversationViewScope(props: ConversationProps) {
     openAgentSettingRow,
     handleAgentSettingRowRequest,
     routineSettingsRequest,
+    confirmRuntimeSettings,
     updateRuntimeSettings,
     scheduleUnreadDividerVisibilityUpdate,
     screenOpen,

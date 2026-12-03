@@ -136,7 +136,6 @@ import {
 import { toolHiddenByAdvancedFeature } from "./advanced-feature-gate";
 import { AgentInterruptTool } from "./agent-interrupt-tool";
 import type { AgentMemories } from "./agent-memories";
-import { AgentSettingsRefused } from "./agent-settings-refused";
 import { type ApprovalAutomationPolicy, NO_APPROVAL_AUTOMATION } from "./approval-automation";
 import type { AttachmentGateway } from "./attachment-gateway";
 import type { AttentionRegistry, CodexSubagentParent } from "./attention-registry";
@@ -194,6 +193,7 @@ import {
   searchSignIns,
 } from "./mcp-tools";
 import type { AgentPinRefusal, MessagePins } from "./message-pins";
+import { creationModelRequest, refusedModelChoice } from "./model-change-approval";
 import {
   agentAccountSetup,
   agentReasoningEffort,
@@ -204,10 +204,8 @@ import {
   type ProviderStatusRow,
   requestedBackupModels,
   requestedRuntime,
-  requestedToolModel,
   requireReasoningEffort,
   requireRunnableChange,
-  requireRunnableProvider,
 } from "./model-tools";
 import {
   createAgentToolSchema,
@@ -2102,6 +2100,15 @@ export class CodeBotToolRouter {
       return { success: true, contentItems: [{ type: "inputText", text: redactText(JSON.stringify(payload)) }] };
     }
 
+    if (params.tool === "create_agent" || params.tool === "update_profile" || params.tool === "update_agents") {
+      const refused = yield* refusedModelChoice(params, this.#hooks, {
+        senderAgentId,
+        requestedByPerson: this.#requestedByPerson(senderAgentId, params.turnId, params.threadId),
+        approve: (reason) => this.#ownerApproval(client, request, params, senderAgentId, reason),
+      });
+      if (refused) return refused;
+    }
+
     if (params.tool === "create_agent") return yield* this.#createAgent(params, senderAgentId);
 
     if (params.tool === "update_profile") return yield* this.#updateProfile(params, senderAgentId);
@@ -3247,22 +3254,7 @@ export class CodeBotToolRouter {
       const args = createAgentToolSchema.parse(params.arguments, { reportInput: true });
       const hue = args.avatarHue ?? null;
       const caller = this.#requireAgent(senderAgentId);
-      const listed = this.#hooks.listModels();
-      const named = requestedToolModel(args, listed);
-      if (named) requireRunnableProvider(named, this.#hooks.providerStatuses());
-      const inherited =
-        named === null
-          ? (listed.find((model) => model.provider === caller.provider && model.id === caller.model) ?? null)
-          : null;
-      if (
-        named === null &&
-        inherited === null &&
-        (caller.provider === "acp" || !listed.some((model) => model.provider === caller.provider))
-      ) {
-        throw new AgentSettingsRefused(sourceText("error.agent.creatorModelNotListed", { model: caller.model }));
-      }
-      if (inherited && args.reasoningEffort !== undefined) requireReasoningEffort(inherited, args.reasoningEffort);
-      const requested = named ?? inherited;
+      const { requested, inherited, keepsAccount } = creationModelRequest(args, caller, this.#hooks);
       const reasoningEffort = args.reasoningEffort ?? (inherited ? caller.reasoningEffort : undefined);
       const lateEffort = requested === null ? args.reasoningEffort : undefined;
       const sectionId = this.#sidebarLayout?.getSnapshot().agentAssignments[senderAgentId] ?? null;
@@ -3283,7 +3275,7 @@ export class CodeBotToolRouter {
                   provider: requested.provider,
                   model: requested.id,
                   ...(reasoningEffort ? { reasoningEffort } : {}),
-                  ...(inherited && caller.providerAccountId ? { providerAccountId: caller.providerAccountId } : {}),
+                  ...(keepsAccount && caller.providerAccountId ? { providerAccountId: caller.providerAccountId } : {}),
                 }
               : {}),
           },

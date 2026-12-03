@@ -84,7 +84,7 @@ const AgentActions = createSimpleContext({
       return newAgent;
     }
 
-    async function createAgent(draft: FirstAgentDraft = agentSetupDraft()) {
+    async function createAgent(draft: FirstAgentDraft = agentSetupDraft()): Promise<string | undefined> {
       if (creatingAgent()) return;
       const analytics = desktopAnalytics.scope();
       const submitted = { ...draft };
@@ -95,6 +95,7 @@ const AgentActions = createSimpleContext({
         openCreatedAgent(newAgent.id);
         const properties = analyticsAgentProperties(newAgent.id);
         analytics.track("agent_action", { action: "create", result: "succeeded", ...(properties ?? {}) });
+        return newAgent.id;
       } catch (error) {
         analytics.track("agent_action", { action: "create", result: "failed", failure_code: "create_failed" });
         const { t, errorMessage } = currentText();

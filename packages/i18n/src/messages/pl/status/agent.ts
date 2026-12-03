@@ -60,6 +60,9 @@ export const messages = {
   "status.agent.feedbackSending": "Wysyłanie opinii do zespołu OpenBot Code…",
   "status.agent.workflowDelete":
     "Usuń przepływ pracy {title} razem z jego uruchomieniami i wersjami. Jego otwarte kroki zostaną zatrzymane.",
+  "status.agent.addBackupModel": "Pozwolić, aby {agent} używał modelu {model} po osiągnięciu limitu użycia.",
+  "status.agent.changeModel": "Zmienić model ({agents}) na {model}.",
+  "status.agent.createWithModel": "Utworzyć: {agent} z modelem {model}, a nie Opus.",
   "status.agent.deleteAgents": "Usuń {agents} razem z ich czatami i plikami. Tej operacji nie można cofnąć.",
   "status.agent.screenCaptureProgress": "Prośba o przechwycenie ekranu…",
   "status.agent.screenCaptureReviewing": "Sprawdzanie przechwyconego ekranu…",

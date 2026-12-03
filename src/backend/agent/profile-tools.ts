@@ -58,7 +58,7 @@ export const createAgentToolSchema = z
     provider: z
       .enum(AGENT_PROVIDERS)
       .describe(
-        "Provider for the new agent. Omit provider and model for your provider, model and account. See list_models.",
+        "Provider for the new agent. Omit provider and model for your provider, model and account, or for Opus when you use a Claude model below Opus. See list_models.",
       )
       .optional(),
     model: z

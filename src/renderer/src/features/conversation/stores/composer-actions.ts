@@ -26,6 +26,7 @@ import { currentText } from "@codebot/ui/text";
 import { playActionSound } from "../../../action-sounds";
 import { claimDictatedSend, forgetDictatedMessage } from "../../speech/speech-replies";
 import { rememberAttachmentKinds } from "../attachment-analytics";
+import { chatModelConfirm } from "../chat-model-confirm";
 import { type PastedComposerCopy, rememberComposerFile } from "../composer-clipboard";
 import {
   copyComposerDraft,
@@ -817,6 +818,8 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       deps.props.agentStatus.providers?.some((status) => status.id === provider && status.state === "outdated")
     )
       return false;
+    const confirmModel = chatModelConfirm(deps.props, target, text);
+    if (confirmModel && !(await confirmModel())) return false;
     stopTeamTyping();
     deps.setComposerError(null, target);
     deps.clearConversationError(target);
@@ -971,18 +974,22 @@ export function createComposerActions(deps: ComposerActionsDeps) {
   async function sendSelectionInstruction(messageId: string, body: string): Promise<boolean> {
     const target = deps.currentTarget();
     if (!target || deps.submitting() || !deps.agentReady()) return false;
+    const confirmModel = chatModelConfirm(deps.props, target, body);
+    if (confirmModel && !(await confirmModel())) return false;
     const replyToMessageId = fileQuoteTarget(messageId) ? null : messageId;
     queueSend(target, { text: body, attachments: [], replyToMessageId }, body);
     return true;
   }
 
-  function sendCardMessage(body: string, target = deps.currentTarget()): boolean {
+  async function sendCardMessage(body: string, target = deps.currentTarget()): Promise<boolean> {
     if (!target || deps.submitting() || !deps.agentReady()) return false;
+    const confirmModel = chatModelConfirm(deps.props, target, body);
+    if (confirmModel && !((await confirmModel()) && targetShown(target))) return false;
     queueSend(target, { text: body, attachments: [], replyToMessageId: null }, body);
     return true;
   }
 
-  function sendCardReplyNow(body: string, target = deps.currentTarget()): boolean {
+  async function sendCardReplyNow(body: string, target = deps.currentTarget()): Promise<boolean> {
     if (!target || !targetShown(target) || sendWaits(target)) return false;
     return sendCardMessage(body, target);
   }
@@ -990,6 +997,8 @@ export function createComposerActions(deps: ComposerActionsDeps) {
   async function sendCardFile(body: string, file: File): Promise<boolean> {
     const target = deps.currentTarget();
     if (!target || deps.submitting() || !deps.agentReady()) return false;
+    const confirmModel = chatModelConfirm(deps.props, target, body);
+    if (confirmModel && !(await confirmModel())) return false;
     const runtime = conversationRuntime(deps.props);
     const attachments = await importPastedFiles(
       [file],

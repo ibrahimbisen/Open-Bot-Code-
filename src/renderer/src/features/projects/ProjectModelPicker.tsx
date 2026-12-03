@@ -1,17 +1,52 @@
-import type { ProjectRuntime } from "@codebot/contracts/ipc";
+import type { AgentModelId, AgentProviderId, AgentReasoningEffort, ProjectRuntime } from "@codebot/contracts/ipc";
 import { ProviderModelPicker } from "@codebot/ui/components/ProviderModelPicker";
+import { findModelOption } from "@codebot/ui/components/provider-accounts";
 import { useText } from "@codebot/ui/text";
 import { useAgents } from "../agents/agents-context";
+import { confirmModelChoice, withOpusRuntime } from "../model-confirm/model-confirm-state";
+import { useServers } from "../servers/servers-context";
 
 export function ProjectModelPicker(props: {
   runtime: ProjectRuntime;
   label: string;
+  confirmName: string;
+  sameProvider?: boolean;
   variant?: "pill" | "field";
   disabled?: boolean;
   onChange: (runtime: ProjectRuntime) => void;
 }) {
   const { modelOptions, agentStatus } = useAgents();
+  const { activeServerId } = useServers();
   const { t } = useText();
+
+  async function choose(
+    model: AgentModelId,
+    provider: AgentProviderId,
+    accountId?: string | null,
+    effort?: AgentReasoningEffort,
+  ): Promise<void> {
+    const { runtime, onChange } = props;
+    const next: ProjectRuntime = {
+      provider,
+      model,
+      reasoningEffort: effort ?? runtime.reasoningEffort,
+      ...(accountId ? { providerAccountId: accountId } : {}),
+    };
+    const choice = await confirmModelChoice({
+      kind: "change",
+      serverId: activeServerId(),
+      agentName: props.confirmName,
+      current: runtime,
+      next,
+      nextName: findModelOption(modelOptions(), agentStatus().providers, provider, model)?.name,
+      sameProvider: props.sameProvider === true,
+    });
+    if (!choice) return;
+    if (choice.kind === "keep") return onChange(next);
+    const { providerAccountId, ...opus } = withOpusRuntime(next, choice.opus);
+    onChange({ ...opus, ...(providerAccountId && opus.provider === provider ? { providerAccountId } : {}) });
+  }
+
   return (
     <ProviderModelPicker
       variant={props.variant ?? "pill"}
@@ -25,14 +60,7 @@ export function ProjectModelPicker(props: {
       disabled={props.disabled}
       disabledReason={t("panel.header.modelLocked")}
       onReasoningEffortChange={(effort) => props.onChange({ ...props.runtime, reasoningEffort: effort })}
-      onChange={(model, provider, accountId, effort) =>
-        props.onChange({
-          provider,
-          model,
-          reasoningEffort: effort ?? props.runtime.reasoningEffort,
-          ...(accountId ? { providerAccountId: accountId } : {}),
-        })
-      }
+      onChange={(model, provider, accountId, effort) => void choose(model, provider, accountId, effort)}
     />
   );
 }

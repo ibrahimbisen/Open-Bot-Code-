@@ -235,6 +235,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     settingsModel,
     settingsProvider,
     settingsReasoning,
+    confirmRuntimeSettings,
     updateRuntimeSettings,
     fastMode,
     ultrafast,
@@ -965,6 +966,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               onClose={() => closeSidePanelPane("settings")}
               onWidthChange={paneWidthChange(split)}
               onUpdateAgent={props.onUpdateAgent}
+              onConfirmModel={confirmRuntimeSettings}
               onUpdateRuntimeSettings={updateRuntimeSettings}
               onSetAgentAvatar={props.onSetAgentAvatar}
               skillSelectionRequest={skillSettingsRequest()?.agentId === agent().id ? skillSettingsRequest() : null}

@@ -11,9 +11,9 @@ import {
   type CustomProviderHarness,
   customAgentIdOfModel,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
-  defaultProviderModel,
   isCustomProviderHarness,
   isReasoningEffort,
+  newAgentModel,
   PICKER_PROVIDERS,
   savedCustomModelId,
 } from "@codebot/contracts/ipc";
@@ -24,7 +24,7 @@ import { type AgentStore, DEFAULT_AGENT_PROVIDER } from "../agent-store";
 import { causeHelpers } from "../effect-boundary";
 import type { MailboxStore } from "../mailbox-store";
 import type { ConversationRuntime } from "./conversation-runtime";
-import { type ProviderPreference, startingModel } from "./model-choice";
+import { newAgentStartingModel, type ProviderPreference } from "./model-choice";
 import { newestOfFamily } from "./provider-models";
 import type { ProviderRuntime } from "./provider-runtime";
 import { providerForAgent } from "./thread-items";
@@ -273,9 +273,9 @@ export class CustomEndpoints {
 
   #harnessFallback(harness: CustomProviderHarness, remaining: AgentModelOption[]): AgentModelOption | null {
     return (
-      startingModel(harness, remaining, this.#hooks.preference()) ??
+      newAgentStartingModel(harness, remaining, this.#hooks.preference()) ??
       (this.#hooks.providerAvailable(DEFAULT_AGENT_PROVIDER)
-        ? startingModel(DEFAULT_AGENT_PROVIDER, remaining, this.#hooks.preference())
+        ? newAgentStartingModel(DEFAULT_AGENT_PROVIDER, remaining, this.#hooks.preference())
         : null)
     );
   }
@@ -383,7 +383,7 @@ export class CustomEndpoints {
     const providers = [preference.provider, ...PICKER_PROVIDERS.filter((provider) => provider !== preference.provider)];
     for (const provider of providers) {
       if (provider === "acp" || !this.#hooks.providerAvailable(provider)) continue;
-      const model = startingModel(provider, remaining, preference);
+      const model = newAgentStartingModel(provider, remaining, preference);
       if (model) return model;
     }
     return null;
@@ -556,7 +556,7 @@ export class CustomEndpoints {
     agentIds?: ReadonlySet<string>,
   ) {
     const models = this.available().filter((model) => model.provider === provider);
-    const providerFallback = models.find((model) => model.id === defaultProviderModel(provider)) ?? models[0];
+    const providerFallback = newAgentModel(provider, models) ?? models[0];
     if (!providerFallback) return;
     for (const agent of this.#agentsOffList(provider, models, agentIds)) {
       const listed = this.#agentModels(provider, agent, models) ?? models;

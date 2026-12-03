@@ -59,6 +59,9 @@ export const messages = {
   "status.agent.feedbackSending": "Envoi de vos commentaires à l’équipe OpenBot Code…",
   "status.agent.workflowDelete":
     "Supprimer le workflow {title} avec ses exécutions et ses versions. Ses étapes en cours s'arrêtent.",
+  "status.agent.addBackupModel": "Autoriser {agent} à utiliser {model} en cas de limite d’utilisation.",
+  "status.agent.changeModel": "Changer le modèle de {agents} pour {model}.",
+  "status.agent.createWithModel": "Créer {agent} avec {model}, et non Opus.",
   "status.agent.deleteAgents":
     "Supprimer {agents} avec leurs discussions et leurs fichiers. Cette action est irréversible.",
   "status.agent.screenCaptureProgress": "Demande de capture d’écran…",
