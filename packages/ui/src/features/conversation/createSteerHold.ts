@@ -93,7 +93,7 @@ export function createSteerHold(options: SteerHoldOptions): SteerHold {
       }
     },
   );
-  createEffect(options.chat, release);
+  createEffect(createMemo(options.chat), release);
 
   const surface: HoldSurface = { element: options.surface, hasTarget: () => untrack(targetId) !== undefined };
   mountedSurfaces.add(surface);
