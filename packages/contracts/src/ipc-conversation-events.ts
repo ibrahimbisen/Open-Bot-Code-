@@ -291,6 +291,7 @@ export const MODEL_SWITCH_ITEM_TYPES = {
   "provider-error": `${MODEL_SWITCH_ITEM_TYPE_PREFIX}provider-error`,
   "provider-error-ended": `${MODEL_SWITCH_ITEM_TYPE_PREFIX}provider-error-ended`,
   "model-removed": `${MODEL_SWITCH_ITEM_TYPE_PREFIX}model-removed`,
+  "haiku-skipped": `${MODEL_SWITCH_ITEM_TYPE_PREFIX}haiku-skipped`,
 } as const;
 export type ModelSwitchReason = keyof typeof MODEL_SWITCH_ITEM_TYPES;
 
@@ -301,6 +302,7 @@ export function modelSwitchReason(message: ConversationMessage): ModelSwitchReas
   if (message.itemType === MODEL_SWITCH_ITEM_TYPES["provider-error"]) return "provider-error";
   if (message.itemType === MODEL_SWITCH_ITEM_TYPES["provider-error-ended"]) return "provider-error-ended";
   if (message.itemType === MODEL_SWITCH_ITEM_TYPES["model-removed"]) return "model-removed";
+  if (message.itemType === MODEL_SWITCH_ITEM_TYPES["haiku-skipped"]) return "haiku-skipped";
   return null;
 }
 

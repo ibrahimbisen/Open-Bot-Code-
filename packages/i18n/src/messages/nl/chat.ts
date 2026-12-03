@@ -172,6 +172,8 @@ export const messages = {
   "chat.usageLimit.remember": "Volgende keer wisselen zonder te vragen",
   "chat.usageLimit.wait": "Wachten op de reset",
   "chat.usageLimit.send": "Sturen naar {model}",
+  "chat.usageLimit.haikuSkipped":
+    "De automatische reserve gebruikt Haiku niet. Het bericht wacht tot je een model kiest of de limiet eindigt.",
   "chat.usageLimit.failed": "Het model kon niet worden gewijzigd. Probeer het opnieuw.",
   "chat.marker.marketplaceSuggestion": "Stelde een app uit de marktplaats voor",
   "chat.marker.settingLink": "Toonde een instelling",

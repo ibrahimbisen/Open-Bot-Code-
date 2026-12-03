@@ -156,6 +156,8 @@ export const messages = {
   "error.agent.busyMessageModeLocalOnly":
     "Ajan çalışırken mesajların ne yapacağı yalnızca ajanı çalıştıran bilgisayarda ayarlanabilir.",
   "error.agent.backupModelsLocalOnly": "Yedek modeller yalnızca ajanı çalıştıran bilgisayarda ayarlanabilir.",
+  "error.agent.backupModelsOnlyHaiku":
+    "Otomatik yedek Haiku kullanmaz ve şu anda başka hiçbir yedek model devralamaz. İş, sınırın sıfırlanmasını bekler. Şimdi devam etmek için başka bir model seçin ya da başka bir sağlayıcıdan veya başka bir hesaptan yedek model ekleyin.",
   "error.agent.backupModelsAtLimit":
     "Şu anda hiçbir yedek model devralamaz: her biri kullanım sınırına ulaştı ya da kısa süre önce başarısız oldu. Bir hesabın modelleri tek bir sınırı paylaşabilir. Şimdi devam etmek için başka bir sağlayıcıdan veya başka bir hesaptan yedek model ekleyin ya da sınırın sıfırlanmasını bekleyin.",
   "error.agent.taskLimitLocalOnly": "Görev limiti yalnızca ajanı çalıştıran bilgisayarda ayarlanabilir.",

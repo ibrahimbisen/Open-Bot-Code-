@@ -118,6 +118,10 @@ export function ConfirmDialog(props: ConfirmDialogProps): JSX.Element {
           <AlertDialog.Content
             class={props.class ? `ui-confirm-dialog ${props.class}` : "ui-confirm-dialog"}
             data-tone={tone()}
+            onKeyDown={(event: KeyboardEvent) => {
+              if (event.repeat && event.key === "Enter" && event.target instanceof HTMLButtonElement)
+                event.preventDefault();
+            }}
             onOpenAutoFocus={(event) => {
               event.preventDefault();
               const opener = document.activeElement;

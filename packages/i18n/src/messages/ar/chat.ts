@@ -268,6 +268,7 @@ export const messages = {
   "chat.usageLimit.remember": "في المرة القادمة، بدّل دون سؤال",
   "chat.usageLimit.wait": "انتظار إعادة التعيين",
   "chat.usageLimit.send": "إرسال إلى {model}",
+  "chat.usageLimit.haikuSkipped": "لا يستخدم الاحتياطي التلقائي Haiku. تنتظر الرسالة حتى تختار نموذجًا أو ينتهي الحد.",
   "chat.usageLimit.failed": "تعذّر تغيير النموذج. حاول مرة أخرى.",
   "chat.marker.marketplaceSuggestion": "اقترح تطبيقًا من المتجر",
   "chat.marker.settingLink": "عرض إعدادًا",

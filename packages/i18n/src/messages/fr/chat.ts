@@ -172,6 +172,8 @@ export const messages = {
   "chat.usageLimit.remember": "La prochaine fois, changer sans demander",
   "chat.usageLimit.wait": "Attendre la réinitialisation",
   "chat.usageLimit.send": "Envoyer à {model}",
+  "chat.usageLimit.haikuSkipped":
+    "Le secours automatique n’utilise pas Haiku. Le message attend que vous choisissiez un modèle ou que la limite prenne fin.",
   "chat.usageLimit.failed": "Le modèle n’a pas pu être changé. Réessayez.",
   "chat.marker.marketplaceSuggestion": "A suggéré une app de la Marketplace",
   "chat.marker.settingLink": "A montré un réglage",

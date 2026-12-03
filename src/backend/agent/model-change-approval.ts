@@ -1,4 +1,4 @@
-import { isOpusModel, newAgentModel } from "@codebot/contracts/agent-providers";
+import { isBelowOpus, isOpusModel, newAgentModel } from "@codebot/contracts/agent-providers";
 import {
   type AgentModelChoice,
   type AgentModelOption,
@@ -36,15 +36,12 @@ interface AskedModel {
   provider: string;
   model: string;
   reason: string;
+  inherited?: boolean;
 }
 
 function listedOpus(hooks: Pick<ModelHooks, "listModels" | "providerStatuses">): AgentModelOption | null {
   const opus = newAgentModel("claude", hooks.listModels());
   return opus && isOpusModel(opus.id) && providerCanRun("claude", hooks.providerStatuses()) ? opus : null;
-}
-
-function belowOpus(choice: { provider: string; model: string }): boolean {
-  return choice.provider === "claude" && !isOpusModel(choice.model);
 }
 
 export function creationModelRequest(
@@ -58,7 +55,7 @@ export function creationModelRequest(
     requireRunnableProvider(named, hooks.providerStatuses());
     return { requested: named, inherited: false, keepsAccount: false };
   }
-  const opus = belowOpus(caller) ? listedOpus(hooks) : null;
+  const opus = isBelowOpus(caller) ? listedOpus(hooks) : null;
   const inherited =
     opus === null
       ? (listed.find((model) => model.provider === caller.provider && model.id === caller.model) ?? null)
@@ -95,6 +92,7 @@ function askedCreation(params: DynamicToolCallParams, caller: AgentSummary, hook
     {
       provider: requested.provider,
       model: requested.id,
+      inherited,
       reason: sourceText("status.agent.createWithModel", { agent: name, model: requested.name }),
     },
   ];
@@ -159,7 +157,7 @@ function askedChanges(params: DynamicToolCallParams, hooks: ModelHooks): AskedMo
       groups.set(key, { ...next, agents: [...(group?.agents ?? []), target.name] });
     }
     for (const choice of change.backups) {
-      if (!belowOpus(choice)) continue;
+      if (!isBelowOpus(choice)) continue;
       if (target.backupModels?.order.some((other) => sameAgentModelChoice(other, choice))) continue;
       const name = modelName(hooks.agentModels(choice), choice.provider, choice.model);
       asked.push({
@@ -192,9 +190,9 @@ export const refusedModelChoice = Effect.fn("ModelChangeApproval.refused")(funct
       return [];
     }
   });
-  const asked = choices.filter((choice) => belowOpus(choice) || (opus !== null && !isOpusModel(choice.model)));
+  const asked = choices.filter(isBelowOpus);
   if (!approval.requestedByPerson) {
-    const refused = asked.find(belowOpus);
+    const refused = asked.find((choice) => !choice.inherited);
     if (!refused) return null;
     return codeBotToolFailure(
       `Nothing was changed. ${refused.model} is below Opus, and only a person's message, in your CodeBot chat or a thread they opened, can choose it. Continue with ${opus ? opus.id : "the current model"}, or tell the user. Do not retry with this model in this turn.`,

@@ -170,6 +170,8 @@ export const messages = {
   "chat.usageLimit.remember": "Da próxima vez, trocar sem perguntar",
   "chat.usageLimit.wait": "Esperar a renovação",
   "chat.usageLimit.send": "Enviar para {model}",
+  "chat.usageLimit.haikuSkipped":
+    "O reserva automático não usa o Haiku. A mensagem espera até você escolher um modelo ou o limite terminar.",
   "chat.usageLimit.failed": "Não foi possível trocar o modelo. Tente novamente.",
   "chat.marker.marketplaceSuggestion": "Sugeriu um app da loja",
   "chat.marker.settingLink": "Mostrou uma configuração",

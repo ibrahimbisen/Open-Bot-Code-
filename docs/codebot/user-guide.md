@@ -76,6 +76,13 @@ Each project has a chat list next to the main area.
 Each chat can use its own model. The panel header has **Model of this chat**. New chats use the default
 model of the project. The model cannot change while the chat runs a turn.
 
+New Claude agents start on Opus. Before an agent works on a Claude model below Opus, CodeBot asks once:
+use Opus, keep the named model, or cancel. It does not ask for models of other companies. Routines,
+webhooks and messages from other agents use the model that the agent has.
+
+When a model reaches its usage limit, the automatic backup skips Haiku in your saved order. If no other
+backup model is ready, the work waits for the limit and the chat says why.
+
 CodeBot compacts the context of a long chat by itself, as the engine did before.
 
 ## Split panels

@@ -175,6 +175,8 @@ export const messages = {
   "chat.usageLimit.remember": "Nächstes Mal ohne Nachfrage wechseln",
   "chat.usageLimit.wait": "Auf das Zurücksetzen warten",
   "chat.usageLimit.send": "An {model} senden",
+  "chat.usageLimit.haikuSkipped":
+    "Der automatische Ersatz verwendet Haiku nicht. Die Nachricht wartet, bis du ein Modell wählst oder das Limit endet.",
   "chat.usageLimit.failed": "Das Modell konnte nicht geändert werden. Versuche es erneut.",
   "chat.marker.marketplaceSuggestion": "Marketplace-App vorgeschlagen",
   "chat.marker.settingLink": "Einstellung gezeigt",

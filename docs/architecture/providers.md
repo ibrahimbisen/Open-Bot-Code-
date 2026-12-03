@@ -825,12 +825,13 @@ model wins. With no listed Opus, it picks `defaultModel`. `defaultModel` stays H
 background work (memory review, generated profiles, finish checks, plan usage) uses it.
 `scripts/new-agent-model-e2e.ts` covers it.
 
-The renderer asks before an agent uses a model below Opus. `features/model-confirm/model-confirm-state.ts`
+The renderer asks before an agent uses a Claude model below Opus (`isBelowOpus`). `features/model-confirm/model-confirm-state.ts`
 holds the one pending question and `ModelConfirmHost` shows it; a surface without a host does not ask.
-It always asks for a Claude model below Opus, and for another provider only when Opus is listed. "Keep"
-is remembered per server, agent and model in `localStorage`. The agent tools `create_agent`,
+It never asks for a model of another company, also not for one that a custom endpoint serves to Claude
+Code. "Keep" is remembered per server, agent and model in `localStorage`. The agent tools `create_agent`,
 `update_profile` and `update_agents` use an owner approval card (`agent/model-change-approval.ts`). A
-turn that no person requested gets a refusal for a Claude model below Opus, so it never waits.
+turn that no person requested gets a refusal for a new Claude model below Opus, so it never waits; a call
+that keeps the agent's own model is not refused.
 `scripts/model-confirm-e2e.ts` covers both.
 
 When a fresh catalog no longer lists an agent's model, `moveAgentsOffUnlistedModels`
@@ -1725,7 +1726,9 @@ account that answers.
 An agent keeps an ordered list of backup models (`AgentBackupModels`, at most 8) in `agent_json`.
 The settings page, the admin route `agent-backup-models-v1`, and the `update_profile` tool set it.
 When the list is automatic, `UsageLimitGate` and `AgentService.#usageLimitMove` move the agent to the
-first ready model in the order that no hold covers. `usageLimitReturn` keeps the model the agent
+first ready model in the order that no hold covers. It skips Haiku in the order and does not edit the order;
+when only Haiku is left, the work waits for the reset, and a `model-switch:haiku-skipped` note in the chat
+says why (`scripts/haiku-backup-e2e.ts`). `usageLimitReturn` keeps the model the agent
 left, and the agent goes back to it when its hold ends. A model the user picks drops the return.
 An effort that the user or an agent picks on the backup model is also the effort that the agent goes
 back with, when its own model takes that effort (#16007). Otherwise the agent goes back with the effort

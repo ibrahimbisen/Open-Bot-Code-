@@ -171,6 +171,8 @@ export const messages = {
   "chat.usageLimit.remember": "다음부터는 묻지 않고 전환",
   "chat.usageLimit.wait": "초기화까지 대기",
   "chat.usageLimit.send": "{model}(으)로 보내기",
+  "chat.usageLimit.haikuSkipped":
+    "자동 백업은 Haiku를 사용하지 않아요. 모델을 선택하거나 한도가 끝날 때까지 메시지가 기다려요.",
   "chat.usageLimit.failed": "모델을 변경할 수 없어요. 다시 시도해 주세요.",
   "chat.marker.marketplaceSuggestion": "마켓플레이스 앱을 추천함",
   "chat.marker.settingLink": "설정을 표시함",

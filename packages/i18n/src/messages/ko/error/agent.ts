@@ -155,6 +155,8 @@ export const messages = {
   "error.agent.busyMessageModeLocalOnly":
     "에이전트가 작업 중일 때 메시지를 처리하는 방식은 에이전트를 실행하는 컴퓨터에서만 설정할 수 있어요.",
   "error.agent.backupModelsLocalOnly": "백업 모델은 에이전트를 실행하는 컴퓨터에서만 설정할 수 있어요.",
+  "error.agent.backupModelsOnlyHaiku":
+    "자동 백업은 Haiku를 사용하지 않고, 지금 이어받을 다른 백업 모델도 없어요. 작업은 한도가 초기화될 때까지 기다려요. 지금 계속하려면 다른 모델을 선택하거나 다른 제공업체나 다른 계정의 백업 모델을 추가하세요.",
   "error.agent.backupModelsAtLimit":
     "지금은 대신 이어받을 백업 모델이 없어요. 각 백업 모델이 사용 한도에 도달했거나 조금 전에 실패했어요. 한 계정의 모델들은 한도를 함께 쓸 수 있어요. 지금 계속하려면 다른 제공업체나 다른 계정의 백업 모델을 추가하거나, 한도가 초기화될 때까지 기다리세요.",
   "error.agent.taskLimitLocalOnly": "작업 한도는 에이전트를 실행하는 컴퓨터에서만 설정할 수 있어요.",

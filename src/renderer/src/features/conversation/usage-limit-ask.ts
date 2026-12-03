@@ -1,4 +1,4 @@
-import { isKnownAgentProvider } from "@codebot/contracts/agent-providers";
+import { isHaikuModel, isKnownAgentProvider } from "@codebot/contracts/agent-providers";
 import {
   type AgentModelChoice,
   type AgentStatus,
@@ -56,11 +56,10 @@ export function usageLimitAskFrom(source: UsageLimitAskSource) {
     const options = usageLimitAskOptions({ ...agent, provider }, agent.backupModels, choices);
     if (options.length === 0) return undefined;
     const backupModels = agent.backupModels;
-    if (
-      backupModels?.automatic &&
-      backupModels.order.some((choice) => options.some((option) => sameAgentModelChoice(option.choice, choice)))
-    )
-      return undefined;
+    const automatic = backupModels?.automatic
+      ? backupModels.order.filter((choice) => options.some((option) => sameAgentModelChoice(option.choice, choice)))
+      : [];
+    if (automatic.some((choice) => !isHaikuModel(choice.model))) return undefined;
     const agentId = agent.id;
     const reasoningEffort = agent.reasoningEffort;
     const modelOf = (choiceProvider: string, model: string, accountId: string | null | undefined) =>
@@ -75,6 +74,7 @@ export function usageLimitAskFrom(source: UsageLimitAskSource) {
       model: modelOf(provider, agent.model, agent.providerAccountId)?.name,
       agentName: inChannel ? agent.name : undefined,
       resetsAt,
+      haikuSkipped: automatic.length > 0,
       options,
       rememberable: source.rememberable(),
       onSend: async (option, remember) => {
