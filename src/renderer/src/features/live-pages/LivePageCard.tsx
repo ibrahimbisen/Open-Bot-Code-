@@ -143,7 +143,7 @@ export function LivePageCard(props: LivePageCardProps): JSX.Element {
         <span id={`${id}-about`} class="live-pages-card-about">
           <span class="live-pages-card-owner" title={props.page.ownerName || undefined}>
             {props.page.mine ? t("conversation.direct.you") : t("livePages.sharedBy", { name: props.page.ownerName })}
-          </span>
+          </span>{" "}
           <span class="live-pages-card-time">{props.time}</span>
         </span>
         <span id={`${id}-state`} class="sr-only">

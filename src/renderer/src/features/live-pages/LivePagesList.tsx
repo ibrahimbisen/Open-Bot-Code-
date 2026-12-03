@@ -222,7 +222,7 @@ function LivePagesResults(
   let scroller: HTMLDivElement | undefined;
   let gridElement: HTMLUListElement | undefined;
   const [width, setWidth] = createSignal(FALLBACK_WIDTH);
-  const grid = createMemo(() => livePagesGrid(width()));
+  const grid = createMemo(() => livePagesGrid(width(), rows().length));
   const virtualizer = createListVirtualizer({
     rows: createMemo(() => {
       const { columns, rowHeight } = grid();
