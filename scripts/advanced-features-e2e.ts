@@ -18,6 +18,7 @@ import {
   ADVANCED_FEATURES_CODECS,
   ADVANCED_FEATURES_ROUTES,
 } from "@codebot/contracts/team-protocol/advanced-features-v1";
+import { BROWSER_SWITCH_CAPABILITY, BROWSER_SWITCH_ROUTES } from "@codebot/contracts/team-protocol/browser-switch-v1";
 import { teamCapabilitiesForProtocol, teamCapabilityHeaders } from "@codebot/contracts/team-protocol/current";
 import { TEAM_PROTOCOL_V10 } from "@codebot/contracts/team-protocol/v10";
 import { plugin } from "bun";
@@ -68,6 +69,7 @@ plugin({
 const { TeamApiServer } = await import("../src/main/team-api-server");
 const { AGENT_ACCESS_FILE, AgentAccessStore } = await import("../src/main/agent-access-store");
 const { TeamStore } = await import("../src/main/team-store");
+const { browserSwitchControl, createBrowserSwitchPreferenceStore } = await import("../src/main/browser-switch-store");
 const { advancedFeaturesControl, createAdvancedFeaturesPreferenceStore } = await import(
   "../src/main/advanced-features-store"
 );
@@ -157,6 +159,7 @@ const root = await mkdtemp(join(tmpdir(), "codebot-advanced-features-"));
 const userData = join(root, "user-data");
 const home = join(root, "home");
 const preferencePath = join(userData, "codebot-advanced-features-v1.json");
+const browserSwitchPath = join(userData, "codebot-browser-switch-v1.json");
 
 type Host = {
   database: CodeBotDatabase;
@@ -168,6 +171,7 @@ type Host = {
 };
 
 let host: Host | null = null;
+let closedAllTabs = 0;
 
 async function startHost(): Promise<Host> {
   const database = new CodeBotDatabase(userData);
@@ -187,6 +191,14 @@ async function startHost(): Promise<Host> {
   await Effect.runPromise(store.load());
   const control = advancedFeaturesControl(store);
   gate.configureAdvancedFeatureGate(() => control.get());
+  const switchStore = createBrowserSwitchPreferenceStore(browserSwitchPath);
+  await Effect.runPromise(switchStore.load());
+  const browserSwitch = browserSwitchControl(switchStore, {
+    closeAll: () =>
+      Effect.sync(() => {
+        closedAllTabs += 1;
+      }),
+  });
   const server = new TeamApiServer({
     store: team,
     agents,
@@ -196,7 +208,7 @@ async function startHost(): Promise<Host> {
     appVersion: HOST_VERSION,
     hiddenAgents: agents,
     agentAccess: access,
-    admin: { advancedFeatures: control },
+    admin: { advancedFeatures: control, browserSwitch },
   });
   const port = await Effect.runPromise(server.start());
   return { database, agents, server, team, port, control };
@@ -330,6 +342,30 @@ try {
       for (const tool of tools) assert.ok(gate.toolHiddenByAdvancedFeature(tool), `${tool} not hidden again.`);
     });
   }
+
+  await step("browser: the owner turns the browser off and on through the team API", async () => {
+    assert.ok(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).includes(BROWSER_SWITCH_CAPABILITY));
+    const memberRead = await call(BROWSER_SWITCH_ROUTES.settings, { token: memberToken });
+    assert.deepEqual(memberRead, { status: 200, body: { enabled: true } });
+    const old = await call(BROWSER_SWITCH_ROUTES.settings, {
+      token: ownerToken,
+      capabilities: teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).filter(
+        (capability) => capability !== BROWSER_SWITCH_CAPABILITY,
+      ),
+    });
+    assert.equal(old.status, 400);
+    const refused = await call(BROWSER_SWITCH_ROUTES.update, { token: memberToken, body: { enabled: false } });
+    assert.equal(refused.status, 403);
+    const invalid = await call(BROWSER_SWITCH_ROUTES.update, { token: ownerToken, body: { enabled: "no" } });
+    assert.equal(invalid.status, 400);
+    assert.equal(closedAllTabs, 0);
+    const off = await call(BROWSER_SWITCH_ROUTES.update, { token: ownerToken, body: { enabled: false } });
+    assert.deepEqual(off, { status: 200, body: { enabled: false } });
+    assert.equal(closedAllTabs, 1);
+    const on = await call(BROWSER_SWITCH_ROUTES.update, { token: ownerToken, body: { enabled: true } });
+    assert.deepEqual(on, { status: 200, body: { enabled: true } });
+    assert.equal(closedAllTabs, 1);
+  });
 
   await step("persist: the switches survive a host restart", async () => {
     const turnOn = await call(ADVANCED_FEATURES_ROUTES.update, {

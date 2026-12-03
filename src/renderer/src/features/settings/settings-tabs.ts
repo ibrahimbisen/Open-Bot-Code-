@@ -262,7 +262,10 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
     titleKey: "advanced.tab.title",
     descriptionKey: "advanced.tab.description",
     icon: SlidersHorizontal,
-    rows: ADVANCED_FEATURE_IDS.map((id) => ({ titleKey: ADVANCED_FEATURE_TEXT[id].title })),
+    rows: [
+      { titleKey: "advanced.browser.title" },
+      ...ADVANCED_FEATURE_IDS.map((id) => ({ titleKey: ADVANCED_FEATURE_TEXT[id].title })),
+    ],
   },
 ];
 

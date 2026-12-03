@@ -27,4 +27,7 @@ export const messages = {
     "Pozwala agentowi widzieć i sterować aplikacjami na tym komputerze. Dodaje ustawienia Computer Use.",
   "advanced.remoteDesktop.title": "Pulpit zdalny",
   "advanced.remoteDesktop.description": "Steruj ekranem tego komputera z innego urządzenia.",
+  "advanced.browser.title": "Przeglądarka",
+  "advanced.browser.description":
+    "Przeglądarka w OpenBot Code. Gdy jest wyłączona, jej otwarte karty zamykają się, aby zwolnić pamięć, agenci nie mogą otwierać nowych, a linki otwierają się w zwykłej przeglądarce. Logowania pozostają.",
 } as const satisfies PartialTranslation<typeof source>;

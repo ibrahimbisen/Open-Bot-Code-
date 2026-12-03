@@ -63,6 +63,7 @@ import { BROWSER_PROXIES_CAPABILITY } from "./browser-proxies-v1";
 import { BROWSER_SECRET_VAULT_CAPABILITY } from "./browser-secret-vault-v1";
 import { BROWSER_SIGN_IN_STORAGE_CAPABILITY } from "./browser-sign-in-storage-v1";
 import { BROWSER_SIGN_IN_CAPABILITY } from "./browser-sign-in-v1";
+import { BROWSER_SWITCH_CAPABILITY } from "./browser-switch-v1";
 import { BROWSER_TEACH_CAPABILITY } from "./browser-teach-v1";
 import { BROWSER_USER_CONTROL_CAPABILITY } from "./browser-user-control-v1";
 import { BROWSER_VAULT_SKIP_CAPABILITY } from "./browser-vault-skip-v1";
@@ -372,6 +373,7 @@ export {
   BROWSER_SECRET_VAULT_CAPABILITY,
   BROWSER_SIGN_IN_CAPABILITY,
   BROWSER_SIGN_IN_STORAGE_CAPABILITY,
+  BROWSER_SWITCH_CAPABILITY,
   BROWSER_TEACH_CAPABILITY,
   BROWSER_USER_CONTROL_CAPABILITY,
   BROWSER_VAULT_SKIP_CAPABILITY,
@@ -895,6 +897,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [TURN_STEP_DETAILS_CAPABILITY, V10],
   [ADVANCED_FEATURES_CAPABILITY, V10],
   [PROJECT_AGENT_PLACEMENT_CAPABILITY, V10],
+  [BROWSER_SWITCH_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

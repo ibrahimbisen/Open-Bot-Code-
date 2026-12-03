@@ -141,6 +141,7 @@ import { type ApprovalAutomationPolicy, NO_APPROVAL_AUTOMATION } from "./approva
 import type { AttachmentGateway } from "./attachment-gateway";
 import type { AttentionRegistry, CodexSubagentParent } from "./attention-registry";
 import { type AvatarImageDecoder, loadAvatarFile } from "./avatar-file";
+import { browserAllowed } from "./browser-gate";
 import {
   type AgentBrowserProfiles,
   agentBrowserProfileView,
@@ -858,6 +859,10 @@ export class CodeBotToolRouter {
             ...(fromSubagent ? { subagent: true as const } : {}),
           };
           if (toolRequest.params.namespace === CODEBOT_BROWSER_NAMESPACE) {
+            if (!browserAllowed()) {
+              client.respond(toolRequest.id, codeBotToolFailure(sourceText("error.advanced.browserOff")));
+              return;
+            }
             const agentId = this.#conversation.agentForThread(toolRequest.params.threadId);
             if (!agentId) throw new Error("The browsing CodeBot agent is unknown.");
             const channelRefusal = this.#channelBrowserRefusal(

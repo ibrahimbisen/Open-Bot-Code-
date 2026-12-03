@@ -53,6 +53,7 @@ import type { PreviewFile } from "../attachment-previews";
 import type { listBackgroundProcesses, stopBackgroundProcess } from "../background-processes";
 import type { BitwardenConnectorService } from "../bitwarden-connector-service";
 import type { BrowserProfileService } from "../browser-profile-service";
+import type { BrowserSwitchControl } from "../browser-switch-store";
 import type { BrowserViewGateway } from "../browser-view-gateway";
 import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preference-store";
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
@@ -488,6 +489,7 @@ export interface TeamApiAdmin {
   claudeUserSetup?: ClaudeUserSetupControl;
   cacheExpiryCompaction?: CacheExpiryCompactionControl;
   advancedFeatures?: AdvancedFeaturesControl;
+  browserSwitch?: BrowserSwitchControl;
   claudeCompactWindow?: ClaudeCompactWindowControl;
   providerEnvironment?: Pick<ProviderEnvironmentControl, "get" | "set">;
   providerDetection?: {

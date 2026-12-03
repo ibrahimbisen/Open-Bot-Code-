@@ -92,6 +92,7 @@ export function serverSupportsCapability(
       capability === "host-release-v1" ||
       capability === "host-timezone-v1" ||
       capability === "advanced-features-v1" ||
+      capability === "browser-switch-v1" ||
       capability === "host-signal-home-v1" ||
       capability === "host-turn-limits-v1" ||
       capability === "host-restart-v1" ||

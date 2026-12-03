@@ -27,4 +27,7 @@ export const messages = {
     "Позволяет агенту видеть приложения на этом компьютере и управлять ими. Добавляет настройки Computer Use.",
   "advanced.remoteDesktop.title": "Удалённый рабочий стол",
   "advanced.remoteDesktop.description": "Управляйте экраном этого компьютера с другого устройства.",
+  "advanced.browser.title": "Браузер",
+  "advanced.browser.description":
+    "Браузер внутри OpenBot Code. Когда он выключен, открытые вкладки закрываются и освобождают память, агенты не могут открывать новые, а ссылки открываются в обычном браузере. Входы сохраняются.",
 } as const satisfies PartialTranslation<typeof source>;

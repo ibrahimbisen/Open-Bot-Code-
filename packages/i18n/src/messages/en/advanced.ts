@@ -26,4 +26,7 @@ export const messages = defineMessages("advanced", {
     "Lets an agent see and control apps on this computer. Adds the Computer Use settings.",
   "advanced.remoteDesktop.title": "Remote desktop",
   "advanced.remoteDesktop.description": "Control the screen of this computer from another device.",
+  "advanced.browser.title": "Browser",
+  "advanced.browser.description":
+    "The browser inside OpenBot Code. When it is off, its open tabs close to free memory, agents cannot open new ones, and links open in your normal browser. Sign-ins stay.",
 });

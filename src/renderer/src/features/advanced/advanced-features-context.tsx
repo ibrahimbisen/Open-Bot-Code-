@@ -1,14 +1,22 @@
-import type { AdvancedFeatureId, AdvancedFeatureSettings, ServerSummary } from "@codebot/contracts/ipc";
+import type {
+  AdvancedFeatureId,
+  AdvancedFeatureSettings,
+  HostBrowserSwitch,
+  ServerSummary,
+} from "@codebot/contracts/ipc";
 import { ADVANCED_FEATURES_CAPABILITY } from "@codebot/contracts/team-protocol/advanced-features-v1";
+import { BROWSER_SWITCH_CAPABILITY } from "@codebot/contracts/team-protocol/browser-switch-v1";
 import { createEffect, createMemo, createSignal } from "solid-js";
 import { createSimpleContext } from "../../simple-context";
 import { serverCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 
-function advancedFeaturesReadable(server: ServerSummary | undefined): server is ServerSummary {
+type SwitchCapability = typeof ADVANCED_FEATURES_CAPABILITY | typeof BROWSER_SWITCH_CAPABILITY;
+
+function readable(server: ServerSummary | undefined, capability: SwitchCapability): server is ServerSummary {
   if (!server) return false;
   if (server.kind === "local") return true;
-  return server.state === "online" && serverSupportsCapability(server, ADVANCED_FEATURES_CAPABILITY);
+  return server.state === "online" && serverSupportsCapability(server, capability);
 }
 
 const context = createSimpleContext({
@@ -19,7 +27,24 @@ const context = createSimpleContext({
     const [loadFailed, setLoadFailed] = createSignal(false);
     const readKey = createMemo(() => {
       const server = activeServer();
-      return advancedFeaturesReadable(server) ? server.id : undefined;
+      return readable(server, ADVANCED_FEATURES_CAPABILITY) ? server.id : undefined;
+    });
+    const [browser, setBrowser] = createSignal<HostBrowserSwitch | undefined>(undefined);
+    const browserKey = createMemo(() => {
+      const server = activeServer();
+      return readable(server, BROWSER_SWITCH_CAPABILITY) ? server.id : undefined;
+    });
+    let browserGeneration = 0;
+    createEffect(browserKey, (serverId) => {
+      const request = ++browserGeneration;
+      setBrowser(undefined);
+      if (serverId === undefined) return;
+      window.codebot.hostAdmin.getBrowserSwitch(serverId).then(
+        (next) => {
+          if (request === browserGeneration) setBrowser(next);
+        },
+        () => undefined,
+      );
     });
     let generation = 0;
     createEffect(readKey, (serverId) => {
@@ -43,6 +68,16 @@ const context = createSimpleContext({
       canChange: (): boolean => {
         const server = activeServer();
         return readKey() !== undefined && serverCanAdminister(server, ADVANCED_FEATURES_CAPABILITY);
+      },
+      browserReadable: (): boolean => browser() !== undefined,
+      browserEnabled: (): boolean => browser()?.enabled !== false,
+      browserCanChange: (): boolean =>
+        browser() !== undefined && serverCanAdminister(activeServer(), BROWSER_SWITCH_CAPABILITY),
+      async changeBrowser(enabled: boolean): Promise<void> {
+        const serverId = browserKey();
+        if (serverId === undefined) return;
+        const next = await window.codebot.hostAdmin.setBrowserSwitch(enabled, serverId);
+        if (browserKey() === serverId) setBrowser(next);
       },
       async change(feature: AdvancedFeatureId, enabled: boolean): Promise<void> {
         const serverId = readKey();

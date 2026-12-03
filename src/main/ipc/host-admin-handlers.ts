@@ -6,6 +6,7 @@ import {
   decodeAdvancedFeatureSettings,
   decodeAgentAccessSnapshot,
   decodeHostAgentMemoryLimit,
+  decodeHostBrowserSwitch,
   decodeHostBrowsingMemory,
   decodeHostMemoryReview,
   decodeHostPersonality,
@@ -65,6 +66,7 @@ import {
   AGENT_MEMORY_LIMIT_CAPABILITY,
   AGENT_MEMORY_LIMIT_ROUTES,
 } from "@codebot/contracts/team-protocol/agent-memory-limit-v1";
+import { BROWSER_SWITCH_CAPABILITY, BROWSER_SWITCH_ROUTES } from "@codebot/contracts/team-protocol/browser-switch-v1";
 import {
   BROWSING_MEMORY_CAPABILITY,
   BROWSING_MEMORY_ROUTES,
@@ -145,6 +147,7 @@ import { runCauseEffect } from "../../backend/effect-boundary";
 import type { AdvancedFeaturesControl } from "../advanced-features-store";
 import { type AgentAccessStore, agentAccessSnapshot } from "../agent-access-store";
 import type { AgentMemoryLimitSetting } from "../agent-memory-limit-preference-store";
+import type { BrowserSwitchControl } from "../browser-switch-store";
 import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preference-store";
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
@@ -205,6 +208,7 @@ interface HostAdminIpcDependencies {
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   advancedFeatures: AdvancedFeaturesControl;
+  browserSwitch: BrowserSwitchControl;
   claudeCompactWindow: ClaudeCompactWindowControl;
   providerEnvironment: Pick<ProviderEnvironmentControl, "get" | "set">;
   modelVisibility: Pick<ModelVisibility, "settings" | "set">;
@@ -236,6 +240,7 @@ export function hostAdminIpcHandlers({
   claudeUserSetup,
   cacheExpiryCompaction,
   advancedFeatures,
+  browserSwitch,
   claudeCompactWindow,
   providerEnvironment,
   modelVisibility,
@@ -320,6 +325,11 @@ export function hostAdminIpcHandlers({
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeClaudeUserSetupResponse, { method: "POST", body }),
     );
+  }
+  function remoteBrowserSwitch(serverId: string, route: string, body: { enabled?: boolean }) {
+    if (!remoteServers.supportsCapability(serverId, BROWSER_SWITCH_CAPABILITY))
+      throw new Error(sourceText("error.advanced.browserUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, route, decodeHostBrowserSwitch, { method: "POST", body }));
   }
   function remoteAdvancedFeatures(serverId: string, route: string, body: object) {
     if (!remoteServers.supportsCapability(serverId, ADVANCED_FEATURES_CAPABILITY))
@@ -612,6 +622,14 @@ export function hostAdminIpcHandlers({
         local: (change) => runCauseEffect(advancedFeatures.set(change)),
         remote: (change, serverId) => remoteAdvancedFeatures(serverId, ADVANCED_FEATURES_ROUTES.update, change),
       }),
+      getBrowserSwitch: scopedQueryHandler({
+        local: () => browserSwitch.get(),
+        remote: (serverId) => remoteBrowserSwitch(serverId, BROWSER_SWITCH_ROUTES.settings, {}),
+      }),
+      setBrowserSwitch: scopedHandler(parseBrowserSwitch, {
+        local: (enabled) => runCauseEffect(browserSwitch.set(enabled)),
+        remote: (enabled, serverId) => remoteBrowserSwitch(serverId, BROWSER_SWITCH_ROUTES.update, { enabled }),
+      }),
       getCacheExpiryCompaction: scopedQueryHandler({
         local: () => cacheExpiryCompaction.get(),
         remote: (serverId) => remoteCacheExpiryCompaction(serverId, CACHE_EXPIRY_COMPACTION_ROUTES.settings, {}),
@@ -757,6 +775,11 @@ function parseMemoryReviewCount(value: unknown): number {
 
 function parseSkillLearningText(value: unknown): string {
   if (typeof value !== "string" || !value || value.length > 32) throw new Error("Skill learning mode is required.");
+  return value;
+}
+
+function parseBrowserSwitch(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Browser setting is required.");
   return value;
 }
 

@@ -9,6 +9,7 @@ import type { DynamicToolNamespace } from "../local-mcp-bridge";
 import { type DynamicToolCallParams, isRecord, qualifiedToolName } from "../protocol";
 import { advancedFeaturesKey, toolHiddenByAdvancedFeature, withoutHiddenTools } from "./advanced-feature-gate";
 import { advertisedJsonSchema } from "./advertised-json-schema";
+import { browserAllowed } from "./browser-gate";
 import { nullStructuredItemPaths, withSchemaTypes } from "./schema-typed-arguments";
 import { toolGuidance } from "./tool-guidance";
 
@@ -82,8 +83,10 @@ function gatedCatalog(base: typeof BUILTIN_TOOL_CATALOG, id: string): typeof BUI
   const key = `${id}:${advancedFeaturesKey()}`;
   const known = gatedCatalogs.get(key);
   if (known) return known;
-  const next = base.filter(
-    (entry) => entry.namespace !== CODEBOT_DYNAMIC_TOOLS.name || !toolHiddenByAdvancedFeature(entry.tool),
+  const next = base.filter((entry) =>
+    entry.namespace === CODEBOT_BROWSER_NAMESPACE
+      ? browserAllowed()
+      : entry.namespace !== CODEBOT_DYNAMIC_TOOLS.name || !toolHiddenByAdvancedFeature(entry.tool),
   );
   gatedCatalogs.set(key, next);
   return next;
@@ -166,7 +169,7 @@ function dynamicTools(definitions: ReturnType<typeof toolDefinitions>) {
         inputSchema: advertisedJsonSchema(z.strictObject(definition.shape)),
       })),
     },
-    ...DIRECT_BROWSER_DYNAMIC_TOOLS,
+    ...(browserAllowed() ? DIRECT_BROWSER_DYNAMIC_TOOLS : []),
   ];
 }
 
@@ -613,7 +616,9 @@ export function discoverTools(params: DynamicToolCallParams, provider: AgentProv
       tools,
       ...(guidance.length > 0 ? { guidance } : {}),
     };
-    return workflowSearch || found.some(({ entry }) => entry.namespace === CODEBOT_BROWSER_NAMESPACE)
+    return !browserAllowed() ||
+      workflowSearch ||
+      found.some(({ entry }) => entry.namespace === CODEBOT_BROWSER_NAMESPACE)
       ? result
       : { ...result, note: BROWSER_SEARCH_NOTE };
   }

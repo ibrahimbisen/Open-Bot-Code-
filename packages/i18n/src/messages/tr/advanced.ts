@@ -27,4 +27,7 @@ export const messages = {
     "Bir ajanın bu bilgisayardaki uygulamaları görmesine ve kontrol etmesine izin verir. Computer Use ayarlarını ekler.",
   "advanced.remoteDesktop.title": "Uzak masaüstü",
   "advanced.remoteDesktop.description": "Bu bilgisayarın ekranını başka bir cihazdan kontrol edin.",
+  "advanced.browser.title": "Tarayıcı",
+  "advanced.browser.description":
+    "OpenBot Code içindeki tarayıcı. Kapalıyken açık sekmeleri bellek boşaltmak için kapanır, ajanlar yeni sekme açamaz ve bağlantılar normal tarayıcınızda açılır. Oturumlar korunur.",
 } as const satisfies PartialTranslation<typeof source>;

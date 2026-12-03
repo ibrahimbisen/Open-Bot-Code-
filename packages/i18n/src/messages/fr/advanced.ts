@@ -28,4 +28,7 @@ export const messages = {
     "Permet à un agent de voir et de contrôler les applications de cet ordinateur. Ajoute les réglages de Computer Use.",
   "advanced.remoteDesktop.title": "Bureau à distance",
   "advanced.remoteDesktop.description": "Contrôle l'écran de cet ordinateur depuis un autre appareil.",
+  "advanced.browser.title": "Navigateur",
+  "advanced.browser.description":
+    "Le navigateur intégré à OpenBot Code. Quand il est désactivé, ses onglets ouverts se ferment pour libérer de la mémoire, les agents ne peuvent pas en ouvrir et les liens s'ouvrent dans ton navigateur habituel. Les connexions restent.",
 } as const satisfies PartialTranslation<typeof source>;

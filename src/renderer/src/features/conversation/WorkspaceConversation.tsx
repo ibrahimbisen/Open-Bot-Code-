@@ -619,7 +619,10 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         currentUserChatColor={props.account().chatColor}
         isOwnSender={isOwnSender}
         browserEnabled={
-          !platform.landingPreview && !platform.chatWindow && activeServerSupportsCapability("browser-control")
+          advanced.browserEnabled() &&
+          !platform.landingPreview &&
+          !platform.chatWindow &&
+          activeServerSupportsCapability("browser-control")
         }
         openLinksInBrowser={generalSettings().externalLinkTarget.kind === "codebot"}
         remoteDesktopSessionActive={Boolean(activeRemoteDesktopSession())}

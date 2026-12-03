@@ -28,4 +28,7 @@ export const messages = {
     "Lässt einen Agenten Apps auf diesem Computer sehen und steuern. Fügt die Einstellungen für Computer Use hinzu.",
   "advanced.remoteDesktop.title": "Remote-Desktop",
   "advanced.remoteDesktop.description": "Steuere den Bildschirm dieses Computers von einem anderen Gerät aus.",
+  "advanced.browser.title": "Browser",
+  "advanced.browser.description":
+    "Der Browser in OpenBot Code. Wenn er aus ist, schließen sich seine offenen Tabs und geben Speicher frei, Agenten können keine neuen öffnen, und Links öffnen sich in deinem normalen Browser. Anmeldungen bleiben.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -604,6 +604,7 @@ export class BrowserHost {
     string,
     { ownerThreadId: string | null; ownerAgentId: string | null; sharedThreadIds: ReadonlySet<string> }
   >();
+  readonly #enabled: () => boolean;
   readonly #memoryLow: () => boolean;
   readonly #memoryCritical: () => boolean;
   readonly #tabLimit: () => number;
@@ -617,6 +618,7 @@ export class BrowserHost {
     downloadsRoot: string,
     statePath: string,
     options: {
+      enabled?: () => boolean;
       recordingDurationMs?: number;
       recordingMaxConcurrent?: number;
       recordingMaxAggregateBytes?: number;
@@ -648,6 +650,7 @@ export class BrowserHost {
       window.on("restore", syncBackgroundWindow);
       window.once("closed", () => this.#closeBackgroundWindow());
     }
+    this.#enabled = options.enabled ?? (() => true);
     this.#memoryLow = options.memoryLow ?? (() => false);
     this.#memoryCritical = options.memoryCritical ?? (() => false);
     this.#tabLimit = options.tabLimit ?? (() => INPUT_LIMITS.browserTabs);
@@ -704,6 +707,7 @@ export class BrowserHost {
     const { state, writePath } = yield* readBrowserState(this.#statePath);
     this.#stateWritePath = writePath;
     if (state.tabs.length === 0) return;
+    if (!this.#enabled()) return yield* this.#persistState();
 
     const tabs: BrowserHostTab[] = [];
     for (const saved of state.tabs) {
@@ -1059,6 +1063,7 @@ export class BrowserHost {
     firstLoadTimeoutMs: number | null,
     privateSession?: Session,
   ): Effect.fn.Return<BrowserTab, BrowserOperationError> {
+    yield* this.#requireEnabled(privateSession);
     if (!this.#hasTabCapacity(ownerThreadId, ownerAgentId)) {
       return yield* browserFailure(new Error(sourceText("error.backend.browserTabLimit", { limit: this.#tabLimit() })));
     }
@@ -1072,6 +1077,7 @@ export class BrowserHost {
     const previouslyFocused = focus ? null : this.#focusedContentsOutsideTabs();
     const tabSession = privateSession || !ownerAgentId ? undefined : yield* this.#agentTabSession(ownerAgentId);
     yield* this.#applyProfileProxy(tabSession);
+    yield* this.#requireEnabled(privateSession);
     const tab = this.#createTab(
       randomUUID(),
       normalizedUrl,
@@ -1144,6 +1150,25 @@ export class BrowserHost {
       return toPublicTab(tab);
     }).pipe(Effect.onInterrupt(() => this.close(tab.id).pipe(Effect.ignore)));
   }).bind(this);
+
+  readonly closeAll = Effect.fn("BrowserHost.closeAll")(function* (
+    this: BrowserHost,
+  ): Effect.fn.Return<void, BrowserOperationError> {
+    const open = [...this.#tabs.values()].filter((tab) => !tab.privateSession);
+    for (const tab of open) tab.pendingRestore = undefined;
+    const closed = yield* Effect.all(
+      open.map((tab) => Effect.exit(this.close(tab.id))),
+      { concurrency: "unbounded" },
+    );
+    const failure = closed.find(Exit.isFailure);
+    if (failure) return yield* Effect.failCause(failure.cause);
+  }).bind(this);
+
+  #requireEnabled(privateSession: Session | undefined) {
+    return this.#enabled() || privateSession
+      ? Effect.void
+      : browserFailure(new Error(sourceText("error.advanced.browserOff")));
+  }
 
   #hasTabCapacity(ownerThreadId: string | null, ownerAgentId: string | null): boolean {
     return this.#ownedTabs(ownerThreadId, ownerAgentId).length < this.#tabLimit();
@@ -4231,11 +4256,13 @@ export class BrowserHost {
           ? sourceText("error.backend.popupUnsupportedType")
           : !isAllowedMainUrl(url)
             ? sourceText("error.backend.popupUnsupportedAddress")
-            : !this.#hasTabCapacity(tab.ownerThreadId, tab.ownerAgentId)
-              ? sourceText("error.backend.popupTabLimit")
-              : this.#memoryLow()
-                ? sourceText("error.backend.browserLowMemory")
-                : undefined;
+            : !this.#enabled() && !tab.privateSession
+              ? sourceText("error.advanced.browserOff")
+              : !this.#hasTabCapacity(tab.ownerThreadId, tab.ownerAgentId)
+                ? sourceText("error.backend.popupTabLimit")
+                : this.#memoryLow()
+                  ? sourceText("error.backend.browserLowMemory")
+                  : undefined;
       if (failure) {
         tab.popupFailure = { id: randomUUID(), message: failure };
         this.#emitChanged();

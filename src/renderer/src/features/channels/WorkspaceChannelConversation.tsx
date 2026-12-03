@@ -166,7 +166,9 @@ function DesktopChannelConversation(props: { channelId: string; account: () => C
       currentUserEmail={props.account().email}
       currentUserChatColor={props.account().chatColor}
       isOwnSender={isOwnSender}
-      browserEnabled={!platform.landingPreview && activeServerSupportsCapability("browser-control")}
+      browserEnabled={
+        advanced.browserEnabled() && !platform.landingPreview && activeServerSupportsCapability("browser-control")
+      }
       openLinksInBrowser={generalSettings().externalLinkTarget.kind === "codebot"}
       remoteDesktopSessionActive={Boolean(activeRemoteDesktopSession())}
       remoteDesktopVisible={remoteDesktopWorkspaceVisible()}

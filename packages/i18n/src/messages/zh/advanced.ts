@@ -25,4 +25,7 @@ export const messages = {
   "advanced.computerUse.description": "让代理查看并控制这台电脑上的应用。添加 Computer Use 设置。",
   "advanced.remoteDesktop.title": "远程桌面",
   "advanced.remoteDesktop.description": "从另一台设备控制这台电脑的屏幕。",
+  "advanced.browser.title": "浏览器",
+  "advanced.browser.description":
+    "OpenBot Code 内的浏览器。关闭后，已打开的标签页会关闭以释放内存，代理无法打开新标签页，链接会在你常用的浏览器中打开。登录状态会保留。",
 } as const satisfies PartialTranslation<typeof source>;

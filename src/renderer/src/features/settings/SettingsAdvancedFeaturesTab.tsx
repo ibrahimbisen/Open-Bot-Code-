@@ -25,12 +25,12 @@ export function SettingsAdvancedFeaturesTab() {
   const advanced = useAdvancedFeatures();
   const { activeServer } = useServers();
   const { setPendingPluginConnect, setPendingPluginSlug, setSkillsMarketplaceOpen } = useSettings();
-  const [pending, setPending] = createSignal<AdvancedFeatureId | null>(null);
+  const [pending, setPending] = createSignal<AdvancedFeatureId | "browser" | null>(null);
 
-  async function change(feature: AdvancedFeatureId, enabled: boolean): Promise<void> {
+  async function run(feature: AdvancedFeatureId | "browser", change: () => Promise<void>): Promise<void> {
     setPending(feature);
     try {
-      await advanced.change(feature, enabled);
+      await change();
     } catch (error) {
       toast.error(errorMessage(error, i18n.t("advanced.saveFailed")), { error });
     } finally {
@@ -61,6 +61,16 @@ export function SettingsAdvancedFeaturesTab() {
         <p class="settings-modal-note">{i18n.t("advanced.adminOnly")}</p>
       </Show>
       <ItemGroup class="settings-modal-card">
+        <Show when={advanced.browserReadable()}>
+          <SwitchField
+            data-settings-row="advanced.browser.title"
+            checked={advanced.browserEnabled()}
+            disabled={!advanced.browserCanChange() || pending() !== null}
+            onChange={(enabled) => void run("browser", () => advanced.changeBrowser(enabled))}
+            label={i18n.t("advanced.browser.title")}
+            description={i18n.t("advanced.browser.description")}
+          />
+        </Show>
         <For each={ADVANCED_FEATURE_IDS}>
           {(feature) => (
             <>
@@ -68,7 +78,7 @@ export function SettingsAdvancedFeaturesTab() {
                 data-settings-row={ADVANCED_FEATURE_TEXT[feature].title}
                 checked={advanced.enabled(feature)}
                 disabled={locked() || pending() !== null}
-                onChange={(enabled) => void change(feature, enabled)}
+                onChange={(enabled) => void run(feature, () => advanced.change(feature, enabled))}
                 label={i18n.t(ADVANCED_FEATURE_TEXT[feature].title)}
                 description={i18n.t(ADVANCED_FEATURE_TEXT[feature].description)}
               />

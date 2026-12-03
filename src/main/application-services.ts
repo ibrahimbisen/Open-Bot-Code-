@@ -73,6 +73,7 @@ import {
 } from "electron";
 import { advancedFeatureEnabled, configureAdvancedFeatureGate } from "../backend/agent/advanced-feature-gate";
 import { toAgentRemovalFailed } from "../backend/agent/agent-removal";
+import { configureBrowserGate } from "../backend/agent/browser-gate";
 import { pasteCodeLoginSupported } from "../backend/agent/cli-code-login";
 import { toMcpGatewayFailed } from "../backend/agent/mcp-gateway";
 import { ProviderAccountStore } from "../backend/agent/provider-account-store";
@@ -201,6 +202,12 @@ import {
   browserProxyConnection,
   createBrowserProfileService,
 } from "./browser-profile-service";
+import {
+  BROWSER_SWITCH_PREFERENCE_FILE,
+  type BrowserSwitchControl,
+  browserSwitchControl,
+  createBrowserSwitchPreferenceStore,
+} from "./browser-switch-store";
 import { BrowserViewClient } from "./browser-view-client";
 import { BrowsingMemoryPreferenceStore } from "./browsing-memory-preference-store";
 import { BusyMessageModePreferenceStore } from "./busy-message-mode-preference-store";
@@ -748,6 +755,7 @@ export interface ApplicationServices {
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   advancedFeatures: AdvancedFeaturesControl;
+  browserSwitch: BrowserSwitchControl;
   claudeCompactWindow: ClaudeCompactWindowControl;
   providerEnvironment: ProviderEnvironmentControl;
   modelVisibility: ModelVisibility;
@@ -1380,7 +1388,13 @@ export async function createApplicationServices({
     const agent = store.get(agentId);
     return agent === undefined || agentMemoryEnabled(agent);
   };
+  const browserSwitchStore = createBrowserSwitchPreferenceStore(
+    join(app.getPath("userData"), BROWSER_SWITCH_PREFERENCE_FILE),
+  );
+  await runCauseEffect(browserSwitchStore.load());
+  configureBrowserGate(() => browserSwitchStore.get().enabled);
   const browser = new BrowserHost(mainWindow, store.downloadsRoot, join(app.getPath("userData"), BROWSER_STATE_FILE), {
+    enabled: () => browserSwitchStore.get().enabled,
     memoryLow: () => (hostMemory?.level() ?? "ok") !== "ok",
     memoryCritical: () => hostMemory?.level() === "critical",
     browserProfile: (agentId) => {
@@ -1410,6 +1424,7 @@ export async function createApplicationServices({
   });
   teardown.push(TEARDOWN_ORDER.browser, "the browser", () => runCauseEffect(browser.destroy()));
   await runCauseEffect(browser.restore(store.list().map((agent) => ({ id: agent.id, threadId: agent.threadId }))));
+  const browserSwitch = browserSwitchControl(browserSwitchStore, browser);
   performance.mark("codebot:services.browser");
   const browserPictureInPicture = new BrowserPictureInPicture({
     mainWindow,
@@ -3384,6 +3399,7 @@ export async function createApplicationServices({
       promptCacheTtl,
       claudeUserSetup: claudeUserSetupSetting,
       advancedFeatures,
+      browserSwitch,
       cacheExpiryCompaction: cacheExpiryCompactionSetting,
       claudeCompactWindow: claudeCompactWindowSetting,
       providerEnvironment: providerEnvironmentSetting,
@@ -4313,6 +4329,7 @@ export async function createApplicationServices({
     promptCacheTtl,
     claudeUserSetup: claudeUserSetupSetting,
     advancedFeatures,
+    browserSwitch,
     cacheExpiryCompaction: cacheExpiryCompactionSetting,
     claudeCompactWindow: claudeCompactWindowSetting,
     providerEnvironment: providerEnvironmentSetting,

@@ -4,6 +4,7 @@ import {
   type AdvancedFeatureSettings,
   DEFAULT_ADVANCED_FEATURES,
 } from "@codebot/contracts/ipc";
+import { browserAllowed } from "./browser-gate";
 
 const FEATURE_TOOLS: Readonly<Record<AdvancedFeatureId, readonly string[]>> = {
   routines: [
@@ -74,7 +75,9 @@ export function advancedFeatureEnabled(feature: AdvancedFeatureId): boolean {
 
 export function advancedFeaturesKey(): string {
   const settings = read();
-  return ADVANCED_FEATURE_IDS.map((feature) => (settings[feature] ? "1" : "0")).join("");
+  return [...ADVANCED_FEATURE_IDS.map((feature) => settings[feature]), browserAllowed()]
+    .map((enabled) => (enabled ? "1" : "0"))
+    .join("");
 }
 
 export function toolHiddenByAdvancedFeature(toolName: string): boolean {

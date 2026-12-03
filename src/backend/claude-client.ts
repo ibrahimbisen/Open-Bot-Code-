@@ -42,6 +42,7 @@ import { Deferred, Effect, Exit, Fiber, Option, Scope } from "effect";
 import { z } from "zod";
 import { toolHiddenByAdvancedFeature } from "./agent/advanced-feature-gate";
 import { advertisedZodShape } from "./agent/advertised-json-schema";
+import { browserAllowed } from "./agent/browser-gate";
 import { isTurnContextBlock } from "./agent/developer-instructions";
 import {
   PLAN_APPROVE,
@@ -3617,6 +3618,7 @@ export function claudeCodeBotTools(
 }
 
 export function claudeBrowserTools(call: (name: string, args: unknown) => Promise<CallToolResult>) {
+  if (!browserAllowed()) return [];
   return DIRECT_BROWSER_TOOL_DEFINITIONS.map((definition) =>
     tool(definition.name, definition.description, advertisedZodShape(definition.schema), (args) =>
       call(definition.name, args),

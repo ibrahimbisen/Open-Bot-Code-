@@ -27,4 +27,7 @@ export const messages = {
     "يتيح للوكيل رؤية التطبيقات على هذا الكمبيوتر والتحكم بها. يضيف إعدادات Computer Use.",
   "advanced.remoteDesktop.title": "سطح المكتب البعيد",
   "advanced.remoteDesktop.description": "تحكّم في شاشة هذا الكمبيوتر من جهاز آخر.",
+  "advanced.browser.title": "المتصفح",
+  "advanced.browser.description":
+    "المتصفح داخل OpenBot Code. عند إيقافه تُغلق علامات التبويب المفتوحة لتحرير الذاكرة، ولا يمكن للوكلاء فتح علامات جديدة، وتُفتح الروابط في متصفحك المعتاد. تبقى عمليات تسجيل الدخول محفوظة.",
 } as const satisfies PartialTranslation<typeof source>;

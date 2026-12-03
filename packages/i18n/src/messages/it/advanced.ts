@@ -27,4 +27,7 @@ export const messages = {
     "Permette a un agente di vedere e controllare le app su questo computer. Aggiunge le impostazioni di Computer Use.",
   "advanced.remoteDesktop.title": "Desktop remoto",
   "advanced.remoteDesktop.description": "Controlla lo schermo di questo computer da un altro dispositivo.",
+  "advanced.browser.title": "Browser",
+  "advanced.browser.description":
+    "Il browser dentro OpenBot Code. Quando è disattivato, le schede aperte si chiudono per liberare memoria, gli agenti non possono aprirne altre e i link si aprono nel tuo browser abituale. Gli accessi restano.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -28,4 +28,7 @@ export const messages = {
     "エージェントがこのコンピューター上のアプリを見て操作できるようにします。Computer Use の設定を追加します。",
   "advanced.remoteDesktop.title": "リモートデスクトップ",
   "advanced.remoteDesktop.description": "別のデバイスからこのコンピューターの画面を操作します。",
+  "advanced.browser.title": "ブラウザー",
+  "advanced.browser.description":
+    "OpenBot Code 内のブラウザー。オフにすると、開いているタブを閉じてメモリを解放し、エージェントは新しいタブを開けず、リンクは普段のブラウザーで開きます。サインインは残ります。",
 } as const satisfies PartialTranslation<typeof source>;

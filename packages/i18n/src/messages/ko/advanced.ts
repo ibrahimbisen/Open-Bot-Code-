@@ -26,4 +26,7 @@ export const messages = {
     "에이전트가 이 컴퓨터의 앱을 보고 제어할 수 있게 합니다. Computer Use 설정을 추가합니다.",
   "advanced.remoteDesktop.title": "원격 데스크톱",
   "advanced.remoteDesktop.description": "다른 기기에서 이 컴퓨터의 화면을 제어합니다.",
+  "advanced.browser.title": "브라우저",
+  "advanced.browser.description":
+    "OpenBot Code 안의 브라우저입니다. 끄면 열린 탭이 닫혀 메모리를 확보하고, 에이전트는 새 탭을 열 수 없으며, 링크는 평소 쓰는 브라우저에서 열립니다. 로그인은 유지됩니다.",
 } as const satisfies PartialTranslation<typeof source>;

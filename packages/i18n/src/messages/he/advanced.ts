@@ -26,4 +26,7 @@ export const messages = {
     "מאפשר לסוכן לראות ולשלוט באפליקציות במחשב הזה. מוסיף את ההגדרות של Computer Use.",
   "advanced.remoteDesktop.title": "שולחן עבודה מרוחק",
   "advanced.remoteDesktop.description": "שלוט במסך של המחשב הזה ממכשיר אחר.",
+  "advanced.browser.title": "דפדפן",
+  "advanced.browser.description":
+    "הדפדפן שבתוך OpenBot Code. כשהוא כבוי, הלשוניות הפתוחות נסגרות כדי לפנות זיכרון, סוכנים לא יכולים לפתוח חדשות, וקישורים נפתחים בדפדפן הרגיל שלך. ההתחברויות נשמרות.",
 } as const satisfies PartialTranslation<typeof source>;

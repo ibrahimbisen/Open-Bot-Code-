@@ -7,4 +7,7 @@ export const messages = {
   "error.advanced.invalidChange": "De wijziging van de geavanceerde functie is ongeldig.",
   "error.advanced.featureOff":
     "Deze tool is niet beschikbaar omdat de functie uit staat. De gebruiker kan hem aanzetten via Instellingen > Geavanceerde functies.",
+  "error.advanced.browserUnsupported": "Deze server ondersteunt de browserschakelaar niet. Werk de server bij.",
+  "error.advanced.browserOff":
+    "De browser staat uit. De gebruiker kan hem aanzetten via Instellingen > Geavanceerde functies.",
 } as const satisfies PartialTranslation<typeof source>;

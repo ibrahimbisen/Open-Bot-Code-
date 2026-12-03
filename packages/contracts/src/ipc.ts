@@ -39,6 +39,7 @@ export * from "./ipc-browser-dock";
 export * from "./ipc-browser-profiles";
 export * from "./ipc-browser-proxies";
 export * from "./ipc-browser-secret";
+export * from "./ipc-browser-switch";
 export * from "./ipc-cache-expiry-compaction";
 export * from "./ipc-channel-folders";
 export * from "./ipc-channel-memories";
