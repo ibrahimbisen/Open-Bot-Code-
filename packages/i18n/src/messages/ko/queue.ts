@@ -4,6 +4,7 @@ import type { messages as source } from "../en/queue";
 export const messages = {
   "queue.label": "메시지 대기열",
   "queue.moved": "대기 중인 메시지를 {total}개 중 {position}번째로 옮겼어요.",
+  "queue.steerNext": "Enter 키를 누르면 대기 중인 메시지 {position}에 방향을 지시합니다: {preview}",
   "queue.attachment": "첨부 파일",
   "queue.hold.named": "대기 중 - {name}이(가) {channel}에서 작업 중이에요",
   "queue.hold.unnamed": "대기 중 - 이 에이전트가 {channel}에서 작업 중이에요",

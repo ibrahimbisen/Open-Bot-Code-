@@ -1770,11 +1770,11 @@ export function createWebWorkspace(
       }
     })();
   }
-  function changeQueue(change: (agentId: string) => Promise<void>) {
+  function changeQueue(change: (agentId: string) => Promise<void>): Promise<void> | undefined {
     const id = selectedId;
     const current = generation;
-    if (!id || state.status !== "online") return;
-    void change(id).catch((error) => {
+    if (!id || state.status !== "online") return undefined;
+    return change(id).catch((error) => {
       if (current === generation) report(error);
     });
   }
@@ -2153,10 +2153,10 @@ export function createWebWorkspace(
     send,
     cancelQueued: (deliveryId: string, recipientAgentId?: string) =>
       changeQueue((agentId) => runtime.cancelQueued({ agentId: recipientAgentId ?? agentId, deliveryId })),
-    steerQueued(deliveryId: string) {
+    steerQueued(deliveryId: string): Promise<void> | undefined {
       const expectedTurnId = conversation()?.page?.activeTurnId;
-      if (!expectedTurnId) return;
-      changeQueue((agentId) =>
+      if (!expectedTurnId) return undefined;
+      return changeQueue((agentId) =>
         runtime.steerQueued({ agentId, deliveryId, expectedTurnId }).catch((error: unknown) => {
           const delivery = state.queues[agentId]?.deliveries.find((item) => item.id === deliveryId);
           if (delivery && delivery.status !== "queued") return;

@@ -173,9 +173,8 @@ export function conversationThreads(input: ConversationThreadsInput): Conversati
     queueActions: tasks.queueActions()
       ? {
           cancel: (deliveryId) => tasks.cancelQueuedMessage(agentId, deliveryId),
-          steer: (task, deliveryId) => {
-            if (task.activeTurnId) tasks.steerQueuedMessage(agentId, task.id, deliveryId, task.activeTurnId);
-          },
+          steer: (task, deliveryId) =>
+            task.activeTurnId ? tasks.steerQueuedMessage(agentId, task.id, deliveryId, task.activeTurnId) : undefined,
           reorder: (taskId, deliveryIds) => tasks.reorderQueue(agentId, taskId, deliveryIds),
         }
       : undefined,

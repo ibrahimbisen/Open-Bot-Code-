@@ -4,6 +4,7 @@ import type { messages as source } from "../en/queue";
 export const messages = {
   "queue.label": "תור הודעות",
   "queue.moved": "הודעה בתור הועברה למקום {position} מתוך {total}.",
+  "queue.steerNext": "יש להקיש Enter כדי להכווין את ההודעה בתור {position}: {preview}",
   "queue.attachment": "קובץ מצורף",
   "queue.hold.named": "ממתין - {name} עובד ב-{channel}",
   "queue.hold.unnamed": "ממתין - הסוכן הזה עובד ב-{channel}",

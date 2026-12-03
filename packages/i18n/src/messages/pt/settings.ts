@@ -664,6 +664,7 @@ export const messages = {
   "settings.shortcuts.command.toggleSidebar": "Mostrar ou ocultar a barra lateral",
   "settings.shortcuts.command.showShortcuts": "Mostrar atalhos de teclado",
   "settings.shortcuts.command.openSettings": "Abrir configurações",
+  "settings.shortcuts.command.steerQueued": "Orientar com a próxima mensagem na fila",
   "settings.shortcuts.command.stopAllAgents": "Parar todos os agentes",
   "settings.shortcuts.command.switchServer": "Trocar de servidor",
   "settings.shortcuts.command.zoom": "Zoom",

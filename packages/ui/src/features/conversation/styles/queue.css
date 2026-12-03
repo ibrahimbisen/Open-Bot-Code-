@@ -81,6 +81,13 @@
   background: transparent;
 }
 
+.agent-queue-item-steer-next::before,
+.agent-queue-item-steer-next:hover::before {
+  outline: 1px solid var(--codebot-accent-strong);
+  outline-offset: -1px;
+  background: var(--codebot-accent-soft);
+}
+
 .agent-queue-item:focus-visible {
   box-shadow: 0 0 0 2px var(--codebot-border-focus);
 }
@@ -229,6 +236,10 @@
   background: var(--codebot-bg-control-hover);
   color: var(--codebot-text-primary);
   outline: 0;
+}
+
+.agent-queue-item-steer-next .agent-queue-steer {
+  color: var(--codebot-text-primary);
 }
 
 .agent-queue-steer:disabled,

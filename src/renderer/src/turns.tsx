@@ -422,13 +422,13 @@ const Turns = createSimpleContext({
         .catch((error) => appendUiError(agent.id, error, currentText().t("app.errorStatus.waitCancel"), serverId));
     }
 
-    function steerQueuedMessage(deliveryId: string) {
+    function steerQueuedMessage(deliveryId: string): Promise<void> | undefined {
       const agent = activeAgent();
       const turnId = agent ? activeTurns()[agent.id] : null;
-      if (!agent || !turnId) return;
+      if (!agent || !turnId) return undefined;
       const serverId = activeServerId();
       const analytics = desktopAnalytics.scope();
-      void turnsPort()
+      return turnsPort()
         .agent.steerQueuedMessage({ agentId: agent.id, deliveryId, expectedTurnId: turnId })
         .then(() => analytics.track("queue_action", { action: "steer", result: "succeeded" }))
         .catch((error) => {

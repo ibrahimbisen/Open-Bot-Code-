@@ -195,6 +195,7 @@
     "./features/conversation/PendingSendStatus": "./src/features/conversation/PendingSendStatus.tsx",
     "./features/conversation/PinnedMessages": "./src/features/conversation/PinnedMessages.tsx",
     "./features/conversation/QueuePanel": "./src/features/conversation/QueuePanel.tsx",
+    "./features/conversation/createSteerHold": "./src/features/conversation/createSteerHold.ts",
     "./features/conversation/queue-steer": "./src/features/conversation/queue-steer.ts",
     "./features/conversation/ReplyQuote": "./src/features/conversation/ReplyQuote.tsx",
     "./features/conversation/RichMessageText": "./src/features/conversation/RichMessageText.tsx",

@@ -678,6 +678,7 @@ export const messages = {
   "settings.shortcuts.command.toggleSidebar": "Pokaż lub ukryj pasek boczny",
   "settings.shortcuts.command.showShortcuts": "Pokaż skróty klawiszowe",
   "settings.shortcuts.command.openSettings": "Otwórz ustawienia",
+  "settings.shortcuts.command.steerQueued": "Pokieruj następną wiadomością z kolejki",
   "settings.shortcuts.command.stopAllAgents": "Zatrzymaj wszystkich agentów",
   "settings.shortcuts.command.switchServer": "Przełącz serwer",
   "settings.shortcuts.command.zoom": "Powiększenie",

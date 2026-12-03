@@ -4,6 +4,7 @@ import type { messages as source } from "../en/queue";
 export const messages = {
   "queue.label": "Cola de mensajes",
   "queue.moved": "Se movió el mensaje en cola a la posición {position} de {total}.",
+  "queue.steerNext": "Pulsa Intro para orientar con el mensaje en cola {position}: {preview}",
   "queue.attachment": "Archivo adjunto",
   "queue.hold.named": "En espera: {name} está trabajando en {channel}",
   "queue.hold.unnamed": "En espera: este agente está trabajando en {channel}",

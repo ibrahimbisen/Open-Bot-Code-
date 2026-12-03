@@ -671,6 +671,7 @@ export const messages = defineMessages("settings", {
   "settings.shortcuts.command.toggleSidebar": "Show or hide the sidebar",
   "settings.shortcuts.command.showShortcuts": "Show keyboard shortcuts",
   "settings.shortcuts.command.openSettings": "Open settings",
+  "settings.shortcuts.command.steerQueued": "Steer the next waiting message",
   "settings.shortcuts.command.stopAllAgents": "Stop all agents",
   "settings.shortcuts.command.switchServer": "Switch server",
   "settings.shortcuts.command.zoom": "Zoom",

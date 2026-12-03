@@ -4,6 +4,7 @@ import type { messages as source } from "../en/queue";
 export const messages = {
   "queue.label": "Mesaj kuyruğu",
   "queue.moved": "Kuyruktaki mesaj {total} içinden {position}. konuma taşındı.",
+  "queue.steerNext": "Kuyruktaki {position}. mesajı yönlendirmek için Enter tuşuna basın: {preview}",
   "queue.attachment": "Ek",
   "queue.hold.named": "Bekliyor - {name} {channel} kanalında çalışıyor",
   "queue.hold.unnamed": "Bekliyor - bu ajan {channel} kanalında çalışıyor",

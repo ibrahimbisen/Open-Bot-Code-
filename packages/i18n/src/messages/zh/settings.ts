@@ -619,6 +619,7 @@ export const messages = {
   "settings.shortcuts.command.toggleSidebar": "显示或隐藏侧边栏",
   "settings.shortcuts.command.showShortcuts": "显示键盘快捷键",
   "settings.shortcuts.command.openSettings": "打开设置",
+  "settings.shortcuts.command.steerQueued": "引导下一条排队消息",
   "settings.shortcuts.command.stopAllAgents": "停止所有助手",
   "settings.shortcuts.command.switchServer": "切换服务器",
   "settings.shortcuts.command.zoom": "缩放",

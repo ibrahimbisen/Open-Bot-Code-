@@ -3631,7 +3631,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         onRespondToApproval={channelView.onRespondToApproval}
                         onRespondToBrowserTakeover={channelView.onRespondToBrowserTakeover}
                         onCancelQueuedMessage={() => {}}
-                        onSteerQueuedMessage={() => {}}
+                        onSteerQueuedMessage={() => undefined}
                         onUpdateQueuedMessage={() => Promise.resolve(false)}
                         onReorderQueue={() => {}}
                         onActivateBrowserTab={workspace.activateBrowserTab}

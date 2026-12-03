@@ -38,6 +38,11 @@ export function BrowserDockSurface() {
     void send(action);
   }
 
+  function steer(deliveryId: string): undefined {
+    perform({ type: "steer", deliveryId });
+    return undefined;
+  }
+
   function send(action: BrowserDockAction): Promise<boolean> {
     return browserDockPort()
       .browserDock.performAction(action)
@@ -150,7 +155,7 @@ export function BrowserDockSurface() {
             }}
             onSend={(value) => perform({ type: "send", text: value })}
             onStop={() => perform({ type: "stop" })}
-            onSteer={dock().steerSupported ? (deliveryId) => perform({ type: "steer", deliveryId }) : undefined}
+            onSteer={dock().steerSupported ? steer : undefined}
             onRunAsTask={dock().canRunAsTask ? (deliveryId) => perform({ type: "run-as-task", deliveryId }) : undefined}
             onCancel={(deliveryId) => perform({ type: "cancel", deliveryId })}
             onEdit={(delivery) => perform({ type: "edit", deliveryId: delivery.id })}

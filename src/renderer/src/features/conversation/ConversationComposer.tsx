@@ -47,6 +47,7 @@ import {
   ContextUsageMeter,
   contextUsageView,
 } from "@codebot/ui/features/conversation/ContextUsage";
+import { createSteerHold } from "@codebot/ui/features/conversation/createSteerHold";
 import { type OpenWaitItem, OpenWaits } from "@codebot/ui/features/conversation/OpenWaits";
 import { nextSteerableDelivery } from "@codebot/ui/features/conversation/queue-steer";
 import { SpeakingBar } from "@codebot/ui/features/conversation/SpeakingBar";
@@ -360,12 +361,30 @@ export function ConversationComposer() {
     !submitting()
       ? steerComposer
       : undefined;
-  const steerNextQueued = () => {
-    const steer = sendQueued();
-    if (!steer || !props.activeTurnId || channel || steerRefused() || editingDeliveryId()) return undefined;
-    if (composerHasContent() || sharedVoicePhase() !== "idle" || submitting()) return undefined;
-    const next = nextSteerableDelivery(presentedQueueDeliveries(), !steers());
-    return next ? () => steer(next.id) : undefined;
+  const takesQueuedKey = () =>
+    Boolean(sendQueued() && props.activeTurnId) &&
+    !channel &&
+    !steerRefused() &&
+    !editingDeliveryId() &&
+    !composerHasContent() &&
+    sharedVoicePhase() === "idle" &&
+    !submitting();
+  let composerWrap: HTMLDivElement | undefined;
+  const steerHold = createSteerHold({
+    surface: () => composerWrap,
+    chat: () => {
+      const target = currentConversationTarget(props);
+      return target && composerDraftKey(target);
+    },
+    deliveries: presentedQueueDeliveries,
+    allowed: () => steers() && takesQueuedKey(),
+    steer: (id) => props.onSteerQueuedMessage(id),
+  });
+  const sendNextQueuedNow = () => {
+    const send = props.onSendQueuedMessageNow;
+    if (steers() || !send || !takesQueuedKey()) return undefined;
+    const next = nextSteerableDelivery(presentedQueueDeliveries(), true);
+    return next ? () => send(next.id) : undefined;
   };
   const textOnlyCustomModel = createMemo(() => {
     const agent = props.agent;
@@ -571,7 +590,11 @@ export function ConversationComposer() {
   }
   function ComposerBody() {
     return (
-      <div class={["composer-wrap", { "conversation-covered": sideThreadOpen() }]} inert={sideThreadOpen()}>
+      <div
+        ref={(element) => (composerWrap = element)}
+        class={["composer-wrap", { "conversation-covered": sideThreadOpen() }]}
+        inert={sideThreadOpen()}
+      >
         {channel ? <channel.AboveComposer /> : null}
         <Show when={speaking() && speakingAgent()}>
           {(agent) => (
@@ -634,6 +657,7 @@ export function ConversationComposer() {
                       canSteer={Boolean(props.activeTurnId) && !steerRefused()}
                       onSteer={sendQueued()}
                       sendsNow={!steers()}
+                      steerNextId={steerHold.highlightedId()}
                       routineRuns={props.queue?.deliveries.some(
                         (delivery) =>
                           delivery.sender.kind === "routine" &&
@@ -896,7 +920,7 @@ export function ConversationComposer() {
               }}
               onSubmit={submitOrStartNewChat}
               onSteer={steerOnTab()}
-              onSteerQueued={steerNextQueued()}
+              onSteerQueued={steers() ? steerHold.steerNext() : sendNextQueuedNow()}
               sendShortcut={deviceSendShortcut(props.platform)}
               dictation={{ text: voiceLiveText(), final: voicePhase() === "transcribing" }}
               onPasteFiles={(files, selection, text) => pasteFiles(files, selection, undefined, text)}

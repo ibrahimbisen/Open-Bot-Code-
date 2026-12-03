@@ -2002,6 +2002,15 @@ export const ThreeQueuedMessages: Story = {
   args: { queue: queueWithItems(3), activeTurnId: "turn-active" },
 };
 
+export const QueueWithSendNow: Story = {
+  args: {
+    agent: { ...contextStoryAgent, provider: "cursor" },
+    queue: queueWithItems(3),
+    activeTurnId: "turn-active",
+    onSendQueuedMessageNow: fn(),
+  },
+};
+
 export const QueuedAfterSteerFallback: Story = {
   args: {
     activeTurnId: "turn-active",
@@ -2055,6 +2064,13 @@ export const SevenQueuedMessages: Story = {
     };
     const cancelQueuedMessage = (deliveryId: string) => {
       storyArgs.onCancelQueuedMessage(deliveryId);
+      setQueueState((current) => ({
+        ...current,
+        deliveries: normalizePositions(current.deliveries.filter((delivery) => delivery.id !== deliveryId)),
+      }));
+    };
+    const steerQueuedMessage = async (deliveryId: string) => {
+      await storyArgs.onSteerQueuedMessage(deliveryId);
       setQueueState((current) => ({
         ...current,
         deliveries: normalizePositions(current.deliveries.filter((delivery) => delivery.id !== deliveryId)),
@@ -2116,6 +2132,7 @@ export const SevenQueuedMessages: Story = {
           queue: queueState(),
           onSendMessage: sendMessage,
           onCancelQueuedMessage: cancelQueuedMessage,
+          onSteerQueuedMessage: steerQueuedMessage,
           onUpdateQueuedMessage: updateQueuedMessage,
           onReorderQueue: reorderQueue,
         }}

@@ -677,6 +677,7 @@ export const messages = {
   "settings.shortcuts.command.toggleSidebar": "Показать или скрыть боковую панель",
   "settings.shortcuts.command.showShortcuts": "Показать сочетания клавиш",
   "settings.shortcuts.command.openSettings": "Открыть настройки",
+  "settings.shortcuts.command.steerQueued": "Направить следующее сообщение в очереди",
   "settings.shortcuts.command.stopAllAgents": "Остановить всех агентов",
   "settings.shortcuts.command.switchServer": "Сменить сервер",
   "settings.shortcuts.command.zoom": "Масштаб",

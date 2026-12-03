@@ -660,6 +660,7 @@ export const messages = {
   "settings.shortcuts.command.toggleSidebar": "Kenar çubuğunu göster veya gizle",
   "settings.shortcuts.command.showShortcuts": "Klavye kısayollarını göster",
   "settings.shortcuts.command.openSettings": "Ayarları aç",
+  "settings.shortcuts.command.steerQueued": "Sıradaki bekleyen mesajı yönlendir",
   "settings.shortcuts.command.stopAllAgents": "Tüm ajanları durdur",
   "settings.shortcuts.command.switchServer": "Sunucu değiştir",
   "settings.shortcuts.command.zoom": "Yakınlaştırma",
