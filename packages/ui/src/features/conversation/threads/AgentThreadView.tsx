@@ -78,6 +78,7 @@ import {
 } from "@codebot/ui/features/conversation/MessageRendering";
 import { type ChatBubbleStyle, ownMessageAuthor } from "@codebot/ui/features/conversation/own-bubble";
 import { QueuePanel } from "@codebot/ui/features/conversation/QueuePanel";
+import { nextSteerableDelivery } from "@codebot/ui/features/conversation/queue-steer";
 import {
   MessageSelectionActions,
   type QuoteShortcutModifier,
@@ -746,6 +747,15 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     Boolean(props.onRemoveAttachment) &&
     ((props.rowAttachments?.length ?? 0) > 0 || (props.pendingImages?.length ?? 0) > 0);
   const draftEmpty = () => props.draft.trim().length === 0 && (props.rowAttachments?.length ?? 0) === 0;
+  const steerNext = () => {
+    const queue = props.queue;
+    const steer = queue?.onSteer;
+    if (!queue || !steer || !props.task?.activeTurnId || !draftEmpty() || editingQueued() || sending())
+      return undefined;
+    if (voicePhase() !== "idle") return undefined;
+    const next = nextSteerableDelivery(queue.deliveries);
+    return next ? () => steer(next.id) : undefined;
+  };
   const sendButton = () => (
     <ComposerSendControl
       stop={active() && draftEmpty() && !recording()}
@@ -1175,6 +1185,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
               disabled={sending() || voicePhase() === "transcribing"}
               sendShortcut={props.sendShortcut}
               onSubmit={() => void send()}
+              onSteerQueued={steerNext()}
               onValueChange={props.onDraftChange}
               onPasteFiles={props.onPasteFiles}
               onOpenAttachment={props.onOpenDraftAttachment}

@@ -48,6 +48,7 @@ import {
   contextUsageView,
 } from "@codebot/ui/features/conversation/ContextUsage";
 import { type OpenWaitItem, OpenWaits } from "@codebot/ui/features/conversation/OpenWaits";
+import { nextSteerableDelivery } from "@codebot/ui/features/conversation/queue-steer";
 import { SpeakingBar } from "@codebot/ui/features/conversation/SpeakingBar";
 import { ComposerVoiceControls } from "@codebot/ui/features/conversation/VoiceRecordingMorph";
 import { useText } from "@codebot/ui/text";
@@ -359,6 +360,13 @@ export function ConversationComposer() {
     !submitting()
       ? steerComposer
       : undefined;
+  const steerNextQueued = () => {
+    const steer = sendQueued();
+    if (!steer || !props.activeTurnId || channel || steerRefused() || editingDeliveryId()) return undefined;
+    if (composerHasContent() || sharedVoicePhase() !== "idle" || submitting()) return undefined;
+    const next = nextSteerableDelivery(presentedQueueDeliveries(), !steers());
+    return next ? () => steer(next.id) : undefined;
+  };
   const textOnlyCustomModel = createMemo(() => {
     const agent = props.agent;
     if (channel || agent?.provider !== "pi" || !props.onUpdateCustomProvider) return undefined;
@@ -888,6 +896,7 @@ export function ConversationComposer() {
               }}
               onSubmit={submitOrStartNewChat}
               onSteer={steerOnTab()}
+              onSteerQueued={steerNextQueued()}
               sendShortcut={deviceSendShortcut(props.platform)}
               dictation={{ text: voiceLiveText(), final: voicePhase() === "transcribing" }}
               onPasteFiles={(files, selection, text) => pasteFiles(files, selection, undefined, text)}

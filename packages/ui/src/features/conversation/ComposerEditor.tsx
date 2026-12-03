@@ -92,7 +92,7 @@ import {
   trackPickerHighlight,
   trackPickerScrollFades,
 } from "./mention-picker-motion";
-import { isSendShortcutKey, type SendShortcut } from "./send-shortcut";
+import { isSendShortcutKey, isSteerShortcutKey, type SendShortcut } from "./send-shortcut";
 
 interface ComposerEditorProps {
   agentId: string | undefined;
@@ -119,6 +119,7 @@ interface ComposerEditorProps {
   onValueChange: (value: string) => void;
   onSubmit: () => void;
   onSteer?: (() => void) | undefined;
+  onSteerQueued?: (() => void) | undefined;
   sendShortcut?: SendShortcut | undefined;
   onOpenAttachment?: ((attachment: DraftAttachment) => void) | undefined;
   onPasteFiles?:
@@ -973,6 +974,12 @@ export function ComposerEditor(props: ComposerEditorProps) {
       props.onSteer();
       return;
     }
+    const steer = props.onSteer ?? props.onSteerQueued;
+    if (steer && isSteerShortcutKey(event)) {
+      event.preventDefault();
+      if (!event.repeat) steer();
+      return;
+    }
     if (event.key === "Backspace" && removeAutomaticMentionSpace()) {
       event.preventDefault();
       return;
@@ -1140,7 +1147,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
         aria-autocomplete={props.disabled ? undefined : "list"}
         aria-haspopup={props.disabled ? undefined : "listbox"}
         aria-controls={activePickerOptionId() ? pickerListId : undefined}
-        aria-keyshortcuts={props.onSteer ? "Tab" : undefined}
+        aria-keyshortcuts={props.onSteer ? "Tab Alt+Enter" : props.onSteerQueued ? "Alt+Enter" : undefined}
         spellcheck="true"
         data-cuelume-type=""
         onFocus={ensureEditorSelection}
