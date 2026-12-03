@@ -1,4 +1,5 @@
-import { ConfirmDialog } from "@codebot/ui";
+import { ProviderLogo } from "@codebot/brand";
+import { ConfirmDialog, Cpu } from "@codebot/ui";
 import { useText } from "@codebot/ui/text";
 import { createSignal, onSettled, untrack } from "solid-js";
 import {
@@ -7,6 +8,7 @@ import {
   pendingModelConfirm,
   registerModelConfirmHost,
   settleModelConfirm,
+  shortModelName,
 } from "./model-confirm-state";
 
 export function ModelConfirmHost(props: { api: ModelConfirmHostApi }) {
@@ -25,7 +27,7 @@ export function ModelConfirmHost(props: { api: ModelConfirmHostApi }) {
     const request = pendingModelConfirm();
     if (!request) return "";
     if (request.kind === "chat") return t("agent.modelConfirm.chatDescription", values(request));
-    if (request.kind === "channel") return t("agent.modelConfirm.channelDescription", { agents: request.agentName });
+    if (request.kind === "channel") return request.agentName;
     if (request.kind === "create") return t("agent.modelConfirm.createDescription", values(request));
     return t("agent.modelConfirm.changeDescription", values(request));
   };
@@ -33,12 +35,14 @@ export function ModelConfirmHost(props: { api: ModelConfirmHostApi }) {
     const request = pendingModelConfirm();
     if (!request) return "";
     if (request.kind === "channel") return t("agent.modelConfirm.keepSeveral");
-    return t("agent.modelConfirm.keep", { model: request.modelName });
+    const model = shortModelName(request.modelName);
+    return t(request.kind === "chat" ? "agent.modelConfirm.keep" : "agent.modelConfirm.use", { model });
   };
   const opusName = () => pendingModelConfirm()?.opus?.name;
+  const claudeMark = () => opusName() !== undefined || pendingModelConfirm()?.claude === true;
   const opusLabel = () => {
     const model = opusName();
-    return model === undefined ? undefined : t("agent.modelConfirm.useOpus", { model });
+    return model === undefined ? undefined : t("agent.modelConfirm.use", { model: shortModelName(model) });
   };
 
   function finish(answer: "opus" | "keep" | "cancel"): void {
@@ -64,6 +68,8 @@ export function ModelConfirmHost(props: { api: ModelConfirmHostApi }) {
       open={pendingModelConfirm() !== null}
       tone="default"
       dismissWhilePending
+      actionsLayout="stacked"
+      icon={claudeMark() ? <ProviderLogo provider="claude" /> : <Cpu />}
       initialFocus={opusName() !== undefined && pendingModelConfirm()?.claude ? "confirm" : "cancel"}
       title={title()}
       description={description()}
