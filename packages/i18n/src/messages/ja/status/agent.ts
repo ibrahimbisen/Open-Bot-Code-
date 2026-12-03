@@ -62,6 +62,9 @@ export const messages = {
   "status.agent.feedbackSending": "フィードバックを OpenBot Code チームに送信しています…",
   "status.agent.workflowDelete":
     "ワークフロー {title} を実行履歴とバージョンごと削除します。実行中のステップは停止します。",
+  "status.agent.addBackupModel": "使用量の上限に達したとき、{agent} に {model} の使用を許可します。",
+  "status.agent.changeModel": "{agents} のモデルを {model} に変更します。",
+  "status.agent.createWithModel": "Opus ではなく {model} で {agent} を作成します。",
   "status.agent.deleteAgents": "{agents} をチャットとファイルごと削除します。元に戻せません。",
   "status.agent.screenCaptureProgress": "画面のキャプチャを要求しています…",
   "status.agent.screenCaptureReviewing": "画面のキャプチャを確認しています…",

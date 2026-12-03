@@ -1,11 +1,18 @@
 import { isKnownAgentProvider } from "@codebot/contracts/agent-providers";
-import type { AgentModelId, AgentProviderId, AgentReasoningEffort, UpdateAgentInput } from "@codebot/contracts/ipc";
+import {
+  type AgentModelId,
+  type AgentProviderId,
+  type AgentReasoningEffort,
+  LOCAL_SERVER_ID,
+  type UpdateAgentInput,
+} from "@codebot/contracts/ipc";
 import { findModelOption } from "@codebot/ui/components/provider-accounts";
 import type {
   AgentRuntimeSettings,
   AgentRuntimeSettingsPatch,
 } from "@codebot/ui/features/conversation/AgentSettingsPanel";
 import { currentText } from "@codebot/ui/text";
+import { confirmModelChoice, opusEffort } from "../../model-confirm/model-confirm-state";
 import { agentConversationKey } from "../conversation-keys";
 import type { ConversationProps, ConversationTarget } from "../conversation-types";
 
@@ -128,6 +135,36 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
     return { saved: false, refusal };
   }
 
+  async function confirmRuntimeSettings(
+    agentId: string,
+    settings: AgentRuntimeSettings,
+    accountId: string | null | undefined,
+  ): Promise<{ settings: AgentRuntimeSettings; accountId: string | null | undefined } | null> {
+    const { agent, agents, modelOptions, agentStatus } = deps.props;
+    const target = agent?.id === agentId ? agent : agents.find((candidate) => candidate.id === agentId);
+    if (!target) return { settings, accountId };
+    const choice = await confirmModelChoice({
+      kind: "change",
+      serverId: deps.props.server?.id ?? LOCAL_SERVER_ID,
+      agentId,
+      agentName: target.name,
+      current: target.pendingRuntime ?? target,
+      next: settings,
+      nextName: findModelOption(modelOptions, agentStatus.providers, settings.provider, settings.model)?.name,
+    });
+    if (!choice) return null;
+    if (choice.kind === "keep") return { settings, accountId };
+    const { opus } = choice;
+    return {
+      settings: {
+        provider: opus.provider,
+        model: opus.model,
+        reasoningEffort: opusEffort(opus, settings.reasoningEffort),
+      },
+      accountId: opus.provider === settings.provider ? accountId : null,
+    };
+  }
+
   async function updateRuntimeSettings(
     agentId: string,
     settings: AgentRuntimeSettings,
@@ -177,7 +214,18 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
     accountId?: string | null,
     reasoningEffort?: AgentReasoningEffort,
   ): Promise<void> {
-    await selectModel(model, provider, true, true, accountId, reasoningEffort);
+    const agentId = deps.props.agent?.id;
+    if (agentId === undefined) return;
+    const confirmed = await confirmRuntimeSettings(
+      agentId,
+      { provider, model, reasoningEffort: reasoningEffort ?? deps.settingsReasoning() },
+      accountId,
+    );
+    if (!confirmed || !deps.viewIsMounted() || deps.props.agent?.id !== agentId) return;
+    const { settings } = confirmed;
+    const kept = settings.provider === provider && settings.model === model;
+    const effort = kept ? reasoningEffort : settings.reasoningEffort;
+    await selectModel(settings.model, settings.provider, true, true, confirmed.accountId, effort);
   }
 
   async function selectAndConfirmReasoning(effort: AgentReasoningEffort): Promise<void> {
@@ -199,6 +247,7 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
 
   return {
     saveRuntimeSettings,
+    confirmRuntimeSettings,
     updateRuntimeSettings,
     selectModel,
     selectAndConfirmModel,

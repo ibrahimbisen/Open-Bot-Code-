@@ -32,7 +32,7 @@ export function startingModel(
   );
 }
 
-function newAgentStartingModel(
+export function newAgentStartingModel(
   provider: AgentProvider,
   models: AgentModelOption[],
   preference: ProviderPreference,

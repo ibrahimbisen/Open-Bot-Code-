@@ -59,6 +59,9 @@ export const messages = {
   "status.agent.feedbackSending": "Geri bildiriminiz OpenBot Code ekibine gönderiliyor…",
   "status.agent.workflowDelete":
     "{title} iş akışını çalıştırmaları ve sürümleriyle birlikte silin. Açık adımları durur.",
+  "status.agent.addBackupModel": "Kullanım sınırında {agent} için {model} kullanımına izin ver.",
+  "status.agent.changeModel": "{agents} için modeli {model} olarak değiştir.",
+  "status.agent.createWithModel": "{agent} ajanını Opus yerine {model} ile oluştur.",
   "status.agent.deleteAgents": "{agents} ajanlarını sohbetleri ve dosyalarıyla birlikte silin. Bu işlem geri alınamaz.",
   "status.agent.screenCaptureProgress": "Ekranı yakalamak için izin isteniyor…",
   "status.agent.screenCaptureReviewing": "Ekran görüntüsü inceleniyor…",

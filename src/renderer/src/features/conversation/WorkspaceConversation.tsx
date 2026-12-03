@@ -5,6 +5,7 @@ import {
   agentPermissionUpdate,
   type CentralAuthUser,
   DEFAULT_AGENT_ACCESS,
+  LOCAL_SERVER_ID,
   projectAgentWorkspace,
   projectFolders,
   sameAgentModelChoice,
@@ -479,6 +480,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
   });
   const usageLimitsShown = () => serverSupportsCapability(activeServer(), "agent-usage-limit-v1");
   const usageLimitAskFor = usageLimitAskFrom({
+    serverId: () => activeServer()?.id ?? LOCAL_SERVER_ID,
     available: (agentId) =>
       usageLimitsShown() && (activeServer()?.kind !== "remote" || deletesAnyAgentMessage(agentId)),
     rememberable: () => serverCanAdminister(activeServer(), "agent-backup-models-v1"),

@@ -31,6 +31,8 @@ import { desktopProviderDetectionCalls } from "./features/custom-providers/custo
 import { useProviderDetection } from "./features/custom-providers/provider-detection-context";
 import { createProviderDetectionStore } from "./features/custom-providers/stores/provider-detection-store";
 import type { ServerStorageOptions } from "./features/files/ServerStoragePanel";
+import { ModelConfirmHost } from "./features/model-confirm/ModelConfirmHost";
+import { opusAgentUpdate, opusModelChoice } from "./features/model-confirm/opus-model-choice";
 import { useSetup } from "./features/onboarding/onboarding-context";
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
 import { AddServerOverlay } from "./features/servers/AddServerOverlay";
@@ -88,6 +90,7 @@ export function WorkspaceOverlays(props: AccountProps) {
     <>
       <SharedAgentInstall />
       <SlashScreenHost />
+      <ModelConfirm />
       <JoinServer account={props.account} />
       <AddServer />
       <CreateLocalServer />
@@ -100,6 +103,24 @@ export function WorkspaceOverlays(props: AccountProps) {
       <ChannelCreateOverlay />
       <OwnerTransfers />
     </>
+  );
+}
+
+function ModelConfirm() {
+  const { agentList, agentStatus, modelOptions, updateAgent } = useAgents();
+  const { activeServerId } = useServers();
+  return (
+    <ModelConfirmHost
+      api={{
+        opus: (serverId) =>
+          serverId === activeServerId() ? opusModelChoice(modelOptions(), agentStatus()) : undefined,
+        switchAgent: async (serverId, agentId, opus) => {
+          const agent = agentList().find((candidate) => candidate.id === agentId);
+          if (!agent || serverId !== activeServerId()) throw new Error(currentText().t("composer.error.changeModel"));
+          await updateAgent(agentId, opusAgentUpdate(agent, opus));
+        },
+      }}
+    />
   );
 }
 

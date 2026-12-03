@@ -147,6 +147,7 @@ export interface ConversationProps {
   availableRoutineIds?: readonly string[] | undefined;
   routines?: readonly RoutineFields[] | undefined;
   modelOptions: ClientAgentModelOption[];
+  memberModelOptions?: ClientAgentModelOption[] | undefined;
   messages: readonly AgentMessage[];
   messageReferences?: Record<string, AgentMessage> | undefined;
   missingMessageReferences?: Readonly<Record<string, true>> | undefined;

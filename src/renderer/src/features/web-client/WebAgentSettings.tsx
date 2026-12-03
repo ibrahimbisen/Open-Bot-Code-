@@ -11,9 +11,12 @@ import {
 } from "@codebot/ui/features/agents/FirstAgentSetup";
 import { useText } from "@codebot/ui/text";
 import { createEffect, createStore, onSettled } from "solid-js";
+import { confirmModelChoice, withOpusRuntime } from "../model-confirm/model-confirm-state";
+import { rememberModelConfirmed } from "../model-confirm/model-confirm-storage";
 import type { WebWorkspaceRuntime } from "./web-runtime";
 
 export function WebAgentSettings(props: {
+  serverId: string;
   runtime: WebWorkspaceRuntime;
   capabilities: string[];
   first: boolean;
@@ -120,8 +123,34 @@ export function WebAgentSettings(props: {
     };
   });
 
-  async function save(value: FirstAgentDraft) {
+  async function confirmModel(value: FirstAgentDraft): Promise<{ draft: FirstAgentDraft; kept: boolean } | null> {
+    const serverId = props.serverId;
+    const model = state.models.find((option) => option.provider === value.provider && option.id === value.model);
+    if (!supportsModelSelection() || !model) return { draft: value, kept: false };
+    const choice = await confirmModelChoice({
+      kind: "create",
+      serverId,
+      agentName: value.name.trim() || t("agent.setup.nameFallback"),
+      next: value,
+      nextName: model.name,
+    });
+    if (!choice || disposed || serverId !== props.serverId) return null;
+    if (choice.kind === "keep") return { draft: value, kept: true };
+    const draft = withOpusRuntime(value, choice.opus);
+    if (draft.provider !== value.provider) draft.providerAccountId = undefined;
+    setState((current) => {
+      current.modelTouched = true;
+      current.draft = draft;
+    });
+    props.onDraftChange?.(draft);
+    return { draft, kept: false };
+  }
+
+  async function save(submitted: FirstAgentDraft) {
     if (state.busy || state.uncertain) return;
+    const confirmed = await confirmModel(submitted);
+    if (!confirmed || state.busy || state.uncertain) return;
+    const value = confirmed.draft;
     setState((draft) => {
       draft.busy = true;
       draft.error = null;
@@ -147,6 +176,7 @@ export function WebAgentSettings(props: {
           : {}),
       });
       created = true;
+      if (confirmed.kept) rememberModelConfirmed(props.serverId, agent.id, agent);
       if (!disposed) {
         await props.onSaved(agent.id);
         props.onClose();

@@ -556,6 +556,10 @@ export function leadingModel<Option extends { provider: string; id: AgentModelId
   );
 }
 
+export function isOpusModel(model: string): boolean {
+  return /(?:^|[^a-z])opus(?:[^a-z]|$)/i.test(model);
+}
+
 export function newAgentModel<Option extends { provider: string; id: AgentModelId }>(
   provider: AgentProviderId,
   models: readonly Option[],

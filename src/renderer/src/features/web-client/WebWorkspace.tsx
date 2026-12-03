@@ -266,6 +266,8 @@ import { webEventRoutinesApi } from "../conversation/routine-webhooks-api";
 import { trackUsageLimitShown, usageLimitAskFrom } from "../conversation/usage-limit-ask";
 import { createCrmEnabled } from "../crm/crm-enabled";
 import type { FilesPort } from "../files/files-port";
+import { ModelConfirmHost } from "../model-confirm/ModelConfirmHost";
+import { opusAgentUpdate, opusModelChoice } from "../model-confirm/opus-model-choice";
 import { hostSetupProviderProps } from "../onboarding/host-setup-provider-props";
 import { createRoutineTimezonePrompt } from "../schedule/routine-timezone-prompt";
 import type { ScheduleRoutine } from "../schedule/SchedulePanel";
@@ -2405,6 +2407,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const usageLimited = (choice: AgentModelChoice) => hostUsageLimits()?.usageLimited(choice) === true;
   const providerFailed = (choice: AgentModelChoice) => hostUsageLimits()?.providerFailed(choice) === true;
   const usageLimitAskFor = usageLimitAskFrom({
+    serverId: () => server()?.id ?? "",
     available: (agentId) => usageLimitsShown() && deletesAnyAgentMessage(agentId),
     rememberable: () => serverCanAdminister(server(), "agent-backup-models-v1"),
     usageLimits: () => hostUsageLimits()?.usageLimits() ?? {},
@@ -3449,6 +3452,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         discard: (id, serverId) => runtime.agent.discardDraftAttachment(id, serverId),
                       }}
                       agents={workspace.profiles()}
+                      modelOptions={models()}
                       onOpenLink={(url) => void openWebLink(url)}
                       onAttachmentAction={(attachment) =>
                         void runtime.agent
@@ -3509,6 +3513,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               </Show>
               <Show when={!tasksOpen() && agentFormOpen() && !serverOnboarding()}>
                 <WebAgentSettings
+                  serverId={server()?.id ?? ""}
                   runtime={workspace.runtime}
                   capabilities={workspace.state.capabilities}
                   first={firstAgent()}
@@ -3568,6 +3573,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         agents={workspace.profiles()}
                         mentionAgents={channelView.mentionAgents()}
                         modelOptions={[]}
+                        memberModelOptions={models()}
                         messages={channelView.messages()}
                         unreadCount={channelView.unreadCount()}
                         firstUnreadMessageId={channelView.firstUnreadMessageId()}
@@ -3844,6 +3850,23 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                 <ProviderSignInDialogs api={providerSettings()?.connection} opener="composer" />
               </Show>
             </WorkspaceFrame>
+            <ModelConfirmHost
+              api={{
+                opus: (serverId) =>
+                  serverId === server()?.id ? opusModelChoice(models(), providerAdmin.status()) : undefined,
+                switchAgent: async (serverId, agentId, opus) => {
+                  if (serverId !== server()?.id) throw new Error(t("composer.error.changeModel"));
+                  const agent = workspace.profiles().find((candidate) => candidate.id === agentId);
+                  if (!agent) throw new Error(t("composer.error.changeModel"));
+                  await updateRemoteAgent(
+                    remoteAgentAdmin,
+                    { agentId, ...opusAgentUpdate(agent, opus) },
+                    workspace.runtime.updateAgent,
+                  );
+                  await workspace.refresh();
+                },
+              }}
+            />
             <Show when={loadingCover()}>{connectionNotice(true)}</Show>
           </div>
         </Show>

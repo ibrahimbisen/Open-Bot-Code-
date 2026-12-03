@@ -31,7 +31,8 @@ import {
 import { isAgentTaskActive } from "@codebot/team-client/agent-tasks";
 import { retryOperationIds } from "@codebot/team-client/retry-operation-id";
 import { approvalIsCut } from "@codebot/team-client/runtime-attention";
-import type { AgentMessage, ComposerAgent } from "@codebot/ui/data";
+import { findModelOption } from "@codebot/ui/components/provider-accounts";
+import type { AgentMessage, AgentProfile, ComposerAgent } from "@codebot/ui/data";
 import {
   AgentDock,
   type AgentDockChatAnswers,
@@ -80,6 +81,12 @@ import { latestVisibleAgentMessageId } from "../conversation/conversation-read-s
 import { createAgentMessageDeleteAccess, desktopAgentMessageDeleteAccess } from "../conversation/message-delete-access";
 import { narrationRows, placeTurnRowsByTime } from "../conversation/narration-rows";
 import { usageLimitAskFrom } from "../conversation/usage-limit-ask";
+import {
+  agentsNeedConfirm,
+  agentToConfirm,
+  confirmMessageModels,
+  type ModelRuntime,
+} from "../model-confirm/model-confirm-state";
 import { serverSupportsCapability } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
@@ -191,6 +198,20 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
   const openThread = (agentId: string): AgentTask | undefined => {
     const shown = agentThreads.activeId(agentId);
     return agentTasks.snapshot(agentId)?.tasks.find((task) => task.id === shown);
+  };
+  const modelName = (runtime: ModelRuntime) =>
+    findModelOption(modelOptions(), agentStatus().providers, runtime.provider, runtime.model)?.name;
+  const confirmModels = (receives: (agent: AgentProfile) => boolean) =>
+    confirmMessageModels(
+      serverId,
+      agentList()
+        .filter(receives)
+        .map((agent) => agentToConfirm(agent, modelName)),
+    );
+  const confirmModelOf = (agentId: string): string | undefined => {
+    const agent = agentList().find((candidate) => candidate.id === agentId);
+    const [asked] = agent ? agentsNeedConfirm(serverId, [agentToConfirm(agent, modelName)]) : [];
+    return asked?.modelName.slice(0, AGENT_DOCK_LIMITS.modelName);
   };
   const draftShown = (agentId: string) => agentThreads.activeId(agentId) === DRAFT_THREAD_ID;
   const threadSendIds = retryOperationIds(() => crypto.randomUUID());
@@ -487,6 +508,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
   const deletesAnyAgentMessage = createAgentMessageDeleteAccess(desktopAgentMessageDeleteAccess(activeServer));
   const remote = () => activeServer()?.kind === "remote";
   const usageLimitAskFor = usageLimitAskFrom({
+    serverId: () => serverId,
     available: (agentId) =>
       serverSupportsCapability(activeServer(), "agent-usage-limit-v1") &&
       (!remote() || deletesAnyAgentMessage(agentId)),
@@ -697,6 +719,8 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
 
   return {
     agents: agentList,
+    confirmModels,
+    confirmModelOf,
     seats,
     available,
     availableChannels,
@@ -726,6 +750,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       agentThreads.startNew(agentId);
     },
     async sendToAgent(agentId: string, text: string): Promise<AgentDockSendResult> {
+      if (!(await confirmModels((agent) => agent.id === agentId))) return { error: t("agent.modelConfirm.notSent") };
       if (draftShown(agentId)) {
         const started = await agentThreads.sendDraft(agentId, text, []);
         return started ? { messageId: crypto.randomUUID() } : { error: t("conversation.threads.error.start") };
@@ -810,6 +835,12 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       failed(answerKey("usage-limit", agentId, usageLimitAsk(agentId)?.resetsAt ?? ""));
     },
     async sendToChannel(channelId: string, text: string): Promise<AgentDockSendResult> {
+      const mention = leadingAddress(text).mentions[0]?.id;
+      const members = new Set(
+        channels.state.channels.find((channel) => channel.id === channelId)?.members.map((member) => member.agentId),
+      );
+      if (!(await confirmModels((agent) => (mention ? agent.id === mention : members.has(agent.id)))))
+        return { error: t("agent.modelConfirm.notSent") };
       const sequenceBefore = channelPage(channelId)?.throughSequence ?? 0;
       const operationId =
         failedSend && failedSend.channelId === channelId && failedSend.text === text
@@ -932,7 +963,13 @@ function ScreenAgentDock(props: { serverId: string }) {
         ),
       available: dock.available().slice(0, INPUT_LIMITS.agents).map(dockAgent),
       availableChannels: dock.availableChannels().slice(0, AGENT_DOCK_LIMITS.channels).map(plainChannel),
-      agents: dock.agents().slice(0, INPUT_LIMITS.agents).map(dockAgent),
+      agents: dock
+        .agents()
+        .slice(0, INPUT_LIMITS.agents)
+        .map((agent) => {
+          const confirmModel = dock.confirmModelOf(agent.id);
+          return { ...dockAgent(agent), ...(confirmModel === undefined ? {} : { confirmModel }) };
+        }),
       chats: openChats(dock.openSeat(), dock.chat, (seat) =>
         seat.kind === "channel" ? dock.channelMessages() : dock.agentMessages(seat.id),
       ),
@@ -993,12 +1030,17 @@ function ScreenAgentDock(props: { serverId: string }) {
           return;
         case "open-agent":
           selectAgent(action.agentId, dock.mainTabOf(action.agentId));
+          if (action.confirmModel) void dock.confirmModels((agent) => agent.id === action.agentId);
           return;
         case "open-browser-takeover":
           openTakeoverPage(action.agentId, action.tabId);
           return;
         case "open-channel":
           void channels.open(action.channelId);
+          if (action.confirmAgentIds) {
+            const asked = new Set(action.confirmAgentIds);
+            void dock.confirmModels((agent) => asked.has(agent.id));
+          }
           return;
         case "open-window":
           void appPort().openChatWindow({ serverId: action.serverId, agentId: action.agentId });

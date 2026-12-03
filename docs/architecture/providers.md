@@ -825,6 +825,14 @@ model wins. With no listed Opus, it picks `defaultModel`. `defaultModel` stays H
 background work (memory review, generated profiles, finish checks, plan usage) uses it.
 `scripts/new-agent-model-e2e.ts` covers it.
 
+The renderer asks before an agent uses a model below Opus. `features/model-confirm/model-confirm-state.ts`
+holds the one pending question and `ModelConfirmHost` shows it; a surface without a host does not ask.
+It always asks for a Claude model below Opus, and for another provider only when Opus is listed. "Use
+anyway" is remembered per server, agent and model in `localStorage`. The agent tools `create_agent`,
+`update_profile` and `update_agents` use an owner approval card (`agent/model-change-approval.ts`). A
+turn that no person requested gets a refusal for a Claude model below Opus, so it never waits.
+`scripts/model-confirm-e2e.ts` covers both.
+
 When a fresh catalog no longer lists an agent's model, `moveAgentsOffUnlistedModels`
 (`src/backend/agent/custom-endpoints.ts`) moves the agent on the same provider: to the listed model
 whose effort the saved id names (`effortVariant`), else to the newest listed model of the same family

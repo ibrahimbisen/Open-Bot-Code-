@@ -32,6 +32,7 @@ import {
   type AgentReasoningEffort,
   agentProviderName,
   defaultProviderModel,
+  newAgentModel,
 } from "@codebot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isNumber, isOneOf, isString } from "@codebot/contracts/runtime-values";
 import { sourceText } from "@codebot/i18n/source";
@@ -3571,8 +3572,15 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     );
   }
 
+  #normalizedModel(model: string): string {
+    if (model.startsWith("claude-")) return model;
+    const listed = [...this.#modelSdkValues.keys()].map((id) => ({ provider: "claude", id }));
+    const chosen = newAgentModel("claude", listed)?.id ?? defaultProviderModel("claude");
+    return this.#modelSdkValues.get(chosen) ?? chosen;
+  }
+
   #sdkModel(model: string): string {
-    return this.#modelSdkValues.get(model) ?? (CLAUDE_LISTED_MODELS.has(model) ? model : normalizeClaudeModel(model));
+    return this.#modelSdkValues.get(model) ?? (CLAUDE_LISTED_MODELS.has(model) ? model : this.#normalizedModel(model));
   }
 }
 
@@ -4130,10 +4138,6 @@ function dynamicContent(value: unknown): CallToolResult["content"] {
     if (mimeType !== undefined && data !== undefined) return [{ type: "image" as const, mimeType, data }];
   }
   return [];
-}
-
-function normalizeClaudeModel(model: string): string {
-  return model.startsWith("claude-") ? model : defaultProviderModel("claude");
 }
 
 function withUltracode(efforts: readonly ClaudeEffort[]): AgentReasoningEffort[] {

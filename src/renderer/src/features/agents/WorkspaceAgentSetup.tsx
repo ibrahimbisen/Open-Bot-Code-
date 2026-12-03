@@ -1,7 +1,8 @@
-import type { ProjectRuntime } from "@codebot/contracts/ipc";
+import { LOCAL_SERVER_ID, type ProjectRuntime } from "@codebot/contracts/ipc";
 import { TEAM_AGENT_CREATE_MODEL_CAPABILITY } from "@codebot/contracts/team-protocol/current";
 import { PROJECTS_V1_CAPABILITY } from "@codebot/contracts/team-protocol/projects-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@codebot/contracts/team-protocol/provider-accounts-v1";
+import { findModelOption } from "@codebot/ui/components/provider-accounts";
 import { resolveCreationModel } from "@codebot/ui/features/agents/agent-creation-model";
 import {
   FIRST_AGENT_SUGGESTIONS,
@@ -15,6 +16,8 @@ import { usePlatform } from "../../platform";
 import { useProviders } from "../../providers";
 import { useAuth } from "../account/account-context";
 import { useCustomAgents } from "../custom-agents/custom-agents-context";
+import { confirmModelChoice, withOpusRuntime } from "../model-confirm/model-confirm-state";
+import { rememberModelConfirmed } from "../model-confirm/model-confirm-storage";
 import { useSetup } from "../onboarding/onboarding-context";
 import { useProjects } from "../projects/projects-context";
 import { serverCanAdminister } from "../servers/server-capabilities";
@@ -97,7 +100,36 @@ export function WorkspaceAgentSetup() {
       ...(draft.providerAccountId ? { providerAccountId: draft.providerAccountId } : {}),
     };
   };
-  async function createInProject(draft: FirstAgentDraft, targetId: string): Promise<void> {
+  async function submit(draft: FirstAgentDraft): Promise<void> {
+    if (!createModelSupported()) {
+      await create(draft);
+      return;
+    }
+    const serverId = activeServer()?.id ?? LOCAL_SERVER_ID;
+    const choice = await confirmModelChoice({
+      kind: "create",
+      serverId,
+      agentName: draft.name.trim() || t("agent.setup.nameFallback"),
+      next: draft,
+      nextName: findModelOption(modelOptions(), agentStatus().providers, draft.provider, draft.model)?.name,
+    });
+    if (!choice || serverId !== (activeServer()?.id ?? LOCAL_SERVER_ID)) return;
+    if (choice.kind === "keep") {
+      const agentId = await create(draft);
+      if (agentId) rememberModelConfirmed(serverId, agentId, draft);
+      return;
+    }
+    const next = withOpusRuntime(draft, choice.opus);
+    if (next.provider !== draft.provider) next.providerAccountId = undefined;
+    setAgentSetupModelTouched(true);
+    setAgentSetupDraft(next);
+    await create(next);
+  }
+  function create(draft: FirstAgentDraft): Promise<string | undefined> {
+    const targetId = projectId();
+    return targetId ? createInProject(draft, targetId) : createAgent(draft);
+  }
+  async function createInProject(draft: FirstAgentDraft, targetId: string): Promise<string | undefined> {
     if (!projects || creatingAgent()) return;
     setCreatingAgent(true);
     setAgentSetupError(null);
@@ -118,6 +150,7 @@ export function WorkspaceAgentSetup() {
       });
       setChosenProjectId(null);
       openCreatedAgent(agentId);
+      return agentId;
     } catch (error) {
       setAgentSetupError(errorMessage(error, t("agent.error.createFailed")));
     } finally {
@@ -185,10 +218,7 @@ export function WorkspaceAgentSetup() {
       projects={projectChoices()}
       projectId={projectId()}
       onProjectChange={setChosenProjectId}
-      onSubmit={(draft) => {
-        const targetId = projectId();
-        return targetId ? createInProject(draft, targetId) : createAgent(draft);
-      }}
+      onSubmit={submit}
       onCancel={agentList().length > 0 ? cancelAgentSetup : undefined}
     />
   );

@@ -32,7 +32,7 @@ interface TasksPanelProps {
 }
 
 export function TasksPanel(props: TasksPanelProps) {
-  const { agentList } = useAgents();
+  const { agentList, modelOptions } = useAgents();
   const { approvals, pendingPrompts, respondToApprovalRequest } = useTurns();
   const threads = useAgentTasks();
   const tabs = useAgentThreads();
@@ -72,6 +72,7 @@ export function TasksPanel(props: TasksPanelProps) {
       source={desktopTasksSource()}
       failureText={props.serverId === LOCAL_SERVER_ID ? undefined : remoteAgentError}
       agents={agentList()}
+      modelOptions={modelOptions()}
       voice={createTasksVoice}
       onOpenLink={(url) => void appPort().openUrl(url)}
       onAttachmentAction={attachmentFiles.open}

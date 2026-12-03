@@ -1,3 +1,4 @@
+import { leadingAddress } from "@codebot/contracts/chat-tag-references";
 import { chatVisualItemType } from "@codebot/contracts/chat-visual";
 import type {
   AgentApproval,
@@ -406,6 +407,20 @@ export function AgentDockSurface() {
       takeover: null,
       usageLimit: null,
     };
+  function agentsToConfirm(seat: AgentDockSeatRef, text: string): string[] {
+    const value = presentation();
+    if (!value) return [];
+    const channel = [
+      ...value.availableChannels,
+      ...value.seats.flatMap((entry) => (entry.kind === "channel" ? [entry.channel] : [])),
+    ].find((entry) => seat.kind === "channel" && entry.id === seat.id);
+    const mention = leadingAddress(text).mentions[0]?.id;
+    const receives = (id: string) =>
+      seat.kind === "agent" ? id === seat.id : mention ? id === mention : channel?.members.includes(id) === true;
+    return value.agents
+      .filter((agent) => agent.confirmModel !== undefined && receives(agent.id))
+      .map((agent) => agent.id);
+  }
   const answersFor = (server: string): AgentDockChatAnswers => ({
     approval: async (approval, decision) => {
       await perform({
@@ -523,6 +538,15 @@ export function AgentDockSurface() {
             }}
             onSend={async (seat, text) => {
               const seatKey = agentDockSeatKey(seat);
+              const asked = agentsToConfirm(seat, text);
+              if (asked.length > 0) {
+                void perform(
+                  seat.kind === "channel"
+                    ? { type: "open-channel", serverId: server, channelId: seat.id, confirmAgentIds: asked }
+                    : { type: "open-agent", serverId: server, agentId: seat.id, confirmModel: true },
+                ).catch(() => undefined);
+                return { error: t("agent.modelConfirm.inMainWindow") };
+              }
               const shown = presentation()?.chats.find((chat) => agentDockSeatKey(chat.seat) === seatKey);
               const draft = seat.kind === "agent" && shown?.threads?.activeId === DRAFT_THREAD_ID;
               const taskId = draft ? DRAFT_THREAD_ID : shown?.thread?.taskId;

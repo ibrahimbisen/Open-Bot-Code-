@@ -214,6 +214,7 @@ function GeneralSection(props: { projectId: string }) {
           variant="field"
           runtime={shownRuntime()}
           label={t("project.field.model")}
+          confirmName={name().trim() || t("project.field.model")}
           onChange={(value) => {
             setRuntime(value);
             setSaved(false);
@@ -514,6 +515,7 @@ function AgentForm(props: { projectId: string; agent: ProjectAgent | null; onDon
           variant="field"
           runtime={shownRuntime()}
           label={t("project.agent.model")}
+          confirmName={name().trim() || t("agent.setup.nameFallback")}
           onChange={setRuntime}
         />
       </Field>

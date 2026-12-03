@@ -197,6 +197,13 @@ export interface AgentSettingsPanelProps {
   detailOpen?: boolean;
   children?: JSX.Element;
   onUpdateAgent: (agentId: string, updates: Omit<UpdateAgentInput, "agentId">) => Promise<void>;
+  onConfirmModel?:
+    | ((
+        agentId: string,
+        settings: AgentRuntimeSettings,
+        accountId: string | null | undefined,
+      ) => Promise<{ settings: AgentRuntimeSettings; accountId: string | null | undefined } | null>)
+    | undefined;
   onUpdateRuntimeSettings: (
     agentId: string,
     settings: AgentRuntimeSettings,
@@ -770,17 +777,23 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     };
     const agentId = props.agent.id;
     const preferred = preferredEffort ?? previous.reasoningEffort;
-    const settings: AgentRuntimeSettings = {
+    const chosen: AgentRuntimeSettings = {
       model: nextModel,
       provider: nextProvider,
       reasoningEffort: option.supportedReasoningEfforts.includes(preferred) ? preferred : option.defaultReasoningEffort,
     };
+    const confirmed = props.onConfirmModel
+      ? await props.onConfirmModel(agentId, chosen, accountId)
+      : { settings: chosen, accountId };
+    if (!confirmed || disposed || props.agent.id !== agentId) return;
+    const { settings } = confirmed;
     setDraft((state) => {
       state.runtime.provider = settings.provider;
       state.runtime.model = settings.model;
       state.runtime.reasoningEffort = settings.reasoningEffort;
     });
-    const updates = accountId === undefined ? settings : { ...settings, providerAccountId: accountId };
+    const updates =
+      confirmed.accountId === undefined ? settings : { ...settings, providerAccountId: confirmed.accountId };
     if (await saveRuntimeSettings(settings, updates, agentId)) return;
     if (props.agent.id !== agentId || !sameRuntimeSettings(draft.runtime, settings)) return;
     setDraft((state) => {
