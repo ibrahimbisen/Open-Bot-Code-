@@ -296,6 +296,7 @@ import { WORKFLOWS_PORTABLE_CAPABILITY } from "./workflows-portable-v1";
 import { WORKFLOWS_STEP_SETTINGS_CAPABILITY } from "./workflows-step-settings-v1";
 import { WORKFLOWS_SUNRA_CAPABILITY } from "./workflows-sunra-v1";
 import { WORKFLOWS_CAPABILITY } from "./workflows-v1";
+import { WORKING_STYLE_CAPABILITY } from "./working-style-v1";
 import { WORKSPACE_DIRECTORY_CAPABILITY } from "./workspace-directory-v1";
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "./workspace-only-process-limit-v1";
 
@@ -559,6 +560,7 @@ export {
   WORKFLOWS_PORTABLE_CAPABILITY,
   WORKFLOWS_STEP_SETTINGS_CAPABILITY,
   WORKFLOWS_SUNRA_CAPABILITY,
+  WORKING_STYLE_CAPABILITY,
   WORKSPACE_DIRECTORY_CAPABILITY,
   WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY,
 };
@@ -898,6 +900,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [ADVANCED_FEATURES_CAPABILITY, V10],
   [PROJECT_AGENT_PLACEMENT_CAPABILITY, V10],
   [BROWSER_SWITCH_CAPABILITY, V10],
+  [WORKING_STYLE_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

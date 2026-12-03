@@ -31,4 +31,13 @@ export const messages = {
   "reply.rule.saved": "Regra salva",
   "reply.rule.empty": "Vazio: nenhuma regra de resposta é enviada",
   "reply.rule.count": "{count} de {max} caracteres",
+  "reply.style.title": "Estilo de trabalho",
+  "reply.style.description":
+    "Como os agentes trabalham nos chats. Os agentes o recebem no chat principal e nas conversas que você abre. Ele começa ativado.",
+  "reply.style.label": "Texto do estilo de trabalho",
+  "reply.style.save": "Salvar estilo",
+  "reply.style.reset": "Usar estilo padrão",
+  "reply.style.saved": "Estilo salvo",
+  "reply.style.failed": "Não foi possível salvar o estilo de trabalho. Tente novamente.",
+  "reply.style.empty": "Vazio: nenhum estilo de trabalho é enviado",
 } as const satisfies PartialTranslation<typeof source>;

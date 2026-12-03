@@ -66,4 +66,13 @@ export const messages = {
   "reply.rule.saved": "Reguła zapisana",
   "reply.rule.empty": "Puste: nie jest wysyłana żadna reguła odpowiedzi",
   "reply.rule.count": "{count} z {max} znaków",
+  "reply.style.title": "Styl pracy",
+  "reply.style.description":
+    "Jak agenci pracują w swoich czatach. Agenci dostają go w głównym czacie i w wątkach, które otwierasz. Na początku jest włączony.",
+  "reply.style.label": "Tekst stylu pracy",
+  "reply.style.save": "Zapisz styl",
+  "reply.style.reset": "Użyj domyślnego stylu",
+  "reply.style.saved": "Styl zapisany",
+  "reply.style.failed": "Nie udało się zapisać stylu pracy. Spróbuj ponownie.",
+  "reply.style.empty": "Puste: nie jest wysyłany żaden styl pracy",
 } as const satisfies PartialTranslation<typeof source>;

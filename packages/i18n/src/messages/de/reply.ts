@@ -31,4 +31,13 @@ export const messages = {
   "reply.rule.saved": "Regel gespeichert",
   "reply.rule.empty": "Leer: Es wird keine Antwortregel gesendet",
   "reply.rule.count": "{count} von {max} Zeichen",
+  "reply.style.title": "Arbeitsweise",
+  "reply.style.description":
+    "Wie Agenten in ihren Chats arbeiten. Agenten erhalten sie in ihrem Hauptchat und in Threads, die du öffnest. Sie ist anfangs aktiv.",
+  "reply.style.label": "Text für die Arbeitsweise",
+  "reply.style.save": "Arbeitsweise speichern",
+  "reply.style.reset": "Standard verwenden",
+  "reply.style.saved": "Arbeitsweise gespeichert",
+  "reply.style.failed": "Die Arbeitsweise konnte nicht gespeichert werden. Versuche es erneut.",
+  "reply.style.empty": "Leer: Es wird keine Arbeitsweise gesendet",
 } as const satisfies PartialTranslation<typeof source>;

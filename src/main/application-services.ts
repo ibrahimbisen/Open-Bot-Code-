@@ -524,6 +524,11 @@ import { WindowsTopmostKeeper } from "./windows-topmost-keeper";
 import { createWorkflowFileExporter, type WorkflowFileExporter } from "./workflow-file-export";
 import { WorkflowFoldersService } from "./workflow-folders-service";
 import { sizeWorkflowPicture } from "./workflow-picture-size";
+import {
+  createWorkingStylePreferenceStore,
+  WORKING_STYLE_PREFERENCE_FILE,
+  type WorkingStylePreferenceStore,
+} from "./working-style-preference-store";
 
 const logger = createCodeBotLogger("application-services");
 const SETUP_FILE = "codebot-setup-v2.json";
@@ -751,6 +756,7 @@ export interface ApplicationServices {
   hostTurnLimits: HostTurnLimitsPreferenceStore;
   serverPersonality: ServerPersonalityPreferenceStore;
   replyRule: ReplyRulePreferenceStore;
+  workingStyle: WorkingStylePreferenceStore;
   promptCacheTtl: PromptCacheTtlPreferenceStore;
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
@@ -1528,6 +1534,7 @@ export async function createApplicationServices({
     join(app.getPath("userData"), SERVER_PERSONALITY_PREFERENCE_FILE),
   );
   const replyRule = new ReplyRulePreferenceStore(join(app.getPath("userData"), REPLY_RULE_PREFERENCE_FILE));
+  const workingStyle = createWorkingStylePreferenceStore(join(app.getPath("userData"), WORKING_STYLE_PREFERENCE_FILE));
   const promptCacheTtl = new PromptCacheTtlPreferenceStore(
     join(app.getPath("userData"), PROMPT_CACHE_TTL_PREFERENCE_FILE),
   );
@@ -1584,6 +1591,7 @@ export async function createApplicationServices({
       hostTurnLimits.load(),
       serverPersonality.load(),
       replyRule.load(),
+      workingStyle.load(),
       promptCacheTtl.load(),
       claudeUserSetup.load(),
       cacheExpiryCompaction.load(),
@@ -2329,6 +2337,7 @@ export async function createApplicationServices({
     skillLearner: () => localSkillLearner(skills),
     responseStyle: () => serverPersonality.responseStyle(),
     replyRule: () => replyRule.rule(),
+    workingStyle: () => workingStyle.get().style,
     timezone: () => serverTimezone.effective(),
     chosenTimezone: () => serverTimezone.get().timezone,
     extraRoutineSources: () => (workflowTriggers ? [workflowTriggers] : []),
@@ -3331,6 +3340,7 @@ export async function createApplicationServices({
       rule: replyRule,
       readTurnStepDetails: (agentId, turnId) => service.readTurnStepDetails(agentId, turnId),
     },
+    workingStyle,
     hiddenAgents: service,
     routineRunPlaces: service.routineRecords,
     agentNotificationLevels,
@@ -4326,6 +4336,7 @@ export async function createApplicationServices({
     hostTurnLimits,
     serverPersonality,
     replyRule,
+    workingStyle,
     promptCacheTtl,
     claudeUserSetup: claudeUserSetupSetting,
     advancedFeatures,

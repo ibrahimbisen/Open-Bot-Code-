@@ -30,4 +30,13 @@ export const messages = {
   "reply.rule.saved": "ルールを保存しました",
   "reply.rule.empty": "空: 返信ルールは送信されません",
   "reply.rule.count": "{count} / {max} 文字",
+  "reply.style.title": "働き方",
+  "reply.style.description":
+    "エージェントがチャットでどう働くかを決めます。エージェントのメインチャットと、あなたが開いたスレッドに適用されます。最初はオンです。",
+  "reply.style.label": "働き方のテキスト",
+  "reply.style.save": "働き方を保存",
+  "reply.style.reset": "デフォルトを使用",
+  "reply.style.saved": "働き方を保存しました",
+  "reply.style.failed": "働き方を保存できませんでした。もう一度お試しください。",
+  "reply.style.empty": "空: 働き方は送信されません",
 } as const satisfies PartialTranslation<typeof source>;

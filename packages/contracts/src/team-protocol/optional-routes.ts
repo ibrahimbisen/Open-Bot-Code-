@@ -197,6 +197,7 @@ import { WORKFLOWS_PORTABLE_CODECS } from "./workflows-portable-v1";
 import { WORKFLOWS_STEP_SETTINGS_CODECS } from "./workflows-step-settings-v1";
 import { WORKFLOWS_SUNRA_CODECS } from "./workflows-sunra-v1";
 import { WORKFLOWS_CODECS } from "./workflows-v1";
+import { WORKING_STYLE_CODECS } from "./working-style-v1";
 import { WORKSPACE_DIRECTORY_CODECS } from "./workspace-directory-v1";
 
 export type { OptionalRouteCodec } from "./admin-wire";
@@ -235,6 +236,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...MEMORY_REVIEW_CODECS,
   ...SKILL_LEARNING_CODECS,
   ...BROWSER_SWITCH_CODECS,
+  ...WORKING_STYLE_CODECS,
   ...BROWSING_MEMORY_CODECS,
   ...PROMPT_CACHE_TTL_CODECS,
   ...MODEL_STEERING_CODECS,

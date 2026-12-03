@@ -162,6 +162,7 @@ import {
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   DEFAULT_RESPONSE_STYLE,
+  effectiveWorkingStyle,
   GITHUB_CONNECTOR_MCP_SERVER_NAME,
   isContextResetMarker,
   isCustomProviderHarness,
@@ -502,6 +503,7 @@ export interface AgentServiceOptions {
   busyMessageMode?: () => BusyMessageMode;
   responseStyle?: () => ResponseStyle;
   replyRule?: () => string | null;
+  workingStyle?: () => string | null;
   agentMemoryLimit?: () => number;
   memoryReviewInterval?: () => number;
   timezone?: () => string;
@@ -1415,6 +1417,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(options.computerUseForegroundInput ? { computerUseForegroundInput: true } : {}),
       ...(options.responseStyle ? { responseStyle: options.responseStyle } : {}),
       replyRule: (agentId) => agentReplyRule(agentId, options.replyRule?.()),
+      workingStyle: () => effectiveWorkingStyle(options.workingStyle?.()),
+      personThread: (agentId, threadId) =>
+        this.#tasks.isPersonThread(agentId, threadId) &&
+        !this.messaging.store.linkForThread(threadId) &&
+        !this.channels.store.channelForThread(threadId),
       memoryReview: () => this.#memoryReview.running(),
       skillRevision: () => options.skillLearning?.() === "automatic",
       sectionTeammates: (agentId) => this.sectionTeammates(agentId),

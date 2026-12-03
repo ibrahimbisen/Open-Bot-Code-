@@ -30,4 +30,13 @@ export const messages = {
   "reply.rule.saved": "규칙이 저장됨",
   "reply.rule.empty": "비어 있음: 답장 규칙이 전송되지 않습니다",
   "reply.rule.count": "{count} / {max}자",
+  "reply.style.title": "작업 방식",
+  "reply.style.description":
+    "에이전트가 채팅에서 일하는 방식입니다. 에이전트의 기본 채팅과 사용자가 연 스레드에 적용됩니다. 처음에는 켜져 있습니다.",
+  "reply.style.label": "작업 방식 텍스트",
+  "reply.style.save": "작업 방식 저장",
+  "reply.style.reset": "기본값 사용",
+  "reply.style.saved": "작업 방식이 저장됨",
+  "reply.style.failed": "작업 방식을 저장할 수 없었습니다. 다시 시도하세요.",
+  "reply.style.empty": "비어 있음: 작업 방식이 전송되지 않습니다",
 } as const satisfies PartialTranslation<typeof source>;

@@ -6,6 +6,8 @@ export const messages = {
   "error.project.remoteFailed": "השרת לא הצליח להשלים את פעולת הפרויקט. נסה שוב.",
   "error.project.replyUnsupported": "השרת הזה לא יכול לשתף הגדרות תגובה. עדכן את השרת.",
   "error.project.replyFailed": "השרת לא הצליח לשמור את כלל התגובה. נסה שוב.",
+  "error.project.workingStyleUnsupported": "לשרת הזה אין הגדרת סגנון עבודה. עדכן את השרת.",
+  "error.project.workingStyleInvalid": "סגנון העבודה חייב להיות טקסט של עד 8,000 תווים.",
   "error.project.notFound": "הפרויקט הזה כבר לא קיים.",
   "error.project.archived": "הפרויקט הזה בארכיון. שחזר אותו קודם.",
   "error.project.nameRequired": "תן שם לפרויקט.",

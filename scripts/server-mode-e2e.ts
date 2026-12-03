@@ -22,6 +22,7 @@ import {
   isResumableSessionList,
   isSlashCommandList,
   isTurnStepDetails,
+  isWorkingStyleSettings,
   type ProjectChat,
   type SlashCommandList,
 } from "@codebot/contracts/ipc";
@@ -248,6 +249,9 @@ const { explorerScopeFolders } = await import("../src/main/explorer/explorer-roo
 const { ReplyRulePreferenceStore, REPLY_RULE_PREFERENCE_FILE } = await import(
   "../src/main/reply-rule-preference-store"
 );
+const { createWorkingStylePreferenceStore, WORKING_STYLE_PREFERENCE_FILE } = await import(
+  "../src/main/working-style-preference-store"
+);
 const { registerIpcGroup } = await import("../src/main/ipc/define-ipc-group");
 const { projectIpcHandlers } = await import("../src/main/ipc/project-handlers");
 const { explorerIpcHandlers } = await import("../src/main/ipc/explorer-handlers");
@@ -425,6 +429,8 @@ try {
   const replyRule = new ReplyRulePreferenceStore(join(userData, REPLY_RULE_PREFERENCE_FILE));
   await run(replyRule.load());
   hostRule.current = replyRule;
+  const workingStyle = createWorkingStylePreferenceStore(join(userData, WORKING_STYLE_PREFERENCE_FILE));
+  await run(workingStyle.load());
   const trashDir = join(root, "trash");
   mkdirSync(trashDir, { recursive: true });
   const hostExplorer = createExplorerService({
@@ -490,6 +496,7 @@ try {
       resumeAgentSession: (input) => agents.resumeAgentSession(input),
     },
     replies: { rule: replyRule, readTurnStepDetails: (agentId, turnId) => agents.readTurnStepDetails(agentId, turnId) },
+    workingStyle,
   });
   const port = await Effect.runPromise(server.start());
   try {
@@ -614,6 +621,7 @@ try {
       "replies",
       replyIpcHandlers({
         replyRule: hostOnly("reply rule"),
+        workingStyle: hostOnly("working style"),
         service: hostOnly("agent service"),
         remoteServers: remoteServers,
       }).replies,
@@ -908,6 +916,19 @@ try {
       "The reply rule saved from the client is in the instructions of the next chat on the server",
       JSON.stringify(ruleStart?.params).includes(RULE),
       ruleStart?.params.developerInstructions?.slice(0, 200),
+    );
+
+    const STYLE = "Hand each task out and stay free [style-home].";
+    const noStyle = await ask(IPC_ENDPOINTS.replies.getWorkingStyle.channel, null, isWorkingStyleSettings);
+    const setStyle = await ask(IPC_ENDPOINTS.replies.setWorkingStyle.channel, { style: STYLE }, isWorkingStyleSettings);
+    const styleBack = await ask(IPC_ENDPOINTS.replies.getWorkingStyle.channel, null, isWorkingStyleSettings);
+    pass(
+      "The working style of the server is read and saved from the client",
+      noStyle.style === null &&
+        setStyle.style === STYLE &&
+        workingStyle.get().style === STYLE &&
+        styleBack.style === STYLE,
+      { noStyle, setStyle, styleBack },
     );
 
     const toolTurnId = fakeEntries().find(

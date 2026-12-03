@@ -30,4 +30,12 @@ export const messages = {
   "reply.rule.saved": "规则已保存",
   "reply.rule.empty": "空：不发送回复规则",
   "reply.rule.count": "{count} / {max} 个字符",
+  "reply.style.title": "工作方式",
+  "reply.style.description": "代理在聊天中的工作方式。代理在其主聊天和您打开的会话中会收到它。默认开启。",
+  "reply.style.label": "工作方式文本",
+  "reply.style.save": "保存工作方式",
+  "reply.style.reset": "使用默认工作方式",
+  "reply.style.saved": "工作方式已保存",
+  "reply.style.failed": "无法保存工作方式。请重试。",
+  "reply.style.empty": "空：不发送工作方式",
 } as const satisfies PartialTranslation<typeof source>;

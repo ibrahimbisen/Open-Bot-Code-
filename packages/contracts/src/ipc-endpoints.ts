@@ -741,6 +741,7 @@ import type {
   WorkflowVersionInput,
   WorkflowWebhookSecret,
 } from "./ipc-workflows";
+import type { WorkingStyleSettings } from "./ipc-working-style";
 import type { MarketplaceListingLink } from "./marketplace-links";
 import type { AccountSession, MobileConnectedDevice, MobileConnectLink, MobileConnectTicket } from "./mobile-connect";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "./owner-transfer";
@@ -2157,6 +2158,8 @@ export const IPC_ENDPOINTS = {
   replies: {
     getRule: scopedQuery<ReplyRuleSettings>()("replies:get-rule"),
     setRule: scopedRequest<ReplyRuleSettings, ReplyRuleSettings>()("replies:set-rule"),
+    getWorkingStyle: scopedQuery<WorkingStyleSettings>()("replies:get-working-style"),
+    setWorkingStyle: scopedRequest<WorkingStyleSettings, WorkingStyleSettings>()("replies:set-working-style"),
     readTurnSteps: scopedRequest<TurnStepDetailsInput, TurnStepDetails>()("replies:read-turn-steps"),
   },
 } as const;

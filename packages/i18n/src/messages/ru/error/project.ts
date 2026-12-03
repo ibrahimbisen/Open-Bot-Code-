@@ -7,6 +7,8 @@ export const messages = {
   "error.project.remoteFailed": "Серверу не удалось завершить это действие с проектом. Попробуйте ещё раз.",
   "error.project.replyUnsupported": "Этот сервер не может делиться настройками ответов. Обновите сервер.",
   "error.project.replyFailed": "Серверу не удалось сохранить правило ответов. Попробуйте ещё раз.",
+  "error.project.workingStyleUnsupported": "На этом сервере нет настройки стиля работы. Обновите сервер.",
+  "error.project.workingStyleInvalid": "Стиль работы должен быть текстом не длиннее 8000 символов.",
   "error.project.notFound": "Этого проекта больше нет.",
   "error.project.archived": "Этот проект в архиве. Сначала восстановите его.",
   "error.project.nameRequired": "Дайте проекту имя.",

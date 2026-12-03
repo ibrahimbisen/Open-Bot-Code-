@@ -6,6 +6,8 @@ export const messages = {
   "error.project.remoteFailed": "تعذّر على الخادم إكمال إجراء المشروع هذا. حاول مرة أخرى.",
   "error.project.replyUnsupported": "لا يستطيع هذا الخادم مشاركة إعدادات الرد. حدّث الخادم.",
   "error.project.replyFailed": "تعذّر على الخادم حفظ قاعدة الرد. حاول مرة أخرى.",
+  "error.project.workingStyleUnsupported": "لا يحتوي هذا الخادم على إعداد أسلوب العمل. حدّث الخادم.",
+  "error.project.workingStyleInvalid": "يجب أن يكون أسلوب العمل نصًا لا يزيد على 8,000 حرف.",
   "error.project.notFound": "هذا المشروع لم يعد موجودًا.",
   "error.project.archived": "هذا المشروع مؤرشف. استعده أولًا.",
   "error.project.nameRequired": "أعطِ المشروع اسمًا.",

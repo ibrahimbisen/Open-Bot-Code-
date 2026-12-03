@@ -341,6 +341,7 @@ import { encodeTeamProtocolV8BaseCurrentEvent } from "@codebot/contracts/team-pr
 import { TEAM_PROTOCOL_V10, type TeamProtocolSupportV10 } from "@codebot/contracts/team-protocol/v10";
 import { VOICE_TRANSCRIPTION_CAPABILITY } from "@codebot/contracts/team-protocol/voice-transcription-v1";
 import { WHATSAPP_READ_ONLY_CAPABILITY } from "@codebot/contracts/team-protocol/whatsapp-read-only-v1";
+import { WORKING_STYLE_CAPABILITY } from "@codebot/contracts/team-protocol/working-style-v1";
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@codebot/contracts/team-protocol/workspace-only-process-limit-v1";
 import { isFixedSourceText, sourceText } from "@codebot/i18n/source";
 import { createCodeBotLogger, toLogValue } from "@codebot/logging";
@@ -544,6 +545,7 @@ import { routeWhatsAppStatusReactions } from "./team-api/route-whatsapp-status-r
 import { routeWhatsAppWorkingMessage } from "./team-api/route-whatsapp-working-message";
 import { routeWorkflowFolders } from "./team-api/route-workflow-folders";
 import { routeWorkflows } from "./team-api/route-workflows";
+import { routeWorkingStyle } from "./team-api/route-working-style";
 import { routeWorkspaceDirectory } from "./team-api/route-workspace-directory";
 import { UNSERVED_TEAM_CAPABILITIES } from "./team-api/unserved-capabilities";
 import { visibleWorkflowIds } from "./team-api/workflow-visibility";
@@ -1496,6 +1498,7 @@ export class TeamApiServer {
       if ((await routeExplorer(context, this.#options.explorer, this.#options.projects)) === "handled") return;
       if ((await routeSlashCommands(context, this.#options.slashCommands)) === "handled") return;
       if ((await routeReplies(context, this.#options.replies)) === "handled") return;
+      if ((await routeWorkingStyle(context, this.#options.workingStyle)) === "handled") return;
       if ((await this.#routeEvents(context)) === "handled") return;
       if ((await routeAgentImport(context, this.#options.agentImport, newAgentHidden)) === "handled") return;
       if ((await routeHermesImport(context, this.#options.hermesImport, newAgentHidden)) === "handled") return;
@@ -3042,6 +3045,7 @@ export class TeamApiServer {
         if (capability === SLASH_COMMANDS_CAPABILITY) return this.#options.slashCommands !== undefined;
         if (capability === REPLY_RULE_CAPABILITY || capability === TURN_STEP_DETAILS_CAPABILITY)
           return this.#options.replies !== undefined;
+        if (capability === WORKING_STYLE_CAPABILITY) return this.#options.workingStyle !== undefined;
         if (capability === WORKFLOWS_GITHUB_CAPABILITY) return this.#options.workflows?.github !== undefined;
         if (capability === WORKFLOWS_MEDIA_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOWS_SUNRA_CAPABILITY) return this.#options.workflows !== undefined;

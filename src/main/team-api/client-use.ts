@@ -123,6 +123,7 @@ import { WORKFLOWS_MEDIA_SERVICE_ACCOUNT_ROUTES } from "@codebot/contracts/team-
 import { WORKFLOWS_STEP_SETTINGS_ROUTES } from "@codebot/contracts/team-protocol/workflows-step-settings-v1";
 import { WORKFLOWS_SUNRA_ROUTES } from "@codebot/contracts/team-protocol/workflows-sunra-v1";
 import { WORKFLOWS_ROUTES } from "@codebot/contracts/team-protocol/workflows-v1";
+import { WORKING_STYLE_ROUTES } from "@codebot/contracts/team-protocol/working-style-v1";
 
 const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   TEAM_API_ROUTES.browser.preview,
@@ -145,6 +146,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   HOST_TIMEZONE_ROUTES.settings,
   ADVANCED_FEATURES_ROUTES.settings,
   BROWSER_SWITCH_ROUTES.settings,
+  WORKING_STYLE_ROUTES.settings,
   HOST_VOICE_MODEL_ROUTES.settings,
   HOST_SIGNAL_HOME_ROUTES.settings,
   HOST_TURN_LIMITS_ROUTES.settings,

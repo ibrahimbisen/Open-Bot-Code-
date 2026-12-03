@@ -38,4 +38,13 @@ export const messages = {
   "reply.rule.saved": "הכלל נשמר",
   "reply.rule.empty": "ריק: לא נשלח כלל תגובה",
   "reply.rule.count": "{count} מתוך {max} תווים",
+  "reply.style.title": "סגנון עבודה",
+  "reply.style.description":
+    "איך סוכנים עובדים בצ'אטים שלהם. הסוכנים מקבלים אותו בצ'אט הראשי שלהם ובשרשורים שאתה פותח. הוא פעיל מההתחלה.",
+  "reply.style.label": "טקסט של סגנון העבודה",
+  "reply.style.save": "שמירת סגנון",
+  "reply.style.reset": "שימוש בסגנון ברירת המחדל",
+  "reply.style.saved": "הסגנון נשמר",
+  "reply.style.failed": "לא ניתן לשמור את סגנון העבודה. נסה שוב.",
+  "reply.style.empty": "ריק: לא נשלח סגנון עבודה",
 } as const satisfies PartialTranslation<typeof source>;

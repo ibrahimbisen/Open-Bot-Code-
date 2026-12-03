@@ -8,6 +8,9 @@ export const messages = {
   "error.project.replyUnsupported":
     "Este servidor não consegue compartilhar configurações de resposta. Atualize o servidor.",
   "error.project.replyFailed": "O servidor não conseguiu salvar a regra de resposta. Tente novamente.",
+  "error.project.workingStyleUnsupported":
+    "Este servidor não tem a configuração de estilo de trabalho. Atualize o servidor.",
+  "error.project.workingStyleInvalid": "O estilo de trabalho deve ser um texto de no máximo 8.000 caracteres.",
   "error.project.notFound": "Este projeto não existe mais.",
   "error.project.archived": "Este projeto está arquivado. Restaure-o primeiro.",
   "error.project.nameRequired": "Dê um nome ao projeto.",
