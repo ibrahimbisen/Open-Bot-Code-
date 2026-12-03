@@ -5,7 +5,6 @@ export const messages = {
   "queue.label": "Kolejka wiadomości",
   "queue.moved": "Przeniesiono wiadomość z kolejki na pozycję {position} z {total}.",
   "queue.steerNext": "Naciśnij Enter, aby pokierować wiadomością z kolejki {position}: {preview}",
-  "queue.sendNowNext": "Naciśnij Enter, aby zatrzymać agenta i wysłać teraz wiadomość z kolejki {position}: {preview}",
   "queue.attachment": "Załącznik",
   "queue.hold.named": "Oczekiwanie – {name} pracuje w kanale {channel}",
   "queue.hold.unnamed": "Oczekiwanie – ten agent pracuje w kanale {channel}",

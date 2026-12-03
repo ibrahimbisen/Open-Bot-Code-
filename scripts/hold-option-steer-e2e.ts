@@ -105,6 +105,12 @@ try {
   check("and stays in the queue", (await rows.count()) === 3);
   await shot("hold-kept");
   await page.keyboard.up("Alt");
+
+  await open("queue-with-send-now");
+  await rows.first().getByRole("button", { name: "Stop the agent and send queued message 1 now" }).waitFor();
+  await page.keyboard.down("Alt");
+  check("a queue with Send now shows no highlight", await highlightIs(null));
+  await page.keyboard.up("Alt");
   check("the page has no errors", pageErrors.length === 0, pageErrors.join("; "));
 } finally {
   await browser.close();

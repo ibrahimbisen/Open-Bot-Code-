@@ -8,7 +8,6 @@ interface SteerHoldOptions {
   chat: Accessor<string | undefined>;
   deliveries: Accessor<readonly QueueDelivery[]>;
   allowed: Accessor<boolean>;
-  sendsNow?: Accessor<boolean>;
   steer: SteerDelivery;
 }
 
@@ -56,9 +55,7 @@ export function createSteerHold(options: SteerHoldOptions): SteerHold {
   const [phase, setPhase] = createSignal<HoldPhase>("idle");
   const inFlight = new Set<string>();
   const unconfirmed = new Set<string>();
-  const targetId = createMemo(() =>
-    options.allowed() ? nextSteerableDelivery(options.deliveries(), options.sendsNow?.() ?? false)?.id : undefined,
-  );
+  const targetId = createMemo(() => (options.allowed() ? nextSteerableDelivery(options.deliveries())?.id : undefined));
   const held = () => phase() !== "idle";
   const highlightedId = createMemo(() => (held() ? targetId() : undefined));
 

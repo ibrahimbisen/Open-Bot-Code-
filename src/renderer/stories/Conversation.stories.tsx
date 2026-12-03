@@ -2002,6 +2002,15 @@ export const ThreeQueuedMessages: Story = {
   args: { queue: queueWithItems(3), activeTurnId: "turn-active" },
 };
 
+export const QueueWithSendNow: Story = {
+  args: {
+    agent: { ...contextStoryAgent, provider: "cursor" },
+    queue: queueWithItems(3),
+    activeTurnId: "turn-active",
+    onSendQueuedMessageNow: fn(),
+  },
+};
+
 export const QueuedAfterSteerFallback: Story = {
   args: {
     activeTurnId: "turn-active",

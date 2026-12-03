@@ -5,7 +5,6 @@ export const messages = {
   "queue.label": "תור הודעות",
   "queue.moved": "הודעה בתור הועברה למקום {position} מתוך {total}.",
   "queue.steerNext": "יש להקיש Enter כדי להכווין את ההודעה בתור {position}: {preview}",
-  "queue.sendNowNext": "יש להקיש Enter כדי לעצור את הסוכן ולשלוח עכשיו את ההודעה {position} מהתור: {preview}",
   "queue.attachment": "קובץ מצורף",
   "queue.hold.named": "ממתין - {name} עובד ב-{channel}",
   "queue.hold.unnamed": "ממתין - הסוכן הזה עובד ב-{channel}",

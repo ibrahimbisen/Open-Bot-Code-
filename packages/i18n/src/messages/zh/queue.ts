@@ -5,7 +5,6 @@ export const messages = {
   "queue.label": "消息队列",
   "queue.moved": "已将排队消息移动到第 {position} 位，共 {total} 条。",
   "queue.steerNext": "按 Enter 键引导排队消息 {position}：{preview}",
-  "queue.sendNowNext": "按 Enter 键停止代理并立即发送队列中的消息 {position}：{preview}",
   "queue.attachment": "附件",
   "queue.hold.named": "等待中 - {name} 正在 {channel} 中工作",
   "queue.hold.unnamed": "等待中 - 该助手正在 {channel} 中工作",

@@ -2298,15 +2298,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     unreadFromSupported()
       ? (agentId: string) => void markAgentUnread(agentId, () => workspace.markLatestReplyUnread(agentId))
       : undefined;
-  function sendQueuedMessageNow(deliveryId: string): Promise<void> | undefined {
+  function sendQueuedMessageNow(deliveryId: string): void {
     const agentId = workspace.state.selectedId;
     const turnId = workspace.conversation()?.page?.activeTurnId;
-    if (!agentId || !turnId) return undefined;
+    if (!agentId || !turnId) return;
     const queued = queuedDeliveriesInOrder(workspace.state.queues[agentId]);
     const head = queued[0];
-    if (head?.editing && head.id !== deliveryId) return undefined;
+    if (head?.editing && head.id !== deliveryId) return;
     const ids = queued.map((delivery) => delivery.id);
-    return workspace.run(async () => {
+    void workspace.run(async () => {
       if (ids[0] !== deliveryId)
         await workspace.runtime.reorderQueue({
           agentId,

@@ -440,13 +440,13 @@ const Turns = createSimpleContext({
         });
     }
 
-    function sendQueuedMessageNow(deliveryId: string): Promise<void> | undefined {
+    function sendQueuedMessageNow(deliveryId: string) {
       const agent = activeAgent();
       const turnId = agent ? activeTurns()[agent.id] : null;
-      if (!agent || !turnId) return undefined;
+      if (!agent || !turnId) return;
       const queued = queuedDeliveriesInOrder(queues()[agent.id]);
       const head = queued[0];
-      if (head?.editing && head.id !== deliveryId) return undefined;
+      if (head?.editing && head.id !== deliveryId) return;
       const serverId = activeServerId();
       const analytics = desktopAnalytics.scope();
       const ids = queued.map((delivery) => delivery.id);
@@ -467,7 +467,7 @@ const Turns = createSimpleContext({
                   return false;
                 },
               );
-      return reorder.then((moved) => {
+      void reorder.then((moved) => {
         if (!moved || activeTurns()[agent.id] !== turnId) return;
         return port
           .interrupt({ agentId: agent.id, turnId })

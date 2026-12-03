@@ -49,6 +49,7 @@ import {
 } from "@codebot/ui/features/conversation/ContextUsage";
 import { createSteerHold } from "@codebot/ui/features/conversation/createSteerHold";
 import { type OpenWaitItem, OpenWaits } from "@codebot/ui/features/conversation/OpenWaits";
+import { nextSteerableDelivery } from "@codebot/ui/features/conversation/queue-steer";
 import { SpeakingBar } from "@codebot/ui/features/conversation/SpeakingBar";
 import { ComposerVoiceControls } from "@codebot/ui/features/conversation/VoiceRecordingMorph";
 import { useText } from "@codebot/ui/text";
@@ -360,6 +361,14 @@ export function ConversationComposer() {
     !submitting()
       ? steerComposer
       : undefined;
+  const takesQueuedKey = () =>
+    Boolean(sendQueued() && props.activeTurnId) &&
+    !channel &&
+    !steerRefused() &&
+    !editingDeliveryId() &&
+    !composerHasContent() &&
+    sharedVoicePhase() === "idle" &&
+    !submitting();
   let composerWrap: HTMLDivElement | undefined;
   const steerHold = createSteerHold({
     surface: () => composerWrap,
@@ -368,17 +377,15 @@ export function ConversationComposer() {
       return target && composerDraftKey(target);
     },
     deliveries: presentedQueueDeliveries,
-    sendsNow: () => !steers(),
-    allowed: () =>
-      Boolean(sendQueued() && props.activeTurnId) &&
-      !channel &&
-      !steerRefused() &&
-      !editingDeliveryId() &&
-      !composerHasContent() &&
-      sharedVoicePhase() === "idle" &&
-      !submitting(),
-    steer: (id) => sendQueued()?.(id),
+    allowed: () => steers() && takesQueuedKey(),
+    steer: (id) => props.onSteerQueuedMessage(id),
   });
+  const sendNextQueuedNow = () => {
+    const send = props.onSendQueuedMessageNow;
+    if (steers() || !send || !takesQueuedKey()) return undefined;
+    const next = nextSteerableDelivery(presentedQueueDeliveries(), true);
+    return next ? () => send(next.id) : undefined;
+  };
   const textOnlyCustomModel = createMemo(() => {
     const agent = props.agent;
     if (channel || agent?.provider !== "pi" || !props.onUpdateCustomProvider) return undefined;
@@ -913,7 +920,7 @@ export function ConversationComposer() {
               }}
               onSubmit={submitOrStartNewChat}
               onSteer={steerOnTab()}
-              onSteerQueued={steerHold.steerNext()}
+              onSteerQueued={steers() ? steerHold.steerNext() : sendNextQueuedNow()}
               sendShortcut={deviceSendShortcut(props.platform)}
               dictation={{ text: voiceLiveText(), final: voicePhase() === "transcribing" }}
               onPasteFiles={(files, selection, text) => pasteFiles(files, selection, undefined, text)}

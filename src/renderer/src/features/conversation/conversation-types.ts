@@ -250,7 +250,7 @@ export interface ConversationProps {
   onCancelQueuedMessage: (deliveryId: string, recipientAgentId?: string) => void;
   onCancelWait?: ((waitId: string) => void) | undefined;
   onSteerQueuedMessage: SteerDelivery;
-  onSendQueuedMessageNow?: SteerDelivery | undefined;
+  onSendQueuedMessageNow?: ((deliveryId: string) => void) | undefined;
   onUpdateQueuedMessage: (
     deliveryId: string,
     text: string,

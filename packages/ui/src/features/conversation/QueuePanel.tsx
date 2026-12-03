@@ -383,7 +383,7 @@ export function QueuePanel(props: QueuePanelProps) {
       const id = props.steerNextId;
       const delivery = id === undefined ? undefined : sourceDeliveries().find((entry) => entry.id === id);
       if (!delivery) return { id: undefined, text: "" };
-      const text = t(props.sendsNow ? "queue.sendNowNext" : "queue.steerNext", {
+      const text = t("queue.steerNext", {
         position: delivery.position ?? "",
         preview: messagePreview(delivery),
       });

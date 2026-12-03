@@ -5,7 +5,6 @@ export const messages = {
   "queue.label": "قائمة انتظار الرسائل",
   "queue.moved": "نُقلت الرسالة المنتظرة إلى الموضع {position} من {total}.",
   "queue.steerNext": "اضغط Enter لتوجيه الرسالة المنتظرة {position}: {preview}",
-  "queue.sendNowNext": "اضغط Enter لإيقاف الوكيل وإرسال الرسالة {position} من قائمة الانتظار الآن: {preview}",
   "queue.attachment": "مرفق",
   "queue.hold.named": "في الانتظار - {name} يعمل في {channel}",
   "queue.hold.unnamed": "في الانتظار - هذا الوكيل يعمل في {channel}",

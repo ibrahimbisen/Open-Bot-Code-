@@ -5,7 +5,6 @@ export const messages = {
   "queue.label": "Fila de mensagens",
   "queue.moved": "Mensagem na fila movida para a posição {position} de {total}.",
   "queue.steerNext": "Pressione Enter para orientar com a mensagem na fila {position}: {preview}",
-  "queue.sendNowNext": "Pressione Enter para parar o agente e enviar agora a mensagem na fila {position}: {preview}",
   "queue.attachment": "Anexo",
   "queue.hold.named": "Aguardando - {name} está trabalhando em {channel}",
   "queue.hold.unnamed": "Aguardando - este agente está trabalhando em {channel}",
