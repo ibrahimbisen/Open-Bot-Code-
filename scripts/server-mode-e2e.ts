@@ -42,6 +42,7 @@ import {
 } from "@codebot/contracts/team-protocol/replies-v1";
 import { SLASH_COMMANDS_CAPABILITY, SLASH_COMMANDS_ROUTES } from "@codebot/contracts/team-protocol/slash-commands-v1";
 import { TEAM_ABSENT_CAPABILITIES_HEADER, TEAM_PROTOCOL_V10 } from "@codebot/contracts/team-protocol/v10";
+import { WORKING_STYLE_CAPABILITY } from "@codebot/contracts/team-protocol/working-style-v1";
 import { sourceText } from "@codebot/i18n/source";
 import { plugin } from "bun";
 import { Effect } from "effect";
@@ -554,9 +555,10 @@ try {
       SLASH_COMMANDS_CAPABILITY,
       REPLY_RULE_CAPABILITY,
       TURN_STEP_DETAILS_CAPABILITY,
+      WORKING_STYLE_CAPABILITY,
     ];
     pass(
-      "The host serves projects, explorer, slash commands, reply rule and step details to a protocol 10 client",
+      "The host serves projects, explorer, slash commands, reply rule, step details and working style to a protocol 10 client",
       compatibility.status === 200 && NEW_CAPABILITIES.every((capability) => served.includes(`"${capability}"`)),
       {
         status: compatibility.status,
