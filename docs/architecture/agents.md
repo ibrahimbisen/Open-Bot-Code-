@@ -136,6 +136,13 @@ each line notified the user (#14730). The lifecycle
 keeps the newest quiet turns and the newest such turns in memory only, so after a restart such a turn
 shows.
 
+A subagent that `SendMessage` resumes keeps its `task_id` and gets a new `run_id`. Its `task_started` and
+`task_notification` name the `SendMessage` call in `tool_use_id`, but its messages keep the first `Agent` call in
+`parent_tool_use_id` (Claude Code 2.1.309 and 2.1.336). `subagent-updates.ts` therefore finds the card by the
+`taskId` that it stores on it, opens that card again, and ignores a message of an older run. A `thread/resume`
+gives Claude the newest stored cards of the thread, so this also works after an app restart. The host sends the
+number of running subagents of all threads in `subagentTurns`. `bun scripts/claude-subagent-count-e2e.ts` checks it.
+
 A completed turn that a teammate's message started (`origin: "agent"`: a request from another agent,
 or its answer) is work between agents. Its answer shows in the chat and counts as unread, but the
 desktop, the web client and the phone show no notification for it and play no completion sound

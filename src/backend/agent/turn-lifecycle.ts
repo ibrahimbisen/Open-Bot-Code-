@@ -447,7 +447,8 @@ export class TurnLifecycle {
   readonly #lastEventAt = new Map<string, number>();
   readonly #codexChildren = new Map<string, CodexSubagentParent>();
   readonly #codexChildTurns = new Map<string, { turnId: string; client: AgentClient }>();
-  readonly #subagentTurns = new Map<string, Set<string>>();
+  readonly #subagentTurns = new Map<string, Map<string, number>>();
+  readonly #resumedSubagents = new Set<string>();
   readonly #waitingThreads = new Map<string, { agentId: string; client: AgentClient; since: number }>();
   readonly #archivableRoutineSessions = new Set<string>();
 
@@ -474,11 +475,12 @@ export class TurnLifecycle {
     return this.#failedTurns;
   }
 
-  subagentTurns(agentIds: ReadonlySet<string>): Array<{ agentId: string; turnId: string }> {
-    const turns: Array<{ agentId: string; turnId: string }> = [];
-    for (const [agentId, turnIds] of this.#subagentTurns) {
-      const turnId = [...turnIds].at(-1);
-      if (turnId && agentIds.has(agentId)) turns.push({ agentId, turnId });
+  subagentTurns(agentIds: ReadonlySet<string>): Array<{ agentId: string; turnId: string; running: number }> {
+    const turns: Array<{ agentId: string; turnId: string; running: number }> = [];
+    for (const [agentId, counts] of this.#subagentTurns) {
+      const turnId = [...counts.keys()].at(-1);
+      const running = [...counts.values()].reduce((sum, count) => sum + count, 0);
+      if (turnId && agentIds.has(agentId)) turns.push({ agentId, turnId, running });
     }
     return turns;
   }
@@ -3506,6 +3508,11 @@ export class TurnLifecycle {
       this.#itemTurns.set(id, turnId);
     }
     const previous = message.subagents;
+    for (const subagent of subagents) {
+      const before = previous?.find((candidate) => candidate.id === subagent.id);
+      if (subagent.status === "running" && before && before.status !== "running")
+        this.#resumedSubagents.add(subagent.id);
+    }
     if (
       ![...this.#runningTurns.values()].some(
         (running) =>
@@ -3518,10 +3525,12 @@ export class TurnLifecycle {
         if (
           subagent.background &&
           subagent.status !== "running" &&
+          !this.#resumedSubagents.has(subagent.id) &&
           previous?.find((candidate) => candidate.id === subagent.id)?.status === "running"
         )
           this.#unreadReports.set(key, (this.#unreadReports.get(key) ?? new Map()).set(subagent.id, turnId));
     }
+    for (const subagent of subagents) if (subagent.status !== "running") this.#resumedSubagents.delete(subagent.id);
     message.itemType = CONVERSATION_SUBAGENTS_ITEM_TYPE;
     message.text = conversationSubagentsText(subagents);
     message.subagents = subagents;
@@ -3547,10 +3556,10 @@ export class TurnLifecycle {
   }
 
   #trackSubagents(agentId: string, turnId: string, subagents: readonly ConversationSubagent[] | undefined): boolean {
-    const running = subagents?.some((subagent) => subagent.status === "running") === true;
+    const running = subagents?.filter((subagent) => subagent.status === "running").length ?? 0;
     const turns = this.#subagentTurns.get(agentId);
-    if (running === (turns?.has(turnId) === true)) return false;
-    if (running) this.#subagentTurns.set(agentId, (turns ?? new Set()).add(turnId));
+    if (running === (turns?.get(turnId) ?? 0)) return false;
+    if (running > 0) this.#subagentTurns.set(agentId, (turns ?? new Map()).set(turnId, running));
     else if (turns) {
       turns.delete(turnId);
       if (turns.size === 0) this.#subagentTurns.delete(agentId);

@@ -239,7 +239,7 @@ export interface AgentRuntimeSnapshot {
   usageLimits?: Array<{ agentId: string; resetsAt: number | null }>;
   usageLimitedModels?: AgentModelChoice[];
   failedModels?: AgentModelChoice[];
-  subagentTurns?: Array<{ agentId: string; turnId: string }>;
+  subagentTurns?: Array<{ agentId: string; turnId: string; running?: number }>;
   backgroundWork?: Array<{ agentId: string; taskId: string | null; since: number }>;
 }
 
@@ -314,7 +314,12 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
       (Array.isArray(value.subagentTurns) &&
         value.subagentTurns.length <= INPUT_LIMITS.agents &&
         value.subagentTurns.every(
-          (turn) => isDynamicRecord(turn) && isIdentifier(turn.agentId) && isIdentifier(turn.turnId),
+          (turn) =>
+            isDynamicRecord(turn) &&
+            isIdentifier(turn.agentId) &&
+            isIdentifier(turn.turnId) &&
+            (turn.running === undefined ||
+              (isNumber(turn.running) && Number.isSafeInteger(turn.running) && turn.running >= 0)),
         ))) &&
     (value.backgroundWork === undefined ||
       (Array.isArray(value.backgroundWork) &&

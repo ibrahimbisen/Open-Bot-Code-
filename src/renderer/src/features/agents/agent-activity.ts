@@ -13,8 +13,17 @@ import { runningSubagentCounts, type SubagentList } from "./running-subagents";
 
 export function createAgentActivity() {
   const { agentList } = useAgents();
-  const { activeTurns, subagentTurns, queues, failedTurns, usageLimits, pendingPrompts, pendingApprovals, approvals } =
-    useTurns();
+  const {
+    activeTurns,
+    subagentTurns,
+    subagentCounts,
+    queues,
+    failedTurns,
+    usageLimits,
+    pendingPrompts,
+    pendingApprovals,
+    approvals,
+  } = useTurns();
   const { unreadReplies, recentReplies } = useConversation();
   const agentTasks = useAgentTasks();
   const subagentLists = useSubagentLists();
@@ -69,6 +78,7 @@ export function createAgentActivity() {
       runningSubagentCounts({
         agentIds: agentList().map((agent) => agent.id),
         subagentTurns: subagentTurns(),
+        reported: subagentCounts(),
         lists: subagentLists,
       }),
     ),
