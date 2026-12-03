@@ -4,6 +4,7 @@ import type { AgentMessage as RendererAgentMessage } from "@codebot/ui/data";
 import { onCleanup, type ParentProps } from "solid-js";
 import { fn } from "storybook/test";
 import { AuthProvider } from "../src/features/account/account-context";
+import { AdvancedFeaturesProvider } from "../src/features/advanced/advanced-features-context";
 import { type Conversation, createConversationController } from "../src/features/conversation/Conversation";
 import { ConversationView } from "../src/features/conversation/ConversationView";
 import { ConversationControllerProvider } from "../src/features/conversation/conversation-controller-context";
@@ -70,7 +71,9 @@ export function StoryAppProviders(props: ParentProps) {
         <SetupProvider>
           <SettingsProvider>
             <ServersProvider>
-              <UsageProvider>{props.children}</UsageProvider>
+              <AdvancedFeaturesProvider>
+                <UsageProvider>{props.children}</UsageProvider>
+              </AdvancedFeaturesProvider>
             </ServersProvider>
           </SettingsProvider>
         </SetupProvider>
