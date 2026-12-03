@@ -1,7 +1,6 @@
 import type { LivePage } from "@codebot/contracts/ipc";
 import {
   AppWindow,
-  Badge,
   Button,
   ErrorReference,
   IconButton,
@@ -13,7 +12,6 @@ import {
   SelectValue,
   Skeleton,
   TriangleAlert,
-  UserRoundPlus,
 } from "@codebot/ui";
 import { createListVirtualizer } from "@codebot/ui/components/createListVirtualizer";
 import { FileSearch } from "@codebot/ui/features/files/FileList";
@@ -23,8 +21,11 @@ import { errorReference } from "@codebot/user-errors";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, Match, onSettled, Show, Switch, untrack } from "solid-js";
 import { createPageHeaderFrame } from "../window/page-header-frame";
+import { LivePageCard } from "./LivePageCard";
 import { LivePageShare } from "./LivePageShare";
+import { createLivePagePreviews } from "./live-page-previews";
 import type { LivePagesController } from "./live-pages-controller";
+import { CARD_GAP, livePagesGrid } from "./live-pages-grid";
 import {
   filterLivePages,
   LIVE_PAGE_FILTER_LABEL,
@@ -38,10 +39,10 @@ import {
   sortLivePages,
 } from "./live-pages-view";
 
-const ROW_HEIGHT = 52;
-const OVERSCAN = 10;
+const OVERSCAN = 1;
+const FALLBACK_WIDTH = 900;
 const CLOCK_MS = 60_000;
-const LOADING_ROWS = [0, 1, 2, 3, 4, 5];
+const LOADING_CARDS = [0, 1, 2, 3, 4, 5, 6, 7];
 
 export interface LivePagesListProps {
   pages: LivePagesController;
@@ -107,7 +108,7 @@ export function LivePagesList(props: LivePagesListProps): JSX.Element {
           </Match>
           <Match when={state().phase === "loading"}>
             <div class="live-pages-loading" role="status" aria-busy="true" aria-label={t("livePages.loading")}>
-              <For each={LOADING_ROWS}>{() => <Skeleton class="live-pages-skeleton" />}</For>
+              <For each={LOADING_CARDS}>{() => <Skeleton class="live-pages-skeleton" />}</For>
             </div>
           </Match>
           <Match when={all().length === 0}>
@@ -142,7 +143,7 @@ function Message(props: {
 }): JSX.Element {
   return (
     <div class="file-list-message" role={props.tone === "danger" ? "alert" : "status"}>
-      <Show when={props.tone === "danger"}>
+      <Show when={props.tone === "danger"} fallback={<AppWindow class="live-pages-message-icon" aria-hidden="true" />}>
         <TriangleAlert class="file-list-message-icon" aria-hidden="true" />
       </Show>
       <p class="file-list-message-title">{props.title}</p>
@@ -212,14 +213,64 @@ function LivePagesResults(
     return (props.activePath === null ? undefined : indexByPath().get(props.activePath)) ?? 0;
   });
 
+  const previews = createLivePagePreviews(untrack(() => props.pages.preview));
+  createEffect(
+    () => props.all,
+    (pages) => previews.refresh(pages),
+  );
+
   let scroller: HTMLDivElement | undefined;
+  let gridElement: HTMLUListElement | undefined;
+  const [width, setWidth] = createSignal(FALLBACK_WIDTH);
+  const grid = createMemo(() => livePagesGrid(width()));
   const virtualizer = createListVirtualizer({
-    rows: createMemo(() => rows().map((page) => ({ key: page.path, size: ROW_HEIGHT }))),
+    rows: createMemo(() => {
+      const { columns, rowHeight } = grid();
+      return Array.from({ length: Math.ceil(rows().length / columns) }, (_, row) => ({
+        key: `${columns}-${row}`,
+        size: rowHeight,
+      }));
+    }),
     getScrollElement: () => scroller,
     scrollMargin: () => 0,
-    pinnedIndex: activeIndex,
+    pinnedIndex: createMemo(() => Math.floor(activeIndex() / grid().columns)),
     overscan: OVERSCAN,
   });
+  const cards = createMemo(() => {
+    const { columns, cardWidth, cardHeight } = grid();
+    return virtualizer.items().flatMap(({ index: row, start }) =>
+      rows()
+        .slice(row * columns, (row + 1) * columns)
+        .map((page, column) => ({
+          page,
+          index: row * columns + column,
+          style: {
+            top: `${start}px`,
+            "inset-inline-start": `${column * (cardWidth + CARD_GAP)}px`,
+            width: `${cardWidth}px`,
+            height: `${cardHeight}px`,
+          },
+        })),
+    );
+  });
+
+  onSettled(() => {
+    const measure = () => {
+      if (gridElement && gridElement.clientWidth > 0) setWidth(gridElement.clientWidth);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (gridElement) observer.observe(gridElement);
+    return () => {
+      observer.disconnect();
+      previews.dispose();
+    };
+  });
+
+  const revealCard = (index: number) => {
+    const row = Math.floor(index / untrack(grid).columns);
+    queueMicrotask(() => virtualizer.reveal(row, row));
+  };
 
   const focusRow = (path: string) =>
     requestAnimationFrame(() => {
@@ -233,16 +284,20 @@ function LivePagesResults(
     const page = list[next];
     if (!page) return;
     props.onActivePathChange(page.path);
-    queueMicrotask(() => virtualizer.reveal(next, next));
+    revealCard(next);
     focusRow(page.path);
   }
 
   function onRowKeyDown(event: KeyboardEvent, index: number): void {
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    const page = Math.max(1, Math.floor((scroller?.clientHeight ?? ROW_HEIGHT) / ROW_HEIGHT) - 1);
+    const { columns, rowHeight } = untrack(grid);
+    const page = columns * Math.max(1, Math.floor((scroller?.clientHeight ?? rowHeight) / rowHeight));
+    const forward = scroller && getComputedStyle(scroller).direction === "rtl" ? -1 : 1;
     const targets: Record<string, number> = {
-      ArrowDown: index + 1,
-      ArrowUp: index - 1,
+      ArrowDown: index + columns,
+      ArrowUp: index - columns,
+      ArrowRight: index + forward,
+      ArrowLeft: index - forward,
       Home: 0,
       End: untrack(rows).length - 1,
       PageDown: index + page,
@@ -251,14 +306,16 @@ function LivePagesResults(
     const target = targets[event.key];
     if (target === undefined) return;
     event.preventDefault();
-    moveTo(target);
+    const last = untrack(rows).length - 1;
+    const stays = (event.key === "ArrowUp" && target < 0) || (event.key === "ArrowDown" && index === last);
+    moveTo(stays ? index : target);
   }
 
   onSettled(() => {
     const path = untrack(() => props.activePath);
     const index = path === null ? undefined : untrack(indexByPath).get(path);
     if (path === null || index === undefined) return;
-    queueMicrotask(() => virtualizer.reveal(index, index));
+    revealCard(index);
     focusRow(path);
   });
 
@@ -279,7 +336,7 @@ function LivePagesResults(
           value={props.query.search}
           onChange={(value) => props.onQueryChange({ search: value })}
         />
-        <fieldset class="file-list-filters" aria-label={t("livePages.filter.label")}>
+        <fieldset class="file-list-filters live-pages-filters" aria-label={t("livePages.filter.label")}>
           <For each={LIVE_PAGE_FILTERS}>
             {(name) => (
               <Button
@@ -328,110 +385,30 @@ function LivePagesResults(
       </Show>
       <div class="live-pages-scroll" hidden={rows().length === 0} ref={(element) => (scroller = element)}>
         <ul
-          class="live-pages-rows"
+          class="live-pages-grid"
           aria-label={t("livePages.title")}
           style={{ height: `${virtualizer.totalSize()}px` }}
+          ref={(element) => (gridElement = element)}
         >
-          <For each={virtualizer.items()} keyed={(item) => item.key}>
-            {(item) => {
-              const index = () => indexByPath().get(String(item().key)) ?? -1;
-              return (
-                <Show when={rows()[index()]}>
-                  {(page) => (
-                    <LivePageRow
-                      page={page()}
-                      position={index()}
-                      total={rows().length}
-                      top={item().start}
-                      active={index() === activeIndex()}
-                      time={livePageTime(page(), now(), locale(), format)}
-                      onFocus={() => props.onActivePathChange(page().path)}
-                      onKeyDown={(event) => onRowKeyDown(event, index())}
-                      onOpen={() => props.onOpen(page())}
-                      onShare={() => props.onShare(page())}
-                    />
-                  )}
-                </Show>
-              );
-            }}
+          <For each={cards()} keyed={(card) => card.page.path}>
+            {(card) => (
+              <LivePageCard
+                page={card().page}
+                previews={previews}
+                position={card().index}
+                total={rows().length}
+                style={card().style}
+                active={card().index === activeIndex()}
+                time={livePageTime(card().page, now(), locale(), format)}
+                onFocus={() => props.onActivePathChange(card().page.path)}
+                onKeyDown={(event) => onRowKeyDown(event, card().index)}
+                onOpen={() => props.onOpen(card().page)}
+                onShare={() => props.onShare(card().page)}
+              />
+            )}
           </For>
         </ul>
       </div>
     </>
-  );
-}
-
-function LivePageRow(props: {
-  page: LivePage;
-  position: number;
-  total: number;
-  top: number;
-  active: boolean;
-  time: string;
-  onFocus: () => void;
-  onKeyDown: (event: KeyboardEvent) => void;
-  onOpen: () => void;
-  onShare: () => void;
-}): JSX.Element {
-  const { t } = useText();
-  const tabindex = () => (props.active ? 0 : -1);
-  const meta = () =>
-    [props.page.mine ? "" : t("livePages.sharedBy", { name: props.page.ownerName }), props.time].filter(Boolean);
-  return (
-    <li
-      class="live-pages-row"
-      aria-setsize={props.total}
-      aria-posinset={props.position + 1}
-      style={{ top: `${props.top}px` }}
-    >
-      <Button
-        type="button"
-        variant="ghost"
-        class="live-pages-row-main"
-        data-live-page={props.page.path}
-        data-cuelume-tap="navigate"
-        tabindex={tabindex()}
-        onFocus={() => props.onFocus()}
-        onKeyDown={(event: KeyboardEvent) => props.onKeyDown(event)}
-        onClick={() => props.onOpen()}
-      >
-        <span class="live-pages-row-icon" aria-hidden="true">
-          <AppWindow />
-        </span>
-        <span class="file-row-copy">
-          <span class="file-row-name" title={props.page.name}>
-            {props.page.name}
-          </span>
-          <span class="file-row-meta">
-            <For each={meta()}>
-              {(part, index) => (
-                <>
-                  <Show when={index() > 0}>
-                    <span aria-hidden="true"> · </span>
-                  </Show>
-                  <span class="file-row-meta-part">{part}</span>
-                </>
-              )}
-            </For>
-          </span>
-        </span>
-        <Show when={!props.page.canEdit}>
-          <Badge variant="outline">{t("livePages.readOnly")}</Badge>
-        </Show>
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        tabindex={tabindex()}
-        aria-label={t("livePages.sharePage", { name: props.page.name })}
-        onFocus={() => props.onFocus()}
-        onKeyDown={(event: KeyboardEvent) => props.onKeyDown(event)}
-        onClick={() => props.onShare()}
-      >
-        <UserRoundPlus aria-hidden="true" />
-        {t("livePages.share.action")}
-      </Button>
-    </li>
   );
 }

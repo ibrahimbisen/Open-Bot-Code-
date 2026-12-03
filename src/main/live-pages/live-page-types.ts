@@ -29,7 +29,7 @@ export interface LiveFileHead {
 
 export interface LivePagesDav {
   search(): Effect.Effect<{ pages: LivePage[]; complete: boolean }, LivePagesError>;
-  get(path: string): Effect.Effect<LiveFile, LivePagesError>;
+  get(path: string, maxBytes?: number): Effect.Effect<LiveFile, LivePagesError>;
   head(path: string): Effect.Effect<LiveFileHead, LivePagesError>;
   put(path: string, text: string, ifMatch: string | null): Effect.Effect<string, LivePagesError>;
 }

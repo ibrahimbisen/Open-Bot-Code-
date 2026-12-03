@@ -29,6 +29,8 @@ export const messages = {
   "livePages.openSettings": "設定を開く",
   "livePages.sharedBy": "{name} さんが共有",
   "livePages.readOnly": "読み取り専用",
+  "livePages.preview.none": "プレビューなし",
+  "livePages.preview.failed": "プレビューに失敗しました",
   "livePages.sharePage": "{name} を共有",
   "livePages.reload": "ページを再読み込み",
   "livePages.reloadFailed": "ページを再読み込みできませんでした。",

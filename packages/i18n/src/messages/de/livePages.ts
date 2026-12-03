@@ -28,6 +28,8 @@ export const messages = {
   "livePages.openSettings": "Einstellungen öffnen",
   "livePages.sharedBy": "Geteilt von {name}",
   "livePages.readOnly": "Nur lesen",
+  "livePages.preview.none": "Keine Vorschau",
+  "livePages.preview.failed": "Vorschau fehlgeschlagen",
   "livePages.sharePage": "{name} teilen",
   "livePages.reload": "Seite neu laden",
   "livePages.reloadFailed": "Die Seite konnte nicht neu geladen werden.",

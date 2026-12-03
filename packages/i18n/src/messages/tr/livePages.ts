@@ -28,6 +28,8 @@ export const messages = {
   "livePages.openSettings": "Ayarlar’ı aç",
   "livePages.sharedBy": "Paylaşan: {name}",
   "livePages.readOnly": "Salt okunur",
+  "livePages.preview.none": "Önizleme yok",
+  "livePages.preview.failed": "Önizleme başarısız",
   "livePages.sharePage": "Paylaş: {name}",
   "livePages.reload": "Sayfayı yenile",
   "livePages.reloadFailed": "Sayfa yeniden yüklenemedi.",

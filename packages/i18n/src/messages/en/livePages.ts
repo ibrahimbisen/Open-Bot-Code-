@@ -27,6 +27,8 @@ export const messages = defineMessages("livePages", {
   "livePages.openSettings": "Open Settings",
   "livePages.sharedBy": "Shared by {name}",
   "livePages.readOnly": "Read only",
+  "livePages.preview.none": "No preview",
+  "livePages.preview.failed": "Preview failed",
   "livePages.sharePage": "Share {name}",
   "livePages.reload": "Reload page",
   "livePages.reloadFailed": "The page could not be reloaded.",

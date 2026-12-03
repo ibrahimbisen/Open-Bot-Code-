@@ -421,7 +421,14 @@ import type {
   LivePageShareRemoveInput,
   LivePageSharesInput,
 } from "./ipc-live-page-shares";
-import type { LivePageOpenInput, LivePagePlacement, LivePageState, LivePagesList } from "./ipc-live-pages";
+import type {
+  LivePageOpenInput,
+  LivePagePlacement,
+  LivePagePreview,
+  LivePagePreviewInput,
+  LivePageState,
+  LivePagesList,
+} from "./ipc-live-pages";
 import type {
   LocalModelServerCandidate,
   LocalModelServerRefreshInput,
@@ -1377,6 +1384,7 @@ export const IPC_ENDPOINTS = {
   },
   livePages: {
     list: request<undefined, LivePagesList>()("live-pages:list"),
+    preview: request<LivePagePreviewInput, LivePagePreview>()("live-pages:preview"),
     open: request<LivePageOpenInput, LivePageState>()("live-pages:open"),
     close: request<undefined, void>()("live-pages:close"),
     reload: request<undefined, void>()("live-pages:reload"),

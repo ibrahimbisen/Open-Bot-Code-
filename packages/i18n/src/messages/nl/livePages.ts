@@ -28,6 +28,8 @@ export const messages = {
   "livePages.openSettings": "Open Instellingen",
   "livePages.sharedBy": "Gedeeld door {name}",
   "livePages.readOnly": "Alleen-lezen",
+  "livePages.preview.none": "Geen voorbeeld",
+  "livePages.preview.failed": "Voorbeeld mislukt",
   "livePages.sharePage": "{name} delen",
   "livePages.reload": "Pagina herladen",
   "livePages.reloadFailed": "De pagina kon niet worden herladen.",

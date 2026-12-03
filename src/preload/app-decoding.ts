@@ -86,6 +86,7 @@ import {
   isVoiceTurnPause,
   isXaiSpeechVoice,
   type LivePagePerson,
+  type LivePagePreview,
   type LivePageShare,
   type LivePageState,
   type LivePagesList,
@@ -100,6 +101,7 @@ import {
   parseGitHubConnectorRepositories,
   parseGitHubConnectorStatus,
   parseLivePagePeople,
+  parseLivePagePreview,
   parseLivePageShares,
   parseLivePageState,
   parseLivePagesList,
@@ -706,6 +708,12 @@ export function decodeCloudSyncStatus(value: unknown): CloudSyncStatus {
   const status = parseCloudSyncStatus(value);
   if (!status) throw new Error("Invalid Cloud Sync response.");
   return status;
+}
+
+export function decodeLivePagePreview(value: unknown): LivePagePreview {
+  const preview = parseLivePagePreview(value);
+  if (!preview) throw new Error("Invalid live page preview.");
+  return preview;
 }
 
 export function decodeLivePagesList(value: unknown): LivePagesList {

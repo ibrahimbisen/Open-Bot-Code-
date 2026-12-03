@@ -326,6 +326,9 @@ import {
 } from "./linux-wayland-output";
 import { LivePageHost } from "./live-pages/live-page-host";
 import { LivePageLocalKeysFile } from "./live-pages/live-page-local-keys";
+import { LivePagePreviewCache } from "./live-pages/live-page-preview-cache";
+import { LivePagePreviewRenderer } from "./live-pages/live-page-preview-renderer";
+import { LivePagePreviews } from "./live-pages/live-page-previews";
 import { LivePageShares } from "./live-pages/live-page-shares";
 import { createLivePagesDav } from "./live-pages/live-pages-dav";
 import { LivePagesService } from "./live-pages/live-pages-service";
@@ -573,6 +576,7 @@ const INGRESS_QUEUE_KEY_FILE = "codebot-ingress-queue-key-v1.json";
 const MCP_OAUTH_FILE = "codebot-mcp-oauth-v1.json";
 const MCP_OAUTH_PROXY_FILE = "codebot-mcp-oauth-proxy-v1.json";
 const CLOUD_SYNC_FILE = "codebot-cloud-sync-v1.json";
+const LIVE_PAGE_PREVIEWS_DIRECTORY = "live-page-previews";
 const LIVE_PAGE_KEYS_FILE = "codebot-live-page-keys-v1.json";
 const GITHUB_CONNECTOR_FILE = "codebot-github-connector-v1.json";
 const ONEPASSWORD_CONNECTOR_FILE = "codebot-onepassword-connector-v1.json";
@@ -696,6 +700,7 @@ export interface ApplicationServices {
   relayedMessagingInstalls: RelayedMessagingInstalls;
   cloudSync: CloudSyncService;
   livePages: LivePagesService;
+  livePagePreviews: LivePagePreviews;
   livePageShares: LivePageShares;
   githubConnector: GitHubConnectorService;
   onePasswordConnector: OnePasswordConnectorService;
@@ -1839,12 +1844,13 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.cloudSync, "Cloud Sync", () => Effect.runPromise(cloudSync.dispose()));
   const livePageKeys = new LivePageLocalKeysFile(join(app.getPath("userData"), LIVE_PAGE_KEYS_FILE));
   await Effect.runPromise(livePageKeys.load());
+  const livePagesDav = createLivePagesDav({
+    fetch: cloudSyncFetch,
+    record: () => cloudSync.record(),
+    onUnauthorized: () => cloudSync.reportUnauthorized(cloudSync.record()),
+  });
   const livePages = new LivePagesService({
-    dav: createLivePagesDav({
-      fetch: cloudSyncFetch,
-      record: () => cloudSync.record(),
-      onUnauthorized: () => cloudSync.reportUnauthorized(cloudSync.record()),
-    }),
+    dav: livePagesDav,
     host: new LivePageHost({
       getWindow: () => windows.getMainWindow(),
       preloadPath: join(__dirname, "../preload/livePage.cjs"),
@@ -1857,6 +1863,13 @@ export async function createApplicationServices({
     cloudSync,
   });
   teardown.push(TEARDOWN_ORDER.livePages, "the live pages", () => Effect.runPromise(livePages.dispose()));
+  const livePagePreviews = new LivePagePreviews({
+    dav: livePagesDav,
+    renderer: new LivePagePreviewRenderer(),
+    cache: new LivePagePreviewCache(join(app.getPath("userData"), LIVE_PAGE_PREVIEWS_DIRECTORY), secretCipher),
+    cloudSync,
+  });
+  teardown.push(TEARDOWN_ORDER.livePages, "the live page previews", () => livePagePreviews.dispose());
   const livePageShares = new LivePageShares({
     fetch: cloudSyncFetch,
     record: () => cloudSync.record(),
@@ -4276,6 +4289,7 @@ export async function createApplicationServices({
     relayedMessagingInstalls: new RelayedMessagingInstalls(remoteServers),
     cloudSync,
     livePages,
+    livePagePreviews,
     livePageShares,
     githubConnector,
     onePasswordConnector,
