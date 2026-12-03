@@ -560,6 +560,24 @@ export function isOpusModel(model: string): boolean {
   return /(?:^|[^a-z])opus(?:[^a-z]|$)/i.test(model);
 }
 
+function modelIdOf(model: string): string {
+  return model.slice(model.indexOf("/") + 1);
+}
+
+export function isHaikuModel(model: string): boolean {
+  return /(?:^|[^a-z])haiku(?:[^a-z]|$)/i.test(modelIdOf(model));
+}
+
+export function isClaudeModel(runtime: { provider: string; model: string }): boolean {
+  if (runtime.provider !== "claude" || runtime.model === "") return false;
+  const own = modelIdOf(runtime.model) === runtime.model;
+  return own || /(?:^|[^a-z])(?:claude|opus|sonnet|haiku|fable)(?:[^a-z]|$)/i.test(modelIdOf(runtime.model));
+}
+
+export function isBelowOpus(runtime: { provider: string; model: string }): boolean {
+  return isClaudeModel(runtime) && !isOpusModel(runtime.model);
+}
+
 export function newAgentModel<Option extends { provider: string; id: AgentModelId }>(
   provider: AgentProviderId,
   models: readonly Option[],

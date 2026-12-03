@@ -1,4 +1,4 @@
-import { isOpusModel } from "@codebot/contracts/agent-providers";
+import { isBelowOpus } from "@codebot/contracts/agent-providers";
 import type { AgentModelId, AgentProviderId, AgentReasoningEffort } from "@codebot/contracts/ipc";
 import { createSignal } from "solid-js";
 import { confirmStateChanged, modelConfirmed, rememberModelConfirmed } from "./model-confirm-storage";
@@ -25,7 +25,6 @@ export interface ModelConfirmRequest {
   kind: "change" | "chat" | "channel" | "create";
   agentName: string;
   modelName: string;
-  claude: boolean;
   opus: OpusChoice | undefined;
   useOpus: (opus: OpusChoice) => Promise<void>;
 }
@@ -82,11 +81,6 @@ function opusOf(serverId: string): OpusChoice | undefined {
   return hosts.at(-1)?.opus(serverId);
 }
 
-function worthAsking(serverId: string, runtime: ModelRuntime): boolean {
-  if (runtime.model === "" || isOpusModel(runtime.model)) return false;
-  return runtime.provider === "claude" || opusOf(serverId) !== undefined;
-}
-
 export function agentToConfirm(
   agent: { id: string; name: string; pendingRuntime?: ModelRuntime | null | undefined } & ModelRuntime,
   modelName: (runtime: ModelRuntime) => string | undefined,
@@ -96,9 +90,7 @@ export function agentToConfirm(
 }
 
 export function agentsNeedConfirm(serverId: string, agents: readonly ModelConfirmAgent[]): ModelConfirmAgent[] {
-  return agents.filter(
-    (agent) => !modelConfirmed(serverId, agent.id, agent) && hosts.length > 0 && worthAsking(serverId, agent),
-  );
+  return agents.filter((agent) => !modelConfirmed(serverId, agent.id, agent) && hosts.length > 0 && isBelowOpus(agent));
 }
 
 export function shortModelName(name: string): string {
@@ -106,7 +98,6 @@ export function shortModelName(name: string): string {
 }
 
 export interface ConfirmMessageOptions {
-  sameProvider?: boolean;
   useOpus?: (opus: OpusChoice) => Promise<void>;
 }
 
@@ -128,8 +119,7 @@ export async function confirmMessageModels(
     kind: several ? "channel" : "chat",
     agentName: several ? asked.map((agent) => `${agent.name} (${agent.modelName})`).join(", ") : first.name,
     modelName: first.modelName,
-    claude: asked.every((agent) => agent.provider === "claude"),
-    opus: options.sameProvider && opus?.provider !== first.provider ? undefined : opus,
+    opus,
     useOpus: options.useOpus ?? switchAll,
   });
   if (answer === "keep") for (const agent of asked) rememberModelConfirmed(serverId, agent.id, agent);
@@ -144,7 +134,6 @@ export interface ModelChange<Runtime extends ModelRuntime> {
   current?: ModelRuntime | undefined;
   next: Runtime;
   nextName: string | undefined;
-  sameProvider?: boolean;
   withoutOpus?: boolean;
 }
 
@@ -154,14 +143,12 @@ export async function confirmModelChoice<Runtime extends ModelRuntime>(
   const { serverId, agentId, current, next } = change;
   const unchanged = current?.provider === next.provider && current.model === next.model;
   const known = agentId !== undefined && modelConfirmed(serverId, agentId, next);
-  if (hosts.length === 0 || unchanged || known || !worthAsking(serverId, next)) return { kind: "keep", runtime: next };
-  const offered = change.withoutOpus ? undefined : opusOf(serverId);
-  const opus = change.sameProvider && offered?.provider !== next.provider ? undefined : offered;
+  if (hosts.length === 0 || unchanged || known || !isBelowOpus(next)) return { kind: "keep", runtime: next };
+  const opus = change.withoutOpus ? undefined : opusOf(serverId);
   const answer = await ask({
     kind: change.kind,
     agentName: change.agentName,
     modelName: change.nextName ?? next.model,
-    claude: next.provider === "claude",
     opus,
     useOpus: () => Promise.resolve(),
   });

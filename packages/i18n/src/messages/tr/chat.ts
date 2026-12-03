@@ -174,6 +174,8 @@ export const messages = {
   "chat.usageLimit.remember": "Bir dahaki sefere sormadan değiştir",
   "chat.usageLimit.wait": "Sıfırlanmayı bekle",
   "chat.usageLimit.send": "{model} modeline gönder",
+  "chat.usageLimit.haikuSkipped":
+    "Otomatik yedek Haiku kullanmaz. Mesaj, siz bir model seçene veya sınır bitene kadar bekler.",
   "chat.usageLimit.failed": "Model değiştirilemedi. Tekrar deneyin.",
   "chat.marker.marketplaceSuggestion": "Bir Pazaryeri uygulaması önerildi",
   "chat.marker.settingLink": "Bir ayar gösterildi",

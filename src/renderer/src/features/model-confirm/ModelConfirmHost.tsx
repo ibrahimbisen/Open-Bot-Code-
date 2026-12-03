@@ -1,5 +1,5 @@
 import { ProviderLogo } from "@codebot/brand";
-import { ConfirmDialog, Cpu } from "@codebot/ui";
+import { ConfirmDialog } from "@codebot/ui";
 import { useText } from "@codebot/ui/text";
 import { createSignal, onSettled, untrack } from "solid-js";
 import {
@@ -39,7 +39,6 @@ export function ModelConfirmHost(props: { api: ModelConfirmHostApi }) {
     return t(request.kind === "chat" ? "agent.modelConfirm.keep" : "agent.modelConfirm.use", { model });
   };
   const opusName = () => pendingModelConfirm()?.opus?.name;
-  const claudeMark = () => opusName() !== undefined || pendingModelConfirm()?.claude === true;
   const opusLabel = () => {
     const model = opusName();
     return model === undefined ? undefined : t("agent.modelConfirm.use", { model: shortModelName(model) });
@@ -69,8 +68,8 @@ export function ModelConfirmHost(props: { api: ModelConfirmHostApi }) {
       tone="default"
       dismissWhilePending
       actionsLayout="stacked"
-      icon={claudeMark() ? <ProviderLogo provider="claude" /> : <Cpu />}
-      initialFocus={opusName() !== undefined && pendingModelConfirm()?.claude ? "confirm" : "cancel"}
+      icon={<ProviderLogo provider="claude" />}
+      initialFocus={opusName() === undefined ? "cancel" : "confirm"}
       title={title()}
       description={description()}
       error={error() ?? undefined}

@@ -172,6 +172,8 @@ export const messages = {
   "error.agent.busyMessageModeLocalOnly":
     "Wat berichten doen terwijl de agent werkt, kun je alleen instellen op de computer waarop de agent draait.",
   "error.agent.backupModelsLocalOnly": "Reservemodellen kun je alleen instellen op de computer waarop de agent draait.",
+  "error.agent.backupModelsOnlyHaiku":
+    "De automatische reserve gebruikt Haiku niet en geen ander reservemodel kan het nu overnemen. Het werk wacht tot de limiet wordt hersteld. Kies een ander model om nu verder te gaan, of voeg een reservemodel van een andere provider of een ander account toe.",
   "error.agent.backupModelsAtLimit":
     "Geen reservemodel kan het nu overnemen: elk model heeft zijn gebruikslimiet bereikt of is kort geleden mislukt. Modellen van één account kunnen een limiet delen. Voeg een reservemodel van een andere provider of een ander account toe om nu verder te gaan, of wacht tot de limiet wordt hersteld.",
   "error.agent.taskLimitLocalOnly": "De takenlimiet kun je alleen instellen op de computer waarop de agent draait.",

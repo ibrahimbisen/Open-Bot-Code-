@@ -36,8 +36,8 @@ const codexExecutable = join(root, "codex");
 const codexLog = join(root, "codex-turns.jsonl");
 const workLog = join(root, "work.jsonl");
 const CODEX_MODEL = defaultProviderModel("codex");
-const PRIMARY: AgentModelId = defaultProviderModel("claude");
-const BACKUP: AgentModelId = PRIMARY === "claude-sonnet-5-5" ? "claude-opus-5-5" : "claude-sonnet-5-5";
+const PRIMARY: AgentModelId = "claude-opus-5-5";
+const BACKUP: AgentModelId = "claude-sonnet-5-5";
 const PROVIDER_ERROR =
   'API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"},"request_id":"req_e2e"}';
 const CONNECTION_ERROR = "API Error: Connection error.";

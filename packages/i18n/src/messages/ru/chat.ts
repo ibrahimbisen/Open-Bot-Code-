@@ -232,6 +232,8 @@ export const messages = {
   "chat.usageLimit.remember": "В следующий раз переключать без вопросов",
   "chat.usageLimit.wait": "Дождаться сброса",
   "chat.usageLimit.send": "Отправить в {model}",
+  "chat.usageLimit.haikuSkipped":
+    "Автоматический резерв не использует Haiku. Сообщение ждёт, пока вы не выберете модель или не закончится лимит.",
   "chat.usageLimit.failed": "Не удалось изменить модель. Повторите попытку.",
   "chat.marker.marketplaceSuggestion": "Предложено приложение из каталога",
   "chat.marker.settingLink": "Показан параметр",

@@ -170,6 +170,7 @@ export const messages = {
   "chat.usageLimit.remember": "בפעם הבאה, לעבור בלי לשאול",
   "chat.usageLimit.wait": "המתנה לאיפוס",
   "chat.usageLimit.send": "שליחה אל {model}",
+  "chat.usageLimit.haikuSkipped": "הגיבוי האוטומטי לא משתמש ב-Haiku. ההודעה מחכה עד שתבחרו מודל או שהמגבלה תסתיים.",
   "chat.usageLimit.failed": "לא ניתן היה להחליף את המודל. יש לנסות שוב.",
   "chat.marker.marketplaceSuggestion": "הציע אפליקציה מהחנות",
   "chat.marker.settingLink": "הציג הגדרה",

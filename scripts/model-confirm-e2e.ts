@@ -12,6 +12,13 @@ const HAIKU = "claude-haiku-5-5";
 const SONNET = "claude-sonnet-5-5";
 const CODEX = "gpt-6-luna";
 const SERVER = "local";
+const OTHER_COMPANIES = [
+  ["codex", CODEX],
+  ["claude", "my-endpoint/glm-5"],
+  ["claude", "claude-proxy/z-ai/glm-5"],
+  ["opencode", "opencode/big-pickle"],
+  ["antigravity", "gemini-4-argon"],
+] as const;
 
 interface ToolArguments {
   name?: string;
@@ -133,7 +140,7 @@ async function checkRenderer(): Promise<void> {
   const asked = state.confirmMessageModels(SERVER, [toConfirm("haiku")]);
   check("the question names the model", state.openModelConfirm()?.modelName, `Name of ${HAIKU}`);
   check("the question offers Opus", state.openModelConfirm()?.opus?.model, OPUS);
-  check("a second send during a question", await state.confirmMessageModels(SERVER, [toConfirm("codex")]), false);
+  check("a second send during a question", await state.confirmMessageModels(SERVER, [toConfirm("haiku")]), false);
   check("Opus for a message", await answer(asked, "opus"), true);
   check("the agent moved to Opus", switched, [`haiku:${OPUS}`]);
   check(
@@ -148,7 +155,45 @@ async function checkRenderer(): Promise<void> {
     true,
   );
   noQuestion("a remembered Haiku", await state.confirmMessageModels(SERVER, [toConfirm("haiku")]), true);
-  noQuestion("a remembered other provider", await state.confirmMessageModels(SERVER, [toConfirm("codex")]), true);
+  for (const [provider, model] of OTHER_COMPANIES) {
+    const other = { id: `other-${model}`, name: "Other", modelName: model, provider, model };
+    noQuestion(`a message to ${model}`, await state.confirmMessageModels(SERVER, [other]), true);
+    noQuestion(
+      `a change to ${model}`,
+      (
+        await state.confirmModelChoice({
+          kind: "change",
+          serverId: SERVER,
+          agentName: "Other",
+          current: AGENTS[0],
+          next: { provider, model },
+          nextName: undefined,
+        })
+      )?.kind,
+      "keep",
+    );
+  }
+  for (const model of ["my-endpoint/anthropic/claude-sonnet-5", "claude-fable-5", "haiku"])
+    check(
+      `a message to ${model} is asked`,
+      await answer(
+        state.confirmMessageModels(SERVER, [
+          { id: `asked-${model}`, name: "Asked", modelName: model, provider: "claude", model },
+        ]),
+        "cancel",
+      ),
+      false,
+    );
+  check(
+    "a message to several agents names only Claude agents",
+    await (async () => {
+      const several = state.confirmMessageModels("server-5", [toConfirm("codex"), toConfirm("haiku")]);
+      const name = state.openModelConfirm()?.agentName;
+      await answer(several, "cancel");
+      return name;
+    })(),
+    "Agent haiku",
+  );
   check(
     "another server asks again",
     await answer(state.confirmMessageModels("server-2", [toConfirm("haiku")]), "cancel"),
@@ -175,7 +220,7 @@ async function checkRenderer(): Promise<void> {
   check("the change anyway", (await answer(change({ provider: "claude", model: HAIKU }), "keep"))?.kind, "keep");
   noQuestion("the same change again", (await change({ provider: "claude", model: HAIKU }))?.kind, "keep");
   models = WITHOUT_OPUS;
-  noQuestion("another provider with no Opus", await state.confirmMessageModels("server-3", [toConfirm("codex")]), true);
+  noQuestion("another company with no Opus", await state.confirmMessageModels("server-3", [toConfirm("codex")]), true);
   const limited = state.confirmMessageModels("server-3", [toConfirm("haiku")]);
   check("Haiku with no Opus offers no Opus", state.openModelConfirm()?.opus, undefined);
   check("Haiku with no Opus is asked", await answer(limited, "keep"), true);
@@ -254,12 +299,21 @@ async function checkBackend(): Promise<void> {
     refused: true,
   });
   check(
-    "an unattended change to another provider",
+    "an unattended change to another company's model",
     await cards("update_agents", update(CODEX, "codex"), { person: false }),
     {
       cards: 0,
       refused: false,
     },
+  );
+  check("a person's change to another company's model", await cards("update_agents", update(CODEX, "codex")), {
+    cards: 0,
+    refused: false,
+  });
+  check(
+    "create_agent with another company's model",
+    await cards("create_agent", create({ provider: "codex", model: CODEX })),
+    { cards: 0, refused: false },
   );
   check("a move to Opus", await cards("update_agents", { agentIds: ["haiku"], provider: "claude", model: OPUS }), {
     cards: 0,
@@ -272,6 +326,15 @@ async function checkBackend(): Promise<void> {
       cards: 0,
       refused: false,
     },
+  );
+  check(
+    "an unattended call that keeps a Haiku agent on Haiku",
+    await cards(
+      "update_agents",
+      { agentIds: ["haiku"], provider: "claude", model: HAIKU },
+      { sender: "haiku", person: false },
+    ),
+    { cards: 0, refused: false },
   );
   check(
     "update_profile to Haiku",
@@ -319,8 +382,13 @@ async function checkBackend(): Promise<void> {
     refused: false,
   });
   check(
-    "with no Opus, an unattended Haiku creation is refused",
+    "with no Opus, an unattended creation that keeps the caller's Haiku is not refused",
     await cards("create_agent", create({}), { sender: "haiku", person: false }),
+    { cards: 0, refused: false },
+  );
+  check(
+    "with no Opus, an unattended creation that names Haiku is refused",
+    await cards("create_agent", create({ provider: "claude", model: HAIKU }), { sender: "opus", person: false }),
     { cards: 0, refused: true },
   );
 }

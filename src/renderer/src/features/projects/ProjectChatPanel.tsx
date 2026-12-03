@@ -120,7 +120,6 @@ function PanelHeader(props: {
         runtime={props.runtime}
         label={t("panel.header.model")}
         confirmName={agentName()?.name ?? props.title}
-        sameProvider
         onChange={props.onRuntime}
       />
       <Show when={projectSlots.chatFileTree !== undefined}>
@@ -178,7 +177,6 @@ function useConfirmRuntime() {
       modelName,
     );
     return confirmMessageModels(activeServerId(), [asked], {
-      sameProvider: true,
       useOpus: async (opus) => {
         if (!(await setRuntime(withOpusRuntime(runtime, opus)))) throw new Error(t("composer.error.changeModel"));
       },

@@ -168,6 +168,7 @@ export const messages = {
   "chat.usageLimit.remember": "下次直接切换，不再询问",
   "chat.usageLimit.wait": "等待重置",
   "chat.usageLimit.send": "发送到 {model}",
+  "chat.usageLimit.haikuSkipped": "自动备用不会使用 Haiku。消息会等待，直到你选择模型或限额结束。",
   "chat.usageLimit.failed": "无法切换模型，请重试。",
   "chat.marker.marketplaceSuggestion": "推荐了一个市场应用",
   "chat.marker.settingLink": "显示了一个设置",

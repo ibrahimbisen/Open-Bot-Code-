@@ -182,6 +182,8 @@ export const messages = {
     "Das Verhalten von Nachrichten während der Arbeit des Agenten kann nur auf dem Computer eingestellt werden, auf dem der Agent läuft.",
   "error.agent.backupModelsLocalOnly":
     "Ersatzmodelle können nur auf dem Computer eingestellt werden, auf dem der Agent läuft.",
+  "error.agent.backupModelsOnlyHaiku":
+    "Der automatische Ersatz verwendet Haiku nicht, und kein anderes Ersatzmodell kann jetzt übernehmen. Die Arbeit wartet auf das Zurücksetzen. Um jetzt weiterzumachen, wähle ein anderes Modell oder füge ein Ersatzmodell eines anderen Anbieters oder Kontos hinzu.",
   "error.agent.backupModelsAtLimit":
     "Kein Ersatzmodell kann jetzt übernehmen: Jedes hat sein Nutzungslimit erreicht oder ist vor Kurzem fehlgeschlagen. Modelle eines Kontos können sich ein Limit teilen. Um jetzt weiterzumachen, füge ein Ersatzmodell eines anderen Anbieters oder Kontos hinzu, oder warte auf das Zurücksetzen.",
   "error.agent.taskLimitLocalOnly":

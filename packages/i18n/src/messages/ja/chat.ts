@@ -172,6 +172,8 @@ export const messages = {
   "chat.usageLimit.remember": "次回から確認せずに切り替える",
   "chat.usageLimit.wait": "リセットを待つ",
   "chat.usageLimit.send": "{model} に送信",
+  "chat.usageLimit.haikuSkipped":
+    "自動の予備は Haiku を使いません。モデルを選ぶか上限が解除されるまで、メッセージは待機します。",
   "chat.usageLimit.failed": "モデルを変更できませんでした。もう一度お試しください。",
   "chat.marker.marketplaceSuggestion": "マーケットプレイスのアプリを提案しました",
   "chat.marker.settingLink": "設定を表示しました",

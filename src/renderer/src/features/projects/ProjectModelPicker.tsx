@@ -10,7 +10,6 @@ export function ProjectModelPicker(props: {
   runtime: ProjectRuntime;
   label: string;
   confirmName: string;
-  sameProvider?: boolean;
   variant?: "pill" | "field";
   disabled?: boolean;
   onChange: (runtime: ProjectRuntime) => void;
@@ -39,7 +38,6 @@ export function ProjectModelPicker(props: {
       current: runtime,
       next,
       nextName: findModelOption(modelOptions(), agentStatus().providers, provider, model)?.name,
-      sameProvider: props.sameProvider === true,
     });
     if (!choice) return;
     if (choice.kind === "keep") return onChange(next);

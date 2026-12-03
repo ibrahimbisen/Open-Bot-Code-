@@ -7,6 +7,7 @@ import {
   agentProviderDescriptor,
   agentSteersTurns,
   customAgentIdOfModel,
+  isHaikuModel,
 } from "@codebot/contracts/agent-providers";
 import { sortConversationMessages } from "@codebot/contracts/conversation-order";
 import { developmentStartingModel } from "@codebot/contracts/development-defaults";
@@ -168,7 +169,6 @@ import {
   isCustomProviderHarness,
   type MacPermissionId,
   MODEL_SWITCH_ITEM_TYPES,
-  type ModelSwitchReason,
   type QueueSteerFallback,
   type ResponseStyle,
   type SkillLearningMode,
@@ -646,6 +646,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #defaultTaskLimit: () => number;
   readonly #stoppedTurns = new Map<string, string>();
   readonly #failedStops = new Map<string, string>();
+  readonly #haikuSkipped = new Set<string>();
   readonly #steersAfterTurnStart = new Map<string, { agentId: string; taskId: string | null; threadId: string }>();
 
   readonly #requestedNewChats = new Set<string>();
@@ -1791,7 +1792,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#providers.usage({ provider, model, ...(accountId ? { accountId } : {}) }).pipe(toUsageReadFailed),
         held: (agentIds) =>
           Effect.sync(() => {
-            for (const agentId of agentIds) this.#drain.scheduleDrain(agentId);
+            for (const agentId of agentIds) {
+              this.#noteHaikuSkipped(agentId);
+              this.#drain.scheduleDrain(agentId);
+            }
           }).pipe(
             Effect.andThen(
               this.#settleHeldQueues(
@@ -1806,7 +1810,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             Effect.asVoid,
           ),
         released: (limit) =>
-          this.channels.wake().pipe(
+          Effect.sync(() => this.#forgetHaikuSkipped(limit)).pipe(
+            Effect.andThen(this.channels.wake()),
             Effect.catch((failure) => Effect.sync(() => this.#emitError("usage_limit_release_failed", failure.cause))),
             Effect.andThen(
               Effect.forEach(
@@ -4434,6 +4439,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         .filter(
           (choice) =>
             !sameAgentModelChoice(choice, current) &&
+            (choice === returnTo || !isHaikuModel(choice.model)) &&
             this.#modelChoiceReady(choice) &&
             !(lockEnforced(agent) && workspaceOnlyUnavailable(choice.provider)),
         )
@@ -4441,18 +4447,52 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     );
   }
 
-  #backupsAtLimit(agentId: string): boolean {
+  #backupsAtLimit(agentId: string): "limited" | "haiku" | null {
     const agent = this.#store.get(agentId);
-    if (!agent?.backupModels?.automatic || this.#mayFailOver(agentId)) return false;
+    if (!agent?.backupModels?.automatic || this.#mayFailOver(agentId)) return null;
     const current = agentModelChoice(agent);
     const backups = agent.backupModels.order.filter((choice) => !sameAgentModelChoice(choice, current));
-    return (
-      backups.length > 0 &&
-      backups.every((choice) => {
-        const limit = usageLimitOf(choice);
-        return this.#usageLimits.isLimited(limit) || this.#usageLimits.isFailed(limit);
-      })
-    );
+    const spent = backups.filter((choice) => {
+      const limit = usageLimitOf(choice);
+      return this.#usageLimits.isLimited(limit) || this.#usageLimits.isFailed(limit);
+    });
+    if (backups.length === 0) return null;
+    if (backups.length === spent.length) return "limited";
+    return backups.every((choice) => isHaikuModel(choice.model) || spent.includes(choice)) ? "haiku" : null;
+  }
+
+  #noteHaikuSkipped(agentId: string): void {
+    const agent = this.#store.get(agentId);
+    const key = agent && JSON.stringify([agentId, agent.provider, agent.model]);
+    if (!key || this.#haikuSkipped.has(key) || !this.#hasWaitingWork(agentId)) return;
+    if (this.#backupsAtLimit(agentId) !== "haiku") return;
+    this.#haikuSkipped.add(key);
+    const itemType = MODEL_SWITCH_ITEM_TYPES["haiku-skipped"];
+    const text = sourceText("error.agent.backupModelsOnlyHaiku");
+    try {
+      this.channels.noteModelSwitch(agentId, text, itemType);
+      this.#appendSystemMessage(
+        agentId,
+        {
+          id: `model-switch-${randomUUID()}`,
+          author: "system",
+          source: "system",
+          text,
+          createdAt: new Date().toISOString(),
+          status: "completed",
+          itemType,
+        },
+        "thread.model-switched",
+      );
+    } catch (error) {
+      this.#emitError("model_switch_marker_failed", error, agentId);
+    }
+  }
+
+  #forgetHaikuSkipped(limit: { provider: AgentProvider; model: string }): void {
+    for (const agent of this.#store.list())
+      if (agent.provider === limit.provider && agent.model === limit.model)
+        this.#haikuSkipped.delete(JSON.stringify([agent.id, agent.provider, agent.model]));
   }
 
   #waitsForLimit(agentId: string): boolean {
@@ -4561,12 +4601,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #usageLimitBackup(agentId: string, startedWork = false): AgentModelChoice | undefined {
     const agent = this.#store.get(agentId);
     if (!agent?.backupModels || (!agent.backupModels.automatic && !startedWork)) return undefined;
-    return this.#readyBackup(agent);
+    return this.#readyBackup(
+      agent,
+      agent.backupModels.order.filter((choice) => !isHaikuModel(choice.model)),
+    );
   }
 
-  #readyBackup(agent: AgentSummary): AgentModelChoice | undefined {
+  #readyBackup(agent: AgentSummary, order = agent.backupModels?.order): AgentModelChoice | undefined {
     const current = agentModelChoice(agent);
-    return agent.backupModels?.order.find(
+    return order?.find(
       (choice) =>
         !sameAgentModelChoice(choice, current) &&
         this.#usageLimitReady(choice) &&
@@ -4766,7 +4809,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #appendModelSwitchMarker(
     agent: AgentSummary,
-    reason: ModelSwitchReason,
+    reason: keyof typeof MODEL_SWITCH_TEXT | "model-removed",
     left: AgentModelChoice | undefined,
     spent: boolean,
   ): void {
