@@ -34,7 +34,6 @@ interface Drawing {
   url: string;
   html: string | null;
   window: BrowserWindow;
-  drawn: boolean;
 }
 
 function overMemoryLimit(window: BrowserWindow): boolean {
@@ -42,6 +41,15 @@ function overMemoryLimit(window: BrowserWindow): boolean {
   const pid = window.webContents.getOSProcessId();
   const metric = app.getAppMetrics().find((item) => item.pid === pid);
   return (metric?.memory.workingSetSize ?? 0) > MEMORY_LIMIT_KB;
+}
+
+function stopProcess(pid: number): void {
+  if (pid <= 0) return;
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {
+    return;
+  }
 }
 
 function isBlank(image: NativeImage): boolean {
@@ -84,7 +92,10 @@ export class LivePagePreviewRenderer {
     return Effect.tryPromise({
       try: async () => {
         this.#session ??= this.#createSession();
-        const session = await this.#session;
+        const session = await this.#session.catch((error) => {
+          this.#session = null;
+          throw error;
+        });
         const window = new BrowserWindow({
           show: false,
           width: WIDTH,
@@ -122,7 +133,6 @@ export class LivePagePreviewRenderer {
           url: `${LIVE_PAGE_SCHEME}://${randomBytes(24).toString("hex")}/`,
           html,
           window,
-          drawn: false,
         };
         this.#guard(drawing);
         this.#drawing = drawing;
@@ -132,8 +142,7 @@ export class LivePagePreviewRenderer {
     });
   }
 
-  #capture(drawing: Drawing): Effect.Effect<string | null, LivePagePreviewFailed> {
-    const { window, url } = drawing;
+  #capture({ window, url }: Drawing): Effect.Effect<string | null, LivePagePreviewFailed> {
     const contents = window.webContents;
     const gone = Effect.callback<never, LivePagePreviewFailed>((resume) => {
       const stop = () => resume(Effect.fail(failed("The preview page stopped.")));
@@ -144,9 +153,7 @@ export class LivePagePreviewRenderer {
       try: async () => {
         await contents.loadURL(url);
         await contents.executeJavaScriptInIsolatedWorld(SETTLE_WORLD, [{ code: SETTLE_SCRIPT }]);
-        const image = await contents.capturePage();
-        drawing.drawn = true;
-        return thumbnail(image);
+        return thumbnail(await contents.capturePage());
       },
       catch: () => failed("The preview page was not drawn."),
     });
@@ -171,8 +178,9 @@ export class LivePagePreviewRenderer {
     drawing.html = null;
     const { window } = drawing;
     if (window.isDestroyed()) return;
-    if (!drawing.drawn && !window.webContents.isCrashed()) window.webContents.forcefullyCrashRenderer();
+    const pid = window.webContents.getOSProcessId();
     window.destroy();
+    stopProcess(pid);
   }
 
   #guard({ window }: Drawing): void {
@@ -202,6 +210,7 @@ export class LivePagePreviewRenderer {
     session.webRequest.onBeforeRequest((details, callback) =>
       callback({ cancel: !this.#allowsRequest(details.url, details.resourceType) }),
     );
+    if (session.protocol.isProtocolHandled(LIVE_PAGE_SCHEME)) session.protocol.unhandle(LIVE_PAGE_SCHEME);
     session.protocol.handle(LIVE_PAGE_SCHEME, (request) => this.#respond(request));
     await session.setProxy(DEAD_PROXY);
     return session;
