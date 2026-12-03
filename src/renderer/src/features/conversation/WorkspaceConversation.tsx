@@ -163,6 +163,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     stopActiveTurn,
     stoppableSubagentTurn,
     subagentTurns,
+    subagentCounts,
     backgroundWork,
     usageLimits,
     usageLimitedModels,
@@ -203,9 +204,12 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
   const runningSubagents = createMemo(() => {
     const agentId = activeAgent()?.id;
     if (!agentId) return undefined;
-    return runningSubagentCounts({ agentIds: [agentId], subagentTurns: subagentTurns(), lists: subagentLists })[
-      agentId
-    ];
+    return runningSubagentCounts({
+      agentIds: [agentId],
+      subagentTurns: subagentTurns(),
+      reported: subagentCounts(),
+      lists: subagentLists,
+    })[agentId];
   });
   const remoteLoading = () =>
     activeServer()?.kind === "remote" && (!serverScope.loaded() || !conversations[activeAgent()?.id ?? ""]?.loaded);

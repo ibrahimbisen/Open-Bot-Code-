@@ -11,6 +11,7 @@ import {
   agentProviderDescriptor,
   agentQuickAcknowledgementEnabled,
   COMPUTER_USE_MCP_SERVER_ID,
+  CONVERSATION_SUBAGENTS_ITEM_TYPE,
   DEFAULT_RESPONSE_STYLE,
   GITHUB_CONNECTOR_MCP_SERVER_ID,
   type McpServerConfig,
@@ -81,6 +82,7 @@ import { mcpFallbackRunsServer } from "./mcp-tools";
 import { isProviderTimeout } from "./provider-status";
 import { agentReplyRule } from "./reply-rule";
 import { sessionSettingsIdentity } from "./session-settings";
+import { FINISHED_SUBAGENT_TURN_LIMIT, type SubagentCard } from "./subagent-updates";
 import { isArchivedThreadError, isMissingProviderSessionError, providerLabel } from "./thread-items";
 import { toolCatalogNames, visibleDynamicTools } from "./tool-catalog";
 import {
@@ -1352,6 +1354,20 @@ export class ThreadLifecycle {
     };
   }).bind(this);
 
+  #subagentCardsParam(
+    agent: AgentSummary,
+    client: AgentClient,
+    externalThreadId: string,
+  ): { subagentCards?: SubagentCard[] } {
+    if (client.provider !== "claude") return {};
+    const threadId = this.#conversation.publicThreadId(agent.id, externalThreadId);
+    const subagentCards = this.#store.database
+      .readConversationMessagesOfItemType(agent.id, threadId, CONVERSATION_SUBAGENTS_ITEM_TYPE)
+      .slice(-FINISHED_SUBAGENT_TURN_LIMIT)
+      .flatMap(({ turnId, subagents }) => (turnId && subagents ? [{ turnId, subagents }] : []));
+    return { subagentCards };
+  }
+
   readonly resumeThread = Effect.fn("ThreadLifecycle.resumeThread")(function* (
     this: ThreadLifecycle,
     agent: AgentSummary,
@@ -1362,7 +1378,10 @@ export class ThreadLifecycle {
     if (releasing) yield* Deferred.await(releasing);
     this.#conversation.bindThread(externalThreadId, agent.id);
     const givenContext = yield* this.#turnContextKey(agent, client);
-    const params = yield* this.threadParams(agent, client, externalThreadId);
+    const params = {
+      ...(yield* this.threadParams(agent, client, externalThreadId)),
+      ...this.#subagentCardsParam(agent, client, externalThreadId),
+    };
     const resumed = yield* Effect.result(
       client.request("thread/resume", params, decodeRecordResponse).pipe(toThreadOperationFailed),
     );

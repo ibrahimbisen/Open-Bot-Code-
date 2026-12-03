@@ -65,12 +65,15 @@ import { isBalanceDiagnostic, isPlanLimitDiagnostic, isSpentBalanceDiagnostic } 
 import { ROUTINE_NO_UPDATE_TOOL } from "./agent/routine-quiet-runs";
 import { STEP_DETAIL_INPUT_KEY, STEP_DETAIL_RESULT_KEY } from "./agent/step-detail-keys";
 import {
+  CLAUDE_RESUME_SUBAGENT_TOOL,
+  endMissingClaudeTasks,
   endSubagentTurn,
   foldClaudeSubagentCall,
   foldClaudeSubagentMessage,
   foldClaudeSubagentResult,
   foldClaudeTaskMessage,
   newSubagentState,
+  restoreSubagentCards,
   SUBAGENTS_UPDATED_METHOD,
   type SubagentChange,
   type SubagentState,
@@ -628,6 +631,7 @@ interface ClaudeStreamMessage {
   rate_limit_info?: unknown;
   tasks?: unknown;
   task_id?: unknown;
+  tool_use_id?: unknown;
   parent_task_id?: unknown;
   owned_by_subagent?: unknown;
   run_id?: unknown;
@@ -778,6 +782,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     reopen: (threadId, config) => this.#startThread(threadId, config, true),
   });
   readonly #takenPrompts = new Map<string, Set<string>>();
+  readonly #subagentStates = new Map<string, SubagentState>();
   readonly #serverRequests = new PendingServerRequests((request) => this.emit("request", request));
   readonly #modelEffortCapabilities = new Map<string, ClaudeEffortCapability>();
   readonly #modelSdkValues = new Map<string, string>();
@@ -1014,6 +1019,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (!resumes) {
       this.#turnContext.forget(threadId);
       this.#takenPrompts.delete(threadId);
+      this.#subagentStates.delete(threadId);
     }
     const runtime = this.#threads.get(threadId);
     if (!runtime) return;
@@ -1222,6 +1228,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         if (!isUuid(threadId)) return yield* providerFailure(new MissingClaudeSessionError(threadId));
         const config = readThreadConfig(params);
         this.#turnContext.set(threadId, params, true);
+        if (isRecord(params)) restoreSubagentCards(this.#subagentState(threadId), params.subagentCards);
         const previous = this.#threadResumes.get(threadId);
         const completion = Deferred.makeUnsafe<void, ProviderClientOperationError>();
         this.#threadResumes.set(threadId, completion);
@@ -1945,7 +1952,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       idleRelease: null,
       idleSince: 0,
       plan: newClaudePlanState(),
-      subagents: newSubagentState(),
+      subagents: this.#subagentState(threadId),
       backgroundTasks: 0,
       backgroundRoster: [],
       unreportedTasks: [],
@@ -2445,6 +2452,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         ? message.tasks.filter((task) => !(isRecord(task) && task.ambient === true))
         : [];
       runtime.backgroundTasks = tasks.length;
+      if (Array.isArray(message.tasks))
+        for (const change of endMissingClaudeTasks(runtime.subagents, message.tasks, new Date().toISOString()))
+          this.#emitSubagents(runtime, change);
       const roster = tasks.flatMap(claudeBackgroundTask);
       if (!runtime.activeTurn)
         runtime.unreportedTasks.push(
@@ -2474,7 +2484,13 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       }
     }
     if (message.type === "system" && message.subtype?.startsWith("task_")) {
-      this.#emitSubagents(runtime, foldClaudeTaskMessage(runtime.subagents, message, new Date().toISOString()));
+      const turn = runtime.activeTurn;
+      const call = isString(message.tool_use_id) ? turn?.toolCalls.get(message.tool_use_id) : undefined;
+      const resumeTurnId = turn && call?.name === CLAUDE_RESUME_SUBAGENT_TOOL ? turn.id : null;
+      this.#emitSubagents(
+        runtime,
+        foldClaudeTaskMessage(runtime.subagents, message, new Date().toISOString(), resumeTurnId),
+      );
       return;
     }
     if (message.type === "system" && message.subtype === "compact_boundary") {
@@ -2898,6 +2914,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         },
       },
     });
+  }
+
+  #subagentState(threadId: string): SubagentState {
+    const state = this.#subagentStates.get(threadId) ?? newSubagentState();
+    this.#subagentStates.set(threadId, state);
+    return state;
   }
 
   #emitSubagents(runtime: ThreadRuntime, change: SubagentChange | null): void {

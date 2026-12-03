@@ -35,6 +35,7 @@ export interface ConversationSubagent {
   steps: ConversationSubagentStep[];
   error: string | null;
   background?: true;
+  taskId?: string;
 }
 
 export const CONVERSATION_SUBAGENT_LIMIT = 24;
@@ -64,7 +65,8 @@ function isConversationSubagent(value: unknown): value is ConversationSubagent {
     value.steps.length <= CONVERSATION_SUBAGENT_STEP_LIMIT &&
     value.steps.every(isConversationSubagentStep) &&
     isNullableBoundedString(value.error, ERROR_LIMIT) &&
-    (value.background === undefined || value.background === true)
+    (value.background === undefined || value.background === true) &&
+    (value.taskId === undefined || isIdentifier(value.taskId))
   );
 }
 
@@ -99,6 +101,7 @@ export function clampConversationSubagents(subagents: readonly ConversationSubag
       steps: steps.slice(-CONVERSATION_SUBAGENT_STEP_LIMIT),
       error: nullableText(subagent.error, ERROR_LIMIT),
       ...(subagent.background ? { background: true as const } : {}),
+      ...(isIdentifier(subagent.taskId) ? { taskId: subagent.taskId } : {}),
     });
   }
   return result.length ? result : null;
