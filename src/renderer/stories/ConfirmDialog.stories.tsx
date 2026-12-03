@@ -55,6 +55,19 @@ type Story = StoryObj<typeof meta>;
 
 export const Destructive: Story = {};
 
+export const StackedChoices: Story = {
+  args: {
+    triggerLabel: "Send",
+    tone: "default",
+    actionsLayout: "stacked",
+    title: "This agent does not use Opus",
+    description: "Research uses Claude Sonnet 5.",
+    confirmLabel: "Use Opus 5.5",
+    alternativeLabel: "Keep Sonnet 5",
+    onAlternative: fn(),
+  },
+};
+
 export const WithAvatar: Story = {
   args: {
     triggerLabel: "Delete agent",

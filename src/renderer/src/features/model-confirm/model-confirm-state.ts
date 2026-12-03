@@ -101,6 +101,10 @@ export function agentsNeedConfirm(serverId: string, agents: readonly ModelConfir
   );
 }
 
+export function shortModelName(name: string): string {
+  return name.replace(/^Claude\s+(?=\S)/, "");
+}
+
 export interface ConfirmMessageOptions {
   sameProvider?: boolean;
   useOpus?: (opus: OpusChoice) => Promise<void>;

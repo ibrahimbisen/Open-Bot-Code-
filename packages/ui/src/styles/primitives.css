@@ -2533,6 +2533,10 @@ html.ui-textarea-resizing {
   stroke-width: var(--codebot-icon-stroke-lg);
 }
 
+.ui-confirm-dialog-icon svg[data-provider] {
+  fill: var(--codebot-provider-current);
+}
+
 .ui-confirm-dialog[data-tone="destructive"] .ui-confirm-dialog-icon {
   background: var(--codebot-danger-soft);
   color: var(--codebot-danger-text);
@@ -2607,7 +2611,6 @@ html.ui-textarea-resizing {
 .ui-confirm-dialog-actions {
   display: flex;
   flex: 0 0 auto;
-  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--codebot-space-2);
   border-top: 1px solid var(--codebot-dialog-ring);
@@ -2618,6 +2621,28 @@ html.ui-textarea-resizing {
   width: var(--codebot-icon-md);
   height: var(--codebot-icon-md);
   stroke-width: var(--codebot-icon-stroke);
+}
+
+.ui-confirm-dialog-actions[data-layout="stacked"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: 0;
+  padding-top: 0;
+}
+
+.ui-confirm-dialog-actions[data-layout="stacked"] .ui-button {
+  height: auto;
+  min-height: var(--codebot-control-xl);
+  padding-block: var(--codebot-space-2);
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+}
+
+.ui-confirm-dialog-actions[data-layout="stacked"] .ui-button-variant-ghost {
+  min-height: var(--codebot-control-lg);
+  padding-block: var(--codebot-space-1);
 }
 
 .ui-confirm-dialog-confirm.ui-button-variant-destructive {
