@@ -5,8 +5,9 @@ import { AgentAvatar } from "@codebot/ui/features/agents/AgentAvatar";
 import type { BrowserSecretVault } from "@codebot/ui/features/conversation/BrowserSecretCard";
 import { ComposerEditor } from "@codebot/ui/features/conversation/ComposerEditor";
 import { StopIcon } from "@codebot/ui/features/conversation/ConversationIcons";
+import { createSteerHold } from "@codebot/ui/features/conversation/createSteerHold";
 import { QueuePanel } from "@codebot/ui/features/conversation/QueuePanel";
-import { nextSteerableDelivery } from "@codebot/ui/features/conversation/queue-steer";
+import type { SteerDelivery } from "@codebot/ui/features/conversation/queue-steer";
 import type { SendShortcut } from "@codebot/ui/features/conversation/send-shortcut";
 import { EASE_OUT, ISLAND_CLOSE, ISLAND_OPEN, type Spring, springKeyframes } from "@codebot/ui/spring-motion";
 import { useText } from "@codebot/ui/text";
@@ -74,7 +75,7 @@ export interface BrowserDockProps {
   onValueChange: (value: string) => void;
   onSend: (text: string) => void;
   onStop: () => void;
-  onSteer?: ((deliveryId: string) => void) | undefined;
+  onSteer?: SteerDelivery | undefined;
   onRunAsTask?: ((deliveryId: string) => void) | undefined;
   onCancel: (deliveryId: string) => void;
   onEdit: (delivery: QueueDelivery) => void;
@@ -484,14 +485,16 @@ export function BrowserDock(props: BrowserDockProps) {
       };
       box.style.visibility = "hidden";
     }
-    props.onSteer?.(id);
+    return props.onSteer?.(id);
   };
 
-  const steerNext = () => {
-    if (!props.canSteer || !props.onSteer || editing() || props.value.trim()) return undefined;
-    const next = nextSteerableDelivery(props.deliveries);
-    return next ? () => steer(next.id) : undefined;
-  };
+  const steerHold = createSteerHold({
+    surface: () => form,
+    chat: () => props.agent.id,
+    deliveries: () => props.deliveries,
+    allowed: () => props.canSteer && Boolean(props.onSteer) && !editing() && !props.value.trim(),
+    steer,
+  });
 
   onSettled(() => {
     if (untrack(phase) === "hidden" && dock) dock.style.setProperty("--browser-dock-open-width", px(dock.offsetWidth));
@@ -623,6 +626,7 @@ export function BrowserDock(props: BrowserDockProps) {
                 editingDeliveryId={props.editingDeliveryId}
                 canSteer={props.canSteer}
                 onSteer={props.onSteer ? steer : undefined}
+                steerNextId={steerHold.highlightedId()}
                 onRunAsTask={props.onRunAsTask}
                 onCancel={props.onCancel}
                 onEdit={props.onEdit}
@@ -661,7 +665,7 @@ export function BrowserDock(props: BrowserDockProps) {
               disabled={false}
               sendShortcut={props.sendShortcut}
               onSubmit={send}
-              onSteerQueued={steerNext()}
+              onSteerQueued={steerHold.steerNext()}
               onValueChange={props.onValueChange}
             />
           </div>

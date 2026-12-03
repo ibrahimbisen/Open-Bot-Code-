@@ -42,6 +42,7 @@ import type { AwaitingReplyItem } from "@codebot/ui/features/conversation/Awaiti
 import type { UsageLimitAskCardProps } from "@codebot/ui/features/conversation/BackupModels";
 import type { ChatMessageAuthor } from "@codebot/ui/features/conversation/ChatMessageRow";
 import type { UnloadedHistory } from "@codebot/ui/features/conversation/ChatScrollRail";
+import type { SteerDelivery } from "@codebot/ui/features/conversation/queue-steer";
 import type { SidePanelPane } from "@codebot/ui/features/conversation/SidePanel";
 import type { AgentThreadOlderMessages } from "@codebot/ui/features/conversation/threads/AgentThreadView";
 import type { ThreadHeaderProps, ThreadItem } from "@codebot/ui/features/conversation/threads/thread-types";
@@ -248,8 +249,8 @@ export interface ConversationProps {
   onRespondToBrowserTakeover: (decision: "complete" | "cancel", options?: PromptAnswerOptions) => Promise<boolean>;
   onCancelQueuedMessage: (deliveryId: string, recipientAgentId?: string) => void;
   onCancelWait?: ((waitId: string) => void) | undefined;
-  onSteerQueuedMessage: (deliveryId: string) => void;
-  onSendQueuedMessageNow?: ((deliveryId: string) => void) | undefined;
+  onSteerQueuedMessage: SteerDelivery;
+  onSendQueuedMessageNow?: SteerDelivery | undefined;
   onUpdateQueuedMessage: (
     deliveryId: string,
     text: string,
@@ -345,7 +346,7 @@ export interface ConversationThreads {
 
 interface ThreadQueueActions {
   cancel: (deliveryId: string) => void;
-  steer: (task: AgentTask, deliveryId: string) => void;
+  steer: (task: AgentTask, deliveryId: string) => Promise<void> | undefined;
   reorder: (taskId: string, deliveryIds: string[]) => void;
 }
 

@@ -99,23 +99,27 @@ export const SHORTCUT_TITLES: Record<ShortcutCommand, AppTextKey> = {
   openCommandMenu: "shortcut.command.openCommandMenu",
 };
 
-export type FixedShortcut = "openSettings" | "stopAllAgents" | "switchServer" | "zoom";
+export type FixedShortcut = "openSettings" | "steerQueued" | "stopAllAgents" | "switchServer" | "zoom";
 
 export const FIXED_SHORTCUT_TITLES: Record<FixedShortcut, AppTextKey> = {
   openSettings: "settings.shortcuts.command.openSettings",
+  steerQueued: "settings.shortcuts.command.steerQueued",
   stopAllAgents: "settings.shortcuts.command.stopAllAgents",
   switchServer: "settings.shortcuts.command.switchServer",
   zoom: "settings.shortcuts.command.zoom",
 };
 
 export function fixedShortcuts(environment: ShortcutEnvironment): readonly FixedShortcut[] {
-  return environment.browser ? ["openSettings"] : ["openSettings", "stopAllAgents", "switchServer", "zoom"];
+  return environment.browser
+    ? ["openSettings", "steerQueued"]
+    : ["openSettings", "steerQueued", "stopAllAgents", "switchServer", "zoom"];
 }
 
 export function fixedShortcutChords(fixed: FixedShortcut, environment: ShortcutEnvironment): readonly ShortcutChord[] {
   const mac = environment.platform === "darwin";
   const primary = (code: string) => chord(code, { primary: true }, mac);
   if (fixed === "openSettings") return [primary("Comma")];
+  if (fixed === "steerQueued") return [chord("Enter", { alt: true }, mac)];
   if (fixed === "stopAllAgents") return [primary("Period")];
   if (fixed === "switchServer") return [primary("Digit1"), primary("Digit9")];
   return [primary("Equal"), primary("Minus"), primary("Digit0")];

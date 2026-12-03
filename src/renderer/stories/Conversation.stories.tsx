@@ -2060,6 +2060,13 @@ export const SevenQueuedMessages: Story = {
         deliveries: normalizePositions(current.deliveries.filter((delivery) => delivery.id !== deliveryId)),
       }));
     };
+    const steerQueuedMessage = async (deliveryId: string) => {
+      await storyArgs.onSteerQueuedMessage(deliveryId);
+      setQueueState((current) => ({
+        ...current,
+        deliveries: normalizePositions(current.deliveries.filter((delivery) => delivery.id !== deliveryId)),
+      }));
+    };
     const updateQueuedMessage = async (
       deliveryId: string,
       text: string,
@@ -2116,6 +2123,7 @@ export const SevenQueuedMessages: Story = {
           queue: queueState(),
           onSendMessage: sendMessage,
           onCancelQueuedMessage: cancelQueuedMessage,
+          onSteerQueuedMessage: steerQueuedMessage,
           onUpdateQueuedMessage: updateQueuedMessage,
           onReorderQueue: reorderQueue,
         }}

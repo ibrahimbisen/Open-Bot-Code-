@@ -4,6 +4,9 @@ import type { messages as source } from "../en/queue";
 export const messages = {
   "queue.label": "メッセージキュー",
   "queue.moved": "キューのメッセージを {total} 件中 {position} 番目に移動しました。",
+  "queue.steerNext": "Enter キーを押すと、キューのメッセージ {position} で方向を修正します: {preview}",
+  "queue.sendNowNext":
+    "Enter キーを押すと、エージェントを停止してキューのメッセージ {position} を今すぐ送信します: {preview}",
   "queue.attachment": "添付ファイル",
   "queue.hold.named": "待機中 - {name} は {channel} で作業しています",
   "queue.hold.unnamed": "待機中 - このエージェントは {channel} で作業しています",

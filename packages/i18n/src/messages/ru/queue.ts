@@ -4,6 +4,9 @@ import type { messages as source } from "../en/queue";
 export const messages = {
   "queue.label": "Очередь сообщений",
   "queue.moved": "Сообщение из очереди перемещено на позицию {position} из {total}.",
+  "queue.steerNext": "Нажмите Enter, чтобы направить сообщение в очереди {position}: {preview}",
+  "queue.sendNowNext":
+    "Нажмите Enter, чтобы остановить агента и отправить сейчас сообщение {position} из очереди: {preview}",
   "queue.attachment": "Вложение",
   "queue.hold.named": "Ожидание — {name} работает в канале {channel}",
   "queue.hold.unnamed": "Ожидание — этот агент работает в канале {channel}",

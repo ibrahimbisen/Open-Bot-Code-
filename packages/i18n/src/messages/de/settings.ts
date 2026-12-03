@@ -672,6 +672,7 @@ export const messages = {
   "settings.shortcuts.command.toggleSidebar": "Seitenleiste ein- oder ausblenden",
   "settings.shortcuts.command.showShortcuts": "Tastenkürzel anzeigen",
   "settings.shortcuts.command.openSettings": "Einstellungen öffnen",
+  "settings.shortcuts.command.steerQueued": "Nächste wartende Nachricht steuern",
   "settings.shortcuts.command.stopAllAgents": "Alle Agenten stoppen",
   "settings.shortcuts.command.switchServer": "Server wechseln",
   "settings.shortcuts.command.zoom": "Zoom",

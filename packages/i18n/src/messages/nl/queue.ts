@@ -4,6 +4,8 @@ import type { messages as source } from "../en/queue";
 export const messages = {
   "queue.label": "Berichtenwachtrij",
   "queue.moved": "Bericht in wachtrij verplaatst naar positie {position} van {total}.",
+  "queue.steerNext": "Druk op Enter om bij te sturen met bericht in wachtrij {position}: {preview}",
+  "queue.sendNowNext": "Druk op Enter om de agent te stoppen en wachtrijbericht {position} nu te verzenden: {preview}",
   "queue.attachment": "Bijlage",
   "queue.hold.named": "Wachten - {name} is bezig in {channel}",
   "queue.hold.unnamed": "Wachten - deze agent is bezig in {channel}",

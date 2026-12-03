@@ -665,6 +665,7 @@ export const messages = {
   "settings.shortcuts.command.toggleSidebar": "Zijbalk tonen of verbergen",
   "settings.shortcuts.command.showShortcuts": "Sneltoetsen tonen",
   "settings.shortcuts.command.openSettings": "Instellingen openen",
+  "settings.shortcuts.command.steerQueued": "Bijsturen met volgend wachtend bericht",
   "settings.shortcuts.command.stopAllAgents": "Alle agents stoppen",
   "settings.shortcuts.command.switchServer": "Server wisselen",
   "settings.shortcuts.command.zoom": "Zoom",

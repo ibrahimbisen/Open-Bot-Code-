@@ -643,6 +643,7 @@ export const messages = {
   "settings.shortcuts.command.toggleSidebar": "הצגה או הסתרה של סרגל הצד",
   "settings.shortcuts.command.showShortcuts": "הצגת קיצורי מקלדת",
   "settings.shortcuts.command.openSettings": "פתיחת ההגדרות",
+  "settings.shortcuts.command.steerQueued": "הכוונת ההודעה הבאה בתור",
   "settings.shortcuts.command.stopAllAgents": "עצירת כל הסוכנים",
   "settings.shortcuts.command.switchServer": "החלפת שרת",
   "settings.shortcuts.command.zoom": "זום",

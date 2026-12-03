@@ -421,13 +421,13 @@ const Turns = createSimpleContext({
         .catch((error) => appendUiError(agent.id, error, currentText().t("app.errorStatus.waitCancel"), serverId));
     }
 
-    function steerQueuedMessage(deliveryId: string) {
+    function steerQueuedMessage(deliveryId: string): Promise<void> | undefined {
       const agent = activeAgent();
       const turnId = agent ? activeTurns()[agent.id] : null;
-      if (!agent || !turnId) return;
+      if (!agent || !turnId) return undefined;
       const serverId = activeServerId();
       const analytics = desktopAnalytics.scope();
-      void turnsPort()
+      return turnsPort()
         .agent.steerQueuedMessage({ agentId: agent.id, deliveryId, expectedTurnId: turnId })
         .then(() => analytics.track("queue_action", { action: "steer", result: "succeeded" }))
         .catch((error) => {
@@ -440,13 +440,13 @@ const Turns = createSimpleContext({
         });
     }
 
-    function sendQueuedMessageNow(deliveryId: string) {
+    function sendQueuedMessageNow(deliveryId: string): Promise<void> | undefined {
       const agent = activeAgent();
       const turnId = agent ? activeTurns()[agent.id] : null;
-      if (!agent || !turnId) return;
+      if (!agent || !turnId) return undefined;
       const queued = queuedDeliveriesInOrder(queues()[agent.id]);
       const head = queued[0];
-      if (head?.editing && head.id !== deliveryId) return;
+      if (head?.editing && head.id !== deliveryId) return undefined;
       const serverId = activeServerId();
       const analytics = desktopAnalytics.scope();
       const ids = queued.map((delivery) => delivery.id);
@@ -467,7 +467,7 @@ const Turns = createSimpleContext({
                   return false;
                 },
               );
-      void reorder.then((moved) => {
+      return reorder.then((moved) => {
         if (!moved || activeTurns()[agent.id] !== turnId) return;
         return port
           .interrupt({ agentId: agent.id, turnId })

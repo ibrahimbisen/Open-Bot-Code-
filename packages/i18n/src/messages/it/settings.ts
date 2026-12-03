@@ -667,6 +667,7 @@ export const messages = {
   "settings.shortcuts.command.toggleSidebar": "Mostra o nascondi la barra laterale",
   "settings.shortcuts.command.showShortcuts": "Mostra le scorciatoie da tastiera",
   "settings.shortcuts.command.openSettings": "Apri le impostazioni",
+  "settings.shortcuts.command.steerQueued": "Indirizza il prossimo messaggio in coda",
   "settings.shortcuts.command.stopAllAgents": "Ferma tutti gli agenti",
   "settings.shortcuts.command.switchServer": "Cambia server",
   "settings.shortcuts.command.zoom": "Zoom",

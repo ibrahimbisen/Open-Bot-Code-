@@ -711,10 +711,15 @@ export function createAgentTasks(options: AgentTasksOptions) {
     if (queue) void runAction(() => queue.cancelQueuedMessage({ agentId, deliveryId }), "app.errorStatus.cancel");
   }
 
-  function steerQueuedMessage(agentId: string, taskId: string, deliveryId: string, expectedTurnId: string): void {
+  function steerQueuedMessage(
+    agentId: string,
+    taskId: string,
+    deliveryId: string,
+    expectedTurnId: string,
+  ): Promise<void> | undefined {
     const queue = port().queue;
-    if (!queue) return;
-    void queue.steerQueuedMessage({ agentId, deliveryId, expectedTurnId }).catch((error: unknown) => {
+    if (!queue) return undefined;
+    return queue.steerQueuedMessage({ agentId, deliveryId, expectedTurnId }).catch((error: unknown) => {
       if (!scopeIsCurrent()) return;
       const task = state.snapshots[agentId]?.tasks.find((entry) => entry.id === taskId);
       if (task?.activeTurnId !== expectedTurnId) return;

@@ -651,6 +651,7 @@ export const messages = {
   "settings.shortcuts.command.toggleSidebar": "사이드바 표시 또는 숨기기",
   "settings.shortcuts.command.showShortcuts": "키보드 단축키 보기",
   "settings.shortcuts.command.openSettings": "설정 열기",
+  "settings.shortcuts.command.steerQueued": "다음 대기 메시지로 방향 지시",
   "settings.shortcuts.command.stopAllAgents": "모든 에이전트 중지",
   "settings.shortcuts.command.switchServer": "서버 전환",
   "settings.shortcuts.command.zoom": "확대/축소",

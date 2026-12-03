@@ -206,7 +206,7 @@ function DesktopChannelConversation(props: { channelId: string; account: () => C
       onRespondToApproval={view.onRespondToApproval}
       onRespondToBrowserTakeover={view.onRespondToBrowserTakeover}
       onCancelQueuedMessage={() => {}}
-      onSteerQueuedMessage={() => {}}
+      onSteerQueuedMessage={() => undefined}
       onUpdateQueuedMessage={() => Promise.resolve(false)}
       onReorderQueue={() => {}}
       onActivateBrowserTab={activateBrowserTab}

@@ -1,5 +1,7 @@
 import type { QueueDelivery } from "@codebot/contracts/ipc";
 
+export type SteerDelivery = (deliveryId: string) => Promise<void> | undefined;
+
 export function compareQueuePosition(left: QueueDelivery, right: QueueDelivery): number {
   const leftPosition = left.position ?? Number.MAX_SAFE_INTEGER;
   const rightPosition = right.position ?? Number.MAX_SAFE_INTEGER;

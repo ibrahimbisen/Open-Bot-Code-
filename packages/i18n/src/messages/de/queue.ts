@@ -4,6 +4,9 @@ import type { messages as source } from "../en/queue";
 export const messages = {
   "queue.label": "Nachrichtenwarteschlange",
   "queue.moved": "Die Nachricht wurde in der Warteschlange an Position {position} von {total} verschoben.",
+  "queue.steerNext": "Enter drücken, um Nachricht {position} aus der Warteschlange zu steuern: {preview}",
+  "queue.sendNowNext":
+    "Enter drücken, um den Agenten zu stoppen und Nachricht {position} aus der Warteschlange jetzt zu senden: {preview}",
   "queue.attachment": "Anhang",
   "queue.hold.named": "Wartet – {name} arbeitet in {channel}",
   "queue.hold.unnamed": "Wartet – dieser Agent arbeitet in {channel}",

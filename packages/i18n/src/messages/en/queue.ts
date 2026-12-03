@@ -3,6 +3,8 @@ import { defineMessages } from "../../message";
 export const messages = defineMessages("queue", {
   "queue.label": "Message queue",
   "queue.moved": "Moved queued message to position {position} of {total}.",
+  "queue.steerNext": "Press Enter to steer queued message {position}: {preview}",
+  "queue.sendNowNext": "Press Enter to stop the agent and send queued message {position} now: {preview}",
   "queue.attachment": "Attachment",
   "queue.hold.named": "Waiting - {name} is working in {channel}",
   "queue.hold.unnamed": "Waiting - this agent is working in {channel}",

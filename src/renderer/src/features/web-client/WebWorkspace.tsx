@@ -2298,15 +2298,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     unreadFromSupported()
       ? (agentId: string) => void markAgentUnread(agentId, () => workspace.markLatestReplyUnread(agentId))
       : undefined;
-  function sendQueuedMessageNow(deliveryId: string): void {
+  function sendQueuedMessageNow(deliveryId: string): Promise<void> | undefined {
     const agentId = workspace.state.selectedId;
     const turnId = workspace.conversation()?.page?.activeTurnId;
-    if (!agentId || !turnId) return;
+    if (!agentId || !turnId) return undefined;
     const queued = queuedDeliveriesInOrder(workspace.state.queues[agentId]);
     const head = queued[0];
-    if (head?.editing && head.id !== deliveryId) return;
+    if (head?.editing && head.id !== deliveryId) return undefined;
     const ids = queued.map((delivery) => delivery.id);
-    void workspace.run(async () => {
+    return workspace.run(async () => {
       if (ids[0] !== deliveryId)
         await workspace.runtime.reorderQueue({
           agentId,
@@ -3631,7 +3631,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         onRespondToApproval={channelView.onRespondToApproval}
                         onRespondToBrowserTakeover={channelView.onRespondToBrowserTakeover}
                         onCancelQueuedMessage={() => {}}
-                        onSteerQueuedMessage={() => {}}
+                        onSteerQueuedMessage={() => undefined}
                         onUpdateQueuedMessage={() => Promise.resolve(false)}
                         onReorderQueue={() => {}}
                         onActivateBrowserTab={workspace.activateBrowserTab}

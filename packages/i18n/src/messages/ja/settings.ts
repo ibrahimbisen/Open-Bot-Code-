@@ -659,6 +659,7 @@ export const messages = {
   "settings.shortcuts.command.toggleSidebar": "サイドバーの表示/非表示",
   "settings.shortcuts.command.showShortcuts": "キーボードショートカットを表示",
   "settings.shortcuts.command.openSettings": "設定を開く",
+  "settings.shortcuts.command.steerQueued": "次の待機中メッセージで方向を修正",
   "settings.shortcuts.command.stopAllAgents": "すべてのエージェントを停止",
   "settings.shortcuts.command.switchServer": "サーバーを切り替え",
   "settings.shortcuts.command.zoom": "ズーム",

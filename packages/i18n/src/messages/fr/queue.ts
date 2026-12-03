@@ -4,6 +4,9 @@ import type { messages as source } from "../en/queue";
 export const messages = {
   "queue.label": "File d’attente des messages",
   "queue.moved": "Message en attente déplacé en position {position} sur {total}.",
+  "queue.steerNext": "Appuyez sur Entrée pour orienter le message en attente {position} : {preview}",
+  "queue.sendNowNext":
+    "Appuyez sur Entrée pour arrêter l’agent et envoyer maintenant le message en file {position} : {preview}",
   "queue.attachment": "Pièce jointe",
   "queue.hold.named": "En attente – {name} travaille dans {channel}",
   "queue.hold.unnamed": "En attente – cet agent travaille dans {channel}",
