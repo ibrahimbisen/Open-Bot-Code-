@@ -140,3 +140,9 @@
 .app-window > .app-loading {
   position: fixed;
 }
+
+@media (min-width: 721px) {
+  .app-frame-edge[data-window-page-kind="titled"] > .window-page > .agent-usage > * {
+    pointer-events: auto;
+  }
+}

@@ -5,3 +5,19 @@
   background: var(--codebot-bg-canvas);
   padding: var(--codebot-space-4) var(--codebot-space-6) var(--codebot-space-6);
 }
+
+@media (min-width: 721px) {
+  .app-frame-edge[data-window-page-kind="titled"]
+    > .window-page
+    > .schedule-pane
+    > .routine-planner
+    > :not(.routine-planner-header),
+  .app-frame-edge[data-window-page-kind="titled"]
+    > .window-page
+    > .schedule-pane
+    > .routine-planner
+    > .routine-planner-header
+    > * {
+    pointer-events: auto;
+  }
+}
