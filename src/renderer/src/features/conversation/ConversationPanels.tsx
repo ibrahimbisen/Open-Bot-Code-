@@ -734,13 +734,13 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     </Show>
   );
   const explorerPane = (split: boolean, view: ExplorerView) => (
-    <Show when={explorerAgentId()}>
+    <Show when={explorerAgentId()} keyed>
       {(agentId) => (
         <Loading>
           <ExplorerPane
             view={view}
             serverId={props.server?.id ?? LOCAL_SERVER_ID}
-            scope={{ agentId: agentId() }}
+            scope={{ agentId }}
             canReveal
             chatSince={chatStartedAt()}
             resizer={paneResizer(split, view === "git" ? "explorer-git-panel" : "explorer-panel")}

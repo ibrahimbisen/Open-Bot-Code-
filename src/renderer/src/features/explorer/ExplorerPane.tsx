@@ -1,11 +1,12 @@
-import type { ExplorerScope } from "@codebot/contracts/ipc";
+import { type ExplorerScope, explorerScopeKey } from "@codebot/contracts/ipc";
 import { ArrowLeft, ConfirmDialog, IconButton } from "@codebot/ui";
 import { useText } from "@codebot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, Match, Show, Switch } from "solid-js";
+import { createMemo, createSignal, Match, Show, Switch, untrack } from "solid-js";
 import { ChatChangesPanel } from "./ChatChangesPanel";
 import { DiffViewer } from "./DiffViewer";
 import { type ExplorerFileTarget, ExplorerTree } from "./ExplorerTree";
+import { explorerDrafts } from "./explorer-drafts";
 import type { ExplorerPort } from "./explorer-port";
 import type { ExplorerDiffTarget } from "./explorer-types";
 import { FilePanel } from "./FilePanel";
@@ -29,16 +30,16 @@ export interface ExplorerPaneProps {
 export default function ExplorerPane(props: ExplorerPaneProps): JSX.Element {
   const { t } = useText();
   const git = () => props.view === "git";
-  const [content, setContent] = createSignal<ExplorerContent | null>(null);
-  const [dirty, setDirty] = createSignal(false);
+  const draftKey = untrack(() => `${props.view}\n${props.serverId}\n${explorerScopeKey(props.scope)}`);
+  const kept = explorerDrafts.get(draftKey);
+  const [content, setContent] = createSignal<ExplorerContent | null>(
+    kept ? { type: "file", file: { path: kept.path, name: kept.name } } : null,
+  );
   const [pending, setPending] = createSignal<{ next: ExplorerContent | null } | null>(null);
 
   function request(next: ExplorerContent | null): void {
-    if (dirty()) setPending({ next });
-    else {
-      setDirty(false);
-      setContent(next);
-    }
+    if (explorerDrafts.has(draftKey)) setPending({ next });
+    else setContent(next);
   }
 
   const activePath = createMemo(() => {
@@ -107,7 +108,7 @@ export default function ExplorerPane(props: ExplorerPaneProps): JSX.Element {
                       name={file().file.name}
                       canReveal={props.canReveal}
                       onOpenLink={props.onOpenLink}
-                      onDirtyChange={setDirty}
+                      draftKey={draftKey}
                       leading={back}
                     />
                   )}
@@ -139,7 +140,7 @@ export default function ExplorerPane(props: ExplorerPaneProps): JSX.Element {
           const next = pending();
           setPending(null);
           if (!next) return;
-          setDirty(false);
+          explorerDrafts.delete(draftKey);
           setContent(next.next);
         }}
       />
