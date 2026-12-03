@@ -67,6 +67,7 @@ export interface AgentProviderDescriptor {
   readonly signInMessage: string;
   readonly installGuideLink: ExternalDestination | null;
   readonly defaultModel: AgentModelId;
+  readonly newAgentModelFamily?: { readonly model: AgentModelId; readonly prefix: string };
   readonly legacyModelPrefix: string | null;
   readonly authKind: AgentAuthState["kind"];
   readonly pickerOrder: number;
@@ -120,6 +121,7 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     signInMessage: "Connect Claude to continue.",
     installGuideLink: "claude-install",
     defaultModel: "claude-haiku-5-5",
+    newAgentModelFamily: { model: "claude-opus-5-5", prefix: "claude-opus-" },
     legacyModelPrefix: "claude-",
     authKind: "claude",
     pickerOrder: 0,
@@ -537,6 +539,32 @@ export function agentSteersTurns(
       model.provider === runtime.provider &&
       model.steersTurns === true &&
       (agentId === null ? model.id === runtime.model : customAgentIdOfModel(model.id) === agentId),
+  );
+}
+
+export function leadingModel<Option extends { provider: string; id: AgentModelId }>(
+  provider: AgentProviderId,
+  models: readonly Option[],
+): Option | undefined {
+  const family = agentProviderDescriptor(provider).newAgentModelFamily;
+  if (!family) return undefined;
+  const own = models.filter((option) => option.provider === provider);
+  return (
+    own.find((option) => option.id === family.model) ??
+    own.find((option) => option.id.startsWith(`${family.model}[`)) ??
+    own.find((option) => option.id.startsWith(family.prefix))
+  );
+}
+
+export function newAgentModel<Option extends { provider: string; id: AgentModelId }>(
+  provider: AgentProviderId,
+  models: readonly Option[],
+): Option | undefined {
+  return (
+    leadingModel(provider, models) ??
+    models.find(
+      (option) => option.provider === provider && option.id === agentProviderDescriptor(provider).defaultModel,
+    )
   );
 }
 

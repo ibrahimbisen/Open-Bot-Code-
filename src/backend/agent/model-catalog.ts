@@ -1,5 +1,5 @@
 import type { AgentModelOption, ProviderModelSource } from "@codebot/contracts/ipc";
-import { isAgentModel, isReasoningEffort } from "@codebot/contracts/ipc";
+import { isAgentModel, isReasoningEffort, leadingModel } from "@codebot/contracts/ipc";
 import { createCodeBotLogger, registerPublicValues } from "@codebot/logging";
 import { Effect, Result } from "effect";
 import type { AgentClient, AgentProvider } from "./../agent-client";
@@ -154,7 +154,9 @@ export class ModelCatalog {
     const sorted = catalog.ownOrder
       ? models
       : [...models].sort((left, right) => rank(left) - rank(right) || compareModelVersions(left, right));
-    return { models: withPublicIds(sorted), listed: serverModels.size };
+    const leading = leadingModel(client.provider, sorted);
+    const ordered = leading ? [leading, ...sorted.filter((model) => model !== leading)] : sorted;
+    return { models: withPublicIds(ordered), listed: serverModels.size };
   });
 
   readonly refresh = Effect.fn("ModelCatalog.refresh")(function* (this: ModelCatalog) {

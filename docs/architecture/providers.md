@@ -818,6 +818,13 @@ CodeBot can neither see nor refresh. `opencodeModelRank` sorts free models first
 tier the newest version comes first. The sort is stable, so the CLI's order stays between models of
 one version.
 
+A new Claude agent starts on Opus, and the Claude list shows Opus first: `newAgentModelFamily` in
+`packages/contracts/src/agent-providers.ts` names the model. `newAgentModel` picks it for the create
+form, a new agent with no named model, and a tool call that names only a provider; a saved default
+model wins. With no listed Opus, it picks `defaultModel`. `defaultModel` stays Haiku, because
+background work (memory review, generated profiles, finish checks, plan usage) uses it.
+`scripts/new-agent-model-e2e.ts` covers it.
+
 When a fresh catalog no longer lists an agent's model, `moveAgentsOffUnlistedModels`
 (`src/backend/agent/custom-endpoints.ts`) moves the agent on the same provider: to the listed model
 whose effort the saved id names (`effortVariant`), else to the newest listed model of the same family

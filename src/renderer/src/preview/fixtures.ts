@@ -184,19 +184,19 @@ export const STORY_MODELS: ClientAgentModelOption[] = [
   },
   {
     provider: "claude",
-    id: "claude-haiku-5-5",
-    name: "Claude Haiku 5.5",
-    description: "",
-    defaultReasoningEffort: "medium",
-    supportedReasoningEfforts: ["medium"],
-  },
-  {
-    provider: "claude",
     id: "claude-opus-5-5",
     name: "Claude Opus 5.5",
     description: "Most capable Claude model for complex work.",
     defaultReasoningEffort: "high",
     supportedReasoningEfforts: ["low", "medium", "high"],
+  },
+  {
+    provider: "claude",
+    id: "claude-haiku-5-5",
+    name: "Claude Haiku 5.5",
+    description: "",
+    defaultReasoningEffort: "medium",
+    supportedReasoningEfforts: ["medium"],
   },
   {
     provider: "claude",

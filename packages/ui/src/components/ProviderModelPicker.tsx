@@ -21,9 +21,9 @@ import {
   customAgentIdOfModel,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   DEFAULT_PROVIDER_ACCOUNT_ID,
-  defaultProviderModel,
   isCustomProviderHarness,
   isReasoningEffort,
+  newAgentModel,
   PICKER_PROVIDERS,
   providerDisplayName,
 } from "@codebot/contracts/ipc";
@@ -242,6 +242,10 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     );
     if (rail === CUSTOM_RAIL) return options.filter((option) => isCustomModel(option, customIds()));
     return options.filter((option) => option.provider === rail && !isCustomModel(option, customIds()));
+  }
+
+  function railDefaultModel(rail: RailId): AgentModelId | null {
+    return rail === CUSTOM_RAIL ? null : (newAgentModel(rail, railModelOptions(rail))?.id ?? null);
   }
 
   const agentCount = () => {
@@ -1363,10 +1367,6 @@ function wireProvider(rail: RailId): AgentProviderId {
 
 function railName(rail: RailId, t: AppTranslate): string {
   return rail === CUSTOM_RAIL ? t("provider.picker.custom") : agentProviderName(rail);
-}
-
-function railDefaultModel(rail: RailId): AgentModelId | null {
-  return rail === CUSTOM_RAIL ? null : defaultProviderModel(rail);
 }
 
 function providerSummary(provider: AgentProviderId, status: AgentProviderStatus, text: PickerText): string {
