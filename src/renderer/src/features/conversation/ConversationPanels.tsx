@@ -43,6 +43,7 @@ import { type AgentTemplatePublishCalls, agentTemplatesPort } from "../agent-tem
 import { createPublishAgent } from "../agent-templates/PublishAgent";
 import { desktopBrowserProfileCalls } from "../browser/browser-profiles-port";
 import { moveBrowserTab, orderedBrowserTabs } from "../browser/browser-tab-session";
+import type { ExplorerView } from "../explorer/ExplorerPane";
 import type { AgentFilesOptions } from "../files/AgentFilesSettings";
 import type { ChatFilesSource } from "../files/ChatFilesPanel";
 import { canManageStorage, serverHasChannelStorage, serverHasStorage } from "../files/storage-usage";
@@ -498,7 +499,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
   const sidePanelPanes = createMemo((): SidePanelPane[] => [
     ...(props.browserEnabled !== false && channelBrowserPane() ? (["browser"] as const) : []),
     ...(filesServer() && filesSource() ? (["files"] as const) : []),
-    ...(explorerAgentId() ? (["explorer"] as const) : []),
+    ...(explorerAgentId() ? (["explorer", "git"] as const) : []),
     ...(props.agent && !channel && props.threads ? (["threads"] as const) : []),
     ...(props.agent || channel ? (["settings"] as const) : []),
   ]);
@@ -732,16 +733,17 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       )}
     </Show>
   );
-  const explorerPane = (split: boolean) => (
-    <Show when={explorerAgentId()}>
+  const explorerPane = (split: boolean, view: ExplorerView) => (
+    <Show when={explorerAgentId()} keyed>
       {(agentId) => (
         <Loading>
           <ExplorerPane
+            view={view}
             serverId={props.server?.id ?? LOCAL_SERVER_ID}
-            scope={{ agentId: agentId() }}
+            scope={{ agentId }}
             canReveal
             chatSince={chatStartedAt()}
-            resizer={paneResizer(split, "explorer-panel")}
+            resizer={paneResizer(split, view === "git" ? "explorer-git-panel" : "explorer-panel")}
             onOpenLink={(url) => void openExternalMessageUrl(url)}
           />
         </Loading>
@@ -992,7 +994,8 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
   );
   const splitPane = (pane: SidePanelPane) => {
     if (pane === "files") return filesPane(true);
-    if (pane === "explorer") return explorerPane(true);
+    if (pane === "explorer") return explorerPane(true, "files");
+    if (pane === "git") return explorerPane(true, "git");
     if (pane === "question") return questionPane(true);
     if (pane === "threads") return threadsPane(true);
     if (pane === "subagent") return subagentPane(true);
@@ -1119,7 +1122,9 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
 
       <Show when={activeRightPanel() === "files"}>{filesPane(false)}</Show>
 
-      <Show when={activeRightPanel() === "explorer"}>{explorerPane(false)}</Show>
+      <Show when={activeRightPanel() === "explorer"}>{explorerPane(false, "files")}</Show>
+
+      <Show when={activeRightPanel() === "git"}>{explorerPane(false, "git")}</Show>
 
       <Show when={activeRightPanel() === "question"}>{questionPane(false)}</Show>
 

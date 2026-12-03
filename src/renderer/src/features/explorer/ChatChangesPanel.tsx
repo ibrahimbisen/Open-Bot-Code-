@@ -123,7 +123,11 @@ export function ChatChangesPanel(props: ChatChangesPanelProps): JSX.Element {
   }
 
   return (
-    <section class="explorer-git" aria-label={t("explorer.chat.label")}>
+    <section
+      class="explorer-git explorer-chat-changes"
+      aria-label={t("explorer.chat.label")}
+      hidden={session.state.status === "ready" && session.state.gitLoaded && !gitAvailable()}
+    >
       <header class="explorer-git-header">
         <FileDiff class="explorer-git-branch-icon" aria-hidden="true" />
         <span class="explorer-git-branch">{t("explorer.chat.title")}</span>
@@ -134,12 +138,6 @@ export function ChatChangesPanel(props: ChatChangesPanelProps): JSX.Element {
           <Match when={session.state.status !== "ready" || !session.state.gitLoaded || busy()}>
             <div class="explorer-git-state">
               <Spinner />
-            </div>
-          </Match>
-          <Match when={!gitAvailable()}>
-            <div class="explorer-git-state">
-              <FileDiff aria-hidden="true" />
-              <p>{t("explorer.chat.needsGit")}</p>
             </div>
           </Match>
           <Match when={found().length === 0}>

@@ -28,6 +28,7 @@ import {
   onSettled,
   Show,
   Switch,
+  snapshot,
   untrack,
 } from "solid-js";
 import { actionToast } from "../../action-toast";
@@ -40,6 +41,7 @@ import {
   ExplorerPdfPreview,
   ExplorerTablePreview,
 } from "./ExplorerPreviews";
+import { explorerDrafts } from "./explorer-drafts";
 import { explorerIconUrl, loadExplorerIcons } from "./explorer-icons";
 import type { ExplorerPort } from "./explorer-port";
 import { type ExplorerPreviewKind, explorerPreviewKind } from "./explorer-preview";
@@ -69,7 +71,7 @@ export interface FilePanelProps {
   name: string;
   canReveal?: boolean | undefined;
   onOpenLink: (url: string) => void;
-  onDirtyChange?: ((dirty: boolean) => void) | undefined;
+  draftKey?: string | undefined;
   leading?: JSX.Element;
   actions?: JSX.Element;
 }
@@ -122,17 +124,56 @@ export function FilePanel(props: FilePanelProps): JSX.Element {
   });
 
   const dirty = createMemo(() => state.file?.text != null && state.draft !== state.saved);
-  createEffect(dirty, (value) => {
-    props.onDirtyChange?.(value);
-  });
+  const draftKey = untrack(() => props.draftKey);
+  createEffect(
+    () => {
+      if (state.status !== "ready" || !state.file) return undefined;
+      if (!dirty()) return null;
+      return {
+        path: props.path,
+        name: props.name,
+        file: snapshot(state.file),
+        content: state.draft,
+        saved: state.saved,
+        version: snapshot(state.version),
+      };
+    },
+    (kept) => {
+      if (draftKey === undefined || kept === undefined) return;
+      if (kept === null) explorerDrafts.delete(draftKey);
+      else explorerDrafts.set(draftKey, kept);
+    },
+  );
   const editable = () => state.file?.text != null && !state.file.text.readOnly;
   const previewable = () => kind() !== null && state.file?.text != null;
+
+  async function restoreDraft(): Promise<boolean> {
+    const kept = draftKey === undefined ? undefined : explorerDrafts.get(draftKey);
+    if (!kept || kept.path !== props.path) return false;
+    const entry = await port.stat({ scope: props.scope, path: kept.path }, props.serverId).catch(() => undefined);
+    if (disposed) return true;
+    setKind(explorerPreviewKind(kept.file));
+    setState((draft) => {
+      draft.status = "ready";
+      draft.error = null;
+      draft.file = kept.file;
+      draft.version = kept.version;
+      draft.draft = kept.content;
+      draft.saved = kept.saved;
+      draft.mode = "edit";
+      draft.notice = entry === null ? "deleted" : null;
+      if (entry && (entry.modifiedAt !== kept.version?.modifiedAt || entry.size !== kept.version.size))
+        draft.notice = "changed";
+    });
+    return true;
+  }
 
   async function load(initial: boolean): Promise<void> {
     if (initial)
       setState((draft) => {
         draft.status = "loading";
       });
+    if (initial && (await restoreDraft())) return;
     try {
       const file = await port.read({ scope: props.scope, path: props.path }, props.serverId);
       if (disposed) return;
@@ -180,6 +221,8 @@ export function FilePanel(props: FilePanelProps): JSX.Element {
     const file = state.file;
     const text = file?.text;
     if (!file || !text || text.readOnly || state.saving) return;
+    const content = state.draft;
+    const keptBefore = draftKey === undefined ? undefined : explorerDrafts.get(draftKey);
     setState((draft) => {
       draft.saving = true;
     });
@@ -188,7 +231,7 @@ export function FilePanel(props: FilePanelProps): JSX.Element {
         {
           scope: props.scope,
           path: props.path,
-          content: state.draft,
+          content,
           encoding: text.encoding,
           bom: text.bom,
           lineEnding: text.lineEnding,
@@ -196,10 +239,15 @@ export function FilePanel(props: FilePanelProps): JSX.Element {
         },
         props.serverId,
       );
-      if (disposed) return;
+      if (disposed) {
+        if (draftKey === undefined || result.outcome !== "saved") return;
+        if (keptBefore?.content === content && explorerDrafts.get(draftKey) === keptBefore)
+          explorerDrafts.delete(draftKey);
+        return;
+      }
       if (result.outcome === "saved") {
         setState((draft) => {
-          draft.saved = draft.draft;
+          draft.saved = content;
           draft.version = { modifiedAt: result.modifiedAt, size: result.size };
           draft.notice = null;
           draft.saving = false;

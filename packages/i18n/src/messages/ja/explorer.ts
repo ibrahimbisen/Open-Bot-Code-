@@ -3,10 +3,7 @@ import type { messages as source } from "../en/explorer";
 
 export const messages = {
   "explorer.pane.title": "エクスプローラー",
-  "explorer.pane.files": "ファイル",
   "explorer.pane.git": "Git",
-  "explorer.pane.views": "エクスプローラーのビュー",
-  "explorer.pane.close": "エクスプローラーを閉じる",
   "explorer.pane.backToList": "一覧に戻る",
   "explorer.tree.label": "ファイルツリー",
   "explorer.tree.title": "ファイル",
@@ -38,11 +35,10 @@ export const messages = {
   "explorer.tree.renameLabel": "新しい名前",
   "explorer.tree.newFileLabel": "新しいファイルの名前",
   "explorer.tree.newFolderLabel": "新しいフォルダーの名前",
-  "explorer.pane.changes": "変更",
+  "explorer.pane.changesAndGit": "変更と Git",
   "explorer.chat.label": "このチャットでの変更",
   "explorer.chat.title": "このチャットで変更",
   "explorer.chat.empty": "このチャットではまだファイルが変更されていません。",
-  "explorer.chat.needsGit": "このチャットのフォルダーは git リポジトリではないため、変更を比較できません。",
   "explorer.chat.note": "このチャットの開始より新しい変更があるファイル。",
   "explorer.diff.label": "{name} の変更",
   "explorer.diff.workingTree": "作業ツリー",
