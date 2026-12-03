@@ -7,6 +7,9 @@ export const messages = {
   "error.project.remoteFailed": "Der Server konnte diese Projektaktion nicht abschließen. Versuche es erneut.",
   "error.project.replyUnsupported": "Dieser Server kann keine Antworteinstellungen teilen. Aktualisiere den Server.",
   "error.project.replyFailed": "Der Server konnte die Antwortregel nicht speichern. Versuche es erneut.",
+  "error.project.workingStyleUnsupported":
+    "Dieser Server hat die Einstellung für die Arbeitsweise nicht. Aktualisiere den Server.",
+  "error.project.workingStyleInvalid": "Die Arbeitsweise muss ein Text mit höchstens 8.000 Zeichen sein.",
   "error.project.notFound": "Dieses Projekt existiert nicht mehr.",
   "error.project.archived": "Dieses Projekt ist archiviert. Stelle es zuerst wieder her.",
   "error.project.nameRequired": "Gib dem Projekt einen Namen.",

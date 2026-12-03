@@ -171,6 +171,7 @@ interface HostServiceOptions {
   explorer?: ForwardedApiOptions["explorer"];
   slashCommands?: ForwardedApiOptions["slashCommands"];
   replies?: ForwardedApiOptions["replies"];
+  workingStyle?: ForwardedApiOptions["workingStyle"];
   hiddenAgents?: ForwardedApiOptions["hiddenAgents"];
   routineRunPlaces?: ForwardedApiOptions["routineRunPlaces"];
   agentNotificationLevels?: AgentNotificationLevelStore;
@@ -522,6 +523,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...(options.explorer === undefined ? {} : { explorer: options.explorer }),
       ...(options.slashCommands === undefined ? {} : { slashCommands: options.slashCommands }),
       ...(options.replies === undefined ? {} : { replies: options.replies }),
+      ...(options.workingStyle === undefined ? {} : { workingStyle: options.workingStyle }),
       ...(options.hiddenAgents === undefined ? {} : { hiddenAgents: options.hiddenAgents }),
       ...(options.routineRunPlaces === undefined ? {} : { routineRunPlaces: options.routineRunPlaces }),
       ...(options.agentNotificationLevels === undefined

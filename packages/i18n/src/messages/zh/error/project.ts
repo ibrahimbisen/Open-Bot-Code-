@@ -6,6 +6,8 @@ export const messages = {
   "error.project.remoteFailed": "服务器无法完成此项目操作。请重试。",
   "error.project.replyUnsupported": "此服务器无法共享回复设置。请更新服务器。",
   "error.project.replyFailed": "服务器无法保存回复规则。请重试。",
+  "error.project.workingStyleUnsupported": "此服务器没有工作方式设置。请更新服务器。",
+  "error.project.workingStyleInvalid": "工作方式必须是不超过 8,000 个字符的文本。",
   "error.project.notFound": "此项目已不存在。",
   "error.project.archived": "此项目已归档。请先恢复它。",
   "error.project.nameRequired": "请为项目命名。",

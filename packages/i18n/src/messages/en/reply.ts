@@ -29,4 +29,13 @@ export const messages = defineMessages("reply", {
   "reply.rule.saved": "Rule saved",
   "reply.rule.empty": "Empty: no reply rule is sent",
   "reply.rule.count": "{count} of {max} characters",
+  "reply.style.title": "Working style",
+  "reply.style.description":
+    "How agents work in their chats. Agents get it in their main chat and in threads that you open. It starts on.",
+  "reply.style.label": "Text for the working style",
+  "reply.style.save": "Save style",
+  "reply.style.reset": "Use default style",
+  "reply.style.saved": "Style saved",
+  "reply.style.failed": "Could not save the working style. Try again.",
+  "reply.style.empty": "Empty: no working style is sent",
 });

@@ -9,6 +9,7 @@ import {
   type AdvancedFeatureSettings,
   DEFAULT_ADVANCED_FEATURES,
   decodeAdvancedFeatureSettings,
+  WORKING_STYLE_LIMIT,
 } from "@codebot/contracts/ipc";
 import { isDynamicRecord } from "@codebot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@codebot/contracts/team-api-routes";
@@ -21,6 +22,7 @@ import {
 import { BROWSER_SWITCH_CAPABILITY, BROWSER_SWITCH_ROUTES } from "@codebot/contracts/team-protocol/browser-switch-v1";
 import { teamCapabilitiesForProtocol, teamCapabilityHeaders } from "@codebot/contracts/team-protocol/current";
 import { TEAM_PROTOCOL_V10 } from "@codebot/contracts/team-protocol/v10";
+import { WORKING_STYLE_CAPABILITY, WORKING_STYLE_ROUTES } from "@codebot/contracts/team-protocol/working-style-v1";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -69,6 +71,9 @@ plugin({
 const { TeamApiServer } = await import("../src/main/team-api-server");
 const { AGENT_ACCESS_FILE, AgentAccessStore } = await import("../src/main/agent-access-store");
 const { TeamStore } = await import("../src/main/team-store");
+const { createWorkingStylePreferenceStore, WORKING_STYLE_PREFERENCE_FILE } = await import(
+  "../src/main/working-style-preference-store"
+);
 const { browserSwitchControl, createBrowserSwitchPreferenceStore } = await import("../src/main/browser-switch-store");
 const { advancedFeaturesControl, createAdvancedFeaturesPreferenceStore } = await import(
   "../src/main/advanced-features-store"
@@ -160,6 +165,7 @@ const userData = join(root, "user-data");
 const home = join(root, "home");
 const preferencePath = join(userData, "codebot-advanced-features-v1.json");
 const browserSwitchPath = join(userData, "codebot-browser-switch-v1.json");
+const workingStylePath = join(userData, WORKING_STYLE_PREFERENCE_FILE);
 
 type Host = {
   database: CodeBotDatabase;
@@ -199,6 +205,8 @@ async function startHost(): Promise<Host> {
         closedAllTabs += 1;
       }),
   });
+  const workingStyle = createWorkingStylePreferenceStore(workingStylePath);
+  await Effect.runPromise(workingStyle.load());
   const server = new TeamApiServer({
     store: team,
     agents,
@@ -209,6 +217,7 @@ async function startHost(): Promise<Host> {
     hiddenAgents: agents,
     agentAccess: access,
     admin: { advancedFeatures: control, browserSwitch },
+    workingStyle,
   });
   const port = await Effect.runPromise(server.start());
   return { database, agents, server, team, port, control };
@@ -382,6 +391,28 @@ try {
     assert.deepEqual(settingsOf(read.body), { ...DEFAULT_ADVANCED_FEATURES, marketplace: true });
     assert.equal(gate.toolHiddenByAdvancedFeature("suggest_marketplace_app"), false);
     assert.equal(gate.toolHiddenByAdvancedFeature("list_routines"), true);
+  });
+
+  await step("working style: only an admin changes it, and it stays after a restart", async () => {
+    let token = await login(OWNER);
+    const member = await login(MEMBER);
+    const others = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).filter((one) => one !== WORKING_STYLE_CAPABILITY);
+    assert.deepEqual(await call(WORKING_STYLE_ROUTES.settings, { token: member }), {
+      status: 200,
+      body: { style: null },
+    });
+    assert.equal((await call(WORKING_STYLE_ROUTES.settings, { token, capabilities: others })).status, 400);
+    const update = (as: string, style: unknown) => call(WORKING_STYLE_ROUTES.update, { token: as, body: { style } });
+    assert.equal((await update(member, "Mine")).status, 403);
+    assert.equal((await update(token, 7)).status, 400);
+    assert.equal((await update(token, "x".repeat(WORKING_STYLE_LIMIT + 1))).status, 400);
+    for (const style of ["Stay free.", "x".repeat(WORKING_STYLE_LIMIT), "", null]) {
+      assert.deepEqual(await update(token, style), { status: 200, body: { style } });
+      await stopHost();
+      host = await startHost();
+      token = await login(OWNER);
+      assert.deepEqual(await call(WORKING_STYLE_ROUTES.settings, { token }), { status: 200, body: { style } });
+    }
   });
 
   report.passed = true;

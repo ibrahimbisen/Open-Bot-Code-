@@ -31,4 +31,13 @@ export const messages = {
   "reply.rule.saved": "Règle enregistrée",
   "reply.rule.empty": "Vide : aucune règle de réponse n'est envoyée",
   "reply.rule.count": "{count} sur {max} caractères",
+  "reply.style.title": "Façon de travailler",
+  "reply.style.description":
+    "La façon dont les agents travaillent dans leurs discussions. Ils la reçoivent dans leur discussion principale et dans les fils que tu ouvres. Elle est active au départ.",
+  "reply.style.label": "Texte de la façon de travailler",
+  "reply.style.save": "Enregistrer",
+  "reply.style.reset": "Utiliser le texte par défaut",
+  "reply.style.saved": "Façon de travailler enregistrée",
+  "reply.style.failed": "Impossible d'enregistrer la façon de travailler. Réessaie.",
+  "reply.style.empty": "Vide : aucune façon de travailler n'est envoyée",
 } as const satisfies PartialTranslation<typeof source>;

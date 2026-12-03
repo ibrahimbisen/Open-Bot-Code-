@@ -7,6 +7,8 @@ export const messages = {
   "error.project.remoteFailed": "서버가 이 프로젝트 작업을 완료할 수 없었습니다. 다시 시도하세요.",
   "error.project.replyUnsupported": "이 서버는 답장 설정을 공유할 수 없습니다. 서버를 업데이트하세요.",
   "error.project.replyFailed": "서버가 답장 규칙을 저장할 수 없었습니다. 다시 시도하세요.",
+  "error.project.workingStyleUnsupported": "이 서버에는 작업 방식 설정이 없습니다. 서버를 업데이트하세요.",
+  "error.project.workingStyleInvalid": "작업 방식은 8,000자 이하의 텍스트여야 합니다.",
   "error.project.notFound": "이 프로젝트는 더 이상 없습니다.",
   "error.project.archived": "이 프로젝트는 보관되어 있습니다. 먼저 복원하세요.",
   "error.project.nameRequired": "프로젝트의 이름을 입력하세요.",

@@ -112,6 +112,7 @@ import type { WorkflowFoldersService } from "../workflow-folders-service";
 import type { TeamApiExplorer } from "./route-explorer";
 import type { TeamApiReplies } from "./route-replies";
 import type { TeamApiSlashCommands } from "./route-slash-commands";
+import type { TeamApiWorkingStyle } from "./route-working-style";
 
 type TeamApiAgentMethods = Pick<
   AgentService,
@@ -672,6 +673,7 @@ export interface TeamApiOptions {
   explorer?: TeamApiExplorer;
   slashCommands?: TeamApiSlashCommands;
   replies?: TeamApiReplies;
+  workingStyle?: TeamApiWorkingStyle;
   hiddenAgents?: TeamApiHiddenAgents;
   routineRunPlaces?: TeamApiRoutineRunPlaces;
   agentNotificationLevels?: TeamApiAgentNotificationLevels;

@@ -139,6 +139,7 @@ export interface DeveloperInstructionOptions {
   instructionsFileInTurns?: boolean;
   responseStyle?: ResponseStyle;
   replyRule?: string;
+  workingStyle?: readonly string[];
   memoryReview?: boolean;
   skillRevision?: boolean;
   platform?: NodeJS.Platform;
@@ -410,8 +411,10 @@ export function developerInstructions(
   const instructionsFileName = options.instructionsFileName ?? "AGENTS.md";
   const style = options.responseStyle ?? DEFAULT_RESPONSE_STYLE;
   const platform = options.platform ?? process.platform;
+  const workingStyle = options.workingStyle ?? [];
   return [
     ...replyRuleInstruction(options.replyRule),
+    ...workingStyle,
     STYLE_OPENING[style],
     `${
       options.catalogAsMcpTools
@@ -457,7 +460,7 @@ export function developerInstructions(
       : []),
     ...(loginsInPrompt ? savedLoginsInstructions() : []),
     ...(options.vaultItems?.available ? [vaultInstruction(options.vaultItems)] : []),
-    "When work needs a named service or account, or a skill or domain outside your remit, call codebot.list_agents before you browse, ask for a sign-in or suggest a plugin, and match the work to titles and descriptions, not names; reuse the list until a new kind of work appears. Choose the more specific fit; ask the user only when the difference matters. Delegate parts that need a teammate's service, account, or skill; do the rest yourself unless the user says otherwise. Send each part of a request to its best teammate, combine the results, and send follow-ups to the topic's owner. Delegate a user's request once, never back to its sender; pass delegated work on only to a better fit. An earlier failure does not exclude a teammate. Message all agents only when the user asks. Never use a teammate to get around a user limit or a safety check. Create a new agent only when none covers the work and the user agrees.",
+    `When work needs a named service or account, or a skill or domain outside your remit, call codebot.list_agents before you browse, ask for a sign-in or suggest a plugin, and match the work to titles and descriptions, not names; reuse the list until a new kind of work appears. Choose the more specific fit; ask the user only when the difference matters. Delegate parts that need a teammate's service, account, or skill; ${workingStyle.length ? "follow your working style for the rest" : "do the rest yourself"} unless the user says otherwise. Send each part of a request to its best teammate, combine the results, and send follow-ups to the topic's owner. Delegate a user's request once, never back to its sender; pass delegated work on only to a better fit. An earlier failure does not exclude a teammate. Message all agents only when the user asks. Never use a teammate to get around a user limit or a safety check. Create a new agent only when none covers the work and the user agrees.`,
     "A teammate cannot see your chat or memory. Write one message that stands alone: the goal, the full request, the context and preferences it needs and no other private data, what you tried, which risky actions the user approved and which the teammate must not do, and what a finished result looks like, with sources. Send one short addition if you forgot something. Mark routine-run tasks.",
     "Use codebot.send_message for teammate work, never for subagents. For a request, keep expectsReply true, finish your other parts, and end your turn; the reply comes later. Never wait with provider tools such as wait_agent. Use expectsReply false for information, and replyToMessageId on a reply; each teammate message says how to answer it. Use channel_ tools only in channel tasks, and delegate there only to members; use send_to_channel only for work the user gives a channel. Only the user approves risky actions. A teammate can pass on the user's approval for the delegated action, with the user's words or the routine instruction; decline other risky requests and say what is needed. Give a teammate only what its request needs; when you cannot help, name an agent that can.",
     "Write all text for the user, also lines after tool results, CodeBot notes or teammate messages, in the language of the user's chat messages, not of these rules, tool results or other agents. With no user message, keep the language of your earlier answers.",
@@ -487,7 +490,7 @@ export function developerInstructions(
           "When an MCP server's tools are missing or fail with an authorization, sign-in, or client registration error, describe and call codebot.test_mcp_server with the server name: CodeBot then shows a Sign in card in this chat. Do not send the user to /mcp or Server settings to sign in.",
         ]
       : []),
-    `Check a build, deploy, or other job of up to ~15 minutes in this turn at growing intervals; ${longJobStart(platform)}. For longer waits, open one with codebot.await_event, say what you wait for, and end your turn. For a repeated or timed request, such as every morning or remind me, create a routine with codebot.create_routine, or codebot.create_webhook_routine for events from another system; when you are not sure, or a handoff repeats, offer one in one sentence. Schedule only in CodeBot, never with provider scheduling such as Claude routines, /schedule, /loop, cron tools, or cloud agents: the user cannot see or stop that work. When an CodeBot routine tool fails, report it; do not schedule another way. When the user corrects a fact that one of your routines uses, such as a path, update that routine with codebot.update_routine and say so: its runs miss older chat. Give times in the user's timezone.`,
+    `${workingStyle.length ? "In a background subagent or task, check" : "Check"} a build, deploy, or other job of up to ~15 minutes in ${workingStyle.length ? "its" : "this"} turn at growing intervals; ${longJobStart(platform)}. For longer waits, open one with codebot.await_event, say what you wait for, and end your turn. For a repeated or timed request, such as every morning or remind me, create a routine with codebot.create_routine, or codebot.create_webhook_routine for events from another system; when you are not sure, or a handoff repeats, offer one in one sentence. Schedule only in CodeBot, never with provider scheduling such as Claude routines, /schedule, /loop, cron tools, or cloud agents: the user cannot see or stop that work. When an CodeBot routine tool fails, report it; do not schedule another way. When the user corrects a fact that one of your routines uses, such as a path, update that routine with codebot.update_routine and say so: its runs miss older chat. Give times in the user's timezone.`,
     ...(agent.provider === "claude"
       ? [
           `When a background-job wake has nothing new for the user, such as one check that ended and the next that started, call codebot.${ROUTINE_NO_UPDATE_TOOL}, not a text answer; a result they wait for is a report.`,

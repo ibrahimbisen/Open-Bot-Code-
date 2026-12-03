@@ -7,6 +7,9 @@ export const messages = {
   "error.project.remoteFailed": "Le serveur n'a pas pu terminer cette action sur le projet. Réessaie.",
   "error.project.replyUnsupported": "Ce serveur ne peut pas partager les réglages de réponse. Mets le serveur à jour.",
   "error.project.replyFailed": "Le serveur n'a pas pu enregistrer la règle de réponse. Réessaie.",
+  "error.project.workingStyleUnsupported":
+    "Ce serveur n'a pas le réglage de la façon de travailler. Mets le serveur à jour.",
+  "error.project.workingStyleInvalid": "La façon de travailler doit être un texte de 8 000 caractères au maximum.",
   "error.project.notFound": "Ce projet n'existe plus.",
   "error.project.archived": "Ce projet est archivé. Restaure-le d'abord.",
   "error.project.nameRequired": "Donne un nom au projet.",

@@ -48,6 +48,7 @@ import { ChatBackdropSetting } from "./ChatBackdropSetting";
 import { ExternalLinkSelect } from "./ExternalLinkSelect";
 import { MotionSwitches } from "./MotionSwitches";
 import { ReplyRuleSetting } from "./ReplyRuleSetting";
+import { WorkingStyleSetting } from "./WorkingStyleSetting";
 
 const interfaceSizeOptions = [...APP_INTERFACE_SIZES];
 const quitGuardOptions = [...QUIT_GUARDS];
@@ -126,6 +127,7 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
               </ItemActions>
             </Item>
             <ReplyRuleSetting />
+            <WorkingStyleSetting />
             <SwitchField
               data-settings-row="settings.compactMessageActions.title"
               checked={props.value.compactMessageActions}

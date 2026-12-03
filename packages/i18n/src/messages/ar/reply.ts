@@ -72,4 +72,13 @@ export const messages = {
   "reply.rule.saved": "تم حفظ القاعدة",
   "reply.rule.empty": "فارغ: لا تُرسل أي قاعدة للردود",
   "reply.rule.count": "{count} من {max} حرفًا",
+  "reply.style.title": "أسلوب العمل",
+  "reply.style.description":
+    "كيف يعمل الوكلاء في محادثاتهم. يتلقاه الوكلاء في محادثتهم الرئيسية وفي السلاسل التي تفتحها. وهو مفعّل من البداية.",
+  "reply.style.label": "نص أسلوب العمل",
+  "reply.style.save": "حفظ الأسلوب",
+  "reply.style.reset": "استخدام الأسلوب الافتراضي",
+  "reply.style.saved": "تم حفظ الأسلوب",
+  "reply.style.failed": "تعذّر حفظ أسلوب العمل. حاول مرة أخرى.",
+  "reply.style.empty": "فارغ: لا يُرسل أي أسلوب عمل",
 } as const satisfies PartialTranslation<typeof source>;

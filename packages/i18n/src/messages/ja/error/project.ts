@@ -7,6 +7,8 @@ export const messages = {
   "error.project.remoteFailed": "サーバーがこのプロジェクト操作を完了できませんでした。もう一度お試しください。",
   "error.project.replyUnsupported": "このサーバーは返信設定を共有できません。サーバーを更新してください。",
   "error.project.replyFailed": "サーバーが返信ルールを保存できませんでした。もう一度お試しください。",
+  "error.project.workingStyleUnsupported": "このサーバーには働き方の設定がありません。サーバーを更新してください。",
+  "error.project.workingStyleInvalid": "働き方は8,000文字以内のテキストにしてください。",
   "error.project.notFound": "このプロジェクトは存在しなくなりました。",
   "error.project.archived": "このプロジェクトはアーカイブされています。先に復元してください。",
   "error.project.nameRequired": "プロジェクトに名前を付けてください。",

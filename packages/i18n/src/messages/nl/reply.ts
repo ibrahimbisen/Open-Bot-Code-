@@ -31,4 +31,13 @@ export const messages = {
   "reply.rule.saved": "Regel opgeslagen",
   "reply.rule.empty": "Leeg: er wordt geen antwoordregel verzonden",
   "reply.rule.count": "{count} van {max} tekens",
+  "reply.style.title": "Werkwijze",
+  "reply.style.description":
+    "Hoe agents in hun chats werken. Agents krijgen dit in hun hoofdchat en in threads die je opent. Het staat in het begin aan.",
+  "reply.style.label": "Tekst voor de werkwijze",
+  "reply.style.save": "Werkwijze opslaan",
+  "reply.style.reset": "Standaard gebruiken",
+  "reply.style.saved": "Werkwijze opgeslagen",
+  "reply.style.failed": "De werkwijze kon niet worden opgeslagen. Probeer het opnieuw.",
+  "reply.style.empty": "Leeg: er wordt geen werkwijze verzonden",
 } as const satisfies PartialTranslation<typeof source>;

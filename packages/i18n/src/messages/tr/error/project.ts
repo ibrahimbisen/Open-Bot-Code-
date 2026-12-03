@@ -7,6 +7,8 @@ export const messages = {
   "error.project.remoteFailed": "Sunucu bu proje eylemini tamamlayamadı. Tekrar deneyin.",
   "error.project.replyUnsupported": "Bu sunucu yanıt ayarlarını paylaşamıyor. Sunucuyu güncelleyin.",
   "error.project.replyFailed": "Sunucu yanıt kuralını kaydedemedi. Tekrar deneyin.",
+  "error.project.workingStyleUnsupported": "Bu sunucuda çalışma tarzı ayarı yok. Sunucuyu güncelleyin.",
+  "error.project.workingStyleInvalid": "Çalışma tarzı en fazla 8.000 karakterlik bir metin olmalıdır.",
   "error.project.notFound": "Bu proje artık yok.",
   "error.project.archived": "Bu proje arşivlenmiş. Önce geri yükleyin.",
   "error.project.nameRequired": "Projeye bir ad verin.",

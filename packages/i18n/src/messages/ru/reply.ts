@@ -65,4 +65,13 @@ export const messages = {
   "reply.rule.saved": "Правило сохранено",
   "reply.rule.empty": "Пусто: правило ответов не отправляется",
   "reply.rule.count": "{count} из {max} символов",
+  "reply.style.title": "Стиль работы",
+  "reply.style.description":
+    "Как агенты работают в своих чатах. Агенты получают его в основном чате и в ветках, которые вы открываете. Сначала он включён.",
+  "reply.style.label": "Текст стиля работы",
+  "reply.style.save": "Сохранить стиль",
+  "reply.style.reset": "Использовать стиль по умолчанию",
+  "reply.style.saved": "Стиль сохранён",
+  "reply.style.failed": "Не удалось сохранить стиль работы. Попробуйте ещё раз.",
+  "reply.style.empty": "Пусто: стиль работы не отправляется",
 } as const satisfies PartialTranslation<typeof source>;

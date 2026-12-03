@@ -765,6 +765,7 @@ function registerIpcHandlers({
   hostTurnLimits,
   serverPersonality,
   replyRule,
+  workingStyle,
   promptCacheTtl,
   claudeUserSetup,
   advancedFeatures,
@@ -1005,7 +1006,7 @@ function registerIpcHandlers({
       takePendingListing: () => takePendingDeepLink("marketplace")?.link ?? null,
     }),
     ...memoryIpcHandlers({ service, remoteServers }),
-    ...replyIpcHandlers({ replyRule, service, remoteServers }),
+    ...replyIpcHandlers({ replyRule, workingStyle, service, remoteServers }),
     ...sharedTableIpcHandlers({ service, remoteServers }),
     ...routineIpcHandlers({ service, remoteServers }),
     ...workflowIpcHandlers({

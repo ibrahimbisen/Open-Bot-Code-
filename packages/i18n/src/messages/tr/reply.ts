@@ -30,4 +30,13 @@ export const messages = {
   "reply.rule.saved": "Kural kaydedildi",
   "reply.rule.empty": "Boş: yanıt kuralı gönderilmez",
   "reply.rule.count": "{count} / {max} karakter",
+  "reply.style.title": "Çalışma tarzı",
+  "reply.style.description":
+    "Ajanların sohbetlerinde nasıl çalıştığı. Ajanlar bunu ana sohbetlerinde ve sizin açtığınız konularda alır. Başta açıktır.",
+  "reply.style.label": "Çalışma tarzı metni",
+  "reply.style.save": "Tarzı kaydet",
+  "reply.style.reset": "Varsayılan tarzı kullan",
+  "reply.style.saved": "Tarz kaydedildi",
+  "reply.style.failed": "Çalışma tarzı kaydedilemedi. Tekrar deneyin.",
+  "reply.style.empty": "Boş: çalışma tarzı gönderilmez",
 } as const satisfies PartialTranslation<typeof source>;

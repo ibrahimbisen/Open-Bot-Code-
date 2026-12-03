@@ -31,4 +31,13 @@ export const messages = {
   "reply.rule.saved": "Regla guardada",
   "reply.rule.empty": "Vacía: no se envía ninguna regla de respuesta",
   "reply.rule.count": "{count} de {max} caracteres",
+  "reply.style.title": "Forma de trabajo",
+  "reply.style.description":
+    "Cómo trabajan los agentes en sus chats. Los agentes la reciben en su chat principal y en los hilos que abres. Está activada al inicio.",
+  "reply.style.label": "Texto de la forma de trabajo",
+  "reply.style.save": "Guardar forma de trabajo",
+  "reply.style.reset": "Usar la predeterminada",
+  "reply.style.saved": "Forma de trabajo guardada",
+  "reply.style.failed": "No se pudo guardar la forma de trabajo. Inténtalo de nuevo.",
+  "reply.style.empty": "Vacía: no se envía ninguna forma de trabajo",
 } as const satisfies PartialTranslation<typeof source>;

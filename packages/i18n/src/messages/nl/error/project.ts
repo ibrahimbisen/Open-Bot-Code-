@@ -7,6 +7,9 @@ export const messages = {
   "error.project.remoteFailed": "De server kon deze projectactie niet voltooien. Probeer het opnieuw.",
   "error.project.replyUnsupported": "Deze server kan geen antwoordinstellingen delen. Werk de server bij.",
   "error.project.replyFailed": "De server kon de antwoordregel niet opslaan. Probeer het opnieuw.",
+  "error.project.workingStyleUnsupported":
+    "Deze server heeft de instelling voor de werkwijze niet. Werk de server bij.",
+  "error.project.workingStyleInvalid": "De werkwijze moet een tekst van maximaal 8.000 tekens zijn.",
   "error.project.notFound": "Dit project bestaat niet meer.",
   "error.project.archived": "Dit project is gearchiveerd. Herstel het eerst.",
   "error.project.nameRequired": "Geef het project een naam.",
