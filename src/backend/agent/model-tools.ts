@@ -14,7 +14,7 @@ import {
   AGENT_PROVIDERS,
   composedCustomModelId,
   DEFAULT_PROVIDER_ACCOUNT_ID,
-  defaultProviderModel,
+  newAgentModel,
   sameAgentModelChoice,
 } from "@codebot/contracts/ipc";
 import { sourceText } from "@codebot/i18n/source";
@@ -30,11 +30,7 @@ export interface ModelRequest {
 }
 
 function providerDefault(provider: AgentProvider, models: AgentModelOption[]): AgentModelOption | null {
-  return (
-    models.find((model) => model.provider === provider && model.id === defaultProviderModel(provider)) ??
-    models.find((model) => model.provider === provider) ??
-    null
-  );
+  return newAgentModel(provider, models) ?? models.find((model) => model.provider === provider) ?? null;
 }
 
 export type ProviderAccountRows = (provider: AgentProvider) => ProviderAccountStatus[] | undefined;
@@ -469,8 +465,12 @@ export function requestedRuntime(
   if (request.provider === undefined && request.model === undefined && request.reasoningEffort === undefined) {
     return {};
   }
+  const keepsModel =
+    request.model === undefined &&
+    request.provider === target.provider &&
+    models.some((model) => model.provider === target.provider && model.id === target.model);
   const requested = requestedToolModel(
-    request,
+    keepsModel ? { ...request, model: target.model } : request,
     request.provider === undefined ? ownProviderFirst(models, target.provider) : models,
   );
   if (requested) {

@@ -1,7 +1,7 @@
 import { customAgentIdOfModel } from "@codebot/contracts/agent-providers";
 import { developmentStartingModel } from "@codebot/contracts/development-defaults";
 import type { AgentModelId, AgentModelOption, AgentProviderStatus, CreateAgentInput } from "@codebot/contracts/ipc";
-import { defaultProviderModel, PICKER_PROVIDERS } from "@codebot/contracts/ipc";
+import { defaultProviderModel, newAgentModel, PICKER_PROVIDERS } from "@codebot/contracts/ipc";
 import { sourceText } from "@codebot/i18n/source";
 import type { AgentProvider } from "../agent-client";
 import { DEFAULT_AGENT_PROVIDER } from "../agent-store";
@@ -24,11 +24,34 @@ export function startingModel(
   models: AgentModelOption[],
   preference: ProviderPreference,
 ): AgentModelOption | null {
-  const listed = (id: AgentModelId) => models.find((model) => model.provider === provider && model.id === id);
-  const chosen = preference.model !== null && provider === preference.provider ? listed(preference.model) : null;
   return (
-    chosen ?? listed(defaultProviderModel(provider)) ?? models.find((model) => model.provider === provider) ?? null
+    preferredModel(provider, models, preference) ??
+    models.find((model) => model.provider === provider && model.id === defaultProviderModel(provider)) ??
+    models.find((model) => model.provider === provider) ??
+    null
   );
+}
+
+function newAgentStartingModel(
+  provider: AgentProvider,
+  models: AgentModelOption[],
+  preference: ProviderPreference,
+): AgentModelOption | null {
+  return (
+    preferredModel(provider, models, preference) ??
+    newAgentModel(provider, models) ??
+    models.find((model) => model.provider === provider) ??
+    null
+  );
+}
+
+function preferredModel(
+  provider: AgentProvider,
+  models: AgentModelOption[],
+  preference: ProviderPreference,
+): AgentModelOption | null {
+  if (preference.model === null || provider !== preference.provider) return null;
+  return models.find((model) => model.provider === provider && model.id === preference.model) ?? null;
 }
 
 export function modelUnavailableError(
@@ -76,10 +99,7 @@ export function creationModel(
     return { provider: model.provider, model };
   }
   if (provider === undefined) return null;
-  const model =
-    models.find((candidate) => candidate.provider === provider && candidate.id === defaultProviderModel(provider)) ??
-    models.find((candidate) => candidate.provider === provider) ??
-    null;
+  const model = newAgentModel(provider, models) ?? models.find((candidate) => candidate.provider === provider) ?? null;
   if (!model) throw new Error(sourceText("error.provider.noModelNamed", { provider: providerLabel(provider) }));
   return { provider, model };
 }
@@ -108,7 +128,7 @@ export function startingChoice(
   for (const provider of [preference.provider, ...others]) {
     const chosen = provider === preference.provider && !developmentStart;
     if (!chosen && !context.providerAvailable(provider)) continue;
-    const model = startingModel(provider, models, preference);
+    const model = newAgentStartingModel(provider, models, preference);
     if (model) return { provider, model };
   }
   return null;
@@ -124,7 +144,7 @@ export function runnableStartingChoice(
   if (!starting || providerCanRun(starting.provider, providers)) return starting;
   for (const provider of PICKER_PROVIDERS) {
     if (provider === starting.provider || !context.providerAvailable(provider)) continue;
-    const model = startingModel(provider, models, preference);
+    const model = newAgentStartingModel(provider, models, preference);
     if (model) return { provider, model };
   }
   return starting;

@@ -6,7 +6,7 @@ import {
   type AgentStatus,
   type AppSetupState,
   type ClientAgentModelOption,
-  defaultProviderModel,
+  newAgentModel,
   PICKER_PROVIDERS,
 } from "@codebot/contracts/ipc";
 
@@ -54,7 +54,7 @@ export function resolveCreationModel(
       const kept = options.find((option) => option.id === setup.preferredModel);
       if (kept) return { provider, model: kept.id };
     }
-    const fallback = options.find((option) => option.id === defaultProviderModel(provider)) ?? options[0];
+    const fallback = newAgentModel(provider, options) ?? options[0];
     if (fallback) return { provider, model: fallback.id };
   }
   return null;
