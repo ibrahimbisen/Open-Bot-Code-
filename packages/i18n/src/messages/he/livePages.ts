@@ -28,6 +28,8 @@ export const messages = {
   "livePages.openSettings": "פתיחת ההגדרות",
   "livePages.sharedBy": "שותף על ידי {name}",
   "livePages.readOnly": "לקריאה בלבד",
+  "livePages.preview.none": "אין תצוגה מקדימה",
+  "livePages.preview.failed": "התצוגה המקדימה נכשלה",
   "livePages.sharePage": "שיתוף {name}",
   "livePages.reload": "טעינת הדף מחדש",
   "livePages.reloadFailed": "לא ניתן היה לטעון את הדף מחדש.",

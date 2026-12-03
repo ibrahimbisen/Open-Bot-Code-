@@ -254,7 +254,7 @@ import { createMockHostTurnLimits } from "./mock-host-turn-limits";
 import { createMockHostUpdate, type MockHostUpdateOptions } from "./mock-host-update";
 import { createMockHostVoiceModel } from "./mock-host-voice-model";
 import { createMockLivePageShares } from "./mock-live-page-shares";
-import { createMockLivePages } from "./mock-live-pages";
+import { createMockLivePages, type MockLivePagesOptions } from "./mock-live-pages";
 import { createMockLocalModelServers } from "./mock-local-model-servers";
 import { createMockMessaging } from "./mock-messaging";
 import { createMockOnePasswordConnector } from "./mock-onepassword-connector";
@@ -286,6 +286,7 @@ export interface MockCodeBotOptions
     MockAppUpdateOptions,
     MockRoutineResultsOptions {
   appInfo?: AppInfo;
+  livePages?: MockLivePagesOptions;
   languagePreference?: AppLanguagePreference;
   setupState?: AppSetupState;
   agentStatus?: AgentStatus;
@@ -1743,7 +1744,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     auth: mockAuth.auth,
     skills: mockSkills.skills,
     cloudSync: createMockCloudSync(),
-    livePages: createMockLivePages(),
+    livePages: createMockLivePages(options.livePages),
     livePageShares: createMockLivePageShares(),
     githubConnector: createMockGitHubConnector(),
     onePasswordConnector: createMockOnePasswordConnector(),

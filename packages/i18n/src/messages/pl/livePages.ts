@@ -33,6 +33,8 @@ export const messages = {
   "livePages.openSettings": "Otwórz Ustawienia",
   "livePages.sharedBy": "Udostępnia {name}",
   "livePages.readOnly": "Tylko odczyt",
+  "livePages.preview.none": "Brak podglądu",
+  "livePages.preview.failed": "Podgląd nie powiódł się",
   "livePages.sharePage": "Udostępnij {name}",
   "livePages.reload": "Wczytaj ponownie",
   "livePages.reloadFailed": "Nie udało się ponownie wczytać strony.",

@@ -9,6 +9,7 @@ export interface LivePage {
   mine: boolean;
   canEdit: boolean;
   modifiedAt: number;
+  version: string;
 }
 
 export interface LivePagesList {
@@ -48,6 +49,34 @@ export interface LivePageOpenInput {
   path: string;
 }
 
+export interface LivePagePreviewInput {
+  path: string;
+  fileId: string;
+  version: string;
+}
+
+export const LIVE_PAGE_PREVIEW_LINE_KINDS = ["heading", "text", "item"] as const;
+export type LivePagePreviewLineKind = (typeof LIVE_PAGE_PREVIEW_LINE_KINDS)[number];
+
+export interface LivePagePreviewLine {
+  kind: LivePagePreviewLineKind;
+  text: string;
+}
+
+export const LIVE_PAGE_PREVIEW_PROBLEMS = ["offline", "signed-out", "missing", "too-large", "failed"] as const;
+export type LivePagePreviewProblem = (typeof LIVE_PAGE_PREVIEW_PROBLEMS)[number];
+
+export type LivePagePreview =
+  | { kind: "image"; url: string }
+  | { kind: "text"; lines: LivePagePreviewLine[] }
+  | { kind: "none" }
+  | { kind: "unavailable"; reason: LivePagePreviewProblem };
+
+export const LIVE_PAGE_PREVIEW_URL_PREFIX = "data:image/jpeg;base64,";
+export const LIVE_PAGE_PREVIEW_URL_LIMIT = 250_000;
+export const LIVE_PAGE_PREVIEW_LINE_LIMIT = 14;
+export const LIVE_PAGE_PREVIEW_TEXT_LIMIT = 160;
+
 export interface LivePageBounds {
   x: number;
   y: number;
@@ -69,7 +98,8 @@ function parseLivePage(value: unknown): LivePage | null {
     !isString(value.ownerName) ||
     !isBoolean(value.mine) ||
     !isBoolean(value.canEdit) ||
-    !isNumber(value.modifiedAt)
+    !isNumber(value.modifiedAt) ||
+    !isString(value.version)
   ) {
     return null;
   }
@@ -82,6 +112,7 @@ function parseLivePage(value: unknown): LivePage | null {
     mine: value.mine,
     canEdit: value.canEdit,
     modifiedAt: value.modifiedAt,
+    version: value.version,
   };
 }
 
@@ -104,4 +135,34 @@ export function parseLivePageState(value: unknown): LivePageState | null {
   const phase = LIVE_PAGE_PHASES.find((known) => known === value.phase);
   if ((kind !== "app" && kind !== "doc" && kind !== null) || phase === undefined) return null;
   return { path: value.path, name: value.name, kind, phase, canEdit: value.canEdit };
+}
+
+function parseLivePagePreviewLine(value: unknown): LivePagePreviewLine | null {
+  if (!isDynamicRecord(value) || !isString(value.text) || value.text.length > LIVE_PAGE_PREVIEW_TEXT_LIMIT) return null;
+  const kind = LIVE_PAGE_PREVIEW_LINE_KINDS.find((known) => known === value.kind);
+  return kind === undefined ? null : { kind, text: value.text };
+}
+
+export function parseLivePagePreview(value: unknown): LivePagePreview | null {
+  if (!isDynamicRecord(value)) return null;
+  if (value.kind === "none") return { kind: "none" };
+  if (value.kind === "unavailable") {
+    const reason = LIVE_PAGE_PREVIEW_PROBLEMS.find((known) => known === value.reason);
+    return reason === undefined ? null : { kind: "unavailable", reason };
+  }
+  if (value.kind === "image") {
+    const { url } = value;
+    if (!isString(url) || url.length > LIVE_PAGE_PREVIEW_URL_LIMIT || !url.startsWith(LIVE_PAGE_PREVIEW_URL_PREFIX))
+      return null;
+    return { kind: "image", url };
+  }
+  if (value.kind !== "text" || !Array.isArray(value.lines) || value.lines.length > LIVE_PAGE_PREVIEW_LINE_LIMIT)
+    return null;
+  const lines: LivePagePreviewLine[] = [];
+  for (const item of value.lines) {
+    const line = parseLivePagePreviewLine(item);
+    if (!line) return null;
+    lines.push(line);
+  }
+  return { kind: "text", lines };
 }

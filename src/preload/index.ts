@@ -201,6 +201,7 @@ import {
   decodeGitHubConnectorStatus,
   decodeInstalledFonts,
   decodeLivePagePeople,
+  decodeLivePagePreview,
   decodeLivePageShares,
   decodeLivePageState,
   decodeLivePagesList,
@@ -1122,6 +1123,7 @@ const codebotApi: CodeBotDesktopApi = {
   }),
   livePages: bridgeGroup(IPC_ENDPOINTS.livePages, {
     list: decodeLivePagesList,
+    preview: decodeLivePagePreview,
     open: decodeLivePageState,
     close: decodeVoid,
     reload: decodeVoid,

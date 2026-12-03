@@ -791,6 +791,7 @@ function registerIpcHandlers({
   skills,
   cloudSync,
   livePages,
+  livePagePreviews,
   livePageShares,
   githubConnector,
   onePasswordConnector,
@@ -927,7 +928,11 @@ function registerIpcHandlers({
     }),
     ...agentInstructionsIpcHandlers({ files: agentInstructions, remoteServers }),
     ...cloudSyncIpcHandlers({ cloudSync }),
-    ...livePagesIpcHandlers({ livePages, requireMainRenderer: requireMainRenderer(() => windowHolder.current) }),
+    ...livePagesIpcHandlers({
+      livePages,
+      previews: livePagePreviews,
+      requireMainRenderer: requireMainRenderer(() => windowHolder.current),
+    }),
     ...livePageSharesIpcHandlers({
       livePageShares,
       fromMainRenderer: requireMainRenderer(() => windowHolder.current),

@@ -15,6 +15,7 @@ interface LivePagesState {
 export interface LivePagesController {
   state: LivePagesState;
   list: () => LivePagesList | null;
+  preview: LivePagesPort["livePages"]["preview"];
   readAccount: () => void;
   retry: () => void;
   refresh: () => void;
@@ -122,6 +123,7 @@ export function createLivePagesController(
   return {
     state,
     list,
+    preview: (input) => port.livePages.preview(input),
     readAccount,
     retry: () => void load({ reports: false }),
     refresh: () => void load({ reports: true }),

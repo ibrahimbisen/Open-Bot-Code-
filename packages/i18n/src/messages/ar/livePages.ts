@@ -35,6 +35,8 @@ export const messages = {
   "livePages.openSettings": "فتح الإعدادات",
   "livePages.sharedBy": "شاركها {name}",
   "livePages.readOnly": "للقراءة فقط",
+  "livePages.preview.none": "لا توجد معاينة",
+  "livePages.preview.failed": "تعذرت المعاينة",
   "livePages.sharePage": "مشاركة {name}",
   "livePages.reload": "إعادة تحميل الصفحة",
   "livePages.reloadFailed": "تعذّرت إعادة تحميل الصفحة.",

@@ -33,6 +33,8 @@ export const messages = {
   "livePages.openSettings": "Открыть Настройки",
   "livePages.sharedBy": "Доступ от {name}",
   "livePages.readOnly": "Только чтение",
+  "livePages.preview.none": "Нет предпросмотра",
+  "livePages.preview.failed": "Не удалось создать предпросмотр",
   "livePages.sharePage": "Поделиться: {name}",
   "livePages.reload": "Перезагрузить",
   "livePages.reloadFailed": "Не удалось перезагрузить страницу.",

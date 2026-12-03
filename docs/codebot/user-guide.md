@@ -249,11 +249,16 @@ share with you.
 1. Open **Settings > Cloud Sync**, enter the server address and choose **Sign in**. Finish the sign-in
    in your browser.
 2. Choose **Live Pages** in the left bar.
-3. Search the list, show **All**, **Mine** or **Shared with me**, and sort by date or by name.
+3. Each card shows a picture of the page. A document shows its first lines. Search the cards, show **All**,
+   **Mine** or **Shared with me**, and sort by date or by name.
 4. Choose a page to open it. The header shows if the page is live, saved, offline or read only.
    **Back** returns to the list.
 
-**Share** on a row or in an open page shows who can use that page. The list refreshes when you return to
+The pictures load only for the cards on the screen, one at a time, and are kept encrypted on this computer.
+A page that needs the network to draw can show less in its picture. **Updating** shows on the old picture until
+the new one is ready. Use the arrow keys to move between the cards.
+
+**Share** on a card or in an open page shows who can use that page. The list refreshes when you return to
 the app. Live Pages uses the Cloud Sync account of this computer, so it does not change with the server.
 The web client and separate chat windows do not have it. You can unpin the button under **More**.
 

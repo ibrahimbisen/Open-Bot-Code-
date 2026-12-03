@@ -28,6 +28,8 @@ export const messages = {
   "livePages.openSettings": "打开设置",
   "livePages.sharedBy": "由 {name} 共享",
   "livePages.readOnly": "只读",
+  "livePages.preview.none": "无预览",
+  "livePages.preview.failed": "预览失败",
   "livePages.sharePage": "共享 {name}",
   "livePages.reload": "重新加载页面",
   "livePages.reloadFailed": "无法重新加载页面。",

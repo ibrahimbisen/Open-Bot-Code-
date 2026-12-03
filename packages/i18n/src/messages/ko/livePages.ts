@@ -28,6 +28,8 @@ export const messages = {
   "livePages.openSettings": "설정 열기",
   "livePages.sharedBy": "{name} 님이 공유",
   "livePages.readOnly": "읽기 전용",
+  "livePages.preview.none": "미리보기 없음",
+  "livePages.preview.failed": "미리보기 실패",
   "livePages.sharePage": "{name} 공유",
   "livePages.reload": "페이지 새로고침",
   "livePages.reloadFailed": "페이지를 새로고침하지 못했어요.",

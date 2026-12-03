@@ -819,6 +819,11 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   deletes the file and asks the server to remove the app password.
   Values that a live page stores for this computer only are kept in `codebot-live-page-keys-v1.json` in the
   same folder, without encryption.
+  The preview pictures of the Live Pages list are kept in the folder `live-page-previews` in the same folder:
+  at most 200 files or 20 MB, encrypted by the operating system's secret storage. To make a picture, CodeBot
+  downloads the page from your Cloud Sync server and draws it in a hidden window without network access,
+  app data or sign-ins. Sign out deletes all pictures. A list refresh deletes the pictures of pages that you can no
+  longer open.
 - The Link payment account (Server settings › Vault › Cards) is kept in
   `~/Library/Application Support/CodeBot/codebot-link-account-v1.json`, encrypted by the operating
   system's secret storage. It holds the Link access and refresh tokens and the account email.

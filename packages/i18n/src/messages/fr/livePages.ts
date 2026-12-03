@@ -28,6 +28,8 @@ export const messages = {
   "livePages.openSettings": "Ouvrir les Réglages",
   "livePages.sharedBy": "Partagée par {name}",
   "livePages.readOnly": "Lecture seule",
+  "livePages.preview.none": "Aucun aperçu",
+  "livePages.preview.failed": "Échec de l’aperçu",
   "livePages.sharePage": "Partager {name}",
   "livePages.reload": "Recharger la page",
   "livePages.reloadFailed": "La page n’a pas pu être rechargée.",

@@ -200,7 +200,7 @@ function searchBody(userId: string, first: number): Uint8Array {
   return new TextEncoder().encode(
     '<?xml version="1.0" encoding="UTF-8"?><d:searchrequest xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" ' +
       'xmlns:s="https://github.com/icewind1991/SearchDAV/ns"><d:basicsearch><d:select><d:prop><oc:fileid/>' +
-      "<d:getlastmodified/><oc:owner-id/><oc:owner-display-name/><oc:permissions/><d:resourcetype/></d:prop></d:select>" +
+      "<d:getlastmodified/><d:getetag/><oc:owner-id/><oc:owner-display-name/><oc:permissions/><d:resourcetype/></d:prop></d:select>" +
       `<d:from><d:scope><d:href>/files/${xmlText(userId)}</d:href><d:depth>infinity</d:depth></d:scope></d:from>` +
       `<d:where><d:like><d:prop><d:displayname/></d:prop><d:literal>%${EXTENSION}</d:literal></d:like></d:where>` +
       "<d:orderby><d:order><d:prop><d:displayname/></d:prop><d:ascending/></d:order>" +
@@ -242,6 +242,8 @@ function livePageOf(record: CloudSyncRecord, entry: DavEntry): LivePage | null {
     mine: ownerId === "" || ownerId.toLowerCase() === record.userId.toLowerCase(),
     canEdit: canWrite(entry),
     modifiedAt: Number.isFinite(modifiedAt) ? modifiedAt : 0,
+    version:
+      normalizeEtag(entry.prop(DAV_NAMESPACE, "getetag")) || `time-${Number.isFinite(modifiedAt) ? modifiedAt : 0}`,
   };
 }
 
@@ -299,13 +301,14 @@ class LivePagesDavClient implements LivePagesDav {
   readonly get = Effect.fn("LivePages.get")(function* (
     this: LivePagesDavClient,
     path: string,
+    maxBytes = MAX_FILE_BYTES,
   ): Effect.fn.Return<LiveFile, LivePagesError> {
     yield* requireLivePath(path);
     const record = yield* this.#record();
-    const first = yield* this.#read(record, path);
+    const first = yield* this.#read(record, path, maxBytes);
     if (first.etag !== "") return first;
     const { etag } = yield* this.#stat(record, path);
-    const second = yield* this.#read(record, path);
+    const second = yield* this.#read(record, path, maxBytes);
     return second.etag === "" ? { bytes: second.bytes, etag } : second;
   }).bind(this);
 
@@ -355,13 +358,13 @@ class LivePagesDavClient implements LivePagesDav {
     });
   }
 
-  #read(record: CloudSyncRecord, path: string): Effect.Effect<LiveFile, LivePagesError> {
+  #read(record: CloudSyncRecord, path: string, maxBytes: number): Effect.Effect<LiveFile, LivePagesError> {
     return this.#send(record, {
       method: "GET",
       path: filePath(record, path),
       accept: [200],
       timeoutMs: REQUEST_TIMEOUT_MS,
-      maxBytes: MAX_FILE_BYTES,
+      maxBytes,
     }).pipe(Effect.map((answer) => ({ bytes: answer.bytes, etag: etagOf(answer.headers) })));
   }
 
