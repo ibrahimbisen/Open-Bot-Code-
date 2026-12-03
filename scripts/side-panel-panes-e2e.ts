@@ -5,7 +5,7 @@ import { chromium, type Page } from "playwright-core";
 
 const OUT = resolve(import.meta.dirname, "../.codebot-build/side-panel-panes-e2e");
 const STORY = "app--playground";
-const LISTED = ["Browser", "Files", "Threads", "Agent settings"];
+const LISTED = ["Browser", "Files", "Explorer", "Changes & Git", "Threads", "Agent settings"];
 const WAIT_MS = 15_000;
 
 function option(name: string): string | undefined {

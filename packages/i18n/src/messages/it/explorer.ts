@@ -3,10 +3,7 @@ import type { messages as source } from "../en/explorer";
 
 export const messages = {
   "explorer.pane.title": "Esplora file",
-  "explorer.pane.files": "File",
   "explorer.pane.git": "Git",
-  "explorer.pane.views": "Viste dell'esplora file",
-  "explorer.pane.close": "Chiudi l'esplora file",
   "explorer.pane.backToList": "Torna all'elenco",
   "explorer.tree.label": "Albero dei file",
   "explorer.tree.title": "File",
@@ -39,12 +36,10 @@ export const messages = {
   "explorer.tree.renameLabel": "Nuovo nome",
   "explorer.tree.newFileLabel": "Nome del nuovo file",
   "explorer.tree.newFolderLabel": "Nome della nuova cartella",
-  "explorer.pane.changes": "Modifiche",
+  "explorer.pane.changesAndGit": "Modifiche e Git",
   "explorer.chat.label": "Modifiche in questa chat",
   "explorer.chat.title": "Modificato in questa chat",
   "explorer.chat.empty": "In questa chat non è ancora cambiato nessun file.",
-  "explorer.chat.needsGit":
-    "La cartella di questa chat non è un repository git, quindi le modifiche non si possono confrontare.",
   "explorer.chat.note": "File con modifiche più recenti dell'inizio di questa chat.",
   "explorer.diff.label": "Modifiche in {name}",
   "explorer.diff.workingTree": "Area di lavoro",

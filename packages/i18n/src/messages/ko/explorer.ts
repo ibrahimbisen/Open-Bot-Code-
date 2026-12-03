@@ -3,10 +3,7 @@ import type { messages as source } from "../en/explorer";
 
 export const messages = {
   "explorer.pane.title": "탐색기",
-  "explorer.pane.files": "파일",
   "explorer.pane.git": "Git",
-  "explorer.pane.views": "탐색기 보기",
-  "explorer.pane.close": "탐색기 닫기",
   "explorer.pane.backToList": "목록으로 돌아가기",
   "explorer.tree.label": "파일 트리",
   "explorer.tree.title": "파일",
@@ -38,11 +35,10 @@ export const messages = {
   "explorer.tree.renameLabel": "새 이름",
   "explorer.tree.newFileLabel": "새 파일 이름",
   "explorer.tree.newFolderLabel": "새 폴더 이름",
-  "explorer.pane.changes": "변경 사항",
+  "explorer.pane.changesAndGit": "변경 사항 및 Git",
   "explorer.chat.label": "이 채팅의 변경 사항",
   "explorer.chat.title": "이 채팅에서 변경됨",
   "explorer.chat.empty": "이 채팅에서는 아직 변경된 파일이 없습니다.",
-  "explorer.chat.needsGit": "이 채팅의 폴더가 git 저장소가 아니므로 변경 사항을 비교할 수 없습니다.",
   "explorer.chat.note": "이 채팅이 시작된 이후에 변경된 파일입니다.",
   "explorer.diff.label": "{name}의 변경 사항",
   "explorer.diff.workingTree": "작업 트리",

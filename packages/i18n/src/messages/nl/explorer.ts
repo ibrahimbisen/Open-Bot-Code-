@@ -3,10 +3,7 @@ import type { messages as source } from "../en/explorer";
 
 export const messages = {
   "explorer.pane.title": "Verkenner",
-  "explorer.pane.files": "Bestanden",
   "explorer.pane.git": "Git",
-  "explorer.pane.views": "Verkennerweergaven",
-  "explorer.pane.close": "De verkenner sluiten",
   "explorer.pane.backToList": "Terug naar de lijst",
   "explorer.tree.label": "Bestandsboom",
   "explorer.tree.title": "Bestanden",
@@ -38,12 +35,10 @@ export const messages = {
   "explorer.tree.renameLabel": "Nieuwe naam",
   "explorer.tree.newFileLabel": "Naam van het nieuwe bestand",
   "explorer.tree.newFolderLabel": "Naam van de nieuwe map",
-  "explorer.pane.changes": "Wijzigingen",
+  "explorer.pane.changesAndGit": "Wijzigingen en Git",
   "explorer.chat.label": "Wijzigingen in deze chat",
   "explorer.chat.title": "Gewijzigd in deze chat",
   "explorer.chat.empty": "In deze chat is nog geen bestand gewijzigd.",
-  "explorer.chat.needsGit":
-    "De map van deze chat is geen git-repository, dus wijzigingen kunnen niet worden vergeleken.",
   "explorer.chat.note": "Bestanden met wijzigingen die nieuwer zijn dan de start van deze chat.",
   "explorer.diff.label": "Wijzigingen in {name}",
   "explorer.diff.workingTree": "Werkmap",

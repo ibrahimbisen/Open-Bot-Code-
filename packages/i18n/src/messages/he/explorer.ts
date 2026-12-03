@@ -3,10 +3,7 @@ import type { messages as source } from "../en/explorer";
 
 export const messages = {
   "explorer.pane.title": "סייר",
-  "explorer.pane.files": "קבצים",
   "explorer.pane.git": "Git",
-  "explorer.pane.views": "תצוגות סייר",
-  "explorer.pane.close": "סגירת סייר הקבצים",
   "explorer.pane.backToList": "חזרה לרשימה",
   "explorer.tree.label": "עץ קבצים",
   "explorer.tree.title": "קבצים",
@@ -42,11 +39,10 @@ export const messages = {
   "explorer.tree.renameLabel": "שם חדש",
   "explorer.tree.newFileLabel": "שם הקובץ החדש",
   "explorer.tree.newFolderLabel": "שם התיקייה החדשה",
-  "explorer.pane.changes": "שינויים",
+  "explorer.pane.changesAndGit": "שינויים ו-Git",
   "explorer.chat.label": "שינויים בצ'אט הזה",
   "explorer.chat.title": "השתנו בצ'אט הזה",
   "explorer.chat.empty": "עדיין לא שונה אף קובץ בצ'אט הזה.",
-  "explorer.chat.needsGit": "התיקייה של הצ'אט הזה אינה מאגר git, ולכן אי אפשר להשוות שינויים.",
   "explorer.chat.note": "קבצים עם שינויים חדשים יותר מתחילת הצ'אט הזה.",
   "explorer.diff.label": "שינויים ב-{name}",
   "explorer.diff.workingTree": "עץ עבודה",

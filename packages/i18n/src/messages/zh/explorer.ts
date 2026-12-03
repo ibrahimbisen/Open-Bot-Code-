@@ -3,10 +3,7 @@ import type { messages as source } from "../en/explorer";
 
 export const messages = {
   "explorer.pane.title": "资源管理器",
-  "explorer.pane.files": "文件",
   "explorer.pane.git": "Git",
-  "explorer.pane.views": "资源管理器视图",
-  "explorer.pane.close": "关闭资源管理器",
   "explorer.pane.backToList": "返回列表",
   "explorer.tree.label": "文件树",
   "explorer.tree.title": "文件",
@@ -38,11 +35,10 @@ export const messages = {
   "explorer.tree.renameLabel": "新名称",
   "explorer.tree.newFileLabel": "新文件的名称",
   "explorer.tree.newFolderLabel": "新文件夹的名称",
-  "explorer.pane.changes": "更改",
+  "explorer.pane.changesAndGit": "更改与 Git",
   "explorer.chat.label": "此聊天中的更改",
   "explorer.chat.title": "在此聊天中更改",
   "explorer.chat.empty": "此聊天中还没有文件被更改。",
-  "explorer.chat.needsGit": "此聊天的文件夹不是 git 仓库，因此无法比较更改。",
   "explorer.chat.note": "更改时间晚于此聊天开始时间的文件。",
   "explorer.diff.label": "{name} 中的更改",
   "explorer.diff.workingTree": "工作树",
