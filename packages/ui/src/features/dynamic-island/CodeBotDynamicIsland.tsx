@@ -16,7 +16,7 @@ import {
   DYNAMIC_ISLAND_SIZE_LIMITS,
   dynamicIslandCompactHeight,
 } from "@codebot/contracts/ipc";
-import type { AppTextKey, AppTranslate } from "@codebot/i18n";
+import type { AppFormat, AppTextKey, AppTranslate } from "@codebot/i18n";
 import { useText } from "@codebot/ui/text";
 import { prefersReducedMotion } from "@codebot/ui/utils";
 import type { UserErrorDetails } from "@codebot/user-errors";
@@ -52,6 +52,7 @@ import { ArrowUp, Check, ExternalLink, MessageCircle, MessageCircleQuestionMark,
 import { Spinner } from "../../surface";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { StopIcon } from "../conversation/ConversationIcons";
+import { sidebarMessageTime } from "../sidebar/sidebar-filtering";
 import {
   animateModeLayers,
   type CapturedModeLayerState,
@@ -1028,7 +1029,7 @@ function ExpandedContent(props: {
                 name={message().agent.name}
                 status={t("island.status.replied")}
                 description={message().text}
-                trailing={<time datetime={message().createdAt}>{t("chat.day.now")}</time>}
+                trailing={<IslandMessageTime createdAt={message().createdAt} />}
               />
             </IslandContentSwap>
             <Show when={props.inlineReply}>
@@ -1554,6 +1555,39 @@ function IslandReplyField(props: {
       </IconButton>
     </form>
   );
+}
+
+const MESSAGE_TIME_REFRESH_MS = 60_000;
+
+function islandMessageTimeLabel(createdAt: string, now: number, t: AppTranslate, format: AppFormat): string {
+  const sentAt = Date.parse(createdAt);
+  if (Number.isNaN(sentAt) || now - sentAt < MESSAGE_TIME_REFRESH_MS) return t("chat.day.now");
+  return sidebarMessageTime(createdAt, format);
+}
+
+function IslandMessageTime(props: { createdAt: string }): JSX.Element {
+  const { t, format } = useText();
+  const [now, setNow] = createSignal(Date.now());
+  onSettled(() => {
+    let timer: number | undefined;
+    const stop = () => {
+      if (timer !== undefined) window.clearInterval(timer);
+      timer = undefined;
+    };
+    const refresh = () => {
+      stop();
+      if (document.hidden) return;
+      setNow(Date.now());
+      timer = window.setInterval(() => setNow(Date.now()), MESSAGE_TIME_REFRESH_MS);
+    };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  });
+  return <time datetime={props.createdAt}>{islandMessageTimeLabel(props.createdAt, now(), t, format)}</time>;
 }
 
 function IslandActionError(props: { message: UserErrorDetails | undefined }): JSX.Element {

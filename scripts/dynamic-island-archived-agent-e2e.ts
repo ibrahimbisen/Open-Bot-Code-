@@ -329,6 +329,40 @@ await check("a new reply of a shown agent shows in the island with its unread co
   assert.ok(presentation.message.text.trim().length > 0, "the island message has no text");
 });
 
+const MESSAGE_TIME = `JSON.stringify((() => { const time = document.querySelector(".dynamic-island-message-first-panel time"); return time ? { datetime: time.getAttribute("datetime"), text: time.textContent?.trim() ?? "" } : null; })())`;
+const TOGGLE_ISLAND = (expanded: boolean) =>
+  `(() => { const toggle = document.querySelector(".dynamic-island-toggle"); if (toggle && (toggle.getAttribute("aria-expanded") === "true") !== ${expanded}) toggle.click(); return null; })()`;
+
+async function islandMessageTime(): Promise<{ datetime: string | null; text: string } | null> {
+  const value = await inIsland(MESSAGE_TIME);
+  return value === null ? null : JSON.parse(value);
+}
+
+await check("the island message shows its real time, not a fixed now", async () => {
+  const presentation = await island();
+  assert.ok(presentation.mode === "message" && presentation.message.agent.id === shownAgent);
+  const createdAt = presentation.message.createdAt;
+  await inIsland(TOGGLE_ISLAND(true));
+  try {
+    const fresh = await until(
+      "the island card shows the message time",
+      islandMessageTime,
+      (time) => time?.datetime === createdAt,
+    );
+    const freshAgeMs = Date.now() - Date.parse(createdAt);
+    if (freshAgeMs < 50_000) assert.equal(fresh?.text, "now", `a ${freshAgeMs} ms old message shows ${fresh?.text}`);
+    const older = await until(
+      "the card of the older message shows its clock time",
+      islandMessageTime,
+      (time) => time?.datetime === createdAt && time.text !== "now" && /\d/.test(time.text),
+    );
+    assert.ok(Date.now() - Date.parse(createdAt) >= 60_000, "the time changed before the message was one minute old");
+    notes.push(`message time: "${fresh?.text}" at first, "${older?.text}" after one minute`);
+  } finally {
+    await inIsland(TOGGLE_ISLAND(false));
+  }
+});
+
 await check("the reply box of the island sends a message to the shown agent", async () => {
   const before = await chatState(shownAgent);
   const text = `Island reply ${randomUUID().slice(0, 8)}`;
