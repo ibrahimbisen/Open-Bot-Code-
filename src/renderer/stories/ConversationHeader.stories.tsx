@@ -1,3 +1,4 @@
+import { BackgroundActivityPanel } from "@codebot/ui/features/agents/BackgroundActivity";
 import { ConversationHeader } from "@codebot/ui/features/conversation/ConversationHeader";
 import type { PinnedMessageItem } from "@codebot/ui/features/conversation/PinnedMessages";
 import { fn } from "storybook/test";
@@ -79,6 +80,45 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 export const WorkspaceOnly: Story = { args: { agent: { ...STORY_AGENT, access: "workspace" } } };
 export const RunningSubagents: Story = { args: { subagents: 14 } };
+export const BackgroundWork: Story = {
+  args: {
+    subagents: 1,
+    processes: 1,
+    backgroundActivity: () => (
+      <BackgroundActivityPanel
+        subagents={[
+          {
+            id: "pricing",
+            title: "Check the pricing page against the plan limits",
+            agentType: "Explore",
+            prompt: "Check the pricing page against the plan limits.",
+            status: "running",
+            startedAt: new Date(Date.now() - 48_000).toISOString(),
+            endedAt: null,
+            steps: [{ id: "pricing:0", kind: "search", text: "agentLimit" }],
+            error: null,
+          },
+        ]}
+        processes={[
+          {
+            agentId: STORY_AGENT.id,
+            id: "b7k2p9",
+            kind: "local_bash",
+            title: "Run the end-to-end tests",
+            command: "bun run test:e2e",
+            status: "running",
+            startedAt: new Date(Date.now() - 95_000).toISOString(),
+            endedAt: null,
+            exitCode: null,
+            summary: null,
+            output: null,
+          },
+        ]}
+      />
+    ),
+  },
+};
+export const OnlyBackgroundProcesses: Story = { args: { processes: 2 } };
 export const RemoteControl: Story = {
   args: { remoteControl: { enabled: true, active: true, visible: false, onOpen: fn() } },
 };

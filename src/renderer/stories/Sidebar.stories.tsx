@@ -478,6 +478,17 @@ export const RunningSubagents: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
+export const BackgroundProcesses: Story = {
+  args: {
+    agentStates: { chief: { kind: "working" } },
+    agentMoods: { chief: "working" },
+    agentSubagents: { chief: 2 },
+    agentProcesses: { chief: 3, research: 1 },
+    pinnedItems: [],
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
 export const RunningSubagentsSmall: Story = {
   args: { ...RunningSubagents.args, rowSize: "small" },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],

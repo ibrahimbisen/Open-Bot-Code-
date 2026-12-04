@@ -20,6 +20,10 @@
   height: var(--codebot-icon-xs);
 }
 
+.running-subagents > span + svg {
+  margin-inline-start: 3px;
+}
+
 .running-subagents:not(:has(span)) {
   padding-inline: 3px;
 }

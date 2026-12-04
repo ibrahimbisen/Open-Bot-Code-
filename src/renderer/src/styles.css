@@ -26,6 +26,7 @@
 @import "./styles/app-shell-shared.css";
 @import "@codebot/ui/features/sidebar/sidebar-working-badge.css";
 @import "@codebot/ui/features/agents/running-subagents.css";
+@import "@codebot/ui/features/agents/background-activity.css";
 @import "@codebot/ui/features/sidebar/sidebar-felt-badges.css";
 @import "@codebot/ui/features/sidebar/sidebar-filter.css";
 @import "@codebot/ui/features/sidebar/sidebar-tabs.css";

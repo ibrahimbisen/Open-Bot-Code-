@@ -3,6 +3,7 @@ import { ProviderModelPicker } from "@codebot/ui/components/ProviderModelPicker"
 import type { AgentProfile } from "@codebot/ui/data";
 import { AgentAvatar } from "@codebot/ui/features/agents/AgentAvatar";
 import { agentAccessLockLabel } from "@codebot/ui/features/agents/agent-access";
+import { BackgroundActivityButton } from "@codebot/ui/features/agents/BackgroundActivity";
 import { RunningSubagents } from "@codebot/ui/features/agents/RunningSubagents";
 import { RemoteDesktopIcon } from "@codebot/ui/features/conversation/ConversationIcons";
 import { PinnedMessages, type PinnedMessagesProps } from "@codebot/ui/features/conversation/PinnedMessages";
@@ -25,6 +26,8 @@ export interface ConversationHeaderProps {
   threads?: JSX.Element | undefined;
   titleSelected?: boolean | undefined;
   subagents?: number | undefined;
+  processes?: number | undefined;
+  backgroundActivity?: (() => JSX.Element) | undefined;
 }
 
 export interface ConversationHeaderPendingModel {
@@ -155,8 +158,17 @@ export function ConversationHeader(props: ConversationHeaderProps) {
             </span>
           )}
         </Show>
-        <Show when={props.agent && props.subagents !== undefined}>
-          <RunningSubagents count={props.subagents ?? 0} />
+        <Show when={props.agent && (props.subagents !== undefined || (props.processes ?? 0) > 0)}>
+          <Show
+            when={props.backgroundActivity}
+            fallback={<RunningSubagents count={props.subagents} processes={props.processes} />}
+          >
+            {(render) => (
+              <BackgroundActivityButton subagents={props.subagents} processes={props.processes ?? 0}>
+                {render()()}
+              </BackgroundActivityButton>
+            )}
+          </Show>
         </Show>
         {props.threads}
       </div>

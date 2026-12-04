@@ -65,6 +65,7 @@ import {
 } from "./agent-runtime-snapshot";
 import { useAgents } from "./agents-context";
 import { agentsPort } from "./agents-port";
+import { processesByAgent } from "./background-activity";
 
 const agentBackdropPage = {
   title: (message: ConversationMessage) => message.text,
@@ -129,6 +130,7 @@ export function AgentEventBridge() {
     setSubagentTurns,
     setSubagentCounts,
     setBackgroundWork,
+    setBackgroundProcesses,
     setUsageLimitedModels,
     setFailedModels,
     setWaitedUsageLimits,
@@ -621,6 +623,7 @@ export function AgentEventBridge() {
         ),
       ),
     );
+    setBackgroundProcesses((current) => keepEqualRecord(current, processesByAgent(snapshot.backgroundProcesses)));
     setQueues((current) =>
       keepEqualRecord(current, reconcileQueuesWithRuntimeWork(current, snapshot.work, runtimeTurns)),
     );

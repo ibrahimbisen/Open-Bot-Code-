@@ -119,6 +119,10 @@ export const messages = defineMessages("sidebar", {
   "sidebar.state.working": "Thinking",
   "sidebar.state.subagents": { one: "{count} subagent working", other: "{count} subagents working" },
   "sidebar.state.subagentsUnknown": "Subagents working",
+  "sidebar.state.processes": {
+    one: "{count} background process running",
+    other: "{count} background processes running",
+  },
   "sidebar.state.responded": "Responded",
   "sidebar.state.unread": { one: "{count} new reply", other: "{count} new replies" },
   "sidebar.state.unreadThreads": "New replies in threads",

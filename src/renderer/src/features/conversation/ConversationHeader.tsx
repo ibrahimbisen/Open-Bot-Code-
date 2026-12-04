@@ -180,6 +180,8 @@ export function ConversationHeader() {
       }
       pinnedMessages={pinnedMessages()}
       subagents={props.runningSubagents}
+      processes={props.runningProcesses}
+      backgroundActivity={props.backgroundActivity}
     />
   );
 }

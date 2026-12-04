@@ -2,6 +2,7 @@ import { type AgentProviderId, agentProviderName, KEY_ONLY_PROVIDERS } from "@co
 import { isNarrationItemId } from "@codebot/contracts/conversation-narration";
 import { INPUT_LIMITS } from "@codebot/contracts/input-limits";
 import {
+  type AgentBackgroundProcess,
   type AgentEvent,
   type AgentStepActivity,
   type AgentSummary,
@@ -64,6 +65,11 @@ import type { TurnStepDetailRecord } from "../turn-step-details-store";
 import type { AgentMemories } from "./agent-memories";
 import { answerFilePaths } from "./answer-file-paths";
 import type { AttentionBrowserHost, AttentionRegistry, CodexSubagentParent } from "./attention-registry";
+import {
+  AgentBackgroundProcesses,
+  BACKGROUND_PROCESS_UPDATED_METHOD,
+  backgroundProcessFromNotification,
+} from "./background-processes";
 import type { BrowserUploadTarget } from "./browser-uploads";
 import { type ContextCompaction, compactsOnRequest } from "./context-compaction";
 import type { ConversationRuntime } from "./conversation-runtime";
@@ -448,6 +454,7 @@ export class TurnLifecycle {
   readonly #codexChildren = new Map<string, CodexSubagentParent>();
   readonly #codexChildTurns = new Map<string, { turnId: string; client: AgentClient }>();
   readonly #subagentTurns = new Map<string, Map<string, number>>();
+  readonly #backgroundProcesses = new AgentBackgroundProcesses();
   readonly #resumedSubagents = new Set<string>();
   readonly #waitingThreads = new Map<string, { agentId: string; client: AgentClient; since: number }>();
   readonly #archivableRoutineSessions = new Set<string>();
@@ -485,6 +492,10 @@ export class TurnLifecycle {
     return turns;
   }
 
+  backgroundProcesses(agentIds: ReadonlySet<string>): AgentBackgroundProcess[] {
+    return this.#backgroundProcesses.list(agentIds);
+  }
+
   backgroundWork(agentIds: ReadonlySet<string>): Array<{ agentId: string; taskId: string | null; since: number }> {
     const work: Array<{ agentId: string; taskId: string | null; since: number }> = [];
     for (const [threadId, { agentId, since }] of this.#waitingThreads) {
@@ -502,6 +513,7 @@ export class TurnLifecycle {
     this.fileHistory.forgetAgent(agentId);
     this.#failedTurns.delete(agentId);
     this.#subagentTurns.delete(agentId);
+    this.#backgroundProcesses.forget(agentId);
     for (const [threadId, work] of this.#waitingThreads)
       if (work.agentId === agentId) this.#waitingThreads.delete(threadId);
     this.#lastEventAt.delete(agentId);
@@ -1644,6 +1656,13 @@ export class TurnLifecycle {
         if (!threadId || !agentId || !turnId) return;
         yield* this.#requeueUnreadSteers(agentId, threadId, turnId, getArray(params, "unreadSteers").filter(isString));
         this.#hooks.scheduleDrain(agentId);
+        return;
+      }
+      case BACKGROUND_PROCESS_UPDATED_METHOD: {
+        const process = agentId ? backgroundProcessFromNotification(agentId, params) : null;
+        if (!threadId || !process) return;
+        this.#backgroundProcesses.note(process);
+        this.#hooks.emitRuntimeSnapshot();
         return;
       }
       case "codebot/background-work": {

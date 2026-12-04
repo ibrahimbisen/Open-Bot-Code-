@@ -5,7 +5,8 @@ import type { AgentProfile } from "../../data";
 import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { agentAccessLockLabel } from "../agents/agent-access";
-import { RunningSubagents, runningSubagentsLabel } from "../agents/RunningSubagents";
+import { BackgroundActivityPopover } from "../agents/BackgroundActivity";
+import { backgroundActivityLabel, RunningSubagents } from "../agents/RunningSubagents";
 import { SidebarAgentContextMenu } from "./SidebarAgentContextMenu";
 import { SidebarAgentIndicator, SidebarWaitChip, SidebarWaitTooltip } from "./SidebarAgentIndicator";
 import { SidebarAgentThreads } from "./SidebarAgentThreads";
@@ -41,10 +42,8 @@ export function SidebarAgentRow(rowProps: { agent: AgentProfile; waiting?: boole
   };
   const mood = () => (paused() ? "asleep" : (props.agentMoods[rowProps.agent.id] ?? "idle"));
   const subagents = () => (paused() ? undefined : props.agentSubagents?.[rowProps.agent.id]);
-  const subagentLabel = () => {
-    const count = subagents();
-    return count === undefined ? "" : runningSubagentsLabel(count, t);
-  };
+  const processes = () => (paused() ? 0 : (props.agentProcesses?.[rowProps.agent.id] ?? 0));
+  const subagentLabel = () => backgroundActivityLabel(subagents(), processes(), t);
   const working = () => mood() === "working" || subagents() !== undefined;
   const hiddenLabel = () => (hiddenByUser() ? `${t("sidebar.hidden.title")}. ` : "");
   const draggable = () => chatsDraggable() && !props.compact && !rowProps.waiting && !rowProps.userHidden;
@@ -57,7 +56,13 @@ export function SidebarAgentRow(rowProps: { agent: AgentProfile; waiting?: boole
   const [menuOpen, setMenuOpen] = createSignal(false);
   const [rowElement, setRowElement] = createSignal<HTMLElement>();
   const [threadCardOpen, setThreadCardOpen] = createSignal(false);
-  const coverOpen = () => menuOpen() || threadCardOpen();
+  const [activityOpen, setActivityOpen] = createSignal(false);
+  const [badge, setBadge] = createSignal<HTMLSpanElement>();
+  const coverOpen = () => menuOpen() || threadCardOpen() || activityOpen();
+  const opensActivity = (event: MouseEvent) =>
+    props.renderBackgroundActivity !== undefined &&
+    event.target instanceof Node &&
+    badge()?.contains(event.target) === true;
   let dragFromThreads = false;
   const threads = () => (props.compact || paused() ? undefined : props.agentThreads);
   const limit = () => {
@@ -91,7 +96,9 @@ export function SidebarAgentRow(rowProps: { agent: AgentProfile; waiting?: boole
         aria-pressed={props.activeAgentId === rowProps.agent.id ? "true" : "false"}
         data-cuelume-navigate=""
         onClick={(event: MouseEvent) => {
-          if (!sidebarClickIsSuppressed(event)) props.onSelectAgent(rowProps.agent.id);
+          if (sidebarClickIsSuppressed(event)) return;
+          if (opensActivity(event)) setActivityOpen(true);
+          else props.onSelectAgent(rowProps.agent.id);
         }}
       >
         <span class="agent-row-avatar" data-working={working() ? "" : undefined}>
@@ -113,8 +120,8 @@ export function SidebarAgentRow(rowProps: { agent: AgentProfile; waiting?: boole
                     <AppWindow aria-hidden="true" />
                   </span>
                 </Show>
-                <Show when={subagents() !== undefined}>
-                  <RunningSubagents count={subagents() ?? 0} />
+                <Show when={subagents() !== undefined || processes() > 0}>
+                  <RunningSubagents ref={setBadge} count={subagents()} processes={processes()} />
                 </Show>
               </span>
             </span>
@@ -204,6 +211,13 @@ export function SidebarAgentRow(rowProps: { agent: AgentProfile; waiting?: boole
           >
             {row()}
           </SidebarWaitTooltip>
+        )}
+      </Show>
+      <Show when={props.renderBackgroundActivity}>
+        {(render) => (
+          <BackgroundActivityPopover open={activityOpen()} anchor={badge()} onClose={() => setActivityOpen(false)}>
+            {render()(rowProps.agent.id)}
+          </BackgroundActivityPopover>
         )}
       </Show>
       <Show when={threads()}>

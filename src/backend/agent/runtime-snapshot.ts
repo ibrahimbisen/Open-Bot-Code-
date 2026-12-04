@@ -85,6 +85,12 @@ function fitRuntimeSnapshot(snapshot: AgentRuntimeSnapshot): AgentRuntimeSnapsho
     snapshot.contextStates = [];
     if (runtimeSnapshotBytes(snapshot) <= AGENT_RUNTIME_SNAPSHOT_BYTES_LIMIT) return snapshot;
   }
+  if (snapshot.backgroundProcesses?.length) {
+    snapshot.backgroundProcesses = snapshot.backgroundProcesses
+      .filter((process) => process.status === "running")
+      .map((process) => ({ ...process, summary: null, output: null }));
+    if (runtimeSnapshotBytes(snapshot) <= AGENT_RUNTIME_SNAPSHOT_BYTES_LIMIT) return snapshot;
+  }
 
   snapshot.agents = snapshot.agents.map((agent) => ({ ...agent, preview: "", avatarUrl: null }));
   if (runtimeSnapshotBytes(snapshot) <= AGENT_RUNTIME_SNAPSHOT_BYTES_LIMIT) return snapshot;
@@ -149,7 +155,7 @@ export interface RuntimeSnapshotSources {
   conversation: Pick<ConversationRuntime, "loadedSnapshot">;
   database: Pick<CodeBotDatabase, "readConversationRuntime">;
   mailbox: Pick<MailboxStore, "listRuntimeWork">;
-  turn: Pick<TurnLifecycle, "failedTurns" | "subagentTurns" | "backgroundWork">;
+  turn: Pick<TurnLifecycle, "failedTurns" | "subagentTurns" | "backgroundWork" | "backgroundProcesses">;
   attention: Pick<AttentionRegistry, "runtimeAttention">;
   usageLimits: Pick<UsageLimitGate, "limitedAgents" | "limitedModels" | "failedModels">;
   waitsForLimit: (agentId: string) => boolean;
@@ -231,6 +237,7 @@ function buildRuntimeSnapshotNow({
     failedModels: usageLimits.failedModels(),
     subagentTurns: turn.subagentTurns(agentIds),
     backgroundWork: turn.backgroundWork(agentIds),
+    backgroundProcesses: turn.backgroundProcesses(agentIds),
     ...(contextStates ? { contextStates } : {}),
     ...(threadContextStates ? { threadContextStates } : {}),
   });

@@ -23,6 +23,7 @@ import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import type { ThreadWaits } from "../agent-threads/conversation-threads";
 import { sidebarAgentThreads } from "../agent-threads/sidebar-agent-threads";
+import { AgentBackgroundActivity } from "../agents/AgentBackgroundActivity";
 import { useAgentActions } from "../agents/agent-actions";
 import { createAgentActivity } from "../agents/agent-activity";
 import { useAgents } from "../agents/agents-context";
@@ -309,7 +310,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
           : [];
   const visibleChannels = createMemo(() => sidebarChannels().filter((channel) => !channel.archived));
 
-  const { agentStates: sidebarAgentStates, agentMoods, agentSubagents } = createAgentActivity();
+  const { agentStates: sidebarAgentStates, agentMoods, agentSubagents, agentProcesses } = createAgentActivity();
 
   const waits = createMemo((): ThreadWaits => {
     const prompts = Object.values(pendingPrompts());
@@ -403,6 +404,8 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         channelPreviewsPending={!channels.state.listed}
         agentMoods={agentMoods()}
         agentSubagents={agentSubagents()}
+        agentProcesses={agentProcesses()}
+        renderBackgroundActivity={(agentId) => <AgentBackgroundActivity agentId={agentId} />}
         layout={mergedLayout()}
         layoutMutable={activeServerSupportsCapability("sidebar-layout")}
         chatOrder={layout.sidebarChatOrder()}

@@ -143,6 +143,17 @@ A subagent that `SendMessage` resumes keeps its `task_id` and gets a new `run_id
 gives Claude the newest stored cards of the thread, so this also works after an app restart. The host sends the
 number of running subagents of all threads in `subagentTurns`. `bun scripts/claude-subagent-count-e2e.ts` checks it.
 
+A Claude background task that is not a subagent (`local_bash`, `monitor` and other `task_type` values) is a
+background process. `background-processes.ts` folds `task_started`, `task_updated`, `task_notification` and
+`background_tasks_changed` into one record for each task. A foreground command and an `ambient` task do not show.
+The command comes from the `Bash` or `Monitor` call, the exit code from the `task_notification` summary, and the
+output from the last bytes of its `output_file` when it ends. The client sends `codebot/background-process`
+with secrets redacted, and the turn lifecycle keeps the running processes and the newest finished ones of each
+agent in memory only, so a restart of the app clears the finished ones. The runtime snapshot sends them in
+`backgroundProcesses`. The agent's badge in the sidebar and the chat header opens a popup with these
+processes and the agent's subagents (`BackgroundActivity.tsx`). The host does not send `backgroundProcesses`
+through the Team API, as it does not send `subagentTurns`. `bun run test:claude-background-processes` checks it.
+
 A completed turn that a teammate's message started (`origin: "agent"`: a request from another agent,
 or its answer) is work between agents. Its answer shows in the chat and counts as unread, but the
 desktop, the web client and the phone show no notification for it and play no completion sound

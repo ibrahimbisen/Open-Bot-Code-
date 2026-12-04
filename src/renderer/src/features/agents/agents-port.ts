@@ -25,6 +25,7 @@ export interface AgentsPort {
     | "onEvent"
     | "getRuntimeSnapshot"
     | "listPendingPrompts"
+    | "readConversationPage"
     | "setAgentHidden"
     | "setAgentNotificationLevel"
     | "setAvatar"
@@ -32,6 +33,7 @@ export interface AgentsPort {
     | "updateAgentAdminSettings"
   >;
   providerAdmin: Pick<CodeBotDesktopApi["providerAdmin"], "accounts" | "accountUsage">;
+  backgroundProcesses: Pick<CodeBotDesktopApi["backgroundProcesses"], "list">;
 }
 
 export function agentsPort(): AgentsPort {

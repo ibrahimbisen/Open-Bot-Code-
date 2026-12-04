@@ -29,7 +29,7 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js";
 import { ActivityShine } from "./ActivityShine";
 
-const STATE_LABEL = {
+export const SUBAGENT_STATE_LABEL = {
   running: "chat.subagents.state.running",
   completed: "chat.subagents.state.completed",
   failed: "chat.subagents.state.failed",
@@ -38,7 +38,7 @@ const STATE_LABEL = {
 
 const GENERAL_AGENT_TYPE = "general-purpose";
 
-function createClock(running: () => boolean) {
+export function createClock(running: () => boolean) {
   const [now, setNow] = createSignal(Date.now());
   createEffect(running, (active) => {
     setNow(Date.now());
@@ -54,7 +54,7 @@ function createClock(running: () => boolean) {
   return now;
 }
 
-function timeOf(value: string | null, fallback: number): number {
+export function timeOf(value: string | null, fallback: number): number {
   const time = value === null ? Number.NaN : Date.parse(value);
   return Number.isFinite(time) ? time : fallback;
 }
@@ -75,7 +75,7 @@ export function useDuration() {
   };
 }
 
-function StepGlyph(props: { kind: ConversationSubagentStepKind; class: string }): JSX.Element {
+export function StepGlyph(props: { kind: ConversationSubagentStepKind; class: string }): JSX.Element {
   return (
     <Switch>
       <Match when={props.kind === "thinking"}>
@@ -106,10 +106,15 @@ function StepGlyph(props: { kind: ConversationSubagentStepKind; class: string })
   );
 }
 
-function SubagentStatus(props: { status: ConversationSubagentStatus }) {
+export function SubagentStatus(props: { status: ConversationSubagentStatus }) {
   const { t } = useText();
   return (
-    <span class="subagents-status" data-state={props.status} role="img" aria-label={t(STATE_LABEL[props.status])}>
+    <span
+      class="subagents-status"
+      data-state={props.status}
+      role="img"
+      aria-label={t(SUBAGENT_STATE_LABEL[props.status])}
+    >
       <Show when={props.status === "running"}>
         <LoaderCircle class="subagents-status-icon" aria-hidden="true" />
       </Show>
@@ -135,8 +140,8 @@ function LiveLine(props: { subagent: ConversationSubagent }) {
   };
   const text = () => {
     const subagent = props.subagent;
-    if (subagent.status === "failed") return subagent.error ?? t(STATE_LABEL.failed);
-    return shown()?.text ?? t(STATE_LABEL[subagent.status]);
+    if (subagent.status === "failed") return subagent.error ?? t(SUBAGENT_STATE_LABEL.failed);
+    return shown()?.text ?? t(SUBAGENT_STATE_LABEL[subagent.status]);
   };
   return (
     <span class="subagents-live" data-state={props.subagent.status}>
@@ -197,7 +202,7 @@ export function SubagentGroup(props: SubagentGroupProps) {
   const rowLabel = (subagent: ConversationSubagent) =>
     t("chat.subagents.open", {
       title: subagent.title,
-      state: t(STATE_LABEL[subagent.status]).toLocaleLowerCase(),
+      state: t(SUBAGENT_STATE_LABEL[subagent.status]).toLocaleLowerCase(),
     });
   return (
     <section class="subagents-group" aria-label={t("chat.subagents.label")}>
@@ -395,7 +400,7 @@ export function SubagentPanel(props: SubagentPanelProps) {
             <p class="subagents-panel-meta">
               {[
                 subagent().agentType === GENERAL_AGENT_TYPE ? null : subagent().agentType,
-                t(STATE_LABEL[subagent().status]),
+                t(SUBAGENT_STATE_LABEL[subagent().status]),
                 duration(elapsedMs(subagent(), now())),
                 t("chat.subagents.stepCount", { count: subagent().steps.length }),
               ]

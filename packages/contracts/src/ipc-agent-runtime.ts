@@ -1,4 +1,5 @@
 import { INPUT_LIMITS } from "./input-limits";
+import { type AgentBackgroundProcess, isAgentBackgroundProcesses } from "./ipc-agent-background-processes";
 import { type AvatarHue, isAvatarHue, isAvatarSeed } from "./ipc-agent-identity";
 import { type AgentModelChoice, isAgentModelChoice } from "./ipc-agents";
 import {
@@ -241,6 +242,7 @@ export interface AgentRuntimeSnapshot {
   failedModels?: AgentModelChoice[];
   subagentTurns?: Array<{ agentId: string; turnId: string; running?: number }>;
   backgroundWork?: Array<{ agentId: string; taskId: string | null; since: number }>;
+  backgroundProcesses?: AgentBackgroundProcess[];
 }
 
 export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSnapshot {
@@ -331,7 +333,8 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
             (work.taskId === null || isIdentifier(work.taskId)) &&
             typeof work.since === "number" &&
             Number.isFinite(work.since),
-        )))
+        ))) &&
+    (value.backgroundProcesses === undefined || isAgentBackgroundProcesses(value.backgroundProcesses))
   );
 }
 

@@ -85,6 +85,8 @@ export interface SidebarProps {
   channelPreviewsPending?: boolean | undefined;
   agentMoods: Record<string, AvatarMood>;
   agentSubagents?: Record<string, number> | undefined;
+  agentProcesses?: Record<string, number> | undefined;
+  renderBackgroundActivity?: ((agentId: string) => JSX.Element) | undefined;
   layout: SidebarLayoutSnapshot;
   layoutMutable?: boolean | undefined;
   chatOrder?: SidebarChatOrder | undefined;

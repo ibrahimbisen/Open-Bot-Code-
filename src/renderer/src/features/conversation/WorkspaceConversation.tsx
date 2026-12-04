@@ -41,12 +41,14 @@ import { useAdvancedFeatures } from "../advanced/advanced-features-context";
 import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import { conversationThreads } from "../agent-threads/conversation-threads";
+import { AgentBackgroundActivity } from "../agents/AgentBackgroundActivity";
 import { useAgentActions } from "../agents/agent-actions";
 import { useSubagentLists } from "../agents/agent-activity";
 import { attentionKey } from "../agents/agent-runtime-snapshot";
 import { agentTakeoverTabIds, agentThreadAttention } from "../agents/agent-thread-attention";
 import { useAgents } from "../agents/agents-context";
 import { agentsPort } from "../agents/agents-port";
+import { runningProcessCounts } from "../agents/background-activity";
 import { withHostAccountUsage } from "../agents/host-provider-accounts";
 import { createRemoteAgentAdmin, updateRemoteAgent } from "../agents/remote-agent-admin";
 import { runningSubagentCounts } from "../agents/running-subagents";
@@ -166,6 +168,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     subagentTurns,
     subagentCounts,
     backgroundWork,
+    backgroundProcesses,
     usageLimits,
     usageLimitedModels,
     waitedUsageLimits,
@@ -211,6 +214,10 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
       reported: subagentCounts(),
       lists: subagentLists,
     })[agentId];
+  });
+  const runningProcesses = createMemo(() => {
+    const agentId = activeAgent()?.id;
+    return agentId ? runningProcessCounts(backgroundProcesses())[agentId] : undefined;
   });
   const remoteLoading = () =>
     activeServer()?.kind === "remote" && (!serverScope.loaded() || !conversations[activeAgent()?.id ?? ""]?.loaded);
@@ -649,6 +656,11 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         activeTurnId={activeAgent() ? activeTurns()[activeAgent()?.id ?? ""] : null}
         subagentTurnId={stoppableSubagentTurn(activeAgent())}
         runningSubagents={runningSubagents()}
+        runningProcesses={runningProcesses()}
+        backgroundActivity={() => {
+          const agentId = activeAgent()?.id;
+          return agentId ? <AgentBackgroundActivity agentId={agentId} /> : null;
+        }}
         activityDetail={activeAgent() ? turnProgress()[activeAgent()?.id ?? ""]?.detail : undefined}
         activityRunning={activeAgent() ? turnProgress()[activeAgent()?.id ?? ""]?.running : undefined}
         activityKind={activeAgent() ? turnProgress()[activeAgent()?.id ?? ""]?.activity : undefined}

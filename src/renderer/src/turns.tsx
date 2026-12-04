@@ -1,5 +1,6 @@
 import type {
   AgentApproval,
+  AgentBackgroundProcess,
   AgentContextState,
   AgentEvent,
   AgentModelChoice,
@@ -56,6 +57,7 @@ const Turns = createSimpleContext({
     const [subagentTurns, setSubagentTurns] = createSignal<Record<string, string>>({});
     const [subagentCounts, setSubagentCounts] = createSignal<Record<string, number>>({});
     const [backgroundWork, setBackgroundWork] = createSignal<Record<string, number>>({});
+    const [backgroundProcesses, setBackgroundProcesses] = createSignal<Record<string, AgentBackgroundProcess[]>>({});
     const [usageLimitedModels, setUsageLimitedModels] = createSignal<AgentModelChoice[]>([]);
     const [failedModels, setFailedModels] = createSignal<AgentModelChoice[]>([]);
     const [waitedUsageLimits, setWaitedUsageLimits] = createSignal<Record<string, number | null>>({});
@@ -582,6 +584,8 @@ const Turns = createSimpleContext({
       setSubagentCounts,
       backgroundWork,
       setBackgroundWork,
+      backgroundProcesses,
+      setBackgroundProcesses,
       usageLimitedModels,
       setUsageLimitedModels,
       failedModels,

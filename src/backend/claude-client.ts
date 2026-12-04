@@ -43,6 +43,19 @@ import { Deferred, Effect, Exit, Fiber, Option, Scope } from "effect";
 import { z } from "zod";
 import { toolHiddenByAdvancedFeature } from "./agent/advanced-feature-gate";
 import { advertisedZodShape } from "./agent/advertised-json-schema";
+import {
+  BACKGROUND_PROCESS_UPDATED_METHOD,
+  type BackgroundProcess,
+  type BackgroundProcessState,
+  foldClaudeProcessMessage,
+  newBackgroundProcessState,
+  noteClaudeProcessCommand,
+  processForNotification,
+  readProcessOutputTail,
+  setProcessOutput,
+  stopClaudeProcesses,
+  takeProcessOutputFile,
+} from "./agent/background-processes";
 import { browserAllowed } from "./agent/browser-gate";
 import { isTurnContextBlock } from "./agent/developer-instructions";
 import {
@@ -484,6 +497,7 @@ interface ThreadRuntime {
   idleSince: number;
   plan: ClaudePlanState;
   subagents: SubagentState;
+  processes: BackgroundProcessState;
   backgroundTasks: number;
   backgroundRoster: ClaudeBackgroundTask[];
   unreportedTasks: ClaudeBackgroundTask[];
@@ -788,6 +802,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   });
   readonly #takenPrompts = new Map<string, Set<string>>();
   readonly #subagentStates = new Map<string, SubagentState>();
+  readonly #processStates = new Map<string, BackgroundProcessState>();
   readonly #serverRequests = new PendingServerRequests((request) => this.emit("request", request));
   readonly #modelEffortCapabilities = new Map<string, ClaudeEffortCapability>();
   readonly #modelSdkValues = new Map<string, string>();
@@ -1025,6 +1040,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       this.#turnContext.forget(threadId);
       this.#takenPrompts.delete(threadId);
       this.#subagentStates.delete(threadId);
+      this.#processStates.delete(threadId);
     }
     const runtime = this.#threads.get(threadId);
     if (!runtime) return;
@@ -1042,6 +1058,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     yield* removeClaudeQueryFile(runtime.settingsFile);
     for (const change of stopSubagents(runtime.subagents, new Date().toISOString()))
       this.#emitSubagents(runtime, change);
+    for (const process of stopClaudeProcesses(runtime.processes, new Date().toISOString()))
+      this.#emitProcess(runtime, process);
     if (runtime.backgroundTasks > 0 || runtime.awaitsResultTurn) {
       runtime.backgroundTasks = 0;
       runtime.awaitsResultTurn = false;
@@ -1958,6 +1976,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       idleSince: 0,
       plan: newClaudePlanState(),
       subagents: this.#subagentState(threadId),
+      processes: this.#processState(threadId),
       backgroundTasks: 0,
       backgroundRoster: [],
       unreportedTasks: [],
@@ -2454,6 +2473,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         sourceText("status.provider.retryRecovered", { provider: "Claude" }),
       );
     }
+    if (
+      message.type === "system" &&
+      (message.subtype === "background_tasks_changed" || message.subtype?.startsWith("task_"))
+    )
+      yield* this.#foldProcesses(runtime, message);
     if (message.type === "system" && message.subtype === "background_tasks_changed") {
       const before = runtime.backgroundTasks;
       const tasks = Array.isArray(message.tasks)
@@ -2635,6 +2659,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         if (turn.toolCalls.has(toolCall.id)) continue;
         const name = claudeBridgedToolName(toolCall.name, toolCall.input);
         turn.toolCalls.set(toolCall.id, { name, input: completedToolInput(toolCall.input) });
+        noteClaudeProcessCommand(runtime.processes, toolCall);
         this.#emitToolCall(runtime, toolCall.id, name, false, toolCall.input);
         const plan = foldClaudePlanCall(runtime.plan, toolCall);
         if (plan) this.#emitPlan(runtime, plan);
@@ -2922,6 +2947,42 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             : { arguments: bridged ? { name: "codebot.send_message", arguments: recipients } : recipients }),
         },
       },
+    });
+  }
+
+  #processState(threadId: string): BackgroundProcessState {
+    const state = this.#processStates.get(threadId) ?? newBackgroundProcessState();
+    this.#processStates.set(threadId, state);
+    return state;
+  }
+
+  readonly #foldProcesses = Effect.fnUntraced(function* (
+    this: ClaudeAgentClient,
+    runtime: ThreadRuntime,
+    message: ClaudeStreamMessage,
+  ) {
+    for (const process of foldClaudeProcessMessage(runtime.processes, message, new Date().toISOString())) {
+      this.#emitProcess(runtime, process);
+      const outputFile = process.status === "running" ? null : takeProcessOutputFile(runtime.processes, process.id);
+      if (outputFile) yield* Effect.forkIn(this.#readProcessOutput(runtime, process, outputFile), this.#scope);
+    }
+  });
+
+  readonly #readProcessOutput = Effect.fnUntraced(function* (
+    this: ClaudeAgentClient,
+    runtime: ThreadRuntime,
+    process: BackgroundProcess,
+    outputFile: string,
+  ) {
+    const output = yield* readProcessOutputTail(outputFile);
+    const updated = setProcessOutput(runtime.processes, process.id, process.endedAt, output);
+    if (updated) this.#emitProcess(runtime, updated);
+  });
+
+  #emitProcess(runtime: ThreadRuntime, process: BackgroundProcess): void {
+    this.emit("notification", {
+      method: BACKGROUND_PROCESS_UPDATED_METHOD,
+      params: { threadId: runtime.id, process: processForNotification(process) },
     });
   }
 
