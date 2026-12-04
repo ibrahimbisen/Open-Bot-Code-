@@ -84,6 +84,7 @@ export const messages = defineMessages("explorer", {
   "explorer.git.filesFailed": "The files of this commit could not be loaded.",
   "explorer.git.notRepository": "This folder is not a git repository.",
   "explorer.git.missing": "Git is not installed on this computer.",
+  "explorer.git.statusFailed": "The changes could not be loaded.",
   "explorer.preview.empty": "This file is empty.",
   "explorer.preview.imageFailed": "The image could not be shown.",
   "explorer.preview.tableSize": "{rows} rows, {columns} columns.",

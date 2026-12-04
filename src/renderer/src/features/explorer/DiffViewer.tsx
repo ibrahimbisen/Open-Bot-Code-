@@ -63,6 +63,7 @@ export function DiffViewer(props: DiffViewerProps): JSX.Element {
         {
           scope: props.scope,
           root: target.root,
+          repository: target.repository,
           path: target.path,
           hash: target.hash,
           originalPath: target.originalPath,

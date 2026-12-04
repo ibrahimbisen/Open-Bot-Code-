@@ -5,6 +5,7 @@ import {
   type ExplorerGitCommitFile,
   type ExplorerGitFile,
   type ExplorerGitStatus,
+  type ExplorerRoot,
   type ExplorerScope,
   explorerGitChange,
 } from "@codebot/contracts/ipc";
@@ -39,7 +40,7 @@ import {
 import { explorerGitLetter } from "./explorer-git-marks";
 import { explorerIconUrl, loadExplorerIcons } from "./explorer-icons";
 import type { ExplorerPort } from "./explorer-port";
-import { acquireExplorerSession } from "./explorer-session";
+import { acquireExplorerSession, explorerGitRepository } from "./explorer-session";
 import { explorerGitChangeText } from "./explorer-text";
 import type { ExplorerDiffTarget } from "./explorer-types";
 
@@ -62,6 +63,12 @@ interface LogState {
   more: boolean;
   loadingMore: boolean;
   root: string | null;
+}
+
+interface GitOption {
+  root: string;
+  repository: string | null;
+  label: string;
 }
 
 interface CommitFilesState {
@@ -92,15 +99,54 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
     void loadExplorerIcons();
   });
 
-  const [rootPath, setRootPath] = createSignal<string | null>(null);
-  const activeRoot = createMemo(() => {
+  const repositoryDepth = (root: ExplorerRoot): number => {
+    const found = session.state.git[root.path];
+    if (found?.state !== "ready") return Number.POSITIVE_INFINITY;
+    const inside = explorerGitRepository(found);
+    return inside === undefined ? 0 : inside.slice(root.path.length + 1).split(session.state.separator).length;
+  };
+  const activeRoot = createMemo((): ExplorerRoot | null => {
     const roots = session.state.roots;
-    const chosen = rootPath();
-    return roots.find((root) => root.path === chosen) ?? roots[0] ?? null;
+    const chosen = roots.find((root) => root.path === session.state.gitChoice.root);
+    if (chosen) return chosen;
+    let best = roots[0] ?? null;
+    let bestDepth = best ? repositoryDepth(best) : Number.POSITIVE_INFINITY;
+    for (const root of roots) {
+      const depth = repositoryDepth(root);
+      if (depth < bestDepth) {
+        best = root;
+        bestDepth = depth;
+      }
+    }
+    return best;
   });
   const status = (): ExplorerGitStatus | undefined => {
     const root = activeRoot();
     return root ? session.state.git[root.path] : undefined;
+  };
+  const repository = () => explorerGitRepository(status());
+  const gitError = () => {
+    const root = activeRoot();
+    return root && status() === undefined ? session.state.gitErrors[root.path] : undefined;
+  };
+  const options = createMemo((): GitOption[] =>
+    session.state.roots.flatMap((root): GitOption[] => {
+      const found = session.state.git[root.path]?.repositories ?? [];
+      if (found.length === 0) return [{ root: root.path, repository: null, label: root.name }];
+      return found.map((path) => ({
+        root: root.path,
+        repository: path,
+        label: `${root.name}${session.state.separator}${path.slice(root.path.length + 1)}`,
+      }));
+    }),
+  );
+  const selectedOption = () => {
+    const root = activeRoot()?.path;
+    const current = repository();
+    const exact = options().findIndex(
+      (option) => option.root === root && (option.repository === null || option.repository === current),
+    );
+    return exact === -1 ? options().findIndex((option) => option.root === root) : exact;
   };
   const changes = createMemo(() =>
     (status()?.files ?? [])
@@ -128,7 +174,7 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
   let logTimer: number | undefined;
   let logRun = 0;
 
-  async function loadLog(root: string, reset: boolean): Promise<void> {
+  async function loadLog(root: string, inside: string | undefined, reset: boolean): Promise<void> {
     const run = ++logRun;
     const skip = reset ? 0 : log.commits.length;
     if (!reset)
@@ -138,7 +184,13 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
     const keep = reset ? Math.max(LOG_PAGE, log.commits.length) : LOG_PAGE;
     try {
       const result = await port.gitLog(
-        { scope: props.scope, root, skip, limit: Math.min(keep, EXPLORER_LIMITS.gitLogPage) },
+        {
+          scope: props.scope,
+          root,
+          repository: inside,
+          skip,
+          limit: Math.min(keep, EXPLORER_LIMITS.gitLogPage),
+        },
         props.serverId,
       );
       if (disposed || run !== logRun) return;
@@ -166,23 +218,30 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
     }
   }
 
+  function reloadLog(): void {
+    const root = activeRoot()?.path;
+    if (root) void loadLog(root, repository(), true);
+  }
+
   createEffect(
-    () => activeRoot()?.path ?? null,
-    (root) => {
-      if (root === null) return;
+    () => {
+      const root = activeRoot()?.path;
+      return root === undefined ? null : `${root}\u0000${repository() ?? ""}`;
+    },
+    (target) => {
+      if (target === null) return;
       setShowAll(false);
       setOpenCommit(null);
-      void loadLog(root, true);
+      reloadLog();
     },
   );
 
   const stopChanges = session.onChange((change) => {
-    const root = activeRoot()?.path;
-    if (!root || !(change.git || change.overflow || change.files.length > 0)) return;
+    if (!activeRoot() || !(change.git || change.overflow || change.files.length > 0)) return;
     if (logTimer !== undefined) window.clearTimeout(logTimer);
     logTimer = window.setTimeout(() => {
       logTimer = undefined;
-      void loadLog(root, true);
+      reloadLog();
     }, LOG_REFRESH_MS);
   });
   onCleanup(stopChanges);
@@ -200,7 +259,10 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
       draft[commit.hash] = { loading: true, error: null, files: [], truncated: false };
     });
     try {
-      const result = await port.gitCommitFiles({ scope: props.scope, root, hash: commit.hash }, props.serverId);
+      const result = await port.gitCommitFiles(
+        { scope: props.scope, root, repository: repository(), hash: commit.hash },
+        props.serverId,
+      );
       if (disposed) return;
       setCommitFiles((draft) => {
         draft[commit.hash] = { loading: false, error: null, files: result.files, truncated: result.truncated };
@@ -224,6 +286,7 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
       hash: null,
       change: explorerGitChange(file),
       label: null,
+      repository: repository(),
     });
   }
 
@@ -238,6 +301,7 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
       hash: commit.hash,
       change: file.change,
       label: commit.shortHash,
+      repository: repository(),
     });
   }
 
@@ -289,23 +353,25 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
           label={t("explorer.tree.refresh")}
           onClick={() => {
             session.refreshGit();
-            const root = activeRoot()?.path;
-            if (root) void loadLog(root, true);
+            reloadLog();
           }}
         >
           <RefreshCw aria-hidden="true" />
         </IconButton>
       </header>
-      <Show when={session.state.roots.length > 1}>
+      <Show when={options().length > 1}>
         <div class="explorer-git-roots">
           <NativeSelect
             size="sm"
             aria-label={t("explorer.git.folder")}
-            value={activeRoot()?.path ?? ""}
-            onChange={(event) => setRootPath(event.currentTarget.value)}
+            value={String(selectedOption())}
+            onChange={(event) => {
+              const option = options()[Number(event.currentTarget.value)];
+              if (option) session.chooseGit(option.root, option.repository);
+            }}
           >
-            <For each={session.state.roots} keyed={(root) => root.path}>
-              {(root) => <option value={root().path}>{root().name}</option>}
+            <For each={options()} keyed={(option) => `${option.root}\u0000${option.repository ?? ""}`}>
+              {(option, index) => <option value={String(index())}>{option().label}</option>}
             </For>
           </NativeSelect>
         </div>
@@ -321,6 +387,25 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
             <div class="explorer-git-state">
               <p>{t("explorer.tree.noFolders")}</p>
             </div>
+          </Match>
+          <Match when={gitError()}>
+            {(failed) => (
+              <div class="explorer-git-state">
+                <GitBranch aria-hidden="true" />
+                <p>{errorMessage(failed().error, t("explorer.git.statusFailed"))}</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  loading={session.state.gitBusy}
+                  onClick={() => {
+                    session.refreshGit();
+                    reloadLog();
+                  }}
+                >
+                  {t("common.retry")}
+                </Button>
+              </div>
+            )}
           </Match>
           <Match when={unavailable() === "not-repository"}>
             <div class="explorer-git-state">
@@ -450,7 +535,7 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
                     disabled={log.loadingMore}
                     onClick={() => {
                       const root = activeRoot()?.path;
-                      if (root) void loadLog(root, false);
+                      if (root) void loadLog(root, repository(), false);
                     }}
                   >
                     {t("explorer.git.loadMore")}

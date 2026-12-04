@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -12,6 +12,8 @@ import {
   isExplorerGitLog,
   isExplorerGitStatus,
 } from "@codebot/contracts/ipc";
+import { createExplorerGit } from "../src/main/explorer/explorer-git";
+import { resolveRoots } from "../src/main/explorer/explorer-paths";
 import { createExplorerService } from "../src/main/explorer/explorer-service";
 
 const OUT = resolve(import.meta.dirname, "../.codebot-build/explorer-git-e2e");
@@ -24,11 +26,35 @@ interface Check {
   error?: string;
 }
 
-const report: { passed: boolean; platform: string; checks: Check[] } = {
+const report: { passed: boolean; platform: string; checks: Check[]; skipped: string[] } = {
   passed: false,
   platform: process.platform,
   checks: [],
+  skipped: [],
 };
+
+async function makeRepository(folder: string, file: string, content: string): Promise<void> {
+  await mkdir(folder, { recursive: true });
+  gitIn(folder, "init", "-q", "-b", "main");
+  await writeFile(join(folder, file), content);
+  gitIn(folder, "add", "-A");
+  gitIn(folder, "commit", "-q", "-m", `Add ${file}`);
+}
+
+async function eventLoopGap<Value>(work: () => Promise<Value>): Promise<{ value: Value; gapMs: number }> {
+  let last = performance.now();
+  let gapMs = 0;
+  const ticker = setInterval(() => {
+    const now = performance.now();
+    gapMs = Math.max(gapMs, now - last);
+    last = now;
+  }, 10);
+  try {
+    return { value: await work(), gapMs };
+  } finally {
+    clearInterval(ticker);
+  }
+}
 
 async function check(name: string, run: () => Promise<unknown>): Promise<void> {
   try {
@@ -48,6 +74,10 @@ const plain = join(base, "plain");
 const outside = join(base, "outside");
 
 function git(...args: string[]): string {
+  return gitIn(repo, ...args);
+}
+
+function gitIn(cwd: string, ...args: string[]): string {
   return execFileSync(
     "git",
     [
@@ -61,7 +91,7 @@ function git(...args: string[]): string {
       "core.autocrlf=false",
       ...args,
     ],
-    { cwd: repo, encoding: "utf8", windowsHide: true },
+    { cwd, encoding: "utf8", windowsHide: true },
   );
 }
 
@@ -250,6 +280,161 @@ try {
       /not in the folders of the project/u,
     );
   });
+
+  const project = join(base, "project");
+  const app = join(project, "app");
+  await makeRepository(app, "main.ts", "export const app = 1;\n");
+  await mkdir(join(project, "notes"));
+  await writeFile(join(project, "notes", "todo.md"), "plain\n");
+  await writeFile(join(app, "main.ts"), "export const app = 2;\n");
+
+  await check("a project with its repository in a subfolder shows that repository", async () => {
+    folders = [project];
+    const status = await explorer.git.status({ scope: SCOPE, root: project, ignored: false });
+    assert.ok(isExplorerGitStatus(status), "The status has an invalid shape.");
+    assert.equal(status.state, "ready");
+    assert.equal(status.root, project);
+    assert.equal(status.repository, app);
+    assert.deepEqual(status.repositories, [app]);
+    assert.equal(byRelative(status, "main.ts")?.worktree, "modified");
+    assert.equal(byRelative(status, "main.ts")?.path, join(app, "main.ts"));
+    const log = await explorer.git.log({ scope: SCOPE, root: project, repository: app, skip: 0, limit: 5 });
+    assert.equal(log.state, "ready");
+    assert.equal(log.commits[0]?.subject, "Add main.ts");
+    const hash = log.commits[0]?.hash ?? "";
+    const files = await explorer.git.commitFiles({ scope: SCOPE, root: project, repository: app, hash });
+    assert.deepEqual(
+      files.files.map((file) => file.relativePath),
+      ["main.ts"],
+    );
+    const diff = await explorer.git.diff({
+      scope: SCOPE,
+      root: project,
+      repository: app,
+      path: join(app, "main.ts"),
+      hash: null,
+      originalPath: null,
+    });
+    assert.equal(diff.original, "export const app = 1;\n");
+    assert.equal(diff.modified, "export const app = 2;\n");
+    const unchosen = await explorer.git.log({ scope: SCOPE, root: project, skip: 0, limit: 5 });
+    assert.equal(unchosen.state, "not-repository");
+    return { repository: status.repository, files: status.files.map((file) => file.relativePath) };
+  });
+
+  const pair = join(base, "pair");
+  const first = join(pair, "alpha");
+  const second = join(pair, "beta");
+  await makeRepository(first, "a.txt", "a\n");
+  await makeRepository(second, "b.txt", "b\n");
+
+  await check("a project with two repositories lists both and follows the chosen one", async () => {
+    folders = [pair];
+    const automatic = await explorer.git.status({ scope: SCOPE, root: pair, ignored: false });
+    assert.equal(automatic.state, "ready");
+    assert.deepEqual(automatic.repositories, [first, second]);
+    assert.equal(automatic.repository, first);
+    const chosen = await explorer.git.status({ scope: SCOPE, root: pair, ignored: false, repository: second });
+    assert.equal(chosen.repository, second);
+    const log = await explorer.git.log({ scope: SCOPE, root: pair, repository: second, skip: 0, limit: 5 });
+    assert.equal(log.commits[0]?.subject, "Add b.txt");
+    const stale = await explorer.git.status({
+      scope: SCOPE,
+      root: pair,
+      ignored: false,
+      repository: join(pair, "gone"),
+    });
+    assert.equal(stale.repository, first);
+    return { repositories: chosen.repositories, chosen: chosen.repository };
+  });
+
+  await check("a repository two folders deep is found when no direct subfolder has one", async () => {
+    const deep = join(base, "deep");
+    const nested = join(deep, "group", "service");
+    await makeRepository(nested, "s.txt", "s\n");
+    await mkdir(join(deep, "node_modules", "pkg", ".git"), { recursive: true });
+    folders = [deep];
+    const status = await explorer.git.status({ scope: SCOPE, root: deep, ignored: false });
+    assert.equal(status.state, "ready");
+    assert.deepEqual(status.repositories, [nested]);
+    return { repository: status.repository };
+  });
+
+  await check("a chosen repository outside the project or not at a repository top is refused", async () => {
+    folders = [project];
+    await assert.rejects(
+      explorer.git.log({ scope: SCOPE, root: project, repository: repo, skip: 0, limit: 5 }),
+      /not in the folders of the project/u,
+    );
+    const notTop = await explorer.git.log({
+      scope: SCOPE,
+      root: project,
+      repository: join(project, "notes"),
+      skip: 0,
+      limit: 5,
+    });
+    assert.equal(notTop.state, "not-repository");
+  });
+
+  await check("a plain project folder still says it is not a repository", async () => {
+    folders = [plain];
+    const status = await explorer.git.status({ scope: SCOPE, root: plain, ignored: false });
+    assert.equal(status.state, "not-repository");
+    assert.equal(status.repositories, undefined);
+    folders = [repo];
+  });
+
+  if (process.platform === "win32") {
+    report.skipped.push("slow git wrapper: needs a POSIX shell");
+  } else {
+    const tools = join(base, "tools");
+    await mkdir(tools);
+    const slowGit = join(tools, "slow-git");
+    const argsLog = join(tools, "args.txt");
+    await writeFile(slowGit, `#!/bin/sh\nprintf '%s\\n' "$@" > "${argsLog}"\nexec sleep 30\n`);
+    await chmod(slowGit, 0o755);
+    const cloud = join(base, "Library", "CloudStorage", "Drive", "project");
+    await makeRepository(cloud, "c.txt", "c\n");
+    const slowRoots = [cloud, repo];
+    const slow = createExplorerGit({
+      roots: async () => resolveRoots(slowRoots),
+      command: slowGit,
+      timeoutMs: 1_500,
+    });
+
+    await check("a hanging git is stopped at the time limit and the event loop stays free", async () => {
+      const started = performance.now();
+      const { value, gapMs } = await eventLoopGap(() =>
+        slow.status({ scope: SCOPE, root: repo, ignored: false }).then(
+          () => null,
+          (error: unknown) => error,
+        ),
+      );
+      const elapsedMs = performance.now() - started;
+      assert.ok(value instanceof Error, "The status did not fail.");
+      assert.match(value.message, /took too long/u);
+      assert.ok(elapsedMs < 4_000, `The status took ${Math.round(elapsedMs)} ms.`);
+      assert.ok(gapMs < 500, `The event loop stopped for ${Math.round(gapMs)} ms.`);
+      return { elapsedMs: Math.round(elapsedMs), eventLoopGapMs: Math.round(gapMs) };
+    });
+
+    await check("a time-out in a cloud folder explains cloud-only files", async () => {
+      const error = await slow.status({ scope: SCOPE, root: cloud, ignored: false }).then(
+        () => null,
+        (failure: unknown) => failure,
+      );
+      assert.ok(error instanceof Error, "The status did not fail.");
+      assert.match(error.message, /cloud folder/u);
+      return { message: error.message };
+    });
+
+    await check("git runs with optional locks off and cloud-safe stat settings", async () => {
+      const args = (await readFile(argsLog, "utf8")).split("\n");
+      for (const expected of ["--no-optional-locks", "core.trustctime=false", "core.checkStat=minimal"])
+        assert.ok(args.includes(expected), `${expected} is missing.`);
+      return { args: args.filter(Boolean).slice(0, 12) };
+    });
+  }
 
   explorer.close();
   report.passed = report.checks.every((item) => item.passed);

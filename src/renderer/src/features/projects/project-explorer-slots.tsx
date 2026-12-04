@@ -146,6 +146,7 @@ const diffTargetSchema = z.object({
   hash: z.string().nullable(),
   change: z.enum(EXPLORER_GIT_CHANGES),
   label: z.string().nullable(),
+  repository: z.string().optional(),
 });
 
 function parseDiff(value: string | undefined): ExplorerDiffTarget | null {

@@ -6,7 +6,7 @@ import { createEffect, createSignal, For, Match, onCleanup, onSettled, Switch, u
 import { explorerGitLetter } from "./explorer-git-marks";
 import { explorerIconUrl, loadExplorerIcons } from "./explorer-icons";
 import type { ExplorerPort } from "./explorer-port";
-import { acquireExplorerSession } from "./explorer-session";
+import { acquireExplorerSession, explorerGitRepository } from "./explorer-session";
 import { explorerGitChangeText } from "./explorer-text";
 import type { ExplorerDiffTarget } from "./explorer-types";
 
@@ -24,6 +24,7 @@ export interface ChatChangesPanelProps {
 
 interface ChangedFile {
   root: string;
+  repository: string | undefined;
   file: ExplorerGitFile;
 }
 
@@ -61,7 +62,9 @@ export function ChatChangesPanel(props: ChatChangesPanelProps): JSX.Element {
   const repositories = () =>
     session.state.roots.flatMap((root) => {
       const status = session.state.git[root.path];
-      return status?.state === "ready" ? [{ root: root.path, files: status.files }] : [];
+      return status?.state === "ready"
+        ? [{ root: root.path, repository: explorerGitRepository(status), files: status.files }]
+        : [];
     });
   const gitAvailable = () => repositories().length > 0;
 
@@ -70,7 +73,8 @@ export function ChatChangesPanel(props: ChatChangesPanelProps): JSX.Element {
     const candidates: ChangedFile[] = [];
     for (const repository of repositories())
       for (const file of repository.files)
-        if (explorerGitChange(file) !== "ignored" && !file.directory) candidates.push({ root: repository.root, file });
+        if (explorerGitChange(file) !== "ignored" && !file.directory)
+          candidates.push({ root: repository.root, repository: repository.repository, file });
     const since = props.since;
     const limited = candidates.slice(0, STAT_LIMIT);
     const matched: ChangedFile[] = [];
@@ -119,6 +123,7 @@ export function ChatChangesPanel(props: ChatChangesPanelProps): JSX.Element {
       hash: null,
       change: explorerGitChange(item.file),
       label: null,
+      repository: item.repository,
     });
   }
 

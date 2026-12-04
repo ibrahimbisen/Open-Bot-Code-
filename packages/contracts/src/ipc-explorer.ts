@@ -19,6 +19,7 @@ export const EXPLORER_LIMITS = {
   gitText: 2_000,
   gitRefs: 64,
   gitParents: 16,
+  gitRepositories: 20,
 } as const;
 
 export interface ExplorerScope {
@@ -409,6 +410,11 @@ export interface ExplorerGitStatus {
   branch: ExplorerGitBranch | null;
   files: ExplorerGitFile[];
   truncated: boolean;
+  repositories?: string[];
+}
+
+function isRepositoryList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length <= EXPLORER_LIMITS.gitRepositories && value.every(isPath);
 }
 
 export function isExplorerGitStatus(value: unknown): value is ExplorerGitStatus {
@@ -421,13 +427,26 @@ export function isExplorerGitStatus(value: unknown): value is ExplorerGitStatus 
     Array.isArray(value.files) &&
     value.files.length <= EXPLORER_LIMITS.gitFiles &&
     value.files.every(isExplorerGitFile) &&
-    isBoolean(value.truncated)
+    isBoolean(value.truncated) &&
+    (value.repositories === undefined || isRepositoryList(value.repositories))
   );
 }
 
 export interface ExplorerGitInput {
   scope: ExplorerScope;
   root: string;
+  repository?: string;
+}
+
+function gitInputOf(value: unknown): ExplorerGitInput {
+  const repository = isDynamicRecord(value) ? value.repository : undefined;
+  if (repository !== undefined && repository !== null && !isPath(repository))
+    throw new Error("Invalid explorer repository.");
+  return {
+    scope: scopeOf(value),
+    root: pathOf(value, "root"),
+    ...(typeof repository === "string" ? { repository } : {}),
+  };
 }
 
 export interface ExplorerGitStatusInput extends ExplorerGitInput {
@@ -436,7 +455,7 @@ export interface ExplorerGitStatusInput extends ExplorerGitInput {
 
 export function parseExplorerGitStatusInput(value: unknown): ExplorerGitStatusInput {
   if (!isDynamicRecord(value) || !isBoolean(value.ignored)) throw new Error("Invalid explorer git input.");
-  return { scope: scopeOf(value), root: pathOf(value, "root"), ignored: value.ignored };
+  return { ...gitInputOf(value), ignored: value.ignored };
 }
 
 export interface ExplorerGitCommit {
@@ -484,7 +503,7 @@ export function parseExplorerGitLogInput(value: unknown): ExplorerGitLogInput {
     !integerInRange(value.limit, 1, EXPLORER_LIMITS.gitLogPage)
   )
     throw new Error("Invalid explorer git log input.");
-  return { scope: scopeOf(value), root: pathOf(value, "root"), skip: value.skip, limit: value.limit };
+  return { ...gitInputOf(value), skip: value.skip, limit: value.limit };
 }
 
 export interface ExplorerGitLog {
@@ -510,7 +529,7 @@ export interface ExplorerGitCommitInput extends ExplorerGitInput {
 
 export function parseExplorerGitCommitInput(value: unknown): ExplorerGitCommitInput {
   if (!isDynamicRecord(value) || !isExplorerGitHash(value.hash)) throw new Error("Invalid explorer git commit input.");
-  return { scope: scopeOf(value), root: pathOf(value, "root"), hash: value.hash };
+  return { ...gitInputOf(value), hash: value.hash };
 }
 
 export interface ExplorerGitCommitFile {
@@ -561,8 +580,7 @@ export function parseExplorerGitDiffInput(value: unknown): ExplorerGitDiffInput 
   )
     throw new Error("Invalid explorer git diff input.");
   return {
-    scope: scopeOf(value),
-    root: pathOf(value, "root"),
+    ...gitInputOf(value),
     path: pathOf(value, "path"),
     hash: value.hash,
     originalPath: value.originalPath,
