@@ -1,6 +1,7 @@
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, IconButton } from "@codebot/ui";
 import type { JSX } from "@solidjs/web";
 import { createStore, onCleanup, onSettled, Show, untrack } from "solid-js";
+import { IconButton } from "../button";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "../icons";
 import { useText } from "../text";
 import { cx } from "../utils";
 

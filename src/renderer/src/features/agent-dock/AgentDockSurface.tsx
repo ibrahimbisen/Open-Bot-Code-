@@ -601,6 +601,7 @@ export function AgentDockSurface() {
             onOpenSettings={() => void perform({ type: "open-settings" }).catch(() => undefined)}
             onHide={() => void perform({ type: "hide" }).catch(() => undefined)}
             results={results()}
+            loadChatExtras={loadChatStyles}
             onShelfChange={(shown) => {
               shelfShown = shown;
               sync();
@@ -625,6 +626,10 @@ export function AgentDockSurface() {
       )}
     </Show>
   );
+}
+
+async function loadChatStyles(): Promise<void> {
+  await import("./agent-dock-chat.css");
 }
 
 function uiChannel(channel: AgentDockChannel): AgentDockUiChannel {

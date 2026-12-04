@@ -1,15 +1,17 @@
 import { installPointerFocusGuard } from "@codebot/ui/pointer-focus";
-import { render } from "@solidjs/web";
-import { syncAppearance } from "./appearance-choice";
 import "./dev-worktree";
-import { AgentDockSurface } from "./features/agent-dock/AgentDockSurface";
-import { BrowserDockSurface } from "./features/browser/BrowserDockSurface";
-import { ComputerUseHighlightSurface } from "./features/computer-use/ComputerUseHighlightSurface";
-import { ComputerUsePermissionHelp, permissionFromQuery } from "./features/computer-use/ComputerUsePermissionHelp";
-import { DynamicIslandSurface } from "./features/dynamic-island/DynamicIslandSurface";
-import { I18nProvider } from "./i18n-context";
-import { syncLogoColor } from "./logo-color";
-import "./styles.css";
+
+interface HelperSurface {
+  mountHelperSurface(root: HTMLElement, query: URLSearchParams): void;
+}
+
+const SURFACES: Readonly<Record<string, () => Promise<HelperSurface>>> = {
+  "dynamic-island": () => import("./features/dynamic-island/dynamic-island-window"),
+  "agent-dock": () => import("./features/agent-dock/agent-dock-window"),
+  "browser-dock": () => import("./helper-surfaces"),
+  "computer-use-highlight": () => import("./helper-surfaces"),
+  "computer-use-permission-help": () => import("./helper-surfaces"),
+};
 
 const root = document.getElementById("root");
 
@@ -22,41 +24,6 @@ installPointerFocusGuard();
 const query = new URLSearchParams(window.location.search);
 const surface = query.get("surface");
 if (surface) document.documentElement.dataset.surface = surface;
-if (surface !== "dynamic-island") syncAppearance({ sweep: false });
-syncLogoColor();
-render(() => {
-  if (surface === "dynamic-island")
-    return (
-      <I18nProvider waitForLanguage>
-        <DynamicIslandSurface />
-      </I18nProvider>
-    );
-  if (surface === "browser-dock")
-    return (
-      <I18nProvider waitForLanguage>
-        <BrowserDockSurface />
-      </I18nProvider>
-    );
-  if (surface === "agent-dock")
-    return (
-      <I18nProvider waitForLanguage>
-        <AgentDockSurface />
-      </I18nProvider>
-    );
-  if (surface === "computer-use-highlight")
-    return (
-      <I18nProvider waitForLanguage>
-        <ComputerUseHighlightSurface />
-      </I18nProvider>
-    );
-  if (surface === "computer-use-permission-help")
-    return (
-      <I18nProvider waitForLanguage>
-        <ComputerUsePermissionHelp
-          permission={permissionFromQuery(window.location.search)}
-          sunshine={query.get("application") === "sunshine"}
-        />
-      </I18nProvider>
-    );
-  throw new Error(`Unknown helper surface: ${String(surface)}.`);
-}, root);
+const load = surface !== null && Object.hasOwn(SURFACES, surface) ? SURFACES[surface] : undefined;
+if (!load) throw new Error(`Unknown helper surface: ${String(surface)}.`);
+void load().then((module) => module.mountHelperSurface(root, query));

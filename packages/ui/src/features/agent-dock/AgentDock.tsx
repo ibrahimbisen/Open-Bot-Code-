@@ -1,17 +1,5 @@
 import type { ChannelIcon, ChannelMember } from "@codebot/contracts/ipc";
 import {
-  AppWindow,
-  ContextMenu,
-  DropdownMenu,
-  EyeOff,
-  Input,
-  Maximize2,
-  PanelRight,
-  Plus,
-  Search,
-  Settings,
-} from "@codebot/ui";
-import {
   createEffect,
   createMemo,
   createSignal,
@@ -19,6 +7,8 @@ import {
   createUniqueId,
   For,
   flush,
+  Loading,
+  lazy,
   onCleanup,
   onSettled,
   Show,
@@ -26,9 +16,12 @@ import {
 } from "solid-js";
 import { AmbientMotion, useAmbientMotion } from "../../ambient-motion";
 import type { AvatarMood } from "../../bloub-avatar";
+import { ContextMenu, DropdownMenu } from "../../complex";
 import { createMenuSearch } from "../../components/createMenuSearch";
 import { createScrollFades } from "../../components/createScrollFades";
 import type { ComposerAgent } from "../../data";
+import { Input } from "../../form";
+import { AppWindow, EyeOff, Maximize2, PanelRight, Plus, Search, Settings } from "../../icons";
 import {
   createMotion,
   GooFilter,
@@ -49,14 +42,7 @@ import { ChannelAvatar } from "../channels/ChannelAvatar";
 import type { VoicePhase } from "../conversation/VoiceRecordingMorph";
 import { SidebarAgentIndicator, SidebarPinnedAvatar } from "../sidebar/SidebarAgentIndicator";
 import type { SidebarAgentState } from "../sidebar/sidebar-types";
-import {
-  AgentDockChat,
-  type AgentDockChatAnswers,
-  type AgentDockChatModel,
-  type AgentDockChatVoice,
-  type AgentDockPendingMessage,
-  pendingMessageDelivered,
-} from "./AgentDockChat";
+import type { AgentDockChatAnswers, AgentDockChatModel, AgentDockChatVoice } from "./AgentDockChat";
 import { AgentDockShelf, type AgentDockShelfItem, type AgentDockShelfResult } from "./AgentDockShelf";
 import {
   addCenterY,
@@ -91,6 +77,7 @@ import {
   TUCK,
   TUCK_DISTANCE,
 } from "./agent-dock-motion";
+import { type AgentDockPendingMessage, pendingMessageDelivered } from "./agent-dock-pending";
 
 export type { AgentDockChatAnswers, AgentDockChatModel } from "./AgentDockChat";
 export type { AgentDockShelfResult } from "./AgentDockShelf";
@@ -206,6 +193,7 @@ export interface AgentDockProps {
   onDrag?: ((phase: AgentDockDragPhase) => void) | undefined;
   results?: readonly AgentDockShelfResult[] | undefined;
   onShelfChange?: ((shown: boolean) => void) | undefined;
+  loadChatExtras?: (() => Promise<void>) | undefined;
   voice?: AgentDockVoice | undefined;
   onShapeChange?: ((parts: readonly AgentDockShapeRect[] | null) => void) | undefined;
 }
@@ -286,6 +274,13 @@ const SEAT_DRAG_START = 4;
 const SEAT_DRAG_SCROLL = 0.25;
 
 export function AgentDock(props: AgentDockProps) {
+  const AgentDockChat = lazy(
+    () =>
+      Promise.all([import("./AgentDockChat"), props.loadChatExtras?.().catch(() => undefined)]).then(
+        ([module]) => module,
+      ),
+    { export: "AgentDockChat" },
+  );
   const { t } = useText();
   const filterId = `agent-dock-goo-${createUniqueId()}`;
   const initialSeats = untrack(() => props.seats.map((seat) => agentDockSeatKey(seatRef(seat))));
@@ -1170,7 +1165,11 @@ export function AgentDock(props: AgentDockProps) {
       data-dragging={dragging() ? "" : undefined}
       data-ambient-motion={ambientMotion() ? undefined : "paused"}
       style={{ width: `${STAGE_WIDTH}px`, height: `${PANEL_HEIGHT}px` }}
-      onPointerOver={() => setPointerOn(true)}
+      onPointerOver={() => {
+        setPointerOn(true);
+        void AgentDockChat.preload().catch(() => undefined);
+      }}
+      onFocusIn={() => void AgentDockChat.preload().catch(() => undefined)}
       onPointerOut={(event) => {
         if (!(event.relatedTarget instanceof Node && stage.contains(event.relatedTarget))) setPointerOn(false);
       }}
@@ -1481,64 +1480,66 @@ export function AgentDock(props: AgentDockProps) {
             height: `${PANEL_HEIGHT}px`,
           }}
         >
-          <Show when={state.shown} keyed>
-            {(id) => (
-              <Show when={seatFor(id)}>
-                {(seat) => (
-                  <AgentDockChat
-                    seat={seat()}
-                    chat={props.chat(refOfKey(id))}
-                    draft={state.drafts[id] ?? ""}
-                    pending={state.pending[id] ?? []}
-                    error={state.errors[id] ?? null}
-                    sending={state.sending[id] ?? false}
-                    focusRequest={state.focus}
-                    onDraftChange={(value) =>
-                      setState((draft) => {
-                        draft.drafts[id] = value;
-                      })
-                    }
-                    onSend={() => void send()}
-                    onClose={() => closeChat()}
-                    pinned={state.pinned}
-                    onPinChange={
-                      props.blurRequest === undefined
-                        ? undefined
-                        : (pinned) =>
-                            setState((draft) => {
-                              draft.pinned = pinned;
-                            })
-                    }
-                    onRemove={() => props.onRemove(refOfKey(id))}
-                    onAdd={() => props.onAdd(refOfKey(id))}
-                    onOpenInMain={() => {
-                      closeChat(false);
-                      props.onOpenInMain(refOfKey(id));
-                    }}
-                    onOpenTakeover={(takeover) => {
-                      closeChat(false);
-                      const openTakeover = props.answers?.openTakeover;
-                      if (openTakeover) openTakeover(takeover);
-                      else props.onOpenInMain(refOfKey(id));
-                    }}
-                    onOpenWindow={openWindowFor(id)}
-                    onOpenThread={
-                      props.onOpenThread ? (threadId) => props.onOpenThread?.(refOfKey(id), threadId) : undefined
-                    }
-                    onNewThread={props.onNewThread ? () => props.onNewThread?.(refOfKey(id)) : undefined}
-                    voice={chatVoice(id)}
-                    agents={props.agents}
-                    onSelectAgent={(agentId) => {
-                      closeChat(false);
-                      props.onSelectAgent?.(agentId);
-                    }}
-                    onOpenLink={(url) => props.onOpenLink?.(url)}
-                    answers={props.answers}
-                  />
-                )}
-              </Show>
-            )}
-          </Show>
+          <Loading>
+            <Show when={state.shown} keyed>
+              {(id) => (
+                <Show when={seatFor(id)}>
+                  {(seat) => (
+                    <AgentDockChat
+                      seat={seat()}
+                      chat={props.chat(refOfKey(id))}
+                      draft={state.drafts[id] ?? ""}
+                      pending={state.pending[id] ?? []}
+                      error={state.errors[id] ?? null}
+                      sending={state.sending[id] ?? false}
+                      focusRequest={state.focus}
+                      onDraftChange={(value) =>
+                        setState((draft) => {
+                          draft.drafts[id] = value;
+                        })
+                      }
+                      onSend={() => void send()}
+                      onClose={() => closeChat()}
+                      pinned={state.pinned}
+                      onPinChange={
+                        props.blurRequest === undefined
+                          ? undefined
+                          : (pinned) =>
+                              setState((draft) => {
+                                draft.pinned = pinned;
+                              })
+                      }
+                      onRemove={() => props.onRemove(refOfKey(id))}
+                      onAdd={() => props.onAdd(refOfKey(id))}
+                      onOpenInMain={() => {
+                        closeChat(false);
+                        props.onOpenInMain(refOfKey(id));
+                      }}
+                      onOpenTakeover={(takeover) => {
+                        closeChat(false);
+                        const openTakeover = props.answers?.openTakeover;
+                        if (openTakeover) openTakeover(takeover);
+                        else props.onOpenInMain(refOfKey(id));
+                      }}
+                      onOpenWindow={openWindowFor(id)}
+                      onOpenThread={
+                        props.onOpenThread ? (threadId) => props.onOpenThread?.(refOfKey(id), threadId) : undefined
+                      }
+                      onNewThread={props.onNewThread ? () => props.onNewThread?.(refOfKey(id)) : undefined}
+                      voice={chatVoice(id)}
+                      agents={props.agents}
+                      onSelectAgent={(agentId) => {
+                        closeChat(false);
+                        props.onSelectAgent?.(agentId);
+                      }}
+                      onOpenLink={(url) => props.onOpenLink?.(url)}
+                      answers={props.answers}
+                    />
+                  )}
+                </Show>
+              )}
+            </Show>
+          </Loading>
         </section>
       </AmbientMotion>
     </div>

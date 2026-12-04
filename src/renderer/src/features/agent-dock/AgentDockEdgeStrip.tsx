@@ -1,5 +1,5 @@
 import type { AgentDockEdge } from "@codebot/contracts/ipc";
-import { Button } from "@codebot/ui";
+import { Button } from "@codebot/ui/button";
 import { agentDockBody } from "@codebot/ui/features/agent-dock/AgentDock";
 import { useText } from "@codebot/ui/text";
 import { createEffect, onSettled } from "solid-js";

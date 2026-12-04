@@ -1,0 +1,6 @@
+@import "@codebot/ui/features/account/otp-input.css";
+@import "@codebot/ui/styles/sliding-tabs.css";
+@import "@codebot/ui/features/conversation/conversation.css";
+@import "@codebot/ui/features/settings/integration-layout.css";
+@import "@codebot/ui/styles/reference-chip.css";
+@import "@codebot/ui/skill-preview.css";

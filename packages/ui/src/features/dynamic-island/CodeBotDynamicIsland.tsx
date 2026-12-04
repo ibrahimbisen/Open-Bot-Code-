@@ -17,27 +17,6 @@ import {
   dynamicIslandCompactHeight,
 } from "@codebot/contracts/ipc";
 import type { AppTextKey, AppTranslate } from "@codebot/i18n";
-import {
-  ArrowUp,
-  Badge,
-  Button,
-  Check,
-  DYNAMIC_ISLAND_COMPACT_EAR_TRACK_WIDTH,
-  DynamicIsland,
-  DynamicIslandIdentity,
-  type DynamicIslandNotchSize,
-  type DynamicIslandStateChangeReason,
-  type DynamicIslandViewState,
-  ErrorReference,
-  ExternalLink,
-  IconButton,
-  Input,
-  MessageCircle,
-  MessageCircleQuestionMark,
-  Monitor,
-  OctagonX,
-  Spinner,
-} from "@codebot/ui";
 import { useText } from "@codebot/ui/text";
 import { prefersReducedMotion } from "@codebot/ui/utils";
 import type { UserErrorDetails } from "@codebot/user-errors";
@@ -56,7 +35,21 @@ import {
   untrack,
 } from "solid-js";
 import { AmbientMotion, useAmbientMotion } from "../../ambient-motion";
+import { Badge } from "../../badge";
+import { Button, IconButton } from "../../button";
 import { ScrollEdges } from "../../components/ScrollEdges";
+import {
+  DYNAMIC_ISLAND_COMPACT_EAR_TRACK_WIDTH,
+  DynamicIsland,
+  type DynamicIslandNotchSize,
+  type DynamicIslandStateChangeReason,
+  type DynamicIslandViewState,
+} from "../../dynamic-island";
+import { DynamicIslandIdentity } from "../../dynamic-island-identity";
+import { ErrorReference } from "../../error-reference";
+import { Input } from "../../form";
+import { ArrowUp, Check, ExternalLink, MessageCircle, MessageCircleQuestionMark, Monitor, OctagonX } from "../../icons";
+import { Spinner } from "../../surface";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { StopIcon } from "../conversation/ConversationIcons";
 import {

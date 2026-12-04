@@ -45,6 +45,7 @@ import { SIDEBAR_WAIT_ACTION, SIDEBAR_WAIT_TITLE } from "../sidebar/sidebar-filt
 import type { SidebarWaitReason } from "../sidebar/sidebar-types";
 import type { AgentDockSeat } from "./AgentDock";
 import { type AgentDockThreadChoices, AgentDockThreadMenu } from "./AgentDockThreadMenu";
+import { type AgentDockPendingMessage, isOwnDockMessage, pendingMessageDelivered } from "./agent-dock-pending";
 
 const VISIBLE_MESSAGES = 60;
 const STICK_TO_END_PX = 80;
@@ -76,13 +77,6 @@ export interface AgentDockChatAnswers {
   usageLimitWait: (limit: AgentDockUsageLimit) => void;
 }
 
-export interface AgentDockPendingMessage {
-  key: number;
-  text: string;
-  messageId: string | null;
-  after: string | null;
-}
-
 export interface AgentDockChatVoice {
   phase: VoicePhase;
   levels: readonly number[];
@@ -104,16 +98,6 @@ export function isDockMessage(message: AgentMessage): boolean {
 
 export function isDockVisualReply(message: AgentMessage): boolean {
   return chatVisualReply(message) !== null;
-}
-
-function isOwn(message: AgentMessage): boolean {
-  return message.author === "you" && !message.senderMember;
-}
-
-export function pendingMessageDelivered(pending: AgentDockPendingMessage, messages: readonly AgentMessage[]): boolean {
-  if (pending.messageId !== null && messages.some((message) => message.id === pending.messageId)) return true;
-  const start = pending.after === null ? 0 : messages.findIndex((message) => message.id === pending.after) + 1;
-  return messages.slice(start).some((message) => isOwn(message) && message.body.trim() === pending.text);
 }
 
 export function AgentDockChat(props: {
@@ -172,7 +156,7 @@ export function AgentDockChat(props: {
     return t("composer.placeholder.message", { name: name() });
   };
   const author = (message: AgentMessage): string | undefined => {
-    if (!channel() || isOwn(message)) return undefined;
+    if (!channel() || isOwnDockMessage(message)) return undefined;
     if (message.senderMember) return message.senderMember.name;
     return props.agents.find((agent) => agent.id === message.senderAgentId)?.name;
   };
@@ -447,8 +431,8 @@ export function AgentDockChat(props: {
                   const tint = createMemo(() => agentTint(message));
                   return (
                     <Bubble
-                      align={isOwn(message) ? "end" : "start"}
-                      variant={isOwn(message) ? "secondary" : "muted"}
+                      align={isOwnDockMessage(message) ? "end" : "start"}
+                      variant={isOwnDockMessage(message) ? "secondary" : "muted"}
                       class={["agent-dock-bubble", { "message-bubble-colored": tint() !== undefined }]}
                       style={tint() === undefined ? undefined : `--message-chat-color: ${tint()}`}
                       data-error={message.kind === "error" ? "" : undefined}
