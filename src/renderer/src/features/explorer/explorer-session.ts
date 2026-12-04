@@ -316,13 +316,15 @@ function createSession(serverId: string, scope: ExplorerScope, port: ExplorerPor
   }
 
   function chooseGit(root: string, repository: string | null): void {
+    const repositories = { ...state.gitChoice.repositories };
+    if (repository === null) delete repositories[root];
+    else repositories[root] = repository;
+    const choice: ExplorerGitChoice = { root, repositories };
     setState((draft) => {
-      draft.gitChoice.root = root;
-      if (repository === null) delete draft.gitChoice.repositories[root];
-      else draft.gitChoice.repositories[root] = repository;
+      draft.gitChoice = choice;
     });
     try {
-      window.localStorage.setItem(gitChoiceKey, JSON.stringify(state.gitChoice));
+      window.localStorage.setItem(gitChoiceKey, JSON.stringify(choice));
     } catch {}
     refreshGit();
   }
