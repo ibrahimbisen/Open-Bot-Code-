@@ -5,7 +5,7 @@ import { chromium, type Page } from "playwright-core";
 
 const OUT = resolve(import.meta.dirname, "../.codebot-build/side-panel-panes-e2e");
 const STORY = "app--playground";
-const LISTED = ["Browser", "Files", "Explorer", "Changes & Git", "Threads", "Agent settings"];
+const LISTED = ["Browser", "Files", "Explorer", "Changes & Git", "Threads", "Agent settings", "BTW"];
 const WAIT_MS = 15_000;
 
 function option(name: string): string | undefined {
@@ -26,7 +26,7 @@ const report: { passed: boolean; checks: typeof checks; errors: string[]; error?
 };
 
 const PAGE = "CodeBot documentation";
-const PANE_NAMES = ["Browser", "Files", "Threads", "Agent settings", "Side question", "Page"];
+const PANE_NAMES = ["Browser", "Files", "Threads", "Agent settings", "BTW", "Page"];
 const PAGE_TABS = ".conversation-panel > .side-panel-header .side-panel-page-tab";
 const MAIN_HEADER = ".conversation-panel > .side-panel-header";
 const MAIN_TABS = `${MAIN_HEADER} .side-panel-tab-select`;
@@ -586,34 +586,65 @@ try {
 
   const composerAdd = page.getByRole("button", { name: "Add to prompt" });
   await composerAdd.click();
-  const sideQuestionItem = page.getByRole("menuitem", { name: "Side question" });
+  const sideQuestionItem = page.getByRole("menuitem", { name: "BTW" });
   const sideQuestionListed = await sideQuestionItem
     .waitFor({ timeout: WAIT_MS })
     .then(() => true)
     .catch(() => false);
   if (sideQuestionListed) {
     await sideQuestionItem.click();
-    const withQuestion = await tabsBecome(page, ["Agent settings", "Files", "Side question*"]);
+    const withQuestion = await tabsBecome(page, ["Agent settings", "Files", "BTW*"]);
     const box = page.getByRole("textbox", { name: "Ask a side question" });
     await box.fill("Which file did the agent change?");
     check(
-      "side question: opens from the composer, and is not in the launcher",
-      same(withQuestion, ["Agent settings", "Files", "Side question*"]),
+      "side question: opens from the composer Add menu",
+      same(withQuestion, ["Agent settings", "Files", "BTW*"]),
       withQuestion,
     );
     await shot(page, "side-question");
-    await closeTab(page, "Side question");
+    await closeTab(page, "BTW");
     const afterQuestion = await tabsBecome(page, ["Agent settings", "Files*"]);
     await composerAdd.click();
     await sideQuestionItem.click();
-    await tabsBecome(page, ["Agent settings", "Files", "Side question*"]);
+    await tabsBecome(page, ["Agent settings", "Files", "BTW*"]);
     const draftAfterClose = (await box.innerText()).trim();
     check(
       "side question: closing the tab deletes the question",
       same(afterQuestion, ["Agent settings", "Files*"]) && draftAfterClose === "",
       { afterQuestion, draftAfterClose },
     );
-    await closeTab(page, "Side question");
+    await closeTab(page, "BTW");
+    await tabsBecome(page, ["Agent settings", "Files*"]);
+    const chatMessages = () =>
+      page.evaluate(
+        () =>
+          [...document.querySelectorAll("[data-chat-search-message]")].filter(
+            (row) => !row.closest(".side-question-panel"),
+          ).length,
+      );
+    const messagesBefore = await chatMessages();
+    const composer = page.getByRole("textbox", { name: "Message Chief" });
+    await composer.click();
+    await page.keyboard.type("/btw Which file changed?");
+    await page.keyboard.press("Enter");
+    const withCommand = await tabsBecome(page, ["Agent settings", "Files", "BTW*"]);
+    const answer = page.locator(".side-question-panel").getByText("You asked: Which file changed?");
+    const answered = await answer
+      .waitFor({ timeout: WAIT_MS })
+      .then(() => true)
+      .catch(() => false);
+    const composerAfter = (await composer.innerText()).trim();
+    const messagesAfter = await chatMessages();
+    check(
+      "side question: /btw opens the pane and asks, and the chat stays the same",
+      same(withCommand, ["Agent settings", "Files", "BTW*"]) &&
+        answered &&
+        composerAfter === "" &&
+        messagesAfter === messagesBefore,
+      { withCommand, answered, composerAfter, messagesBefore, messagesAfter },
+    );
+    await shot(page, "side-question-command");
+    await closeTab(page, "BTW");
     await tabsBecome(page, ["Agent settings", "Files*"]);
   } else {
     await page.keyboard.press("Escape");

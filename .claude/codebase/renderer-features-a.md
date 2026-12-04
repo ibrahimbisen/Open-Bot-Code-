@@ -162,8 +162,8 @@ Scoped calls take `serverId` as the last argument. Local calls use `LOCAL_SERVER
 
 ### Conversation: slash menu
 
-- No `/` slash command menu exists. Grep for `slash` in `src/renderer` and `packages/ui/src` finds only path and key-name uses.
-- The equivalents are the `@` mention picker and the `$` skill picker.
+- Typing `/` at the start of the composer opens the command picker (`ComposerEditor.tsx`, `composer-picker.ts`). The list comes from the host (`features/slash-commands/slash-commands-source.ts`, `src/backend/slash-commands/`). Commands with a `screen` open a dialog (`SlashScreenHost.tsx`).
+- The renderer adds `/btw` (`features/slash-commands/side-question-command.ts`) when the side question is available. `ConversationComposer.tsx` sends `/btw <question>` to the side question pane, not to the agent.
 
 ### Conversation: trace and steps
 
@@ -366,7 +366,6 @@ Source: `src/main/ipc/AGENTS.md` ("Adding an endpoint").
 - Features must not import `src/main`, `src/backend`, or `src/preload`. `bun run lint` rejects it.
 - Scoped calls need the right `serverId`. A wrong id sends the call to the wrong host. Remote servers use the `host*` ports.
 - `conversation-scope.ts` (3031 lines) and `AgentDockHost.tsx` (51 KB) are large. Change one concern at a time.
-- The composer has no `/` slash menu. Use `@` and `$`.
 - Trace spans from `guessedSpans` (`turn-steps.ts`, line 124) are estimates, not stored data.
 - Thread delete is undoable until the toast deadline. The real delete runs after it. A failed delete restores the tab.
 - Thread tab state lives in per-window `localStorage`. Another window's pending delete runs after `OTHER_WINDOW_DELAY_MS`.

@@ -131,7 +131,7 @@ export const messages = defineMessages("conversation", {
   "conversation.threads.view.failedBody": "The provider gave no reason. Send a message to try again.",
   "conversation.threads.deleteUndo.action": "Undo",
   "conversation.sidePanel.pane.settings": "Agent settings",
-  "conversation.sidePanel.pane.question": "Side question",
+  "conversation.sidePanel.pane.question": "BTW",
   "conversation.sidePanel.pane.voice": "Voice",
   "conversation.sidePanel.pane.subagent": "Subagent",
   "conversation.sideQuestion.emptyTitle": "Ask about this chat",

@@ -128,6 +128,22 @@ export function createSideQuestionStore(deps: SideQuestionStoreDeps) {
     );
   }
 
+  function askSideQuestionNow(text: string) {
+    const key = currentKey();
+    if (!key || !sideQuestionAvailable()) return;
+    const question = text.trim();
+    const state = questions[key];
+    if (!question || state?.draft.trim() || state?.exchanges.at(-1)?.answer === null) {
+      openSideQuestion(question);
+      return;
+    }
+    askSideQuestion(question);
+    update(key, (draft) => {
+      draft.focusRequest = nextFocusRequest();
+    });
+    deps.openPane();
+  }
+
   function deleteSideQuestion() {
     const agentId = deps.props.agent?.id;
     if (!agentId) return;
@@ -142,6 +158,7 @@ export function createSideQuestionStore(deps: SideQuestionStoreDeps) {
     setSideQuestionDraft,
     openSideQuestion,
     askSideQuestion,
+    askSideQuestionNow,
     deleteSideQuestion,
   };
 }

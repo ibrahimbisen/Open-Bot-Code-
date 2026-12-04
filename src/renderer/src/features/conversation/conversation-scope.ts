@@ -385,6 +385,7 @@ export function createConversationViewScope(props: ConversationProps) {
     setSideQuestionDraft,
     openSideQuestion,
     askSideQuestion,
+    askSideQuestionNow,
     deleteSideQuestion,
   } = sideQuestions;
   async function saveSkillSuggestion(messageId: string, reply: string): Promise<SkillSuggestionSaveResult> {
@@ -2730,6 +2731,7 @@ export function createConversationViewScope(props: ConversationProps) {
     setSideQuestionDraft,
     openSideQuestion,
     askSideQuestion,
+    askSideQuestionNow,
     conversationPanelElement,
     setAgentActivitySlotElement,
     setBrowserSurfaceElement,

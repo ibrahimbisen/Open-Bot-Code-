@@ -258,6 +258,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     openSidePanelFile,
     closeSidePanelFile,
     moveSidePanelFile,
+    sideQuestionAvailable,
     sideQuestion,
     setSideQuestionDraft,
     askSideQuestion,
@@ -503,6 +504,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     ...(explorerAgentId() ? (["explorer", "git"] as const) : []),
     ...(props.agent && !channel && props.threads ? (["threads"] as const) : []),
     ...(props.agent || channel ? (["settings"] as const) : []),
+    ...(props.agent && !channel && sideQuestionAvailable() ? (["question"] as const) : []),
   ]);
   const panelSubagent = createMemo(() => {
     const subagentId = panelSubagentId();

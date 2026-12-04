@@ -59,6 +59,11 @@ import { reportErrorBanner, reportNotification } from "../../error-reports";
 import { deviceSendShortcut, sendShortcutAriaKey, sendShortcutHintKey } from "../../send-shortcut-preference";
 import { readableAgentError } from "../agents/agent-error-text";
 import { customProviderRestartMessage } from "../custom-providers/custom-provider-restart";
+import {
+  sideQuestionCommandEntry,
+  sideQuestionCommandText,
+  withSideQuestionCommand,
+} from "../slash-commands/side-question-command";
 import { createSlashCommandsFor } from "../slash-commands/slash-commands-source";
 import { speechReading } from "../speech/speech-playback";
 import { stopSpokenReply } from "../speech/speech-replies";
@@ -152,6 +157,7 @@ export function ConversationComposer() {
     voiceModelProgress,
     sideQuestionAvailable,
     openSideQuestion,
+    askSideQuestionNow,
     voiceConversationAvailable,
     voiceConversationOpen,
     toggleVoiceConversation,
@@ -180,14 +186,28 @@ export function ConversationComposer() {
   const [skillPickerRequest, setSkillPickerRequest] = createSignal(0);
   const pickSkill = () => (channel ? undefined : () => setSkillPickerRequest((current) => current + 1));
   const teachTask = () => (channel || !canTeachBrowserTask() ? undefined : () => void openBrowserTeach());
+  const sideQuestionShown = () => !channel && sideQuestionAvailable();
   const askSideQuestion = () => {
-    if (channel || !sideQuestionAvailable()) return undefined;
+    if (!sideQuestionShown()) return undefined;
     return () => {
       const draft = currentDraft();
       const text = draft.attachments.length === 0 ? draft.text : "";
       if (text) updateCurrentDraft({ text: "" });
       openSideQuestion(text);
     };
+  };
+  const slashCommands = createMemo(() => {
+    const commands = slash.commands();
+    if (commands === undefined || !sideQuestionShown()) return commands;
+    return withSideQuestionCommand(
+      commands,
+      sideQuestionCommandEntry({ description: t("slash.btw.description"), argumentHint: t("slash.btw.argumentHint") }),
+    );
+  });
+  const sideQuestionCommand = () => {
+    const draft = currentDraft();
+    if (!sideQuestionShown() || editingDeliveryId() || draft.attachments.length > 0) return null;
+    return sideQuestionCommandText(draft.text);
   };
   const openVoiceConversation = () =>
     voiceConversationAvailable() && !voiceConversationOpen() ? toggleVoiceConversation : undefined;
@@ -256,6 +276,12 @@ export function ConversationComposer() {
     props.agent && props.onClearAgentContext ? { agent: props.agent, start: props.onClearAgentContext } : undefined;
   const submitOrStartNewChat = () => {
     const draft = currentDraft();
+    const sideQuestionText = sideQuestionCommand();
+    if (sideQuestionText !== null) {
+      updateCurrentDraft({ text: "" });
+      askSideQuestionNow(sideQuestionText);
+      return;
+    }
     const start = newChat()?.start;
     if (
       !start ||
@@ -354,6 +380,7 @@ export function ConversationComposer() {
     !steerRefused() &&
     !editingDeliveryId() &&
     composerHasContent() &&
+    sideQuestionCommand() === null &&
     sharedVoicePhase() === "idle" &&
     agentReady() &&
     !attachmentBusy() &&
@@ -884,7 +911,7 @@ export function ConversationComposer() {
               everyoneMention={Boolean(channel) && (props.mentionAgents ?? props.agents).length > 1}
               skills={installedSkills()}
               skillsLoadFailed={installedSkillsLoadFailed()}
-              slashCommands={slash.commands()}
+              slashCommands={slashCommands()}
               onSlashScreen={slash.openScreen}
               mcpServers={mcpServers()}
               attachments={currentDraft().attachments}
