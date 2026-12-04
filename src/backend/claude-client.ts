@@ -488,6 +488,7 @@ interface ThreadRuntime {
   backgroundRoster: ClaudeBackgroundTask[];
   unreportedTasks: ClaudeBackgroundTask[];
   awaitsResultTurn: boolean;
+  takesOwnTurns: boolean;
   taskTurns: Map<string, string | typeof SUBAGENT_OWNED_TASK>;
   endedTaskTurns: (string | null)[];
   subagentLimit: { resetsAt: number | null; text: string } | null;
@@ -508,7 +509,9 @@ const CLAUDE_FAST_SERVICE_TIER = "fast";
 
 const AUTH_STATUS_TIMEOUT_MS = 20_000;
 
-const CLAUDE_THREAD_IDLE_RELEASE_MS = 5 * 60_000;
+const CLAUDE_THREAD_IDLE_RELEASE_MS = 60_000;
+
+const CLAUDE_OWN_TURN_RELEASE_MS = 5 * 60_000;
 
 const CLAUDE_IDLE_THREAD_LIMIT = 1;
 
@@ -775,7 +778,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly readHistory: ReadProviderHistory;
   readonly #threads = new IdleThreadPool<ThreadRuntime, ThreadConfig>({
     scope: () => this.#scope,
-    releaseAfterMs: CLAUDE_THREAD_IDLE_RELEASE_MS,
+    releaseAfterMs: (runtime) =>
+      runtime.idleSince > 0 && !runtime.takesOwnTurns ? CLAUDE_THREAD_IDLE_RELEASE_MS : CLAUDE_OWN_TURN_RELEASE_MS,
     idleLimit: CLAUDE_IDLE_THREAD_LIMIT,
     canRelease: (runtime) => runtime.config.persistSession && runtime.backgroundTasks === 0,
     snapshot: (runtime) => runtime.config,
@@ -1958,6 +1962,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       backgroundRoster: [],
       unreportedTasks: [],
       awaitsResultTurn: false,
+      takesOwnTurns: false,
       taskTurns: new Map(),
       endedTaskTurns: [],
       subagentLimit: null,
@@ -2173,6 +2178,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       unprompted && !runtime.endedTaskTurns.includes(null) ? runtime.endedTaskTurns.filter(isString) : [];
     runtime.endedTaskTurns = [];
     if (!unprompted) runtime.subagentLimit = null;
+    if (unprompted) runtime.takesOwnTurns = true;
     runtime.activeTurn = turn;
     runtime.nextTurnId = null;
     runtime.awaitsResultTurn = false;
@@ -2236,6 +2242,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const clientId = getString(params, "clientUserMessageId");
     const messageId = promptUuid(runtime, clientId);
     takePrompt(runtime, messageId);
+    runtime.takesOwnTurns = true;
     runtime.activeTurn.messageIds.add(messageId);
     if (clientId) runtime.unreadSteers.set(messageId, { deliveryId: clientId, turnId: runtime.activeTurn.id });
     const waitsForRunningTools = isRecord(params) && params.waitsForRunningTools === true;
@@ -2456,6 +2463,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       if (Array.isArray(message.tasks))
         for (const change of endMissingClaudeTasks(runtime.subagents, message.tasks, new Date().toISOString()))
           this.#emitSubagents(runtime, change);
+      if (tasks.length > 0) runtime.takesOwnTurns = true;
       const roster = tasks.flatMap(claudeBackgroundTask);
       if (!runtime.activeTurn)
         runtime.unreportedTasks.push(
