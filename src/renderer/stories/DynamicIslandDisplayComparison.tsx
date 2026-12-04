@@ -85,7 +85,7 @@ function DisplayLabel(props: { title: string; detail: string }): JSX.Element {
   );
 }
 
-function StoryMenuBar(): JSX.Element {
+export function StoryMenuBar(): JSX.Element {
   return (
     <div class="dynamic-island-story-menubar" aria-hidden="true">
       <span class="dynamic-island-story-menu-left">
