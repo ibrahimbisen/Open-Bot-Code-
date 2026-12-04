@@ -1493,17 +1493,20 @@ export function createConversationViewScope(props: ConversationProps) {
       return;
     }
     let last = performance.now();
+    let movedFrom: number | undefined;
     const step = (now: number) => {
       const elapsed = Math.min(CHAT_GLIDE_MAX_STEP_MS, Math.max(0, now - last));
       last = now;
       const current = element.scrollTop;
       const left = latestScrollTop(element) - current;
-      if (left <= 0.5) {
+      if (left <= 0.5 || current === movedFrom) {
         if (left > 0) followConversationBottom(element);
         chatGlideFrame = undefined;
         return;
       }
-      element.scrollTop = current + left * (1 - Math.exp(-elapsed / CHAT_GLIDE_TIME_CONSTANT_MS));
+      const move = left * (1 - Math.exp(-elapsed / CHAT_GLIDE_TIME_CONSTANT_MS));
+      movedFrom = move > 0 ? current : undefined;
+      element.scrollTop = current + move;
       chatGlideFrame = requestAnimationFrame(step);
     };
     chatGlideFrame = requestAnimationFrame(step);
