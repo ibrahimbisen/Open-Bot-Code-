@@ -9,9 +9,9 @@ const NO_LISTINGS = [] as const;
 
 export const Route = createFileRoute("/marketplace/apps")({
   validateSearch: marketplaceAppsSearch,
-  loader: async ({ context }) => {
-    const page = await loadPageText(context.locale, marketplaceIndexText);
-    return { ...page, textCatalog: page.locale };
+  loader: async () => {
+    const page = await loadPageText(marketplaceIndexText);
+    return { ...page };
   },
   shouldReload: false,
   head: ({ match, loaderData }) =>

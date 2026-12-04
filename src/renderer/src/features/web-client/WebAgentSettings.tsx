@@ -1,6 +1,7 @@
 import { isKnownAgentProvider } from "@codebot/contracts/agent-providers";
 import type { AccountUsage, AgentStatus, ClientAgentModelOption, CustomProviderSummary } from "@codebot/contracts/ipc";
 import { AGENT_WELCOME_CAPABILITY, TEAM_AGENT_CREATE_MODEL_CAPABILITY } from "@codebot/contracts/team-protocol/current";
+import { preferredLanguageName } from "@codebot/i18n/languages";
 import { type CreationPreference, resolveCreationModel } from "@codebot/ui/features/agents/agent-creation-model";
 import { createAgentInitialMessage } from "@codebot/ui/features/agents/agent-initial-message";
 import {
@@ -11,6 +12,7 @@ import {
 } from "@codebot/ui/features/agents/FirstAgentSetup";
 import { useText } from "@codebot/ui/text";
 import { createEffect, createStore, onSettled } from "solid-js";
+import { savedWebLanguage } from "./web-language-preference";
 import type { WebWorkspaceRuntime } from "./web-runtime";
 
 export function WebAgentSettings(props: {
@@ -132,7 +134,11 @@ export function WebAgentSettings(props: {
       const agent = await props.runtime.createAgent({
         name: value.name,
         description: value.purpose,
-        initialMessage: createAgentInitialMessage(value, props.capabilities.includes(AGENT_WELCOME_CAPABILITY)),
+        initialMessage: createAgentInitialMessage(
+          value,
+          props.capabilities.includes(AGENT_WELCOME_CAPABILITY),
+          preferredLanguageName(savedWebLanguage(), navigator.language),
+        ),
         avatarSeed: value.avatarSeed,
         avatarHue: value.avatarHue,
         ...(supportsModelSelection() && selectedModel && isKnownAgentProvider(selectedModel.provider)

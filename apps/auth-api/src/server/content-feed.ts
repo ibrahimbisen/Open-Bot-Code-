@@ -22,7 +22,6 @@ import { PLUGINS_UPDATED_AT, pluginUrl, SITE_PLUGINS } from "../lib/plugins";
 import { PRICING_PAGE_UPDATED_AT, PRICING_ROUTE } from "../lib/pricing-page";
 import { PRIVACY_POLICY_ROUTE, PRIVACY_POLICY_UPDATED_AT } from "../lib/privacy-policy";
 import { CODEBOT_SITE_TITLE, CODEBOT_SITE_URL } from "../lib/site-metadata";
-import { type EnglishPagePath, localizedPagePath, TRANSLATED_SITE_LOCALES } from "../lib/site-paths";
 import { TEAMS_PAGE_UPDATED_AT, TEAMS_ROUTE } from "../lib/teams-page";
 import { readMarketplaceSitemapListings } from "./marketplace-catalog";
 
@@ -93,17 +92,9 @@ function marketplaceSitemapEntries(listings: MarketplaceSitemapListings | null):
   ];
 }
 
-function localizedSitemapEntries(page: EnglishPagePath, lastmod: string): SitemapEntry[] {
-  return TRANSLATED_SITE_LOCALES.map((locale) => ({
-    loc: new URL(localizedPagePath(locale, page), CODEBOT_SITE_URL).toString(),
-    lastmod,
-  }));
-}
-
 function contentSitemapXml(listings: MarketplaceSitemapListings | null): string {
   const entries: SitemapEntry[] = [
     { loc: CODEBOT_SITE_URL, lastmod: latestSiteModifiedAt() },
-    ...localizedSitemapEntries("/", latestSiteModifiedAt()),
     { loc: downloadPageUrl("hub"), lastmod: DOWNLOAD_PAGES_UPDATED_AT },
     ...DOWNLOAD_PAGE_ORDER.map((platform) => ({
       loc: downloadPageUrl(platform),
@@ -120,9 +111,7 @@ function contentSitemapXml(listings: MarketplaceSitemapListings | null): string 
     ...SITE_PLUGINS.map((plugin) => ({ loc: pluginUrl(plugin.slug), lastmod: PLUGINS_UPDATED_AT })),
     { loc: changelogUrl(), lastmod: CHANGELOG_UPDATED_AT },
     { loc: new URL(TEAMS_ROUTE, CODEBOT_SITE_URL).toString(), lastmod: TEAMS_PAGE_UPDATED_AT },
-    ...localizedSitemapEntries(TEAMS_ROUTE, TEAMS_PAGE_UPDATED_AT),
     { loc: new URL(PRICING_ROUTE, CODEBOT_SITE_URL).toString(), lastmod: PRICING_PAGE_UPDATED_AT },
-    ...localizedSitemapEntries(PRICING_ROUTE, PRICING_PAGE_UPDATED_AT),
     { loc: new URL(CREDITS_ROUTE, CODEBOT_SITE_URL).toString(), lastmod: CREDITS_PAGE_UPDATED_AT },
     { loc: new URL(BRAND_ROUTE, CODEBOT_SITE_URL).toString(), lastmod: BRAND_PAGE_UPDATED_AT },
     { loc: new URL(PRIVACY_POLICY_ROUTE, CODEBOT_SITE_URL).toString(), lastmod: PRIVACY_POLICY_UPDATED_AT },

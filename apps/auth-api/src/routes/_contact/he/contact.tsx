@@ -3,17 +3,14 @@ import { contactPageText } from "../../../components/contact/contact-page-text";
 import { CONTACT_ROUTE, CONTACT_SOCIAL_IMAGE_PATH } from "../../../lib/contact";
 import { loadSitePage } from "../../../lib/site-locale";
 import { sitePageHead } from "../../../lib/site-page-head";
-import { localizedPagePath } from "../../../lib/site-paths";
 
 export const Route = createFileRoute("/_contact/he/contact")({
-  loader: () => loadSitePage("he", contactPageText),
+  loader: () => loadSitePage(contactPageText),
   head: ({ match, loaderData }) => {
-    const path = localizedPagePath("he", CONTACT_ROUTE);
-    if (!loaderData) return { links: [{ rel: "canonical", href: new URL(path, match.context.siteUrl).toString() }] };
+    if (!loaderData)
+      return { links: [{ rel: "canonical", href: new URL(CONTACT_ROUTE, match.context.siteUrl).toString() }] };
     return sitePageHead(match.context.siteUrl, {
-      page: CONTACT_ROUTE,
-      path,
-      locale: "he",
+      path: CONTACT_ROUTE,
       title: loaderData.text.title,
       description: loaderData.text.description,
       image: { path: CONTACT_SOCIAL_IMAGE_PATH, alt: loaderData.text.imageAlt },

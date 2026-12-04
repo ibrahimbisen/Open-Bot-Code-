@@ -9,6 +9,7 @@ export function newAgentInput(
   draft: NewAgentDraft,
   createModelSupported: boolean,
   welcomeSupported: boolean,
+  welcomeLanguage: string,
 ): CreateAgentInput {
   return {
     name: draft.name.trim(),
@@ -24,6 +25,6 @@ export function newAgentInput(
           ...(draft.providerAccountId ? { providerAccountId: draft.providerAccountId } : {}),
         }
       : {}),
-    initialMessage: createAgentInitialMessage(draft, welcomeSupported),
+    initialMessage: createAgentInitialMessage(draft, welcomeSupported, welcomeLanguage),
   };
 }

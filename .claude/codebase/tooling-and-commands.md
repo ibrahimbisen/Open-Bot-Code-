@@ -131,7 +131,7 @@ Notes on `electron-builder.yml`:
 | `lint` | `biome check --max-diagnostics=none .`. Full repository. | heavy |
 | `check:staged` | `biome check --write --staged --files-ignore-unknown=true --no-errors-on-unmatched`. | fast |
 | `check:ui` | `scripts/ui-foundation-check.ts`. Design-system rules for the renderer and `packages/ui`. | medium |
-| `i18n:check` | `scripts/i18n-check.ts`. Catalog keys, placeholders, plural forms, unused and untranslated keys. Supports `--fix`. | |
+| `i18n:check` | `scripts/i18n-check.ts`. English catalog keys, ambiguous source templates, unused keys, no locale folder other than `en`. | |
 | `types:ratchet` | `scripts/type-ratchet.ts`. Holds TypeScript options to `tools/typescript/type-baseline.json`. | about 2 s (tsrs) or 4 s (tsc) |
 | `check:agent-context` | `scripts/agent-context-budget.ts`. Holds the agent context byte counts to `tools/agent-context/budget.json`. Writes `.codebot-build/agent-context-budget/report.json`. | |
 | `check:migrations` | `scripts/check-frozen-migrations.ts`. Compares `src/backend/migrations/` with the newest `codebot-v*` tag in the local repository. `--tag` names another tag. It does not fetch. | |

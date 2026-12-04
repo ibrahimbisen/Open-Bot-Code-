@@ -294,8 +294,6 @@ Main is at `443768fe6` (icons and logo), per `_tools/agents.md`. Agents started 
   `knip.config.ts` with page modules from `src/renderer/*.html` as plugin entries.
 - Knip out of memory in W06 round 1. Re-run after the memory guard passes.
 - `knip:check` leaves `src/backend/projects/project-context.ts` unused. It is a lead seam with no importer yet (W20).
-- `i18n:check` fails for new keys that have no translation unless `packages/i18n/untranslated.json` lists them. The lead
-  updates that file (W07, W08, W02b notes).
 - Biome anti-slop rules: no `Record<string, unknown>` (use `DynamicRecord`), no function that returns `unknown`,
   no `const x: unknown = ...`, no unsafe `as` (W03a, W06, W10).
 - `check-branding` lists upstream name lines. Baseline on 2026-11-26: 1,457 lines in 431 files (`docs/codebot/prd-status.md`).

@@ -1,3 +1,4 @@
+import { preferredLanguageName } from "@codebot/i18n/languages";
 import { formatLocale, resolveLocale, type TranslatedLocale } from "@codebot/i18n/mobile";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
@@ -54,6 +55,10 @@ export function currentText(): MobileText {
 
 export function currentLocale(): TranslatedLocale {
   return resolveLocale(useAppLanguage.getState().value, systemLocaleNow());
+}
+
+export function currentWelcomeLanguage(): string {
+  return preferredLanguageName(useAppLanguage.getState().value, systemLocaleNow());
 }
 
 export function useText(): MobileText {

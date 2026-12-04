@@ -8,11 +8,11 @@ import { readMarketplaceSkill } from "../../../lib/marketplace";
 import { loadPageText } from "../../../lib/page-text";
 
 export const Route = createFileRoute("/marketplace/skills/$slug")({
-  loader: async ({ context, params }) => {
+  loader: async ({ params }) => {
     const skill = await readMarketplaceSkill({ data: params.slug });
-    if (!skill) throw notFound({ data: await loadPageText(context.locale, marketplaceMissingText) });
-    const page = await loadPageText(context.locale, (t) => marketplaceSkillText(t, skill));
-    return { ...page, skill, textCatalog: page.locale };
+    if (!skill) throw notFound({ data: await loadPageText(marketplaceMissingText) });
+    const page = await loadPageText((t) => marketplaceSkillText(t, skill));
+    return { ...page, skill };
   },
   head: ({ match, loaderData }) => {
     if (!loaderData) return marketplaceMissingHead(match.error);

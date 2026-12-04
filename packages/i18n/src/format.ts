@@ -1,4 +1,3 @@
-import { formatTranslation } from "./format-catalogs";
 import type { TranslatedLocale } from "./locale";
 import { createTranslate } from "./message";
 import { messages as en } from "./messages/en/format";
@@ -72,8 +71,7 @@ export function createFormat(locale: TranslatedLocale, intlLocale: string | null
   const cached = formats.get(cacheKey);
   if (cached) return cached;
   const tag = intlLocale ?? undefined;
-  const translation = formatTranslation(locale);
-  const t = createTranslate({ source: en, translation, locale, sourceLocale: "en" });
+  const t = createTranslate({ source: en, locale });
   const oneDecimal = (value: number) =>
     numberFormat(tag, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }).format(value);
   const fileSizeAmount = (bytes: number, exponent: number, base = 1024) => {
@@ -115,6 +113,6 @@ export function createFormat(locale: TranslatedLocale, intlLocale: string | null
     fileSizeAmount: (bytes, total) => fileSizeAmount(bytes, fileSizeExponent(total)),
     diskSize: (bytes) => sizeText(bytes, 1000),
   };
-  if (translation) formats.set(cacheKey, format);
+  formats.set(cacheKey, format);
   return format;
 }

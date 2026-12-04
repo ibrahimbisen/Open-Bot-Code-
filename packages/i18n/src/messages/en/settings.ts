@@ -2,8 +2,6 @@ import { defineMessages } from "../../message";
 
 export const messages = defineMessages("settings", {
   "settings.language.title": "Language",
-  "settings.language.description": "OpenBot Code shows menus, buttons and messages in this language.",
-  "settings.language.system": "System default",
   "settings.appearance.title": "Appearance",
   "settings.appearance.theme.title": "Theme",
   "settings.appearance.theme.description": "Light or dark colors. System follows the setting of your device.",

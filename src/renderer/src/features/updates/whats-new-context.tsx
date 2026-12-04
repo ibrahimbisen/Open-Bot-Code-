@@ -1,7 +1,5 @@
-import type { TranslatedLocale } from "@codebot/i18n";
 import { summarizeWhatsNew, type WhatsNewNotes, type WhatsNewRelease } from "@codebot/ui/features/updates/whats-new";
 import { createEffect, createStore, onSettled } from "solid-js";
-import { useI18n } from "../../i18n-context";
 import { usePlatform } from "../../platform";
 import { createSimpleContext } from "../../simple-context";
 import {
@@ -15,11 +13,8 @@ import { loadWhatsNewReleases } from "./whats-new-releases";
 
 const WhatsNew = createSimpleContext({
   name: "WhatsNew",
-  init: (props: {
-    loadReleases?: (signal: AbortSignal, locale: TranslatedLocale) => Promise<readonly WhatsNewRelease[]>;
-  }) => {
+  init: (props: { loadReleases?: (signal: AbortSignal) => Promise<readonly WhatsNewRelease[]> }) => {
     const platform = usePlatform();
-    const i18n = useI18n();
     const storage = {
       getItem: (key: string) => window.localStorage.getItem(key),
       setItem: (key: string, value: string) => window.localStorage.setItem(key, value),
@@ -34,7 +29,6 @@ const WhatsNew = createSimpleContext({
     let initialized = false;
     let request = 0;
     let pending: AbortController | undefined;
-    let shown: { locale: TranslatedLocale; automatic: boolean } | undefined;
     onSettled(() => () => {
       request++;
       pending?.abort();
@@ -45,8 +39,6 @@ const WhatsNew = createSimpleContext({
       pending?.abort();
       const controller = new AbortController();
       pending = controller;
-      const locale = i18n.locale();
-      shown = { locale, automatic };
       setState((draft) => {
         draft.version = version;
         draft.previousVersion = from;
@@ -57,29 +49,19 @@ const WhatsNew = createSimpleContext({
       try {
         const whatsNewReleases = await (props.loadReleases ?? loadWhatsNewReleases)(
           AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]),
-          locale,
         );
         notes = { status: "ready", releases: selectWhatsNewReleases(whatsNewReleases, version, from) };
       } catch {
         notes = { status: "failed" };
       }
       if (id !== request) return;
-      if (automatic && !claimWhatsNewVersion(storage, version)) {
-        shown = undefined;
-        return;
-      }
+      if (automatic && !claimWhatsNewVersion(storage, version)) return;
       const summary = notes.status === "ready" ? summarizeWhatsNew(notes.releases) : null;
       setState((draft) => {
         draft.notes = notes;
         if (automatic) draft.open = summary === null || summary.notices.length > 0 || summary.groups.length > 0;
       });
-      if (!state.open) shown = undefined;
     }
-
-    createEffect(i18n.locale, (locale) => {
-      if (!shown || shown.locale === locale) return;
-      void load(shown.automatic && !state.open, state.version, state.previousVersion);
-    });
 
     createEffect(platform.appInfo, (info) => {
       if (initialized || platform.landingPreview || !platform.appInfoLoadedFromHost()) return;
@@ -124,7 +106,6 @@ const WhatsNew = createSimpleContext({
       close: () => {
         request++;
         pending?.abort();
-        shown = undefined;
         setState((draft) => {
           draft.open = false;
         });

@@ -194,13 +194,11 @@ export interface HomePageHead {
   questions: readonly LandingQuestion[];
   path: string;
   openGraphLocale: string;
-  alternates: readonly { hreflang: string; path: string }[];
 }
 
 export function codeBotHomeHead(application: CodeBotSoftwareApplication, siteUrl: string, page: HomePageHead) {
   const image = pageSocialImageMeta(CODEBOT_HOME_SOCIAL_IMAGE, siteUrl);
   const url = new URL(page.path, CODEBOT_SITE_URL).toString();
-  const [fallback] = page.alternates;
   return {
     meta: [
       { title: page.title },
@@ -222,16 +220,6 @@ export function codeBotHomeHead(application: CodeBotSoftwareApplication, siteUrl
       ...image.twitter,
       { "script:ld+json": faqStructuredData(page.questions) },
     ],
-    links: [
-      { rel: "canonical", href: url },
-      ...page.alternates.map((alternate) => ({
-        rel: "alternate",
-        hreflang: alternate.hreflang,
-        href: new URL(alternate.path, CODEBOT_SITE_URL).toString(),
-      })),
-      ...(fallback
-        ? [{ rel: "alternate", hreflang: "x-default", href: new URL(fallback.path, CODEBOT_SITE_URL).toString() }]
-        : []),
-    ],
+    links: [{ rel: "canonical", href: url }],
   };
 }

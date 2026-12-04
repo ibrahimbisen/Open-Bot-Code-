@@ -10,7 +10,6 @@ import FileIcon from "lucide-react-native/icons/file";
 import FileImage from "lucide-react-native/icons/file-image";
 import FileText from "lucide-react-native/icons/file-text";
 import Info from "lucide-react-native/icons/info";
-import Languages from "lucide-react-native/icons/languages";
 import LifeBuoy from "lucide-react-native/icons/life-buoy";
 import MessagesSquare from "lucide-react-native/icons/messages-square";
 import MonitorSmartphone from "lucide-react-native/icons/monitor-smartphone";
@@ -135,7 +134,6 @@ const SETTING_ICON = {
   sessions: MonitorSmartphone,
   appearance: Palette,
   animations: Sparkles,
-  language: Languages,
   haptics: Vibrate,
   notifications: Bell,
   liveActivities: Radio,
@@ -160,8 +158,6 @@ function openSetting(id: MobileSearchSettingId, serverId: string) {
       return router.push("/settings/appearance");
     case "animations":
       return router.push("/settings/animations");
-    case "language":
-      return router.push("/settings/language");
     case "haptics":
       return router.push("/settings/haptics");
     case "notifications":

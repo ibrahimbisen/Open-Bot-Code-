@@ -1,11 +1,8 @@
-import { SITE_OPEN_GRAPH_LOCALES } from "./site-locale";
+import { SITE_OPEN_GRAPH_LOCALE } from "./site-locale";
 import { CODEBOT_X_HANDLE, type PageSocialImage, pageSocialImageMeta } from "./site-metadata";
-import { type EnglishPagePath, pagePaths, SITE_LOCALES, type SiteLocale, siteHreflang } from "./site-paths";
 
 export interface SitePageHead {
-  page: EnglishPagePath;
   path: string;
-  locale: SiteLocale;
   title: string;
   description: string;
   image: PageSocialImage;
@@ -14,14 +11,13 @@ export interface SitePageHead {
 export function sitePageHead(siteUrl: string, head: SitePageHead) {
   const url = new URL(head.path, siteUrl).toString();
   const image = pageSocialImageMeta(head.image, siteUrl);
-  const paths = pagePaths(head.page);
   return {
     meta: [
       { title: head.title },
       { name: "description", content: head.description },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "CodeBot" },
-      { property: "og:locale", content: SITE_OPEN_GRAPH_LOCALES[head.locale] },
+      { property: "og:locale", content: SITE_OPEN_GRAPH_LOCALE },
       { property: "og:url", content: url },
       { property: "og:title", content: head.title },
       { property: "og:description", content: head.description },
@@ -32,14 +28,6 @@ export function sitePageHead(siteUrl: string, head: SitePageHead) {
       { name: "twitter:description", content: head.description },
       ...image.twitter,
     ],
-    links: [
-      { rel: "canonical", href: url },
-      ...SITE_LOCALES.map((locale) => ({
-        rel: "alternate",
-        hreflang: siteHreflang(locale),
-        href: new URL(paths[locale], siteUrl).toString(),
-      })),
-      { rel: "alternate", hreflang: "x-default", href: new URL(paths.en, siteUrl).toString() },
-    ],
+    links: [{ rel: "canonical", href: url }],
   };
 }

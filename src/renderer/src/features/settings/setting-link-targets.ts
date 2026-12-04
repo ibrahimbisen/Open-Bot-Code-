@@ -69,6 +69,7 @@ export function appSettingRowOpener(
   openRow: (tab: SettingsTab, row: AppTextKey) => void,
 ): (settingId: AppSettingLinkId) => (() => void) | undefined {
   return (settingId) => {
+    if (settingId === "appearance.language") return undefined;
     const current = surface();
     const target = appSettingLinkTarget(settingId, current.platform);
     return settingsTabShown(target.tab, current) ? () => openRow(target.tab, target.row) : undefined;

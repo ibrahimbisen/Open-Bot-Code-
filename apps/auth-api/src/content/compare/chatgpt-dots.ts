@@ -1,5 +1,5 @@
 import { CODEBOT_LINKS } from "../../lib/landing-links";
-import { CODEBOT_LANGUAGE_COUNT, CODEBOT_TEXT, type Comparison } from "./comparison";
+import { CODEBOT_TEXT, type Comparison } from "./comparison";
 
 const OPENAI_HELP = "https://help.openai.com/en/articles";
 
@@ -148,7 +148,7 @@ export const CHATGPT_DOTS_COMPARISON: Comparison = {
     },
     {
       title: "Where you can use it",
-      codebot: `CodeBot has no region lock: download it and run it in any country. The interface is in ${CODEBOT_LANGUAGE_COUNT} languages. Hosted CodeBot servers run in the EU, and you can pay for them in euros, US dollars or Polish złoty. Each AI provider decides where its own plan works, so check that your provider is available in your country.`,
+      codebot: `CodeBot has no region lock: download it and run it in any country. The interface is in English. Hosted CodeBot servers run in the EU, and you can pay for them in euros, US dollars or Polish złoty. Each AI provider decides where its own plan works, so check that your provider is available in your country.`,
       rival:
         "On ChatGPT Pro, dots started in the ChatGPT markets except the European Economic Area, Switzerland and the UK, and OpenAI gives no date for them. On Business Premium, dots are in all the countries where ChatGPT is available. You must be 18 or older, and access can take several days to reach your account. Texting a dot is a beta for Pro users in the US only.",
       better: "codebot",

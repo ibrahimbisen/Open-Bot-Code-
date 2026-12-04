@@ -1,5 +1,5 @@
 import { CODEBOT_LINKS } from "../../lib/landing-links";
-import { CODEBOT_LANGUAGE_COUNT, CODEBOT_TEXT, type Comparison } from "./comparison";
+import { CODEBOT_TEXT, type Comparison } from "./comparison";
 
 export const VIKTOR_COMPARISON: Comparison = {
   rival: { name: "Viktor", mark: "viktor" },
@@ -109,7 +109,7 @@ export const VIKTOR_COMPARISON: Comparison = {
     {
       icon: "globe",
       topic: "Who can use it",
-      codebot: `Anyone, in any country: CodeBot has no region lock. Each AI provider sets the countries for its own plan. The desktop app is in ${CODEBOT_LANGUAGE_COUNT} languages, and hosted servers run in the EU.`,
+      codebot: `Anyone, in any country: CodeBot has no region lock. Each AI provider sets the countries for its own plan. The desktop app is in English, and hosted servers run in the EU.`,
       rival: "Businesses only: its terms say that the service is not for consumers.",
       better: "codebot",
     },

@@ -3,7 +3,6 @@ import { Typography } from "heroui-native";
 import Bell from "lucide-react-native/icons/bell";
 import Bot from "lucide-react-native/icons/bot";
 import Info from "lucide-react-native/icons/info";
-import Languages from "lucide-react-native/icons/languages";
 import Layers2 from "lucide-react-native/icons/layers-2";
 import Lock from "lucide-react-native/icons/lock";
 import MessageCircleQuestionMark from "lucide-react-native/icons/message-circle-question-mark";
@@ -56,9 +55,6 @@ export function SettingsScreen() {
         </SettingsRow>
         <SettingsRow leading={<RowIcon icon={Vibrate} />} onPress={() => router.push("/settings/haptics")}>
           <Typography.Paragraph>{t("mobile.settings.feedback.haptics")}</Typography.Paragraph>
-        </SettingsRow>
-        <SettingsRow leading={<RowIcon icon={Languages} />} onPress={() => router.push("/settings/language")}>
-          <Typography.Paragraph>{t("mobile.settings.language.title")}</Typography.Paragraph>
         </SettingsRow>
       </SettingsSection>
       <SettingsSection>

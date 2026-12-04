@@ -260,15 +260,6 @@
   justify-content: flex-end;
 }
 
-.account-login-language {
-  position: absolute;
-  top: var(--codebot-space-4);
-  inset-inline-end: var(--codebot-space-6);
-  width: auto;
-  color: var(--codebot-text-muted);
-  -webkit-app-region: no-drag;
-}
-
 .account-login-page-footer {
   width: 100%;
   display: grid;

@@ -5,7 +5,7 @@ import { nearSignHeaders } from "../../lib/near-sign-csp";
 import { loadPageText } from "../../lib/page-text";
 
 export const Route = createFileRoute("/near/sign")({
-  loader: ({ context }) => loadPageText(context.locale, nearSignText),
+  loader: () => loadPageText(nearSignText),
   head: ({ loaderData }) => ({
     meta: [
       ...(loaderData ? [{ title: loaderData.text.pageTitle }] : []),

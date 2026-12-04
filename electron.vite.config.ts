@@ -4,7 +4,6 @@ import solidPlugin from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 import type { Plugin } from "vite";
-import { lazyLanguageCatalogs } from "./packages/i18n/src/vite-plugin";
 import { devWorktree } from "./scripts/dev-worktree-vite-plugin";
 
 const rendererPort = readRendererPort(process.env.CODEBOT_DEV_RENDERER_PORT);
@@ -82,7 +81,6 @@ export default defineConfig({
         ...(benchBuild ? { solid: { sourceNames: { locations: true } } } : {}),
       }),
       tailwindcss({ optimize: false }),
-      lazyLanguageCatalogs(),
       devWorktree(resolve(".")),
     ],
     optimizeDeps: {

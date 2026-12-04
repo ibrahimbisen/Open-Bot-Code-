@@ -463,8 +463,6 @@ export const messages = defineMessages("sitePage", {
   "sitePage.site.siteMenu": "Site menu",
   "sitePage.site.openMenu": "Open menu",
   "sitePage.site.closeMenu": "Close menu",
-  "sitePage.site.language": "Language",
-  "sitePage.site.language.current": "Language: {language}",
   "sitePage.site.latest": "Latest",
   "sitePage.site.home": "OpenBot Code home",
   "sitePage.site.logo.menu": "Logo",

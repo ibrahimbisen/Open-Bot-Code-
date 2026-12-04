@@ -182,7 +182,8 @@ These files keep their comments: vendored code, fixtures, released schemas, rele
 
 Text that a user reads comes from `@codebot/i18n` catalog keys, on desktop, web and mobile. Do not
 write a literal. Errors that the main process, backend or team client send use `sourceText(key)`.
-Read [docs/i18n.md](docs/i18n.md) before adding a key or a language.
+The app is English only: do not add translations or another interface language. Read
+[docs/i18n.md](docs/i18n.md) before adding a key.
 
 ## Checks
 

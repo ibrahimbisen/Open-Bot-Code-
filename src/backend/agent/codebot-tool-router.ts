@@ -2473,7 +2473,7 @@ export class CodeBotToolRouter {
       const args = params.arguments;
       if (!isRecord(args) || !isString(args.setting)) throw new Error("setting must be a setting id or words.");
       const setting = args.setting.trim();
-      if (!isSettingLinkId(setting)) {
+      if (!isSettingLinkId(setting) || setting === "appearance.language") {
         const matches = searchSettingLinks(setting).map((match) => this.#settingForCaller(match, senderAgentId));
         const serverPlaces = searchServerPlaces(setting);
         const chatPlaces = searchChatPlaces(setting);

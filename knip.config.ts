@@ -128,10 +128,6 @@ const config: KnipConfig = {
       entry: ["src/index.ts"],
       project: ["src/**/*.ts"],
     },
-    "packages/i18n": {
-      entry: ["src/lazy-catalogs.ts", "src/mobile-catalogs.native.ts"],
-      project: ["src/**/*.{ts,tsx,css}"],
-    },
     "packages/whatsapp": {
       entry: ["src/*.ts", "scripts/*.ts"],
       project: ["src/**/*.ts", "scripts/*.ts"],

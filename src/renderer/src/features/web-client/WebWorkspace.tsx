@@ -1,6 +1,5 @@
 import { isKnownAgentProvider } from "@codebot/contracts/agent-providers";
 import type { AppAppearance } from "@codebot/contracts/app-appearance";
-import type { AppLanguage } from "@codebot/contracts/app-language";
 import {
   type AddedAgent,
   type AgentModelChoice,
@@ -418,8 +417,6 @@ type WebWorkspaceProps = {
   onPluginSlugConsumed?: () => void;
   marketplaceListing?: MarketplaceListingLink | null;
   onMarketplaceListingConsumed?: () => void;
-  language: AppLanguage;
-  onChangeLanguage: (language: AppLanguage) => void;
   appearance: AppAppearance;
   onChangeAppearance: (appearance: AppAppearance) => void;
 };
@@ -2798,9 +2795,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               onHiddenChange={layout.setRailHidden}
               onMarketplace={workspace.state.status === "online" ? openMarketplace : undefined}
               onSettings={openAccountSettings}
-              server={
-                <>
-                  <ServerMenu
+              server={<ServerMenu
                     rail
                     serverName={workspace.state.host?.name ?? "OpenBot Code"}
                     servers={shownServers()}
@@ -2811,9 +2806,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     onAdd={() => setAddServerOpen(true)}
                     addCreatesServer
                     {...serverActionCallbacks}
-                  />
-                </>
-              }
+                  />}
               help={
                 <RailHelpMenu
                   version={null}
@@ -3078,8 +3071,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       {...serverActionCallbacks}
                     />
                   </Show>
-                  <>
-                    <Sidebar
+                  <Sidebar
                       agentsConnecting={!noHost() && !workspace.state.agentsLoaded}
                       channels={sidebarChannels().filter((channel) => !channel.archived)}
                       deletedChannels={sidebarChannels().filter((channel) => channel.archived)}
@@ -3200,16 +3192,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       onCollapse={collapseSidebar()}
                       onOpenSearch={() => setSearchOpen(true)}
                       onOpenMarketplace={openMarketplace}
-                      footer={
-                        <>
-                          <SidebarAlertCards
+                      footer={<SidebarAlertCards
                             cards={alertCards}
                             serverName={server()?.name ?? ""}
                             members={workspace.state.presence?.members ?? []}
                             onOpenStorage={(serverId) => void openServerSettings(serverId, null, "storage")}
-                          />
-                        </>
-                      }
+                          />}
                       emptyAction={
                         firstAgent()
                           ? {
@@ -3222,7 +3210,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                           : undefined
                       }
                     />
-                  </>
                   <WebMobileNavigation activePane={mobilePane()} onChange={setMobilePane} />
                 </>
               }
@@ -3270,8 +3257,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         account={account()}
                         calls={accountCalls}
                         liveVoiceAccount={liveVoiceAccount()}
-                        language={props.language}
-                        onChangeLanguage={props.onChangeLanguage}
                         appearance={props.appearance}
                         onChangeAppearance={props.onChangeAppearance}
                         onSignOut={signOut}

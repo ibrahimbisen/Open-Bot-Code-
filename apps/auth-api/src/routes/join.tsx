@@ -10,7 +10,7 @@ const JOIN_SOCIAL_IMAGE: PageSocialImage = {
 };
 
 export const Route = createFileRoute("/join")({
-  loader: ({ context }) => loadPageText(context.locale, joinPageText),
+  loader: () => loadPageText(joinPageText),
   head: ({ match, loaderData }) => {
     const url = new URL("/join", match.context.siteUrl).toString();
     const text = loaderData?.text;

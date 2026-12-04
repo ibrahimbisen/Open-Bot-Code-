@@ -29,7 +29,6 @@ import { deleteRemoteWorkspaceFrames } from "../servers/remote-workspace-frame";
 import { WindowBackdropBubbles } from "../window/backdrop-bubbles";
 import { keepCachedWorkflows } from "../workflows/workflow-cache";
 import { WebExtensionConnect } from "./WebExtensionConnect";
-import { WebLanguageStep } from "./WebLanguageStep";
 import { phoneAppScreenWanted, WebPhoneAppScreen } from "./WebPhoneAppScreen";
 import { WebSlowLoadNotice } from "./WebSlowLoadNotice";
 import type { WebWorkspace } from "./WebWorkspace";
@@ -39,9 +38,7 @@ import { syncWebChatBackground } from "./web-chat-background";
 import type { WebRuntimeFactory } from "./web-client-context";
 import { extensionReturnUrl, forgetExtensionConnect, takeExtensionConnect } from "./web-extension-connect";
 import { deleteCachedWebHosts } from "./web-host-cache";
-import { createWebLanguagePreference } from "./web-language-preference";
-
-export { loadSavedLanguage } from "./web-language-preference";
+import { savedWebLanguage } from "./web-language-preference";
 
 let workspaceImport: Promise<typeof WebWorkspace> | null = null;
 function loadWorkspace(): Promise<typeof WebWorkspace> {
@@ -476,15 +473,14 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
     };
   });
   const variant: AppVariant = import.meta.env.DEV ? "dev" : "production";
-  const languagePreference = createWebLanguagePreference();
+  const language = savedWebLanguage();
   const appearancePreference = createWebAppearancePreference();
   onSettled(() => syncWebChatBackground());
-  const [languageWheelOpen, setLanguageWheelOpen] = createSignal(false);
   const [phoneAppShown, setPhoneAppShown] = createSignal(!addressHadLink && phoneAppScreenWanted());
   return (
     <StaticI18nProvider
-      locale={resolveLocale(languagePreference.language(), navigator.language)}
-      formatLocale={formatLocale(languagePreference.language(), navigator.language)}
+      locale={resolveLocale(language, navigator.language)}
+      formatLocale={formatLocale(language, navigator.language)}
     >
       <NotificationObserver onShown={reportNotification}>
         <div class="web-app">
@@ -497,44 +493,28 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
               keyed
               when={state.account?.id}
               fallback={
-                <Show
-                  when={!languageWheelOpen()}
-                  fallback={
-                    <WebLanguageStep
-                      variant={variant}
-                      language={languagePreference.language()}
-                      onChangeLanguage={languagePreference.setLanguage}
-                      onDone={() => setLanguageWheelOpen(false)}
+                <AccountLogin
+                  variant={variant}
+                  state={state.login}
+                  onRetry={checkSession}
+                  onRequestEmailCode={start}
+                  onVerifyEmailCode={verify}
+                  onOpenCompanySignIn={() =>
+                    state.login.status === "company_sign_in" ? openCompanySignIn(state.login.email) : Promise.resolve()
+                  }
+                  onReset={async () => {
+                    clearSession();
+                    setState((draft) => {
+                      draft.resendAt = 0;
+                    });
+                  }}
+                  notice={
+                    <ConsentNotice
+                      onOpenTerms={() => window.open("/terms", "_blank", "noopener")}
+                      onOpenPrivacy={() => window.open("/privacy", "_blank", "noopener")}
                     />
                   }
-                >
-                  <AccountLogin
-                    variant={variant}
-                    language={resolveLocale(languagePreference.language(), navigator.language)}
-                    onChangeLanguage={() => setLanguageWheelOpen(true)}
-                    state={state.login}
-                    onRetry={checkSession}
-                    onRequestEmailCode={start}
-                    onVerifyEmailCode={verify}
-                    onOpenCompanySignIn={() =>
-                      state.login.status === "company_sign_in"
-                        ? openCompanySignIn(state.login.email)
-                        : Promise.resolve()
-                    }
-                    onReset={async () => {
-                      clearSession();
-                      setState((draft) => {
-                        draft.resendAt = 0;
-                      });
-                    }}
-                    notice={
-                      <ConsentNotice
-                        onOpenTerms={() => window.open("/terms", "_blank", "noopener")}
-                        onOpenPrivacy={() => window.open("/privacy", "_blank", "noopener")}
-                      />
-                    }
-                  />
-                </Show>
+                />
               }
             >
               {(accountId) => (
@@ -561,8 +541,6 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                       onPluginSlugConsumed={() => setPluginSlug(null)}
                       marketplaceListing={marketplaceListing()}
                       onMarketplaceListingConsumed={() => setMarketplaceListing(null)}
-                      language={languagePreference.language()}
-                      onChangeLanguage={languagePreference.setLanguage}
                       appearance={appearancePreference.appearance()}
                       onChangeAppearance={appearancePreference.setAppearance}
                     />
