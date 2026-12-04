@@ -1690,6 +1690,57 @@ export const ReplyBurstWhileReadingLongHistory: Story = {
   render: (storyArgs) => <ReplyBurstConversation args={storyArgs} history={longReadingHistory} />,
 };
 
+function SearchableConversation(props: { args: Parameters<typeof Conversation>[0]; history: RendererAgentMessage[] }) {
+  const [focus, setFocus] = createSignal<Parameters<typeof Conversation>[0]["messageFocusRequest"]>(null);
+  const searchMessages = async (query: string) => {
+    const text = query.trim().toLocaleLowerCase();
+    const messageIds = props.history
+      .filter((message) => message.body.toLocaleLowerCase().includes(text))
+      .map((message) => message.id)
+      .reverse();
+    return { messageIds, total: messageIds.length };
+  };
+  const openMessage = async (messageId: string) => {
+    setFocus({ agentId: props.args.agent?.id ?? "", messageId, nonce: Date.now() });
+  };
+
+  return (
+    <MockedConversation
+      args={{
+        ...props.args,
+        messageFocusRequest: focus(),
+        onSearchMessages: searchMessages,
+        onOpenSearchMessage: openMessage,
+      }}
+      messages={props.history}
+    />
+  );
+}
+
+const searchInLongChatStory = (length: number): Story => {
+  const history = readingHistoryMessages(length);
+  return {
+    args: { messages: history, unreadCount: 0, firstUnreadMessageId: null },
+    render: (storyArgs) => <SearchableConversation args={storyArgs} history={history} />,
+  };
+};
+
+export const SearchIn60Messages = searchInLongChatStory(60);
+export const SearchIn80Messages = searchInLongChatStory(80);
+export const SearchIn150Messages = searchInLongChatStory(150);
+
+const eightyReadingHistory = readingHistoryMessages(80);
+
+export const StreamingWhileReadingHistoryOf80Messages: Story = {
+  args: {
+    messages: eightyReadingHistory,
+    activeTurnId: "reading-history-turn",
+    unreadCount: 0,
+    firstUnreadMessageId: null,
+  },
+  render: (storyArgs) => <StreamingWhileReadingHistoryConversation args={storyArgs} history={eightyReadingHistory} />,
+};
+
 export const ComparisonTableInChat: Story = {
   name: "Comparison table in chat",
   args: {

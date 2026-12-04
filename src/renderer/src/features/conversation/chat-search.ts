@@ -134,12 +134,14 @@ export function chatSearchOpensMessage(text: string, query: string): boolean {
   return terms.every((term) => lower.includes(term));
 }
 
-export function findChatSearchMatches(root: HTMLElement, query: string): ChatSearchMatch[] {
+export function findChatSearchMatches(root: HTMLElement, query: string, messageId?: string): ChatSearchMatch[] {
   const pattern = searchPattern(query);
   if (!pattern) return [];
 
   const matches: ChatSearchMatch[] = [];
-  for (const message of root.querySelectorAll<HTMLElement>("[data-chat-search-message]")) {
+  const messages =
+    messageId === undefined ? "[data-chat-search-message]" : `[data-chat-search-message="${CSS.escape(messageId)}"]`;
+  for (const message of root.querySelectorAll<HTMLElement>(messages)) {
     if (message.closest(HIDDEN_TEXT)) continue;
     const segments: TextSegment[] = [];
     let text = "";
