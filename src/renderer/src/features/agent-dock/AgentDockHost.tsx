@@ -91,6 +91,7 @@ import { serverSupportsCapability } from "../servers/server-capabilities";
 import { useServerScope } from "../servers/server-scope";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
+import { archivedAgentIds } from "../sidebar/archived-agents";
 import { useSidebar } from "../sidebar/sidebar-context";
 import { isReaderAuthor } from "../team/reader-identity";
 import { usePresence } from "../team/team-context";
@@ -247,6 +248,9 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
   const { browserTabs } = useBrowserTabs();
   const { t, errorMessage, sourceText } = useText();
   const preference = useAgentDockPreference();
+  const hiddenAgentIds = createMemo(
+    (): ReadonlySet<string> => new Set([...userHiddenAgentIds(), ...archivedAgentIds(serverId)]),
+  );
   const seatRefs = createMemo(
     () =>
       agentDockSeats(
@@ -255,9 +259,9 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
           sidebarAgentOrder(agentList(), {
             layout: sidebarLayout(),
             pinnedItems: pinnedSidebarItems(),
-            hiddenAgentIds: userHiddenAgentIds(),
+            hiddenAgentIds: hiddenAgentIds(),
           }).map((agent) => agent.id),
-        userHiddenAgentIds(),
+        hiddenAgentIds(),
       ),
     { equals: sameAgentDockSeats },
   );
@@ -276,7 +280,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
   const saveSeats = (seats: readonly AgentDockSeatRef[]) => setAgentDockSeats(serverId, seats);
   const seated = (seat: AgentDockSeatRef) => seatRefs().some((item) => item.kind === seat.kind && item.id === seat.id);
 
-  const shownAgents = createMemo(() => agentList().filter((agent) => !userHiddenAgentIds().has(agent.id)));
+  const shownAgents = createMemo(() => agentList().filter((agent) => !hiddenAgentIds().has(agent.id)));
   const shownChannels = createMemo(() =>
     channels.supported() ? channels.state.channels.filter((channel) => !channel.archived) : [],
   );

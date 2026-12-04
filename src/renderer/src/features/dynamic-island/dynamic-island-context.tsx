@@ -7,6 +7,7 @@ import { usePlatform } from "../../platform";
 import { createSimpleContext } from "../../simple-context";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
+import { archivedAgentIds } from "../sidebar/archived-agents";
 import { startsAfterRestart } from "../window/restarted-start";
 import { dynamicIslandPort } from "./dynamic-island-port";
 
@@ -18,7 +19,7 @@ const DynamicIsland = createSimpleContext({
     const platform = usePlatform();
     const { servers, activeServerId } = useServers();
     const { generalSettings } = useSettings();
-    const coordinator = new DynamicIslandCoordinator(islandText);
+    const coordinator = new DynamicIslandCoordinator(islandText, archivedAgentIds);
     const connectedServers = new Set(["local"]);
     let presentationScheduled = false;
     let publishedPresentation: string | undefined;
@@ -101,6 +102,12 @@ const DynamicIsland = createSimpleContext({
         const settings = generalSettings();
         return `${islandCanShow()}:${settings.macBookNotchNewServers}:${JSON.stringify(settings.macBookNotchServers)}`;
       },
+      () => publishPresentation(),
+      { defer: true },
+    );
+
+    createEffect(
+      () => servers().map((server) => archivedAgentIds(server.id)),
       () => publishPresentation(),
       { defer: true },
     );

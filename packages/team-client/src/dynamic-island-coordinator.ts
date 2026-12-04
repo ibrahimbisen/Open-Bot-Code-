@@ -33,9 +33,11 @@ type ServerRuntime = DynamicIslandPresentationInput & {
 export class DynamicIslandCoordinator {
   readonly #servers = new Map<string, ServerRuntime>();
   readonly #text: () => DynamicIslandText;
+  readonly #quietAgentIds: (serverId: string) => ReadonlySet<string>;
 
-  constructor(text: () => DynamicIslandText) {
+  constructor(text: () => DynamicIslandText, quietAgentIds: (serverId: string) => ReadonlySet<string> = noAgentIds) {
     this.#text = text;
+    this.#quietAgentIds = quietAgentIds;
   }
 
   serverState(
@@ -338,7 +340,10 @@ export class DynamicIslandCoordinator {
     const ordered = serverOrder.flatMap((serverId) => {
       const stored = this.#servers.get(serverId);
       if (!stored) return [];
-      const runtime = { ...stored, failedTurns: undismissedFailures(stored) };
+      const runtime = withoutQuietAgents(
+        { ...stored, failedTurns: undismissedFailures(stored) },
+        this.#quietAgentIds(serverId),
+      );
       attentionCount += countDynamicIslandAttention(runtime, text);
       return [createDynamicIslandPresentation(runtime, text)];
     });
@@ -490,6 +495,23 @@ export class DynamicIslandCoordinator {
     nextRuntime.incomingMessageAnchors = incomingMessageAnchors;
     nextRuntime.receivedRuntimeSnapshot = true;
   }
+}
+
+function noAgentIds(): ReadonlySet<string> {
+  return new Set();
+}
+
+function withoutQuietAgents(runtime: ServerRuntime, quiet: ReadonlySet<string>): ServerRuntime {
+  if (quiet.size === 0) return runtime;
+  const loud = <T>(values: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(Object.entries(values).filter(([agentId]) => !quiet.has(agentId)));
+  return {
+    ...runtime,
+    activeTurns: loud(runtime.activeTurns),
+    queues: loud(runtime.queues),
+    unreadReplies: loud(runtime.unreadReplies),
+    failedTurns: loud(runtime.failedTurns),
+  };
 }
 
 function undismissedFailures(runtime: ServerRuntime): ServerRuntime["failedTurns"] {

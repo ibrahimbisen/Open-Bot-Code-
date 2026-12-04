@@ -40,6 +40,7 @@ import { useSettings } from "../settings/settings-context";
 import { usePresence } from "../team/team-context";
 import { SidebarUpdateIsland } from "../updates/SidebarUpdateIsland";
 import { useWindowPage } from "../window/window-page-context";
+import { archivedAgentIds, setAgentArchived } from "./archived-agents";
 import { DevWorktreeLabel } from "./DevWorktreeLabel";
 import { createSidebarAlertCards, SidebarAlertCards } from "./SidebarAlertCards";
 import { useSidebar } from "./sidebar-context";
@@ -49,8 +50,6 @@ const projectPlacementsSchema = z.record(
   z.object({ parentId: z.string().nullable(), beforeSectionId: z.string().nullable() }),
 );
 type ProjectPlacements = z.infer<typeof projectPlacementsSchema>;
-
-const archivedAgentsSchema = z.array(z.string());
 
 export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
   const { t } = useText();
@@ -161,28 +160,8 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
       return {};
     }
   };
-  const archivedKey = () => `codebot:archived-agents:${activeServerId()}`;
-  const readArchived = (): ReadonlySet<string> => {
-    try {
-      const parsed = archivedAgentsSchema.safeParse(JSON.parse(window.localStorage.getItem(archivedKey()) ?? "[]"));
-      return new Set(parsed.success ? parsed.data : []);
-    } catch {
-      return new Set();
-    }
-  };
-  const [archivedIds, setArchivedIds] = createSignal<ReadonlySet<string>>(readArchived());
-  createEffect(activeServerId, () => {
-    setArchivedIds(readArchived());
-  });
-  const setArchived = (agentId: string, archived: boolean) => {
-    const next = new Set(archivedIds());
-    if (archived) next.add(agentId);
-    else next.delete(agentId);
-    setArchivedIds(next);
-    try {
-      window.localStorage.setItem(archivedKey(), JSON.stringify([...next]));
-    } catch {}
-  };
+  const archivedIds = () => archivedAgentIds(activeServerId());
+  const setArchived = (agentId: string, archived: boolean) => setAgentArchived(activeServerId(), agentId, archived);
   const listedAgents = createMemo(() => agentList().filter((agent) => !archivedIds().has(agent.id)));
   const archivedAgents = createMemo(() => agentList().filter((agent) => archivedIds().has(agent.id)));
   const [placements, setPlacements] = createSignal<ProjectPlacements>(readPlacements());
