@@ -16,6 +16,7 @@ import {
   FolderPlus,
   MessageCircle,
   Pencil,
+  Progress,
   Trash2,
 } from "@codebot/ui";
 import { createMemo, For, Show } from "solid-js";
@@ -44,6 +45,7 @@ export function SidebarSectionHeader(headerProps: { sectionId: string; name: str
     sectionParent,
     sectionSiblingIndex,
     sectionUnreadCount,
+    sectionWorkingCount,
     sidebarClickIsSuppressed,
     startCreateSection,
     startRenameSection,
@@ -67,6 +69,7 @@ export function SidebarSectionHeader(headerProps: { sectionId: string; name: str
   const parentId = () => sectionParent(headerProps.sectionId);
   const unread = () => (collapsed() ? sectionUnreadCount(headerProps.sectionId) : 0);
   const hidden = createMemo(() => (collapsed() ? sectionChatCount(headerProps.sectionId) : 0));
+  const working = createMemo(() => (collapsed() ? sectionWorkingCount(headerProps.sectionId) : 0));
   const empty = () =>
     (filteredChatsBySection().get(headerProps.sectionId)?.length ?? 0) === 0 &&
     sectionChildren(headerProps.sectionId).length === 0;
@@ -144,6 +147,10 @@ export function SidebarSectionHeader(headerProps: { sectionId: string; name: str
                 </Show>
               </Show>
             </span>
+            <Show when={working() > 0}>
+              <Progress class="sidebar-folder-working" indeterminate aria-hidden="true" />
+              <span class="sr-only">{t("sidebar.folder.working", { count: working() })}</span>
+            </Show>
           </ContextMenu.Trigger>
           <Show when={(layoutMutable() && !locked()) || extraItems().length > 0 || archivedHere().length > 0}>
             <ContextMenu.Portal>

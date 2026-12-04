@@ -72,6 +72,7 @@ export const messages = defineMessages("sidebar", {
   "sidebar.folder.newInside": "New folder inside",
   "sidebar.folder.topLevel": "Top level",
   "sidebar.folder.unread": { one: "{count} unread", other: "{count} unread" },
+  "sidebar.folder.working": { one: "{count} agent working", other: "{count} agents working" },
   "sidebar.moveTo": "Move to",
   "sidebar.pin": "Pin",
   "sidebar.unpin": "Unpin",

@@ -659,6 +659,58 @@ export const FoldersClosed: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
+const folderWorkArgs = {
+  agents: folderAgents,
+  layout: folderLayout,
+  pinnedItems: [],
+  foldersSupported: true,
+};
+
+export const FolderWorking: Story = {
+  args: {
+    ...folderWorkArgs,
+    agentStates: { "stress-agent-1": { kind: "working" } },
+    collapsedSectionIds: [folderIds.acme],
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const FolderWorkingNested: Story = {
+  args: {
+    ...folderWorkArgs,
+    agentStates: {
+      "stress-agent-3": { kind: "working" },
+      "stress-agent-4": { kind: "routine", phase: "running", count: 1 },
+      "stress-agent-5": { kind: "working" },
+    },
+    collapsedSectionIds: [folderIds.clients, folderIds.launch, folderIds.internal],
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const FolderWorkingInsideOpenFolder: Story = {
+  args: {
+    ...folderWorkArgs,
+    agentStates: { "stress-agent-3": { kind: "working" } },
+    collapsedSectionIds: [folderIds.launch],
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const FolderIdle: Story = {
+  args: {
+    ...folderWorkArgs,
+    agentStates: { research: { kind: "unread", count: 3 }, "stress-agent-3": { kind: "responded" } },
+    collapsedSectionIds: [folderIds.clients, folderIds.internal],
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const FolderWorkingReducedMotion: Story = {
+  ...FolderWorkingNested,
+  parameters: { chromatic: { prefersReducedMotion: "reduce" } },
+};
+
 export const FolderTabs: Story = {
   args: {
     agents: folderAgents,
