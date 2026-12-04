@@ -1648,6 +1648,12 @@ textarea {
   animation-play-state: paused;
 }
 
+.app-frame-panes[inert],
+.app-frame-edge:not([data-window-page-kind="agents"]) > .sidebar > :not(.sidebar-topbar) {
+  --codebot-progress-play-state: paused;
+  --codebot-ambient-play-state: paused;
+}
+
 .sidebar-chat-group > header {
   display: flex;
   height: 32px;
@@ -2457,6 +2463,7 @@ textarea {
   background: currentColor;
   --typing-dot-travel: -1px;
   animation: typing-dot-pulse 900ms ease-in-out infinite;
+  animation-play-state: var(--codebot-ambient-play-state);
 }
 
 .agent-row-thinking-dots i:nth-child(2) {
@@ -2616,6 +2623,7 @@ textarea {
 
 .agent-avatar[data-breathe] {
   animation: agent-avatar-breathe 2.6s ease-in-out infinite;
+  animation-play-state: var(--codebot-ambient-play-state);
 }
 
 @keyframes agent-avatar-breathe {
@@ -3223,6 +3231,7 @@ textarea {
 
 .icon-spinning {
   animation: account-update-spin 800ms linear infinite;
+  animation-play-state: var(--codebot-progress-play-state);
 }
 
 @keyframes account-update-spin {

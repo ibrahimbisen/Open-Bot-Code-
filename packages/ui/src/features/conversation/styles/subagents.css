@@ -394,6 +394,7 @@
 
 .subagents-status[data-state="running"] .subagents-status-icon {
   animation: ui-spin 1s linear infinite;
+  animation-play-state: var(--codebot-progress-play-state);
 }
 
 .subagents-status[data-state="completed"] {

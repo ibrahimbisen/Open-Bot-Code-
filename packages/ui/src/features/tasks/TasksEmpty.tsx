@@ -3,13 +3,14 @@ import type { AgentTask } from "@codebot/contracts/ipc";
 import type { AppTextKey } from "@codebot/i18n";
 import { taskTone } from "@codebot/team-client/agent-tasks";
 import { buttonVariants } from "@codebot/ui";
+import { useAmbientMotion } from "@codebot/ui/ambient-motion";
 import { SwapLabel } from "@codebot/ui/components/SwapLabel";
 import type { AgentProfile } from "@codebot/ui/data";
 import { AgentAvatar } from "@codebot/ui/features/agents/AgentAvatar";
 import { AgentTaskMark, agentTaskStatus } from "@codebot/ui/features/conversation/AgentTasks";
 import { useText } from "@codebot/ui/text";
 import { prefersReducedMotion } from "@codebot/ui/utils";
-import { createMemo, createSignal, For, onSettled } from "solid-js";
+import { createEffect, createMemo, createSignal, For } from "solid-js";
 
 interface SampleTask {
   id: string;
@@ -91,11 +92,15 @@ export function TasksEmptyPitch() {
 export function TasksEmptyBoard(props: { agents: readonly AgentProfile[] }) {
   const { t } = useText();
   const [step, setStep] = createSignal(LIFE - 1);
-  onSettled(() => {
-    if (prefersReducedMotion()) return;
-    const timer = window.setInterval(() => setStep((value) => value + 1), STEP_MS);
-    return () => window.clearInterval(timer);
-  });
+  const ambientMotion = useAmbientMotion();
+  createEffect(
+    () => ambientMotion() && !prefersReducedMotion(),
+    (playing) => {
+      if (!playing) return;
+      const timer = window.setInterval(() => setStep((value) => value + 1), STEP_MS);
+      return () => window.clearInterval(timer);
+    },
+  );
 
   const shown = createMemo(() => {
     const current = step();

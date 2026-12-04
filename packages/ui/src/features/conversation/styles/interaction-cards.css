@@ -43,6 +43,7 @@
 
 .conversation-interaction-spinner {
   animation: ui-spin 1s linear infinite;
+  animation-play-state: var(--codebot-progress-play-state);
 }
 
 @media (prefers-reduced-motion: reduce) {

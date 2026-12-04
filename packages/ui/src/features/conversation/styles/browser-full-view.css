@@ -292,6 +292,7 @@ body[data-browser-full-view] .app-frame {
   flex: none;
   color: var(--codebot-text-muted);
   animation: ui-spin 1s linear infinite;
+  animation-play-state: var(--codebot-progress-play-state);
 }
 
 .browser-full-chip .side-panel-tab-select {

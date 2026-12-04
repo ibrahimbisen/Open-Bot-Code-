@@ -937,6 +937,7 @@
   border-radius: var(--codebot-radius-pill);
   background: var(--codebot-accent);
   animation: browser-control-pulse 1.25s ease-in-out infinite;
+  animation-play-state: var(--codebot-ambient-play-state);
 }
 
 .browser-toolbar-button:active:not(:disabled) {

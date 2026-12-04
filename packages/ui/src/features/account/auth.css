@@ -111,6 +111,7 @@
   border-top-color: currentColor;
   border-radius: var(--codebot-radius-pill);
   animation: account-login-spin 900ms linear infinite;
+  animation-play-state: var(--codebot-progress-play-state);
 }
 
 .account-login-button-spinner {

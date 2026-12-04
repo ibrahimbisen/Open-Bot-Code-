@@ -1,4 +1,5 @@
 import type { ServerSummary } from "@codebot/contracts/ipc";
+import { AmbientMotion, useAmbientMotion } from "@codebot/ui/ambient-motion";
 import { RemoteCompatibilityScreen } from "@codebot/ui/features/remote-desktop/RemoteCompatibilityScreen";
 import type { JSX } from "@solidjs/web";
 import { omit, type ParentProps, Show } from "solid-js";
@@ -27,6 +28,8 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
   const platform = usePlatform();
   const layout = useLayout();
   const pageOpen = () => windowPageKind(props.windowPage) !== "agents";
+  const ambientMotion = useAmbientMotion();
+  const coveredMotion = () => ambientMotion() && !pageOpen();
   const rest = omit(
     props,
     "compact",
@@ -75,17 +78,19 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
       aria-hidden={props.hidden ? "true" : undefined}
       style={`--left-panel-width: ${leftPanelWidth()}px`}
     >
-      {props.left}
+      <AmbientMotion when={coveredMotion()}>{props.left}</AmbientMotion>
       <WorkspaceLeftPanelResizer />
       <div
         class="app-frame-panes server-connection-workspace"
         inert={pageOpen()}
         aria-hidden={pageOpen() ? "true" : undefined}
       >
-        {props.connection}
-        <div class="server-connection-content" hidden={props.initialLoading && !props.blockedServer}>
-          {blockedContent()}
-        </div>
+        <AmbientMotion when={coveredMotion()}>
+          {props.connection}
+          <div class="server-connection-content" hidden={props.initialLoading && !props.blockedServer}>
+            {blockedContent()}
+          </div>
+        </AmbientMotion>
       </div>
       <Show when={pageOpen()}>
         <div class="conversation-panel window-page">{props.page}</div>

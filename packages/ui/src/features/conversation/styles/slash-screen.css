@@ -64,6 +64,7 @@
   width: 14px;
   height: 14px;
   animation: slash-screen-spin 0.9s linear infinite;
+  animation-play-state: var(--codebot-progress-play-state);
 }
 
 @keyframes slash-screen-spin {

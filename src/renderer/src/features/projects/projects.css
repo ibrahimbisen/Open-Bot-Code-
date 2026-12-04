@@ -80,6 +80,7 @@
 .project-status-dot[data-state="working"] {
   background: var(--codebot-accent);
   animation: project-status-pulse 1.4s ease-in-out infinite;
+  animation-play-state: var(--codebot-ambient-play-state);
 }
 
 .project-status-dot[data-state="done"] {

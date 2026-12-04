@@ -134,6 +134,7 @@
   flex: none;
   color: var(--codebot-text-muted);
   animation: ui-spin 1s linear infinite;
+  animation-play-state: var(--codebot-progress-play-state);
 }
 
 .browser-dock-status {
@@ -311,6 +312,7 @@
   border-top-color: var(--codebot-accent);
   border-right-color: var(--codebot-accent);
   animation: ui-spin 900ms linear infinite;
+  animation-play-state: var(--codebot-progress-play-state);
   content: "";
   inset: 3px -1px;
 }

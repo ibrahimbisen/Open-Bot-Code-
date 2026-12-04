@@ -39,17 +39,15 @@
 @media (prefers-reduced-motion: no-preference) {
   .sidebar .agent-row-avatar[data-working] > .agent-avatar {
     animation: agent-row-avatar-bob 2.4s ease-in-out infinite;
+    animation-play-state: var(--codebot-ambient-play-state);
   }
 
   .sidebar .agent-row-avatar[data-working] > .agent-avatar[data-breathe] {
     animation:
       agent-avatar-breathe 2.6s ease-in-out infinite,
       agent-row-avatar-bob 2.4s ease-in-out infinite;
+    animation-play-state: var(--codebot-ambient-play-state);
   }
-}
-
-:root[data-codebot-ambient-motion-paused] .sidebar .agent-row-avatar[data-working] > .agent-avatar {
-  animation-play-state: paused;
 }
 
 @keyframes agent-row-avatar-bob {
