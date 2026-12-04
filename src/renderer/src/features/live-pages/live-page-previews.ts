@@ -27,6 +27,7 @@ export function createLivePagePreviews(request: CodeBotDesktopApi["livePages"]["
   const requested = new Map<string, string>();
   let current: ReadonlyMap<string, LivePagePreviewEntry> = new Map();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let started = false;
   let disposed = false;
 
   function publish(next: ReadonlyMap<string, LivePagePreviewEntry>): void {
@@ -36,10 +37,11 @@ export function createLivePagePreviews(request: CodeBotDesktopApi["livePages"]["
 
   function schedule(): void {
     clearTimeout(timer);
-    if (!disposed) timer = setTimeout(startRequests, SCROLL_REST_MS);
+    if (!disposed) timer = setTimeout(startRequests, started ? SCROLL_REST_MS : 0);
   }
 
   function startRequests(): void {
+    started = visible.size > 0;
     for (const page of visible.values()) {
       if (disposed || requested.size >= MAX_REQUESTS) return;
       if (requested.has(page.path) || current.get(page.path)?.version === livePageVersion(page)) continue;

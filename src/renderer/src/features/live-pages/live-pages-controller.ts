@@ -4,6 +4,8 @@ import type { LivePagesPort } from "./live-pages-port";
 
 const FOCUS_REFRESH_MS = 10_000;
 
+const shownLists = new WeakMap<LivePagesPort, { identity: string; list: LivePagesList }>();
+
 interface LivePagesState {
   account: CloudSyncState | null;
   accountFailed: boolean;
@@ -53,6 +55,7 @@ export function createLivePagesController(
       if (current !== request || disposed) return;
       listed = true;
       readAt = Date.now();
+      shownLists.set(port, { identity, list: next });
       setList(next);
       setState((draft) => {
         draft.phase = "ready";
@@ -77,12 +80,15 @@ export function createLivePagesController(
     identity = nextIdentity;
     account = status.state;
     request += 1;
-    listed = false;
-    setList(null);
+    const shown = shownLists.get(port);
+    const known = status.state === "signed-in" && shown?.identity === nextIdentity ? shown.list : null;
+    if (!known) shownLists.delete(port);
+    listed = known !== null;
+    setList(known);
     setState((draft) => {
       draft.account = status.state;
       draft.accountFailed = false;
-      draft.phase = "loading";
+      draft.phase = known ? "ready" : "loading";
       draft.refreshing = false;
       draft.error = null;
     });
