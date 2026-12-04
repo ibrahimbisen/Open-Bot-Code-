@@ -9,7 +9,7 @@ export interface IdleThread {
 }
 
 export interface IdleThreadPoolOptions<Thread extends IdleThread, Released> {
-  releaseAfterMs: number;
+  releaseAfterMs: number | ((thread: Thread) => number);
   scope(): Scope.Scope;
   idleLimit: number;
   canRelease(thread: Thread): boolean;
@@ -159,8 +159,13 @@ export class IdleThreadPool<Thread extends IdleThread, Released> {
       thread.idleRelease = null;
       if (!this.#isIdle(thread)) return;
       Effect.runFork(this.#release(thread));
-    }, this.#options.releaseAfterMs);
+    }, this.#releaseAfterMs(thread));
     thread.idleRelease.unref?.();
+  }
+
+  #releaseAfterMs(thread: Thread): number {
+    const { releaseAfterMs } = this.#options;
+    return typeof releaseAfterMs === "number" ? releaseAfterMs : releaseAfterMs(thread);
   }
 
   #disarm(thread: Thread): void {
