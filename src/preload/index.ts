@@ -199,6 +199,7 @@ import {
   decodeExternalLinkPreference,
   decodeGitHubConnectorRepositories,
   decodeGitHubConnectorStatus,
+  decodeHiddenReloadRequest,
   decodeInstalledFonts,
   decodeLivePagePeople,
   decodeLivePagePreview,
@@ -884,6 +885,13 @@ const codebotApi: CodeBotDesktopApi = {
     setFrame: decodeVoid,
     shown: decodeBrowserDockShown,
   }),
+  hiddenReload: {
+    ...bridgeGroup(IPC_ENDPOINTS.hiddenReload, {
+      request: decodeHiddenReloadRequest,
+      answer: decodeVoid,
+    }),
+    memoryMb: async () => Math.round((await process.getProcessMemoryInfo()).private / 1024),
+  },
   agentDock: bridgeGroup(IPC_ENDPOINTS.agentDock, {
     publishPresentation: decodeVoid,
     getPresentation: decodeAgentDockPresentation,

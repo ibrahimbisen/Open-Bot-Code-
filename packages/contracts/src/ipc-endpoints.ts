@@ -395,6 +395,7 @@ import type { GitHubConnectorRepositories, GitHubConnectorStatus } from "./ipc-g
 import type { GithubSkillSource } from "./ipc-github-skills";
 import type { ApplyHermesImportInput, HermesImportPreview } from "./ipc-hermes-import";
 import type { HiddenAgentsSnapshot, SetAgentHiddenInput } from "./ipc-hidden-agents";
+import type { HiddenReloadAnswer, HiddenReloadRequest } from "./ipc-hidden-reload";
 import type { HostAnalytics, HostAnalyticsInput } from "./ipc-host-analytics";
 import type { HostPersonality } from "./ipc-host-personality";
 import type { HostReleaseStatus } from "./ipc-host-release";
@@ -1009,6 +1010,10 @@ export const IPC_ENDPOINTS = {
     listDisplays: request<undefined, AgentDockDisplayInfo[]>()("agent-dock:list-displays"),
     drag: request<AgentDockDragPhase, void>()("agent-dock:drag"),
     moved: event<AgentDockOffset>()("agent-dock:moved"),
+  },
+  hiddenReload: {
+    request: event<HiddenReloadRequest>()("hidden-reload:request"),
+    answer: request<HiddenReloadAnswer, void>()("hidden-reload:answer"),
   },
   computerUse: {
     getState: request<undefined, ComputerUseState>()("computer-use:get-state"),
@@ -2183,6 +2188,7 @@ export const IPC_GROUP_PATHS = {
   dynamicIsland: "dynamicIsland",
   browserDock: "browserDock",
   agentDock: "agentDock",
+  hiddenReload: "hiddenReload",
   computerUse: "computerUse",
   macAutomation: "macAutomation",
   backgroundProcesses: "backgroundProcesses",

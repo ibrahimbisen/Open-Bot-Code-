@@ -3,6 +3,7 @@ import type { VoicePhase, VoiceTalkMode } from "@codebot/ui/features/conversatio
 import { currentText } from "@codebot/ui/text";
 import { createStore, onCleanup } from "solid-js";
 import { SPEECH_LEVEL_COUNT } from "../../speech/speech-playback";
+import { holdHiddenReload } from "../../window/hidden-reload";
 import { voiceCaptureError } from "../voice-status";
 
 const LEVEL_INTERVAL_MS = 80;
@@ -49,6 +50,7 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
     levels: quietLevels(),
   });
   let disposed = false;
+  onCleanup(holdHiddenReload("voice", () => !disposed));
   let failed = false;
   let sessionId: string | null = null;
   let starting = false;

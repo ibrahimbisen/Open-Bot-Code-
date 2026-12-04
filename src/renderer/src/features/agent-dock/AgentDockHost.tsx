@@ -88,11 +88,14 @@ import {
   type ModelRuntime,
 } from "../model-confirm/model-confirm-state";
 import { serverSupportsCapability } from "../servers/server-capabilities";
+import { useServerScope } from "../servers/server-scope";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
 import { useSidebar } from "../sidebar/sidebar-context";
 import { isReaderAuthor } from "../team/reader-identity";
 import { usePresence } from "../team/team-context";
+import { holdHiddenReload } from "../window/hidden-reload";
+import { startsAfterRestart } from "../window/restarted-start";
 import { agentDockPort } from "./agent-dock-port";
 import {
   type AgentDockPlacement,
@@ -259,6 +262,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     { equals: sameAgentDockSeats },
   );
   const [openSeat, setOpenSeat] = createSignal<AgentDockSeatRef | null>(null);
+  onCleanup(holdHiddenReload("dock", () => openSeat() !== null));
   const openChannelId = createMemo(() => {
     const seat = openSeat();
     return seat?.kind === "channel" ? seat.id : null;
@@ -931,6 +935,8 @@ function ScreenAgentDock(props: { serverId: string }) {
   const preference = useAgentDockPreference();
   const dock = createServerDock(props.serverId, { readWhenHidden: true });
   const openTakeoverPage = useTakeoverPageOpener((agentId) => dock.mainTabOf(agentId));
+  const scope = useServerScope();
+  let heldUntilLoaded = startsAfterRestart();
 
   const presentation = createMemo(
     (): AgentDockPresentation => ({
@@ -998,7 +1004,14 @@ function ScreenAgentDock(props: { serverId: string }) {
     };
     void drain();
   };
-  createEffect(presentation, (next) => publish(next));
+  createEffect(
+    () => ({ next: presentation(), ready: !heldUntilLoaded || scope.loaded() }),
+    ({ next, ready }) => {
+      if (!ready) return;
+      heldUntilLoaded = false;
+      publish(next);
+    },
+  );
 
   onSettled(() => {
     const unsubscribe = agentDockPort().agentDock.onAction((action) => {

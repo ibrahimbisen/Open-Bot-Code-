@@ -57,6 +57,49 @@ A similar lifetime issue applies to windows: a constructor needs the current win
 that runs later must obtain it again. macOS can close and rebuild the main window without ending
 the application.
 
+## Main window reload while hidden
+
+The main window page keeps memory after it shows chats and does not give it back. A test copy grew
+from 470 MB to 1,191 MB after 4 rounds of 24 chat opens, while live JavaScript stayed near 120 MB
+and the DOM near 35 MB. Three minutes hidden and a low-memory signal freed nothing; a page load
+went back to 472 MB. `main-window-hidden-reload.ts` loads the page again when nobody sees it.
+
+- It checks once a minute. The window must be hidden or minimized for 10 minutes, so a short switch
+  to another app never starts it, and the 3 to 4 second load happens out of view.
+- The limit is 900 MB of page memory, about two times a fresh page. Below it the load would free too
+  little to pay for its cost. The preload reads the value from `process.getProcessMemoryInfo()`
+  (`private`, the memory footprint on macOS) and the page sends it in its answer. Do not use
+  `workingSetSize` from `app.getAppMetrics()`: it does not count memory that macOS compressed. In
+  one test the resident size was 578 to 633 MB while the footprint was 989 to 1,034 MB.
+- The page must be 30 minutes old, so the window loads at most twice an hour. After a refused
+  request the main process waits 5 minutes before it asks again.
+- The main process does not ask while a local agent works, a browser view or the Computer Use
+  highlight shows, the page plays sound, or DevTools is open.
+- Then it sends `hidden-reload:request` with a random ID. The page answers `hidden-reload:answer`
+  with its memory and its blockers (`HiddenReloadBridge.tsx`, `features/window/hidden-reload.ts`):
+  no workspace or another page than the chats, a person chat, an open dialog or menu, text in a
+  field that is not a saved composer, a draft with a file or a reply target, a queued-message edit,
+  an upload, a message that is not sent, an agent turn, voice or speech, a chat that is not at the
+  newest message, a side panel, remote desktop, an open dock chat, or a Dynamic Island state that
+  the new page cannot rebuild. Only the main window may answer; the handler checks the sender before
+  it decodes.
+- A page that does not answer in 10 seconds keeps its memory. A load in the same renderer process
+  frees little (989-1,034 MB to 790-869 MB in a test), because the process keeps its memory. So the
+  main process ends the old renderer process with `forcefullyCrashRenderer()`, waits for the exit,
+  and loads the page in a new process (657-725 MB to 418-441 MB in another test).
+  `expected-renderer-exits.ts` marks this exit, so the crash reload, the renderer-stopped dialog and
+  the crash counts of `resource-monitor.ts` ignore it. If another web
+  contents shares the process, the page loads in the same process. The load uses the crash-recovery
+  path with `restarted=1`, so the page starts without the splash and the loading cover. The open chat,
+  the thread tab, the channel and the text drafts come from the values the page already saves.
+- The new page does not publish to the agent dock and the Dynamic Island until its server data has
+  loaded, so they keep their last state during the load.
+
+`CODEBOT_HIDDEN_RELOAD=0` turns it off. In development, `CODEBOT_DEV_HIDDEN_RELOAD_SECONDS`,
+`CODEBOT_DEV_HIDDEN_RELOAD_LIMIT_MB` and `CODEBOT_DEV_HIDDEN_RELOAD_GAP_SECONDS` change the times
+and the limit, and the main process reads them at each check. `scripts/main-window-hidden-reload-e2e.ts`
+uses them.
+
 ## MCP sign-in redirect address
 
 An MCP server that asks its users to sign in sends the grant back to a redirect address. CodeBot

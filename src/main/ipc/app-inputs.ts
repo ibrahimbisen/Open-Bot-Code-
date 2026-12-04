@@ -23,6 +23,7 @@ import type {
   DynamicIslandPresentation,
   ExternalDestination,
   ExternalLinkPreference,
+  HiddenReloadAnswer,
   HostUpdateSettingsChange,
   IdleRestartTarget,
   InstallMarketplaceAgentInput,
@@ -83,6 +84,7 @@ import {
   isDynamicIslandInteractive,
   isDynamicIslandPreference,
   isDynamicIslandPresentation,
+  isHiddenReloadAnswer,
   isMemoryReviewInterval,
   isRemoteNetworkRoute,
   isSkillCategory,
@@ -340,6 +342,11 @@ export function parseBrowserDockFrame(input: unknown): BrowserDockFrame {
 export function parseAgentDockPresentation(input: unknown): AgentDockPresentation | null {
   if (input === null || isAgentDockPresentation(input)) return input;
   throw new Error("Agent dock presentation is invalid.");
+}
+
+export function parseHiddenReloadAnswer(input: unknown): HiddenReloadAnswer {
+  if (isHiddenReloadAnswer(input)) return input;
+  throw new Error("Hidden reload answer is invalid.");
 }
 
 export function parseAgentDockAction(input: unknown): AgentDockAction {

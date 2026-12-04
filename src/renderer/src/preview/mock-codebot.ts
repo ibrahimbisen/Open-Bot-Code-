@@ -1463,6 +1463,11 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
       setFrame: async () => undefined,
       onShown: () => () => undefined,
     },
+    hiddenReload: {
+      onRequest: () => () => undefined,
+      answer: async () => undefined,
+      memoryMb: async () => 0,
+    },
     agentDock: {
       publishPresentation: async () => undefined,
       getPresentation: async () => null,

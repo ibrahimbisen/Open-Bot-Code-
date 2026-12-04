@@ -35,6 +35,10 @@ export type MaintenanceDesktopApi = GroupApi<IpcEndpoints["maintenance"]>;
 
 export type DynamicIslandDesktopApi = GroupApi<IpcEndpoints["dynamicIsland"]>;
 
+export interface HiddenReloadDesktopApi extends GroupApi<IpcEndpoints["hiddenReload"]> {
+  memoryMb: () => Promise<number>;
+}
+
 export interface ServersDesktopApi extends GroupApi<IpcEndpoints["servers"]> {
   onPresence: (listener: (snapshot: TeamPresenceSnapshot) => void, serverId?: string) => () => void;
   onDirectMessage: (listener: (event: DirectMessageRealtimeEvent) => void) => () => void;
@@ -71,8 +75,9 @@ export type StorageDesktopApi = GroupApi<IpcEndpoints["storage"]>;
 
 export type AgentImportDesktopApi = GroupApi<IpcEndpoints["agentImport"]>;
 
-export interface CodeBotDesktopApi extends Omit<BridgedDesktopApi, "agent" | "browser" | "servers"> {
+export interface CodeBotDesktopApi extends Omit<BridgedDesktopApi, "agent" | "browser" | "hiddenReload" | "servers"> {
   agent: AgentDesktopApi;
   browser: BrowserDesktopApi;
+  hiddenReload: HiddenReloadDesktopApi;
   servers: ServersDesktopApi;
 }

@@ -94,6 +94,7 @@ import { dynamicIslandIpcHandlers } from "./ipc/dynamic-island-handlers";
 import { eventsIpcHandlers } from "./ipc/events-handlers";
 import { explorerIpcHandlers } from "./ipc/explorer-handlers";
 import { githubConnectorIpcHandlers } from "./ipc/github-connector-handlers";
+import { hiddenReloadIpcHandlers } from "./ipc/hidden-reload-handlers";
 import { hostAdminIpcHandlers } from "./ipc/host-admin-handlers";
 import { instanceTransferIpcHandlers } from "./ipc/instance-transfer-handlers";
 import { livePageSharesIpcHandlers } from "./ipc/live-page-shares-handlers";
@@ -154,6 +155,7 @@ import {
   showMainWindow,
   windowsOpenInBackground,
 } from "./main-window";
+import { readHiddenReloadPolicy } from "./main-window-hidden-reload";
 import { ensureMacApplicationPresence, secondLaunchResponse } from "./main-window-state";
 import { MessageLinkRelay, openMessageLink } from "./message-link-relay";
 import { recoverFromNewerDatabase } from "./newer-database-recovery";
@@ -615,7 +617,18 @@ const windows = createMainWindowController({
   workingAgents,
   quitGuard,
   onHiddenWhileWorking: (hidden) => backgroundTray?.setHiddenWhileWorking(hidden),
+  hiddenReloadPolicy: () =>
+    serverMode || localServerChild ? null : readHiddenReloadPolicy(process.env, app.isPackaged),
+  hiddenReloadBlockers,
 });
+
+function hiddenReloadBlockers(): string[] {
+  const blockers: string[] = [];
+  if (workingAgents().length > 0) blockers.push("agents-working");
+  if (services?.browser.visible) blockers.push("browser");
+  if (services?.computerUseHighlight.visible) blockers.push("computer-use");
+  return blockers;
+}
 
 let appIconColorImage: NativeImage | undefined;
 const dockShowsBundleIcon = process.platform === "darwin" && app.isPackaged && appVariant === "production";
@@ -879,6 +892,13 @@ function registerIpcHandlers({
       chatRendererIds: () => new Set(windows.getChatWindows().map((window) => window.webContents.id)),
       setXWayland: (enabled) => setAboveAppsXWayland(app.getPath("userData"), "dynamic-island", enabled),
       keepXWayland: () => keepAboveAppsXWayland(app.getPath("userData"), "dynamic-island"),
+    }),
+    ...hiddenReloadIpcHandlers({
+      isMainWindow: (sender) => {
+        const window = windowHolder.current;
+        return window !== null && !window.isDestroyed() && window.webContents === sender;
+      },
+      answer: windows.answerHiddenReload,
     }),
     ...agentDockIpcHandlers({
       agentDock,

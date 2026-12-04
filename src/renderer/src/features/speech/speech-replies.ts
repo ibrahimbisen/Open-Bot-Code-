@@ -218,6 +218,18 @@ function skipWaitingReadings(): void {
   forgetWaitingReadings();
 }
 
+export function spokenRepliesPending(): boolean {
+  const now = Date.now();
+  return (
+    spoken !== undefined ||
+    loading.size > 0 ||
+    waitingReadings.length > 0 ||
+    [...dictated.values()].some(
+      (message) => message.turnId !== undefined || now - message.dictatedAt <= DICTATION_LIFETIME_MS,
+    )
+  );
+}
+
 export function stopSpokenReply(): void {
   readingsGeneration += 1;
   forgetWaitingReadings();

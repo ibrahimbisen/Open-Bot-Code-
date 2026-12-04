@@ -102,6 +102,13 @@ on Wayland. To stay on Wayland, start CodeBot with `--ozone-platform=wayland`.
 - If CodeBot stops at each start, start it with `CODEBOT_DISABLE_GPU=1` to always render on the CPU.
   This value also turns off WebGL.
 
+## The main window loads again after it was hidden
+
+When the main window was hidden or minimized for 10 minutes and its page uses more than 900 MB,
+CodeBot loads the page again to give the memory back. The log then shows "Reloading the hidden main
+window to free its memory". The same chat and your text drafts come back. To turn this off, start
+CodeBot with `CODEBOT_HIDDEN_RELOAD=0`.
+
 ## CodeBot does not start on Linux when the monitor is off
 
 On Wayland, Chromium waits until a monitor is on before it opens a window. When CodeBot starts and

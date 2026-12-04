@@ -5,6 +5,7 @@ import {
   type CentralAuthState,
   type ChatWindowTarget,
   type ComputerUseHighlightPlacement,
+  type HiddenReloadAnswer,
   type HostStatus,
   IPC_ENDPOINTS,
   LOCAL_SERVER_ID,
@@ -45,11 +46,13 @@ import { allowPinchZoom } from "../backend/pinch-zoom";
 import type { HighlightDisplay } from "./computer-use-highlight-window";
 import { shouldShowDevelopmentWindow } from "./development-profile";
 import { dynamicIslandNotchSizeForDisplay } from "./dynamic-island-window";
+import { expectRendererExit, isExpectedRendererExit } from "./expected-renderer-exits";
 import { type InterfaceSizeService, type InterfaceSizeStep, interfaceSizeShortcut } from "./interface-size-service";
 import { withLocalHostSummary } from "./ipc/team-handlers";
 import { desktopLayoutZoomFactor, onTilingLinuxDesktop, windowMinimumSize } from "./linux-tiling-desktop";
 import { usesX11Windows } from "./linux-wayland-output";
 import { hidePanelFromWindowSwitchers, keepPanelThroughAppHide, preventPanelActivation } from "./mac-panel-activation";
+import { followHiddenReload, type HiddenReload, type HiddenReloadPolicy } from "./main-window-hidden-reload";
 import {
   createMainWindowBoundsRecorder,
   presentMainWindow,
@@ -72,6 +75,7 @@ const logger = createCodeBotLogger("main-window");
 const FIRST_LOAD_ATTEMPTS = 3;
 const RENDERER_RELOAD_MAX = 3;
 const RENDERER_RELOAD_WINDOW_MS = 60_000;
+const RENDERER_EXIT_WAIT_MS = 5_000;
 const RESTARTED_RENDERER_QUERY = "restarted";
 const RELOADABLE_RENDERER_EXITS: ReadonlySet<RenderProcessGoneDetails["reason"]> = new Set([
   "crashed",
@@ -140,6 +144,8 @@ export interface MainWindowContext {
   workingAgents: () => AgentSummary[];
   quitGuard: () => QuitGuard;
   onHiddenWhileWorking: (hidden: boolean) => void;
+  hiddenReloadPolicy: () => HiddenReloadPolicy | null;
+  hiddenReloadBlockers: () => string[];
 }
 
 export interface MainWindowController {
@@ -155,6 +161,7 @@ export interface MainWindowController {
   restoreMainWindowBounds: () => Effect.Effect<void>;
   flushMainWindowBounds: () => Effect.Effect<void, RemoteWorkflowError>;
   handleQuitShortcut: (window: BrowserWindow, input: Input) => boolean;
+  answerHiddenReload: (answer: HiddenReloadAnswer) => void;
 }
 
 export function createMainWindowController({
@@ -178,6 +185,8 @@ export function createMainWindowController({
   workingAgents,
   quitGuard,
   onHiddenWhileWorking,
+  hiddenReloadPolicy,
+  hiddenReloadBlockers,
 }: MainWindowContext): MainWindowController {
   const quitShortcut =
     process.platform === "darwin"
@@ -202,6 +211,7 @@ export function createMainWindowController({
   let rendererStoppedDialogOpen = false;
   let closeConfirmationOpen = false;
   let closeConfirmed = false;
+  let hiddenReload: { window: BrowserWindow; reload: HiddenReload } | null = null;
 
   function reloadStoppedRenderer(window: BrowserWindow): void {
     setImmediate(() => {
@@ -352,6 +362,18 @@ export function createMainWindowController({
       }
     });
     window.on("show", () => onHiddenWhileWorking(false));
+    const startPolicy = hiddenReloadPolicy();
+    if (startPolicy) {
+      hiddenReload = {
+        window,
+        reload: followHiddenReload(window, startPolicy.checkMs, {
+          policy: hiddenReloadPolicy,
+          canReload: () => !isQuitting() && !firstLoadPending && !rendererStoppedDialogOpen && !closeConfirmationOpen,
+          appBlockers: hiddenReloadBlockers,
+          reload: () => reloadInNewRenderer(window),
+        }),
+      };
+    }
     onMainWindowCreated(window);
     window.on("closed", () => {
       if (holder.current === window) holder.current = null;
@@ -370,6 +392,7 @@ export function createMainWindowController({
     window.webContents.on("render-process-gone", onRendererGone);
     window.webContents.once("destroyed", onRendererGone);
     window.webContents.on("render-process-gone", (_event, details) => {
+      if (isExpectedRendererExit(window.webContents)) return;
       logger.warn("The main window renderer stopped.", { reason: details.reason, exitCode: details.exitCode });
       const now = Date.now();
       rendererReloadTimes = rendererReloadTimes.filter((time) => now - time < RENDERER_RELOAD_WINDOW_MS);
@@ -519,6 +542,30 @@ export function createMainWindowController({
     });
   }
 
+  function reloadInNewRenderer(window: BrowserWindow): Promise<void> {
+    const contents = window.webContents;
+    const pid = contents.getOSProcessId();
+    const shared = webContents
+      .getAllWebContents()
+      .some((other) => other !== contents && !other.isDestroyed() && other.getOSProcessId() === pid);
+    if (pid === 0 || shared) {
+      logger.info("The main window shares its renderer process, so it loads again in the same process.");
+      return loadRenderer(window, { restarted: true });
+    }
+    const forget = expectRendererExit(contents);
+    const gone = new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, RENDERER_EXIT_WAIT_MS);
+      contents.once("render-process-gone", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+    contents.forcefullyCrashRenderer();
+    return gone
+      .then(() => (window.isDestroyed() ? undefined : loadRenderer(window, { restarted: true })))
+      .finally(forget);
+  }
+
   function stopFirstRendererForTest(window: BrowserWindow): void {
     if (!stopsFirstRenderer || firstRendererStopped) return;
     firstRendererStopped = true;
@@ -562,6 +609,9 @@ export function createMainWindowController({
     restoreMainWindowBounds,
     flushMainWindowBounds,
     handleQuitShortcut: (window, input) => quitShortcut?.handleInput(window, input) ?? false,
+    answerHiddenReload: (answer) => {
+      if (hiddenReload && hiddenReload.window === holder.current) hiddenReload.reload.answer(answer);
+    },
   };
 }
 

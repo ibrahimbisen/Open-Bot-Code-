@@ -7,6 +7,7 @@ import { usePlatform } from "../../platform";
 import { createSimpleContext } from "../../simple-context";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
+import { startsAfterRestart } from "../window/restarted-start";
 import { dynamicIslandPort } from "./dynamic-island-port";
 
 const PUBLISH_INTERVAL_MS = 100;
@@ -23,6 +24,7 @@ const DynamicIsland = createSimpleContext({
     let publishedPresentation: string | undefined;
     let lastPublishedAt = Number.NEGATIVE_INFINITY;
     let publishTimer: ReturnType<typeof setTimeout> | undefined;
+    let heldUntilSeeded = startsAfterRestart();
 
     function serverOrder(): string[] {
       const activeId = activeServerId();
@@ -49,6 +51,10 @@ const DynamicIsland = createSimpleContext({
     function publishPresentation(): void {
       if (platform.landingPreview || platform.chatWindow || presentationScheduled) return;
       if (!untrack(islandCanShow)) return;
+      if (heldUntilSeeded) {
+        if (coordinator.serverState(untrack(activeServerId)) === null) return;
+        heldUntilSeeded = false;
+      }
       presentationScheduled = true;
       const send = () => {
         presentationScheduled = false;

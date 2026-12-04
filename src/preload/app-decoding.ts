@@ -43,6 +43,7 @@ import {
   type ExternalLinkPreference,
   type GitHubConnectorRepositories,
   type GitHubConnectorStatus,
+  type HiddenReloadRequest,
   IDLE_RESTART_TARGETS,
   type IdleRestart,
   isAgentMemoryLimit,
@@ -71,6 +72,7 @@ import {
   isDetectedModelServer,
   isDiscoverModelsResult,
   isElevenLabsSpeechVoice,
+  isHiddenReloadRequest,
   isPlanStartAfterMs,
   isProviderDetectionSettings,
   isRemoteDesktopSetupStatus,
@@ -203,6 +205,11 @@ export function decodeAppSetupState(value: unknown): AppSetupState {
 export const decodeApprovalAutomationPreference: (value: unknown) => ApprovalAutomationPreference = guardedDecoder(
   isApprovalAutomationPreference,
   "approval automation preference",
+);
+
+export const decodeHiddenReloadRequest: (value: unknown) => HiddenReloadRequest = guardedDecoder(
+  isHiddenReloadRequest,
+  "hidden reload request",
 );
 
 export function decodeBusyMessageModePreference(value: unknown): BusyMessageModePreference {
