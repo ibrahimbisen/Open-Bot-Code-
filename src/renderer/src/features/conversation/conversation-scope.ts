@@ -882,7 +882,6 @@ export function createConversationViewScope(props: ConversationProps) {
     },
   });
   const {
-    scrollFades,
     showScrollToLatest,
     unreadDividerVisible,
     newMessageCount,
@@ -2536,7 +2535,6 @@ export function createConversationViewScope(props: ConversationProps) {
   const conversationPanelElement = () => conversationPanel;
   const setScrollElement = (element: HTMLDivElement) => {
     scrollElement = element;
-    scrollFades.adopt(element);
     updateVirtualScrollMargin();
   };
   function setStickToLatest(value: boolean) {
@@ -2837,7 +2835,6 @@ export function createConversationViewScope(props: ConversationProps) {
     editingPendingSave,
     sendStarting,
     expandedEmojiMessageId,
-    scrollFades,
     filesOpen,
     activeRightPanel,
     sideSplits,

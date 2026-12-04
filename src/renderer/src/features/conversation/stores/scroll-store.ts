@@ -1,4 +1,3 @@
-import { createScrollFades } from "@codebot/ui/components/createScrollFades";
 import type { AgentMessage } from "@codebot/ui/data";
 import type { RoutineRunToggleMarkerModel } from "@codebot/ui/features/conversation/ChatActionMarker";
 import {
@@ -70,7 +69,6 @@ export interface ScrollStoreDeps {
 }
 
 export function createScrollStore(deps: ScrollStoreDeps) {
-  const scrollFades = createScrollFades();
   const [virtualScrollMargin, setVirtualScrollMargin] = createSignal(0);
   const [showScrollToLatest, setShowScrollToLatest] = createSignal(false);
   onCleanup(holdHiddenReload("scroll", showScrollToLatest));
@@ -394,7 +392,6 @@ export function createScrollStore(deps: ScrollStoreDeps) {
 
   function updateScrollFade(element = deps.elements.scrollElement()) {
     if (!element) return;
-    scrollFades.measure();
     updateHistoryBoundary(element);
     const remaining = element.scrollHeight - element.scrollTop - element.clientHeight;
     setShowScrollToLatest(remaining > 80 && !deps.sticky.getStickToLatest());
@@ -487,7 +484,6 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   }
 
   return {
-    scrollFades,
     shownMessages,
     virtualScrollMargin,
     showScrollToLatest,

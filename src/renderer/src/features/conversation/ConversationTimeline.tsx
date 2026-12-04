@@ -158,7 +158,6 @@ export function ConversationTimeline() {
     messageText,
     expandedEmojiMessageId,
     installedSkills,
-    scrollFades,
     jumpToLatestMessage,
     jumpToUnreadMessages,
     markMessageSeen,
@@ -814,7 +813,7 @@ export function ConversationTimeline() {
       />
 
       <div
-        class={["conversation-scroll", scrollFades.classes(), { "conversation-covered": sideThreadOpen() }]}
+        class={["conversation-scroll", { "conversation-covered": sideThreadOpen() }]}
         inert={sideThreadOpen()}
         ref={(element) => {
           timelineScrollElement = element;
