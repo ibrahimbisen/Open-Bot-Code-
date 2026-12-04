@@ -887,14 +887,33 @@ html.panel-resizing:has(.panel-resizer-vertical.panel-resizer-active) {
   border-inline-end: clamp(0.5px, 0.05123cqw, 1px) solid var(--codebot-border);
 }
 
+:where(*),
+:where(*)::before,
+:where(*)::after {
+  -webkit-app-region: initial;
+}
+
 .window-drag {
   -webkit-app-region: drag;
 }
 
-.no-drag,
-button,
-input,
-textarea {
+:where(
+    .window-drag,
+    .server-rail,
+    .window-rail,
+    .page-header,
+    .settings-page-path-row,
+    .skills-marketplace-topbar,
+    .crm-top,
+    .onboarding-screen,
+    .first-run-launch,
+    .app-loading,
+    .initial-setup-screen,
+    .browser-pip-hover-controls
+  )
+  :where(button, input, textarea),
+:where([data-popper-positioner]:not(:has(> [role="tooltip"]))),
+.no-drag {
   -webkit-app-region: no-drag;
 }
 
