@@ -91,8 +91,8 @@ import { SlackApiError, SlackWebApi } from "./slack/slack-web-api";
 import { type TelegramAppPort, telegramLinkUrl } from "./telegram/telegram-connect";
 import { telegramOrchestratorMemories, telegramOrchestratorProfile } from "./telegram/telegram-orchestrator";
 import { parseTelegramUpdate, telegramLink, telegramRemoval } from "./telegram/telegram-updates";
-import { WHATSAPP_HISTORY_KEEP_MS } from "./whatsapp/whatsapp-archive";
 import { WhatsAppConnect } from "./whatsapp/whatsapp-connect";
+import { WHATSAPP_HISTORY_KEEP_MS } from "./whatsapp/whatsapp-number";
 import { whatsAppOrchestratorMemories, whatsAppOrchestratorProfile } from "./whatsapp/whatsapp-orchestrator";
 import type { WhatsAppRuntime } from "./whatsapp/whatsapp-runtime";
 
@@ -1102,6 +1102,7 @@ export class MessagingService {
       record,
       adapter: driver.createAdapter(credentials, {
         connectionId: record.connectionId,
+        isCurrent: () => this.#live.get(record.connectionId) === live,
         rateLimited: (retryAt) => {
           live.retryAt = retryAt;
           this.#dispatch(this.#setState(live, "rate_limited"));
@@ -2371,7 +2372,8 @@ export class MessagingService {
       const cutoff = Date.now() - WHATSAPP_HISTORY_KEEP_MS;
       const paths = this.#threads.history.prune(new Date(cutoff).toISOString());
       this.#whatsappRuntime?.deleteSavedFiles(paths);
-      this.#whatsappRuntime?.pruneFiles(cutoff);
+      if (this.#threads.store.connections().some((record) => record.platform === "whatsapp"))
+        this.#whatsappRuntime?.pruneFiles(cutoff);
     } catch (cause) {
       this.#warn(cause);
     }

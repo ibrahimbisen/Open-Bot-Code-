@@ -11,7 +11,6 @@ import type { WhatsAppSession } from "./whatsapp-session";
 
 const logger = createCodeBotLogger("whatsapp");
 
-export const WHATSAPP_HISTORY_KEEP_MS = 90 * 24 * 60 * 60_000;
 const WHATSAPP_FILES_MAX_BYTES = 2 * 1024 ** 3;
 const DOWNLOAD_DEADLINE_MS = 10 * 60_000;
 

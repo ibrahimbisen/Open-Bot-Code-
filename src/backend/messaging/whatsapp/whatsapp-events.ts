@@ -14,9 +14,9 @@ import {
 import type { InboundAction, InboundFile, InboundMessage, MessageTarget } from "../messaging-types";
 import type { WhatsAppChatState } from "./whatsapp-chats";
 import { isOtherCodeBotPost } from "./whatsapp-loop-guard";
+import { userJid, WHATSAPP_DIRECT_THREAD, type WhatsAppIdentity } from "./whatsapp-number";
 import { type SenderDecision, senderDecision, type WhatsAppSenderRules } from "./whatsapp-senders";
 
-export const WHATSAPP_DIRECT_THREAD = "dm";
 const APPEND_GRACE_MS = 60_000;
 const HELD_MAX_AGE_MS = 20 * 60_000;
 const MESSAGE_MAX_AGE_MS = 24 * 60 * 60_000;
@@ -25,11 +25,6 @@ const DECLINE_TEXT = /^(2|deny|no)$/iu;
 const CONTACT_LIMIT = 20;
 const CONTACT_PHONE_LIMIT = 5;
 const CONTACT_FIELD_LIMIT = 128;
-
-export interface WhatsAppIdentity {
-  number: string;
-  lid: string | null;
-}
 
 export interface WhatsAppInboundContext {
   me: WhatsAppIdentity;
@@ -440,10 +435,6 @@ async function numberOf(
       if (number) return number;
     }
   return null;
-}
-
-export function userJid(number: string): string {
-  return `${number}@s.whatsapp.net`;
 }
 
 function userOf(jid: string | null | undefined): string | null {

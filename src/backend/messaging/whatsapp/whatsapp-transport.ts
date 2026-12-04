@@ -4,16 +4,9 @@ import { createCodeBotLogger } from "@codebot/logging";
 import { jidNormalizedUser, proto, type WAMessage } from "@codebot/whatsapp/baileys";
 import { Effect } from "effect";
 import type { InboundMessage, MessagingTransport, TransportSink } from "../messaging-types";
-import {
-  freshUpsert,
-  sentAt,
-  userJid,
-  type WhatsAppEvent,
-  type WhatsAppIdentity,
-  whatsAppDedupKey,
-  whatsAppInbound,
-} from "./whatsapp-events";
+import { freshUpsert, sentAt, type WhatsAppEvent, whatsAppDedupKey, whatsAppInbound } from "./whatsapp-events";
 import { WhatsAppSelfChatLimit } from "./whatsapp-loop-guard";
+import { userJid, type WhatsAppIdentity } from "./whatsapp-number";
 import type { WhatsAppConnectionHandle, WhatsAppRuntime } from "./whatsapp-runtime";
 import type { WhatsAppSessionState } from "./whatsapp-session";
 

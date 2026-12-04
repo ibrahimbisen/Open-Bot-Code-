@@ -51,8 +51,6 @@ import { sourceText } from "@codebot/i18n/source";
 import { createCodeBotLogger, redactSecrets, registerSecretValue, toLogValue } from "@codebot/logging";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@codebot/team-client";
 import { installRemoteSyncProfileSink } from "@codebot/team-client/sync-profile";
-import { makeWASocket } from "@codebot/whatsapp/baileys";
-import { makeCodeBotSignalRepository } from "@codebot/whatsapp/signal-repository";
 import { Effect, Fiber, Schema } from "effect";
 import {
   app,
@@ -891,11 +889,7 @@ async function createMessagingServices({
     Effect.runPromise(signalIngress.dispose()),
   );
   const developmentSlackCallbackPort = app.isPackaged ? 0 : Number(process.env.CODEBOT_DEV_SLACK_CALLBACK_PORT ?? 0);
-  const whatsapp = new WhatsAppRuntime({
-    root: join(app.getPath("userData"), "whatsapp"),
-    createSocket: (config) => makeWASocket(config),
-    makeSignalRepository: makeCodeBotSignalRepository,
-  });
+  const whatsapp = new WhatsAppRuntime({ root: join(app.getPath("userData"), "whatsapp") });
   const messaging = new MessagingService({
     threads: service.messaging,
     agents: {

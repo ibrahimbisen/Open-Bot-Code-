@@ -127,7 +127,7 @@ export interface RecentMessages {
 }
 
 export class MessagingConnectionError extends Error {
-  constructor(readonly state: Extract<MessagingConnectionState, "invalid_token">) {
+  constructor(readonly state: Extract<MessagingConnectionState, "invalid_token" | "error">) {
     super(state);
   }
 }
@@ -312,6 +312,7 @@ export class DiscordApiError extends Error {
 export interface MessagingDriverOptions {
   connectionId: string;
   rateLimited(retryAt: string): void;
+  isCurrent?(): boolean;
 }
 
 export interface MessagingDriver {

@@ -1674,6 +1674,7 @@ that usage to its maintainer.
 A WhatsApp number links as a device of the computer that runs the agents, as WhatsApp Web does. The
 computer connects directly to WhatsApp's servers. No CodeBot service takes part: the account service
 and Signal do not know the number, the link or any message, and Meta gets no CodeBot business account.
+WhatsApp is off until the user links a number; before that, CodeBot does not connect to WhatsApp.
 To link, the user scans a QR code that CodeBot shows, or types a pairing code on the phone. Before each
 connection, CodeBot asks `web.whatsapp.com` for the current WhatsApp Web version, as a browser does.
 CodeBot uses an unofficial client (a modified copy of the open-source Baileys library), so WhatsApp can

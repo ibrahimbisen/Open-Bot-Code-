@@ -1,11 +1,18 @@
 import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
-import { WhatsAppAuthStore } from "@codebot/whatsapp/auth-store";
+import { createCodeBotLogger } from "@codebot/logging";
+import type { WhatsAppAuthStore } from "@codebot/whatsapp/auth-store";
 import type { SocketConfig, WAVersion } from "@codebot/whatsapp/baileys";
+import { Effect } from "effect";
+import { MessagingAdapterError } from "../messaging-types";
 import type { WhatsAppHistory } from "./whatsapp-archive";
-import { WhatsAppChatState } from "./whatsapp-chats";
+import type { WhatsAppChatState } from "./whatsapp-chats";
 import { isReadOnlyChat, type WhatsAppSenderRules } from "./whatsapp-senders";
-import { WhatsAppSession, type WhatsAppSocketFactory } from "./whatsapp-session";
+import type { WhatsAppSession, WhatsAppSocketFactory } from "./whatsapp-session";
+
+const logger = createCodeBotLogger("whatsapp");
+
+export type WhatsAppLibrary = typeof import("./whatsapp-library");
 
 export interface WhatsAppPolicy {
   rules(workspaceId: string): WhatsAppSenderRules;
@@ -22,8 +29,9 @@ export interface WhatsAppConnectionHandle {
 
 export interface WhatsAppRuntimeOptions {
   root: string;
-  createSocket: WhatsAppSocketFactory;
-  makeSignalRepository: SocketConfig["makeSignalRepository"];
+  createSocket?: WhatsAppSocketFactory;
+  makeSignalRepository?: SocketConfig["makeSignalRepository"];
+  importLibrary?: () => Promise<WhatsAppLibrary>;
   fetchVersion?: () => Promise<WAVersion | null>;
   now?: () => number;
 }
@@ -40,10 +48,39 @@ const NO_RULES: WhatsAppSenderRules = {
 export class WhatsAppRuntime {
   readonly #options: WhatsAppRuntimeOptions;
   readonly #open = new Map<string, WhatsAppConnectionHandle>();
+  #library: WhatsAppLibrary | null = null;
   #policy: WhatsAppPolicy = { rules: () => NO_RULES, pairing: () => null, history: () => null };
 
   constructor(options: WhatsAppRuntimeOptions) {
     this.#options = options;
+  }
+
+  get library(): WhatsAppLibrary {
+    if (!this.#library) throw new Error("The WhatsApp library is not loaded.");
+    return this.#library;
+  }
+
+  load(): Effect.Effect<WhatsAppLibrary, MessagingAdapterError> {
+    return Effect.suspend(() => {
+      if (this.#library) return Effect.succeed(this.#library);
+      return Effect.tryPromise({
+        try: this.#options.importLibrary ?? (() => import("./whatsapp-library")),
+        catch: (cause) => new MessagingAdapterError({ cause }),
+      }).pipe(
+        Effect.tap((library) =>
+          Effect.sync(() => {
+            this.#library = library;
+          }),
+        ),
+        Effect.tapError(({ cause }) =>
+          Effect.sync(() =>
+            logger.warn("The WhatsApp library did not load.", {
+              cause: cause instanceof Error ? cause.name : "unknown",
+            }),
+          ),
+        ),
+      );
+    });
   }
 
   get policy(): WhatsAppPolicy {
@@ -90,7 +127,8 @@ export class WhatsAppRuntime {
   open(storeId: string, key: Uint8Array, pairing = false): WhatsAppConnectionHandle {
     const current = this.#open.get(storeId);
     if (current) return current;
-    const store = WhatsAppAuthStore.open({
+    const library = this.library;
+    const store = library.WhatsAppAuthStore.open({
       path: this.storePath(storeId),
       key,
       ...(this.#options.now ? { now: this.#options.now } : {}),
@@ -99,7 +137,7 @@ export class WhatsAppRuntime {
       storeId,
       store,
       session: this.#session(store, pairing),
-      chats: new WhatsAppChatState(),
+      chats: new library.WhatsAppChatState(),
     };
     this.#open.set(storeId, handle);
     return handle;
@@ -114,10 +152,11 @@ export class WhatsAppRuntime {
   }
 
   #session(store: WhatsAppAuthStore, pairing: boolean): WhatsAppSession {
-    return new WhatsAppSession({
+    const library = this.library;
+    return new library.WhatsAppSession({
       store,
-      createSocket: this.#options.createSocket,
-      makeSignalRepository: this.#options.makeSignalRepository,
+      createSocket: this.#options.createSocket ?? ((config) => library.makeWASocket(config)),
+      makeSignalRepository: this.#options.makeSignalRepository ?? library.makeCodeBotSignalRepository,
       pairing,
       readOnly: (jid) => this.#readOnly(store, jid),
       ...(this.#options.fetchVersion ? { fetchVersion: this.#options.fetchVersion } : {}),
