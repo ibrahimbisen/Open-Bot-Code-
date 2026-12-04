@@ -226,7 +226,7 @@ function CompactTrailing(props: { board: IslandDashboard; variant: IslandVariant
             <Show when={props.board.needsYou.length > 1}>
               <span class="island-proto-more">+{props.board.needsYou.length - 1}</span>
             </Show>
-            <Show when={props.variant !== "a" && props.board.working.length > 0}>
+            <Show when={props.board.working.length > 0}>
               <span class="island-proto-working-count">
                 <span class="island-proto-dot" data-tone="working" />
                 {props.board.working.length}
@@ -351,7 +351,7 @@ function AttentionBody(props: {
                 <For each={item().options}>
                   {(option) => (
                     <Button
-                      size="sm"
+                      size="xs"
                       variant="secondary"
                       onClick={() => {
                         props.onAction(`answer ${item().agent.name}: ${option}`);

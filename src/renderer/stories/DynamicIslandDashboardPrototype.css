@@ -134,6 +134,11 @@
 }
 
 .island-proto-heading {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  background: var(--codebot-bg-notch);
+  padding-block: var(--codebot-space-0-5);
   display: flex;
   align-items: center;
   gap: var(--codebot-space-1-5);
@@ -242,6 +247,10 @@
 
 .ui-button.island-proto-attention-head {
   grid-template-columns: 20px auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "avatar name tag task time";
+}
+
+.ui-button.island-proto-attention-head[data-open="true"] {
   grid-template-areas:
     "avatar name tag . time"
     ". task task task task";
@@ -401,7 +410,7 @@
 }
 
 .island-proto-grid-scroll {
-  max-height: 140px;
+  max-height: 162px;
 }
 
 .island-proto-grid {
@@ -418,8 +427,8 @@
   height: auto;
   display: grid;
   justify-items: center;
-  gap: 2px;
-  padding: var(--codebot-space-1-5) var(--codebot-space-1);
+  gap: 0;
+  padding: var(--codebot-space-1) var(--codebot-space-1) var(--codebot-space-0-5);
   border-radius: var(--codebot-radius-md);
   font-weight: var(--codebot-weight-regular);
 }
@@ -430,8 +439,9 @@
 
 .island-proto-tile-avatar {
   position: relative;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
+  margin-bottom: var(--codebot-space-1);
   border-radius: var(--codebot-radius-pill);
   box-shadow: 0 0 0 2px var(--codebot-success);
 }
@@ -445,8 +455,8 @@
 }
 
 .island-proto-tile-image {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
 }
 
 .island-proto-tile-count {
