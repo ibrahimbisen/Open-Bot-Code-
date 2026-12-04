@@ -18,7 +18,7 @@ Scope: `src/renderer/` except `src/renderer/src/features/`. Read-only map. Facts
 | `src/renderer/src/App.tsx` | Root component `App`: `NotificationObserver` > `AppProviders` > `WindowAmbientMotion` > `AppAccessGate`. Adds the `Toaster`. |
 | `src/renderer/src/app-providers.tsx` | `AppProviders` (global tree), `ServerScopeBoundary` (keyed on `activeServerId`), `ScopedProviders` (per-server tree). Exports `AppProps`. |
 | `src/renderer/src/app-bootstrap.tsx` | `AppBootstrap`: listens for server invites, plugin and marketplace listings, and agent template links. Opens join-server and marketplace state. Renders nothing. |
-| `src/renderer/src/AppView.tsx` | `AppAccessGate`: decides what shows. Splash, update-required screen, account login, language step, first-run flow, initial setup, or `WorkspaceShell`. |
+| `src/renderer/src/AppView.tsx` | `AppAccessGate`: decides what shows. Splash, update-required screen, account login, first-run flow, initial setup, or `WorkspaceShell`. |
 | `src/renderer/src/WorkspaceShell.tsx` | `WorkspaceShell`: signed-in shell. Picks the middle pane, handles connection and paywall states, registers shortcuts, mounts `WorkspaceFrame` with `left`, `page` and `after` slots. |
 | `src/renderer/src/WorkspaceFrame.tsx` | `WorkspaceFrame`: the grid frame. Sets `app-frame` classes and the `--left-panel-width` inline style. Renders left slot, resizer, panes, page panel, overlays. |
 | `src/renderer/src/WorkspaceLeftPanelResizer.tsx` | `WorkspaceLeftPanelResizer`: `PanelResizer` for the left bar with snap-to-compact. |
@@ -102,9 +102,9 @@ Left bar and right panel pieces outside this scope (not read in depth):
 
 `AppAccessGate` reads these signals and renders one branch, in this order:
 
-1. `started()`: setup loaded, `appInfo` loaded, and language ready.
+1. `started()`: setup loaded, `appInfo` loaded, and the saved language preference read (for the welcome language of a new agent).
 2. `updateRequired()`: shows `UpdateRequiredScreen`. It can be dismissed once per session (`requiredUpdateDismissed`).
-3. No visible signed-in account: `Loading` > language step or `AccountLogin`.
+3. No visible signed-in account: `Loading` > `AccountLogin`.
 4. Signed in, setup not complete:
    - No server content (`scope.connection.hasContent` false): `WorkspaceShell` (its own onboarding runs inside).
    - Server has content: `SetupReadError` if the setup read failed. Otherwise `InitialSetup` when a pending invite URL exists, or `FirstRunFlow` when it does not.

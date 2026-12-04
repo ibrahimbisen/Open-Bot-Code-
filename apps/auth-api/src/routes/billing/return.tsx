@@ -22,7 +22,7 @@ export const Route = createFileRoute("/billing/return")({
       ...(isOneOf(BILLING_RETURN_KINDS, value.kind) ? { kind: value.kind } : {}),
     };
   },
-  loader: ({ context }) => loadPageText(context.locale, billingReturnText),
+  loader: () => loadPageText(billingReturnText),
   head: ({ loaderData }) => ({
     meta: [
       ...(loaderData ? [{ title: loaderData.text.pageTitle }] : []),

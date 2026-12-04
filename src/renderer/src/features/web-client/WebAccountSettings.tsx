@@ -1,5 +1,4 @@
 import { type AppAppearance, isAppAppearance } from "@codebot/contracts/app-appearance";
-import type { AppLanguage } from "@codebot/contracts/app-language";
 import type { AvatarColor, CentralAuthUser } from "@codebot/contracts/ipc";
 import type { AppTextKey } from "@codebot/i18n";
 import {
@@ -23,7 +22,6 @@ import { ACTION_SOUND_CHOICES, TASK_SOUND_CHOICES } from "@codebot/ui/features/s
 import { ChatBackgroundSetting } from "@codebot/ui/features/settings/ChatBackgroundSetting";
 import { ChatBubbleStyleSelect } from "@codebot/ui/features/settings/ChatBubbleStyleSelect";
 import { OwnChatColorTrigger } from "@codebot/ui/features/settings/ChatColorSetting";
-import { LanguageSelect } from "@codebot/ui/features/settings/LanguageSelect";
 import { NotificationMatrix, NotificationScopeTitle } from "@codebot/ui/features/settings/NotificationMatrix";
 import { SendShortcutSelect } from "@codebot/ui/features/settings/SendShortcutSelect";
 import { SettingsDialogShell, type SettingsPagePlacement } from "@codebot/ui/features/settings/SettingsDialogShell";
@@ -82,8 +80,6 @@ export interface WebAccountSettingsProps {
   account: CentralAuthUser;
   calls: WebAccountCalls;
   liveVoiceAccount?: LiveVoiceAccountChoice | undefined;
-  language: AppLanguage;
-  onChangeLanguage: (language: AppLanguage) => void;
   appearance: AppAppearance;
   onChangeAppearance: (appearance: AppAppearance) => void;
   onSignOut: () => Promise<void>;
@@ -166,24 +162,22 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
         contentKey={activeTab()}
         onContentElement={(element) => (modalElement = element)}
         sidebar={
-          <>
-            <Tabs.List class="settings-modal-nav" aria-label={t("settings.sections.label")}>
-              {TABS.map((tab) => {
-                const item = TAB_ITEMS[tab];
-                const NavIcon = item.icon;
-                return (
-                  <Tabs.Trigger
-                    class="settings-modal-nav-item"
-                    value={tab}
-                    aria-current={activeTab() === tab ? "page" : undefined}
-                  >
-                    <NavIcon aria-hidden="true" />
-                    <span>{t(item.titleKey)}</span>
-                  </Tabs.Trigger>
-                );
-              })}
-            </Tabs.List>
-          </>
+          <Tabs.List class="settings-modal-nav" aria-label={t("settings.sections.label")}>
+            {TABS.map((tab) => {
+              const item = TAB_ITEMS[tab];
+              const NavIcon = item.icon;
+              return (
+                <Tabs.Trigger
+                  class="settings-modal-nav-item"
+                  value={tab}
+                  aria-current={activeTab() === tab ? "page" : undefined}
+                >
+                  <NavIcon aria-hidden="true" />
+                  <span>{t(item.titleKey)}</span>
+                </Tabs.Trigger>
+              );
+            })}
+          </Tabs.List>
         }
       >
         <Tabs.Content value="profile" class="settings-modal-tab-panel profile-panel" data-tab="profile">
@@ -242,19 +236,6 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
                 label={t("settings.compactMessageActions.title")}
                 description={t("settings.compactMessageActions.description")}
               />
-              <Item class="settings-modal-row">
-                <ItemContent>
-                  <ItemTitle>{t("settings.language.title")}</ItemTitle>
-                  <ItemDescription>{t("settings.language.description")}</ItemDescription>
-                </ItemContent>
-                <ItemActions>
-                  <LanguageSelect
-                    value={props.language}
-                    onChange={props.onChangeLanguage}
-                    {...(modalElement ? { mount: modalElement } : {})}
-                  />
-                </ItemActions>
-              </Item>
               <Item class="settings-modal-row">
                 <ItemContent>
                   <ItemTitle>{t("settings.appearance.theme.title")}</ItemTitle>

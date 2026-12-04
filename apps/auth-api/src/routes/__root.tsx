@@ -12,7 +12,6 @@ import { PageError } from "../components/landing/PageError";
 import { SiteTextProvider, useRouteSiteChrome } from "../components/landing/SiteText";
 import { type RootPageText, rootPageText } from "../components/transactional/page-text";
 import { loadPageText, type PageText } from "../lib/page-text";
-import { requestLocale } from "../lib/request-locale";
 import { servingSiteUrl } from "../lib/serving-site-url";
 import { loadSiteChrome } from "../lib/site-locale";
 import { CODEBOT_SECURITY_HEADERS, codeBotRootHead } from "../lib/site-metadata";
@@ -21,9 +20,9 @@ import type { SiteChrome } from "../lib/site-text";
 const NOT_FOUND_TITLE = "Page not found · CodeBot";
 
 export const Route = createRootRoute({
-  beforeLoad: () => ({ siteUrl: servingSiteUrl(), locale: requestLocale() }),
-  loader: async ({ context }) => {
-    const [page, site] = await Promise.all([loadPageText(context.locale, rootPageText), loadSiteChrome("en")]);
+  beforeLoad: () => ({ siteUrl: servingSiteUrl() }),
+  loader: async () => {
+    const [page, site] = await Promise.all([loadPageText(rootPageText), loadSiteChrome()]);
     return { ...page, site };
   },
   shouldReload: false,
@@ -32,7 +31,7 @@ export const Route = createRootRoute({
     if (!matches.some((match) => match._notFound)) return head;
     return { ...head, meta: head.meta.map((tag) => ("title" in tag ? { title: NOT_FOUND_TITLE } : tag)) };
   },
-  headers: () => ({ ...CODEBOT_SECURITY_HEADERS, Vary: "Accept-Language, Cookie" }),
+  headers: () => ({ ...CODEBOT_SECURITY_HEADERS, Vary: "Cookie" }),
   component: RootComponent,
   shellComponent: RootDocument,
   errorComponent: RootError,
@@ -52,7 +51,7 @@ function RootError(props: ErrorComponentProps) {
   const [fallback, setFallback] = createSignal<PageText<RootPageText> & { site: SiteChrome }>();
   onSettled(() => {
     if (loaded()) return;
-    void Promise.all([loadPageText("en", rootPageText), loadSiteChrome("en")]).then(([page, site]) =>
+    void Promise.all([loadPageText(rootPageText), loadSiteChrome()]).then(([page, site]) =>
       setFallback({ ...page, site }),
     );
   });

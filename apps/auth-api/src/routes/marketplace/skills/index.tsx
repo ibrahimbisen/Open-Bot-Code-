@@ -10,12 +10,9 @@ const NO_AGENTS = [] as const;
 
 export const Route = createFileRoute("/marketplace/skills/")({
   validateSearch: marketplaceSearch,
-  loader: async ({ context }) => {
-    const [skills, page] = await Promise.all([
-      readMarketplaceSkills(),
-      loadPageText(context.locale, marketplaceIndexText),
-    ]);
-    return { ...page, skills, textCatalog: page.locale };
+  loader: async () => {
+    const [skills, page] = await Promise.all([readMarketplaceSkills(), loadPageText(marketplaceIndexText)]);
+    return { ...page, skills };
   },
   shouldReload: false,
   head: ({ match, loaderData }) =>

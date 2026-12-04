@@ -1,5 +1,4 @@
 import type { ProviderLogoVariant } from "@codebot/brand";
-import { APP_LANGUAGES } from "@codebot/contracts/app-language";
 import type { RivalMarkName } from "../../components/compare/rival-mark-shapes";
 import type { LandingIconName } from "../../components/landing/LandingIcon";
 
@@ -48,8 +47,6 @@ export const CODEBOT_PLANS: readonly CodeBotPlan[] = [
   { provider: "custom", name: "Your own model", plan: "Any OpenAI-compatible server, also one on your computer." },
 ];
 
-export const CODEBOT_LANGUAGE_COUNT = APP_LANGUAGES.filter((language) => language !== "system").length;
-
 const CODEBOT_PLANS_TEXT =
   "CodeBot runs the provider tools you already use, with the plans you already pay for: Codex with your ChatGPT plan, Claude Code with your Claude plan, Gemini with your Google AI Pro or Ultra plan, Grok CLI with your Grok account or an xAI API key, Cursor CLI with your Cursor plan or a Cursor API key, Cline with your Cline account, and Muse Code with your Meta account or a Meta API key. OpenCode runs free models, or your own model on any OpenAI-compatible server, also one on your computer. Pi runs the providers you sign in to with /login, and Inception's Mercury models run with an Inception API key. Any agent that speaks the Agent Client Protocol, such as Goose, Qwen Code or Oh My Pi, runs as a custom agent. You choose the provider, the model and the reasoning effort for each agent.";
 
@@ -62,7 +59,8 @@ export const CODEBOT_TEXT = {
     "Apps for iPhone and Android, and a web app, connect from anywhere. Chats and files go over an encrypted connection between your devices, with no VPN, and no cloud stores them. Private network mode keeps them on Tailscale or your own Wi-Fi.",
   teams:
     "Each agent is a full coding agent with its own job. They give work to each other in shared channels. Coworkers join one team host, and roles set who can view, chat with or manage each agent.",
-  regions: `In any country: CodeBot has no region lock. The desktop app is in ${CODEBOT_LANGUAGE_COUNT} languages, from English, German and Spanish to Japanese, Korean and Turkish, and hosted servers run in the EU. Each AI provider sets the countries for its own plan.`,
+  regions:
+    "In any country: CodeBot has no region lock. The desktop app is in English, and hosted servers run in the EU. Each AI provider sets the countries for its own plan.",
   apps: "macOS, Windows and Linux, mobile apps for iPhone and Android, and a web app.",
   backupModels:
     "When a plan reaches its limit, or a provider is overloaded or down, an agent can move to a backup model on another provider. It keeps its chat and workspace, and a note in the chat shows the switch.",

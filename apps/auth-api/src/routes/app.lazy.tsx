@@ -8,14 +8,7 @@ import { markSoftwareRendering } from "../../../../src/renderer/src/features/web
 import "../../../../src/renderer/src/features/web-client/web-client.css";
 
 const loadWebApp = () => import("@codebot/renderer-web");
-const WebApp = lazy(() =>
-  loadWebApp().then((module) =>
-    module
-      .loadSavedLanguage()
-      .catch(() => undefined)
-      .then(() => ({ default: module.WebApp })),
-  ),
-);
+const WebApp = lazy(() => loadWebApp().then((module) => ({ default: module.WebApp })));
 
 export const Route = createLazyFileRoute("/app")({ component: BrowserAppPage });
 function BrowserAppPage() {

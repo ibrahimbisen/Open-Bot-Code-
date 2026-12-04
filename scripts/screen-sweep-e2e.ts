@@ -45,7 +45,6 @@ const PROJECT = "Website";
 const SECOND_PROJECT = "Backend";
 const THIRD_PROJECT = "Docs";
 const FIRST_CHAT = "Explain the server";
-const LANGUAGE_STEP_KEY = "codebot:language-step-done";
 const PREVIEW_WIDTH_KEY = "codebot:project-preview-width:v1";
 const RAIL_FIXED = new Set([english("app.rail.more"), english("app.rail.settings"), "Projects", "Help"]);
 
@@ -256,8 +255,7 @@ async function reloadApp(): Promise<void> {
     () =>
       page.evaluate(
         () =>
-          document.querySelector(".language-wheel-continue") !== null ||
-          document.querySelector("nav[aria-label]") !== null,
+          document.querySelector(".project-empty-title") !== null || document.querySelector("nav[aria-label]") !== null,
       ),
     (ready) => ready,
   );
@@ -453,7 +451,6 @@ async function setup(): Promise<void> {
   }
   writeWorkspace();
   await page.evaluate((model) => {
-    window.localStorage.setItem("codebot:language-step-done", "true");
     return window.codebot.saveSetup({ preferredProvider: "codex", preferredModel: model });
   }, FAKE_CODEX_MODEL);
   projectId = await page.evaluate(
@@ -511,16 +508,6 @@ async function setup(): Promise<void> {
 
 async function phaseFresh(variant: Variant): Promise<void> {
   await applyVariant(variant);
-  await step("first-run language step", async () => {
-    await page.evaluate((key) => window.localStorage.removeItem(key), LANGUAGE_STEP_KEY);
-    await reloadApp();
-    await applyVariant(variant);
-    const next = page.locator(".language-wheel-continue");
-    await next.waitFor({ state: "visible", timeout: WAIT_MS });
-    await shot("first-run-language");
-    await next.click();
-    await next.waitFor({ state: "hidden", timeout: WAIT_MS });
-  });
   await step("first-run empty projects screen", async () => {
     await page.getByText("Create your first project").waitFor({ state: "visible", timeout: WAIT_MS });
     await shot("first-run-projects-empty");

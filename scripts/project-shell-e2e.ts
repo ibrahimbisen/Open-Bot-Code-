@@ -173,7 +173,6 @@ async function main(): Promise<void> {
   try {
     await clearViewport(page);
     await page.evaluate((model) => {
-      window.localStorage.setItem("codebot:language-step-done", "true");
       return window.codebot.saveSetup({ preferredProvider: "codex", preferredModel: model });
     }, FAKE_CODEX_MODEL);
     await page.reload();

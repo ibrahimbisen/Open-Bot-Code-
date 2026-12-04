@@ -12,11 +12,11 @@ import { readMarketplaceAgentListing } from "../../../lib/marketplace";
 import { loadPageText } from "../../../lib/page-text";
 
 export const Route = createFileRoute("/marketplace/agents/$agentId")({
-  loader: async ({ context, params }) => {
+  loader: async ({ params }) => {
     const listing = await readMarketplaceAgentListing({ data: params.agentId });
-    if (!listing) throw notFound({ data: await loadPageText(context.locale, marketplaceMissingText) });
-    const page = await loadPageText(context.locale, (t) => marketplaceAgentText(t, listing.agent));
-    return { ...page, listing, textCatalog: page.locale };
+    if (!listing) throw notFound({ data: await loadPageText(marketplaceMissingText) });
+    const page = await loadPageText((t) => marketplaceAgentText(t, listing.agent));
+    return { ...page, listing };
   },
   head: ({ match, loaderData }) => {
     if (!loaderData) return marketplaceMissingHead(match.error);

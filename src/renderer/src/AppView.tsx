@@ -6,7 +6,6 @@ import { createEffect, createMemo, createSignal, Loading, Show } from "solid-js"
 import { appPort } from "./app-port";
 import { useAuth } from "./features/account/account-context";
 import { useProviderDetection } from "./features/custom-providers/provider-detection-context";
-import { createLanguageStep } from "./features/onboarding/language-step";
 import { useSetup } from "./features/onboarding/onboarding-context";
 import { SetupReadError } from "./features/onboarding/SetupReadError";
 import { useSetupProviderProps } from "./features/onboarding/setup-provider-props";
@@ -19,7 +18,7 @@ import { QuitShortcutHint } from "./features/window/QuitShortcutHint";
 import { startsAfterRestart } from "./features/window/restarted-start";
 import { assembleWindowOnce } from "./features/window/window-assemble";
 import { useI18n } from "./i18n-context";
-import { FirstRunFlow, InitialSetup, LanguageStep } from "./lazy-views";
+import { FirstRunFlow, InitialSetup } from "./lazy-views";
 import { usePlatform } from "./platform";
 import { reportWorkspaceReady } from "./renderer-timing";
 import { startupLoadingScene } from "./startup-animation-preference";
@@ -63,12 +62,8 @@ export function AppAccessGate() {
   const [splashOpen, setSplashOpen] = createSignal(false);
   const splashMoving = () => splashShown() && !splashOpen();
   const [workspaceReady, setWorkspaceReady] = createSignal(false);
-  const languageStep = createLanguageStep();
-  const languageStepShown = () =>
-    !languageStep.done() && (languageStep.reopened() || auth.centralAuth().status === "signed_out");
   const accountResolved = createMemo<boolean>((was) => was === true || auth.centralAuth().status !== "loading");
-  const shownAccount = () =>
-    !accountResolved() || languageStepShown() ? null : (auth.signedInAccount() ?? LOCAL_PROFILE_USER);
+  const shownAccount = () => (accountResolved() ? (auth.signedInAccount() ?? LOCAL_PROFILE_USER) : null);
   const workspaceShown = () =>
     !!shownAccount() && (setup.setupState()?.completed === true || !scope.connection.hasContent);
   const splashReady = () =>
@@ -81,12 +76,6 @@ export function AppAccessGate() {
         !updateRequired() &&
         startupLoadingScene() === "pile",
     );
-  createEffect(
-    () => auth.centralAuth().status === "signed_in",
-    (signedIn) => {
-      if (signedIn && !languageStep.done()) languageStep.complete();
-    },
-  );
   createEffect(started, (ready) => {
     if (ready) performance.mark("codebot:app-started");
   });
@@ -106,20 +95,7 @@ export function AppAccessGate() {
         />
       </Show>
       <Show when={started() && !updateRequired()}>
-        <Show
-          when={shownAccount()}
-          fallback={
-            <Loading fallback={<LoadingScreen />}>
-              <Show when={languageStepShown()} fallback={<LoadingScreen />}>
-                <LanguageStep
-                  variant={platform.appInfo()?.variant ?? "production"}
-                  reopened={languageStep.reopened()}
-                  onDone={languageStep.complete}
-                />
-              </Show>
-            </Loading>
-          }
-        >
+        <Show when={shownAccount()} fallback={<LoadingScreen />}>
           {(account) => (
             <Show
               when={setup.setupState()?.completed}

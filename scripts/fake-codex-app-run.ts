@@ -32,7 +32,6 @@ async function finishFirstRun(): Promise<void> {
   const session = await connectWhenRendererIsUp();
   try {
     await session.page.evaluate((model) => {
-      window.localStorage.setItem("codebot:language-step-done", "true");
       return window.codebot.saveSetup({ preferredProvider: "codex", preferredModel: model });
     }, FAKE_CODEX_MODEL);
   } finally {

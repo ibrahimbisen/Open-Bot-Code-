@@ -2,9 +2,7 @@ import { AppLogo } from "@codebot/brand";
 import { INPUT_LIMITS } from "@codebot/contracts/input-limits";
 import type { AppVariant, CentralAuthIssue, CentralAuthState } from "@codebot/contracts/ipc";
 import { normalizeEmailAddress, normalizeOneTimeCode } from "@codebot/contracts/validation";
-import type { TranslatedLocale } from "@codebot/i18n";
-import { appLanguageOption } from "@codebot/i18n/languages";
-import { ArrowLeft, Button, ErrorReference, Globe2, Input, Lock, RefreshCw } from "@codebot/ui";
+import { ArrowLeft, Button, ErrorReference, Input, Lock, RefreshCw } from "@codebot/ui";
 import { errorReference, type UserErrorDetails } from "@codebot/user-errors";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
@@ -21,8 +19,6 @@ interface AccountLoginProps {
   onOpenCompanySignIn?: () => Promise<void>;
   consent?: JSX.Element;
   notice?: JSX.Element;
-  language?: TranslatedLocale;
-  onChangeLanguage?: () => void;
 }
 
 type PendingAction = "retry" | "send" | "check" | "verify" | "resend" | "reset" | "company";
@@ -152,8 +148,6 @@ export function AccountLogin(props: AccountLoginProps) {
     return [before, after] as const;
   };
   const emailFormShown = () => !connecting() && !unavailable() && loginStep() === "email";
-  const languageButtonShown = () =>
-    (props.state.status === "signed_out" || props.state.status === "error") && pendingAction() === null;
   const otpStatus = (): OtpInputStatus => {
     if (verified()) return "success";
     if (codeBusy()) return "verifying";
@@ -722,23 +716,6 @@ export function AccountLogin(props: AccountLoginProps) {
         </section>
       </div>
 
-      <Show when={languageButtonShown() && props.onChangeLanguage && props.language}>
-        {(language) => (
-          <Button
-            type="button"
-            class="account-login-language"
-            variant="ghost"
-            size="sm"
-            lang={appLanguageOption(language()).lang}
-            title={t("account.language.change")}
-            data-cuelume-tap="navigate"
-            onClick={() => props.onChangeLanguage?.()}
-          >
-            <Globe2 size={14} aria-hidden="true" />
-            {appLanguageOption(language()).label}
-          </Button>
-        )}
-      </Show>
       <footer class="account-login-page-footer" data-shown={emailFormShown() ? "true" : undefined}>
         <div class="account-login-page-footer-start" />
         <div class="account-login-legal">

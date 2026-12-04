@@ -1,23 +1,7 @@
 import type { AppLanguage } from "@codebot/contracts/app-language";
 import type { HourCycle } from "@codebot/contracts/ipc";
 
-export const TRANSLATED_LOCALES = [
-  "en",
-  "ar",
-  "de",
-  "es",
-  "fr",
-  "he",
-  "it",
-  "ja",
-  "ko",
-  "nl",
-  "pl",
-  "pt",
-  "ru",
-  "tr",
-  "zh",
-] as const;
+export const TRANSLATED_LOCALES = ["en"] as const;
 
 export type TranslatedLocale = (typeof TRANSLATED_LOCALES)[number];
 
@@ -49,7 +33,7 @@ export function withHourCycle(tag: string, hourCycle: HourCycle | undefined): st
 function dateLocale(language: AppLanguage, systemLocale: string): string {
   const locale = resolveLocale(language, systemLocale);
   const subtag = systemLocale.split("-")[0]?.toLowerCase() ?? "";
-  if (language !== "system" && subtag !== locale) return locale;
+  if (subtag !== locale) return locale;
   try {
     return Intl.getCanonicalLocales(systemLocale)[0] ?? locale;
   } catch {
@@ -57,7 +41,7 @@ function dateLocale(language: AppLanguage, systemLocale: string): string {
   }
 }
 
-const RIGHT_TO_LEFT_LOCALES: ReadonlySet<TranslatedLocale> = new Set(["ar", "he"]);
+const RIGHT_TO_LEFT_LOCALES: ReadonlySet<TranslatedLocale> = new Set();
 
 export type LayoutDirection = "ltr" | "rtl";
 

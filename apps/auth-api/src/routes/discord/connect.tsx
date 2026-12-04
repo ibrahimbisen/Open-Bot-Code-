@@ -4,7 +4,7 @@ import { messagingConnectText } from "../../components/transactional/page-text";
 import { loadPageText } from "../../lib/page-text";
 
 export const Route = createFileRoute("/discord/connect")({
-  loader: ({ context }) => loadPageText(context.locale, (t) => messagingConnectText(t, "discord")),
+  loader: () => loadPageText((t) => messagingConnectText(t, "discord")),
   head: ({ loaderData }) => ({
     meta: [
       ...(loaderData ? [{ title: loaderData.text.title }] : []),

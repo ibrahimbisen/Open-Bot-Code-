@@ -1,7 +1,6 @@
 import {
   type AppFormat,
   createFormat,
-  localizeSourceText,
   type MobileTranslate,
   mobileTranslateFor,
   type TranslatedLocale,
@@ -22,8 +21,8 @@ export function textFor(locale: TranslatedLocale, numbers: string = locale): Mob
     locale,
     t: mobileTranslateFor(locale),
     format: createFormat(locale, numbers),
-    errorMessage: (error, fallback) => userErrorMessage(error, fallback, locale),
-    errorDetails: (error, fallback) => userErrorDetails(error, fallback, locale),
-    sourceText: (text) => localizeSourceText(text, locale),
+    errorMessage: (error, fallback) => userErrorMessage(error, fallback),
+    errorDetails: (error, fallback) => userErrorDetails(error, fallback),
+    sourceText: (text) => text,
   };
 }

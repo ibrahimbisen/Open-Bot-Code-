@@ -2,7 +2,6 @@ import { AppLogo } from "@codebot/brand";
 import { ContextMenu } from "@kobalte/core/context-menu";
 import { Link, useRouter } from "@tanstack/solid-router";
 import { BRAND_ROUTE } from "../../lib/brand-page";
-import { localizedPath } from "../../lib/site-paths";
 import { LandingIcon } from "../landing/LandingIcon";
 import { useSiteChrome } from "../landing/SiteText";
 
@@ -48,13 +47,7 @@ export function SiteLogoLink() {
   return (
     <ContextMenu modal={false} onOpenChange={handleOpenChange}>
       <ContextMenu.Trigger as="span" ref={trigger} class="site-logo-trigger">
-        <Link
-          ref={link}
-          class="landing-brand"
-          to={localizedPath("/", chrome().locale)}
-          aria-label={text().home}
-          onKeyDown={handleKeyDown}
-        >
+        <Link ref={link} class="landing-brand" to="/" aria-label={text().home} onKeyDown={handleKeyDown}>
           <AppLogo variant="production" class="landing-brand-logo" />
           <span>CodeBot</span>
         </Link>

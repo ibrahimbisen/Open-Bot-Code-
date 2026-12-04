@@ -18,7 +18,6 @@
 @import "@codebot/ui/styles/sr-only.css";
 @import "@codebot/ui/features/account/auth.css";
 @import "@codebot/ui/features/account/app-loading-screen.css";
-@import "@codebot/ui/features/account/language-wheel.css";
 @import "./features/onboarding/onboarding.css";
 @import "@codebot/ui/features/agents/first-agent-setup.css";
 @import "@codebot/ui/features/agents/avatar-editor.css";

@@ -27,8 +27,8 @@ mode map.
 
 ### Add a pane
 
-1. Add a label key `conversation.sidePanel.pane.<id>` to each catalog in
-   `packages/i18n/src/messages/*/conversation.ts`. Read [docs/i18n.md](../i18n.md) first.
+1. Add a label key `conversation.sidePanel.pane.<id>` to
+   `packages/i18n/src/messages/en/conversation.ts`. Read [docs/i18n.md](../i18n.md) first.
 2. Add the pane to `SIDE_PANEL_PANES` with its label key and an icon from `@codebot/ui`. The
    order of the record is the order of the launcher and of the Add menu.
 3. Show the content in `ConversationPanels.tsx` when `activeRightPanel()` is the pane id. Keep the

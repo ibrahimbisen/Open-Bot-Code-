@@ -7,9 +7,9 @@ Read-only map written for coding agents. Paths are repo-relative to `CodeBot/`. 
 
 - `packages/ui` is the shared SolidJS component library (`@codebot/ui`). It holds primitives (buttons, dialogs, menus, fields, icons) and about 700 feature files (565 TS and TSX, 135 CSS) under `features/`, used by the desktop app, the public web and Storybook.
 - `packages/brand` owns the design tokens (`--codebot-*` CSS variables), logos and brand shapes. Web and mobile import these too.
-- `packages/i18n` owns the translation catalogs (15 locales), the `useText` runtime helpers and the `sourceText` matcher for English backend errors.
+- `packages/i18n` owns the English text catalogs (the app is English only), the `useText` runtime helpers and the `sourceText` matcher for English backend errors.
 - `check:ui` (`scripts/ui-foundation-check.ts`) and the Biome Grit rules in `tools/ui-foundation` block native controls, direct Kobalte or Lucide imports, colour literals and hard-coded UI text. Budgets are zero.
-- `i18n:check` (`scripts/i18n-check.ts`) validates every catalog: key shape, placeholders, plural forms, missing translations, unused keys and key order.
+- `i18n:check` (`scripts/i18n-check.ts`) validates the English catalogs: key shape, ambiguous source templates, unused keys, and no catalog folder other than `en`.
 
 ## Key files
 
@@ -57,28 +57,21 @@ Read-only map written for coding agents. Paths are repo-relative to `CodeBot/`. 
 | `packages/brand/src/index.ts` | Exports `AppLogo`, `PlatformLogo`, `ProviderLogo` and their types. |
 | `packages/brand/src/*.ts` | Shape and colour helpers: `app-logo-shape`, `wordmark-shape`, `provider-logo-shape`, `connector-mark-shape`, `bloub-avatar`, `bloub-avatar-motion`, `chat-colors`, `chat-backdrop-scenes` (916 lines), `article-gradient`, `file-reference`. |
 | `packages/brand/package.json` | Subpath exports for each `.ts` and `.css` file (for example `./tokens.css`, `./tokens-light.css`, `./tokens-native.css`). |
-| `packages/i18n/src/index.ts` | Main entry (`@codebot/i18n`). Exports `translateFor`, `createFormat`, `localizeSourceText`, `sourceText`, `matchingSourceKeys`, `resolveLocale`, `formatLocale`, `localeDirection`, `TRANSLATED_LOCALES`, `loadLocale`, `localeLoaded`, `createTranslate`, the message types (`Message`, `PluralMessage`, `MessageParams`, `PartialTranslation`, `Translate`) and `AppMessages`. `defineMessages` is not exported from the index; import it from `message.ts`. |
+| `packages/i18n/src/index.ts` | Main entry (`@codebot/i18n`). Exports `translateFor`, `createFormat`, `sourceText`, `sourceTextValues`, `matchingSourceKeys`, `resolveLocale`, `formatLocale`, `localeDirection`, `TRANSLATED_LOCALES` (only `en`), `createTranslate`, the message types (`Message`, `PluralMessage`, `MessageParams`, `Translate`) and `AppMessages`. `defineMessages` is not exported from the index; import it from `message.ts`. |
 | `packages/i18n/src/messages/en/index.ts` | Builds the English catalog `en` by spreading every area module. Also exports the type `AppMessages`. |
-| `packages/i18n/src/messages/<locale>/<area>.ts` | One file per area per locale. The English file exports `messages`, built with `defineMessages("<prefix>", {...})`. A locale file exports `messages` typed as `PartialTranslation`. Each locale `index.ts` exports a `const` named after the locale (for example `export const ar`). |
+| `packages/i18n/src/messages/en/<area>.ts` | One file per area. It exports `messages`, built with `defineMessages("<prefix>", {...})`. Only the `en` folder exists. |
 | `packages/i18n/src/messages/en/error/*.ts`, `en/status/*.ts` | Error and status text. These are aggregated into `en/source.ts` and used by `sourceText`. |
 | `packages/i18n/src/messages/en/source.ts` | Aggregates `error/*` and `status/*` into the `source` catalog. |
 | `packages/i18n/src/messages/en/mobile/*.ts` | Mobile app strings (separate catalog, about 5,000 key lines). |
-| `packages/i18n/src/messages/en/format.ts` | Format strings for the format catalog (`format-catalogs.ts`). |
-| `packages/i18n/src/message.ts` | Types (`Message`, `PluralMessage`, `Translate`, `PartialTranslation`, `MessageParams`), `defineMessages`, `createTranslate` (interpolation and plural selection). |
-| `packages/i18n/src/source-text.ts` | `sourceText` (English), `localizeSourceText(text, locale)`, `sourceTextValues`, `matchingSourceKeys`, `isFixedSourceText`, `sourceTranslateFor`. |
-| `packages/i18n/src/source-matcher.ts` | `createSourceLocalizer`: turns an English string into a key, then translates it. |
-| `packages/i18n/src/source-catalogs.ts` | Maps a locale to its `source` catalog. |
-| `packages/i18n/src/app-catalogs.ts` | Maps a locale to its app catalog (`appTranslation`). |
-| `packages/i18n/src/format-catalogs.ts` | Maps a locale to its format catalog (`formatTranslation`). |
-| `packages/i18n/src/lazy-catalogs.ts` | Lazy loaders per non-English locale (`loaders`, `loadLocale`). Loads app, source and format catalogs together. |
-| `packages/i18n/src/locale-loading.ts` | Eager stub: `localeLoaded()` returns true, `loadLocale()` resolves. |
-| `packages/i18n/src/vite-plugin.ts` | `lazyLanguageCatalogs()` Vite plugin. Redirects the four eager catalog modules to `lazy-catalogs.ts` when imported from inside `packages/i18n`. |
-| `packages/i18n/src/locale.ts` | `TRANSLATED_LOCALES` (15 entries), `TranslatedLocale`, `resolveLocale`, `formatLocale`, `withHourCycle`, `localeDirection` (`ar` and `he` are RTL). |
-| `packages/i18n/src/languages.ts` | Display labels for the language picker (`APP_LANGUAGE_OPTIONS`, `appLanguageOption`). |
+| `packages/i18n/src/messages/en/format.ts` | Format strings that `createFormat` uses. |
+| `packages/i18n/src/message.ts` | Types (`Message`, `PluralMessage`, `Translate`, `MessageParams`), `defineMessages`, `createTranslate` (interpolation and plural selection). |
+| `packages/i18n/src/source-text.ts` | `sourceText` (English), `sourceTextValues`, `matchingSourceKeys`, `isFixedSourceText`. |
+| `packages/i18n/src/source-matcher.ts` | `createSourceMatcher`: turns an English string into its key. |
+| `packages/i18n/src/locale.ts` | `TRANSLATED_LOCALES` (`["en"]`), `TranslatedLocale`, `resolveLocale` (every saved or system language gives `en`), `formatLocale`, `withHourCycle`, `localeDirection` (always `ltr`). |
+| `packages/i18n/src/languages.ts` | `preferredLanguageName(language, systemLocale)`: the language name for the welcome message of a new agent. |
 | `packages/i18n/src/format.ts` | `AppFormat` and `createFormat`: number, compact, percent, `currencyUsd`, date, hour12, list, `fileSize`, `fileSizeAmount`, `diskSize`. |
 | `packages/i18n/src/plural.ts` | `pluralCategory(locale, count)` (implementation unverified). |
-| `packages/i18n/src/mobile.ts`, `mobile-catalogs.ts`, `mobile-catalogs.native.ts` | Mobile translator (`mobileTranslateFor`, `MobileTextKey`). |
-| `packages/i18n/untranslated.json` | Gap list: `"key": ["locale", ...]`. About 1,743 keys listed. Written by `i18n:check --fix`. |
+| `packages/i18n/src/mobile.ts` | Mobile translator (`mobileTranslateFor`, `MobileTextKey`). |
 | `packages/i18n/package.json` | Exports `.`, `./format`, `./languages`, `./mobile`, `./source`. |
 | `docs/ui-foundation.md` | Rules for the control scale, tokens, colour scheme, public API list, implementation rules, which component to pick, and dependency boundaries. |
 | `scripts/ui-foundation-check.ts` | `check:ui` implementation. Exports `checkUiFoundation()`. Test: `scripts/ui-foundation-check.test.ts`. |
@@ -117,7 +110,7 @@ Read-only map written for coding agents. Paths are repo-relative to `CodeBot/`. 
 | credits | 12 | 4 | Credits sections, redeem and move dialogs. |
 | vault | 12 | 1 | Vault UI. |
 | custom-providers | 16 | 1 | Custom provider UI. |
-| account | 11 | 4 | Login, OTP input, loading screens, language wheel. |
+| account | 11 | 4 | Login, OTP input, loading screens. |
 | crm | 13 | 1 | CRM UI. |
 | agent-dock | 5 | 1 | Dock and chat. |
 | channels | 8 | 3 | Channel avatar, folders, members, activity. |
@@ -153,8 +146,8 @@ Feature folders also hold `*-store.ts` and `*-motion.ts` modules (for example `b
 - `useText()` returns `TextValue`: `locale`, `t`, `format`, `errorMessage(error, fallback)`, `errorDetails`, `sourceText(text)`.
 - `currentText()` returns the active value for code outside components.
 - `useText` is used in about 415 files under `packages/ui/src`. The `@codebot/ui/text` import appears in about 105 files there.
-- `t(key, params)` uses `translateFor(locale)`. Missing translated keys fall back to English. Missing English keys return the key itself.
-- `sourceText(text)` takes an English string from the backend (an error or status string). It matches the string against the templates in `en/source.ts`. If one matches, it returns the translated template. Otherwise it returns the text unchanged. Nested `{reason}` and `{detail}` values are localized up to depth 2.
+- `t(key, params)` uses `translateFor("en")`. Missing English keys return the key itself.
+- `sourceText(text)` takes an English string from the backend (an error or status string). It matches the string against the templates in `en/source.ts`. Otherwise it returns the text unchanged.
 - Example callers: `ProviderPicker.tsx` (`sourceText(option().message ?? "")`) and `ProviderModelPicker.tsx`.
 
 ### check:ui
@@ -195,8 +188,6 @@ Grit rules (Biome plugins, in `tools/ui-foundation/`): see the key files table. 
 Entry: root `package.json` line 218, `"i18n:check": "bun scripts/i18n-check.ts"`.
 
 Flags:
-- `--fix`: sorts keys in each non-English module into English order, and rewrites `untranslated.json` from the current gaps.
-- `--accept=<locale>`: records every gap for that locale in `untranslated.json`.
 - `--json`: writes `.codebot-build/i18n-report.json`.
 
 Checks, in order:
@@ -204,12 +195,9 @@ Checks, in order:
 1. Each `en` module exports `messages` (a plain object). Each value is a string or a plural object.
 2. Each key starts with the module prefix (module path with `/` changed to `.`, plus `.`). For example `en/error/agent.ts` keys start with `error.agent.`.
 3. No key appears in two modules.
-4. Every translated locale (`TRANSLATED_LOCALES` except `en`) has a module with the same name. Missing ones fail with "Create it, even when it is empty."
-5. In each locale module: no key missing from English, same shape (string or plural), a `other` form for plurals, and only placeholders that English also uses.
-6. Missing translations: each key missing in a locale must be listed in `untranslated.json` (or accepted). Otherwise it fails with "is not translated. Translate it; see docs/i18n.md."
-7. `untranslated.json` must not list keys that are now translated or removed.
-8. For `error/*` and `status/*` keys: the English text (with `{count}` set to 2) must match only its own key. Otherwise two keys are ambiguous for `sourceText`.
-9. Every English key must appear as a quoted string in code under `src`, `packages`, `apps/mobile/src`, `apps/auth-api/src`, `apps/browser-extension/src`, `remote/api/src` or `scripts`. Otherwise it fails with "is not used." Exception: `RELEASED_SOURCE_KEYS` (20 keys in `i18n-check.ts`).
+4. `packages/i18n/src/messages` has no folder other than `en`.
+5. For `error/*` and `status/*` keys: the English text (with `{count}` set to 2) must match only its own key. Otherwise two keys are ambiguous for `sourceText`.
+6. Every English key must appear as a quoted string in code under `src`, `packages`, `apps/mobile/src`, `apps/auth-api/src`, `apps/browser-extension/src`, `remote/api/src` or `scripts`. Otherwise it fails with "is not used." Exception: `RELEASED_SOURCE_KEYS` (20 keys in `i18n-check.ts`).
 
 Aggregator files (`index`, `mobile`, `source`, `shared`) are not checked as area modules.
 
@@ -275,27 +263,20 @@ const { t } = useText();
 
 1. Open the English module `packages/i18n/src/messages/en/<area>.ts`. Add the key on its own line, prefixed with the module name, for example `"dialog.chooseFolder": "Choose a folder"`. Keep the English order.
 2. Use it in code as `t("dialog.chooseFolder")`. Use a literal key, not a built string, so the check finds it.
-3. Add the key to each locale file `packages/i18n/src/messages/<locale>/<area>.ts`, or let the gap list hold it:
-   `bun run i18n:check --fix` writes the missing locales into `packages/i18n/untranslated.json`.
-   To accept a gap for one locale only: `bun run i18n:check --accept=<locale>`.
-4. Placeholders (`{name}`) must match English exactly in every locale.
-5. Run `bun run i18n:check`. It must pass. If keys are out of order: `--fix`.
+3. Run `bun run i18n:check`. It must pass.
 
 ### Add an error message that the backend sends
 
 1. Add the English template in `packages/i18n/src/messages/en/error/<area>.ts` (or `status/`). Use `{detail}` or `{reason}` for nested text.
 2. Make sure the English text matches only that key (check rule 8).
-3. In UI code, call `sourceText(message)` (from `useText()`) to show the translation.
-4. Translate the key in every locale file, or add it to `untranslated.json`.
+3. In UI code, call `sourceText(message)` (from `useText()`) to show it.
 
 ### Add a new area module (new file)
 
 1. Create `packages/i18n/src/messages/en/<area>.ts`:
    `export const messages = defineMessages("<area>", { "<area>.x": "..." });`
 2. Import it and spread it into `en` in `packages/i18n/src/messages/en/index.ts`.
-3. Create the same file in all 14 other locale folders (`ar, de, es, fr, he, it, ja, ko, nl, pl, pt, ru, tr, zh`). Each may be empty: `export const messages = {};`.
-4. Import the module and spread it into each locale's `index.ts`, the same way as `ar/index.ts`, which exports `export const ar = {...}`.
-5. Run `bun run i18n:check`.
+3. Run `bun run i18n:check`.
 
 ### Add a primitive
 
@@ -325,14 +306,10 @@ const { t } = useText();
 - `complex.tsx` is the only place that may alias Kobalte namespaces. A direct alias (`export const X = XPrimitive;`) fails the check.
 - Hover styles belong inside `@media (hover: hover) and (pointer: fine)`. Animations stay below 300 ms and respect `prefers-reduced-motion` (per docs; not checked by script).
 - Light tokens: values only. A new token must be declared in `tokens.css` first.
-- `i18n:check` rejects block comments (`/* */`) inside a catalog. Use `//` line comments.
-- `i18n:check` rejects template literals with `${}` inside a catalog.
-- Each catalog key must start on its own line. Text after a comma on the same line is rejected.
 - Every new English key must be used by a literal string in code, or the check fails with "is not used."
-- Every English module must exist in all 14 other locale folders. A missing file fails the check.
+- The app is English only. Do not add a locale folder; the check fails.
 - For `error/` and `status/` keys, the English text must match only one key. Two similar messages break `sourceText`.
-- `sourceText` only translates English backend strings. It does not translate arbitrary text. Unmatched text passes through unchanged.
-- `untranslated.json` is generated. Do not hand-edit it. Use `--fix` or `--accept=`.
+- `sourceText` only matches English backend strings. Unmatched text passes through unchanged.
 - The `RELEASED_SOURCE_KEYS` list in `scripts/i18n-check.ts` exempts 20 error keys from the unused-key check. Do not add keys to it without a reason.
 - `window.codebot` is forbidden in shared UI. Pass actions in as props (Grit rule and AGENTS rule).
 - Dialogs and menus use wrappers in `complex.tsx` for focus restore. Do not use the raw Kobalte primitives.
@@ -344,11 +321,9 @@ const { t } = useText();
 
 - Expected results in `scripts/ui-foundation-check.test.ts` and the `tools/ui-foundation/fixtures` tree (test file not read).
 - Content of `packages/i18n/src/plural.ts` (only its signature was confirmed).
-- Content of each locale `messages/<locale>/index.ts` beyond its `export const <locale>` shape.
 - Meaning of the nested `@variant light` syntax in `packages/brand/src/tokens-native.css`.
 - Storybook config contents (`.storybook/` exists at the repo root; `packages/ui` has no stories).
 - Whether every feature file has a `package.json` subpath export (only a sample was checked).
-- Whether each Vite config that uses `lazyLanguageCatalogs` (`apps/auth-api/vite.config.ts`, `apps/browser-extension/vite.config.ts`, `electron.vite.config.ts`, by grep) gets the expected lazy behaviour.
-- Key and locale counts are approximate (grep counts of key-shaped lines): about 11,800 English keys outside `mobile/`, about 5,000 in `mobile/`, about 1,743 gap entries in `untranslated.json` (grep count).
+- Key and locale counts are approximate (grep counts of key-shaped lines): about 11,800 English keys outside `mobile/`, about 5,000 in `mobile/`.
 - `docs/i18n.md` (linked by `packages/ui/AGENTS.md` and the check messages) was not read; it is outside this scope.
 - The renderer stylesheet import order (in `src/renderer/src`) was not read.

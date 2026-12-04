@@ -64,10 +64,11 @@ mock. The separate web preview implements the browser runtime with that same moc
   and Help. More lists Routines and Tasks (when the host supports them), Schedule, and Usage, and
   each row has a pin that adds the page to the rail. Usage starts pinned. This browser keeps the
   pins (`codebot:rail-pins`). Settings opens a page with the desktop Profile tab
-  (with Sign out), Preferences (the interface language and the completion sound), and a Billing
+  (with Sign out), Preferences (the completion sound), and a Billing
   button below the tabs. The server menu opens the Server settings page of the connected host.
-  This browser keeps both preferences, also before sign-in (`web-language-preference.ts`,
-  `completion-sound.ts`). A browser session is listed as Desktop, and it can disconnect any other
+  This browser keeps the sound preference, also before sign-in (`completion-sound.ts`). The web client
+  is English only. It still reads a language that an older version saved
+  (`web-language-preference.ts`), but only for the welcome language of a new agent. A browser session is listed as Desktop, and it can disconnect any other
   session of the account, as the desktop app can. Providers & permissions and app updates stay
   desktop only.
 - Sign-in credentials are cookie-only. The browser receives a short connection ticket for the

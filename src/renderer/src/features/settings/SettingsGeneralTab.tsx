@@ -30,7 +30,6 @@ import { ChatBackgroundSetting } from "@codebot/ui/features/settings/ChatBackgro
 import { ChatBubbleStyleSelect } from "@codebot/ui/features/settings/ChatBubbleStyleSelect";
 import { OwnChatColorTrigger } from "@codebot/ui/features/settings/ChatColorSetting";
 import { FontSelect } from "@codebot/ui/features/settings/FontSelect";
-import { LanguageSelect } from "@codebot/ui/features/settings/LanguageSelect";
 import { LogoColorPicker } from "@codebot/ui/features/settings/LogoColorPicker";
 import { ReplyViewSelect, replyViewOf } from "@codebot/ui/features/settings/ReplyViewSelect";
 import { SendShortcutSelect } from "@codebot/ui/features/settings/SendShortcutSelect";
@@ -352,15 +351,6 @@ function AppearanceRows(props: SettingsGeneralTabProps) {
       </SettingsSection>
       <SettingsSection title={i18n.t("settings.appearance.textTitle")}>
         <ItemGroup class="settings-modal-card">
-          <Item data-settings-row="settings.language.title" class="settings-modal-row">
-            <ItemContent>
-              <ItemTitle>{i18n.t("settings.language.title")}</ItemTitle>
-              <ItemDescription>{i18n.t("settings.language.description")}</ItemDescription>
-            </ItemContent>
-            <ItemActions>
-              <LanguageSelect value={i18n.language()} onChange={i18n.changeLanguage} mount={props.selectMount} />
-            </ItemActions>
-          </Item>
           <Item data-settings-row="settings.interfaceSize.title" class="settings-modal-row">
             <ItemContent>
               <ItemTitle>{i18n.t("settings.interfaceSize.title")}</ItemTitle>

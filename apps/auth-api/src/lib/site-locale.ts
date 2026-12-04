@@ -1,36 +1,15 @@
-import type { AppTranslate, TranslatedLocale } from "@codebot/i18n";
+import type { AppTranslate } from "@codebot/i18n";
 import { loadPageText } from "./page-text";
-import { SITE_LOCALES, type SiteLocale } from "./site-paths";
 import { type SiteChrome, siteText } from "./site-text";
 
-export const SITE_OPEN_GRAPH_LOCALES: Record<SiteLocale, string> = {
-  en: "en_US",
-  ar: "ar_AR",
-  de: "de_DE",
-  es: "es_ES",
-  fr: "fr_FR",
-  he: "he_IL",
-  it: "it_IT",
-  ja: "ja_JP",
-  ko: "ko_KR",
-  nl: "nl_NL",
-  pl: "pl_PL",
-  pt: "pt_BR",
-  ru: "ru_RU",
-  tr: "tr_TR",
-  zh: "zh_CN",
-};
+export const SITE_OPEN_GRAPH_LOCALE = "en_US";
 
-export function siteLocale(locale: TranslatedLocale): SiteLocale {
-  return SITE_LOCALES.find((item) => item === locale) ?? "en";
+export async function loadSiteChrome(): Promise<SiteChrome> {
+  const { lang, dir, text } = await loadPageText(siteText);
+  return { lang, dir, text };
 }
 
-export async function loadSiteChrome(locale: SiteLocale): Promise<SiteChrome> {
-  const { lang, dir, text } = await loadPageText(locale, siteText);
-  return { lang, dir, locale, text };
-}
-
-export async function loadSitePage<Text>(locale: SiteLocale, build: (t: AppTranslate) => Text) {
-  const [page, site] = await Promise.all([loadPageText(locale, build), loadSiteChrome(locale)]);
+export async function loadSitePage<Text>(build: (t: AppTranslate) => Text) {
+  const [page, site] = await Promise.all([loadPageText(build), loadSiteChrome()]);
   return { ...page, site };
 }

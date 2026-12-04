@@ -1,7 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { useMatches } from "@tanstack/solid-router";
 import { createContext, type ParentProps, useContext } from "solid-js";
-import { localizedPath } from "../../lib/site-paths";
 import type { SiteChrome } from "../../lib/site-text";
 
 const SiteTextContext = createContext<(() => SiteChrome | undefined) | null>(null, { name: "SiteText" });
@@ -32,6 +31,5 @@ export function useSiteChrome(): () => SiteChrome {
 }
 
 export function useSitePath() {
-  const chrome = useSiteChrome();
-  return <Path extends string>(path: Path) => localizedPath(path, chrome().locale);
+  return <Path extends string>(path: Path) => path;
 }

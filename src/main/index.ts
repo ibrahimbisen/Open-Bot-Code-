@@ -13,7 +13,6 @@ import {
 } from "@codebot/contracts/ipc";
 import { LIVE_PAGE_SCHEME } from "@codebot/contracts/live-page-bridge";
 import { createFormat, localeDirection, resolveLocale, translateFor, withHourCycle } from "@codebot/i18n";
-import { localizeSourceText } from "@codebot/i18n/source";
 import { createCodeBotLogger, toLogValue } from "@codebot/logging";
 import { createRemoteDirectoryRefresh } from "@codebot/team-client/remote-directory";
 import { Effect, Semaphore } from "effect";
@@ -1953,8 +1952,7 @@ if (!hasSingleInstanceLock) {
         return;
       }
       if (!serverMode && !localServerChild) {
-        const locale = services?.language.locale ?? resolveLocale("system", app.getLocale());
-        const translate = services?.language.translate ?? translateFor(locale);
+        const translate = services?.language.translate ?? translateFor(resolveLocale("system", app.getLocale()));
         if (error instanceof NewerDatabaseError) {
           recoverFromNewerDatabase({
             window: windowHolder.current,
@@ -1967,10 +1965,7 @@ if (!hasSingleInstanceLock) {
           });
           return;
         }
-        dialog.showErrorBox(
-          translate("startup.failedTitle"),
-          translate("startup.failedBody", { message: localizeSourceText(message, locale) }),
-        );
+        dialog.showErrorBox(translate("startup.failedTitle"), translate("startup.failedBody", { message }));
       }
       app.quit();
     });
