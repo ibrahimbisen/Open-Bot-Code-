@@ -52,6 +52,7 @@ export default defineConfig({
           "process-launcher-host": resolve("src/main/process-launcher-host.ts"),
           "usage-report-worker": resolve("src/backend/database/usage-report-worker.ts"),
         },
+        output: { charset: "ascii", comments: { jsdoc: false } },
       },
     },
   },
@@ -67,6 +68,8 @@ export default defineConfig({
           livePage: resolve("src/preload/live-page.ts"),
         },
         output: {
+          charset: "ascii",
+          comments: { jsdoc: false },
           format: "cjs",
           entryFileNames: "[name].cjs",
         },
@@ -90,6 +93,7 @@ export default defineConfig({
     resolve: {
       dedupe: ["solid-js", "@solidjs/web"],
     },
+    worker: { rollupOptions: { output: { charset: "ascii", comments: { jsdoc: false } } } },
     ...(rendererPort ? { server: { port: rendererPort, strictPort: true } } : {}),
     build: {
       rollupOptions: {
@@ -102,7 +106,7 @@ export default defineConfig({
           teamWebrtc: resolve("src/renderer/team-webrtc.html"),
           serverSetup: resolve("src/renderer/server-setup.html"),
         },
-        ...(benchBuild ? { output: benchRendererOutput } : {}),
+        output: { charset: "ascii", comments: { jsdoc: false }, ...(benchBuild ? benchRendererOutput : {}) },
       },
       ...(benchBuild ? { minify: false } : {}),
     },
