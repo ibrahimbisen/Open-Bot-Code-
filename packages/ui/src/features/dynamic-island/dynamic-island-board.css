@@ -149,7 +149,8 @@
   text-align: start;
 }
 
-.island-board-avatar {
+.agent-avatar.island-board-avatar {
+  --agent-avatar-optical-offset: -2px;
   width: var(--island-board-avatar);
   height: var(--island-board-avatar);
 }

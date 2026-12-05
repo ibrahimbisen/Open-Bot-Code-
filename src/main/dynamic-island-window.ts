@@ -73,6 +73,7 @@ export class DynamicIslandWindowController {
   #presentation = IDLE_DYNAMIC_ISLAND_PRESENTATION;
   readonly #windows = new Map<number, BrowserWindow>();
   readonly #interactiveDisplays = new Set<number>();
+  readonly #revealedDisplays = new Set<number>();
   readonly #criticalActions = new Map<string, Deferred.Deferred<void, DynamicIslandFailed>>();
   readonly #notchSizes = new Map<number, { width: number; height: number }>();
   readonly #collapseTimers = new Map<number, ReturnType<typeof setTimeout>>();
@@ -165,7 +166,7 @@ export class DynamicIslandWindowController {
     }
   }
 
-  setInteractive(rendererId: number, interactive: boolean, keyboard = false): void {
+  setInteractive(rendererId: number, interactive: boolean, keyboard = false, reveal = false): void {
     const entry = [...this.#windows].find(
       ([, candidate]) => !candidate.isDestroyed() && candidate.webContents.id === rendererId,
     );
@@ -173,10 +174,12 @@ export class DynamicIslandWindowController {
     const [displayId, window] = entry;
     if (interactive) this.#interactiveDisplays.add(displayId);
     else this.#interactiveDisplays.delete(displayId);
+    if (reveal && !interactive) this.#revealedDisplays.add(displayId);
+    else this.#revealedDisplays.delete(displayId);
     const display = this.#options.getDisplays().find((candidate) => candidate.id === displayId);
     const bounds = display ? this.#islandBounds(display) : undefined;
     this.#cancelCollapse(displayId);
-    if (interactive && bounds) window.setBounds(bounds, false);
+    if ((interactive || reveal) && bounds) window.setBounds(bounds, false);
     if (this.#options.windowKind === "x11") this.#applyShape(displayId, window);
     else letPointerThrough(this.#options.pointerForwarding, window, !interactive);
     const wantsKeyboard = interactive && keyboard;
@@ -192,7 +195,7 @@ export class DynamicIslandWindowController {
       window.focus();
       if (this.#options.windowKind === "x11") forceActivateX11Window(window);
     }
-    if (!interactive && bounds) this.#scheduleCollapse(displayId, window);
+    if (!interactive && !reveal && bounds) this.#scheduleCollapse(displayId, window);
     if (
       keyboardReturn &&
       keyboardReturn !== window &&
@@ -210,7 +213,8 @@ export class DynamicIslandWindowController {
       displayId,
       setTimeout(() => {
         this.#collapseTimers.delete(displayId);
-        if (this.#interactiveDisplays.has(displayId) || window.isDestroyed()) return;
+        if (this.#interactiveDisplays.has(displayId) || this.#revealedDisplays.has(displayId) || window.isDestroyed())
+          return;
         const current = this.#options.getDisplays().find((candidate) => candidate.id === displayId);
         if (!current) return;
         window.setBounds(this.#windowBounds(current, this.#islandBounds(current), false), false);
@@ -349,6 +353,7 @@ export class DynamicIslandWindowController {
       if (displayIds.has(displayId) && !window.isDestroyed()) continue;
       this.#windows.delete(displayId);
       this.#interactiveDisplays.delete(displayId);
+      this.#revealedDisplays.delete(displayId);
       this.#notchSizes.delete(displayId);
       this.#inputRegions.delete(displayId);
       this.#keyboardReturn.delete(displayId);
@@ -366,7 +371,9 @@ export class DynamicIslandWindowController {
           this.#windowBounds(
             display,
             bounds,
-            this.#interactiveDisplays.has(display.id) || this.#collapseTimers.has(display.id),
+            this.#interactiveDisplays.has(display.id) ||
+              this.#revealedDisplays.has(display.id) ||
+              this.#collapseTimers.has(display.id),
           ),
           false,
         );
@@ -450,13 +457,17 @@ export class DynamicIslandWindowController {
       const bounds = this.#islandBounds(current);
       const { x, y } = window.getBounds();
       if (x === bounds.x && y === bounds.y) return;
-      const interactive = this.#interactiveDisplays.has(display.id) || this.#collapseTimers.has(display.id);
+      const interactive =
+        this.#interactiveDisplays.has(display.id) ||
+        this.#revealedDisplays.has(display.id) ||
+        this.#collapseTimers.has(display.id);
       window.setBounds(this.#windowBounds(current, bounds, interactive), false);
     });
     window.on("closed", () => {
       if (this.#windows.get(display.id) === window) {
         this.#windows.delete(display.id);
         this.#interactiveDisplays.delete(display.id);
+        this.#revealedDisplays.delete(display.id);
         this.#notchSizes.delete(display.id);
         this.#inputRegions.delete(display.id);
         this.#keyboardReturn.delete(display.id);
@@ -498,6 +509,7 @@ export class DynamicIslandWindowController {
     const windows = [...this.#windows.values()];
     this.#windows.clear();
     this.#interactiveDisplays.clear();
+    this.#revealedDisplays.clear();
     this.#notchSizes.clear();
     this.#inputRegions.clear();
     this.#keyboardReturn.clear();

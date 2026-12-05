@@ -212,6 +212,7 @@ export interface BrowserTakeoverPage {
 export interface SetDynamicIslandInteractiveInput {
   interactive: boolean;
   keyboard?: boolean;
+  reveal?: boolean;
 }
 
 export interface DynamicIslandNotchSize {
@@ -265,7 +266,8 @@ export function isDynamicIslandInteractive(value: unknown): value is SetDynamicI
   return (
     isDynamicRecord(value) &&
     isBoolean(value.interactive) &&
-    (value.keyboard === undefined || isBoolean(value.keyboard))
+    (value.keyboard === undefined || isBoolean(value.keyboard)) &&
+    (value.reveal === undefined || isBoolean(value.reveal))
   );
 }
 

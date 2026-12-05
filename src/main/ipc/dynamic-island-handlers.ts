@@ -94,7 +94,7 @@ export function dynamicIslandIpcHandlers({
         dynamicIsland.performHaptic();
       }),
       setInteractive: authorizedHandler(fromOverlayRenderer, parseDynamicIslandInteractive, (event, state) =>
-        dynamicIsland.setInteractive(event.sender.id, state.interactive, state.keyboard),
+        dynamicIsland.setInteractive(event.sender.id, state.interactive, state.keyboard, state.reveal),
       ),
       setInputRegion: authorizedHandler(fromOverlayRenderer, parseDynamicIslandInputRegion, (event, rects) =>
         dynamicIsland.setInputRegion(event.sender.id, rects),

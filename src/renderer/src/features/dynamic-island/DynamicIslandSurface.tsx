@@ -159,6 +159,7 @@ export function DynamicIslandSurface() {
     autoOpened = true;
     setFocus("urgent");
     setViewState("expanded");
+    void syncInteractive();
     autoOpenTimer = setTimeout(() => {
       autoOpenTimer = undefined;
       if (autoOpened && !pointerInside && !focusInside) closeAutoOpened();
@@ -170,6 +171,7 @@ export function DynamicIslandSurface() {
     autoOpenTimer = undefined;
     autoOpened = false;
     if (viewState() === "expanded") changeViewState("compact", "hover-exit");
+    void syncInteractive();
   }
 
   function commitPresentation(next: DynamicIslandPresentation): void {
@@ -218,7 +220,11 @@ export function DynamicIslandSurface() {
 
   function syncInteractive(): Promise<void> {
     const interactive = pointerInside || focusInside;
-    return dynamicIslandPort().dynamicIsland.setInteractive({ interactive, keyboard: interactive && keyboardInside });
+    return dynamicIslandPort().dynamicIsland.setInteractive({
+      interactive,
+      keyboard: interactive && keyboardInside,
+      reveal: !interactive && autoOpened,
+    });
   }
 
   function beginPointerInteraction(): void {

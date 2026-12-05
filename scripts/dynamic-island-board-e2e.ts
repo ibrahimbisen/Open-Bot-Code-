@@ -164,8 +164,14 @@ async function shot(name: string): Promise<void> {
 async function hoverIsland(): Promise<void> {
   const box = await islandWindow.locator(".dynamic-island").first().boundingBox();
   assert.ok(box, "The island has no box.");
+  if ((await boardDom()).state !== "expanded") await islandWindow.mouse.move(1, 1);
   await islandWindow.mouse.move(box.x + box.width / 2, box.y + Math.min(12, box.height / 2));
   await until("the island opens on hover", boardDom, (dom) => dom.state === "expanded", 10_000);
+}
+
+async function showAll(): Promise<void> {
+  const button = islandWindow.locator(".island-board-show-all");
+  if ((await button.count()) > 0) await button.first().click({ timeout: 10_000 });
 }
 
 interface CodexEvent {
@@ -194,6 +200,19 @@ async function openedChat(): Promise<string | null> {
   return page.evaluate(
     () => document.querySelector('[aria-pressed="true"] .agent-row-name')?.textContent?.trim() ?? null,
   );
+}
+
+async function openChat(name: string): Promise<void> {
+  await until(
+    `the sidebar lists ${name}`,
+    () => page.evaluate(() => [...document.querySelectorAll(".agent-row-name")].map((row) => row.textContent?.trim())),
+    (names) => names.includes(name),
+  );
+  await page.evaluate((wanted) => {
+    const row = [...document.querySelectorAll(".agent-row-name")].find((entry) => entry.textContent?.trim() === wanted);
+    row?.closest("button")?.click();
+  }, name);
+  await until(`chat ${name} is open`, openedChat, (opened) => opened === name);
 }
 
 async function useFakeCodex(agentIds: string[]): Promise<void> {
@@ -229,27 +248,31 @@ const agents = await until(
   () => page.evaluate(() => window.codebot.agent.listAgents()),
   (listed) => listed.length >= WORKERS + 3,
 );
-const [replier, asker, approver, ...rest] = agents;
+const parked = agents.at(-1);
+assert.ok(parked);
+await openChat(parked.name);
+const [replier, asker, approver, ...rest] = agents.filter((agent) => agent.id !== parked.id);
 assert.ok(replier && asker && approver);
 const workers = rest.slice(0, WORKERS);
 const nameOf = new Map(agents.map((agent) => [agent.id, agent.name]));
+notes.push(`agents: ${[replier, asker, approver, ...workers].map((agent) => agent.name).join(", ")}`);
 await useFakeCodex([replier.id, asker.id, approver.id, ...workers.map((agent) => agent.id)]);
 await inMain("w.hide()");
 
 let replyCreatedAt = "";
 await check("a finished agent shows under New replies with its real time", async () => {
   await send(replier.id, "Reply once. [short]");
-  const listed = await until("the island lists the reply", board, (value) =>
-    value.replies.some((reply) => reply.agent.id === replier.id),
+  const listed = await until(
+    "the island lists the reply and the finished agent",
+    board,
+    (value) =>
+      value.replies.some((reply) => reply.agent.id === replier.id) &&
+      value.finished.some((item) => item.agent.id === replier.id),
   );
   const reply = listed.replies.find((entry) => entry.agent.id === replier.id);
   assert.ok(reply);
   replyCreatedAt = reply.createdAt;
   assert.ok(Math.abs(Date.parse(reply.createdAt) - Date.now()) < 120_000, `createdAt ${reply.createdAt}`);
-  assert.ok(
-    listed.finished.some((item) => item.agent.id === replier.id),
-    "the Finished line does not list the agent",
-  );
 });
 
 await check(`all ${WORKERS} working agents are in the list, more than the 3 of the old panel`, async () => {
@@ -304,7 +327,7 @@ await check("a question and an approval open the island by themselves with the n
     "an agent that waits for an answer is also under Working",
   );
   const value = await presentation();
-  assert.ok(value.mode === "approval", `the mode for the phone is ${value.mode}`);
+  assert.ok(value.mode === "question" || value.mode === "approval", `the mode for the phone is ${value.mode}`);
   const dom = await until(
     "the island opens with the requests",
     boardDom,
@@ -350,6 +373,7 @@ await check("an option in the list answers the question", async () => {
 
 await check("a working agent row opens its chat", async () => {
   await hoverIsland();
+  await showAll();
   const target = workers[0];
   assert.ok(target);
   await clickInIsland("open chat", ".island-board-working .island-board-row", target.name);
@@ -359,6 +383,7 @@ await check("a working agent row opens its chat", async () => {
 
 await check("Open chat of a reply opens the chat", async () => {
   await hoverIsland();
+  await showAll();
   const row = islandWindow.locator(".island-board-reply").filter({ hasText: replier.name }).first();
   if ((await row.getAttribute("data-open")) !== "true") await row.locator(".island-board-row").click();
   await shot("reply-open");

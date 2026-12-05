@@ -8,7 +8,7 @@ import type {
 } from "@codebot/contracts/ipc";
 import type { AppFormat, AppTextKey, AppTranslate } from "@codebot/i18n";
 import type { JSX } from "@solidjs/web";
-import { type Accessor, createEffect, createMemo, createSignal, For, onSettled, Show, untrack } from "solid-js";
+import { type Accessor, createEffect, createSignal, For, onSettled, Show, untrack } from "solid-js";
 import { Badge } from "../../badge";
 import { Button, IconButton } from "../../button";
 import { Bot, Check, ChevronDown, MessageCircleQuestionMark, Monitor, OctagonX, SquareTerminal } from "../../icons";
@@ -191,18 +191,7 @@ export function IslandBoardPanel(props: IslandBoardPanelProps): JSX.Element {
       if (focus === "overview") setShowAll(true);
     },
   );
-  const attentionOrder = createMemo((previous?: string[]) => {
-    const keys = props.board.attention.map(islandBoardAttentionKey);
-    if (!previous) return keys;
-    const present = new Set(keys);
-    const kept = previous.filter((key) => present.has(key));
-    const known = new Set(kept);
-    return [...kept, ...keys.filter((key) => !known.has(key))];
-  });
-  const attention = createMemo(() => {
-    const entries = new Map(props.board.attention.map((entry) => [islandBoardAttentionKey(entry), entry]));
-    return attentionOrder().flatMap((key) => entries.get(key) ?? []);
-  });
+  const attention = () => props.board.attention;
   const [chosenRequest, setChosenRequest] = createSignal<string>();
   const openRequest = () => {
     const chosen = chosenRequest();
@@ -283,7 +272,13 @@ export function IslandBoardPanel(props: IslandBoardPanelProps): JSX.Element {
                         </time>
                       </Button>
                       <Show when={open()}>
-                        <div class="island-board-body">{props.renderRequest(entry())}</div>
+                        <div
+                          class="island-board-body"
+                          onFocusIn={() => setChosenRequest(islandBoardAttentionKey(entry()))}
+                          onPointerDown={() => setChosenRequest(islandBoardAttentionKey(entry()))}
+                        >
+                          {props.renderRequest(entry())}
+                        </div>
                       </Show>
                     </li>
                   );
