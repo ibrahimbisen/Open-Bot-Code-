@@ -61,7 +61,7 @@ const DynamicIsland = createSimpleContext({
         presentationScheduled = false;
         publishTimer = undefined;
         lastPublishedAt = performance.now();
-        const presentation = coordinator.presentation(serverOrder());
+        const presentation = coordinator.presentation(serverOrder(), { board: true });
         const serialized = JSON.stringify(presentation);
         if (serialized === publishedPresentation) return;
         publishedPresentation = serialized;

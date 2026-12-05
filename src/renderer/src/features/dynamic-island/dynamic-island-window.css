@@ -7,6 +7,7 @@
 @import "@codebot/ui/styles.css";
 @import "@codebot/ui/features/dynamic-island/dynamic-island.css";
 @import "@codebot/ui/features/dynamic-island/dynamic-island-surface.css";
+@import "@codebot/ui/features/dynamic-island/dynamic-island-board.css";
 @import "../../styles/base.css";
 @import "@codebot/ui/styles/sr-only.css";
 @import "@codebot/ui/styles/app-globals.css";

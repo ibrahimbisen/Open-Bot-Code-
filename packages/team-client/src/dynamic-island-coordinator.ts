@@ -3,6 +3,7 @@ import type {
   AgentEvent,
   AgentRuntimeWorkItem,
   DynamicIslandAction,
+  DynamicIslandBoard,
   DynamicIslandPresentation,
   QueueSnapshot,
   ScopedAgentEvent,
@@ -10,12 +11,17 @@ import type {
 import { cleanAgentMessageText } from "./agent-message-text";
 import {
   countDynamicIslandAttention,
+  createDynamicIslandBoard,
   createDynamicIslandPresentation,
+  type DynamicIslandBoardSources,
   type DynamicIslandMessageSource,
   type DynamicIslandPresentationInput,
   type DynamicIslandText,
+  mergeDynamicIslandBoards,
   selectDynamicIslandPresentation,
 } from "./dynamic-island-presentation";
+
+const FINISHED_MEMORY = 10;
 
 type ServerRuntime = DynamicIslandPresentationInput & {
   turnProgress: Record<string, { turnId: string; detail: string; running?: boolean; activity?: string } | undefined>;
@@ -28,6 +34,9 @@ type ServerRuntime = DynamicIslandPresentationInput & {
   dismissedFailures: Map<string, string>;
   rawMessageBodies: Map<string, string>;
   receivedRuntimeSnapshot: boolean;
+  workStarts: Map<string, { workId: string; at: string }>;
+  attentionSince: Map<string, string>;
+  finished: Array<{ agentId: string; at: string }>;
 };
 
 export class DynamicIslandCoordinator {
@@ -125,6 +134,11 @@ export class DynamicIslandCoordinator {
       dismissedFailures,
       rawMessageBodies,
       receivedRuntimeSnapshot: previous?.receivedRuntimeSnapshot ?? false,
+      subagents: { ...(input.subagents ?? previous?.subagents) },
+      backgroundWork: { ...(input.backgroundWork ?? previous?.backgroundWork) },
+      workStarts: previous?.workStarts ?? new Map(),
+      attentionSince: previous?.attentionSince ?? new Map(),
+      finished: (previous?.finished ?? []).filter((entry) => agentIds.has(entry.agentId)),
     });
   }
 
@@ -232,6 +246,7 @@ export class DynamicIslandCoordinator {
         ) {
           runtime.completedAgents.add(event.agentId);
         }
+        if (event.status === "completed" && !event.quiet) recordFinished(runtime, event.agentId);
         if (event.quiet && serverId !== activeServerId) this.#takeBackTurnReplies(runtime, event.agentId, event.turnId);
         runtime.turnReplies.delete(event.agentId);
         runtime.activeTurns[event.agentId] = null;
@@ -334,20 +349,25 @@ export class DynamicIslandCoordinator {
     return turnId ? { agentId, turnId } : null;
   }
 
-  presentation(serverOrder: readonly string[]): DynamicIslandPresentation {
+  presentation(serverOrder: readonly string[], options?: { board?: boolean }): DynamicIslandPresentation {
     const text = this.#text();
     let attentionCount = 0;
+    const boards: DynamicIslandBoard[] = [];
     const ordered = serverOrder.flatMap((serverId) => {
       const stored = this.#servers.get(serverId);
       if (!stored) return [];
-      const runtime = withoutQuietAgents(
-        { ...stored, failedTurns: undismissedFailures(stored) },
-        this.#quietAgentIds(serverId),
-      );
+      const quiet = this.#quietAgentIds(serverId);
+      const runtime = withoutQuietAgents({ ...stored, failedTurns: undismissedFailures(stored) }, quiet);
       attentionCount += countDynamicIslandAttention(runtime, text);
+      if (options?.board) {
+        const tracked = trackBoardTimes(stored, quiet);
+        boards.push(createDynamicIslandBoard(runtime, text, tracked.sources));
+        tracked.prune();
+      }
       return [createDynamicIslandPresentation(runtime, text)];
     });
-    return selectDynamicIslandPresentation(ordered, attentionCount);
+    const selected = selectDynamicIslandPresentation(ordered, attentionCount);
+    return options?.board ? { ...selected, board: mergeDynamicIslandBoards(boards) } : selected;
   }
 
   #runtime(serverId: string): ServerRuntime {
@@ -374,6 +394,11 @@ export class DynamicIslandCoordinator {
       dismissedFailures: new Map(),
       rawMessageBodies: new Map(),
       receivedRuntimeSnapshot: false,
+      subagents: {},
+      backgroundWork: {},
+      workStarts: new Map(),
+      attentionSince: new Map(),
+      finished: [],
     };
     this.#servers.set(serverId, runtime);
     return runtime;
@@ -490,6 +515,10 @@ export class DynamicIslandCoordinator {
         ...Object.fromEntries(snapshot.pendingApprovals.map((approval) => [approval.agentId, approval])),
       },
       failedTurns: Object.fromEntries(snapshot.failedTurns.map((turn) => [turn.agentId, turn.turnId])),
+      subagents: Object.fromEntries(
+        (snapshot.subagentTurns ?? []).flatMap(({ agentId, running }) => (running ? [[agentId, running]] : [])),
+      ),
+      backgroundWork: countByAgent(snapshot.backgroundWork ?? []),
     });
     const nextRuntime = this.#runtime(serverId);
     nextRuntime.incomingMessageAnchors = incomingMessageAnchors;
@@ -512,6 +541,50 @@ function withoutQuietAgents(runtime: ServerRuntime, quiet: ReadonlySet<string>):
     unreadReplies: loud(runtime.unreadReplies),
     failedTurns: loud(runtime.failedTurns),
   };
+}
+
+function trackBoardTimes(
+  runtime: ServerRuntime,
+  quiet: ReadonlySet<string>,
+): { sources: DynamicIslandBoardSources; prune: () => void } {
+  const now = new Date().toISOString();
+  const seenWork = new Set<string>();
+  const seenAttention = new Set<string>();
+  const prune = () => {
+    for (const agentId of runtime.workStarts.keys()) if (!seenWork.has(agentId)) runtime.workStarts.delete(agentId);
+    for (const key of runtime.attentionSince.keys()) if (!seenAttention.has(key)) runtime.attentionSince.delete(key);
+  };
+  const sources: DynamicIslandBoardSources = {
+    workStart: (agentId, workId) => {
+      seenWork.add(agentId);
+      const known = runtime.workStarts.get(agentId);
+      if (known?.workId === workId) return known.at;
+      runtime.workStarts.set(agentId, { workId, at: now });
+      return now;
+    },
+    attentionSince: (key) => {
+      seenAttention.add(key);
+      const known = runtime.attentionSince.get(key);
+      if (known) return known;
+      runtime.attentionSince.set(key, now);
+      return now;
+    },
+    finished: runtime.finished.filter((entry) => !quiet.has(entry.agentId)),
+  };
+  return { sources, prune };
+}
+
+function recordFinished(runtime: ServerRuntime, agentId: string): void {
+  runtime.finished = [
+    { agentId, at: new Date().toISOString() },
+    ...runtime.finished.filter((entry) => entry.agentId !== agentId),
+  ].slice(0, FINISHED_MEMORY);
+}
+
+function countByAgent(work: ReadonlyArray<{ agentId: string }>): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const { agentId } of work) counts[agentId] = (counts[agentId] ?? 0) + 1;
+  return counts;
 }
 
 function undismissedFailures(runtime: ServerRuntime): ServerRuntime["failedTurns"] {

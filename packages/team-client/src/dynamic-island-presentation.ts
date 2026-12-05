@@ -2,9 +2,13 @@ import { INPUT_LIMITS } from "@codebot/contracts/input-limits";
 import {
   type AgentApproval,
   type AgentEvent,
+  DYNAMIC_ISLAND_BOARD_LIMIT,
+  DYNAMIC_ISLAND_FINISHED_LIMIT,
   DYNAMIC_ISLAND_MAX_COUNT,
   type DynamicIslandAgentIdentity,
   type DynamicIslandApprovalItem,
+  type DynamicIslandAttentionEntry,
+  type DynamicIslandBoard,
   type DynamicIslandFailureItem,
   type DynamicIslandPresentation,
   type DynamicIslandPromptItem,
@@ -47,6 +51,14 @@ export interface DynamicIslandPresentationInput {
   pendingPrompts: Record<string, PromptEvent | BrowserTakeoverEvent | undefined>;
   pendingApprovals: Record<string, AgentApproval | undefined>;
   failedTurns: Record<string, string | undefined>;
+  subagents?: Record<string, number>;
+  backgroundWork?: Record<string, number>;
+}
+
+export interface DynamicIslandBoardSources {
+  workStart: (agentId: string, workId: string) => string;
+  attentionSince: (key: string) => string;
+  finished: readonly { agentId: string; at: string }[];
 }
 
 export interface DynamicIslandAgentSource {
@@ -146,7 +158,89 @@ export function createDynamicIslandPresentation(
   return { serverId: input.serverId, mode: "idle" };
 }
 
+export function createDynamicIslandBoard(
+  input: DynamicIslandPresentationInput,
+  text: DynamicIslandText,
+  sources: DynamicIslandBoardSources,
+): DynamicIslandBoard {
+  const visibleAgents = input.agents.filter((agent) => agent.notifications);
+  const agentsById = new Map(visibleAgents.map((agent) => [agent.id, agent]));
+  const attention = collectAttention(input, agentsById, text).map(
+    (candidate): DynamicIslandAttentionEntry => ({
+      serverId: input.serverId,
+      since: sources.attentionSince(dynamicIslandAttentionKey(candidate)),
+      ...candidate,
+    }),
+  );
+  const waiting = new Set(attention.map((entry) => entry.item.agent.id));
+  const workingAgents = visibleAgents.filter((agent) => !waiting.has(agent.id) && isAgentWorking(agent.id, input));
+  const working = workingAgents.map((agent) => {
+    const workId = dynamicIslandWorkId(agent.id, input);
+    return {
+      serverId: input.serverId,
+      agent: agentIdentity(agent),
+      task: currentTask(agent.id, input.queues, text),
+      turnId: input.activeTurns[agent.id] ?? null,
+      startedAt: workId ? sources.workStart(agent.id, workId) : null,
+      subagents: islandCount(input.subagents?.[agent.id] ?? 0),
+      background: islandCount(input.backgroundWork?.[agent.id] ?? 0),
+    };
+  });
+  const workingIds = new Set(workingAgents.map((agent) => agent.id));
+  const replies = unreadMessages(input, visibleAgents).map((message) => ({
+    serverId: input.serverId,
+    ...message,
+    unreadCount: islandCount(input.unreadReplies[message.agent.id] ?? 0),
+  }));
+  const finished = sources.finished.flatMap(({ agentId, at }) => {
+    const agent = agentsById.get(agentId);
+    return agent && !workingIds.has(agentId)
+      ? [{ serverId: input.serverId, agent: agentIdentity(agent), finishedAt: at }]
+      : [];
+  });
+  return { attention, working, replies, finished };
+}
+
+export function mergeDynamicIslandBoards(boards: readonly DynamicIslandBoard[]): DynamicIslandBoard {
+  const attention = boards
+    .flatMap((board) => board.attention)
+    .sort(
+      (left, right) =>
+        timestamp(right.since) - timestamp(left.since) ||
+        presentationPriority(left.mode) - presentationPriority(right.mode),
+    );
+  const replies = boards
+    .flatMap((board) => board.replies)
+    .sort((left, right) => timestamp(right.createdAt) - timestamp(left.createdAt));
+  const finished = boards
+    .flatMap((board) => board.finished)
+    .sort((left, right) => timestamp(right.finishedAt) - timestamp(left.finishedAt));
+  return {
+    attention: attention.slice(0, DYNAMIC_ISLAND_BOARD_LIMIT),
+    working: boards.flatMap((board) => board.working).slice(0, DYNAMIC_ISLAND_BOARD_LIMIT),
+    replies: replies.slice(0, DYNAMIC_ISLAND_BOARD_LIMIT),
+    finished: finished.slice(0, DYNAMIC_ISLAND_FINISHED_LIMIT),
+  };
+}
+
+function dynamicIslandWorkId(agentId: string, input: DynamicIslandPresentationInput): string | null {
+  return runningDelivery(input.queues[agentId])?.id ?? input.activeTurns[agentId] ?? null;
+}
+
+function dynamicIslandAttentionKey(candidate: AttentionCandidate): string {
+  const id = candidate.mode === "failed" ? candidate.item.turnId : String(candidate.item.requestId);
+  return `${candidate.mode}\u0000${candidate.item.agent.id}\u0000${id}`;
+}
+
+function timestamp(value: string | null): number {
+  return value ? messageTimestamp(value) : 0;
+}
+
 function latestUnreadMessage(input: DynamicIslandPresentationInput, agents: readonly DynamicIslandAgentSource[]) {
+  return unreadMessages(input, agents)[0];
+}
+
+function unreadMessages(input: DynamicIslandPresentationInput, agents: readonly DynamicIslandAgentSource[]) {
   return agents
     .filter((agent) => (input.unreadReplies[agent.id] ?? 0) > 0)
     .flatMap((agent) => {
@@ -159,7 +253,7 @@ function latestUnreadMessage(input: DynamicIslandPresentationInput, agents: read
       const createdAt = message?.createdAt || agent.updatedAt || message?.time || new Date(0).toISOString();
       return [{ agent: agentIdentity(agent), messageId, text: truncate(text, 600), createdAt }];
     })
-    .sort((left, right) => messageTimestamp(right.createdAt) - messageTimestamp(left.createdAt))[0];
+    .sort((left, right) => messageTimestamp(right.createdAt) - messageTimestamp(left.createdAt));
 }
 
 function messageTimestamp(value: string): number {
