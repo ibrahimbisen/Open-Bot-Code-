@@ -66,6 +66,16 @@ export function islandBoardIsBusy(board: DynamicIslandBoard | undefined): board 
   return board !== undefined && (board.attention.length > 0 || board.working.length > 0 || board.replies.length > 0);
 }
 
+export function islandPlainText(text: string): string {
+  const plain = text
+    .replace(/```[^\n]*\n?/gu, " ")
+    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gmu, "")
+    .replace(/\*\*|__|`/gu, "")
+    .replace(/\s+/gu, " ")
+    .trim();
+  return plain || text;
+}
+
 export function islandTimeAgo(t: AppTranslate, format: AppFormat, value: string | null, now: number): string {
   const time = value ? Date.parse(value) : Number.NaN;
   if (!Number.isFinite(time) || time <= 0) return "";
@@ -287,17 +297,7 @@ export function IslandBoardPanel(props: IslandBoardPanelProps): JSX.Element {
             </ul>
           </section>
         </Show>
-        <Show
-          when={showAll() || attention().length === 0}
-          fallback={
-            <Show when={rest()}>
-              <Button variant="ghost" size="sm" class="island-board-show-all" onClick={() => setShowAll(true)}>
-                <ChevronDown aria-hidden="true" />
-                {showAllLabel()}
-              </Button>
-            </Show>
-          }
-        >
+        <Show when={showAll() || attention().length === 0}>
           <Show when={props.board.working.length > 0}>
             <section class="island-board-section" aria-label={t("island.board.working")}>
               <BoardHeading title={t("island.board.working")} count={props.board.working.length} tone="working" />
@@ -339,7 +339,7 @@ export function IslandBoardPanel(props: IslandBoardPanelProps): JSX.Element {
                               </span>
                             </Show>
                           </span>
-                          <span class="island-board-text">{reply().text}</span>
+                          <span class="island-board-text">{islandPlainText(reply().text)}</span>
                           <time class="island-board-time" datetime={reply().createdAt}>
                             {islandTimeAgo(t, format, reply().createdAt, now())}
                           </time>
@@ -364,6 +364,12 @@ export function IslandBoardPanel(props: IslandBoardPanelProps): JSX.Element {
           </Show>
         </Show>
       </section>
+      <Show when={!showAll() && attention().length > 0 && rest()}>
+        <Button variant="ghost" size="sm" class="island-board-show-all" onClick={() => setShowAll(true)}>
+          <ChevronDown aria-hidden="true" />
+          {showAllLabel()}
+        </Button>
+      </Show>
     </div>
   );
 }

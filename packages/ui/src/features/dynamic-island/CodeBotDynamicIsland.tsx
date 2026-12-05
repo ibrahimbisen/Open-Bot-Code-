@@ -79,6 +79,7 @@ import {
   islandAttentionTag,
   islandBoardAgents,
   islandBoardIsBusy,
+  islandPlainText,
 } from "./IslandBoard";
 import { playIdleGreetingMotion } from "./idle-greeting-motion";
 
@@ -1742,7 +1743,7 @@ function BoardReply(props: {
   const { t } = useText();
   return (
     <div class="island-board-request">
-      <p class="island-board-request-detail island-board-reply-text">{props.reply.text}</p>
+      <p class="island-board-request-detail island-board-reply-text">{islandPlainText(props.reply.text)}</p>
       <div class="island-board-reply-actions">
         <Show when={props.inlineReply}>
           <IslandReplyField
