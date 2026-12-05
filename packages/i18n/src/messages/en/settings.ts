@@ -13,6 +13,7 @@ export const messages = defineMessages("settings", {
     "Show the blurred desktop behind the window. Websites and menus then use the app theme.",
   "settings.interfaceSize.title": "Interface size",
   "settings.interfaceSize.description": "The size of text and controls in OpenBot Code.",
+  "settings.agentRowSize.description": "The height of each agent in the sidebar. Large also shows the last message.",
   "settings.interfaceFont.title": "Interface font",
   "settings.interfaceFont.description": "The font of menus, chats and settings.",
   "settings.interfaceFont.default": "Default (Inter)",

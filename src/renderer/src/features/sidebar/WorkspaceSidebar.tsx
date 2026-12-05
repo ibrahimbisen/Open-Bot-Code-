@@ -12,6 +12,7 @@ import { useText } from "@codebot/ui/text";
 import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import { z } from "zod";
 import { appPort } from "../../app-port";
+import { changeAgentRowSize, useAgentRowSize } from "../../appearance-choice";
 import { type ChatHistoryEntry, chatHistoryKeys } from "../../chat-history";
 import { useLayout } from "../../layout";
 import { DirectConversation } from "../../lazy-views";
@@ -55,6 +56,7 @@ type ProjectPlacements = z.infer<typeof projectPlacementsSchema>;
 export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
   const { t } = useText();
   const layout = useLayout();
+  const agentRowSize = useAgentRowSize();
   const platform = usePlatform();
   const channels = useChannels();
   const advanced = useAdvancedFeatures();
@@ -410,8 +412,8 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         layoutMutable={activeServerSupportsCapability("sidebar-layout")}
         chatOrder={layout.sidebarChatOrder()}
         onChatOrderChange={layout.setSidebarChatOrder}
-        rowSize={layout.sidebarRowSize()}
-        onRowSizeChange={layout.setSidebarRowSize}
+        rowSize={agentRowSize()}
+        onRowSizeChange={changeAgentRowSize}
         tabIds={sidebarTabIds()}
         onTabIdsChange={setSidebarTabIds}
         foldersSupported={activeServerSupportsCapability("sidebar-folders-v1")}

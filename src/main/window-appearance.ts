@@ -1,5 +1,6 @@
 import {
   type AppAppearancePreference,
+  DEFAULT_AGENT_ROW_SIZE,
   DEFAULT_APP_APPEARANCE,
   DEFAULT_TRANSPARENT_WINDOW,
   selectedThemePalette,
@@ -19,6 +20,7 @@ let current: AppAppearancePreference = {
   chatBackgroundDark: null,
   interfaceFont: null,
   codeFont: null,
+  agentRowSize: DEFAULT_AGENT_ROW_SIZE,
 };
 const listeners = new Set<() => void>();
 

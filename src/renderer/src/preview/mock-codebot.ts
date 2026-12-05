@@ -90,6 +90,7 @@ import {
   DEFAULT_AGENT_ACCESS,
   DEFAULT_AGENT_DEFAULTS,
   DEFAULT_AGENT_MEMORY_LIMIT,
+  DEFAULT_AGENT_ROW_SIZE,
   DEFAULT_APP_APPEARANCE,
   DEFAULT_APP_INTERFACE_SIZE,
   DEFAULT_APP_LOGO_COLOR,
@@ -549,6 +550,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     chatBackgroundDark: null,
     interfaceFont: null,
     codeFont: null,
+    agentRowSize: DEFAULT_AGENT_ROW_SIZE,
   };
   const appearanceListeners = new Set<(preference: AppAppearancePreference) => void>();
   let interfaceSizePreference: AppInterfaceSizePreference = { percent: DEFAULT_APP_INTERFACE_SIZE };

@@ -1,8 +1,10 @@
 import {
   type AppAppearancePreference,
   type AppThemePalette,
+  DEFAULT_AGENT_ROW_SIZE,
   DEFAULT_APP_APPEARANCE,
   DEFAULT_TRANSPARENT_WINDOW,
+  isAgentRowSize,
   isAppAppearance,
   isAppFontFamily,
   isAppThemePaletteId,
@@ -25,6 +27,7 @@ type StoredAppearancePreference = Pick<
   | "chatBackgroundDark"
   | "interfaceFont"
   | "codeFont"
+  | "agentRowSize"
 > & {
   themeChosen: boolean;
 };
@@ -37,6 +40,7 @@ const DEFAULT_PREFERENCE: StoredAppearancePreference = {
   chatBackgroundDark: null,
   interfaceFont: null,
   codeFont: null,
+  agentRowSize: DEFAULT_AGENT_ROW_SIZE,
   themeChosen: false,
 };
 
@@ -53,6 +57,7 @@ const readAppearancePreference = Effect.fn("AppearancePreference.read")(function
         chatBackgroundDark: isChatBackgroundColor(parsed.chatBackgroundDark) ? parsed.chatBackgroundDark : null,
         interfaceFont: isAppFontFamily(parsed.interfaceFont) ? parsed.interfaceFont : null,
         codeFont: isAppFontFamily(parsed.codeFont) ? parsed.codeFont : null,
+        agentRowSize: isAgentRowSize(parsed.agentRowSize) ? parsed.agentRowSize : DEFAULT_AGENT_ROW_SIZE,
         themeChosen: parsed.themeChosen !== false,
       };
     }),
@@ -106,6 +111,7 @@ export class AppearanceService {
       chatBackgroundDark: this.#preference.chatBackgroundDark,
       interfaceFont: this.#preference.interfaceFont,
       codeFont: this.#preference.codeFont,
+      agentRowSize: this.#preference.agentRowSize,
     };
   }
 

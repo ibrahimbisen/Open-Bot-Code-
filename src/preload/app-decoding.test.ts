@@ -216,6 +216,7 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
       chatBackgroundDark: null,
       interfaceFont: null,
       codeFont: null,
+      agentRowSize: "medium",
     } satisfies AppAppearancePreference,
   ],
   [
@@ -230,6 +231,7 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
       chatBackgroundDark: null,
       interfaceFont: null,
       codeFont: null,
+      agentRowSize: "large",
     },
   ],
   [
@@ -244,6 +246,7 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
       chatBackgroundDark: "#162232",
       interfaceFont: null,
       codeFont: null,
+      agentRowSize: "small",
     } satisfies AppAppearancePreference,
   ],
   [
@@ -258,6 +261,7 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
       chatBackgroundDark: null,
       interfaceFont: "Noto Sans Arabic",
       codeFont: "JetBrains Mono",
+      agentRowSize: "medium",
     } satisfies AppAppearancePreference,
   ],
   ["installed fonts", decodeInstalledFonts, ["Al Bayan", "DejaVu Sans", "Noto Kufi Arabic"]],
@@ -512,6 +516,22 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
       chatBackgroundDark: null,
       interfaceFont: 'Arial"; background: url(x)',
       codeFont: null,
+      agentRowSize: "medium",
+    },
+  ],
+  [
+    "an agent row size that is not listed",
+    decodeAppAppearancePreference,
+    {
+      appearance: "dark",
+      transparentWindow: false,
+      palette: null,
+      palettes: [],
+      chatBackgroundLight: null,
+      chatBackgroundDark: null,
+      interfaceFont: null,
+      codeFont: null,
+      agentRowSize: "huge",
     },
   ],
   ["an installed font with a semicolon", decodeInstalledFonts, ["Arial", "Menlo; color: red"]],
@@ -526,6 +546,7 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
       palettes: [],
       chatBackgroundLight: null,
       chatBackgroundDark: "red; background: url(x)",
+      agentRowSize: "medium",
     },
   ],
   [

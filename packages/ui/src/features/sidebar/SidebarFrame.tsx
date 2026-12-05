@@ -1,14 +1,15 @@
+import { type AgentRowSize, DEFAULT_AGENT_ROW_SIZE } from "@codebot/contracts/app-appearance";
 import { For, type ParentProps } from "solid-js";
 import { useText } from "../../text";
 
-export function SidebarFrame(props: ParentProps<{ compact?: boolean; rowSize?: string }>) {
+export function SidebarFrame(props: ParentProps<{ compact?: boolean; rowSize?: AgentRowSize | undefined }>) {
   const { t } = useText();
   return (
     <aside
       id="agent-sidebar"
       aria-label={t("sidebar.frame.label")}
       class={["sidebar panel-edge", { "sidebar-compact": props.compact === true }]}
-      data-row-size={props.rowSize ?? "large"}
+      data-row-size={props.rowSize ?? DEFAULT_AGENT_ROW_SIZE}
     >
       <SidebarPlushRingFilters />
       {props.children}

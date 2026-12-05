@@ -489,11 +489,6 @@ export const BackgroundProcesses: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-export const RunningSubagentsSmall: Story = {
-  args: { ...RunningSubagents.args, rowSize: "small" },
-  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
-};
-
 function storyThread(id: string, title: string, minutes: number, status: ThreadItem["status"], unread = 0): ThreadItem {
   return {
     id,
@@ -720,6 +715,44 @@ export const FolderIdle: Story = {
 export const FolderWorkingReducedMotion: Story = {
   ...FolderWorkingNested,
   parameters: { chromatic: { prefersReducedMotion: "reduce" } },
+};
+
+const rowSizeStates: Record<string, SidebarAgentState> = {
+  chief: { kind: "working" },
+  research: { kind: "unread", count: 3 },
+  sales: { kind: "working" },
+  "stress-agent-3": { kind: "working" },
+};
+const rowSizeMoods: Record<string, AvatarMood> = { chief: "working", sales: "working", "stress-agent-3": "working" };
+const rowSizeArgs = {
+  ...folderWorkArgs,
+  agentStates: rowSizeStates,
+  agentMoods: rowSizeMoods,
+  agentSubagents: { chief: 2 },
+  agentProcesses: { sales: 1 },
+  channels: storyChannels.slice(1, 3),
+  onSelectChannel: fn(),
+  collapsedSectionIds: [folderIds.launch],
+};
+
+export const RowSizeLarge: Story = {
+  args: { ...rowSizeArgs, rowSize: "large" },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const RowSizeMedium: Story = {
+  args: { ...rowSizeArgs, rowSize: "medium" },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const RowSizeSmall: Story = {
+  args: { ...rowSizeArgs, rowSize: "small" },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const RowSizeSmallCompact: Story = {
+  args: { ...rowSizeArgs, rowSize: "small", compact: true },
+  decorators: [(Story) => <div style={{ width: "80px", height: "100vh" }}>{Story()}</div>],
 };
 
 export const FolderTabs: Story = {

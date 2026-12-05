@@ -1,10 +1,13 @@
 import {
+  type AgentRowSize,
   type AppAppearancePreference,
   type AppFontFamily,
   type AppThemePalette,
   type ChatBackgroundColor,
+  DEFAULT_AGENT_ROW_SIZE,
   DEFAULT_APP_APPEARANCE,
   DEFAULT_TRANSPARENT_WINDOW,
+  isAgentRowSize,
   isAppAppearance,
   isAppFontFamily,
   isAppThemePalette,
@@ -17,7 +20,7 @@ import {
   appearanceChangeOfSelectValue,
   appearanceSelectValue,
 } from "@codebot/ui/features/settings/AppearanceSelect";
-import { createSignal, onSettled } from "solid-js";
+import { createRoot, createSignal, onSettled } from "solid-js";
 import { applyAppFonts } from "./app-fonts";
 import { appPort } from "./app-port";
 import { applyChatBackground } from "./chat-background";
@@ -132,6 +135,28 @@ const CACHED_CHAT_BACKGROUND_LIGHT_KEY = "codebot.chatBackgroundLight";
 const CACHED_CHAT_BACKGROUND_DARK_KEY = "codebot.chatBackgroundDark";
 const CACHED_INTERFACE_FONT_KEY = "codebot.interfaceFont";
 const CACHED_CODE_FONT_KEY = "codebot.codeFont";
+const CACHED_AGENT_ROW_SIZE_KEY = "codebot.agentRowSize";
+
+function cachedAgentRowSize(): AgentRowSize {
+  try {
+    const size = window.localStorage.getItem(CACHED_AGENT_ROW_SIZE_KEY);
+    return isAgentRowSize(size) ? size : DEFAULT_AGENT_ROW_SIZE;
+  } catch {
+    return DEFAULT_AGENT_ROW_SIZE;
+  }
+}
+
+const agentRowSize = createRoot(() =>
+  optimisticChoice<AgentRowSize>(cachedAgentRowSize(), (next) =>
+    appPort()
+      .setAppAppearancePreference({ agentRowSize: next })
+      .then((preference) => preference.agentRowSize),
+  ),
+);
+
+export const useAgentRowSize = (): (() => AgentRowSize) => agentRowSize.value;
+
+export const changeAgentRowSize = agentRowSize.change;
 
 function cachedFont(key: string): AppFontFamily | null {
   const font = window.localStorage.getItem(key);
@@ -177,6 +202,7 @@ function cachedPreference(): AppAppearancePreference {
       chatBackgroundDark: cachedChatBackground(CACHED_CHAT_BACKGROUND_DARK_KEY),
       interfaceFont: cachedFont(CACHED_INTERFACE_FONT_KEY),
       codeFont: cachedFont(CACHED_CODE_FONT_KEY),
+      agentRowSize: cachedAgentRowSize(),
     };
   } catch {
     return {
@@ -188,6 +214,7 @@ function cachedPreference(): AppAppearancePreference {
       chatBackgroundDark: null,
       interfaceFont: null,
       codeFont: null,
+      agentRowSize: DEFAULT_AGENT_ROW_SIZE,
     };
   }
 }
@@ -203,6 +230,7 @@ function cachePreference(preference: AppAppearancePreference): void {
     cacheChatBackground(CACHED_CHAT_BACKGROUND_DARK_KEY, preference.chatBackgroundDark);
     cacheFont(CACHED_INTERFACE_FONT_KEY, preference.interfaceFont);
     cacheFont(CACHED_CODE_FONT_KEY, preference.codeFont);
+    window.localStorage.setItem(CACHED_AGENT_ROW_SIZE_KEY, preference.agentRowSize);
   } catch {}
 }
 
@@ -226,6 +254,7 @@ export function syncAppearance(options: { windowGlass?: boolean; sweep?: boolean
     applyThemePalette(selectedThemePalette(next));
     applyChatBackground(next);
     applyAppFonts(next);
+    agentRowSize.confirm(next.agentRowSize);
     showGlass();
   };
   let latest = preference;

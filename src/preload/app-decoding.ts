@@ -49,6 +49,7 @@ import {
   isAgentMemoryLimit,
   isAgentModel,
   isAgentProvider,
+  isAgentRowSize,
   isAppAppearance,
   isAppFontFamily,
   isAppInterfaceSize,
@@ -274,6 +275,7 @@ export function decodeAppAppearancePreference(value: unknown): AppAppearancePref
   if (typeof preference.transparentWindow !== "boolean") throw new Error("Invalid transparent window.");
   if (preference.palette !== null && !isAppThemePaletteId(preference.palette))
     throw new Error("Invalid theme palette.");
+  if (!isAgentRowSize(preference.agentRowSize)) throw new Error("Invalid agent row size.");
   const palettes = decodeList(preference.palettes, "theme palettes", decodeThemePalette);
   return {
     appearance: preference.appearance,
@@ -284,6 +286,7 @@ export function decodeAppAppearancePreference(value: unknown): AppAppearancePref
     chatBackgroundDark: decodeChatBackground(preference.chatBackgroundDark),
     interfaceFont: decodeFontFamily(preference.interfaceFont),
     codeFont: decodeFontFamily(preference.codeFont),
+    agentRowSize: preference.agentRowSize,
   };
 }
 

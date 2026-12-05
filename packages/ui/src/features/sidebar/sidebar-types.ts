@@ -1,3 +1,4 @@
+import type { AgentRowSize } from "@codebot/contracts/app-appearance";
 import type {
   AvatarColor,
   AvatarHue,
@@ -18,13 +19,11 @@ import type { SidebarPinnedItem } from "./sidebar-pins";
 
 export const SIDEBAR_HIDDEN_GROUP_OPEN_ID = "hidden-agents:open";
 
-export const SIDEBAR_ROW_SIZES = ["large", "medium", "small"] as const;
-export type SidebarRowSize = (typeof SIDEBAR_ROW_SIZES)[number];
 export const SIDEBAR_ROW_SIZE_LABEL = {
   large: "sidebar.rowSize.large",
   medium: "sidebar.rowSize.medium",
   small: "sidebar.rowSize.small",
-} as const satisfies Record<SidebarRowSize, AppTextKey>;
+} as const satisfies Record<AgentRowSize, AppTextKey>;
 
 export interface SidebarSectionMenuItem {
   id: string;
@@ -103,8 +102,8 @@ export interface SidebarProps {
   archivedAgents?: AgentProfile[] | undefined;
   onArchiveAgent?: ((agentId: string) => void) | undefined;
   onUnarchiveAgent?: ((agentId: string) => void) | undefined;
-  rowSize?: SidebarRowSize | undefined;
-  onRowSizeChange?: ((size: SidebarRowSize) => void) | undefined;
+  rowSize?: AgentRowSize | undefined;
+  onRowSizeChange?: ((size: AgentRowSize) => void) | undefined;
   onCreateProject?: (() => void) | undefined;
   sectionMenu?: ((sectionId: string) => SidebarSectionMenuItem[]) | undefined;
   lockedSectionIds?: ReadonlySet<string> | undefined;

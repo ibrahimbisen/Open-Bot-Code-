@@ -67,6 +67,7 @@ import {
   isAgentMemoryLimit,
   isAgentModel,
   isAgentProvider,
+  isAgentRowSize,
   isAppAppearance,
   isAppFontFamily,
   isAppInterfaceSize,
@@ -210,13 +211,22 @@ function parseFontFamily(value: unknown): AppFontFamily | null {
 
 export function parseAppAppearancePreference(input: unknown): SetAppAppearancePreferenceInput {
   if (!isDynamicRecord(input)) throw new Error("Appearance is required.");
-  const { appearance, transparentWindow, palette, chatBackgroundLight, chatBackgroundDark, interfaceFont, codeFont } =
-    input;
+  const {
+    appearance,
+    transparentWindow,
+    palette,
+    chatBackgroundLight,
+    chatBackgroundDark,
+    interfaceFont,
+    codeFont,
+    agentRowSize,
+  } = input;
   if (appearance !== undefined && !isAppAppearance(appearance)) throw new Error("Appearance is invalid.");
   if (transparentWindow !== undefined && typeof transparentWindow !== "boolean")
     throw new Error("Transparent window must be true or false.");
   if (palette !== undefined && palette !== null && !isAppThemePaletteId(palette))
     throw new Error("Theme palette is invalid.");
+  if (agentRowSize !== undefined && !isAgentRowSize(agentRowSize)) throw new Error("Agent row size is invalid.");
   if (
     appearance === undefined &&
     transparentWindow === undefined &&
@@ -224,7 +234,8 @@ export function parseAppAppearancePreference(input: unknown): SetAppAppearancePr
     chatBackgroundLight === undefined &&
     chatBackgroundDark === undefined &&
     interfaceFont === undefined &&
-    codeFont === undefined
+    codeFont === undefined &&
+    agentRowSize === undefined
   )
     throw new Error("Appearance is required.");
   return {
@@ -235,6 +246,7 @@ export function parseAppAppearancePreference(input: unknown): SetAppAppearancePr
     ...(chatBackgroundDark === undefined ? {} : { chatBackgroundDark: parseChatBackground(chatBackgroundDark) }),
     ...(interfaceFont === undefined ? {} : { interfaceFont: parseFontFamily(interfaceFont) }),
     ...(codeFont === undefined ? {} : { codeFont: parseFontFamily(codeFont) }),
+    ...(agentRowSize === undefined ? {} : { agentRowSize }),
   };
 }
 

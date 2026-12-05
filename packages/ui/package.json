@@ -299,6 +299,7 @@
     "./features/settings/SendShortcutSelect": "./src/features/settings/SendShortcutSelect.tsx",
     "./features/settings/TalkKeyRecorder": "./src/features/settings/TalkKeyRecorder.tsx",
     "./features/settings/SidebarChatOrderSelect": "./src/features/settings/SidebarChatOrderSelect.tsx",
+    "./features/settings/AgentRowSizeSelect": "./src/features/settings/AgentRowSizeSelect.tsx",
     "./features/settings/McpConnectDialog": "./src/features/settings/McpConnectDialog.tsx",
     "./features/settings/McpConnectShell": "./src/features/settings/McpConnectShell.tsx",
     "./features/settings/McpKeyDialog": "./src/features/settings/McpKeyDialog.tsx",

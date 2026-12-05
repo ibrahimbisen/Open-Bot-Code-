@@ -24,6 +24,7 @@ import {
   toast,
 } from "@codebot/ui";
 import { documentColorScheme } from "@codebot/ui/document-color-scheme";
+import { AgentRowSizeSelect } from "@codebot/ui/features/settings/AgentRowSizeSelect";
 import { AppearanceSelect } from "@codebot/ui/features/settings/AppearanceSelect";
 import type { GeneralSettingsValue } from "@codebot/ui/features/settings/app-settings";
 import { ChatBackgroundSetting } from "@codebot/ui/features/settings/ChatBackgroundSetting";
@@ -37,7 +38,7 @@ import { SidebarChatOrderSelect } from "@codebot/ui/features/settings/SidebarCha
 import { useText } from "@codebot/ui/text";
 import { createUniqueId, Show } from "solid-js";
 import { useInstalledFonts } from "../../app-fonts";
-import { useAppearanceChoice } from "../../appearance-choice";
+import { changeAgentRowSize, useAgentRowSize, useAppearanceChoice } from "../../appearance-choice";
 import { setChatBubbleStyle, useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { useI18n } from "../../i18n-context";
 import { useInterfaceSizeChoice } from "../../interface-size";
@@ -254,6 +255,7 @@ function AppearanceRows(props: SettingsGeneralTabProps) {
   const logoColor = useLogoColorChoice();
   const bubbleStyle = useChatBubbleStyle();
   const interfaceSize = useInterfaceSizeChoice();
+  const agentRowSize = useAgentRowSize();
   const installedFonts = useInstalledFonts();
   const interfaceFontTitleId = `settings-interface-font-${createUniqueId()}`;
   const codeFontTitleId = `settings-code-font-${createUniqueId()}`;
@@ -372,6 +374,15 @@ function AppearanceRows(props: SettingsGeneralTabProps) {
                 </SelectTrigger>
                 <SelectContent mount={props.selectMount} />
               </Select>
+            </ItemActions>
+          </Item>
+          <Item data-settings-row="sidebar.rowSize.title" class="settings-modal-row">
+            <ItemContent>
+              <ItemTitle>{i18n.t("sidebar.rowSize.title")}</ItemTitle>
+              <ItemDescription>{i18n.t("settings.agentRowSize.description")}</ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <AgentRowSizeSelect value={agentRowSize()} onChange={changeAgentRowSize} mount={props.selectMount} />
             </ItemActions>
           </Item>
           <Item data-settings-row="settings.interfaceFont.title" class="settings-modal-row">

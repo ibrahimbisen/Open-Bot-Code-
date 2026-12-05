@@ -30,7 +30,7 @@ export const messages = defineMessages("sidebar", {
   "sidebar.tabs.all": "All",
   "sidebar.tabs.edit": "Edit tabs",
   "sidebar.order.title": "Sort chats",
-  "sidebar.rowSize.title": "Bot size",
+  "sidebar.rowSize.title": "Agent row size",
   "sidebar.rowSize.large": "Large",
   "sidebar.rowSize.medium": "Medium",
   "sidebar.rowSize.small": "Small",
