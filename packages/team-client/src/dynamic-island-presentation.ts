@@ -187,7 +187,8 @@ export function createDynamicIslandBoard(
     };
   });
   const workingIds = new Set(workingAgents.map((agent) => agent.id));
-  const replies = unreadMessages(input, visibleAgents).map((message) => ({
+  const idleAgents = visibleAgents.filter((agent) => !workingIds.has(agent.id) && !waiting.has(agent.id));
+  const replies = unreadMessages(input, idleAgents).map((message) => ({
     serverId: input.serverId,
     ...message,
     unreadCount: islandCount(input.unreadReplies[message.agent.id] ?? 0),

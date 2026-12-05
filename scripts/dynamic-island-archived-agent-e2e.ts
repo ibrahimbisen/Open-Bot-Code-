@@ -329,7 +329,7 @@ await check("a new reply of a shown agent shows in the island with its unread co
   assert.ok(presentation.message.text.trim().length > 0, "the island message has no text");
 });
 
-const MESSAGE_TIME = `JSON.stringify((() => { const time = document.querySelector(".dynamic-island-message-first-panel time"); return time ? { datetime: time.getAttribute("datetime"), text: time.textContent?.trim() ?? "" } : null; })())`;
+const MESSAGE_TIME = `JSON.stringify((() => { const time = document.querySelector(".dynamic-island-message-first-panel time, .island-board-reply .island-board-time"); return time ? { datetime: time.getAttribute("datetime"), text: time.textContent?.trim() ?? "" } : null; })())`;
 const TOGGLE_ISLAND = (expanded: boolean) =>
   `(() => { const toggle = document.querySelector(".dynamic-island-toggle"); if (toggle && (toggle.getAttribute("aria-expanded") === "true") !== ${expanded}) toggle.click(); return null; })()`;
 

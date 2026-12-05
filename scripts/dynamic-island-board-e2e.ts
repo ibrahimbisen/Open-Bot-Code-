@@ -304,6 +304,9 @@ await check("the hover list shows every working agent with its elapsed time and 
     );
   }
   for (const row of dom.working) assert.match(row.time, ELAPSED_LABEL, `elapsed of ${row.name}`);
+  for (const agent of workers) {
+    assert.ok(!dom.replies.some((row) => row.name === agent.name), `${agent.name} is also under New replies`);
+  }
   const reply = dom.replies.find((row) => row.name === replier.name);
   assert.ok(reply, `no reply row in ${JSON.stringify(dom.replies)}`);
   assert.equal(reply.datetime, replyCreatedAt);

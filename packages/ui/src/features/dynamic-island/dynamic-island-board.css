@@ -378,6 +378,11 @@
   white-space: nowrap;
 }
 
+.ui-button.island-board-more-replies {
+  margin-inline-start: calc(-1 * var(--codebot-space-2));
+  color: var(--codebot-text-muted);
+}
+
 .ui-button.island-board-show-all {
   justify-self: start;
   margin-top: calc(-1 * var(--codebot-space-2));

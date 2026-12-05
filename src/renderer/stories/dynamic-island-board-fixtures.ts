@@ -159,6 +159,8 @@ const REPLIES: DynamicIslandBoardReply[] = [
   reply(AGENTS.security, "The audit is done. I found two medium issues and wrote a fix plan for each.", 2, 1),
   reply(AGENTS.recruiting, "Three candidates accepted the interview slots for Tuesday.", 17, 2),
   reply(AGENTS.chief, "I moved the launch review to Thursday and told the team.", 95, 1),
+  reply(AGENTS.finance, "November is closed. Two invoices have no matching payment yet.", 130, 1),
+  reply(AGENTS.docs, "The self-hosting guide is ready for review.", 240, 3),
 ];
 
 const FINISHED = [

@@ -77,6 +77,7 @@ export const messages = defineMessages("island", {
   "island.board.showAllWorking": "Show all: {count} working",
   "island.board.showAllReplies": { one: "Show all: {count} new reply", other: "Show all: {count} new replies" },
   "island.board.newReplies": { one: "{count} new reply", other: "{count} new replies" },
+  "island.board.moreReplies": { one: "Show {count} more reply", other: "Show {count} more replies" },
   "island.board.background": {
     one: "{count} background command running",
     other: "{count} background commands running",

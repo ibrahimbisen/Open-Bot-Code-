@@ -24,6 +24,8 @@ export const ISLAND_BOARD_STACK_LIMIT = 4;
 
 const MINUTE = 60_000;
 
+const REPLY_PREVIEW_LIMIT = 3;
+
 const ATTENTION_TAGS = {
   question: "island.tag.question",
   approval: "island.tag.approval",
@@ -210,6 +212,9 @@ export function IslandBoardPanel(props: IslandBoardPanelProps): JSX.Element {
     return first ? islandBoardAttentionKey(first) : undefined;
   };
   const replyKey = (reply: DynamicIslandBoardReply) => `${reply.serverId}\u0000${reply.agent.id}`;
+  const [allReplies, setAllReplies] = createSignal(false);
+  const shownReplies = () => (allReplies() ? props.board.replies : props.board.replies.slice(0, REPLY_PREVIEW_LIMIT));
+  const hiddenReplies = () => props.board.replies.length - shownReplies().length;
   const [openReply, setOpenReply] = createSignal<string | undefined>(
     untrack(() => {
       const board = props.board;
@@ -314,7 +319,7 @@ export function IslandBoardPanel(props: IslandBoardPanelProps): JSX.Element {
             <section class="island-board-section" aria-label={t("island.board.replies")}>
               <BoardHeading title={t("island.board.replies")} count={props.board.replies.length} tone="reply" />
               <ul class="island-board-list">
-                <For each={props.board.replies} keyed={replyKey}>
+                <For each={shownReplies()} keyed={replyKey}>
                   {(reply) => {
                     const open = () => openReply() === replyKey(reply());
                     return (
@@ -352,6 +357,12 @@ export function IslandBoardPanel(props: IslandBoardPanelProps): JSX.Element {
                   }}
                 </For>
               </ul>
+              <Show when={hiddenReplies() > 0}>
+                <Button variant="ghost" size="sm" class="island-board-more-replies" onClick={() => setAllReplies(true)}>
+                  <ChevronDown aria-hidden="true" />
+                  {t("island.board.moreReplies", { count: hiddenReplies() })}
+                </Button>
+              </Show>
             </section>
           </Show>
           <Show when={props.board.finished.length > 0}>
