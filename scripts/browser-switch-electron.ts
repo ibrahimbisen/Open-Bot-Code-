@@ -39,6 +39,7 @@ async function main(): Promise<void> {
   app.setPath("userData", join(fixtureRoot, "profile"));
   app.setPath("sessionData", join(fixtureRoot, "session"));
   if (process.platform === "darwin") app.setActivationPolicy("accessory");
+  app.on("window-all-closed", () => undefined);
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", resolve);
