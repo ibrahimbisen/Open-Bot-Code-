@@ -66,15 +66,20 @@ export function OpenCodeServerSection(props: {
 }) {
   const { t, errorMessage } = useText();
   const [draft, setDraft] = createSignal<Draft>(draftOf(props.control.value));
+  const [baseline, setBaseline] = createSignal<Draft>(draftOf(props.control.value));
   const [saved, setSaved] = createSignal(false);
   const [check, setCheck] = createSignal<{ text: string; ok: boolean } | null>(null);
   const [checking, setChecking] = createSignal(false);
-  const dirty = () => JSON.stringify(draft()) !== JSON.stringify(draftOf(props.control.value));
+  const dirty = () => JSON.stringify(draft()) !== JSON.stringify(baseline());
+  const reset = (value: OpenCodeServerSettings | null) => {
+    setDraft(draftOf(value));
+    setBaseline(draftOf(value));
+  };
   createEffect(
     () => props.control.value,
     (value) => {
       if (untrack(() => dirty() && !(saved() && !props.control.error))) return;
-      setDraft(draftOf(value));
+      reset(value);
     },
   );
   const busy = () => Boolean(props.disabled || props.control.pending || props.control.value === null);
@@ -298,7 +303,7 @@ export function OpenCodeServerSection(props: {
                   disabled={props.control.pending}
                   onClick={() => {
                     setCheck(null);
-                    setDraft(draftOf(props.control.value));
+                    reset(props.control.value);
                   }}
                 >
                   {t("provider.settings.openCodeServerDiscard")}
