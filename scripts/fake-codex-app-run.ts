@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { connectChannelE2e } from "./channel-e2e-support";
 import { FAKE_CODEX_MODEL, writeFakeCodex } from "./dev-automation/bench-fake-codex";
 import { readDevInstanceRecords } from "./dev-automation/instance-registry";
+import { findAvailablePort } from "./dev-services";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const RUNNER_FLAGS = [
@@ -14,6 +15,7 @@ const RUNNER_FLAGS = [
   "--markdown",
   "--steps",
   "--slash-commands",
+  "--inspect",
 ] as const;
 type RunnerFlag = (typeof RUNNER_FLAGS)[number];
 const isRunnerFlag = (value: string): value is RunnerFlag => RUNNER_FLAGS.some((flag) => flag === value);
@@ -26,6 +28,7 @@ if (!requested)
   throw new Error(`Usage: bun scripts/fake-codex-app-run.ts [${RUNNER_FLAGS.join("] [")}] <script> [arguments]`);
 const script: string = requested;
 const OUT = resolve(ROOT, ".codebot-build/fake-codex-app");
+const inspectorPort = runFlags.has("--inspect") ? await findAvailablePort(9_229, new Set()) : null;
 
 async function finishFirstRun(): Promise<void> {
   if (!process.argv.includes("--allow-mutations")) process.argv.push("--allow-mutations");
@@ -116,6 +119,7 @@ function startDevStack(): { isExited: () => boolean } {
       ...fake.environment,
       ...(runFlags.has("--codex-limits") ? { CODEBOT_BENCH_CODEX_LIMITS: "1" } : {}),
       CODEBOT_DEV_REMOTE_ROLE: "none",
+      ...(inspectorPort === null ? {} : { V8_INSPECTOR_PORT: String(inspectorPort) }),
     },
     stdio: ["ignore", log, log],
     shell: process.platform === "win32",
@@ -134,8 +138,13 @@ async function waitForStop(): Promise<void> {
   }
 }
 
+function appArguments(): string[] {
+  if (inspectorPort === null) return ["--allow-mutations"];
+  return [`--debug-port=${appInstances()[0]?.remoteDebuggingPort}`, `--inspector-port=${inspectorPort}`];
+}
+
 function runScript(phase: string[]): number {
-  const result = spawnSync("bun", [script, "--allow-mutations", ...phase, ...scriptArguments], {
+  const result = spawnSync("bun", [script, ...appArguments(), ...phase, ...scriptArguments], {
     cwd: ROOT,
     stdio: "inherit",
     shell: process.platform === "win32",
