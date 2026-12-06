@@ -397,6 +397,11 @@ import { ModelReleaseCatalog, ModelVisibility } from "./model-visibility";
 import { NotificationPreferenceStore } from "./notification-preference-store";
 import { OnePasswordConnectorService } from "./onepassword-connector-service";
 import { OnePasswordConnectorStore } from "./onepassword-connector-store";
+import {
+  createOpenCodeServerPreferenceStore,
+  type OpenCodeServerControl,
+  openCodeServerControl,
+} from "./opencode-server-store";
 import { EncryptedRecordStore } from "./password-managers/encrypted-record-store";
 import { PasswordManagersService } from "./password-managers/password-managers-service";
 import { managedProtonPassCli } from "./password-managers/proton-pass-cli-installer";
@@ -560,6 +565,7 @@ const CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE = "codebot-cache-expiry-compaction
 const CRM_PREFERENCE_FILE = "codebot-crm-v1.json";
 const CLAUDE_COMPACT_WINDOW_PREFERENCE_FILE = "codebot-claude-compact-window-v1.json";
 const PROVIDER_ENVIRONMENT_PREFERENCE_FILE = "codebot-provider-environment-v1.json";
+const OPENCODE_SERVER_PREFERENCE_FILE = "codebot-opencode-server-v1.json";
 const MODEL_VISIBILITY_PREFERENCE_FILE = "codebot-model-visibility-v1.json";
 const REMOTE_SESSION_REUSE_PREFERENCE_FILE = "codebot-remote-session-reuse-preference-v1.json";
 const EXTERNAL_LINK_PREFERENCE_FILE = "codebot-external-link-preference-v1.json";
@@ -767,6 +773,7 @@ export interface ApplicationServices {
   browserSwitch: BrowserSwitchControl;
   claudeCompactWindow: ClaudeCompactWindowControl;
   providerEnvironment: ProviderEnvironmentControl;
+  openCodeServer: OpenCodeServerControl;
   modelVisibility: ModelVisibility;
   remoteSessionReuse: RemoteSessionReusePreferenceStore;
   externalLinkPreference: ExternalLinkPreferenceStore;
@@ -1553,6 +1560,9 @@ export async function createApplicationServices({
   const providerEnvironment = createProviderEnvironmentPreferenceStore(
     join(app.getPath("userData"), PROVIDER_ENVIRONMENT_PREFERENCE_FILE),
   );
+  const openCodeServer = createOpenCodeServerPreferenceStore(
+    join(app.getPath("userData"), OPENCODE_SERVER_PREFERENCE_FILE),
+  );
   const remoteSessionReuse = createRemoteSessionReusePreferenceStore(
     join(app.getPath("userData"), REMOTE_SESSION_REUSE_PREFERENCE_FILE),
   );
@@ -1598,6 +1608,7 @@ export async function createApplicationServices({
       crmPreference.load(),
       claudeCompactWindow.load(),
       providerEnvironment.load(),
+      openCodeServer.load(),
       remoteSessionReuse.load(),
       externalLinkPreference.load(),
       remoteNetworkRoute.load(),
@@ -1764,6 +1775,17 @@ export async function createApplicationServices({
       Effect.catch((failure) =>
         Effect.sync(() =>
           logger.warn(`${provider} did not restart after its variables changed.`, toLogValue(failure.cause)),
+        ),
+      ),
+      Effect.tap(() => Effect.sync(() => service.notifyProviderSettingsChanged())),
+      Effect.asVoid,
+    ),
+  );
+  const openCodeServerSetting = openCodeServerControl(openCodeServer, providerCredentials, () =>
+    service.providerSpawnSettingsChanged("opencode").pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() =>
+          logger.warn("OpenCode did not restart after its server setting changed.", toLogValue(failure.cause)),
         ),
       ),
       Effect.tap(() => Effect.sync(() => service.notifyProviderSettingsChanged())),
@@ -2281,6 +2303,7 @@ export async function createApplicationServices({
       claudeUserSetup: () => claudeUserSetup.get().enabled,
       claudeCompactWindow: () => claudeCompactWindow.get().tokens,
       providerEnvironment: (provider) => providerEnvironmentSetting.resolve(provider),
+      openCodeServer: () => openCodeServerSetting.resolve(),
       customProviders: () => modelReasoning.configs(),
       customAgents: () => customAgents.configs(),
       mcpServers: () => service.enabledMcpServers(),
@@ -4352,6 +4375,7 @@ export async function createApplicationServices({
     cacheExpiryCompaction: cacheExpiryCompactionSetting,
     claudeCompactWindow: claudeCompactWindowSetting,
     providerEnvironment: providerEnvironmentSetting,
+    openCodeServer: openCodeServerSetting,
     modelVisibility,
     remoteSessionReuse,
     externalLinkPreference,

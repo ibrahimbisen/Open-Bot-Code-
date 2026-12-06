@@ -519,6 +519,12 @@ import type {
   OnePasswordConnectorStatus,
   OnePasswordHostConnectInput,
 } from "./ipc-onepassword-connector";
+import type {
+  OpenCodeServerCheck,
+  OpenCodeServerCheckInput,
+  OpenCodeServerSettings,
+  OpenCodeServerUpdate,
+} from "./ipc-opencode-server";
 import type { PasswordManagerConnectInput, PasswordManagerId, PasswordManagerStatus } from "./ipc-password-managers";
 import type {
   ChooseProjectFolderInput,
@@ -922,6 +928,9 @@ export const IPC_ENDPOINTS = {
     signOutProvider: request<AgentProviderId, AgentStatus>()("app:sign-out-provider"),
     providerUsageResets: request<AgentProviderId, ProviderUsageResets[]>()("app:provider-usage-resets"),
     resetProviderUsage: request<ResetProviderUsageInput, ProviderUsageResetOutcome>()("app:reset-provider-usage"),
+    getOpenCodeServer: request<undefined, OpenCodeServerSettings>()("app:get-opencode-server"),
+    setOpenCodeServer: request<OpenCodeServerUpdate, OpenCodeServerSettings>()("app:set-opencode-server"),
+    checkOpenCodeServer: request<OpenCodeServerCheckInput, OpenCodeServerCheck>()("app:check-opencode-server"),
   },
   providerRuntimes: {
     getStatus: request<undefined, ProviderRuntimeSnapshot>()("provider-runtimes:get-status"),

@@ -69,6 +69,8 @@ import {
   decodeMcpSignInRelayPage,
   decodeMcpSignInStates,
   decodeMcpTestResult,
+  decodeOpenCodeServerCheck,
+  decodeOpenCodeServerSettings,
   decodeOptionalBrowserComputerSharing,
   decodeOptionalBrowserProxyList,
   decodeOptionalLibraryFoldersSnapshot,
@@ -875,6 +877,9 @@ const codebotApi: CodeBotDesktopApi = {
     signOutProvider: decodeAgentStatusFromMain,
     providerUsageResets: decodeProviderUsageResetsFromMain,
     resetProviderUsage: decodeProviderUsageResetOutcomeFromMain,
+    getOpenCodeServer: decodeOpenCodeServerSettings,
+    setOpenCodeServer: decodeOpenCodeServerSettings,
+    checkOpenCodeServer: decodeOpenCodeServerCheck,
   }),
   browserDock: bridgeGroup(IPC_ENDPOINTS.browserDock, {
     publishPresentation: decodeVoid,

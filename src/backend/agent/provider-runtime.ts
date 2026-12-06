@@ -74,6 +74,7 @@ import { lockRefusalMessage, providerLock } from "../lock/lock-runtime";
 import { McpHandoffLog } from "./../mcp-handoff-log";
 import { grokMcpServerName, providerMcpServerName } from "./../mcp-provider-shapes";
 import { customProvidersOn, openCodeSignInMessage } from "./../opencode-config";
+import { resolveOpenCodeServerCli } from "../opencode-remote-server";
 import { readOpenCodeGoUsage } from "./../opencode-usage";
 import type { ProcessConfinement } from "../process-confinement";
 import {
@@ -776,6 +777,16 @@ export class ProviderRuntime implements ProviderPort {
         return yield* new ProviderOperationFailed({
           cause: new CodexCliError(sourceText("error.provider.customAgentNone"), "missing"),
         });
+      }
+      const openCodeServer = provider === "opencode" ? (this.#credentials.openCodeServer?.() ?? null) : null;
+      if (openCodeServer) {
+        const remote = yield* Effect.tryPromise({
+          try: () => resolveOpenCodeServerCli(openCodeServer),
+          catch: (cause) => new ProviderOperationFailed({ cause }),
+        });
+        this.#cliSources.set(provider, remote);
+        this.#passedOverClis.delete(provider);
+        return remote;
       }
       const driver = requireProviderDriver(provider);
       const cliProvider = driver.cliProvider ?? provider;

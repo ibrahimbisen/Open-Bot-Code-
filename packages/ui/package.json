@@ -307,6 +307,7 @@
     "./features/settings/McpSignInDialog": "./src/features/settings/McpSignInDialog.tsx",
     "./features/settings/McpSignInPage": "./src/features/settings/McpSignInPage.tsx",
     "./features/settings/OpenCodeKeyDialog": "./src/features/settings/OpenCodeKeyDialog.tsx",
+    "./features/settings/OpenCodeServerSection": "./src/features/settings/OpenCodeServerSection.tsx",
     "./features/settings/PluginUninstallDialog": "./src/features/settings/PluginUninstallDialog.tsx",
     "./features/settings/ProfileActivity": "./src/features/settings/ProfileActivity.tsx",
     "./features/settings/ProfileEditDialog": "./src/features/settings/ProfileEditDialog.tsx",

@@ -109,6 +109,7 @@ import type { AccountUsageProviderRow, AccountUsageWindowRow } from "../account/
 import { providerUpdateAvailable, providerVersionLabel } from "../provider-updates/provider-update";
 import { DangerZone, DetailHeader, type IntegrationStatus } from "./IntegrationLayout";
 import { type KeyDialogText, OpenCodeKeyDialog, type ProviderKeyApi } from "./OpenCodeKeyDialog";
+import { type OpenCodeServerControl, OpenCodeServerSection } from "./OpenCodeServerSection";
 
 export interface ProviderSettingsDetail {
   title: string;
@@ -191,6 +192,7 @@ export interface ProviderSettingsPageProps extends ProviderRowHost {
   claudeCompactWindow?: ProviderClaudeCompactWindow | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
+  openCodeServer?: OpenCodeServerControl | undefined;
   footer?: JSX.Element;
 }
 
@@ -607,6 +609,11 @@ function ProviderPage(props: PageProps) {
           fallback={<SignInSection {...props} row={row} keyShown={keyShown()} runtimeMissing={runtimeMissing()} />}
         >
           <AccountsSection {...props} row={row} />
+        </Show>
+        <Show when={props.option.id === "opencode" && props.openCodeServer}>
+          {(control) => (
+            <OpenCodeServerSection control={control()} disabled={props.disabled} menuMount={props.menuMount} />
+          )}
         </Show>
       </Show>
       <Show when={!(row.off() || runtimeMissing())}>

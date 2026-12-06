@@ -33,7 +33,7 @@ import {
   GEMINI_DIR_FLAG,
   geminiSavedKeyLimitFailure,
 } from "./acp-flavor-antigravity";
-import { OPENCODE_ACP_FLAVOR } from "./acp-flavor-opencode";
+import { OPENCODE_ACP_FLAVOR, OPENCODE_REMOTE_ACP_FLAVOR } from "./acp-flavor-opencode";
 import { acpSessionSteers, steerAcpSession } from "./acp-session-steering";
 import type { AcpArgv, AcpExtensionMethod } from "./acp-sign-in";
 import { CODEX_VARIABLE_PROVIDER, readCodexModelSource } from "./agent/codex-model-source";
@@ -99,6 +99,8 @@ import {
   openCodeModelName,
   openCodeSignInMessage,
 } from "./opencode-config";
+import { startOpenCodeRemoteAgent } from "./opencode-remote-agent";
+import { OpenCodeRemoteHttp, type OpenCodeServerConnection } from "./opencode-remote-server";
 import {
   hasOpenCodeProviderKey,
   readOpenCodeGoUsage,
@@ -469,6 +471,7 @@ export interface ProviderClientContext {
   readonly providerEnvironment?: (provider: ProviderEnvironmentProvider) => Readonly<Record<string, string>>;
   readonly systemProxyFetch?: (url: string, init: RequestInit) => Promise<Response>;
   readonly fitImage?: ImageFitter | null;
+  readonly openCodeServer?: () => OpenCodeServerConnection | null;
 }
 
 export type AgentGitConfigForm = "parameters" | "count";
@@ -614,6 +617,35 @@ function piKeyProvider(provider: "pi" | KeyOnlyProviderId, context: ProviderClie
   return provider === "pi"
     ? { customEndpoints: customProvidersOn(context.customProviders, "pi") }
     : { keyProvider: { id: provider, apiKey: () => context.apiKey(provider) } };
+}
+
+function openCodeRemoteClient(
+  cli: AgentCliInfo,
+  timeout: number,
+  context: ProviderClientContext,
+  server: OpenCodeServerConnection,
+  workspaceOnly: boolean,
+  profileGeneration = false,
+): AgentClient {
+  const http = new OpenCodeRemoteHttp(server);
+  return new AcpAgentClient(cli, timeout, {
+    provider: "opencode",
+    flavor: OPENCODE_REMOTE_ACP_FLAVOR,
+    argv: [],
+    env: {},
+    ...(profileGeneration ? { profileGeneration: true } : {}),
+    inProcessAgent: (stream) => {
+      if (workspaceOnly) throw new Error(sourceText("error.provider.opencodeRemoteWorkspaceOnly"));
+      return startOpenCodeRemoteAgent(stream, http, server);
+    },
+    redactValues: () => (server.password ? [server.password] : []),
+    signInMessage: sourceText("error.provider.opencodeRemoteNoModels"),
+    modelName: (id, name) => openCodeModelName(id, name, () => []),
+    servesModel: context.servesModel,
+    steer: steerAcpSession,
+    steers: acpSessionSteers,
+    history: context.history?.("opencode"),
+  });
 }
 
 function openCodeEndpoints(context: ProviderClientContext): CustomProviderSource {
@@ -872,8 +904,10 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       fallback: modelsAfterOpenCodeDiscoveryFailure,
     },
     resolveCli: resolveOpencodeCli,
-    createClient: (cli, timeout, context, confinement) =>
-      new AcpAgentClient(cli, timeout, {
+    createClient: (cli, timeout, context, confinement) => {
+      const server = context.openCodeServer?.() ?? null;
+      if (server) return openCodeRemoteClient(cli, timeout, context, server, confinement !== undefined);
+      return new AcpAgentClient(cli, timeout, {
         provider: "opencode",
         flavor: OPENCODE_ACP_FLAVOR,
         argv: ["acp"],
@@ -937,9 +971,12 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         steer: steerAcpSession,
         steers: acpSessionSteers,
         history: context.history?.("opencode"),
-      }),
-    createProfileClient: (cli, timeout, context) =>
-      new AcpAgentClient(cli, timeout, {
+      });
+    },
+    createProfileClient: (cli, timeout, context) => {
+      const server = context.openCodeServer?.() ?? null;
+      if (server) return openCodeRemoteClient(cli, timeout, context, server, false, true);
+      return new AcpAgentClient(cli, timeout, {
         provider: "opencode",
         flavor: OPENCODE_ACP_FLAVOR,
         argv: ["acp"],
@@ -953,7 +990,8 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         signInMessage: openCodeSignInMessage(openCodeEndpoints(context)().length),
         modelName: (id, name) => openCodeModelName(id, name, openCodeEndpoints(context)),
         servesModel: context.servesModel,
-      }),
+      });
+    },
     authState: (account) => ({ kind: "opencode", email: account?.email ?? null }),
     validateAccount: () => undefined,
   },
