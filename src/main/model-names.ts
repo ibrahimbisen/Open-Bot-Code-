@@ -116,7 +116,10 @@ function withServicePrefix(provider: string, original: string, custom: string): 
           ? " \u00b7 "
           : null;
   const end = separator === null ? -1 : original.indexOf(separator);
-  const prefixed = separator === null || end <= 0 ? custom : `${original.slice(0, end)}${separator}${custom}`;
+  if (separator === null || end <= 0) return custom;
+  const rest = original.slice(end + separator.length);
+  const space = rest.length - rest.trimStart().length;
+  const prefixed = `${original.slice(0, end + separator.length + space)}${custom}`;
   return prefixed.length <= INPUT_LIMITS.modelName ? prefixed : custom;
 }
 

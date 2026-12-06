@@ -23,8 +23,8 @@ function model(provider: AgentModelOption["provider"], id: string, name: string)
 const MODELS: AgentModelOption[] = [
   model("claude", "claude-haiku-4-5", "Claude Haiku 4.5"),
   model("claude", "claude-opus-4-5", "Claude Opus 4.5"),
-  model("opencode", "opencode/big-pickle", "OpenCode Zen/Big Pickle"),
-  model("opencode", "opencode/big-pickle/high", "OpenCode Zen/Big Pickle (high)"),
+  model("opencode", "opencode/big-pickle", "OpenCode / Big Pickle"),
+  model("opencode", "opencode/big-pickle/high", "OpenCode / Big Pickle (high)"),
   model("openrouter", "anthropic/claude-sonnet-4.5", "Anthropic: Claude Sonnet 4.5"),
 ];
 
@@ -103,7 +103,7 @@ async function main(): Promise<void> {
       );
       assert.deepEqual(
         after.map(({ name }) => name),
-        ["Fast model", "Claude Opus 4.5", "OpenCode Zen/Pickle", "OpenCode Zen/Pickle (high)", "Anthropic: Writer"],
+        ["Fast model", "Claude Opus 4.5", "OpenCode / Pickle", "OpenCode / Pickle (high)", "Anthropic: Writer"],
       );
     });
 
