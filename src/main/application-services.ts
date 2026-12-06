@@ -313,6 +313,7 @@ import {
   HOSTED_UPDATE_TRIGGER,
   HostedUpdateAdapter,
 } from "./hosted-update-adapter";
+import { HTML_BROWSER_COPY_FOLDER, HtmlBrowserCopies } from "./html-browser-copies";
 import { IdleRestart } from "./idle-restart";
 import { loadIngressQueueKey } from "./ingress-queue-key";
 import { InstanceTransferService } from "./instance-transfer-service";
@@ -779,6 +780,7 @@ export interface ApplicationServices {
   externalLinkPreference: ExternalLinkPreferenceStore;
   externalLinks: ExternalLinkOpener;
   openLink: (url: string) => Promise<void>;
+  htmlBrowserCopies: HtmlBrowserCopies;
   remoteNetworkRoute: RemoteNetworkRoutePreferenceStore;
   remoteSessionCache: RemoteSessionCache;
   appBehavior: AppBehaviorService;
@@ -1081,6 +1083,14 @@ export async function createApplicationServices({
       ),
   });
   const openLink = (url: string) => runCauseEffect(externalLinks.open(url));
+  const htmlBrowserCopies = new HtmlBrowserCopies({
+    folder: join(app.getPath("userData"), HTML_BROWSER_COPY_FOLDER),
+    openExternal: (url) => shell.openExternal(url),
+    now: Date.now,
+  });
+  void runCauseEffect(htmlBrowserCopies.removeOld()).catch((error) =>
+    logger.warn("Old HTML browser copies were not removed.", toLogValue(error)),
+  );
   let criticalActionTargets: { agents: AgentService; host: HostService; remoteServers: RemoteServerManager } | null =
     null;
   const windowKind = aboveAppsWindowKind(Boolean(serverModeEnvironment || localServerChild));
@@ -4370,6 +4380,7 @@ export async function createApplicationServices({
     externalLinkPreference,
     externalLinks,
     openLink,
+    htmlBrowserCopies,
     remoteNetworkRoute,
     remoteSessionCache,
     appBehavior,

@@ -841,6 +841,7 @@ const codebotApi: CodeBotDesktopApi = {
     openExternal: decodeVoid,
     getSentMessageStats: decodeSentMessageStats,
     openUrl: decodeVoid,
+    openHtmlInBrowser: decodeVoid,
     getExternalLinkPreference: decodeExternalLinkPreference,
     setExternalLinkPreference: decodeExternalLinkPreference,
     listExternalLinkBrowsers: decodeExternalLinkBrowsers,

@@ -1,5 +1,5 @@
 import { type ChatPreviewKind, chatHtmlPreviewDocument } from "@codebot/contracts/chat-preview";
-import { Button, Dialog, Maximize2, SlidingTabs } from "@codebot/ui";
+import { Button, Dialog, ExternalLink, Maximize2, SlidingTabs } from "@codebot/ui";
 import { prefersReducedMotion } from "@codebot/ui/utils";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, Match, onSettled, Show, Switch } from "solid-js";
@@ -11,6 +11,7 @@ import { CloseIcon } from "./ConversationIcons";
 import { createSmoothHeightResize } from "./createSmoothHeightResize";
 import type { MessageCodeBlock } from "./DataTable";
 import { DiagramCanvas } from "./DiagramCanvas";
+import { useHtmlBrowserOpener } from "./html-browser-opener";
 import { BACKDROP_IN, BACKDROP_OUT, IMAGE_FADE_IN, ZOOM_IN, ZOOM_OUT, ZOOM_OUT_DURATION } from "./lightbox-motion";
 import { type MermaidDiagram, mermaidDiagram } from "./mermaid-diagram";
 import { safeBrowserUrl } from "./RichMessageText";
@@ -25,6 +26,7 @@ export function CodePreview(props: {
   onOpenLink: (url: string) => void;
 }) {
   const { t } = useText();
+  const openHtmlInBrowser = useHtmlBrowserOpener();
   const [view, setView] = createSignal<PreviewView>("preview");
   const [expanded, setExpanded] = createSignal(false);
   const [diagram, setDiagram] = createSignal<DiagramState>({ status: "drawing" });
@@ -70,6 +72,8 @@ export function CodePreview(props: {
     return failure?.status === "invalid" ? failure.message : "";
   };
   const previewable = () => !props.streaming && !diagramFailure();
+  const browserOpenable = () => previewable() && props.kind === "html" && openHtmlInBrowser !== null;
+  const openInBrowser = () => openHtmlInBrowser?.(props.block.code);
   const title = () => (props.kind === "html" ? t("chat.preview.htmlTitle") : t("chat.preview.mermaidTitle"));
   const content = (fill: boolean) => (
     <Switch>
@@ -169,6 +173,20 @@ export function CodePreview(props: {
         }
         trailingActions={
           <Show when={previewable()}>
+            <Show when={browserOpenable()}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                class="message-code-copy message-preview-browser"
+                aria-label={t("chat.preview.openInBrowser")}
+                title={t("chat.preview.openInBrowser")}
+                onClick={openInBrowser}
+              >
+                <ExternalLink aria-hidden="true" />
+                <span class="message-code-action-label">{t("chat.preview.openInBrowser")}</span>
+              </Button>
+            </Show>
             <Button
               ref={expandButton}
               type="button"
@@ -176,10 +194,12 @@ export function CodePreview(props: {
               size="xs"
               class="message-code-copy message-preview-expand"
               data-cuelume-open=""
+              aria-label={t("chat.preview.expandLabel")}
+              title={t("chat.preview.expandLabel")}
               onClick={() => setExpanded(true)}
             >
               <Maximize2 aria-hidden="true" />
-              <span>{t("chat.preview.expandLabel")}</span>
+              <span class="message-code-action-label">{t("chat.preview.expandLabel")}</span>
             </Button>
           </Show>
         }
@@ -190,6 +210,20 @@ export function CodePreview(props: {
           title={title()}
           kind={props.kind}
           origin={() => card}
+          actions={
+            <Show when={browserOpenable()}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                class="message-code-copy message-preview-browser"
+                onClick={openInBrowser}
+              >
+                <ExternalLink aria-hidden="true" />
+                <span>{t("chat.preview.openInBrowser")}</span>
+              </Button>
+            </Show>
+          }
           onClosed={() => {
             setExpanded(false);
             if (expandButton?.isConnected) expandButton.focus({ preventScroll: true });
@@ -214,6 +248,7 @@ function PreviewDialog(props: {
   kind: ChatPreviewKind;
   origin: () => HTMLElement | undefined;
   onClosed: () => void;
+  actions?: JSX.Element;
   children: JSX.Element;
 }) {
   const { t } = useText();
@@ -291,17 +326,20 @@ function PreviewDialog(props: {
           <Dialog.Content ref={surface} class="message-preview-dialog" as="section">
             <header class="message-preview-dialog-header">
               <Dialog.Title class="message-preview-dialog-title">{props.title}</Dialog.Title>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                type="button"
-                aria-label={t("common.close")}
-                title={t("common.close")}
-                data-cuelume-tap="close"
-                onClick={close}
-              >
-                <CloseIcon />
-              </Button>
+              <div class="message-preview-dialog-actions">
+                {props.actions}
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  type="button"
+                  aria-label={t("common.close")}
+                  title={t("common.close")}
+                  data-cuelume-tap="close"
+                  onClick={close}
+                >
+                  <CloseIcon />
+                </Button>
+              </div>
             </header>
             <div ref={(element) => (body = element)} class="message-preview-dialog-body" data-preview-kind={props.kind}>
               {props.children}
