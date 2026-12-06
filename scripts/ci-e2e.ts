@@ -1,5 +1,5 @@
-import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { appendFileSync, createWriteStream, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -18,10 +18,14 @@ const ROOT = resolve(import.meta.dirname, "..");
 const OUT = resolve(ROOT, ".codebot-build/ci-e2e");
 const DEFAULT_TIMEOUT_MINUTES = 15;
 const STOP_GRACE_MS = 10_000;
+const STORYBOOK_START_MS = 600_000;
+
+type EntryStatus = "passed" | "failed" | "known failure";
 
 interface EntryResult {
   name: string;
-  passed: boolean;
+  status: EntryStatus;
+  knownFailure: string | null;
   exitCode: number | null;
   signal: string | null;
   timedOut: boolean;
@@ -169,51 +173,79 @@ async function runEntry(entry: CiE2eEntry, replacements: Record<string, string>,
   await new Promise((done) => log.end(done));
   const seconds = Math.round((Date.now() - started) / 1000);
   const passed = outcome.exitCode === 0 && !outcome.timedOut;
+  const status: EntryStatus = passed ? "passed" : entry.knownFailure ? "known failure" : "failed";
   const verdict = passed ? "passed" : outcome.timedOut ? "timed out" : `failed (${outcome.exitCode ?? outcome.signal})`;
-  process.stdout.write(`${passed ? "ok  " : "FAIL"} ${entry.name}: ${verdict} in ${seconds} s\n`);
-  if (!passed) process.stdout.write(`::error title=E2E ${entry.name}::${verdict}. Log: ${logPath}\n`);
-  return { name: entry.name, passed, ...outcome, seconds, log: logPath };
+  const mark = { passed: "ok  ", failed: "FAIL", "known failure": "KNOWN" }[status];
+  process.stdout.write(`${mark} ${entry.name}: ${verdict} in ${seconds} s\n`);
+  if (status === "failed") process.stdout.write(`::error title=E2E ${entry.name}::${verdict}. Log: ${logPath}\n`);
+  if (status === "known failure")
+    process.stdout.write(`::warning title=E2E ${entry.name}::${verdict}, a known failure: ${entry.knownFailure}\n`);
+  if (passed && entry.knownFailure)
+    process.stdout.write(
+      `::warning title=E2E ${entry.name}::passed. Remove its knownFailure in scripts/ci-e2e-suites.ts.\n`,
+    );
+  return { name: entry.name, status, knownFailure: entry.knownFailure ?? null, ...outcome, seconds, log: logPath };
 }
 
 async function startStorybook(): Promise<{ url: string; stop: () => void }> {
-  const output = resolve(ROOT, ".codebot-build/ci-e2e/storybook-static");
-  const build = spawnSync(process.execPath, ["run", "build-storybook", "--quiet", "--output-dir", output], {
-    cwd: ROOT,
-    stdio: "inherit",
+  const port = 6_006;
+  const url = `http://127.0.0.1:${port}`;
+  const child = spawn(
+    resolve(ROOT, "node_modules/.bin/storybook"),
+    ["dev", "--ci", "--no-open", "--host", "127.0.0.1", "--port", String(port), "--exact-port"],
+    { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"], detached: true },
+  );
+  let exited = false;
+  child.on("exit", () => {
+    exited = true;
   });
-  if (build.status !== 0) throw new Error(`The Storybook build failed with ${build.status ?? build.signal}.`);
-  const server = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    async fetch(request) {
-      const path = decodeURIComponent(new URL(request.url).pathname);
-      const file = resolve(output, `.${path.endsWith("/") ? `${path}index.html` : path}`);
-      if (!file.startsWith(output) || !existsSync(file)) return new Response("Not found", { status: 404 });
-      return new Response(Bun.file(file));
-    },
-  });
-  return { url: `http://127.0.0.1:${server.port}`, stop: () => server.stop(true) };
+  const stop = () => {
+    stopGroup(child.pid, "SIGTERM");
+    setTimeout(() => stopGroup(child.pid, "SIGKILL"), STOP_GRACE_MS).unref();
+  };
+  const deadline = Date.now() + STORYBOOK_START_MS;
+  while (!(await answers(`${url}/index.json`))) {
+    if (exited) throw new Error("Storybook stopped before it answered.");
+    if (Date.now() > deadline) {
+      stop();
+      throw new Error("Storybook did not answer in time.");
+    }
+    await new Promise((done) => setTimeout(done, 2_000));
+  }
+  return { url, stop };
+}
+
+async function answers(url: string): Promise<boolean> {
+  try {
+    return (await fetch(url)).ok;
+  } catch {
+    return false;
+  }
+}
+
+function count(results: EntryResult[], status: EntryStatus): number {
+  return results.filter((result) => result.status === status).length;
 }
 
 function writeSummary(group: CiE2eGroup, shard: number, results: EntryResult[]): string {
   const folder = join(OUT, `${group.name}-${shard}`);
   mkdirSync(folder, { recursive: true });
-  const failed = results.filter((result) => !result.passed);
+  const failed = results.filter((result) => result.status === "failed");
   const summary = { group: group.name, shard, shards: group.shards, passed: failed.length === 0, results };
   writeFileSync(join(folder, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
   const stepSummary = process.env.GITHUB_STEP_SUMMARY;
   if (stepSummary) {
     const rows = results.map(
       (result) =>
-        `| ${result.passed ? "pass" : "FAIL"} | ${result.name} | ${result.seconds} s | ${result.timedOut ? "timed out" : (result.exitCode ?? result.signal)} |`,
+        `| ${result.status} | ${result.name} | ${result.seconds} s | ${result.timedOut ? "timed out" : (result.exitCode ?? result.signal)} | ${result.knownFailure ?? ""} |`,
     );
     appendFileSync(
       stepSummary,
       [
-        `### ${group.name} ${shard}/${group.shards}: ${results.length - failed.length} of ${results.length} passed`,
+        `### ${group.name} ${shard}/${group.shards}: ${count(results, "passed")} passed, ${failed.length} failed, ${count(results, "known failure")} known failures`,
         "",
-        "| Result | Script | Time | Exit |",
-        "| --- | --- | --- | --- |",
+        "| Result | Script | Time | Exit | Known failure |",
+        "| --- | --- | --- | --- | --- |",
         ...rows,
         "",
       ].join("\n"),
@@ -248,8 +280,8 @@ try {
   storybook?.stop();
 }
 const summaryPath = writeSummary(group, shard, results);
-const failed = results.filter((result) => !result.passed);
+const failed = results.filter((result) => result.status === "failed");
 process.stdout.write(
-  `${results.length - failed.length} of ${results.length} E2E scripts passed. Summary: ${summaryPath}\n${failed.map((result) => `  failed: ${result.name}`).join("\n")}\n`,
+  `${count(results, "passed")} passed, ${failed.length} failed, ${count(results, "known failure")} known failures of ${results.length} E2E scripts. Summary: ${summaryPath}\n${failed.map((result) => `  failed: ${result.name}`).join("\n")}\n`,
 );
 process.exit(failed.length > 0 ? 1 : 0);

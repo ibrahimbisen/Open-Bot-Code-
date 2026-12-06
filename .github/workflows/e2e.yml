@@ -96,9 +96,9 @@ jobs:
           path: |
             .codebot-build/**/*.json
             .codebot-build/**/*.png
-            !.codebot-build/ci-e2e/storybook-static/**
             !.codebot-build/fake-codex-app/fake-codex/**
           if-no-files-found: warn
+          include-hidden-files: true
           retention-days: 14
 
       - name: Upload the logs
@@ -110,4 +110,5 @@ jobs:
             .codebot-build/ci-e2e/logs/
             .codebot-build/**/*.log
           if-no-files-found: warn
+          include-hidden-files: true
           retention-days: 14

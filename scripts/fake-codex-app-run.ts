@@ -16,6 +16,7 @@ const RUNNER_FLAGS = [
   "--steps",
   "--slash-commands",
   "--inspect",
+  "--island",
 ] as const;
 type RunnerFlag = (typeof RUNNER_FLAGS)[number];
 const isRunnerFlag = (value: string): value is RunnerFlag => RUNNER_FLAGS.some((flag) => flag === value);
@@ -37,11 +38,19 @@ async function finishFirstRun(): Promise<void> {
     await session.page.evaluate((model) => {
       return window.codebot.saveSetup({ preferredProvider: "codex", preferredModel: model });
     }, FAKE_CODEX_MODEL);
+    if (runFlags.has("--island")) await turnOnDynamicIsland(session.page);
   } finally {
     await session.close();
   }
 }
 const START_TIMEOUT_MS = 240_000;
+
+async function turnOnDynamicIsland(page: Awaited<ReturnType<typeof connectChannelE2e>>["page"]): Promise<void> {
+  await page.evaluate(async () => {
+    const preference = await window.codebot.dynamicIsland.getPreference();
+    await window.codebot.dynamicIsland.setPreference({ ...preference, enabled: true });
+  });
+}
 
 async function connectWhenRendererIsUp(): Promise<Awaited<ReturnType<typeof connectChannelE2e>>> {
   const deadline = Date.now() + START_TIMEOUT_MS;
