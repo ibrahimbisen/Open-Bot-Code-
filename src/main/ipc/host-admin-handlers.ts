@@ -5,6 +5,7 @@ import {
   type AgentProviderRef,
   decodeAdvancedFeatureSettings,
   decodeAgentAccessSnapshot,
+  decodeClaudeChromeSetting,
   decodeHostAgentMemoryLimit,
   decodeHostBrowserSwitch,
   decodeHostBrowsingMemory,
@@ -76,6 +77,7 @@ import {
   CACHE_EXPIRY_COMPACTION_ROUTES,
   decodeCacheExpiryCompactionResponse,
 } from "@codebot/contracts/team-protocol/cache-expiry-compaction-v1";
+import { CLAUDE_CHROME_CAPABILITY, CLAUDE_CHROME_ROUTES } from "@codebot/contracts/team-protocol/claude-chrome-v1";
 import {
   CLAUDE_COMPACT_WINDOW_CAPABILITY,
   CLAUDE_COMPACT_WINDOW_ROUTES,
@@ -150,6 +152,7 @@ import type { AgentMemoryLimitSetting } from "../agent-memory-limit-preference-s
 import type { BrowserSwitchControl } from "../browser-switch-store";
 import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preference-store";
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
+import type { ClaudeChromeControl } from "../claude-chrome-preference-store";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
 import type { HostService } from "../host-service";
@@ -206,6 +209,7 @@ interface HostAdminIpcDependencies {
   machineAlerts: Pick<MachineAlertMonitor, "alerts" | "setAlerts" | "canBeResponsible">;
   promptCacheTtl: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup: ClaudeUserSetupControl;
+  claudeChrome: ClaudeChromeControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   advancedFeatures: AdvancedFeaturesControl;
   browserSwitch: BrowserSwitchControl;
@@ -238,6 +242,7 @@ export function hostAdminIpcHandlers({
   machineAlerts,
   promptCacheTtl,
   claudeUserSetup,
+  claudeChrome,
   cacheExpiryCompaction,
   advancedFeatures,
   browserSwitch,
@@ -325,6 +330,11 @@ export function hostAdminIpcHandlers({
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeClaudeUserSetupResponse, { method: "POST", body }),
     );
+  }
+  function remoteClaudeChrome(serverId: string, route: string, body: { enabled?: boolean }) {
+    if (!remoteServers.supportsCapability(serverId, CLAUDE_CHROME_CAPABILITY))
+      throw new Error(sourceText("error.team.claudeChromeUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, route, decodeClaudeChromeSetting, { method: "POST", body }));
   }
   function remoteBrowserSwitch(serverId: string, route: string, body: { enabled?: boolean }) {
     if (!remoteServers.supportsCapability(serverId, BROWSER_SWITCH_CAPABILITY))
@@ -614,6 +624,14 @@ export function hostAdminIpcHandlers({
         local: (enabled) => runCauseEffect(claudeUserSetup.set(enabled)),
         remote: (enabled, serverId) => remoteClaudeUserSetup(serverId, CLAUDE_USER_SETUP_ROUTES.update, { enabled }),
       }),
+      getClaudeChrome: scopedQueryHandler({
+        local: () => claudeChrome.get(),
+        remote: (serverId) => remoteClaudeChrome(serverId, CLAUDE_CHROME_ROUTES.settings, {}),
+      }),
+      setClaudeChrome: scopedHandler(parseClaudeChrome, {
+        local: (enabled) => runCauseEffect(claudeChrome.set(enabled)),
+        remote: (enabled, serverId) => remoteClaudeChrome(serverId, CLAUDE_CHROME_ROUTES.update, { enabled }),
+      }),
       getAdvancedFeatures: scopedQueryHandler({
         local: (): AdvancedFeatureSettings => advancedFeatures.get(),
         remote: (serverId) => remoteAdvancedFeatures(serverId, ADVANCED_FEATURES_ROUTES.settings, {}),
@@ -722,6 +740,11 @@ function wireIdentity(input: UpdateHostIdentityInput) {
 
 function parseClaudeUserSetup(value: unknown): boolean {
   if (typeof value !== "boolean") throw new Error("Invalid Claude setup setting.");
+  return value;
+}
+
+function parseClaudeChrome(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Invalid Claude in Chrome setting.");
   return value;
 }
 

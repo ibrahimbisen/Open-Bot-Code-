@@ -432,6 +432,7 @@ interface ThreadConfig {
   excludedInstructionFiles: string[];
   folderLock: FolderLock | null;
   agentId: string | null;
+  chrome: boolean;
 }
 
 interface ActiveTurn {
@@ -786,6 +787,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #fallbackApiKey: (() => string | null) | undefined;
   readonly #userSetup: () => boolean;
   readonly #launchProcess: ProcessLaunch | undefined;
+  readonly #chrome: () => boolean;
   #onApiKey = false;
   #cliApiKey = false;
   #accountRead = false;
@@ -828,6 +830,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     fallbackApiKey?: () => string | null,
     userSetup: () => boolean = () => false,
     launchProcess?: ProcessLaunch,
+    chrome: () => boolean = () => false,
   ) {
     super();
     this.#cli = cli;
@@ -845,6 +848,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this.#fallbackApiKey = fallbackApiKey;
     this.#userSetup = userSetup;
     this.#launchProcess = launchProcess;
+    this.#chrome = chrome;
     const historyEnvironment = agentEnvironment?.();
     const resolvedHistoryIndexDirectory = historyIndexDirectory ?? stateDirectory;
     const historyOptions: ClaudeHistoryOptions = {
@@ -1242,14 +1246,14 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       }
       case "thread/start": {
         const threadId = randomUUID();
-        yield* this.#startThread(threadId, readThreadConfig(params), false);
+        yield* this.#startThread(threadId, readThreadConfig(params, this.#chrome()), false);
         this.#turnContext.set(threadId, params, false);
         return yield* providerSync(() => decoder({ thread: { id: threadId } }));
       }
       case "thread/resume": {
         const threadId = yield* providerSync(() => requiredString(params, "threadId"));
         if (!isUuid(threadId)) return yield* providerFailure(new MissingClaudeSessionError(threadId));
-        const config = readThreadConfig(params);
+        const config = readThreadConfig(params, this.#chrome());
         this.#turnContext.set(threadId, params, true);
         if (isRecord(params)) restoreSubagentCards(this.#subagentState(threadId), params.subagentCards);
         const previous = this.#threadResumes.get(threadId);
@@ -1880,6 +1884,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const extraArgs: Record<string, string | null> = {
       ...(claudeTakesPromptSnapshotFlag(this.#cli.version) ? { "system-prompt-snapshot": "off" } : {}),
       ...(mcpConfigFile ? { "mcp-config": mcpConfigFile } : {}),
+      ...(config.chrome ? { chrome: null } : { "no-chrome": null }),
     };
     const lockContainer = lockPlan?.container ?? null;
     const stderr = new ClaudeStderrTail();
@@ -4043,7 +4048,7 @@ class AsyncMessageQueue implements AsyncIterable<SDKUserMessage> {
   }
 }
 
-function readThreadConfig(params: unknown): ThreadConfig {
+function readThreadConfig(params: unknown, chrome: boolean): ThreadConfig {
   const roots =
     isRecord(params) && Array.isArray(params.runtimeWorkspaceRoots)
       ? params.runtimeWorkspaceRoots.filter((value): value is string => isString(value))
@@ -4051,6 +4056,9 @@ function readThreadConfig(params: unknown): ThreadConfig {
   const cwd = requiredString(params, "cwd");
   const model = getString(params, "model");
   const effort = getString(params, "effort");
+  const profileGeneration = isRecord(params) && params.profileGeneration === true;
+  const workspaceOnly = isRecord(params) && params.workspaceOnly === true;
+  const folderLock = readFolderLock(params);
   return {
     cwd,
     ...(model === null ? {} : { model }),
@@ -4058,14 +4066,14 @@ function readThreadConfig(params: unknown): ThreadConfig {
     developerInstructions: getString(params, "developerInstructions") ?? "",
     additionalDirectories: [...new Set([cwd, ...roots])],
     persistSession: !isRecord(params) || params.persistSession !== false,
-    profileGeneration: isRecord(params) && params.profileGeneration === true,
+    profileGeneration,
     outputSchema:
       isRecord(params) && params.profileGeneration === true && isDynamicRecord(params.outputSchema)
         ? params.outputSchema
         : null,
     computerUse: computerUseParam(params),
     channelTools: isRecord(params) && params.channelTools === true,
-    workspaceOnly: isRecord(params) && params.workspaceOnly === true,
+    workspaceOnly,
     excludedFolders:
       isRecord(params) && Array.isArray(params.excludedFolders)
         ? params.excludedFolders.filter((value): value is string => isString(value))
@@ -4074,8 +4082,9 @@ function readThreadConfig(params: unknown): ThreadConfig {
       isRecord(params) && Array.isArray(params.excludedInstructionFiles)
         ? params.excludedInstructionFiles.filter((value): value is string => isString(value))
         : [],
-    folderLock: readFolderLock(params),
+    folderLock,
     agentId: mcpAgentParam(params),
+    chrome: chrome && !profileGeneration && !workspaceOnly && folderLock === null,
   };
 }
 

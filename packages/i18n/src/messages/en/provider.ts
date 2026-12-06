@@ -358,6 +358,12 @@ export const messages = defineMessages("provider", {
   "provider.settings.claudeUserSetupServerDescription":
     "Agents load the CLAUDE.md, skills, agents, hooks and plugins from ~/.claude on the server. Off, each turn sends a shorter prompt. Workspace files still load.",
   "provider.settings.claudeUserSetupLoadFailed": "Could not load the Claude Code setting.",
+  "provider.settings.claudeChrome": "Claude in Chrome",
+  "provider.settings.claudeChromeDescription":
+    "Agents can use your Chrome through Anthropic's Claude in Chrome extension. It needs the extension and a Claude plan that you signed in to with your claude.ai account, not an API key. It is off for agents in a locked project folder. Applies to new chats.",
+  "provider.settings.claudeChromeServerDescription":
+    "Agents can use Chrome on the server through Anthropic's Claude in Chrome extension. It needs the extension and a Claude plan that you signed in to with your claude.ai account, not an API key. It is off for agents in a locked project folder. Applies to new chats.",
+  "provider.settings.claudeChromeLoadFailed": "Could not load the Claude in Chrome setting.",
   "provider.settings.context": "Context",
   "provider.settings.compactWindow": "Compact chats at",
   "provider.settings.compactWindowDescription":

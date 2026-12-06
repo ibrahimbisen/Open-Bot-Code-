@@ -52,6 +52,7 @@ import {
   type ProviderKeyApi,
 } from "@codebot/ui/features/settings/OpenCodeKeyDialog";
 import {
+  type ProviderClaudeChrome,
   type ProviderClaudeCompactWindow,
   type ProviderClaudeUserSetup,
   type ProviderDefaultChoice,
@@ -67,6 +68,7 @@ import { createEffect, createMemo, createSignal, createStore, Show, untrack } fr
 import { ProviderSignInDialogs } from "../../components/ProviderSignInDialogs";
 import type { ProviderConnectionApi } from "../../components/provider-connection-api";
 import { createCustomProviderHostState } from "../custom-providers/custom-provider-host-state";
+import { createProviderClaudeChrome, type ProviderClaudeChromeSource } from "./provider-claude-chrome";
 import {
   createProviderClaudeCompactWindow,
   type ProviderClaudeCompactWindowSource,
@@ -116,6 +118,7 @@ interface ProviderSettingsSectionProps {
   onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
+  claudeChrome?: ProviderClaudeChrome | undefined;
   claudeCompactWindow?: ProviderClaudeCompactWindow | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
@@ -289,6 +292,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
         onDetailChange={props.onDetailChange}
         promptCache={props.promptCache}
         claudeUserSetup={props.claudeUserSetup}
+        claudeChrome={props.claudeChrome}
         claudeCompactWindow={props.claudeCompactWindow}
         environment={props.environment}
         modelVisibility={props.modelVisibility}
@@ -530,6 +534,7 @@ export function HostProviderSettingsPanel(
     onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
     promptCache?: ProviderPromptCacheSource | undefined;
     claudeUserSetup?: ProviderClaudeUserSetupSource | undefined;
+    claudeChrome?: ProviderClaudeChromeSource | undefined;
     claudeCompactWindow?: ProviderClaudeCompactWindowSource | undefined;
     providerEnvironment?: ProviderEnvironmentSource | undefined;
     modelVisibility?: ProviderModelVisibilitySource | undefined;
@@ -547,6 +552,10 @@ export function HostProviderSettingsPanel(
   );
   const claudeUserSetup = createProviderClaudeUserSetup(
     () => props.claudeUserSetup,
+    () => props.agentStatus,
+  );
+  const claudeChrome = createProviderClaudeChrome(
+    () => props.claudeChrome,
     () => props.agentStatus,
   );
   const claudeCompactWindow = createProviderClaudeCompactWindow(
@@ -627,6 +636,7 @@ export function HostProviderSettingsPanel(
         onDetailChange={props.onDetailChange}
         promptCache={promptCache()}
         claudeUserSetup={claudeUserSetup()}
+        claudeChrome={claudeChrome()}
         claudeCompactWindow={claudeCompactWindow()}
         environment={environment()}
         modelVisibility={modelVisibility()}

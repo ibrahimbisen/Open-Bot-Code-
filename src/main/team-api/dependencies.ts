@@ -58,6 +58,7 @@ import type { BrowserViewGateway } from "../browser-view-gateway";
 import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preference-store";
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
 import type { ChannelFolders } from "../channel-folders";
+import type { ClaudeChromeControl } from "../claude-chrome-preference-store";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
 import type { ClientBrowserHub } from "../client-browser-hub";
@@ -488,6 +489,7 @@ export interface TeamApiAdmin {
   browsingMemory?: BrowsingMemoryPreferenceStore;
   promptCacheTtl?: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup?: ClaudeUserSetupControl;
+  claudeChrome?: ClaudeChromeControl;
   cacheExpiryCompaction?: CacheExpiryCompactionControl;
   advancedFeatures?: AdvancedFeaturesControl;
   browserSwitch?: BrowserSwitchControl;

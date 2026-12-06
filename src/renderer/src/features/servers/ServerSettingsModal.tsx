@@ -59,6 +59,7 @@ import { type ServerBrowserProfilesOptions, ServerBrowserProfilesPanel } from ".
 import type { CrmHost } from "../crm/crm-port";
 import { type ServerStorageOptions, ServerStoragePanel } from "../files/ServerStoragePanel";
 import { type HostProviderSettings, HostProviderSettingsPanel } from "../settings/ProviderSettingsSection";
+import type { HostClaudeChromeOptions, ProviderClaudeChromeSource } from "../settings/provider-claude-chrome";
 import type {
   HostClaudeCompactWindowOptions,
   ProviderClaudeCompactWindowSource,
@@ -145,6 +146,7 @@ export interface ServerSettingsModalProps {
   browsingMemory?: ServerBrowsingMemoryOptions | undefined;
   hostPromptCacheTtl?: HostPromptCacheTtlOptions | undefined;
   claudeUserSetup?: HostClaudeUserSetupOptions | undefined;
+  claudeChrome?: HostClaudeChromeOptions | undefined;
   claudeCompactWindow?: HostClaudeCompactWindowOptions | undefined;
   providerEnvironment?: HostProviderEnvironmentOptions | undefined;
   hostModelVisibility?: HostModelVisibilityOptions | undefined;
@@ -315,6 +317,11 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   function claudeUserSetupSource(): ProviderClaudeUserSetupSource | undefined {
     const options = props.claudeUserSetup;
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "claude-user-setup-v1")) return undefined;
+    return { ...options, serverId: props.server.id, remote: !local() };
+  }
+  function claudeChromeSource(): ProviderClaudeChromeSource | undefined {
+    const options = props.claudeChrome;
+    if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "claude-chrome-v1")) return undefined;
     return { ...options, serverId: props.server.id, remote: !local() };
   }
   function claudeCompactWindowSource(): ProviderClaudeCompactWindowSource | undefined {
@@ -841,6 +848,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                   onDetailChange={setProviderDetail}
                   promptCache={promptCacheSource()}
                   claudeUserSetup={claudeUserSetupSource()}
+                  claudeChrome={claudeChromeSource()}
                   claudeCompactWindow={claudeCompactWindowSource()}
                   providerEnvironment={providerEnvironmentSource()}
                   modelVisibility={modelVisibilitySource()}

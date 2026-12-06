@@ -15,6 +15,7 @@ app does not have yet.
 - [Short replies](#short-replies)
 - [Slash commands](#slash-commands)
 - [Folder lock levels](#folder-lock-levels)
+- [Claude in Chrome](#claude-in-chrome)
 - [Themes](#themes)
 - [Advanced features](#advanced-features)
 - [Local models](#local-models)
@@ -203,6 +204,19 @@ runs the agent without the lock.
 Strict needs more from the computer. On Windows, Strict for Claude Code needs the Claude sandbox, and it was
 off in our tests. CodeBot then refuses the turn. Use Normal. The full table of providers and systems is in
 [folder-lock.md](folder-lock.md).
+
+## Claude in Chrome
+
+Claude agents can use your real Chrome through Anthropic's Claude in Chrome extension. The switch is in
+**Settings > Providers > Claude > Claude in Chrome**. It is on by default and applies to new chats.
+
+- Install Anthropic's Claude in Chrome extension in Chrome and sign in to it with your claude.ai account.
+- Sign in to Claude in CodeBot with a Claude plan (claude.ai). An Anthropic API key does not work.
+- Without the extension or the sign-in, chats start as usual and the agent cannot use Chrome.
+- Agents in a locked project folder (Strict, Normal or Edit) do not get Claude in Chrome: Chrome can read
+  pages and files outside the project folders.
+- The Chrome actions go through the same tool approval as the other tools of the agent.
+- This is separate from the CodeBot browser and from the CodeBot Chrome extension.
 
 ## Themes
 

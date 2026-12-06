@@ -22,6 +22,7 @@ import {
   decodeAgentNewChatSettings,
   decodeAgentPlanCardSettings,
   decodeAgentSpeedSettings,
+  decodeClaudeChromeSetting,
   decodeHostSignalHomeSettings,
   decodeHostTurnLimits,
   decodeHostVoiceModel,
@@ -58,6 +59,7 @@ import { CHANNEL_FOLDERS_CAPABILITY } from "@codebot/contracts/team-protocol/cha
 import { CHANNEL_ISOLATION_CAPABILITY } from "@codebot/contracts/team-protocol/channel-isolation-v1";
 import { CHANNEL_PICTURE_CAPABILITY } from "@codebot/contracts/team-protocol/channel-picture-v1";
 import { CHAT_HISTORY_CAPABILITY } from "@codebot/contracts/team-protocol/chat-history-v1";
+import { CLAUDE_CHROME_ROUTES } from "@codebot/contracts/team-protocol/claude-chrome-v1";
 import {
   CLAUDE_USER_SETUP_ROUTES,
   decodeClaudeUserSetupResponse,
@@ -306,6 +308,7 @@ import {
   serverUpdateBadge,
   showServerUpdate,
 } from "../servers/server-update-flow";
+import type { HostClaudeChromeCalls } from "../settings/provider-claude-chrome";
 import type { HostClaudeCompactWindowCalls } from "../settings/provider-claude-compact-window";
 import type { HostClaudeUserSetupCalls } from "../settings/provider-claude-user-setup";
 import type { HostProviderEnvironmentCalls } from "../settings/provider-environment";
@@ -1633,6 +1636,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       hostRequest(serverId)("POST", CLAUDE_USER_SETUP_ROUTES.settings, decodeClaudeUserSetupResponse, {}),
     setClaudeUserSetup: (enabled, serverId) =>
       hostRequest(serverId)("POST", CLAUDE_USER_SETUP_ROUTES.update, decodeClaudeUserSetupResponse, { enabled }),
+  };
+  const hostClaudeChromeCalls: HostClaudeChromeCalls = {
+    getClaudeChrome: (serverId) =>
+      hostRequest(serverId)("POST", CLAUDE_CHROME_ROUTES.settings, decodeClaudeChromeSetting, {}),
+    setClaudeChrome: (enabled, serverId) =>
+      hostRequest(serverId)("POST", CLAUDE_CHROME_ROUTES.update, decodeClaudeChromeSetting, { enabled }),
   };
   const hostClaudeCompactWindowCalls: HostClaudeCompactWindowCalls = {
     getClaudeCompactWindow: async (serverId) =>
@@ -3351,6 +3360,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         browsingMemory={{ calls: hostBrowsingMemoryCalls }}
                         hostPromptCacheTtl={{ calls: hostPromptCacheTtlCalls }}
                         claudeUserSetup={{ calls: hostClaudeUserSetupCalls }}
+                        claudeChrome={{ calls: hostClaudeChromeCalls }}
                         claudeCompactWindow={{ calls: hostClaudeCompactWindowCalls }}
                         providerEnvironment={{ calls: hostProviderEnvironmentCalls }}
                         hostModelVisibility={{ calls: hostModelVisibilityCalls }}
