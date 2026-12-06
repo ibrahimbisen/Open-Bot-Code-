@@ -257,6 +257,10 @@ const workers = rest.slice(0, WORKERS);
 const nameOf = new Map(agents.map((agent) => [agent.id, agent.name]));
 notes.push(`agents: ${[replier, asker, approver, ...workers].map((agent) => agent.name).join(", ")}`);
 await useFakeCodex([replier.id, asker.id, approver.id, ...workers.map((agent) => agent.id)]);
+await page.evaluate(
+  (agentId) => window.codebot.agent.updateAgentAdminSettings({ agentId, autoApprove: false }).then(() => null),
+  approver.id,
+);
 await inMain("w.hide()");
 
 let replyCreatedAt = "";

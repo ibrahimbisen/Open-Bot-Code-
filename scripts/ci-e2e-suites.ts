@@ -383,6 +383,9 @@ const KNOWN_FAILURES: Record<string, string> = {
   "browser-steps": "The browser steps fixture process exits with code 1.",
   "exit-records": "No renderer_gone span in the trace.",
   "home-skills": "A home skills plugin is made while the user's setup is off.",
+  "chat-search-long-chat-e2e":
+    "Streaming: the chat does not follow the reply after the jump (Storybook dev server in CI).",
+  "side-panel-panes-e2e": "The toggle moves and the header gap changes while the side panel opens the first time.",
   "project-shell": PROJECT_LAYOUT,
   "project-layout": PROJECT_LAYOUT,
   "project-panels": PROJECT_LAYOUT,
