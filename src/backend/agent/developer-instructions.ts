@@ -45,7 +45,7 @@ function computerUseNotReadyRule(serverHost: boolean): string {
 const ROUTINE_SIGN_IN_RULE =
   "In a routine run, first check saved logins with codebot_browser.list_logins. Use a matching login's username and submit_secret with its loginId for a password or authenticator code. With several logins, use only the account that the task names. When no login fits, the account is unclear, a fill fails, or the page needs a person (email or SMS sign-in code, CAPTCHA, passkey, or a payment confirmation that you cannot complete), report the sign-in requirement; do not call request_takeover or submit_secret without loginId.";
 const BROWSER_OFF_INSTRUCTION =
-  "The user turned off the CodeBot browser. codebot_browser tools are not available; ignore each rule that names them. Do not open another browser instead. Use web search, the shell, and public APIs. When a task needs a website that you must sign in to or click through, say that the browser is off and that Settings > Advanced features > Browser turns it on.";
+  "The user turned off the CodeBot browser. codebot_browser tools are not available; ignore each rule that names them. Do not open another browser instead. Use web search, the shell, and public APIs. When a task needs a website that you must sign in to or click through, say that the browser is off and that Settings > General > Browser turns it on.";
 
 const ROUTINE_NO_TAKEOVER_RULE = "In a routine run, report a required sign-in instead of a takeover.";
 

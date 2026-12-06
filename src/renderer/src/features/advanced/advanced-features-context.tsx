@@ -2,16 +2,21 @@ import type {
   AdvancedFeatureId,
   AdvancedFeatureSettings,
   HostBrowserSwitch,
+  HostBrowserTabLimit,
   ServerSummary,
 } from "@codebot/contracts/ipc";
 import { ADVANCED_FEATURES_CAPABILITY } from "@codebot/contracts/team-protocol/advanced-features-v1";
 import { BROWSER_SWITCH_CAPABILITY } from "@codebot/contracts/team-protocol/browser-switch-v1";
+import { BROWSER_TAB_LIMIT_CAPABILITY } from "@codebot/contracts/team-protocol/browser-tab-limit-v1";
 import { createEffect, createMemo, createSignal } from "solid-js";
 import { createSimpleContext } from "../../simple-context";
 import { serverCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 
-type SwitchCapability = typeof ADVANCED_FEATURES_CAPABILITY | typeof BROWSER_SWITCH_CAPABILITY;
+type SwitchCapability =
+  | typeof ADVANCED_FEATURES_CAPABILITY
+  | typeof BROWSER_SWITCH_CAPABILITY
+  | typeof BROWSER_TAB_LIMIT_CAPABILITY;
 
 function readable(server: ServerSummary | undefined, capability: SwitchCapability): server is ServerSummary {
   if (!server) return false;
@@ -42,6 +47,23 @@ const context = createSimpleContext({
       window.codebot.hostAdmin.getBrowserSwitch(serverId).then(
         (next) => {
           if (request === browserGeneration) setBrowser(next);
+        },
+        () => undefined,
+      );
+    });
+    const [tabLimit, setTabLimit] = createSignal<HostBrowserTabLimit | undefined>(undefined);
+    const tabLimitKey = createMemo(() => {
+      const server = activeServer();
+      return readable(server, BROWSER_TAB_LIMIT_CAPABILITY) ? server.id : undefined;
+    });
+    let tabLimitGeneration = 0;
+    createEffect(tabLimitKey, (serverId) => {
+      const request = ++tabLimitGeneration;
+      setTabLimit(undefined);
+      if (serverId === undefined) return;
+      window.codebot.hostAdmin.getBrowserTabLimit(serverId).then(
+        (next) => {
+          if (request === tabLimitGeneration) setTabLimit(next);
         },
         () => undefined,
       );
@@ -78,6 +100,15 @@ const context = createSimpleContext({
         if (serverId === undefined) return;
         const next = await window.codebot.hostAdmin.setBrowserSwitch(enabled, serverId);
         if (browserKey() === serverId) setBrowser(next);
+      },
+      browserTabLimit: (): number | undefined => tabLimit()?.limit,
+      browserTabLimitCanChange: (): boolean =>
+        tabLimit() !== undefined && serverCanAdminister(activeServer(), BROWSER_TAB_LIMIT_CAPABILITY),
+      async changeBrowserTabLimit(limit: number): Promise<void> {
+        const serverId = tabLimitKey();
+        if (serverId === undefined) return;
+        const next = await window.codebot.hostAdmin.setBrowserTabLimit(limit, serverId);
+        if (tabLimitKey() === serverId) setTabLimit(next);
       },
       async change(feature: AdvancedFeatureId, enabled: boolean): Promise<void> {
         const serverId = readKey();

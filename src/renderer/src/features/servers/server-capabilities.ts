@@ -93,6 +93,7 @@ export function serverSupportsCapability(
       capability === "host-timezone-v1" ||
       capability === "advanced-features-v1" ||
       capability === "browser-switch-v1" ||
+      capability === "browser-tab-limit-v1" ||
       capability === "working-style-v1" ||
       capability === "host-signal-home-v1" ||
       capability === "host-turn-limits-v1" ||

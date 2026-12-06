@@ -111,6 +111,14 @@ export const messages = defineMessages("settings", {
   "settings.externalLinks.description":
     "Links in chats, and sign-in pages open here. With OpenBot Code, only links in the main window's chats with agents on this computer open in OpenBot Code. Other links open in the default browser.",
   "settings.externalLinks.defaultBrowser": "Default browser",
+  "settings.browser.title": "Browser",
+  "settings.browser.agents.title": "Agents use the OpenBot Code browser",
+  "settings.browser.agents.description":
+    "Agents can open, read and control web pages in a browser inside OpenBot Code. When it is off, agents do not get the browser tools, no page opens inside the app, and its open tabs close. Agents can still search the web, and links open as set above. This switch does not change the OpenBot Code Chrome extension or Claude in Chrome.",
+  "settings.browser.tabLimit.title": "Maximum browser tabs for agents",
+  "settings.browser.tabLimit.description":
+    "One limit for all agents together. When it is reached, the tab that no agent used for the longest time closes first. A tab that no agent used for 1 minute closes by itself. A tab that you look at stays open.",
+  "settings.browser.tabLimit.invalid": "Type a whole number from {min} to {max}.",
   "settings.externalLinks.codebot": "OpenBot Code",
   "settings.externalLinks.defaultBrowserNamed": "Default browser ({name})",
   "settings.externalLinks.otherApp": "Other app…",

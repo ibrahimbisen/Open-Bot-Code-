@@ -250,6 +250,7 @@ import type {
 } from "./ipc-browser-proxies";
 import type { LocalBrowserSecretResponse } from "./ipc-browser-secret";
 import type { HostBrowserSwitch } from "./ipc-browser-switch";
+import type { HostBrowserTabLimit } from "./ipc-browser-tab-limit";
 import type { CacheExpiryCompactionSetting } from "./ipc-cache-expiry-compaction";
 import type {
   BrowseChannelFoldersInput,
@@ -1321,6 +1322,8 @@ export const IPC_ENDPOINTS = {
     ),
     getBrowserSwitch: scopedQuery<HostBrowserSwitch, "required">()("host-admin:get-browser-switch"),
     setBrowserSwitch: scopedRequest<boolean, HostBrowserSwitch, "required">()("host-admin:set-browser-switch"),
+    getBrowserTabLimit: scopedQuery<HostBrowserTabLimit, "required">()("host-admin:get-browser-tab-limit"),
+    setBrowserTabLimit: scopedRequest<number, HostBrowserTabLimit, "required">()("host-admin:set-browser-tab-limit"),
     getTimezone: scopedQuery<HostTimezoneSettings, "required">()("host-admin:get-timezone"),
     setTimezone: scopedRequest<string | null, HostTimezoneSettings, "required">()("host-admin:set-timezone"),
     getSignalHome: scopedQuery<HostSignalHomeSettings, "required">()("host-admin:get-signal-home"),

@@ -330,6 +330,7 @@
     "./team-protocol/host-signal-home-v1": "./src/team-protocol/host-signal-home-v1.ts",
     "./team-protocol/advanced-features-v1": "./src/team-protocol/advanced-features-v1.ts",
     "./team-protocol/browser-switch-v1": "./src/team-protocol/browser-switch-v1.ts",
+    "./team-protocol/browser-tab-limit-v1": "./src/team-protocol/browser-tab-limit-v1.ts",
     "./team-protocol/working-style-v1": "./src/team-protocol/working-style-v1.ts",
     "./team-protocol/host-timezone-v1": "./src/team-protocol/host-timezone-v1.ts",
     "./team-protocol/ui-block-location-v1": "./src/team-protocol/ui-block-location-v1.ts",

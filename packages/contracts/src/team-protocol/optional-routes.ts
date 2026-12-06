@@ -51,6 +51,7 @@ import { BROWSER_SECRET_VAULT_CODECS } from "./browser-secret-vault-v1";
 import { BROWSER_SIGN_IN_STORAGE_CODECS } from "./browser-sign-in-storage-v1";
 import { BROWSER_SIGN_IN_CODECS } from "./browser-sign-in-v1";
 import { BROWSER_SWITCH_CODECS } from "./browser-switch-v1";
+import { BROWSER_TAB_LIMIT_CODECS } from "./browser-tab-limit-v1";
 import { BROWSER_TEACH_CODECS } from "./browser-teach-v1";
 import { BROWSER_USER_CONTROL_CODECS } from "./browser-user-control-v1";
 import { BROWSING_MEMORY_CODECS } from "./browsing-memory-v1";
@@ -236,6 +237,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...MEMORY_REVIEW_CODECS,
   ...SKILL_LEARNING_CODECS,
   ...BROWSER_SWITCH_CODECS,
+  ...BROWSER_TAB_LIMIT_CODECS,
   ...WORKING_STYLE_CODECS,
   ...BROWSING_MEMORY_CODECS,
   ...PROMPT_CACHE_TTL_CODECS,

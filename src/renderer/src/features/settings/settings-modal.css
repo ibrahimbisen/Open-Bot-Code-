@@ -133,3 +133,7 @@
 .voice-server-dialog .voice-server-line .settings-modal-select {
   width: 100%;
 }
+
+.settings-browser-tab-limit {
+  inline-size: 5rem;
+}

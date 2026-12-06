@@ -44,6 +44,7 @@ import { useI18n } from "../../i18n-context";
 import { useInterfaceSizeChoice } from "../../interface-size";
 import { useLayout } from "../../layout";
 import { useLogoColorChoice } from "../../logo-color";
+import { BrowserSettingsSection } from "./BrowserSettingsSection";
 import { ChatBackdropSetting } from "./ChatBackdropSetting";
 import { ExternalLinkSelect } from "./ExternalLinkSelect";
 import { MotionSwitches } from "./MotionSwitches";
@@ -151,6 +152,7 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
             </Item>
           </ItemGroup>
         </SettingsSection>
+        <BrowserSettingsSection />
       </Show>
 
       <Show when={props.part === "app-behavior"}>

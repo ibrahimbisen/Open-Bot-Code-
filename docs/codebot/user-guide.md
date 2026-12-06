@@ -226,7 +226,7 @@ Your data stays. Turn them on in **Settings > Advanced features**:
 | Slack, Discord, Telegram and WhatsApp | The chat app connectors. |
 | Computer Use | Lets an agent see and control apps on this computer. |
 | Remote desktop | Control the screen of this computer from another device. |
-| Browser | On by default. When it is off, open tabs close, agents cannot open new ones, and links open in your normal browser. Sign-ins stay. |
+| Browser | On by default. When it is off, open tabs close, agents cannot open new ones, and links open in your normal browser. Sign-ins stay. The same switch is in Settings > General > Browser, with the maximum number of agent tabs (3 by default, for all agents together). An agent tab that no agent used for 1 minute closes. The Browsers page in the left rail lists the open tabs. |
 
 Only an owner or an admin of a server can change the switches of that server. Local skills and the
 embedded browser are always on.

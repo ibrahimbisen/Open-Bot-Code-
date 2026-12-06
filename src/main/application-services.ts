@@ -83,7 +83,7 @@ import { AgentRoutineStore } from "../backend/agent-routine-store";
 import { AgentLifecycleFailed, AgentService } from "../backend/agent-service";
 import { AgentStore } from "../backend/agent-store";
 import { AgentThreadStore } from "../backend/agent-threads/agent-thread-store";
-import { type BrowserAgentChat, BrowserHost } from "../backend/browser-host";
+import { AGENT_TAB_IDLE_CLOSE_MS, type BrowserAgentChat, BrowserHost } from "../backend/browser-host";
 import { BrowserProfileStore } from "../backend/browser-profiles/browser-profile-store";
 import { BrowserProxyStore } from "../backend/browser-profiles/browser-proxy-store";
 import { CodeBotDatabase } from "../backend/codebot-database";
@@ -206,6 +206,12 @@ import {
   browserSwitchControl,
   createBrowserSwitchPreferenceStore,
 } from "./browser-switch-store";
+import {
+  BROWSER_TAB_LIMIT_PREFERENCE_FILE,
+  type BrowserTabLimitControl,
+  browserTabLimitControl,
+  createBrowserTabLimitPreferenceStore,
+} from "./browser-tab-limit-store";
 import { BrowserViewClient } from "./browser-view-client";
 import { BrowsingMemoryPreferenceStore } from "./browsing-memory-preference-store";
 import { BusyMessageModePreferenceStore } from "./busy-message-mode-preference-store";
@@ -765,6 +771,7 @@ export interface ApplicationServices {
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   advancedFeatures: AdvancedFeaturesControl;
   browserSwitch: BrowserSwitchControl;
+  browserTabLimit: BrowserTabLimitControl;
   claudeCompactWindow: ClaudeCompactWindowControl;
   providerEnvironment: ProviderEnvironmentControl;
   modelVisibility: ModelVisibility;
@@ -1398,8 +1405,14 @@ export async function createApplicationServices({
   );
   await runCauseEffect(browserSwitchStore.load());
   configureBrowserGate(() => browserSwitchStore.get().enabled);
+  const browserTabLimitStore = createBrowserTabLimitPreferenceStore(
+    join(app.getPath("userData"), BROWSER_TAB_LIMIT_PREFERENCE_FILE),
+  );
+  await runCauseEffect(browserTabLimitStore.load());
   const browser = new BrowserHost(mainWindow, store.downloadsRoot, join(app.getPath("userData"), BROWSER_STATE_FILE), {
     enabled: () => browserSwitchStore.get().enabled,
+    agentTabLimit: () => browserTabLimitStore.get().limit,
+    idleCloseMs: AGENT_TAB_IDLE_CLOSE_MS,
     memoryLow: () => (hostMemory?.level() ?? "ok") !== "ok",
     memoryCritical: () => hostMemory?.level() === "critical",
     browserProfile: (agentId) => {
@@ -1430,6 +1443,7 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.browser, "the browser", () => runCauseEffect(browser.destroy()));
   await runCauseEffect(browser.restore(store.list().map((agent) => ({ id: agent.id, threadId: agent.threadId }))));
   const browserSwitch = browserSwitchControl(browserSwitchStore, browser);
+  const browserTabLimit = browserTabLimitControl(browserTabLimitStore, browser);
   performance.mark("codebot:services.browser");
   const browserPictureInPicture = new BrowserPictureInPicture({
     mainWindow,
@@ -3417,6 +3431,7 @@ export async function createApplicationServices({
       claudeUserSetup: claudeUserSetupSetting,
       advancedFeatures,
       browserSwitch,
+      browserTabLimit,
       cacheExpiryCompaction: cacheExpiryCompactionSetting,
       claudeCompactWindow: claudeCompactWindowSetting,
       providerEnvironment: providerEnvironmentSetting,
@@ -4349,6 +4364,7 @@ export async function createApplicationServices({
     claudeUserSetup: claudeUserSetupSetting,
     advancedFeatures,
     browserSwitch,
+    browserTabLimit,
     cacheExpiryCompaction: cacheExpiryCompactionSetting,
     claudeCompactWindow: claudeCompactWindowSetting,
     providerEnvironment: providerEnvironmentSetting,

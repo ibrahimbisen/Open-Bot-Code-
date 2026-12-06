@@ -347,3 +347,28 @@
   font-size: var(--codebot-text-sm);
   white-space: normal;
 }
+
+.window-rail-count {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  display: grid;
+  place-items: center;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: var(--codebot-radius-pill);
+  background: var(--codebot-badge-new);
+  color: var(--codebot-text-on-accent);
+  font-size: var(--codebot-glyph-sm);
+  font-weight: var(--codebot-weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.window-rail-more-count {
+  margin-inline-start: auto;
+  color: var(--codebot-text-secondary);
+  font-variant-numeric: tabular-nums;
+}

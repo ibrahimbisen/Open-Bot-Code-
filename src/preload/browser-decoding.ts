@@ -279,7 +279,11 @@ function browserTab(tab: DynamicRecord): BrowserTab {
     canGoBack,
     canGoForward,
     httpSignIn,
+    lastUsedAt,
+    shown,
+    sleeping,
   } = tab;
+  if (lastUsedAt !== undefined && !isNumber(lastUsedAt)) throw new Error("Invalid lastUsedAt.");
   if (recording !== undefined && !isBoolean(recording)) throw new Error("Invalid recording.");
   if (canGoBack !== undefined && !isBoolean(canGoBack)) throw new Error("Invalid canGoBack.");
   if (canGoForward !== undefined && !isBoolean(canGoForward)) throw new Error("Invalid canGoForward.");
@@ -304,6 +308,9 @@ function browserTab(tab: DynamicRecord): BrowserTab {
     ...(canGoBack === undefined ? {} : { canGoBack }),
     ...(canGoForward === undefined ? {} : { canGoForward }),
     ...(httpSignIn === undefined ? {} : { httpSignIn: httpSignInOf(httpSignIn) }),
+    ...(lastUsedAt === undefined ? {} : { lastUsedAt }),
+    ...(shown === true ? { shown } : {}),
+    ...(sleeping === true ? { sleeping } : {}),
   };
 }
 
