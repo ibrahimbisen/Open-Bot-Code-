@@ -1,4 +1,9 @@
-import { parseProviderModelVisibilityChange, parseProviderModelVisibilityProvider } from "@codebot/contracts/ipc";
+import {
+  parseProviderModelNameChange,
+  parseProviderModelVisibilityChange,
+  parseProviderModelVisibilityProvider,
+} from "@codebot/contracts/ipc";
+import { MODEL_NAMES_CAPABILITY, MODEL_NAMES_ROUTES } from "@codebot/contracts/team-protocol/model-names-v1";
 import {
   MODEL_VISIBILITY_KEPT_CAPABILITY,
   MODEL_VISIBILITY_KEPT_ROUTES,
@@ -19,6 +24,22 @@ export async function routeModelVisibility(
   admin: TeamApiAdmin | undefined,
 ): Promise<RouteOutcome> {
   const { method, url, capabilities, member, request, json } = context;
+  if (
+    method === "POST" &&
+    (url.pathname === MODEL_NAMES_ROUTES.settings || url.pathname === MODEL_NAMES_ROUTES.update)
+  ) {
+    const visibility = admin?.modelVisibility;
+    if (!visibility || !capabilities.has(MODEL_NAMES_CAPABILITY))
+      throw new HttpError(400, sourceText("error.team.modelNamesUnsupported"));
+    requireAdmin(member);
+    const body = await readJson(request);
+    if (url.pathname === MODEL_NAMES_ROUTES.settings) {
+      const provider = parseOr400(() => parseProviderModelVisibilityProvider(body.provider));
+      return json(200, await runCauseEffect(visibility.settings(provider)));
+    }
+    const change = parseOr400(() => parseProviderModelNameChange(body));
+    return json(200, await runCauseEffect(visibility.rename(change)));
+  }
   if (method === "POST" && url.pathname === MODEL_VISIBILITY_KEPT_ROUTES.list) {
     const visibility = admin?.modelVisibility;
     if (!visibility || !capabilities.has(MODEL_VISIBILITY_KEPT_CAPABILITY))

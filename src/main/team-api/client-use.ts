@@ -71,6 +71,7 @@ import { MACHINE_RESOURCES_ROUTES } from "@codebot/contracts/team-protocol/machi
 import { MCP_SIGN_IN_ROUTES } from "@codebot/contracts/team-protocol/mcp-sign-in-v1";
 import { MEMORY_REVIEW_ROUTES } from "@codebot/contracts/team-protocol/memory-review-v1";
 import { MESSAGE_PINS_ROUTES } from "@codebot/contracts/team-protocol/message-pins-v1";
+import { MODEL_NAMES_ROUTES } from "@codebot/contracts/team-protocol/model-names-v1";
 import { MODEL_STEERING_ROUTES } from "@codebot/contracts/team-protocol/model-steering-v1";
 import { MODEL_VISIBILITY_KEPT_ROUTES } from "@codebot/contracts/team-protocol/model-visibility-kept-v1";
 import { MODEL_VISIBILITY_ROUTES } from "@codebot/contracts/team-protocol/model-visibility-v1";
@@ -164,6 +165,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   MODEL_VISIBILITY_ROUTES.settings,
   MODEL_VISIBILITY_ROUTES.listing,
   MODEL_VISIBILITY_KEPT_ROUTES.list,
+  MODEL_NAMES_ROUTES.settings,
   MODEL_STEERING_ROUTES.list,
   PROVIDER_MODEL_SOURCE_ROUTES.list,
   PROVIDER_ACCOUNT_MODELS_ROUTES.list,

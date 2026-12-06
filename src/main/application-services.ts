@@ -404,6 +404,7 @@ import { McpOAuthStore } from "./mcp-oauth-store";
 import { MCP_SERVER_OWNERS_FILE, McpServerOwnersStore } from "./mcp-server-owners-store";
 import { MemoryReviewPreferenceStore } from "./memory-review-preference-store";
 import { MessagingCredentialStore } from "./messaging-credential-store";
+import { ModelNames } from "./model-names";
 import { createModelReasoningSupport, MODEL_REASONING_RETRY_WAITS_MS } from "./model-reasoning-probe";
 import { ModelReleaseCatalog, ModelVisibility } from "./model-visibility";
 import { NotificationPreferenceStore } from "./notification-preference-store";
@@ -574,6 +575,7 @@ const CRM_PREFERENCE_FILE = "codebot-crm-v1.json";
 const CLAUDE_COMPACT_WINDOW_PREFERENCE_FILE = "codebot-claude-compact-window-v1.json";
 const PROVIDER_ENVIRONMENT_PREFERENCE_FILE = "codebot-provider-environment-v1.json";
 const MODEL_VISIBILITY_PREFERENCE_FILE = "codebot-model-visibility-v1.json";
+const MODEL_NAMES_PREFERENCE_FILE = "codebot-model-names-v1.json";
 const REMOTE_SESSION_REUSE_PREFERENCE_FILE = "codebot-remote-session-reuse-preference-v1.json";
 const EXTERNAL_LINK_PREFERENCE_FILE = "codebot-external-link-preference-v1.json";
 const REMOTE_NETWORK_ROUTE_PREFERENCE_FILE = "codebot-remote-network-route-v1.json";
@@ -2250,6 +2252,7 @@ export async function createApplicationServices({
     },
     mcpAgentAccess: (mcpServerId, agentId) => mcpAccessStore.allowsAgent(mcpServerId, agentId),
     hiddenModels: (provider) => modelVisibility.hiddenIn(provider),
+    modelName: (provider, model) => modelNames.nameOf(provider, model),
     prepareMcpTest: (config) =>
       prepareToolRuntimeForTest(config, {
         startToolRuntimes: () => {
@@ -2418,6 +2421,11 @@ export async function createApplicationServices({
   const claudeCompactWindowSetting = claudeCompactWindowControl(claudeCompactWindow, () =>
     service.notifyProviderSettingsChanged(),
   );
+  const modelNames = new ModelNames({
+    path: join(app.getPath("userData"), MODEL_NAMES_PREFERENCE_FILE),
+    modelsChanged: () => service.notifyProviderSettingsChanged(),
+  });
+  await runCauseEffect(modelNames.load());
   const modelVisibility = new ModelVisibility({
     path: join(app.getPath("userData"), MODEL_VISIBILITY_PREFERENCE_FILE),
     catalog: modelReleaseCatalog,
@@ -2425,6 +2433,7 @@ export async function createApplicationServices({
     listAgents: () => service.listAgents(),
     customEndpoints: () => customProviders.list(),
     modelsChanged: () => service.notifyProviderSettingsChanged(),
+    names: modelNames,
   });
   await runCauseEffect(modelVisibility.load());
   const turnAnswer = (agentId: string, turnId: string): string | null =>

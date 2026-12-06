@@ -387,6 +387,7 @@ import { MEMORY_REVIEW_CAPABILITY, MEMORY_REVIEW_ROUTES } from "@codebot/contrac
 import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@codebot/contracts/team-protocol/message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY, MESSAGE_PINS_ROUTES } from "@codebot/contracts/team-protocol/message-pins-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "@codebot/contracts/team-protocol/mistral-code-sign-in-v1";
+import { MODEL_NAMES_CAPABILITY, MODEL_NAMES_ROUTES } from "@codebot/contracts/team-protocol/model-names-v1";
 import { MODEL_STEERING_CAPABILITY, MODEL_STEERING_ROUTES } from "@codebot/contracts/team-protocol/model-steering-v1";
 import {
   MODEL_VISIBILITY_KEPT_CAPABILITY,
@@ -639,6 +640,7 @@ import {
 import { LibraryFoldersService, type LibraryFoldersSources } from "../src/main/library-folders-service";
 import { MachineAlertMonitor, MachineAlertPreferenceStore } from "../src/main/machine-alerts";
 import { MemoryReviewPreferenceStore } from "../src/main/memory-review-preference-store";
+import { ModelNames } from "../src/main/model-names";
 import { ModelReleaseCatalog, ModelVisibility } from "../src/main/model-visibility";
 import type { PasswordManagerDriver } from "../src/main/password-managers/driver";
 import { PasswordManagersService } from "../src/main/password-managers/password-managers-service";
@@ -2863,6 +2865,7 @@ try {
         listAgents: () => agents,
         customEndpoints: () => [],
         modelsChanged: () => {},
+        names: new ModelNames({ path: join(root, "model-names.json"), modelsChanged: () => {} }),
       }),
       customAgents: {
         list: () => Effect.succeed(customAgentList),
@@ -6514,6 +6517,68 @@ try {
       "after a reset no model is kept",
       reset.status === 200 && none.status === 200 && isDeepStrictEqual(none.body, { models: [] }),
       [summary(reset), summary(none)],
+    );
+  }
+
+  {
+    const namesCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY, MODEL_NAMES_CAPABILITY];
+    const standard = (body: Json | undefined) => list(body).find((model) => field(model, "id") === "gpt-standard");
+    const entry = (body: Json | undefined) =>
+      list(field(body, "models")).find((model) => field(model, "id") === "gpt-standard");
+    const unsupported = await call("POST", MODEL_NAMES_ROUTES.update, {
+      token: adaToken,
+      json: { provider: "codex", id: "gpt-standard", name: "Fast" },
+      capabilities: [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY],
+    });
+    const denied = await call("POST", MODEL_NAMES_ROUTES.update, {
+      token: bobToken,
+      json: { provider: "codex", id: "gpt-standard", name: "Fast" },
+      capabilities: namesCapabilities,
+    });
+    const renamed = await call("POST", MODEL_NAMES_ROUTES.update, {
+      token: adaToken,
+      json: { provider: "codex", id: "gpt-standard", name: "  Fast  " },
+      capabilities: namesCapabilities,
+    });
+    const settings = await call("POST", MODEL_NAMES_ROUTES.settings, {
+      token: adaToken,
+      json: { provider: "codex" },
+      capabilities: namesCapabilities,
+    });
+    const listed = await call("GET", TEAM_API_ROUTES.agents.models, {
+      token: bobToken,
+      capabilities: namesCapabilities,
+    });
+    check(
+      "an admin renames a model, the model list shows the name, and the model ID stays the same",
+      errorIs(unsupported, 400, sourceText("error.team.modelNamesUnsupported")) &&
+        denied.status === 403 &&
+        renamed.status === 200 &&
+        field(entry(renamed.body), "customName") === "Fast" &&
+        field(entry(renamed.body), "name") === "GPT Standard" &&
+        settings.status === 200 &&
+        field(entry(settings.body), "customName") === "Fast" &&
+        listed.status === 200 &&
+        field(standard(listed.body), "name") === "Fast" &&
+        field(standard(listed.body), "id") === "gpt-standard",
+      [summary(unsupported), summary(denied), summary(renamed), summary(settings), summary(listed)],
+    );
+    const reset = await call("POST", MODEL_NAMES_ROUTES.update, {
+      token: adaToken,
+      json: { provider: "codex", id: "gpt-standard", name: null },
+      capabilities: namesCapabilities,
+    });
+    const restored = await call("GET", TEAM_API_ROUTES.agents.models, {
+      token: bobToken,
+      capabilities: namesCapabilities,
+    });
+    check(
+      "reset to the original name removes the custom model name",
+      reset.status === 200 &&
+        field(entry(reset.body), "customName") === undefined &&
+        restored.status === 200 &&
+        field(standard(restored.body), "name") === "GPT Standard",
+      [summary(reset), summary(restored)],
     );
   }
 

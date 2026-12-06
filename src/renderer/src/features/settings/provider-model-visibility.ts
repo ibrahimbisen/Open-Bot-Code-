@@ -5,7 +5,7 @@ import { createEffect, createStore, untrack } from "solid-js";
 
 export type HostModelVisibilityCalls = Pick<
   CodeBotDesktopApi["hostAdmin"],
-  "getModelVisibility" | "setModelVisibility"
+  "getModelVisibility" | "setModelVisibility" | "setModelName"
 >;
 
 export interface HostModelVisibilityOptions {
@@ -14,6 +14,7 @@ export interface HostModelVisibilityOptions {
 
 export interface ProviderModelVisibilitySource extends HostModelVisibilityOptions {
   serverId: string;
+  renames?: boolean;
 }
 
 export function createProviderModelVisibility(
@@ -134,7 +135,45 @@ export function createProviderModelVisibility(
         reads++;
         if (!saving) void flush(serverId, generation);
       },
+      get onRename() {
+        return source()?.renames ? rename : undefined;
+      },
     };
+
+    function rename(id: AgentModelId, name: string | null): void {
+      const serverId = source()?.serverId;
+      if (serverId === undefined || !state.list) return;
+      const request = generation;
+      setState((draft) => {
+        if (draft.list)
+          draft.list.models = draft.list.models.map((model) =>
+            model.id !== id
+              ? model
+              : name === null
+                ? { id: model.id, name: model.name }
+                : { ...model, customName: name },
+          );
+        draft.error = null;
+      });
+      reads++;
+      calls()
+        .setModelName({ provider, id, name }, serverId)
+        .then(
+          (next) => {
+            if (request === generation && !saving && queued === null)
+              setState((draft) => {
+                draft.list = next;
+              });
+          },
+          (error: unknown) => {
+            if (request !== generation) return;
+            setState((draft) => {
+              draft.error = errorMessage(error, t("provider.settings.modelRenameFailed"));
+            });
+            load(serverId, request);
+          },
+        );
+    }
   }
 
   return () => (source() ? open : undefined);

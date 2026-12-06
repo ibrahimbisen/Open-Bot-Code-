@@ -45,10 +45,12 @@ import {
   type ProviderEnvironmentProvider,
   type ProviderEnvironmentUpdate,
   type ProviderEnvironmentVariableInput,
+  type ProviderModelNameChange,
   type ProviderModelVisibilityChange,
   parseAgentAccessChange,
   parseHostTurnLimitsInput,
   parseHostVoiceModelChange,
+  parseProviderModelNameChange,
   parseProviderModelVisibilityChange,
   parseProviderModelVisibilityProvider,
   parseSignalHomeChoice,
@@ -134,6 +136,7 @@ import {
   MACHINE_RESOURCES_ROUTES,
 } from "@codebot/contracts/team-protocol/machine-resources-v1";
 import { MEMORY_REVIEW_CAPABILITY, MEMORY_REVIEW_ROUTES } from "@codebot/contracts/team-protocol/memory-review-v1";
+import { MODEL_NAMES_CAPABILITY, MODEL_NAMES_ROUTES } from "@codebot/contracts/team-protocol/model-names-v1";
 import {
   MODEL_VISIBILITY_CAPABILITY,
   MODEL_VISIBILITY_ROUTES,
@@ -223,7 +226,7 @@ interface HostAdminIpcDependencies {
   browserTabLimit: BrowserTabLimitControl;
   claudeCompactWindow: ClaudeCompactWindowControl;
   providerEnvironment: Pick<ProviderEnvironmentControl, "get" | "set">;
-  modelVisibility: Pick<ModelVisibility, "settings" | "set">;
+  modelVisibility: Pick<ModelVisibility, "settings" | "set" | "rename">;
   agentAccess: Pick<AgentAccessStore, "levels" | "set">;
   serverAudit: Pick<ServerAuditStore, "read">;
   localServerId: () => string | undefined;
@@ -390,13 +393,16 @@ export function hostAdminIpcHandlers({
   function remoteModelVisibility(
     serverId: string,
     route: string,
-    body: { provider: AgentProviderRef } | ProviderModelVisibilityChange,
+    body: { provider: AgentProviderRef } | ProviderModelVisibilityChange | ProviderModelNameChange,
   ) {
     if (!remoteServers.supportsCapability(serverId, MODEL_VISIBILITY_CAPABILITY))
       throw new Error(sourceText("error.team.modelVisibilityUnsupported"));
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeProviderModelVisibility, { method: "POST", body }),
     );
+  }
+  function remoteModelNames(serverId: string): boolean {
+    return remoteServers.supportsCapability(serverId, MODEL_NAMES_CAPABILITY);
   }
   function localAccessServerId(): string {
     const serverId = localServerId();
@@ -699,11 +705,27 @@ export function hostAdminIpcHandlers({
       }),
       getModelVisibility: scopedHandler(parseProviderModelVisibilityProvider, {
         local: (provider) => runCauseEffect(modelVisibility.settings(provider)),
-        remote: (provider, serverId) => remoteModelVisibility(serverId, MODEL_VISIBILITY_ROUTES.settings, { provider }),
+        remote: (provider, serverId) =>
+          remoteModelVisibility(
+            serverId,
+            remoteModelNames(serverId) ? MODEL_NAMES_ROUTES.settings : MODEL_VISIBILITY_ROUTES.settings,
+            { provider },
+          ),
       }),
       setModelVisibility: scopedHandler(parseProviderModelVisibilityChange, {
         local: (change) => runCauseEffect(modelVisibility.set(change)),
-        remote: (change, serverId) => remoteModelVisibility(serverId, MODEL_VISIBILITY_ROUTES.update, change),
+        remote: async (change, serverId) => {
+          const next = await remoteModelVisibility(serverId, MODEL_VISIBILITY_ROUTES.update, change);
+          if (!remoteModelNames(serverId)) return next;
+          return remoteModelVisibility(serverId, MODEL_NAMES_ROUTES.settings, { provider: change.provider });
+        },
+      }),
+      setModelName: scopedHandler(parseProviderModelNameChange, {
+        local: (change) => runCauseEffect(modelVisibility.rename(change)),
+        remote: (change, serverId) => {
+          if (!remoteModelNames(serverId)) throw new Error(sourceText("error.team.modelNamesUnsupported"));
+          return remoteModelVisibility(serverId, MODEL_NAMES_ROUTES.update, change);
+        },
       }),
       getAgentAccess: scopedQueryHandler({
         local: () => {

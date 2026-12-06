@@ -510,7 +510,11 @@ import type {
   WhatsAppOverview,
   WhatsAppSenderInput,
 } from "./ipc-messaging";
-import type { ProviderModelVisibility, ProviderModelVisibilityChange } from "./ipc-model-visibility";
+import type {
+  ProviderModelNameChange,
+  ProviderModelVisibility,
+  ProviderModelVisibilityChange,
+} from "./ipc-model-visibility";
 import type {
   NotificationOpenedEvent,
   NotificationPreference,
@@ -1383,6 +1387,9 @@ export const IPC_ENDPOINTS = {
     ),
     setModelVisibility: scopedRequest<ProviderModelVisibilityChange, ProviderModelVisibility, "required">()(
       "host-admin:set-model-visibility",
+    ),
+    setModelName: scopedRequest<ProviderModelNameChange, ProviderModelVisibility, "required">()(
+      "host-admin:set-model-name",
     ),
     getAgentAccess: scopedQuery<AgentAccessSnapshot, "required">()("host-admin:get-agent-access"),
     setAgentAccess: scopedRequest<AgentAccessChange, AgentAccessSnapshot, "required">()("host-admin:set-agent-access"),

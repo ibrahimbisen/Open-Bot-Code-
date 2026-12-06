@@ -71,7 +71,7 @@ export interface AgentRouteDependencies {
   sidebarLayout: Pick<TeamApiSidebarLayout, "getSnapshot" | "mutate" | "removeAgent" | "withProfileAssignment">;
   libraryFolders?: Pick<TeamApiLibraryFolders, "removeAgent"> | undefined;
   duplicateAgent: (agentId: string, operationId: string) => Effect.Effect<DuplicateAgentResult, AgentDuplicationFailed>;
-  visibleModels?: Pick<ModelVisibility, "picker">;
+  visibleModels?: Pick<ModelVisibility, "picker" | "named">;
 }
 
 export async function routeAgents(
@@ -203,7 +203,7 @@ export async function routeAgents(
         200,
         models.map(({ listing: _listing, ...model }) => model),
       );
-    const listed = await runCauseEffect(visibleModels.picker(models));
+    const listed = visibleModels.named(await runCauseEffect(visibleModels.picker(models)));
     return json(
       200,
       listed.map(({ listing: _listing, ...model }) => model),

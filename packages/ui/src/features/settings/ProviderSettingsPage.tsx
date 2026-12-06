@@ -4,6 +4,7 @@ import {
   isManagedRuntimeProvider,
   type ManagedProviderId,
 } from "@codebot/contracts/agent-providers";
+import { INPUT_LIMITS } from "@codebot/contracts/input-limits";
 import {
   type AgentModelId,
   type AgentProviderId,
@@ -162,6 +163,7 @@ export interface ProviderModelVisibilityControl {
   error: string | null;
   onChange: (shown: AgentModelId[]) => void;
   onReset: () => void;
+  onRename?: ((id: AgentModelId, name: string | null) => void) | undefined;
 }
 
 export interface ProviderSettingsPageProps extends ProviderRowHost {
@@ -633,7 +635,7 @@ function ProviderPage(props: PageProps) {
         <Show when={props.option.id === "claude" && (props.claudeUserSetup || props.claudeChrome)}>
           <ClaudeUserSetupSection setup={props.claudeUserSetup} chrome={props.claudeChrome} disabled={props.disabled} />
         </Show>
-        <Show when={models()}>{(control) => <ModelsSection control={control()} />}</Show>
+        <Show when={models()}>{(control) => <ModelsSection control={control()} menuMount={props.menuMount} />}</Show>
         <Show when={isProviderEnvironmentProvider(props.option.id) && environment()}>
           {(control) => (
             <EnvironmentSection
@@ -2285,9 +2287,10 @@ function EnvironmentSection(props: {
   );
 }
 
-function ModelsSection(props: { control: ProviderModelVisibilityControl }) {
+function ModelsSection(props: { control: ProviderModelVisibilityControl; menuMount: HTMLElement | undefined }) {
   const { t } = useText();
   const [query, setQuery] = createSignal("");
+  const [renaming, setRenaming] = createSignal<AgentModelId | null>(null);
   const order = createMemo<readonly AgentModelId[]>((previous = []) => {
     const list = props.control.list;
     if (!list) return previous;
@@ -2298,14 +2301,24 @@ function ModelsSection(props: { control: ProviderModelVisibilityControl }) {
     const added = list.models.map((model) => model.id).filter((id) => !placed.has(id));
     return [...kept, ...added.filter((id) => shown.has(id)), ...added.filter((id) => !shown.has(id))];
   });
-  const names = createMemo(() => new Map((props.control.list?.models ?? []).map((model) => [model.id, model.name])));
+  const entries = createMemo(() => new Map((props.control.list?.models ?? []).map((model) => [model.id, model])));
   const shown = createMemo(() => new Set(props.control.list?.shown ?? []));
   const rows = createMemo(() => {
     const needle = query().trim().toLowerCase();
     return order()
-      .map((id) => ({ id, name: names().get(id) ?? id }))
-      .filter((model) => !needle || `${model.name} ${model.id}`.toLowerCase().includes(needle));
+      .map((id) => {
+        const entry = entries().get(id);
+        return { id, name: entry?.name ?? id, customName: entry?.customName };
+      })
+      .filter(
+        (model) => !needle || `${model.customName ?? ""} ${model.name} ${model.id}`.toLowerCase().includes(needle),
+      );
   });
+  const rename = (id: AgentModelId, current: string | undefined, value: string | null) => {
+    setRenaming(null);
+    if (value === null || value === (current ?? "")) return;
+    props.control.onRename?.(id, value || null);
+  };
   const total = () => props.control.list?.models.length ?? 0;
   const set = (id: AgentModelId, on: boolean) => {
     const next = order().filter((candidate) => (candidate === id ? on : shown().has(candidate)));
@@ -2359,23 +2372,62 @@ function ModelsSection(props: { control: ProviderModelVisibilityControl }) {
             >
               <ul class="provider-settings-models-list">
                 <For each={rows()} keyed={(model) => model.id}>
-                  {(model) => (
-                    <li class="provider-settings-models-row">
-                      <span class="provider-settings-models-name">
-                        <Text as="span" variant="body-sm">
-                          {model().name}
-                        </Text>
-                        <Text as="span" variant="caption" tone="muted" class="provider-settings-models-id">
-                          {model().id}
-                        </Text>
-                      </span>
-                      <Switch
-                        checked={shown().has(model().id)}
-                        aria-label={t("provider.settings.modelShow", { name: model().name, id: model().id })}
-                        onChange={(on: boolean) => set(model().id, on)}
-                      />
-                    </li>
-                  )}
+                  {(model) => {
+                    const label = () => model().customName ?? model().name;
+                    return (
+                      <li class="provider-settings-models-row">
+                        <Show
+                          when={renaming() === model().id}
+                          fallback={
+                            <span class="provider-settings-models-name">
+                              <Text as="span" variant="body-sm">
+                                {label()}
+                              </Text>
+                              <Text as="span" variant="caption" tone="muted" class="provider-settings-models-id">
+                                {model().customName
+                                  ? t("provider.settings.modelOriginal", { name: model().name, id: model().id })
+                                  : model().id}
+                              </Text>
+                            </span>
+                          }
+                        >
+                          <span class="provider-settings-models-name">
+                            <ProviderAccountRenameField
+                              value={model().customName ?? ""}
+                              placeholder={model().name}
+                              label={t("provider.settings.modelRenameLabel", { name: model().name, id: model().id })}
+                              maxLength={INPUT_LIMITS.modelName}
+                              onDone={(value) => rename(model().id, model().customName, value)}
+                            />
+                          </span>
+                        </Show>
+                        <Show when={props.control.onRename}>
+                          <DropdownMenu.Root placement="bottom-end" gutter={4} modal={false}>
+                            <MenuTrigger label={t("provider.settings.modelActions", { name: label() })} />
+                            <DropdownMenu.Portal mount={props.menuMount ?? document.body}>
+                              <DropdownMenu.Content>
+                                <DropdownMenu.Item onSelect={() => setRenaming(model().id)}>
+                                  <Pencil aria-hidden="true" />
+                                  {t("common.rename")}
+                                </DropdownMenu.Item>
+                                <Show when={model().customName}>
+                                  <DropdownMenu.Item onSelect={() => props.control.onRename?.(model().id, null)}>
+                                    <RotateCcw aria-hidden="true" />
+                                    {t("provider.settings.modelResetName")}
+                                  </DropdownMenu.Item>
+                                </Show>
+                              </DropdownMenu.Content>
+                            </DropdownMenu.Portal>
+                          </DropdownMenu.Root>
+                        </Show>
+                        <Switch
+                          checked={shown().has(model().id)}
+                          aria-label={t("provider.settings.modelShow", { name: label(), id: model().id })}
+                          onChange={(on: boolean) => set(model().id, on)}
+                        />
+                      </li>
+                    );
+                  }}
                 </For>
               </ul>
             </Show>

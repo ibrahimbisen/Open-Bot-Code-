@@ -501,7 +501,7 @@ export interface TeamApiAdmin {
     detection: Pick<ProviderDetection, "scanModelServers" | "scanAgents" | "discoverModels">;
     settings: Pick<ProviderDetectionSettingsStore, "get" | "set">;
   };
-  modelVisibility?: Pick<ModelVisibility, "settings" | "set" | "picker" | "listings" | "kept">;
+  modelVisibility?: Pick<ModelVisibility, "settings" | "set" | "picker" | "listings" | "kept" | "rename" | "named">;
   defaultProvider?: TeamApiDefaultProvider;
   routineResults?: TeamApiRoutineResults;
   routineRunCommand?: Pick<AgentService, "listAgents" | "automationRunCommand">;

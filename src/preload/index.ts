@@ -1428,6 +1428,7 @@ const codebotApi: CodeBotDesktopApi = {
     setProviderEnvironment: decodeProviderEnvironment,
     getModelVisibility: decodeProviderModelVisibility,
     setModelVisibility: decodeProviderModelVisibility,
+    setModelName: decodeProviderModelVisibility,
     getAgentAccess: decodeAgentAccessSnapshot,
     setAgentAccess: decodeAgentAccessSnapshot,
     getAuditLog: decodeServerAuditLog,

@@ -339,7 +339,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   function modelVisibilitySource(): ProviderModelVisibilitySource | undefined {
     const options = props.hostModelVisibility;
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "model-visibility-v1")) return undefined;
-    return { ...options, serverId: props.server.id };
+    return { ...options, serverId: props.server.id, renames: serverCanAdminister(props.server, "model-names-v1") };
   }
   function hostDefaultProviderSource(): HostDefaultProviderSource | undefined {
     const options = props.hostDefaultProvider;

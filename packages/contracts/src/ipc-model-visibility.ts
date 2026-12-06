@@ -14,6 +14,7 @@ export const MODEL_VISIBILITY_LIMIT = 10_000;
 export interface ProviderModelEntry {
   id: AgentModelId;
   name: string;
+  customName?: string;
 }
 
 export interface ProviderModelVisibility {
@@ -28,6 +29,26 @@ export interface ProviderModelVisibilityChange {
   shown: AgentModelId[] | null;
 }
 
+export interface ProviderModelNameChange {
+  provider: AgentProviderRef;
+  id: AgentModelId;
+  name: string | null;
+}
+
+export function customModelName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const name = value.replace(/\s+/gu, " ").trim();
+  return name.length > 0 && name.length <= INPUT_LIMITS.modelName ? name : null;
+}
+
+export function parseProviderModelNameChange(value: unknown): ProviderModelNameChange {
+  if (!isDynamicRecord(value) || !isAgentProviderRef(value.provider) || !isAgentModel(value.id))
+    throw new Error("Invalid model name.");
+  if (value.name === null) return { provider: value.provider, id: value.id, name: null };
+  if (!isBoundedString(value.name, INPUT_LIMITS.modelName)) throw new Error("Invalid model name.");
+  return { provider: value.provider, id: value.id, name: customModelName(value.name) };
+}
+
 export interface AgentModelListingEntry {
   provider: AgentProviderRef;
   id: AgentModelId;
@@ -39,7 +60,12 @@ function isModelIdList(value: unknown): value is AgentModelId[] {
 }
 
 function isProviderModelEntry(value: unknown): value is ProviderModelEntry {
-  return isDynamicRecord(value) && isAgentModel(value.id) && isBoundedString(value.name, INPUT_LIMITS.modelName);
+  return (
+    isDynamicRecord(value) &&
+    isAgentModel(value.id) &&
+    isBoundedString(value.name, INPUT_LIMITS.modelName) &&
+    (value.customName === undefined || isBoundedString(value.customName, INPUT_LIMITS.modelName))
+  );
 }
 
 export function parseProviderModelVisibilityProvider(value: unknown): AgentProviderRef {
@@ -67,7 +93,11 @@ export function decodeProviderModelVisibility(value: unknown): ProviderModelVisi
     throw new Error("Invalid model list.");
   return {
     provider: value.provider,
-    models: value.models.map((model) => ({ id: model.id, name: model.name })),
+    models: value.models.map((model) =>
+      model.customName
+        ? { id: model.id, name: model.name, customName: model.customName }
+        : { id: model.id, name: model.name },
+    ),
     shown: value.shown,
     changed: value.changed,
   };

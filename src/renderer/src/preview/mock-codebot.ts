@@ -164,6 +164,7 @@ import {
   type ProviderModelVisibility,
   parseAgentAccessChange,
   parseBrowserProxyAddress,
+  parseProviderModelNameChange,
   parseProviderModelVisibilityChange,
   parseSetMcpAccessInput,
   providerEnvironmentProblem,
@@ -527,6 +528,8 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     { name: string; value: string; sensitive: boolean }[]
   >();
   const shownModels = new Map<string, readonly string[]>();
+  const customModelNames = new Map<string, string>();
+  const customNameOf = (provider: string, id: string) => customModelNames.get(`${provider}\u0000${id}`);
   let agentAccess: AgentAccessChange = { revision: 0, everyone: {}, roles: [] };
   let serverAudit: ServerAuditEntry[] = clone(STORY_SERVER_AUDIT_ENTRIES);
   const agentMemoryLimitListeners = new Set<(preference: AgentMemoryLimitPreference) => void>();
@@ -929,7 +932,10 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     const shown = shownModels.get(provider);
     return clone({
       provider,
-      models: listed.map((model) => ({ id: model.id, name: model.name })),
+      models: listed.map((model) => {
+        const customName = customNameOf(provider, model.id);
+        return customName ? { id: model.id, name: model.name, customName } : { id: model.id, name: model.name };
+      }),
       shown: listed.filter((model) => !shown || shown.includes(model.id)).map((model) => model.id),
       changed: shown !== undefined,
     });
@@ -2195,14 +2201,16 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
       },
       listModels: async (serverId) =>
         clone([
-          ...allModels().filter((model) => {
-            const shown = shownModels.get(model.provider);
-            return (
-              !shown ||
-              shown.includes(model.id) ||
-              agents.some((agent) => agent.provider === model.provider && agent.model === model.id)
-            );
-          }),
+          ...allModels()
+            .filter((model) => {
+              const shown = shownModels.get(model.provider);
+              return (
+                !shown ||
+                shown.includes(model.id) ||
+                agents.some((agent) => agent.provider === model.provider && agent.model === model.id)
+              );
+            })
+            .map((model) => ({ ...model, name: customNameOf(model.provider, model.id) ?? model.name })),
           ...(serverId === storyForeignServerId ? [STORY_FOREIGN_MODEL] : []),
         ]),
       listAgents: async (serverId) =>
@@ -3801,6 +3809,14 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
         const change = parseProviderModelVisibilityChange(input);
         if (change.shown === null) shownModels.delete(change.provider);
         else shownModels.set(change.provider, change.shown);
+        emitAgentEvent({ type: "status", status: clone(agentStatus) });
+        return modelVisibility(change.provider);
+      },
+      setModelName: async (input) => {
+        const change = parseProviderModelNameChange(input);
+        const key = `${change.provider}\u0000${change.id}`;
+        if (change.name === null) customModelNames.delete(key);
+        else customModelNames.set(key, change.name);
         emitAgentEvent({ type: "status", status: clone(agentStatus) });
         return modelVisibility(change.provider);
       },

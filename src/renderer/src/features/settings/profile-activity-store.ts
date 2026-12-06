@@ -4,6 +4,7 @@ import type { ProfileActivityState } from "@codebot/ui/features/settings/Setting
 import { errorReference } from "@codebot/user-errors";
 import { createEffect, createStore, untrack } from "solid-js";
 import { createBackgroundRefresh } from "../usage/background-refresh";
+import { withModelNames } from "../usage/usage-model-names";
 import { usagePort } from "../usage/usage-port";
 
 const PROFILE_DAYS = 365;
@@ -30,13 +31,16 @@ export function createProfileActivityStore(
       });
     const { startDate, endDate, timeZone } = analyticsRange("profile", PROFILE_DAYS);
     try {
-      const [report, agents] = await Promise.all([
+      const [report, agents, models] = await Promise.all([
         usagePort().agent.getHostAnalytics({ startDate, endDate, timeZone }, LOCAL_SERVER_ID),
         usagePort().agent.listAgents(LOCAL_SERVER_ID),
+        usagePort()
+          .agent.listModels(LOCAL_SERVER_ID)
+          .catch(() => []),
       ]);
       if (request !== generation) return;
       setState((draft) => {
-        draft.report = report;
+        draft.report = report && withModelNames(report, models);
         draft.agents = agents;
         draft.phase = report ? "ready" : "unsupported";
       });

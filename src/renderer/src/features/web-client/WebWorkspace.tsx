@@ -84,6 +84,7 @@ import { INSTANCE_TRANSFER_CAPABILITY } from "@codebot/contracts/team-protocol/i
 import { MCP_SIGN_IN_CAPABILITY } from "@codebot/contracts/team-protocol/mcp-sign-in-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "@codebot/contracts/team-protocol/message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY } from "@codebot/contracts/team-protocol/message-pins-v1";
+import { MODEL_NAMES_CAPABILITY } from "@codebot/contracts/team-protocol/model-names-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "@codebot/contracts/team-protocol/owner-transfer-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@codebot/contracts/team-protocol/provider-accounts-v1";
 import { ROUTINE_RECOVERY_CAPABILITY } from "@codebot/contracts/team-protocol/routine-recovery-v1";
@@ -120,6 +121,7 @@ import {
   getHostCacheExpiryCompaction,
   getHostClaudeCompactWindow,
   getHostMemoryReview,
+  getHostModelNames,
   getHostModelVisibility,
   getHostPersonality,
   getHostPromptCacheTtl,
@@ -137,6 +139,7 @@ import {
   setHostCacheExpiryCompaction,
   setHostClaudeCompactWindow,
   setHostMemoryReview,
+  setHostModelName,
   setHostModelVisibility,
   setHostPersonality,
   setHostPromptCacheTtl,
@@ -1661,15 +1664,25 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         setHostProviderEnvironment(hostRequest(serverId), update).pipe(Effect.mapError((error) => error.cause)),
       ),
   };
+  const hostModelNames = () => workspace.state.capabilities.includes(MODEL_NAMES_CAPABILITY);
   const hostModelVisibilityCalls: HostModelVisibilityCalls = {
     getModelVisibility: async (provider, serverId) =>
       runTeamEffect(
-        getHostModelVisibility(hostRequest(serverId), provider).pipe(Effect.mapError((error) => error.cause)),
+        (hostModelNames() ? getHostModelNames : getHostModelVisibility)(hostRequest(serverId), provider).pipe(
+          Effect.mapError((error) => error.cause),
+        ),
       ),
     setModelVisibility: async (change, serverId) =>
       runTeamEffect(
-        setHostModelVisibility(hostRequest(serverId), change).pipe(Effect.mapError((error) => error.cause)),
+        setHostModelVisibility(hostRequest(serverId), change).pipe(
+          Effect.andThen((next) =>
+            hostModelNames() ? getHostModelNames(hostRequest(serverId), change.provider) : Effect.succeed(next),
+          ),
+          Effect.mapError((error) => error.cause),
+        ),
       ),
+    setModelName: async (change, serverId) =>
+      runTeamEffect(setHostModelName(hostRequest(serverId), change).pipe(Effect.mapError((error) => error.cause))),
   };
   const hostAgentAccessCalls: HostAgentAccessCalls = {
     getAgentAccess: async (serverId) =>

@@ -473,6 +473,7 @@ export interface AgentServiceOptions {
   mcpAgentAccess?: (mcpServerId: string, agentId: string | null) => boolean;
   usageReportWorkerPath?: string | null;
   hiddenModels?: (provider: AgentProvider) => ReadonlySet<string> | undefined;
+  modelName?: (provider: string, model: string) => string | undefined;
   marketplaceAppServer?: (appId: string) => MarketplaceAppServer | null;
   passwordManagerConnected?: (manager: PasswordManagerId) => boolean;
   feedbackFacts?: FeedbackFacts | null;
@@ -607,6 +608,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #mcpAgentAccess: AgentServiceOptions["mcpAgentAccess"];
   readonly #usageReportWorkerPath: string | null;
   readonly #hiddenModels: AgentServiceOptions["hiddenModels"];
+  readonly #modelName: AgentServiceOptions["modelName"];
   readonly #clearPictureBackground: AgentServiceOptions["clearPictureBackground"];
   readonly #providers: ProviderRuntime;
   readonly #providerUseChanges = Semaphore.makeUnsafe(1);
@@ -664,6 +666,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#mcpAgentAccess = options.mcpAgentAccess;
     this.#usageReportWorkerPath = options.usageReportWorkerPath ?? null;
     this.#hiddenModels = options.hiddenModels;
+    this.#modelName = options.modelName;
     this.#clearPictureBackground = options.clearPictureBackground;
     const {
       store,
@@ -4817,8 +4820,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const accountOnly = left !== undefined && left.provider === joined.provider && left.model === joined.model;
     const name = (choice: AgentModelChoice, email: boolean) => {
       const model =
+        this.#modelName?.(choice.provider, choice.model) ??
         this.#agentModels(choice).find((option) => option.provider === choice.provider && option.id === choice.model)
-          ?.name ?? choice.model;
+          ?.name ??
+        choice.model;
       if (!accountOnly) return model;
       const id = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
       const account = this.getStatus()
