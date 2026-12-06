@@ -70,6 +70,8 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
         descriptionKey: "settings.compactMessageActions.description",
       },
       { titleKey: "settings.externalLinks.title", descriptionKey: "settings.externalLinks.description" },
+      { titleKey: "settings.browser.agents.title", descriptionKey: "settings.browser.agents.description" },
+      { titleKey: "settings.browser.tabLimit.title", descriptionKey: "settings.browser.tabLimit.description" },
     ],
   },
   {

@@ -101,6 +101,7 @@ export interface AppIpcDependencies {
   externalLinkPreference: ExternalLinkPreferenceStore;
   externalLinks: ExternalLinkOpener;
   openLink: (url: string) => Promise<void>;
+  openHtmlInBrowser: (html: string) => Promise<void>;
   appBehavior: AppBehaviorService;
   language: LanguageService;
   logoColor: LogoColorService;
@@ -135,6 +136,7 @@ export function appIpcHandlers({
   externalLinkPreference,
   externalLinks,
   openLink,
+  openHtmlInBrowser,
   appBehavior,
   language,
   logoColor,
@@ -239,6 +241,7 @@ export function appIpcHandlers({
       }),
       getSentMessageStats: handler(() => service.readSentMessageStats()),
       openUrl: payloadHandler(stringPayload("URL", INPUT_LIMITS.browserUrl), (url) => openHttpLink(url, openLink)),
+      openHtmlInBrowser: payloadHandler(stringPayload("HTML", INPUT_LIMITS.htmlBrowserCopy), openHtmlInBrowser),
       getExternalLinkPreference: handler(() => externalLinkPreference.get()),
       setExternalLinkPreference: payloadHandler(parseExternalLinkPreference, (parsed) =>
         runCauseEffect(externalLinkPreference.set(parsed)),

@@ -64,6 +64,7 @@ import { BROWSER_SECRET_VAULT_CAPABILITY } from "./browser-secret-vault-v1";
 import { BROWSER_SIGN_IN_STORAGE_CAPABILITY } from "./browser-sign-in-storage-v1";
 import { BROWSER_SIGN_IN_CAPABILITY } from "./browser-sign-in-v1";
 import { BROWSER_SWITCH_CAPABILITY } from "./browser-switch-v1";
+import { BROWSER_TAB_LIMIT_CAPABILITY } from "./browser-tab-limit-v1";
 import { BROWSER_TEACH_CAPABILITY } from "./browser-teach-v1";
 import { BROWSER_USER_CONTROL_CAPABILITY } from "./browser-user-control-v1";
 import { BROWSER_VAULT_SKIP_CAPABILITY } from "./browser-vault-skip-v1";
@@ -92,6 +93,7 @@ import { CHANNEL_TASK_WAITS_CAPABILITY } from "./channel-task-waits-v1";
 import { CHAT_COLORS_CAPABILITY } from "./chat-colors-v1";
 import { CHAT_HISTORY_CAPABILITY } from "./chat-history-v1";
 import { CLAUDE_API_KEY_CAPABILITY } from "./claude-api-key-v1";
+import { CLAUDE_CHROME_CAPABILITY } from "./claude-chrome-v1";
 import { CLAUDE_COMPACT_WINDOW_CAPABILITY } from "./claude-compact-window-v1";
 import { CLAUDE_USER_SETUP_CAPABILITY } from "./claude-user-setup-v1";
 import { CLIENT_BROWSER_CAPABILITY } from "./client-browser-v1";
@@ -375,6 +377,7 @@ export {
   BROWSER_SIGN_IN_CAPABILITY,
   BROWSER_SIGN_IN_STORAGE_CAPABILITY,
   BROWSER_SWITCH_CAPABILITY,
+  BROWSER_TAB_LIMIT_CAPABILITY,
   BROWSER_TEACH_CAPABILITY,
   BROWSER_USER_CONTROL_CAPABILITY,
   BROWSER_VAULT_SKIP_CAPABILITY,
@@ -900,7 +903,9 @@ const TEAM_CAPABILITY_REGISTRY = [
   [ADVANCED_FEATURES_CAPABILITY, V10],
   [PROJECT_AGENT_PLACEMENT_CAPABILITY, V10],
   [BROWSER_SWITCH_CAPABILITY, V10],
+  [BROWSER_TAB_LIMIT_CAPABILITY, V10],
   [WORKING_STYLE_CAPABILITY, V10],
+  [CLAUDE_CHROME_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

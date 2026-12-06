@@ -142,10 +142,15 @@ function RailPreview(props: {
   mediaCredits?: readonly MediaCreditsRailRow[];
   hiddenItems?: readonly PageRailHideableItem[];
   crm?: boolean;
+  browserTabCount?: number;
 }) {
   const { t } = useText();
   const [current, setCurrent] = createSignal<PageRailPage | null>("agents");
-  const [pinned, setPinned] = createSignal<readonly PageRailPinnablePage[]>(props.crm ? ["usage", "crm"] : ["usage"]);
+  const [pinned, setPinned] = createSignal<readonly PageRailPinnablePage[]>([
+    "usage",
+    ...(props.crm ? (["crm"] as const) : []),
+    ...(props.browserTabCount === undefined ? [] : (["browsers"] as const)),
+  ]);
   const [hidden, setHidden] = createSignal<readonly PageRailHideableItem[]>(props.hiddenItems ?? []);
   function crmAction(): (() => void) | undefined {
     if (!props.crm) return undefined;
@@ -172,6 +177,8 @@ function RailPreview(props: {
           onAgents={() => setCurrent("agents")}
           onSchedule={() => setCurrent("schedule")}
           onUsage={() => setCurrent("usage")}
+          onBrowsers={props.browserTabCount === undefined ? undefined : () => setCurrent("browsers")}
+          browserTabCount={props.browserTabCount}
           onCrm={crmAction()}
           onCrmConnectors={crmConnectorsAction()}
           hiddenItems={hidden()}
@@ -279,4 +286,12 @@ export const MediaCreditsLow: Story = {
 
 export const CrmMenu: Story = {
   args: { crm: true },
+};
+
+export const BrowsersBadge: Story = {
+  args: { browserTabCount: 3 },
+};
+
+export const BrowsersNoTabs: Story = {
+  args: { browserTabCount: 0 },
 };

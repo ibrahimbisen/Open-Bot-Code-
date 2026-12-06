@@ -15,6 +15,7 @@ app does not have yet.
 - [Short replies](#short-replies)
 - [Slash commands](#slash-commands)
 - [Folder lock levels](#folder-lock-levels)
+- [Claude in Chrome](#claude-in-chrome)
 - [Themes](#themes)
 - [Advanced features](#advanced-features)
 - [Local models](#local-models)
@@ -204,6 +205,19 @@ Strict needs more from the computer. On Windows, Strict for Claude Code needs th
 off in our tests. CodeBot then refuses the turn. Use Normal. The full table of providers and systems is in
 [folder-lock.md](folder-lock.md).
 
+## Claude in Chrome
+
+Claude agents can use your real Chrome through Anthropic's Claude in Chrome extension. The switch is in
+**Settings > Providers > Claude > Claude in Chrome**. It is on by default and applies to new chats.
+
+- Install Anthropic's Claude in Chrome extension in Chrome and sign in to it with your claude.ai account.
+- Sign in to Claude in CodeBot with a Claude plan (claude.ai). An Anthropic API key does not work.
+- Without the extension or the sign-in, chats start as usual and the agent cannot use Chrome.
+- Agents in a locked project folder (Strict, Normal or Edit) do not get Claude in Chrome: Chrome can read
+  pages and files outside the project folders.
+- The Chrome actions go through the same tool approval as the other tools of the agent.
+- This is separate from the CodeBot browser and from the CodeBot Chrome extension.
+
 ## Themes
 
 Open **Settings > Appearance**. In **Theme** choose **System**, **Light** or **Dark**, or a palette
@@ -226,7 +240,7 @@ Your data stays. Turn them on in **Settings > Advanced features**:
 | Slack, Discord, Telegram and WhatsApp | The chat app connectors. |
 | Computer Use | Lets an agent see and control apps on this computer. |
 | Remote desktop | Control the screen of this computer from another device. |
-| Browser | On by default. When it is off, open tabs close, agents cannot open new ones, and links open in your normal browser. Sign-ins stay. |
+| Browser | On by default. When it is off, open tabs close, agents cannot open new ones, and links open in your normal browser. Sign-ins stay. The same switch is in Settings > General > Browser, with the maximum number of agent tabs (3 by default, for all agents together). An agent tab that no agent used for 1 minute closes. The Browsers page in the left rail lists the open tabs. |
 
 Only an owner or an admin of a server can change the switches of that server. Local skills and the
 embedded browser are always on.

@@ -10,6 +10,7 @@ export const INPUT_LIMITS = {
   inviteUrl: 4_096,
   hostname: 253,
   browserUrl: 8_192,
+  htmlBrowserCopy: 4 * 1024 * 1024,
   avatarUrl: 2_048,
   browserActionText: 50_000,
   agentName: 80,

@@ -36,6 +36,7 @@ import { BROWSER_PAGE_STATE_ROUTES } from "@codebot/contracts/team-protocol/brow
 import { BROWSER_PERMISSIONS_ROUTES } from "@codebot/contracts/team-protocol/browser-permissions-v1";
 import { BROWSER_PROFILES_ROUTES } from "@codebot/contracts/team-protocol/browser-profiles-v1";
 import { BROWSER_SWITCH_ROUTES } from "@codebot/contracts/team-protocol/browser-switch-v1";
+import { BROWSER_TAB_LIMIT_ROUTES } from "@codebot/contracts/team-protocol/browser-tab-limit-v1";
 import { BROWSER_USER_CONTROL_ROUTES } from "@codebot/contracts/team-protocol/browser-user-control-v1";
 import { BROWSING_MEMORY_ROUTES } from "@codebot/contracts/team-protocol/browsing-memory-v1";
 import { CACHE_EXPIRY_COMPACTION_ROUTES } from "@codebot/contracts/team-protocol/cache-expiry-compaction-v1";
@@ -146,6 +147,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   HOST_TIMEZONE_ROUTES.settings,
   ADVANCED_FEATURES_ROUTES.settings,
   BROWSER_SWITCH_ROUTES.settings,
+  BROWSER_TAB_LIMIT_ROUTES.settings,
   WORKING_STYLE_ROUTES.settings,
   HOST_VOICE_MODEL_ROUTES.settings,
   HOST_SIGNAL_HOME_ROUTES.settings,

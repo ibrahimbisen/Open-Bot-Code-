@@ -16,6 +16,7 @@ export interface AppPort {
   getSentMessageStats: CodeBotDesktopApi["getSentMessageStats"];
   reportRendererTiming: CodeBotDesktopApi["reportRendererTiming"];
   openUrl: CodeBotDesktopApi["openUrl"];
+  openHtmlInBrowser: CodeBotDesktopApi["openHtmlInBrowser"];
   openChatWindow: CodeBotDesktopApi["openChatWindow"];
   getChatWindows: CodeBotDesktopApi["getChatWindows"];
   onChatWindows: CodeBotDesktopApi["onChatWindows"];

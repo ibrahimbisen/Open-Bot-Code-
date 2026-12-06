@@ -20,6 +20,10 @@ import {
   ADVANCED_FEATURES_ROUTES,
 } from "@codebot/contracts/team-protocol/advanced-features-v1";
 import { BROWSER_SWITCH_CAPABILITY, BROWSER_SWITCH_ROUTES } from "@codebot/contracts/team-protocol/browser-switch-v1";
+import {
+  BROWSER_TAB_LIMIT_CAPABILITY,
+  BROWSER_TAB_LIMIT_ROUTES,
+} from "@codebot/contracts/team-protocol/browser-tab-limit-v1";
 import { teamCapabilitiesForProtocol, teamCapabilityHeaders } from "@codebot/contracts/team-protocol/current";
 import { TEAM_PROTOCOL_V10 } from "@codebot/contracts/team-protocol/v10";
 import { WORKING_STYLE_CAPABILITY, WORKING_STYLE_ROUTES } from "@codebot/contracts/team-protocol/working-style-v1";
@@ -75,6 +79,8 @@ const { createWorkingStylePreferenceStore, WORKING_STYLE_PREFERENCE_FILE } = awa
   "../src/main/working-style-preference-store"
 );
 const { browserSwitchControl, createBrowserSwitchPreferenceStore } = await import("../src/main/browser-switch-store");
+const { BROWSER_TAB_LIMIT_PREFERENCE_FILE, browserTabLimitControl, createBrowserTabLimitPreferenceStore } =
+  await import("../src/main/browser-tab-limit-store");
 const { advancedFeaturesControl, createAdvancedFeaturesPreferenceStore } = await import(
   "../src/main/advanced-features-store"
 );
@@ -166,6 +172,7 @@ const home = join(root, "home");
 const preferencePath = join(userData, "codebot-advanced-features-v1.json");
 const browserSwitchPath = join(userData, "codebot-browser-switch-v1.json");
 const workingStylePath = join(userData, WORKING_STYLE_PREFERENCE_FILE);
+const browserTabLimitPath = join(userData, BROWSER_TAB_LIMIT_PREFERENCE_FILE);
 
 type Host = {
   database: CodeBotDatabase;
@@ -178,6 +185,7 @@ type Host = {
 
 let host: Host | null = null;
 let closedAllTabs = 0;
+let appliedTabLimits = 0;
 
 async function startHost(): Promise<Host> {
   const database = new CodeBotDatabase(userData);
@@ -205,6 +213,14 @@ async function startHost(): Promise<Host> {
         closedAllTabs += 1;
       }),
   });
+  const tabLimitStore = createBrowserTabLimitPreferenceStore(browserTabLimitPath);
+  await Effect.runPromise(tabLimitStore.load());
+  const browserTabLimit = browserTabLimitControl(tabLimitStore, {
+    applyAgentTabLimit: () =>
+      Effect.sync(() => {
+        appliedTabLimits += 1;
+      }),
+  });
   const workingStyle = createWorkingStylePreferenceStore(workingStylePath);
   await Effect.runPromise(workingStyle.load());
   const server = new TeamApiServer({
@@ -216,7 +232,7 @@ async function startHost(): Promise<Host> {
     appVersion: HOST_VERSION,
     hiddenAgents: agents,
     agentAccess: access,
-    admin: { advancedFeatures: control, browserSwitch },
+    admin: { advancedFeatures: control, browserSwitch, browserTabLimit },
     workingStyle,
   });
   const port = await Effect.runPromise(server.start());
@@ -374,6 +390,36 @@ try {
     const on = await call(BROWSER_SWITCH_ROUTES.update, { token: ownerToken, body: { enabled: true } });
     assert.deepEqual(on, { status: 200, body: { enabled: true } });
     assert.equal(closedAllTabs, 1);
+  });
+
+  await step("browser tab limit: only an admin sets a whole number from 1 to 20, and it stays", async () => {
+    assert.ok(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).includes(BROWSER_TAB_LIMIT_CAPABILITY));
+    const member = memberToken;
+    assert.deepEqual(await call(BROWSER_TAB_LIMIT_ROUTES.settings, { token: member }), {
+      status: 200,
+      body: { limit: 3 },
+    });
+    const old = await call(BROWSER_TAB_LIMIT_ROUTES.settings, {
+      token: ownerToken,
+      capabilities: teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).filter(
+        (capability) => capability !== BROWSER_TAB_LIMIT_CAPABILITY,
+      ),
+    });
+    assert.equal(old.status, 400);
+    const update = (token: string, limit: unknown) => call(BROWSER_TAB_LIMIT_ROUTES.update, { token, body: { limit } });
+    assert.equal((await update(member, 5)).status, 403);
+    for (const invalid of [0, 21, 2.5, "5", null]) assert.equal((await update(ownerToken, invalid)).status, 400);
+    assert.equal(appliedTabLimits, 0);
+    assert.deepEqual(await update(ownerToken, 5), { status: 200, body: { limit: 5 } });
+    assert.equal(appliedTabLimits, 1);
+    const saved = createBrowserTabLimitPreferenceStore(browserTabLimitPath);
+    await Effect.runPromise(saved.load());
+    assert.equal(saved.get().limit, 5);
+    assert.deepEqual(await call(BROWSER_TAB_LIMIT_ROUTES.settings, { token: member }), {
+      status: 200,
+      body: { limit: 5 },
+    });
+    assert.deepEqual(await update(ownerToken, 3), { status: 200, body: { limit: 3 } });
   });
 
   await step("persist: the switches survive a host restart", async () => {

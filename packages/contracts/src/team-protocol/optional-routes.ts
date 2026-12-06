@@ -51,6 +51,7 @@ import { BROWSER_SECRET_VAULT_CODECS } from "./browser-secret-vault-v1";
 import { BROWSER_SIGN_IN_STORAGE_CODECS } from "./browser-sign-in-storage-v1";
 import { BROWSER_SIGN_IN_CODECS } from "./browser-sign-in-v1";
 import { BROWSER_SWITCH_CODECS } from "./browser-switch-v1";
+import { BROWSER_TAB_LIMIT_CODECS } from "./browser-tab-limit-v1";
 import { BROWSER_TEACH_CODECS } from "./browser-teach-v1";
 import { BROWSER_USER_CONTROL_CODECS } from "./browser-user-control-v1";
 import { BROWSING_MEMORY_CODECS } from "./browsing-memory-v1";
@@ -59,6 +60,7 @@ import { CHANNEL_COMPACT_AVAILABILITY_CODECS } from "./channel-compact-availabil
 import { CHANNEL_FOLDERS_CODECS } from "./channel-folders-v1";
 import { CHAT_COLORS_CODECS } from "./chat-colors-v1";
 import { CHAT_HISTORY_CODECS } from "./chat-history-v1";
+import { CLAUDE_CHROME_CODECS } from "./claude-chrome-v1";
 import { CLAUDE_COMPACT_WINDOW_CODECS } from "./claude-compact-window-v1";
 import { CLAUDE_USER_SETUP_CODECS } from "./claude-user-setup-v1";
 import { CLIENT_BROWSER_CODECS } from "./client-browser-v1";
@@ -236,6 +238,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...MEMORY_REVIEW_CODECS,
   ...SKILL_LEARNING_CODECS,
   ...BROWSER_SWITCH_CODECS,
+  ...BROWSER_TAB_LIMIT_CODECS,
   ...WORKING_STYLE_CODECS,
   ...BROWSING_MEMORY_CODECS,
   ...PROMPT_CACHE_TTL_CODECS,
@@ -288,6 +291,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...ROUTINES_ONCE_CODECS,
   ...ROUTINE_RUN_COMMAND_CODECS,
   ...CLAUDE_USER_SETUP_CODECS,
+  ...CLAUDE_CHROME_CODECS,
   ...CLAUDE_COMPACT_WINDOW_CODECS,
   ...CACHE_EXPIRY_COMPACTION_CODECS,
   ...MEDIA_APPROVAL_CREDITS_CODECS,

@@ -74,6 +74,7 @@
 @import "./features/explorer/explorer.css";
 @import "./features/crm/crm-page.css";
 @import "./features/live-pages/live-pages.css";
+@import "./features/browser/browsers-page.css";
 @import "@codebot/ui/features/settings/opencode-key-dialog.css";
 @import "./features/settings/settings-mobile-connect.css";
 @import "@codebot/ui/features/settings/integration-layout.css";

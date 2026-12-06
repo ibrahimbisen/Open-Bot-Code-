@@ -5,8 +5,10 @@ import {
   type AgentProviderRef,
   decodeAdvancedFeatureSettings,
   decodeAgentAccessSnapshot,
+  decodeClaudeChromeSetting,
   decodeHostAgentMemoryLimit,
   decodeHostBrowserSwitch,
+  decodeHostBrowserTabLimit,
   decodeHostBrowsingMemory,
   decodeHostMemoryReview,
   decodeHostPersonality,
@@ -30,6 +32,7 @@ import {
   hostBrowsingMemory,
   hostMemoryReview,
   hostSkillLearning,
+  isBrowserAgentTabLimit,
   isClaudeCompactWindowTokens,
   isPromptCacheTtl,
   isProviderEnvironmentProvider,
@@ -68,6 +71,10 @@ import {
 } from "@codebot/contracts/team-protocol/agent-memory-limit-v1";
 import { BROWSER_SWITCH_CAPABILITY, BROWSER_SWITCH_ROUTES } from "@codebot/contracts/team-protocol/browser-switch-v1";
 import {
+  BROWSER_TAB_LIMIT_CAPABILITY,
+  BROWSER_TAB_LIMIT_ROUTES,
+} from "@codebot/contracts/team-protocol/browser-tab-limit-v1";
+import {
   BROWSING_MEMORY_CAPABILITY,
   BROWSING_MEMORY_ROUTES,
 } from "@codebot/contracts/team-protocol/browsing-memory-v1";
@@ -76,6 +83,7 @@ import {
   CACHE_EXPIRY_COMPACTION_ROUTES,
   decodeCacheExpiryCompactionResponse,
 } from "@codebot/contracts/team-protocol/cache-expiry-compaction-v1";
+import { CLAUDE_CHROME_CAPABILITY, CLAUDE_CHROME_ROUTES } from "@codebot/contracts/team-protocol/claude-chrome-v1";
 import {
   CLAUDE_COMPACT_WINDOW_CAPABILITY,
   CLAUDE_COMPACT_WINDOW_ROUTES,
@@ -148,8 +156,10 @@ import type { AdvancedFeaturesControl } from "../advanced-features-store";
 import { type AgentAccessStore, agentAccessSnapshot } from "../agent-access-store";
 import type { AgentMemoryLimitSetting } from "../agent-memory-limit-preference-store";
 import type { BrowserSwitchControl } from "../browser-switch-store";
+import type { BrowserTabLimitControl } from "../browser-tab-limit-store";
 import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preference-store";
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
+import type { ClaudeChromeControl } from "../claude-chrome-preference-store";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
 import type { HostService } from "../host-service";
@@ -206,9 +216,11 @@ interface HostAdminIpcDependencies {
   machineAlerts: Pick<MachineAlertMonitor, "alerts" | "setAlerts" | "canBeResponsible">;
   promptCacheTtl: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup: ClaudeUserSetupControl;
+  claudeChrome: ClaudeChromeControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   advancedFeatures: AdvancedFeaturesControl;
   browserSwitch: BrowserSwitchControl;
+  browserTabLimit: BrowserTabLimitControl;
   claudeCompactWindow: ClaudeCompactWindowControl;
   providerEnvironment: Pick<ProviderEnvironmentControl, "get" | "set">;
   modelVisibility: Pick<ModelVisibility, "settings" | "set">;
@@ -238,9 +250,11 @@ export function hostAdminIpcHandlers({
   machineAlerts,
   promptCacheTtl,
   claudeUserSetup,
+  claudeChrome,
   cacheExpiryCompaction,
   advancedFeatures,
   browserSwitch,
+  browserTabLimit,
   claudeCompactWindow,
   providerEnvironment,
   modelVisibility,
@@ -326,10 +340,20 @@ export function hostAdminIpcHandlers({
       remoteServers.request(serverId, route, decodeClaudeUserSetupResponse, { method: "POST", body }),
     );
   }
+  function remoteClaudeChrome(serverId: string, route: string, body: { enabled?: boolean }) {
+    if (!remoteServers.supportsCapability(serverId, CLAUDE_CHROME_CAPABILITY))
+      throw new Error(sourceText("error.team.claudeChromeUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, route, decodeClaudeChromeSetting, { method: "POST", body }));
+  }
   function remoteBrowserSwitch(serverId: string, route: string, body: { enabled?: boolean }) {
     if (!remoteServers.supportsCapability(serverId, BROWSER_SWITCH_CAPABILITY))
       throw new Error(sourceText("error.advanced.browserUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostBrowserSwitch, { method: "POST", body }));
+  }
+  function remoteBrowserTabLimit(serverId: string, route: string, body: { limit?: number }) {
+    if (!remoteServers.supportsCapability(serverId, BROWSER_TAB_LIMIT_CAPABILITY))
+      throw new Error(sourceText("error.advanced.browserTabLimitUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, route, decodeHostBrowserTabLimit, { method: "POST", body }));
   }
   function remoteAdvancedFeatures(serverId: string, route: string, body: object) {
     if (!remoteServers.supportsCapability(serverId, ADVANCED_FEATURES_CAPABILITY))
@@ -614,6 +638,14 @@ export function hostAdminIpcHandlers({
         local: (enabled) => runCauseEffect(claudeUserSetup.set(enabled)),
         remote: (enabled, serverId) => remoteClaudeUserSetup(serverId, CLAUDE_USER_SETUP_ROUTES.update, { enabled }),
       }),
+      getClaudeChrome: scopedQueryHandler({
+        local: () => claudeChrome.get(),
+        remote: (serverId) => remoteClaudeChrome(serverId, CLAUDE_CHROME_ROUTES.settings, {}),
+      }),
+      setClaudeChrome: scopedHandler(parseClaudeChrome, {
+        local: (enabled) => runCauseEffect(claudeChrome.set(enabled)),
+        remote: (enabled, serverId) => remoteClaudeChrome(serverId, CLAUDE_CHROME_ROUTES.update, { enabled }),
+      }),
       getAdvancedFeatures: scopedQueryHandler({
         local: (): AdvancedFeatureSettings => advancedFeatures.get(),
         remote: (serverId) => remoteAdvancedFeatures(serverId, ADVANCED_FEATURES_ROUTES.settings, {}),
@@ -629,6 +661,14 @@ export function hostAdminIpcHandlers({
       setBrowserSwitch: scopedHandler(parseBrowserSwitch, {
         local: (enabled) => runCauseEffect(browserSwitch.set(enabled)),
         remote: (enabled, serverId) => remoteBrowserSwitch(serverId, BROWSER_SWITCH_ROUTES.update, { enabled }),
+      }),
+      getBrowserTabLimit: scopedQueryHandler({
+        local: () => browserTabLimit.get(),
+        remote: (serverId) => remoteBrowserTabLimit(serverId, BROWSER_TAB_LIMIT_ROUTES.settings, {}),
+      }),
+      setBrowserTabLimit: scopedHandler(parseBrowserTabLimit, {
+        local: (limit) => runCauseEffect(browserTabLimit.set(limit)),
+        remote: (limit, serverId) => remoteBrowserTabLimit(serverId, BROWSER_TAB_LIMIT_ROUTES.update, { limit }),
       }),
       getCacheExpiryCompaction: scopedQueryHandler({
         local: () => cacheExpiryCompaction.get(),
@@ -725,6 +765,11 @@ function parseClaudeUserSetup(value: unknown): boolean {
   return value;
 }
 
+function parseClaudeChrome(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Invalid Claude in Chrome setting.");
+  return value;
+}
+
 function parseCacheExpiryCompaction(value: unknown): boolean {
   if (typeof value !== "boolean") throw new Error("Invalid cache expiry compaction setting.");
   return value;
@@ -780,6 +825,11 @@ function parseSkillLearningText(value: unknown): string {
 
 function parseBrowserSwitch(value: unknown): boolean {
   if (typeof value !== "boolean") throw new Error("Browser setting is required.");
+  return value;
+}
+
+function parseBrowserTabLimit(value: unknown): number {
+  if (!isBrowserAgentTabLimit(value)) throw new Error("Browser tab limit is invalid.");
   return value;
 }
 

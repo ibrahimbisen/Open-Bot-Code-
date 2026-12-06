@@ -14,6 +14,7 @@ import {
   Eye,
   EyeOff,
   GalleryVerticalEnd,
+  Globe2,
   ListChecks,
   MotionTooltip,
   Pin,
@@ -419,6 +420,7 @@ export type PageRailPage =
   | "usage"
   | "library"
   | "livePages"
+  | "browsers"
   | "providers"
   | "crm"
   | "marketplace"
@@ -431,6 +433,7 @@ export const PAGE_RAIL_PINNABLE_PAGES = [
   "usage",
   "library",
   "livePages",
+  "browsers",
   "providers",
   "crm",
 ] as const satisfies readonly PageRailPage[];
@@ -459,6 +462,8 @@ export interface PageRailProps {
   onLibrary?: ((button: HTMLElement) => void) | undefined;
   onLivePages?: ((button: HTMLElement) => void) | undefined;
   onPreloadLivePages?: (() => void) | undefined;
+  onBrowsers?: ((button: HTMLElement) => void) | undefined;
+  browserTabCount?: number | undefined;
   onProviders?: ((button: HTMLElement) => void) | undefined;
   onCrm?: ((button: HTMLElement) => void) | undefined;
   onCrmConnectors?: ((button: HTMLElement) => void) | undefined;
@@ -480,6 +485,7 @@ interface RailPage {
   open: (button: HTMLElement) => void;
   preload?: (() => void) | undefined;
   menu?: readonly RailMenuItem[] | undefined;
+  badge?: number | undefined;
 }
 
 function RailMoreMenu(props: {
@@ -532,6 +538,7 @@ function RailMoreMenu(props: {
                 >
                   <Dynamic component={page().icon} class="agent-context-icon size-4" aria-hidden="true" />
                   <span>{page().label}</span>
+                  <Show when={page().badge}>{(badge) => <span class="window-rail-more-count">{badge()}</span>}</Show>
                 </DropdownMenu.Item>
                 <DropdownMenu.CheckboxItem
                   class="window-rail-more-pin"
@@ -722,6 +729,18 @@ export function PageRail(props: PageRailProps) {
         preload: props.onPreloadLivePages,
       });
     }
+    const onBrowsers = props.onBrowsers;
+    if (onBrowsers) {
+      const count = props.browserTabCount ?? 0;
+      list.push({
+        id: "browsers",
+        label: count > 0 ? t("app.rail.browsersCount", { count }) : t("app.rail.browsers"),
+        hint: t("app.rail.hint.browsers"),
+        icon: Globe2,
+        open: onBrowsers,
+        badge: count > 0 ? count : undefined,
+      });
+    }
     const onProviders = props.onProviders;
     if (onProviders) {
       list.push({
@@ -792,6 +811,13 @@ export function PageRail(props: PageRailProps) {
                 onPreload={page().preload}
               >
                 <Dynamic component={page().icon} aria-hidden="true" />
+                <Show when={page().badge}>
+                  {(badge) => (
+                    <span class="window-rail-count" aria-hidden="true">
+                      {badge()}
+                    </span>
+                  )}
+                </Show>
               </RailButton>
             )}
           </For>

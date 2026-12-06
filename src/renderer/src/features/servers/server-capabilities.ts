@@ -93,6 +93,7 @@ export function serverSupportsCapability(
       capability === "host-timezone-v1" ||
       capability === "advanced-features-v1" ||
       capability === "browser-switch-v1" ||
+      capability === "browser-tab-limit-v1" ||
       capability === "working-style-v1" ||
       capability === "host-signal-home-v1" ||
       capability === "host-turn-limits-v1" ||
@@ -170,6 +171,7 @@ export function serverSupportsCapability(
       capability === "routines-once-v1" ||
       capability === "routine-run-command-v1" ||
       capability === "claude-user-setup-v1" ||
+      capability === "claude-chrome-v1" ||
       capability === "claude-compact-window-v1" ||
       capability === "provider-environment-v1" ||
       capability === "agent-usage-limit-v1" ||

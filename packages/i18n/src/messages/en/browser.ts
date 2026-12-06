@@ -266,4 +266,27 @@ export const messages = defineMessages("browser", {
   "browser.location.allowAlways": "Allow always",
   "browser.location.unavailable": "Could not get the location of this device.",
   "browser.location.answerFailed": "Could not answer the location request.",
+  "browser.page.title": "Browsers",
+  "browser.page.closeAll": "Close agent tabs",
+  "browser.page.close": "Close tab",
+  "browser.page.view": "Show tab",
+  "browser.page.closeFailed": "OpenBot Code could not close the tab.",
+  "browser.page.summary":
+    "{open} of {limit} agent tabs open. Tabs that no agent used for 1 minute close by themselves.",
+  "browser.page.summaryNoLimit": {
+    one: "{count} agent tab open. Tabs that no agent used for 1 minute close by themselves.",
+    other: "{count} agent tabs open. Tabs that no agent used for 1 minute close by themselves.",
+  },
+  "browser.page.empty": "No open tabs",
+  "browser.page.emptyDetail": "Pages that agents open inside OpenBot Code show here.",
+  "browser.page.off.title": "Agents do not use the OpenBot Code browser",
+  "browser.page.off.description":
+    "The browser inside OpenBot Code is off, so agents cannot open pages in it. Agents can still search the web.",
+  "browser.page.off.turnOn": "Turn on",
+  "browser.page.noAgent": "Opened by you",
+  "browser.page.unknownAgent": "Agent",
+  "browser.page.lastUsed": "Used {time}",
+  "browser.page.status.visible": "Visible",
+  "browser.page.status.hidden": "Hidden",
+  "browser.page.status.sleeping": "Asleep",
 });

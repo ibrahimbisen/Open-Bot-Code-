@@ -54,10 +54,12 @@ import type { listBackgroundProcesses, stopBackgroundProcess } from "../backgrou
 import type { BitwardenConnectorService } from "../bitwarden-connector-service";
 import type { BrowserProfileService } from "../browser-profile-service";
 import type { BrowserSwitchControl } from "../browser-switch-store";
+import type { BrowserTabLimitControl } from "../browser-tab-limit-store";
 import type { BrowserViewGateway } from "../browser-view-gateway";
 import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preference-store";
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
 import type { ChannelFolders } from "../channel-folders";
+import type { ClaudeChromeControl } from "../claude-chrome-preference-store";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
 import type { ClientBrowserHub } from "../client-browser-hub";
@@ -488,9 +490,11 @@ export interface TeamApiAdmin {
   browsingMemory?: BrowsingMemoryPreferenceStore;
   promptCacheTtl?: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup?: ClaudeUserSetupControl;
+  claudeChrome?: ClaudeChromeControl;
   cacheExpiryCompaction?: CacheExpiryCompactionControl;
   advancedFeatures?: AdvancedFeaturesControl;
   browserSwitch?: BrowserSwitchControl;
+  browserTabLimit?: BrowserTabLimitControl;
   claudeCompactWindow?: ClaudeCompactWindowControl;
   providerEnvironment?: Pick<ProviderEnvironmentControl, "get" | "set">;
   providerDetection?: {

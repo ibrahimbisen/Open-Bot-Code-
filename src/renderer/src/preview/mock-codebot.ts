@@ -71,6 +71,7 @@ import {
   CHANNEL_FOLDER_LIMIT,
   type ChannelFolderChange,
   type ChannelFolderList,
+  type ClaudeChromeSetting,
   type ClaudeCompactWindowSetting,
   type ClaudeUserSetupSetting,
   type ClientAgentModelOption,
@@ -98,6 +99,7 @@ import {
   DEFAULT_BROWSING_MEMORY_PREFERENCE,
   DEFAULT_BUSY_MESSAGE_MODE,
   DEFAULT_CACHE_EXPIRY_COMPACTION,
+  DEFAULT_CLAUDE_CHROME,
   DEFAULT_CLAUDE_COMPACT_WINDOW,
   DEFAULT_CLAUDE_USER_SETUP,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
@@ -517,6 +519,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
   let machineAlerts: MachineAlertSettings = { ...DEFAULT_MACHINE_ALERT_SETTINGS, diskPercent: 80 };
   let promptCacheTtl: PromptCacheTtlSetting = { ...DEFAULT_PROMPT_CACHE_TTL };
   let claudeUserSetup: ClaudeUserSetupSetting = { ...DEFAULT_CLAUDE_USER_SETUP };
+  let claudeChrome: ClaudeChromeSetting = { ...DEFAULT_CLAUDE_CHROME };
   let cacheExpiryCompaction: CacheExpiryCompactionSetting = { ...DEFAULT_CACHE_EXPIRY_COMPACTION };
   let claudeCompactWindow: ClaudeCompactWindowSetting = { ...DEFAULT_CLAUDE_COMPACT_WINDOW };
   const providerVariables = new Map<
@@ -1737,6 +1740,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     }),
     providerRuntimes: mockProviderRuntimes.providerRuntimes,
     openUrl: async () => undefined,
+    openHtmlInBrowser: async () => undefined,
     voice: mockVoice.voice,
     workflows: mockWorkflows(
       options.workflows ?? [],
@@ -3746,6 +3750,12 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
         if (typeof enabled !== "boolean") throw new Error("Invalid Claude setup setting.");
         claudeUserSetup = { enabled };
         return clone(claudeUserSetup);
+      },
+      getClaudeChrome: async () => clone(claudeChrome),
+      setClaudeChrome: async (enabled) => {
+        if (typeof enabled !== "boolean") throw new Error("Invalid Claude in Chrome setting.");
+        claudeChrome = { enabled };
+        return clone(claudeChrome);
       },
       getClaudeCompactWindow: async () => clone(claudeCompactWindow),
       setClaudeCompactWindow: async (tokens) => {

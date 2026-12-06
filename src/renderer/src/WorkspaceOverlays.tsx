@@ -740,6 +740,7 @@ function ServerSettings() {
           browsingMemory={{}}
           hostPromptCacheTtl={{}}
           claudeUserSetup={{}}
+          claudeChrome={{}}
           claudeCompactWindow={{}}
           providerEnvironment={{}}
           hostModelVisibility={{}}

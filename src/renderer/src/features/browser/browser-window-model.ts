@@ -13,6 +13,10 @@ export function ownsBrowserTab(agent: Pick<AgentProfile, "id" | "threadId">, tab
     : Boolean(agent.threadId && tab.ownerThreadId === agent.threadId);
 }
 
+export function agentBrowserTab(tab: BrowserTab): boolean {
+  return (tab.ownerAgentId !== null || tab.ownerThreadId !== null) && tab.userOpened !== true;
+}
+
 export function newestBrowserControlSession(
   sessions: readonly BrowserControlSession[],
 ): BrowserControlSession | undefined {

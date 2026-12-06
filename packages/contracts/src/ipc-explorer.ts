@@ -494,22 +494,30 @@ function isExplorerGitCommit(value: unknown): value is ExplorerGitCommit {
 export interface ExplorerGitLogInput extends ExplorerGitInput {
   skip: number;
   limit: number;
+  allBranches?: boolean;
 }
 
 export function parseExplorerGitLogInput(value: unknown): ExplorerGitLogInput {
   if (
     !isDynamicRecord(value) ||
     !integerInRange(value.skip, 0, Number.MAX_SAFE_INTEGER) ||
-    !integerInRange(value.limit, 1, EXPLORER_LIMITS.gitLogPage)
+    !integerInRange(value.limit, 1, EXPLORER_LIMITS.gitLogPage) ||
+    !(value.allBranches === undefined || isBoolean(value.allBranches))
   )
     throw new Error("Invalid explorer git log input.");
-  return { ...gitInputOf(value), skip: value.skip, limit: value.limit };
+  return {
+    ...gitInputOf(value),
+    skip: value.skip,
+    limit: value.limit,
+    ...(value.allBranches === true ? { allBranches: true } : {}),
+  };
 }
 
 export interface ExplorerGitLog {
   state: ExplorerGitState;
   commits: ExplorerGitCommit[];
   more: boolean;
+  allBranches?: boolean;
 }
 
 export function isExplorerGitLog(value: unknown): value is ExplorerGitLog {
@@ -519,7 +527,8 @@ export function isExplorerGitLog(value: unknown): value is ExplorerGitLog {
     Array.isArray(value.commits) &&
     value.commits.length <= EXPLORER_LIMITS.gitLogPage &&
     value.commits.every(isExplorerGitCommit) &&
-    isBoolean(value.more)
+    isBoolean(value.more) &&
+    (value.allBranches === undefined || isBoolean(value.allBranches))
   );
 }
 

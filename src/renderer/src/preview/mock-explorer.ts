@@ -322,22 +322,92 @@ const COMMIT_SUBJECTS = [
 ];
 const AUTHORS = ["Ibrahim Bisen", "Lena Hartmann", "Marc Dubois"];
 
-function mockCommits(now: number): ExplorerGitCommit[] {
-  return Array.from({ length: 137 }, (_, index) => {
-    const hash = Array.from({ length: 40 }, (_unused, at) => ((index * 7 + at * 13 + 5) % 16).toString(16)).join("");
-    const parent = Array.from({ length: 40 }, (_unused, at) =>
-      (((index + 1) * 7 + at * 13 + 5) % 16).toString(16),
-    ).join("");
+interface MockBranch {
+  name: string;
+  base: number;
+  merge: number | null;
+  count: number;
+}
+
+const MOCK_MAIN_COMMITS = 137;
+const MOCK_BRANCHES: readonly MockBranch[] = [
+  { name: "feature/search", base: 3, merge: null, count: 2 },
+  { name: "feature/checkout", base: 6, merge: 1, count: 3 },
+  { name: "fix/price-format", base: 13, merge: 9, count: 2 },
+  { name: "docs/setup", base: 26, merge: 18, count: 4 },
+  { name: "feature/grid", base: 40, merge: 31, count: 3 },
+];
+
+interface MockCommit extends ExplorerGitCommit {
+  onHead: boolean;
+}
+
+function mockHash(seed: string): string {
+  let state = 2_166_136_261;
+  let hash = "";
+  for (let round = 0; hash.length < 40; round += 1) {
+    for (const char of `${seed}:${round}`) state = Math.imul(state ^ char.charCodeAt(0), 16_777_619) >>> 0;
+    hash += state.toString(16).padStart(8, "0");
+  }
+  return hash.slice(0, 40);
+}
+
+function mockCommits(now: number): MockCommit[] {
+  const mainAt = (index: number) => now - (index * 9 + 2) * HOUR;
+  const tips = new Map<number, string>();
+  const list: MockCommit[] = [];
+  const commit = (
+    id: string,
+    index: number,
+    at: number,
+    parents: string[],
+    refs: string[],
+    onHead: boolean,
+  ): MockCommit => {
+    const hash = mockHash(id);
     return {
       hash,
       shortHash: hash.slice(0, 7),
       subject: `${COMMIT_SUBJECTS[index % COMMIT_SUBJECTS.length] ?? "Update"}${index >= COMMIT_SUBJECTS.length ? ` (${index + 1})` : ""}`,
       author: AUTHORS[index % AUTHORS.length] ?? "Ibrahim Bisen",
-      authoredAt: now - (index * 9 + 2) * HOUR,
-      refs: index === 0 ? ["HEAD -> main"] : index === 2 ? ["origin/main"] : index === 14 ? ["tag: v1.4.0"] : [],
-      parents: index === 136 ? [] : [parent],
+      authoredAt: at,
+      refs,
+      parents,
+      onHead,
     };
+  };
+  MOCK_BRANCHES.forEach((branch, number) => {
+    const start = mainAt(branch.base);
+    const end = branch.merge === null ? now - HOUR : mainAt(branch.merge);
+    for (let step = 0; step < branch.count; step += 1) {
+      const parent =
+        step === branch.count - 1 ? mockHash(`main:${branch.base}`) : mockHash(`${branch.name}:${step + 1}`);
+      const refs = step === 0 && branch.merge === null ? [branch.name, `origin/${branch.name}`] : [];
+      list.push(
+        commit(
+          `${branch.name}:${step}`,
+          number * 3 + step + 2,
+          start + ((branch.count - step) * (end - start)) / (branch.count + 1),
+          [parent],
+          refs,
+          branch.merge !== null,
+        ),
+      );
+    }
+    if (branch.merge !== null) tips.set(branch.merge, mockHash(`${branch.name}:0`));
   });
+  for (let index = 0; index < MOCK_MAIN_COMMITS; index += 1) {
+    const tip = tips.get(index);
+    const parents = index === MOCK_MAIN_COMMITS - 1 ? [] : [mockHash(`main:${index + 1}`)];
+    const refs = index === 0 ? ["HEAD -> main"] : index === 2 ? ["origin/main"] : index === 14 ? ["tag: v1.4.0"] : [];
+    const made = commit(`main:${index}`, index, mainAt(index), tip ? [...parents, tip] : parents, refs, true);
+    if (tip) {
+      const branch = MOCK_BRANCHES.find((item) => item.merge === index);
+      made.subject = `Merge branch '${branch?.name ?? "feature"}'`;
+    }
+    list.push(made);
+  }
+  return list.sort((first, second) => second.authoredAt - first.authoredAt);
 }
 
 function parentOf(path: string): string {
@@ -609,7 +679,7 @@ export function createMockExplorer(): CodeBotDesktopApi["explorer"] {
         repository: PROJECT,
         branch: {
           name: "main",
-          head: commits[0]?.hash.slice(0, 12) ?? null,
+          head: mockHash("main:0").slice(0, 12),
           upstream: "origin/main",
           ahead: 2,
           behind: 1,
@@ -618,9 +688,17 @@ export function createMockExplorer(): CodeBotDesktopApi["explorer"] {
         truncated: false,
       };
     },
-    gitLog: async ({ root, skip, limit }) => {
+    gitLog: async ({ root, skip, limit, allBranches }) => {
       if (root !== PROJECT) return { state: "not-repository", commits: [], more: false };
-      return { state: "ready", commits: commits.slice(skip, skip + limit), more: skip + limit < commits.length };
+      const shown = commits
+        .filter((commit) => allBranches === true || commit.onHead)
+        .map(({ onHead: _onHead, ...commit }) => commit);
+      return {
+        state: "ready",
+        commits: shown.slice(skip, skip + limit),
+        more: skip + limit < shown.length,
+        allBranches: allBranches === true,
+      };
     },
     gitCommitFiles: async ({ root, hash }) => {
       if (root !== PROJECT) return { state: "not-repository", files: [], truncated: false };

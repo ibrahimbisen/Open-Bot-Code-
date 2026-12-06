@@ -51,6 +51,7 @@ const RAIL_PINNED_BY_DEFAULT: ReadonlySet<PageRailPinnablePage> = new Set([
   "usage",
   "library",
   "livePages",
+  "browsers",
   "crm",
 ]);
 

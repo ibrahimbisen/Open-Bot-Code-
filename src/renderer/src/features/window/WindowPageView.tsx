@@ -1,6 +1,6 @@
 import { useText } from "@codebot/ui/text";
 import { Loading, Match, Show, Switch } from "solid-js";
-import { AgentUsagePanel, CrmPage, LibraryPanel, LivePagesPage, WorkflowsPage } from "../../lazy-views";
+import { AgentUsagePanel, BrowsersPage, CrmPage, LibraryPanel, LivePagesPage, WorkflowsPage } from "../../lazy-views";
 import { SkillsMarketplace } from "../../WorkspaceOverlays";
 import { SchedulePanel } from "../schedule/SchedulePanel";
 import { useServers } from "../servers/servers-context";
@@ -22,23 +22,31 @@ export function WindowPageView() {
   const hostName = (serverId: string) =>
     servers().find((server) => server.id === serverId)?.name ?? t("app.page.serverFallback");
   const livePages = () => windowPage.page() === "livePages";
+  const browsers = () => windowPage.page() === "browsers";
   return (
     <Show
       when={windowPage.page() !== "pricing"}
       fallback={<div class="window-page-portal" ref={windowPage.setPricingMount} />}
     >
       <Show
-        when={settingsKind() || livePages() ? null : usage.state.serverId}
+        when={settingsKind() || livePages() || browsers() ? null : usage.state.serverId}
         fallback={
           <Show
             when={settingsKind()}
             keyed
             fallback={
-              <Show when={livePages()} fallback={<SkillsMarketplace />}>
-                <Loading>
-                  <LivePagesPage />
-                </Loading>
-              </Show>
+              <Switch fallback={<SkillsMarketplace />}>
+                <Match when={livePages()}>
+                  <Loading>
+                    <LivePagesPage />
+                  </Loading>
+                </Match>
+                <Match when={browsers()}>
+                  <Loading>
+                    <BrowsersPage />
+                  </Loading>
+                </Match>
+              </Switch>
             }
           >
             {(kind) => <SettingsPage kind={kind} />}

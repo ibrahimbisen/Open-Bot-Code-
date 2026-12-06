@@ -558,6 +558,15 @@ that start after it, and the host sends the provider status event, so open setti
 again. `src/main/team-api/route-claude-user-setup.ts` owns them. Without the capability a client hides
 the switch for that host.
 
+The optional `claude-chrome-v1` capability (protocol 10) adds `POST /v1/admin/host/claude-chrome` and
+`POST /v1/admin/host/claude-chrome/update` (`enabled`). They are "Claude in Chrome" of the host on the Claude
+page of Server Settings > Providers. It is on by default. On, a Claude session of the host starts with
+`--chrome`, so the agent can use Chrome on the host through Anthropic's Claude in Chrome extension. Off, and for
+an agent in a locked project folder, a workspace-only agent or a profile generation, the session starts with
+`--no-chrome`. Only owners and admins can use the routes (else 403). A change applies to the Claude sessions
+that start after it. `src/main/team-api/route-claude-chrome.ts` owns them. Without the capability a client
+hides the switch for that host.
+
 The optional `provider-account-models-v1` capability (protocol 9 only) adds
 `POST /v1/admin/providers/accounts/models` (empty request). It gives, for each provider, the accounts
 after the first that serve models the provider's own sign-in does not, with those models (at most 1,000

@@ -250,6 +250,7 @@ import type {
 } from "./ipc-browser-proxies";
 import type { LocalBrowserSecretResponse } from "./ipc-browser-secret";
 import type { HostBrowserSwitch } from "./ipc-browser-switch";
+import type { HostBrowserTabLimit } from "./ipc-browser-tab-limit";
 import type { CacheExpiryCompactionSetting } from "./ipc-cache-expiry-compaction";
 import type {
   BrowseChannelFoldersInput,
@@ -281,6 +282,7 @@ import type {
   DeleteChannelMessageInput,
   SetChannelImageInput,
 } from "./ipc-chat-channels";
+import type { ClaudeChromeSetting } from "./ipc-claude-chrome";
 import type { ClaudeCompactWindowSetting } from "./ipc-claude-compact-window";
 import type { ClaudeUserSetupSetting } from "./ipc-claude-user-setup";
 import type { CloudSyncConnectInput, CloudSyncStatus } from "./ipc-cloud-sync";
@@ -875,6 +877,7 @@ export const IPC_ENDPOINTS = {
     openExternal: request<ExternalDestination, void>()("app:open-external"),
     getSentMessageStats: request<undefined, SentMessageStats>()("app:get-sent-message-stats"),
     openUrl: request<string, void>()("app:open-url"),
+    openHtmlInBrowser: request<string, void>()("app:open-html-in-browser"),
     getExternalLinkPreference: request<undefined, ExternalLinkPreference>()("app:get-external-link-preference"),
     setExternalLinkPreference: request<ExternalLinkPreference, ExternalLinkPreference>()(
       "app:set-external-link-preference",
@@ -1321,6 +1324,8 @@ export const IPC_ENDPOINTS = {
     ),
     getBrowserSwitch: scopedQuery<HostBrowserSwitch, "required">()("host-admin:get-browser-switch"),
     setBrowserSwitch: scopedRequest<boolean, HostBrowserSwitch, "required">()("host-admin:set-browser-switch"),
+    getBrowserTabLimit: scopedQuery<HostBrowserTabLimit, "required">()("host-admin:get-browser-tab-limit"),
+    setBrowserTabLimit: scopedRequest<number, HostBrowserTabLimit, "required">()("host-admin:set-browser-tab-limit"),
     getTimezone: scopedQuery<HostTimezoneSettings, "required">()("host-admin:get-timezone"),
     setTimezone: scopedRequest<string | null, HostTimezoneSettings, "required">()("host-admin:set-timezone"),
     getSignalHome: scopedQuery<HostSignalHomeSettings, "required">()("host-admin:get-signal-home"),
@@ -1359,6 +1364,8 @@ export const IPC_ENDPOINTS = {
     setClaudeUserSetup: scopedRequest<boolean, ClaudeUserSetupSetting, "required">()(
       "host-admin:set-claude-user-setup",
     ),
+    getClaudeChrome: scopedQuery<ClaudeChromeSetting, "required">()("host-admin:get-claude-chrome"),
+    setClaudeChrome: scopedRequest<boolean, ClaudeChromeSetting, "required">()("host-admin:set-claude-chrome"),
     getClaudeCompactWindow: scopedQuery<ClaudeCompactWindowSetting, "required">()(
       "host-admin:get-claude-compact-window",
     ),
