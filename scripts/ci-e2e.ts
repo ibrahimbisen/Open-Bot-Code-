@@ -19,6 +19,7 @@ const OUT = resolve(ROOT, ".codebot-build/ci-e2e");
 const DEFAULT_TIMEOUT_MINUTES = 15;
 const STOP_GRACE_MS = 10_000;
 const STORYBOOK_START_MS = 600_000;
+const WARM_UP_STORY = "conversation-conversation--search-in-60-messages";
 
 type EntryStatus = "passed" | "failed" | "known failure";
 
@@ -212,7 +213,24 @@ async function startStorybook(): Promise<{ url: string; stop: () => void }> {
     }
     await new Promise((done) => setTimeout(done, 2_000));
   }
+  await warmStorybook(url);
   return { url, stop };
+}
+
+async function warmStorybook(url: string): Promise<void> {
+  const { chromium } = await import("playwright-core");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    for (let visit = 0; visit < 2; visit += 1) {
+      await page.goto(`${url}/iframe.html?id=${WARM_UP_STORY}&viewMode=story`, {
+        waitUntil: "networkidle",
+        timeout: STORYBOOK_START_MS,
+      });
+    }
+  } finally {
+    await browser.close();
+  }
 }
 
 async function answers(url: string): Promise<boolean> {

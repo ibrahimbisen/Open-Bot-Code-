@@ -29,7 +29,8 @@ if (!requested)
   throw new Error(`Usage: bun scripts/fake-codex-app-run.ts [${RUNNER_FLAGS.join("] [")}] <script> [arguments]`);
 const script: string = requested;
 const OUT = resolve(ROOT, ".codebot-build/fake-codex-app");
-const inspectorPort = runFlags.has("--inspect") ? await findAvailablePort(9_229, new Set()) : null;
+const INSPECTOR_PORT = 9_350;
+const inspectorPort = runFlags.has("--inspect") ? await findAvailablePort(INSPECTOR_PORT, new Set()) : null;
 
 async function finishFirstRun(): Promise<void> {
   if (!process.argv.includes("--allow-mutations")) process.argv.push("--allow-mutations");

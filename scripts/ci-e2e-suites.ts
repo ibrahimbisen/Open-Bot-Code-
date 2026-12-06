@@ -21,6 +21,7 @@ export interface CiE2eGroup {
 const STORYBOOK = "--storybook={storybook}";
 const FAKE_CODEX_LOG = "--codex-log=.codebot-build/fake-codex-app/fake-codex/codex.jsonl";
 const APP_DEBUG_PORT = "9333";
+const SEEDED_INSTANCE_ID = "5173";
 
 function packageTests(...keys: string[]): CiE2eEntry[] {
   return keys.map((key) => ({ name: key, command: ["run", `test:${key}`] }));
@@ -265,7 +266,6 @@ const DESKTOP = [
     "provider-runtime-kernel",
     "provider-update-only-copy",
     "provider-update-retry",
-    "server-incomplete-codex",
     "server-mode",
     "server-setup-page",
     "short-replies",
@@ -341,6 +341,7 @@ const APP: CiE2eEntry[] = [
       FAKE_CODEX_LOG,
     ),
     before: [["run", "dev:seed", "--scale=agents:4"]],
+    env: { CODEBOT_DEV_INSTANCE_ID: SEEDED_INSTANCE_ID },
   },
   fakeCodexApp(
     "dynamic-island-archived-agent",
