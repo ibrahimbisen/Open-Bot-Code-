@@ -267,7 +267,7 @@ export const messages = defineMessages("browser", {
   "browser.location.unavailable": "Could not get the location of this device.",
   "browser.location.answerFailed": "Could not answer the location request.",
   "browser.page.title": "Browsers",
-  "browser.page.closeAll": "Close all",
+  "browser.page.closeAll": "Close agent tabs",
   "browser.page.close": "Close tab",
   "browser.page.view": "Show tab",
   "browser.page.closeFailed": "OpenBot Code could not close the tab.",

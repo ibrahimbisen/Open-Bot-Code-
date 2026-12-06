@@ -54,7 +54,7 @@ try {
     true,
   );
   const report = z
-    .object({ status: z.literal("passed"), cases: z.array(z.string()).length(10) })
+    .object({ status: z.literal("passed"), cases: z.array(z.string()).length(15) })
     .parse(JSON.parse(await readFile(reportPath, "utf8")));
   const cases = ["with the switch off, no provider gets the browser tools", ...report.cases];
   await writeFile(reportPath, `${JSON.stringify({ status: report.status, cases }, null, 2)}\n`);

@@ -33,6 +33,8 @@ export interface BrowserHostTab {
   closing?: boolean;
   ownerThreadId: string | null;
   ownerAgentId: string | null;
+  userOpened?: boolean;
+  popupParentId?: string;
   sharedThreadIds?: Set<string>;
   revision: number;
   operations?: number;

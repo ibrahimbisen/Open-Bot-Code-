@@ -17,6 +17,7 @@ import { useI18n } from "../../i18n-context";
 import { ADVANCED_FEATURE_TEXT } from "../advanced/advanced-feature-text";
 import { useAdvancedFeatures } from "../advanced/advanced-features-context";
 import { useServers } from "../servers/servers-context";
+import { BrowserTabLimitRow } from "./BrowserSettingsSection";
 import { useSettings } from "./settings-context";
 
 export function SettingsAdvancedFeaturesTab() {
@@ -67,9 +68,12 @@ export function SettingsAdvancedFeaturesTab() {
             checked={advanced.browserEnabled()}
             disabled={!advanced.browserCanChange() || pending() !== null}
             onChange={(enabled) => void run("browser", () => advanced.changeBrowser(enabled))}
-            label={i18n.t("advanced.browser.title")}
+            label={i18n.t("advanced.browser.titleServer", { server: activeServer()?.name ?? "" })}
             description={i18n.t("advanced.browser.description")}
           />
+        </Show>
+        <Show when={activeServer()?.kind === "remote"}>
+          <BrowserTabLimitRow settings={advanced} />
         </Show>
         <For each={ADVANCED_FEATURE_IDS}>
           {(feature) => (

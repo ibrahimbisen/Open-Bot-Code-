@@ -14,6 +14,7 @@ import { useProviders } from "../../providers";
 import { useAdvancedFeatures } from "../advanced/advanced-features-context";
 import { useAgents } from "../agents/agents-context";
 import { useBrowserTabs } from "../browser/browser-context";
+import { agentBrowserTab } from "../browser/browser-window-model";
 import { useCustomAgents } from "../custom-agents/custom-agents-context";
 import { serverHasStorage } from "../files/storage-usage";
 import { useServerActions } from "../servers/server-actions";
@@ -134,7 +135,7 @@ export function WorkspacePageRail(props: { hidden: boolean; projects?: boolean }
       onLivePages={platform.chatWindow === null ? windowPage.openLivePages : undefined}
       onPreloadLivePages={() => void LivePagesPage.preload()}
       onBrowsers={browsersAvailable() ? windowPage.openBrowsers : undefined}
-      browserTabCount={advanced.browserEnabled() ? browserTabs.browserTabs().length : 0}
+      browserTabCount={advanced.browserEnabled() ? browserTabs.browserTabs().filter(agentBrowserTab).length : 0}
       onProviders={openProviders()}
       onCrm={crmRailAction()}
       onCrmConnectors={crmConnectorsAction()}

@@ -1413,6 +1413,7 @@ export async function createApplicationServices({
     enabled: () => browserSwitchStore.get().enabled,
     agentTabLimit: () => browserTabLimitStore.get().limit,
     idleCloseMs: AGENT_TAB_IDLE_CLOSE_MS,
+    threadRunning: (threadId) => store.database.readRunningTurnIds().has(threadId),
     memoryLow: () => (hostMemory?.level() ?? "ok") !== "ok",
     memoryCritical: () => hostMemory?.level() === "critical",
     browserProfile: (agentId) => {

@@ -18,6 +18,7 @@ const argument = (name: string) => {
 const fixtureRoot = argument("fixture-root");
 const reportPath = argument("report-path");
 const IDLE_CLOSE_MS = 400;
+const OTHER_AGENT_EVICT_MS = 5_000;
 const STATE_DEADLINE_MS = 15_000;
 const cases: string[] = [];
 let callCount = 0;
@@ -93,10 +94,23 @@ async function main(): Promise<void> {
     return opened;
   };
   const ids = (host: BrowserHost) => host.listTabs().map((tab) => tab.id);
+  const runningThreads = new Set<string>();
+  const openPopup = async (host: BrowserHost, path: string, from: string) => {
+    const before = new Set(ids(host));
+    const opener = webContents.getAllWebContents().find((contents) => contents.getURL() === `${origin}${from}`);
+    assert.ok(opener, `The page ${from} is missing.`);
+    await opener.executeJavaScript(`window.open(${JSON.stringify(`${origin}${path}`)}); true`);
+    await until(`the popup ${path} opens`, () => host.listTabs().some((tab) => !before.has(tab.id)));
+    const popup = host.listTabs().find((tab) => !before.has(tab.id));
+    assert.ok(popup);
+    return popup;
+  };
 
   const host = new BrowserHost(window, join(fixtureRoot, "downloads"), join(fixtureRoot, "tabs.json"), {
     enabled: () => switchStore.get().enabled,
     agentTabLimit: () => limitStore.get().limit,
+    otherAgentTabEvictMs: OTHER_AGENT_EVICT_MS,
+    threadRunning: (threadId) => runningThreads.has(threadId),
   });
   const browserSwitch = browserSwitchControl(switchStore, host);
   const tabLimit = browserTabLimitControl(limitStore, host);
@@ -117,12 +131,22 @@ async function main(): Promise<void> {
 
   const second = await openTab(host, "agent-a", "/b");
   assert.deepEqual(ids(host), [first.id, second.id]);
+  runningThreads.add("agent-a-thread");
+  const busyOther = await tool(host, "agent-b", "open", { url: `${origin}/c` });
+  assert.equal(busyOther.success, false);
+  assert.match(resultText(busyOther), /tab limit is reached: agents have 2 of 2 tabs open/);
+  assert.deepEqual(ids(host), [first.id, second.id]);
+  assert.equal(pageCount(`${origin}/c`), 0);
+  cases.push("a tab that another working agent used a moment ago stays, and the new tab gets the limit message");
+
+  await new Promise((resolve) => setTimeout(resolve, OTHER_AGENT_EVICT_MS + 100));
   const third = await openTab(host, "agent-b", "/c");
   assert.deepEqual(ids(host), [second.id, third.id]);
   assert.equal(pageCount(`${origin}/a`), 0);
   const closedForLimit = await tool(host, "agent-a", "snapshot", { tabId: first.id });
   assert.equal(closedForLimit.success, false);
   assert.match(resultText(closedForLimit), /tab limit for agents was reached/);
+  runningThreads.clear();
   cases.push("at the limit, a new tab closes the least recently used free tab and tells its agent why");
 
   const fourth = await openTab(host, "agent-b", "/d");
@@ -140,10 +164,41 @@ async function main(): Promise<void> {
   host.endTakeover(fourth.id);
   cases.push("when every tab is in use, the agent gets the tab limit message and no tab opens");
 
+  const userTab = await runCauseEffect(host.open(`${origin}/mine`, "agent-a-thread", "agent-a"));
+  assert.equal(host.listTabs().find((tab) => tab.id === userTab.id)?.userOpened, true);
+  assert.deepEqual(ids(host), [second.id, fourth.id, userTab.id]);
+  const afterUserTab = await openTab(host, "agent-a", "/after-user");
+  assert.ok(ids(host).includes(userTab.id));
+  assert.equal(ids(host).length, 3);
+  cases.push("a tab that the user opens does not count to the limit and is not closed for an agent");
+
   await runCauseEffect(tabLimit.set(1));
-  assert.equal(host.listTabs().length, 1);
-  await runCauseEffect(tabLimit.set(3));
+  assert.deepEqual(ids(host), [userTab.id, afterUserTab.id]);
+  await runCauseEffect(tabLimit.set(2));
   cases.push("a lower limit closes the extra free tabs");
+
+  await openTab(host, "agent-b", "/full");
+  const popup = await openPopup(host, "/popup", "/after-user");
+  assert.equal(ids(host).length, 4);
+  assert.ok(ids(host).includes(popup.id));
+  assert.ok(ids(host).includes(afterUserTab.id));
+  await runCauseEffect(host.closeAll());
+  cases.push("a popup of an agent tab opens at the limit and closes no other tab");
+
+  const keepA = await openTab(host, "agent-a", "/keep-a");
+  const keepB = await openTab(host, "agent-a", "/keep-b");
+  const [raceOne, raceTwo] = await Promise.all([
+    tool(host, "agent-a", "open", { url: `${origin}/race-1` }),
+    tool(host, "agent-a", "open", { url: `${origin}/race-2` }),
+  ]);
+  host.endControl("agent-a-thread", "agent-a-turn");
+  assert.equal(raceOne.success, true, resultText(raceOne));
+  assert.equal(raceTwo.success, true, resultText(raceTwo));
+  assert.ok(!ids(host).includes(keepA.id) && !ids(host).includes(keepB.id));
+  assert.equal(ids(host).length, 2);
+  await runCauseEffect(host.closeAll());
+  await runCauseEffect(tabLimit.set(3));
+  cases.push("two tabs that one agent opens at the same time at the limit both open");
 
   await openTab(host, "agent-a", "/f");
   await openTab(host, "agent-b", "/g");
@@ -152,7 +207,7 @@ async function main(): Promise<void> {
   const [one] = ids(host);
   assert.ok(one);
   await runCauseEffect(host.close(one));
-  assert.equal(host.listTabs().length, 2);
+  assert.equal(host.listTabs().length, 1);
   await runCauseEffect(host.closeAll());
   assert.equal(host.listTabs().length, 0);
   assert.equal(pageCount(origin), 0);
@@ -197,6 +252,25 @@ async function main(): Promise<void> {
   idleHost.endTakeover(held.id);
   await until("the tab closes after the takeover ends", () => idleHost.listTabs().length === 0);
   cases.push("a tab in a takeover stays open and closes when it is idle after the takeover");
+
+  const mine = await runCauseEffect(idleHost.open(`${origin}/mine-idle`, "agent-a-thread", "agent-a"));
+  const opener = await openTab(idleHost, "agent-a", "/opener");
+  const child = await openPopup(idleHost, "/child", "/opener");
+  const usedUntil = Date.now() + IDLE_CLOSE_MS * 4;
+  while (Date.now() < usedUntil) {
+    const read = await tool(idleHost, "agent-a", "snapshot", { tabId: child.id });
+    assert.equal(read.success, true, resultText(read));
+    idleHost.endControl("agent-a-thread", "agent-a-turn");
+    await new Promise((resolve) => setTimeout(resolve, IDLE_CLOSE_MS / 4));
+  }
+  assert.ok(ids(idleHost).includes(opener.id));
+  assert.ok(ids(idleHost).includes(child.id));
+  await until("the opener and its popup close when both are idle", () => ids(idleHost).length === 1);
+  assert.deepEqual(ids(idleHost), [mine.id]);
+  await runCauseEffect(idleHost.close(mine.id));
+  cases.push(
+    "a tab with a popup that an agent uses stays open, and a tab that the user opened does not close when idle",
+  );
 
   const working = await openTab(idleHost, "agent-a", "/working");
   await tool(idleHost, "agent-a", "wait_for", {
