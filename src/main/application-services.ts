@@ -224,6 +224,11 @@ import { type CentralAuthManager, isHostNotOnAccount } from "./central-auth-mana
 import { type ChannelFolders, createChannelFolders } from "./channel-folders";
 import { ChatVisualPreviewer } from "./chat-visual-preview";
 import {
+  type ClaudeChromeControl,
+  claudeChromeControl,
+  createClaudeChromePreferenceStore,
+} from "./claude-chrome-preference-store";
+import {
   type ClaudeCompactWindowControl,
   claudeCompactWindowControl,
   createClaudeCompactWindowPreferenceStore,
@@ -314,6 +319,7 @@ import {
   HOSTED_UPDATE_TRIGGER,
   HostedUpdateAdapter,
 } from "./hosted-update-adapter";
+import { HTML_BROWSER_COPY_FOLDER, HtmlBrowserCopies } from "./html-browser-copies";
 import { IdleRestart } from "./idle-restart";
 import { loadIngressQueueKey } from "./ingress-queue-key";
 import { InstanceTransferService } from "./instance-transfer-service";
@@ -562,6 +568,7 @@ const HOST_TURN_LIMITS_PREFERENCE_FILE = "codebot-host-turn-limits-v1.json";
 const SERVER_PERSONALITY_PREFERENCE_FILE = "codebot-server-personality-v1.json";
 const PROMPT_CACHE_TTL_PREFERENCE_FILE = "codebot-prompt-cache-ttl-v1.json";
 const CLAUDE_USER_SETUP_PREFERENCE_FILE = "codebot-claude-user-setup-v1.json";
+const CLAUDE_CHROME_PREFERENCE_FILE = "codebot-claude-chrome-v1.json";
 const CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE = "codebot-cache-expiry-compaction-v1.json";
 const CRM_PREFERENCE_FILE = "codebot-crm-v1.json";
 const CLAUDE_COMPACT_WINDOW_PREFERENCE_FILE = "codebot-claude-compact-window-v1.json";
@@ -768,6 +775,7 @@ export interface ApplicationServices {
   workingStyle: WorkingStylePreferenceStore;
   promptCacheTtl: PromptCacheTtlPreferenceStore;
   claudeUserSetup: ClaudeUserSetupControl;
+  claudeChrome: ClaudeChromeControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   advancedFeatures: AdvancedFeaturesControl;
   browserSwitch: BrowserSwitchControl;
@@ -779,6 +787,7 @@ export interface ApplicationServices {
   externalLinkPreference: ExternalLinkPreferenceStore;
   externalLinks: ExternalLinkOpener;
   openLink: (url: string) => Promise<void>;
+  htmlBrowserCopies: HtmlBrowserCopies;
   remoteNetworkRoute: RemoteNetworkRoutePreferenceStore;
   remoteSessionCache: RemoteSessionCache;
   appBehavior: AppBehaviorService;
@@ -1081,6 +1090,14 @@ export async function createApplicationServices({
       ),
   });
   const openLink = (url: string) => runCauseEffect(externalLinks.open(url));
+  const htmlBrowserCopies = new HtmlBrowserCopies({
+    folder: join(app.getPath("userData"), HTML_BROWSER_COPY_FOLDER),
+    openExternal: (url) => shell.openExternal(url),
+    now: Date.now,
+  });
+  void runCauseEffect(htmlBrowserCopies.removeOld()).catch((error) =>
+    logger.warn("Old HTML browser copies were not removed.", toLogValue(error)),
+  );
   let criticalActionTargets: { agents: AgentService; host: HostService; remoteServers: RemoteServerManager } | null =
     null;
   const windowKind = aboveAppsWindowKind(Boolean(serverModeEnvironment || localServerChild));
@@ -1555,6 +1572,7 @@ export async function createApplicationServices({
   const claudeUserSetup = createClaudeUserSetupPreferenceStore(
     join(app.getPath("userData"), CLAUDE_USER_SETUP_PREFERENCE_FILE),
   );
+  const claudeChrome = createClaudeChromePreferenceStore(join(app.getPath("userData"), CLAUDE_CHROME_PREFERENCE_FILE));
   const advancedFeaturesStore = createAdvancedFeaturesPreferenceStore(
     join(app.getPath("userData"), ADVANCED_FEATURES_PREFERENCE_FILE),
   );
@@ -1608,6 +1626,7 @@ export async function createApplicationServices({
       workingStyle.load(),
       promptCacheTtl.load(),
       claudeUserSetup.load(),
+      claudeChrome.load(),
       cacheExpiryCompaction.load(),
       advancedFeaturesStore.load(),
       crmPreference.load(),
@@ -2294,6 +2313,7 @@ export async function createApplicationServices({
       },
       promptCacheTtl: () => promptCacheTtl.get().ttl,
       claudeUserSetup: () => claudeUserSetup.get().enabled,
+      claudeChrome: () => claudeChrome.get().enabled,
       claudeCompactWindow: () => claudeCompactWindow.get().tokens,
       providerEnvironment: (provider) => providerEnvironmentSetting.resolve(provider),
       customProviders: () => modelReasoning.configs(),
@@ -2394,6 +2414,7 @@ export async function createApplicationServices({
   const advancedFeatures = advancedFeaturesControl(advancedFeaturesStore);
   configureAdvancedFeatureGate(() => advancedFeatures.get());
   const claudeUserSetupSetting = claudeUserSetupControl(claudeUserSetup, () => service.notifyProviderSettingsChanged());
+  const claudeChromeSetting = claudeChromeControl(claudeChrome, () => service.notifyProviderSettingsChanged());
   const claudeCompactWindowSetting = claudeCompactWindowControl(claudeCompactWindow, () =>
     service.notifyProviderSettingsChanged(),
   );
@@ -3430,6 +3451,7 @@ export async function createApplicationServices({
       browsingMemory,
       promptCacheTtl,
       claudeUserSetup: claudeUserSetupSetting,
+      claudeChrome: claudeChromeSetting,
       advancedFeatures,
       browserSwitch,
       browserTabLimit,
@@ -4363,6 +4385,7 @@ export async function createApplicationServices({
     workingStyle,
     promptCacheTtl,
     claudeUserSetup: claudeUserSetupSetting,
+    claudeChrome: claudeChromeSetting,
     advancedFeatures,
     browserSwitch,
     browserTabLimit,
@@ -4374,6 +4397,7 @@ export async function createApplicationServices({
     externalLinkPreference,
     externalLinks,
     openLink,
+    htmlBrowserCopies,
     remoteNetworkRoute,
     remoteSessionCache,
     appBehavior,

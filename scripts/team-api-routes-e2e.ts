@@ -250,6 +250,11 @@ import { CHANNEL_ROUTES } from "@codebot/contracts/team-protocol/channels-v1";
 import { CHAT_COLORS_CAPABILITY, CHAT_COLORS_ROUTES } from "@codebot/contracts/team-protocol/chat-colors-v1";
 import { CHAT_HISTORY_CAPABILITY, CHAT_HISTORY_ROUTES } from "@codebot/contracts/team-protocol/chat-history-v1";
 import {
+  CLAUDE_CHROME_CAPABILITY,
+  CLAUDE_CHROME_CODECS,
+  CLAUDE_CHROME_ROUTES,
+} from "@codebot/contracts/team-protocol/claude-chrome-v1";
+import {
   CLAUDE_COMPACT_WINDOW_CAPABILITY,
   CLAUDE_COMPACT_WINDOW_CODECS,
   CLAUDE_COMPACT_WINDOW_ROUTES,
@@ -609,6 +614,7 @@ import {
   createCacheExpiryCompactionPreferenceStore,
 } from "../src/main/cache-expiry-compaction-preference-store";
 import { createChannelFolders } from "../src/main/channel-folders";
+import { claudeChromeControl, createClaudeChromePreferenceStore } from "../src/main/claude-chrome-preference-store";
 import {
   claudeCompactWindowControl,
   createClaudeCompactWindowPreferenceStore,
@@ -3027,6 +3033,9 @@ try {
       claudeUserSetup: claudeUserSetupControl(
         createClaudeUserSetupPreferenceStore(join(root, "claude-user-setup.json")),
         () => record("claudeUserSetupChanged"),
+      ),
+      claudeChrome: claudeChromeControl(createClaudeChromePreferenceStore(join(root, "claude-chrome.json")), () =>
+        record("claudeChromeChanged"),
       ),
       cacheExpiryCompaction: cacheExpiryCompactionControl(
         createCacheExpiryCompactionPreferenceStore(join(root, "cache-expiry-compaction.json")),
@@ -9859,6 +9868,56 @@ try {
         isDeepStrictEqual(off.body, { enabled: false }) &&
         callsOf("claudeUserSetupChanged").length === 2,
       [summary(member), summary(memberRead), summary(noCapability), summary(off)],
+    );
+  }
+
+  {
+    const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [CLAUDE_CHROME_CAPABILITY] };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
+      protocol: TEAM_PROTOCOL_V10,
+      headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES),
+    });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const before = await call("POST", CLAUDE_CHROME_ROUTES.settings, { ...setup, json: {} });
+    const off = await call("POST", CLAUDE_CHROME_ROUTES.update, { ...setup, json: { enabled: false } });
+    const again = await call("POST", CLAUDE_CHROME_ROUTES.update, { ...setup, json: { enabled: false } });
+    const after = await call("POST", CLAUDE_CHROME_ROUTES.settings, { ...setup, json: {} });
+    const saved = parseJson(readFileSync(join(root, "claude-chrome.json"), "utf8"));
+    check(
+      "the host advertises claude-chrome-v1 to a protocol 10 peer only, Claude in Chrome is on by default, and an admin turns it off, which the host saves and announces once",
+      decodeTeamProtocolSupportExpanded(compatibility.body).capabilities.includes(CLAUDE_CHROME_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(CLAUDE_CHROME_CAPABILITY) &&
+        isDeepStrictEqual(before.body, { enabled: true }) &&
+        isDeepStrictEqual(off.body, { enabled: false }) &&
+        isDeepStrictEqual(again.body, { enabled: false }) &&
+        isDeepStrictEqual(after.body, { enabled: false }) &&
+        CLAUDE_CHROME_CODECS.get(CLAUDE_CHROME_ROUTES.update)?.response(200, off.body) !== undefined &&
+        isDeepStrictEqual(saved, { version: 1, enabled: false }) &&
+        callsOf("claudeChromeChanged").length === 1,
+      [summary(compatibility), summary(before), summary(off), summary(after)],
+    );
+    const member = await call("POST", CLAUDE_CHROME_ROUTES.update, {
+      ...setup,
+      token: bobToken,
+      json: { enabled: true },
+    });
+    const memberRead = await call("POST", CLAUDE_CHROME_ROUTES.settings, { ...setup, token: bobToken, json: {} });
+    const noCapability = await call("POST", CLAUDE_CHROME_ROUTES.update, {
+      token: adaToken,
+      protocol: TEAM_PROTOCOL_V10,
+      json: { enabled: true },
+    });
+    const unchanged = await call("POST", CLAUDE_CHROME_ROUTES.settings, { ...setup, json: {} });
+    const on = await call("POST", CLAUDE_CHROME_ROUTES.update, { ...setup, json: { enabled: true } });
+    check(
+      "a member cannot read or set the Claude in Chrome switch (403), a client without claude-chrome-v1 gets 400, and neither changes it",
+      member.status === 403 &&
+        memberRead.status === 403 &&
+        errorIs(noCapability, 400, sourceText("error.team.claudeChromeUnsupported")) &&
+        isDeepStrictEqual(unchanged.body, { enabled: false }) &&
+        isDeepStrictEqual(on.body, { enabled: true }) &&
+        callsOf("claudeChromeChanged").length === 2,
+      [summary(member), summary(memberRead), summary(noCapability), summary(on)],
     );
   }
 

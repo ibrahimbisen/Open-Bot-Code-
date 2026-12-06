@@ -1,8 +1,20 @@
 import { type ExplorerGitFile, type ExplorerScope, explorerGitChange } from "@codebot/contracts/ipc";
-import { Badge, Button, FileDiff, Spinner } from "@codebot/ui";
+import { Badge, Button, FileDiff, SlidingTabs, Spinner } from "@codebot/ui";
+import { createListVirtualizer } from "@codebot/ui/components/createListVirtualizer";
 import { useText } from "@codebot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createSignal, For, Match, onCleanup, onSettled, Switch, untrack } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  onCleanup,
+  onSettled,
+  Show,
+  Switch,
+  untrack,
+} from "solid-js";
 import { explorerGitLetter } from "./explorer-git-marks";
 import { explorerIconUrl, loadExplorerIcons } from "./explorer-icons";
 import type { ExplorerPort } from "./explorer-port";
@@ -13,6 +25,10 @@ import type { ExplorerDiffTarget } from "./explorer-types";
 const STAT_CONCURRENCY = 8;
 const STAT_LIMIT = 400;
 const REFRESH_MS = 500;
+const ROW_HEIGHT = 24;
+const OVERSCAN = 10;
+
+type ChangesMode = "chat" | "all";
 
 export interface ChatChangesPanelProps {
   serverId: string;
@@ -38,8 +54,12 @@ function folderOf(relativePath: string): string {
   return end === -1 ? "" : relativePath.slice(0, end);
 }
 
+function byPath(first: ChangedFile, second: ChangedFile): number {
+  return first.file.relativePath.localeCompare(second.file.relativePath);
+}
+
 export function ChatChangesPanel(props: ChatChangesPanelProps): JSX.Element {
-  const { t } = useText();
+  const { t, format } = useText();
   const acquired = untrack(() => acquireExplorerSession(props.serverId, props.scope, props.port));
   const session = acquired.session;
   onCleanup(acquired.release);
@@ -49,6 +69,8 @@ export function ChatChangesPanel(props: ChatChangesPanelProps): JSX.Element {
     void loadExplorerIcons();
   });
 
+  const [chosenMode, setChosenMode] = createSignal<ChangesMode>("chat");
+  const mode = (): ChangesMode => (props.since === null ? "all" : chosenMode());
   const [found, setFound] = createSignal<ChangedFile[]>([]);
   const [busy, setBusy] = createSignal(true);
   let disposed = false;
@@ -67,14 +89,18 @@ export function ChatChangesPanel(props: ChatChangesPanelProps): JSX.Element {
         : [];
     });
   const gitAvailable = () => repositories().length > 0;
+  const uncommitted = createMemo(() => {
+    const list: ChangedFile[] = [];
+    for (const repository of repositories())
+      for (const file of repository.files)
+        if (explorerGitChange(file) !== "ignored")
+          list.push({ root: repository.root, repository: repository.repository, file });
+    return list.sort(byPath);
+  });
 
   async function scan(): Promise<void> {
     const mine = ++run;
-    const candidates: ChangedFile[] = [];
-    for (const repository of repositories())
-      for (const file of repository.files)
-        if (explorerGitChange(file) !== "ignored" && !file.directory)
-          candidates.push({ root: repository.root, repository: repository.repository, file });
+    const candidates = uncommitted().filter((item) => !item.file.directory);
     const since = props.since;
     const limited = candidates.slice(0, STAT_LIMIT);
     const matched: ChangedFile[] = [];
@@ -94,7 +120,7 @@ export function ChatChangesPanel(props: ChatChangesPanelProps): JSX.Element {
     }
     await Promise.all(Array.from({ length: Math.min(STAT_CONCURRENCY, limited.length) }, worker));
     if (disposed || mine !== run) return;
-    setFound(matched.toSorted((first, second) => first.file.relativePath.localeCompare(second.file.relativePath)));
+    setFound(matched.toSorted(byPath));
     setBusy(false);
   }
 
@@ -107,12 +133,15 @@ export function ChatChangesPanel(props: ChatChangesPanelProps): JSX.Element {
   }
 
   createEffect(
-    () => ({ gitLoaded: session.state.gitLoaded, repositories: repositories(), since: props.since }),
-    ({ gitLoaded }) => {
-      if (!gitLoaded) return;
+    () => ({ gitLoaded: session.state.gitLoaded, files: uncommitted(), since: props.since, mode: mode() }),
+    ({ gitLoaded, mode: current }) => {
+      if (!gitLoaded || current !== "chat") return;
       schedule();
     },
   );
+
+  const shown = () => (mode() === "chat" ? found() : uncommitted());
+  const waiting = () => session.state.status !== "ready" || !session.state.gitLoaded || (mode() === "chat" && busy());
 
   function open(item: ChangedFile): void {
     props.onOpenDiff({
@@ -127,68 +156,112 @@ export function ChatChangesPanel(props: ChatChangesPanelProps): JSX.Element {
     });
   }
 
+  function ChangeList(): JSX.Element {
+    let scroller: HTMLDivElement | undefined;
+    const virtualizer = createListVirtualizer({
+      rows: createMemo(() => shown().map((item) => ({ key: item.file.path, size: ROW_HEIGHT }))),
+      getScrollElement: () => scroller,
+      scrollMargin: () => 0,
+      pinnedIndex: () => -1,
+      overscan: OVERSCAN,
+    });
+    const indexByPath = createMemo(() => new Map(shown().map((item, index) => [item.file.path, index])));
+    return (
+      <div
+        ref={(element: HTMLDivElement) => {
+          scroller = element;
+        }}
+        class="explorer-changes-scroll"
+      >
+        <ul
+          class="explorer-changes-canvas"
+          aria-label={t(mode() === "chat" ? "explorer.chat.title" : "explorer.git.changes")}
+          style={{ height: `${virtualizer.totalSize()}px` }}
+        >
+          <For each={virtualizer.items()} keyed={(entry) => entry.key}>
+            {(entry) => {
+              const item = createMemo(() => shown()[indexByPath().get(String(entry().key)) ?? -1]);
+              return (
+                <Show when={item()}>
+                  {(current) => (
+                    <li class="explorer-changes-row" style={{ top: `${entry().start}px` }}>
+                      <Button
+                        variant="ghost"
+                        class="explorer-git-row"
+                        data-git={explorerGitChange(current().file)}
+                        title={current().file.relativePath}
+                        onClick={() => open(current())}
+                      >
+                        <img
+                          class="explorer-row-icon"
+                          src={explorerIconUrl({
+                            name: nameOf(current().file.path, session.state.separator),
+                            directory: current().file.directory,
+                          })}
+                          alt=""
+                        />
+                        <span class="explorer-git-name">{nameOf(current().file.path, session.state.separator)}</span>
+                        <span class="explorer-git-folder">{folderOf(current().file.relativePath)}</span>
+                        <span
+                          class="explorer-git-letter"
+                          data-git={explorerGitChange(current().file)}
+                          title={t(explorerGitChangeText(explorerGitChange(current().file)))}
+                        >
+                          {explorerGitLetter(explorerGitChange(current().file))}
+                        </span>
+                      </Button>
+                    </li>
+                  )}
+                </Show>
+              );
+            }}
+          </For>
+        </ul>
+      </div>
+    );
+  }
+
   return (
     <section
       class="explorer-git explorer-chat-changes"
-      aria-label={t("explorer.chat.label")}
+      aria-label={t("explorer.changes.title")}
       hidden={session.state.status === "ready" && session.state.gitLoaded && !gitAvailable()}
     >
       <header class="explorer-git-header">
         <FileDiff class="explorer-git-branch-icon" aria-hidden="true" />
-        <span class="explorer-git-branch">{t("explorer.chat.title")}</span>
-        <Badge variant="secondary">{found().length}</Badge>
+        <span class="explorer-git-title">{t("explorer.changes.title")}</span>
+        <Show when={!waiting()}>
+          <Badge variant="secondary">{format.number(shown().length)}</Badge>
+        </Show>
+        <span class="explorer-file-spacer" />
+        <Show when={props.since !== null}>
+          <SlidingTabs.Root value={mode()} onChange={(value) => setChosenMode(value === "all" ? "all" : "chat")}>
+            <SlidingTabs.List class="explorer-git-tabs" aria-label={t("explorer.changes.modeLabel")}>
+              <SlidingTabs.Trigger value="chat">{t("explorer.changes.thisChat")}</SlidingTabs.Trigger>
+              <SlidingTabs.Trigger value="all">{t("explorer.changes.all")}</SlidingTabs.Trigger>
+            </SlidingTabs.List>
+          </SlidingTabs.Root>
+        </Show>
       </header>
-      <div class="explorer-git-scroll">
-        <Switch>
-          <Match when={session.state.status !== "ready" || !session.state.gitLoaded || busy()}>
-            <div class="explorer-git-state">
-              <Spinner />
-            </div>
-          </Match>
-          <Match when={found().length === 0}>
-            <div class="explorer-git-state">
-              <FileDiff aria-hidden="true" />
-              <p>{t("explorer.chat.empty")}</p>
-            </div>
-          </Match>
-          <Match when={true}>
+      <Switch>
+        <Match when={waiting()}>
+          <div class="explorer-git-state">
+            <Spinner />
+          </div>
+        </Match>
+        <Match when={shown().length === 0}>
+          <div class="explorer-git-state">
+            <FileDiff aria-hidden="true" />
+            <p>{t(mode() === "chat" ? "explorer.chat.empty" : "explorer.git.clean")}</p>
+          </div>
+        </Match>
+        <Match when={true}>
+          <Show when={mode() === "chat"}>
             <p class="explorer-git-note">{t("explorer.chat.note")}</p>
-            <ul class="explorer-git-list" aria-label={t("explorer.chat.title")}>
-              <For each={found()} keyed={(item) => item.file.path}>
-                {(item) => (
-                  <li>
-                    <Button
-                      variant="ghost"
-                      class="explorer-git-row"
-                      data-git={explorerGitChange(item().file)}
-                      title={item().file.relativePath}
-                      onClick={() => open(item())}
-                    >
-                      <img
-                        class="explorer-row-icon"
-                        src={explorerIconUrl({
-                          name: nameOf(item().file.path, session.state.separator),
-                          directory: false,
-                        })}
-                        alt=""
-                      />
-                      <span class="explorer-git-name">{nameOf(item().file.path, session.state.separator)}</span>
-                      <span class="explorer-git-folder">{folderOf(item().file.relativePath)}</span>
-                      <span
-                        class="explorer-git-letter"
-                        data-git={explorerGitChange(item().file)}
-                        title={t(explorerGitChangeText(explorerGitChange(item().file)))}
-                      >
-                        {explorerGitLetter(explorerGitChange(item().file))}
-                      </span>
-                    </Button>
-                  </li>
-                )}
-              </For>
-            </ul>
-          </Match>
-        </Switch>
-      </div>
+          </Show>
+          <ChangeList />
+        </Match>
+      </Switch>
     </section>
   );
 }

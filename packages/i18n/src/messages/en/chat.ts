@@ -265,6 +265,8 @@ export const messages = defineMessages("chat", {
   "chat.preview.code": "Code",
   "chat.preview.preview": "Preview",
   "chat.preview.expandLabel": "Expand",
+  "chat.preview.openInBrowser": "Open in browser",
+  "chat.preview.openInBrowserFailed": "Could not open the page in your browser.",
   "chat.preview.htmlTitle": "HTML preview",
   "chat.preview.mermaidTitle": "Mermaid diagram",
   "chat.preview.drawing": "Drawing diagram…",

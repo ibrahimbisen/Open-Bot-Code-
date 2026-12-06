@@ -84,6 +84,7 @@ import { CHANNEL_COMPACT_AVAILABILITY_CAPABILITY } from "@codebot/contracts/team
 import { CHANNEL_FOLDERS_CAPABILITY } from "@codebot/contracts/team-protocol/channel-folders-v1";
 import { CHAT_COLORS_CAPABILITY } from "@codebot/contracts/team-protocol/chat-colors-v1";
 import { CLAUDE_API_KEY_CAPABILITY } from "@codebot/contracts/team-protocol/claude-api-key-v1";
+import { CLAUDE_CHROME_CAPABILITY } from "@codebot/contracts/team-protocol/claude-chrome-v1";
 import { CLAUDE_COMPACT_WINDOW_CAPABILITY } from "@codebot/contracts/team-protocol/claude-compact-window-v1";
 import { CLAUDE_USER_SETUP_CAPABILITY } from "@codebot/contracts/team-protocol/claude-user-setup-v1";
 import {
@@ -447,6 +448,7 @@ import { routeChannelFolders } from "./team-api/route-channel-folders";
 import { routeChannels } from "./team-api/route-channels";
 import { chatColorsOf, routeChatColors, visibleChatColors } from "./team-api/route-chat-colors";
 import { routeChannelCompactAvailability, routeChatHistory } from "./team-api/route-chat-history";
+import { routeClaudeChrome } from "./team-api/route-claude-chrome";
 import { routeClaudeCompactWindow } from "./team-api/route-claude-compact-window";
 import { routeClaudeUserSetup } from "./team-api/route-claude-user-setup";
 import { routeClientBrowser } from "./team-api/route-client-browser";
@@ -1415,6 +1417,7 @@ export class TeamApiServer {
       if ((await routeBrowsingMemory(context, this.#options.admin)) === "handled") return;
       if ((await routePromptCacheTtl(context, this.#options.admin)) === "handled") return;
       if ((await routeClaudeUserSetup(context, this.#options.admin)) === "handled") return;
+      if ((await routeClaudeChrome(context, this.#options.admin)) === "handled") return;
       if ((await routeClaudeCompactWindow(context, this.#options.admin)) === "handled") return;
       if ((await routeCacheExpiryCompaction(context, this.#options.admin)) === "handled") return;
       if ((await routeAdvancedFeatures(context, this.#options.admin)) === "handled") return;
@@ -3004,6 +3007,7 @@ export class TeamApiServer {
         if (capability === PROMPT_CACHE_TTL_CAPABILITY || capability === PROMPT_CACHE_TTL_PI_CAPABILITY)
           return this.#options.admin?.promptCacheTtl !== undefined;
         if (capability === CLAUDE_USER_SETUP_CAPABILITY) return this.#options.admin?.claudeUserSetup !== undefined;
+        if (capability === CLAUDE_CHROME_CAPABILITY) return this.#options.admin?.claudeChrome !== undefined;
         if (capability === CLAUDE_COMPACT_WINDOW_CAPABILITY)
           return this.#options.admin?.claudeCompactWindow !== undefined;
         if (capability === BROWSER_SWITCH_CAPABILITY) return this.#options.admin?.browserSwitch !== undefined;
