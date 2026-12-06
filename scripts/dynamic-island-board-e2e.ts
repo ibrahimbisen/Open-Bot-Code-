@@ -12,7 +12,7 @@ const USAGE = `Usage: bun scripts/dynamic-island-board-e2e.ts --debug-port=<port
 Drives a running development app that has its own profile, was started with
 --remote-debugging-port=<debug port> and --inspect=127.0.0.1:<inspector port>, and uses a fake Codex CLI
 (scripts/dev-automation/bench-fake-codex.ts) that writes its log to <path>. The profile must have at
-least 7 agents and the Dynamic Island window must be open. The script makes one agent reply, makes 4
+least 7 agents. The script turns the Dynamic Island on when it is off. The script makes one agent reply, makes 4
 agents work, makes one agent ask a question and one agent ask for an approval. It then uses the agent
 list of the island: it approves, answers, opens a chat. Last, one agent ends its turn while two of its
 subagents still run, and the script checks that the agent stays under Working until they end. It writes
@@ -108,6 +108,12 @@ async function inMain(statement: string): Promise<void> {
   await main.evaluate(`(() => { const w = ${WINDOW}; if (!w) throw new Error("no main window"); ${statement}; })()`);
 }
 
+if (!pages().some((candidate) => candidate.url().includes("surface=dynamic-island"))) {
+  await page.evaluate(async () => {
+    const preference = await window.codebot.dynamicIsland.getPreference();
+    await window.codebot.dynamicIsland.setPreference({ ...preference, enabled: true });
+  });
+}
 const islandPage = await until(
   "the Dynamic Island page is open",
   async () => pages().find((candidate) => candidate.url().includes("surface=dynamic-island")) ?? null,
