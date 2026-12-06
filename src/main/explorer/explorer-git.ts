@@ -47,6 +47,7 @@ const GIT_SETTINGS = [
   "-c",
   "core.checkStat=minimal",
 ];
+const ALL_BRANCHES = ["--branches", "--remotes", "--tags", "HEAD"];
 const GIT_OUTPUT_BYTES = 32 * 1_024 * 1_024;
 const BINARY_SNIFF_BYTES = 8_000;
 const FIELD = "\u001f";
@@ -531,37 +532,68 @@ export function createExplorerGit({
     );
   }
 
+  function logRange(repo: Repository, input: ExplorerGitLogInput, allBranches: boolean): string[] {
+    return [
+      "--date-order",
+      "--parents",
+      `--skip=${input.skip}`,
+      `--max-count=${input.limit + 1}`,
+      ...(allBranches ? ALL_BRANCHES : []),
+      ...(samePath(repo.folder, repo.top) ? [] : ["--", "."]),
+    ];
+  }
+
+  function readLog(repo: Repository, range: readonly string[], timeout?: number): Promise<GitResult> {
+    return run(
+      repo.folder,
+      [
+        "log",
+        "-z",
+        "--no-show-signature",
+        "--no-color",
+        "--no-decorate",
+        `--pretty=tformat:%H${FIELD}%h${FIELD}%an${FIELD}%at${FIELD}${FIELD}%P${FIELD}%s`,
+        ...range,
+      ],
+      timeout === undefined ? {} : { timeout },
+    );
+  }
+
+  async function allBranchesLog(repo: Repository, input: ExplorerGitLogInput): Promise<GitResult | null> {
+    if (!input.allBranches || (slowRefs.get(repo.top) ?? 0) > Date.now()) return null;
+    try {
+      const result = await readLog(repo, logRange(repo, input, true), GIT_REFS_TIMEOUT_MS);
+      return result.code === 0 ? result : null;
+    } catch (error) {
+      if (!(error instanceof GitTimedOut)) throw error;
+      slowRefs.set(repo.top, Date.now() + SLOW_REFS_PAUSE_MS);
+      return null;
+    }
+  }
+
   async function log(input: ExplorerGitLogInput): Promise<ExplorerGitLog> {
     return guarded<ExplorerGitLog>(
       async () => {
         const repo = await repository(input);
-        const range = [
-          `--skip=${input.skip}`,
-          `--max-count=${input.limit + 1}`,
-          ...(samePath(repo.folder, repo.top) ? [] : ["--", "."]),
-        ];
-        const [result, refs] = await Promise.all([
-          run(repo.folder, [
-            "log",
-            "-z",
-            "--no-show-signature",
-            "--no-color",
-            "--no-decorate",
-            `--pretty=tformat:%H${FIELD}%h${FIELD}%an${FIELD}%at${FIELD}${FIELD}%P${FIELD}%s`,
-            ...range,
-          ]),
-          commitRefs(repo, range),
-        ]);
+        const wide = await allBranchesLog(repo, input);
+        const allBranches = wide !== null;
+        const range = logRange(repo, input, allBranches);
+        const [result, refs] = await Promise.all([wide ?? readLog(repo, range), commitRefs(repo, range)]);
         if (result.code !== 0) {
           if (/does not have any commits yet|bad default revision|unknown revision/iu.test(result.stderr))
-            return { state: "ready", commits: [], more: false };
+            return { state: "ready", commits: [], more: false, allBranches };
           throw failure(result);
         }
         const commits = parseGitLog(result.stdout.toString("utf8")).map((commit) => ({
           ...commit,
           refs: refs.get(commit.hash) ?? [],
         }));
-        return { state: "ready", commits: commits.slice(0, input.limit), more: commits.length > input.limit };
+        return {
+          state: "ready",
+          commits: commits.slice(0, input.limit),
+          more: commits.length > input.limit,
+          allBranches,
+        };
       },
       (state) => ({ state, commits: [], more: false }),
     );

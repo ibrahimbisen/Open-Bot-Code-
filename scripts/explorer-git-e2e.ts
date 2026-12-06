@@ -15,6 +15,7 @@ import {
 import { createExplorerGit } from "../src/main/explorer/explorer-git";
 import { resolveRoots } from "../src/main/explorer/explorer-paths";
 import { createExplorerService } from "../src/main/explorer/explorer-service";
+import { layoutGitGraph } from "../src/renderer/src/features/explorer/explorer-git-graph";
 
 const OUT = resolve(import.meta.dirname, "../.codebot-build/explorer-git-e2e");
 const SCOPE: ExplorerScope = { agentId: "agent-git-e2e" };
@@ -72,6 +73,25 @@ const base = await realpath(await mkdtemp(join(tmpdir(), "codebot-explorer-git-"
 const repo = join(base, "repo");
 const plain = join(base, "plain");
 const outside = join(base, "outside");
+
+function commitAt(cwd: string, seconds: number, ...args: string[]): void {
+  const date = `${1_700_000_000 + seconds * 60} +0000`;
+  execFileSync(
+    "git",
+    [
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.invalid",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "-q",
+      ...args,
+    ],
+    { cwd, windowsHide: true, env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } },
+  );
+}
 
 function git(...args: string[]): string {
   return gitIn(repo, ...args);
@@ -384,6 +404,119 @@ try {
     folders = [repo];
   });
 
+  const graphRepo = join(base, "graph");
+  const graphSub = join(graphRepo, "sub");
+  await mkdir(graphSub, { recursive: true });
+  gitIn(graphRepo, "init", "-q", "-b", "main");
+  const step = async (file: string, text: string, seconds: number, message: string) => {
+    await writeFile(join(graphRepo, file), text);
+    gitIn(graphRepo, "add", "-A");
+    commitAt(graphRepo, seconds, "-m", message);
+  };
+  await step("a.txt", "a\n", 1, "A");
+  await step("sub/s.txt", "s1\n", 2, "B");
+  gitIn(graphRepo, "checkout", "-q", "-b", "feature");
+  await step("sub/f.txt", "f1\n", 3, "F1");
+  gitIn(graphRepo, "checkout", "-q", "main");
+  await step("sub/s.txt", "s2\n", 4, "C");
+  gitIn(graphRepo, "checkout", "-q", "feature");
+  await step("f.txt", "f2\n", 5, "F2");
+  gitIn(graphRepo, "checkout", "-q", "main");
+  execFileSync(
+    "git",
+    ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "merge", "-q", "--no-ff", "-m", "M", "feature"],
+    {
+      cwd: graphRepo,
+      windowsHide: true,
+      env: { ...process.env, GIT_AUTHOR_DATE: "1700000360 +0000", GIT_COMMITTER_DATE: "1700000360 +0000" },
+    },
+  );
+  gitIn(graphRepo, "checkout", "-q", "-b", "side");
+  await step("side.txt", "side\n", 7, "S1");
+  gitIn(graphRepo, "checkout", "-q", "main");
+  await step("sub/s.txt", "s3\n", 8, "D");
+  gitIn(graphRepo, "tag", "v2");
+
+  await check("the log of a repository with branches and a merge gives lanes that split and join", async () => {
+    folders = [graphRepo];
+    const log = await explorer.git.log({ scope: SCOPE, root: graphRepo, skip: 0, limit: 50 });
+    assert.ok(isExplorerGitLog(log));
+    assert.deepEqual(
+      log.commits.map((commit) => commit.subject),
+      ["D", "M", "F2", "C", "F1", "B", "A"],
+    );
+    assert.equal(log.allBranches, false);
+    const rows = layoutGitGraph(log.commits);
+    const at = (subject: string) => log.commits.findIndex((commit) => commit.subject === subject);
+    const merge = rows[at("M")];
+    assert.deepEqual(log.commits[at("M")]?.parents, [log.commits[at("C")]?.hash, log.commits[at("F2")]?.hash]);
+    assert.deepEqual(
+      merge?.lines.filter((line) => line.part === "bottom").map((line) => line.to),
+      [0, 1],
+    );
+    assert.equal(rows[at("F2")]?.lane, 1);
+    assert.equal(rows[at("F1")]?.lane, 1);
+    assert.deepEqual(
+      rows[at("F1")]?.lines.filter((line) => line.part === "bottom").map((line) => [line.from, line.to]),
+      [[1, 0]],
+    );
+    assert.equal(rows[at("B")]?.lane, 0);
+    assert.deepEqual(rows[at("A")]?.below, []);
+    assert.equal(Math.max(...rows.map((row) => row.width)), 2);
+    assert.notEqual(rows[at("F2")]?.color, rows[at("C")]?.color);
+    assert.ok(log.commits[0]?.refs.includes("HEAD -> main"));
+    assert.ok(log.commits[0]?.refs.includes("tag: v2"));
+    return rows.map((row, index) => `${log.commits[index]?.subject}@${row.lane}`);
+  });
+
+  await check("all branches adds the commits of a branch that is not merged", async () => {
+    const log = await explorer.git.log({ scope: SCOPE, root: graphRepo, skip: 0, limit: 50, allBranches: true });
+    assert.ok(isExplorerGitLog(log));
+    assert.equal(log.allBranches, true);
+    assert.deepEqual(
+      log.commits.map((commit) => commit.subject),
+      ["D", "S1", "M", "F2", "C", "F1", "B", "A"],
+    );
+    assert.ok(log.commits[1]?.refs.includes("side"));
+    const rows = layoutGitGraph(log.commits);
+    assert.equal(rows[1]?.lane, 1);
+    assert.deepEqual(rows.at(-1)?.below, []);
+    return rows.map((row, index) => `${log.commits[index]?.subject}@${row.lane}`);
+  });
+
+  await check("pages of the log give the same graph as one long log", async () => {
+    const whole = await explorer.git.log({ scope: SCOPE, root: graphRepo, skip: 0, limit: 50, allBranches: true });
+    const pages = [];
+    for (let skip = 0; ; skip += 3) {
+      const page = await explorer.git.log({ scope: SCOPE, root: graphRepo, skip, limit: 3, allBranches: true });
+      pages.push(page);
+      if (!page.more) break;
+    }
+    assert.equal(pages.length, 3);
+    assert.ok(pages.slice(0, -1).every((page) => page.more && page.commits.length === 3));
+    const joined = pages.flatMap((page) => page.commits);
+    assert.deepEqual(
+      joined.map((commit) => commit.hash),
+      whole.commits.map((commit) => commit.hash),
+    );
+    assert.deepEqual(layoutGitGraph(joined), layoutGitGraph(whole.commits));
+    const firstPage = layoutGitGraph(pages[0]?.commits ?? []);
+    assert.deepEqual(firstPage, layoutGitGraph(whole.commits).slice(0, 3));
+    return { pages: pages.map((page) => page.commits.length) };
+  });
+
+  await check("the log of a subfolder links each commit to a parent in the same list", async () => {
+    folders = [graphSub];
+    const log = await explorer.git.log({ scope: SCOPE, root: graphSub, skip: 0, limit: 50, allBranches: true });
+    assert.equal(log.state, "ready");
+    const shown = new Set(log.commits.map((commit) => commit.hash));
+    for (const commit of log.commits)
+      for (const parent of commit.parents) assert.ok(shown.has(parent), `${commit.subject} has a hidden parent.`);
+    assert.deepEqual(layoutGitGraph(log.commits).at(-1)?.below, []);
+    folders = [repo];
+    return log.commits.map((commit) => commit.subject);
+  });
+
   if (process.platform === "win32") {
     report.skipped.push("slow git wrapper: needs a POSIX shell");
   } else {
@@ -426,6 +559,38 @@ try {
       assert.ok(error instanceof Error, "The status did not fail.");
       assert.match(error.message, /cloud folder/u);
       return { message: error.message };
+    });
+
+    const realGit = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+    const slowBranches = join(tools, "slow-branches-git");
+    await writeFile(
+      slowBranches,
+      `#!/bin/sh\nfor arg in "$@"; do\n  if [ "$arg" = "--branches" ]; then exec sleep 30; fi\ndone\nexec "${realGit}" "$@"\n`,
+    );
+    await chmod(slowBranches, 0o755);
+    const branchRoots = [graphRepo];
+    const slowList = createExplorerGit({ roots: async () => resolveRoots(branchRoots), command: slowBranches });
+
+    await check("a slow branch list falls back to the current branch within the refs time limit", async () => {
+      const started = performance.now();
+      const { value, gapMs } = await eventLoopGap(() =>
+        slowList.log({ scope: SCOPE, root: graphRepo, skip: 0, limit: 50, allBranches: true }),
+      );
+      const elapsedMs = performance.now() - started;
+      assert.equal(value.state, "ready");
+      assert.equal(value.allBranches, false);
+      assert.deepEqual(
+        value.commits.map((commit) => commit.subject),
+        ["D", "M", "F2", "C", "F1", "B", "A"],
+      );
+      assert.ok(elapsedMs < 7_000, `The log took ${Math.round(elapsedMs)} ms.`);
+      assert.ok(gapMs < 500, `The event loop stopped for ${Math.round(gapMs)} ms.`);
+      const againStarted = performance.now();
+      const again = await slowList.log({ scope: SCOPE, root: graphRepo, skip: 0, limit: 50, allBranches: true });
+      const againMs = performance.now() - againStarted;
+      assert.equal(again.allBranches, false);
+      assert.ok(againMs < 2_000, `The second log waited ${Math.round(againMs)} ms for the slow branch list again.`);
+      return { elapsedMs: Math.round(elapsedMs), eventLoopGapMs: Math.round(gapMs), againMs: Math.round(againMs) };
     });
 
     await check("git runs with optional locks off and cloud-safe stat settings", async () => {
