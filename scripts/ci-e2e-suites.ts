@@ -235,6 +235,7 @@ const DESKTOP = [
     "browser-http-sign-in",
     "browser-sign-in",
     "browser-switch",
+    "browser-control",
     "advanced-features",
     "claude-background-processes",
     "explorer-git",
@@ -286,6 +287,7 @@ const DESKTOP = [
     "live-pages-sync-e2e",
     "live-page-host-smoke",
     "live-page-previews-smoke",
+    "claude-chrome-e2e",
   ].map((script) => ({ name: script, command: [`scripts/${script}.ts`] })),
 ];
 
@@ -355,6 +357,7 @@ const APP: CiE2eEntry[] = [
     ...fakeCodexApp("main-window-hidden-reload", "--inspect", "scripts/main-window-hidden-reload-e2e.ts"),
     env: { CODEBOT_DEV_HIDDEN_RELOAD_SECONDS: "2" },
   },
+  fakeCodexApp("html-browser-copy", "--inspect", "scripts/html-browser-copy-e2e.ts"),
 ];
 
 const PROJECT_LAYOUT =
