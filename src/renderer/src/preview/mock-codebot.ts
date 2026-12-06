@@ -1737,6 +1737,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     }),
     providerRuntimes: mockProviderRuntimes.providerRuntimes,
     openUrl: async () => undefined,
+    openHtmlInBrowser: async () => undefined,
     voice: mockVoice.voice,
     workflows: mockWorkflows(
       options.workflows ?? [],
