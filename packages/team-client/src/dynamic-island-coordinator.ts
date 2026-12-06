@@ -136,6 +136,7 @@ export class DynamicIslandCoordinator {
       receivedRuntimeSnapshot: previous?.receivedRuntimeSnapshot ?? false,
       subagents: { ...(input.subagents ?? previous?.subagents) },
       backgroundWork: { ...(input.backgroundWork ?? previous?.backgroundWork) },
+      backgroundSince: { ...(input.backgroundSince ?? previous?.backgroundSince) },
       workStarts: previous?.workStarts ?? new Map(),
       attentionSince: previous?.attentionSince ?? new Map(),
       finished: (previous?.finished ?? []).filter((entry) => agentIds.has(entry.agentId)),
@@ -396,6 +397,7 @@ export class DynamicIslandCoordinator {
       receivedRuntimeSnapshot: false,
       subagents: {},
       backgroundWork: {},
+      backgroundSince: {},
       workStarts: new Map(),
       attentionSince: new Map(),
       finished: [],
@@ -518,7 +520,7 @@ export class DynamicIslandCoordinator {
       subagents: Object.fromEntries(
         (snapshot.subagentTurns ?? []).flatMap(({ agentId, running }) => (running ? [[agentId, running]] : [])),
       ),
-      backgroundWork: countByAgent(snapshot.backgroundWork ?? []),
+      ...backgroundActivity(snapshot),
     });
     const nextRuntime = this.#runtime(serverId);
     nextRuntime.incomingMessageAnchors = incomingMessageAnchors;
@@ -540,6 +542,9 @@ function withoutQuietAgents(runtime: ServerRuntime, quiet: ReadonlySet<string>):
     queues: loud(runtime.queues),
     unreadReplies: loud(runtime.unreadReplies),
     failedTurns: loud(runtime.failedTurns),
+    subagents: loud(runtime.subagents ?? {}),
+    backgroundWork: loud(runtime.backgroundWork ?? {}),
+    backgroundSince: loud(runtime.backgroundSince ?? {}),
   };
 }
 
@@ -581,10 +586,31 @@ function recordFinished(runtime: ServerRuntime, agentId: string): void {
   ].slice(0, FINISHED_MEMORY);
 }
 
-function countByAgent(work: ReadonlyArray<{ agentId: string }>): Record<string, number> {
+function backgroundActivity(
+  snapshot: Extract<AgentEvent, { type: "runtime-snapshot" }>["snapshot"],
+): Pick<DynamicIslandPresentationInput, "backgroundWork" | "backgroundSince"> {
   const counts: Record<string, number> = {};
-  for (const { agentId } of work) counts[agentId] = (counts[agentId] ?? 0) + 1;
-  return counts;
+  const oldest: Record<string, number> = {};
+  const note = (agentId: string, since: number | undefined) => {
+    if (since === undefined || !Number.isFinite(since)) return;
+    oldest[agentId] = Math.min(oldest[agentId] ?? since, since);
+  };
+  for (const { agentId, since } of snapshot.backgroundWork ?? []) {
+    counts[agentId] = (counts[agentId] ?? 0) + 1;
+    note(agentId, since);
+  }
+  for (const job of snapshot.backgroundProcesses ?? []) {
+    if (job.status !== "running") continue;
+    counts[job.agentId] = (counts[job.agentId] ?? 0) + 1;
+    note(job.agentId, Date.parse(job.startedAt));
+  }
+  for (const { agentId, running, since } of snapshot.subagentTurns ?? []) if (running) note(agentId, since);
+  return {
+    backgroundWork: counts,
+    backgroundSince: Object.fromEntries(
+      Object.entries(oldest).map(([agentId, since]) => [agentId, new Date(since).toISOString()]),
+    ),
+  };
 }
 
 function undismissedFailures(runtime: ServerRuntime): ServerRuntime["failedTurns"] {

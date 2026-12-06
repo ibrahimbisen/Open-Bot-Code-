@@ -34,6 +34,14 @@ export const messages = defineMessages("mobile.liveActivity", {
   "mobile.liveActivity.error.decision": "Could not send the decision",
   "mobile.liveActivity.error.decisionFallback": "Open the request on the desktop.",
   "mobile.liveActivity.island.taskWorking": "Working on your request",
+  "mobile.liveActivity.island.subagentsRunning": {
+    one: "{count} subagent running",
+    other: "{count} subagents running",
+  },
+  "mobile.liveActivity.island.backgroundRunning": {
+    one: "{count} background command running",
+    other: "{count} background commands running",
+  },
   "mobile.liveActivity.island.questionHeader": "Question from your agent",
   "mobile.liveActivity.island.questionText": "Open OpenBot Code to answer this question.",
   "mobile.liveActivity.island.optionFallback": "Option {number}",

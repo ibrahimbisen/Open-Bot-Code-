@@ -67,6 +67,7 @@ export const messages = defineMessages("island", {
   "island.question.defaultText": "Open OpenBot Code to answer this question.",
   "island.question.optionFallback": "Option {number}",
   "island.task.working": "Working on your request",
+  "island.task.subagents": { one: "{count} subagent running", other: "{count} subagents running" },
   "island.board.label": "Agent status",
   "island.board.needsYou": "Needs you",
   "island.board.working": "Working",
