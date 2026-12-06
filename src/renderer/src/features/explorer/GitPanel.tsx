@@ -3,25 +3,24 @@ import {
   type ExplorerGitChange,
   type ExplorerGitCommit,
   type ExplorerGitCommitFile,
-  type ExplorerGitFile,
   type ExplorerGitStatus,
   type ExplorerRoot,
   type ExplorerScope,
-  explorerGitChange,
 } from "@codebot/contracts/ipc";
 import {
   ArrowDown,
   ArrowUp,
   Badge,
   Button,
-  ChevronRight,
   GitBranch,
-  GitCommitHorizontal,
   IconButton,
   NativeSelect,
   RefreshCw,
+  SlidingTabs,
   Spinner,
+  Tag,
 } from "@codebot/ui";
+import { createListVirtualizer } from "@codebot/ui/components/createListVirtualizer";
 import { useText } from "@codebot/ui/text";
 import type { JSX } from "@solidjs/web";
 import {
@@ -37,6 +36,14 @@ import {
   Switch,
   untrack,
 } from "solid-js";
+import {
+  type GitGraphRow,
+  type GitRefLabel,
+  gitRefLabels,
+  gitRemoteNames,
+  gitTimeAgo,
+  layoutGitGraph,
+} from "./explorer-git-graph";
 import { explorerGitLetter } from "./explorer-git-marks";
 import { explorerIconUrl, loadExplorerIcons } from "./explorer-icons";
 import type { ExplorerPort } from "./explorer-port";
@@ -44,9 +51,15 @@ import { acquireExplorerSession, explorerGitRepository } from "./explorer-sessio
 import { explorerGitChangeText } from "./explorer-text";
 import type { ExplorerDiffTarget } from "./explorer-types";
 
-const LOG_PAGE = 40;
-const FILE_LIST_LIMIT = 300;
+const LOG_PAGE = 100;
 const LOG_REFRESH_MS = 600;
+const COMMIT_ROW = 40;
+const DETAIL_ROW = 24;
+const LANE_WIDTH = 12;
+const MAX_LANES = 8;
+const NODE_RADIUS = 3.5;
+const HEAD_RADIUS = 4.5;
+const OVERSCAN = 8;
 
 export interface GitPanelProps {
   serverId: string;
@@ -62,7 +75,8 @@ interface LogState {
   commits: ExplorerGitCommit[];
   more: boolean;
   loadingMore: boolean;
-  root: string | null;
+  allBranches: boolean;
+  narrowed: boolean;
 }
 
 interface GitOption {
@@ -78,6 +92,11 @@ interface CommitFilesState {
   truncated: boolean;
 }
 
+type GraphItem =
+  | { type: "commit"; key: string; index: number }
+  | { type: "file"; key: string; index: number; file: ExplorerGitCommitFile }
+  | { type: "note"; key: string; index: number; state: "loading" | "error" | "empty" };
+
 function nameOf(path: string, separator: string): string {
   const end = path.lastIndexOf(separator);
   return end === -1 ? path : path.slice(end + 1);
@@ -86,6 +105,80 @@ function nameOf(path: string, separator: string): string {
 function folderOf(relativePath: string): string {
   const end = relativePath.lastIndexOf("/");
   return end === -1 ? "" : relativePath.slice(0, end);
+}
+
+function laneX(lane: number): number {
+  return LANE_WIDTH / 2 + lane * LANE_WIDTH;
+}
+
+function curve(fromX: number, fromY: number, toX: number, toY: number): string {
+  if (fromX === toX) return `M${fromX} ${fromY}V${toY}`;
+  const middle = (fromY + toY) / 2;
+  return `M${fromX} ${fromY}C${fromX} ${middle} ${toX} ${middle} ${toX} ${toY}`;
+}
+
+function GraphCell(props: {
+  row: GitGraphRow | undefined;
+  lanes: number;
+  height: number;
+  node: boolean;
+  head: boolean;
+}): JSX.Element {
+  const middle = () => props.height / 2;
+  const paths = () => {
+    const row = props.row;
+    if (!row) return [];
+    if (!props.node)
+      return row.below.map((lane) => ({
+        color: lane.color,
+        d: curve(laneX(lane.lane), 0, laneX(lane.lane), props.height),
+      }));
+    return row.lines.map((line) => {
+      if (line.part === "full")
+        return { color: line.color, d: curve(laneX(line.from), 0, laneX(line.to), props.height) };
+      if (line.part === "top") return { color: line.color, d: curve(laneX(line.from), 0, laneX(line.to), middle()) };
+      return { color: line.color, d: curve(laneX(line.from), middle(), laneX(line.to), props.height) };
+    });
+  };
+  return (
+    <svg
+      class="explorer-graph"
+      width={props.lanes * LANE_WIDTH}
+      height={props.height}
+      viewBox={`0 0 ${props.lanes * LANE_WIDTH} ${props.height}`}
+      aria-hidden="true"
+    >
+      <For each={paths()}>{(path) => <path class="explorer-graph-line" data-color={path.color} d={path.d} />}</For>
+      <Show when={props.node && props.row}>
+        {(row) => (
+          <circle
+            class={props.head ? "explorer-graph-node explorer-graph-head" : "explorer-graph-node"}
+            data-color={row().color}
+            cx={laneX(row().lane)}
+            cy={middle()}
+            r={props.head ? HEAD_RADIUS : NODE_RADIUS}
+          />
+        )}
+      </Show>
+    </svg>
+  );
+}
+
+function RefBadge(props: { label: GitRefLabel; headText: string }): JSX.Element {
+  const variant = () => {
+    if (props.label.current) return "primary-light";
+    if (props.label.kind === "tag") return "warning-light";
+    if (props.label.kind === "remote") return "outline";
+    return "info-light";
+  };
+  return (
+    <Badge variant={variant()} class="explorer-graph-ref" title={props.label.name}>
+      <Show when={props.label.kind === "tag"} fallback={<GitBranch aria-hidden="true" />}>
+        <Tag aria-hidden="true" />
+      </Show>
+      {props.label.kind === "head" ? props.headText : props.label.name}
+    </Badge>
+  );
 }
 
 export function GitPanel(props: GitPanelProps): JSX.Element {
@@ -148,35 +241,31 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
     );
     return exact === -1 ? options().findIndex((option) => option.root === root) : exact;
   };
-  const changes = createMemo(() =>
-    (status()?.files ?? [])
-      .filter((file) => explorerGitChange(file) !== "ignored")
-      .toSorted((first, second) => first.relativePath.localeCompare(second.relativePath)),
-  );
-  const [showAll, setShowAll] = createSignal(false);
-  const shownChanges = () => (showAll() ? changes() : changes().slice(0, FILE_LIST_LIMIT));
 
+  const [wantAll, setWantAll] = createSignal(true);
   const [log, setLog] = createStore<LogState>({
     state: "loading",
     error: null,
     commits: [],
     more: false,
     loadingMore: false,
-    root: null,
+    allBranches: false,
+    narrowed: false,
   });
   const [openCommit, setOpenCommit] = createSignal<string | null>(null);
   const [commitFiles, setCommitFiles] = createStore<Record<string, CommitFilesState | undefined>>({});
   let disposed = false;
+  let logTimer: number | undefined;
+  let logRun = 0;
   onCleanup(() => {
     disposed = true;
     if (logTimer !== undefined) window.clearTimeout(logTimer);
   });
-  let logTimer: number | undefined;
-  let logRun = 0;
 
   async function loadLog(root: string, inside: string | undefined, reset: boolean): Promise<void> {
     const run = ++logRun;
     const skip = reset ? 0 : log.commits.length;
+    const allBranches = reset ? wantAll() : log.allBranches;
     if (!reset)
       setLog((draft) => {
         draft.loadingMore = true;
@@ -190,12 +279,17 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
           repository: inside,
           skip,
           limit: Math.min(keep, EXPLORER_LIMITS.gitLogPage),
+          allBranches,
         },
         props.serverId,
       );
       if (disposed || run !== logRun) return;
+      const shownAll = result.allBranches === true;
+      if (!reset && shownAll !== log.allBranches) {
+        void loadLog(root, inside, true);
+        return;
+      }
       setLog((draft) => {
-        draft.root = root;
         draft.error = null;
         draft.loadingMore = false;
         if (result.state !== "ready") {
@@ -207,6 +301,8 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
         draft.state = "ready";
         draft.commits = reset ? result.commits : [...draft.commits, ...result.commits];
         draft.more = result.more;
+        draft.allBranches = shownAll;
+        draft.narrowed = allBranches && result.allBranches === false && result.commits.length > 0;
       });
     } catch (error) {
       if (disposed || run !== logRun) return;
@@ -230,14 +326,26 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
     },
     (target) => {
       if (target === null) return;
-      setShowAll(false);
       setOpenCommit(null);
-      reloadLog();
+    },
+  );
+
+  createEffect(
+    () => {
+      const root = activeRoot()?.path;
+      if (root === undefined || !session.state.gitLoaded) return null;
+      const branch = status()?.branch;
+      return [root, repository() ?? "", wantAll() ? "all" : "one", branch?.name ?? "", branch?.head ?? ""].join(
+        "\u0000",
+      );
+    },
+    (target) => {
+      if (target !== null) reloadLog();
     },
   );
 
   const stopChanges = session.onChange((change) => {
-    if (!activeRoot() || !(change.git || change.overflow || change.files.length > 0)) return;
+    if (!activeRoot() || !(change.git || change.overflow)) return;
     if (logTimer !== undefined) window.clearTimeout(logTimer);
     logTimer = window.setTimeout(() => {
       logTimer = undefined;
@@ -275,21 +383,6 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
     }
   }
 
-  function openChange(file: ExplorerGitFile): void {
-    const root = activeRoot()?.path;
-    if (!root) return;
-    props.onOpenDiff({
-      root,
-      path: file.path,
-      name: nameOf(file.path, session.state.separator),
-      originalPath: file.originalPath,
-      hash: null,
-      change: explorerGitChange(file),
-      label: null,
-      repository: repository(),
-    });
-  }
-
   function openCommitFile(commit: ExplorerGitCommit, file: ExplorerGitCommitFile): void {
     const root = activeRoot()?.path;
     if (!root) return;
@@ -321,11 +414,201 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
     return null;
   };
 
+  const graph = createMemo(() => layoutGitGraph(log.commits));
+  const lanes = createMemo(() => {
+    let widest = 1;
+    for (const row of graph()) widest = Math.max(widest, row.width);
+    return Math.min(widest, MAX_LANES);
+  });
+  const remotes = createMemo(() => gitRemoteNames(status()?.branch?.upstream));
+  const headHash = () => status()?.branch?.head ?? null;
+  const items = createMemo((): GraphItem[] => {
+    const open = openCommit();
+    const list: GraphItem[] = [];
+    log.commits.forEach((commit, index) => {
+      list.push({ type: "commit", key: commit.hash, index });
+      if (commit.hash !== open) return;
+      const files = commitFiles[commit.hash];
+      if (!files || files.loading)
+        list.push({ type: "note", key: `${commit.hash}\u0000note`, index, state: "loading" });
+      else if (files.error) list.push({ type: "note", key: `${commit.hash}\u0000note`, index, state: "error" });
+      else if (files.files.length === 0)
+        list.push({ type: "note", key: `${commit.hash}\u0000note`, index, state: "empty" });
+      else
+        for (const file of files.files)
+          list.push({ type: "file", key: `${commit.hash}\u0000${file.path}`, index, file });
+    });
+    return list;
+  });
+
+  function GraphList(): JSX.Element {
+    let scroller: HTMLDivElement | undefined;
+    const virtualizer = createListVirtualizer({
+      rows: createMemo(() =>
+        items().map((item) => ({ key: item.key, size: item.type === "commit" ? COMMIT_ROW : DETAIL_ROW })),
+      ),
+      getScrollElement: () => scroller,
+      scrollMargin: () => 0,
+      pinnedIndex: () => -1,
+      overscan: OVERSCAN,
+    });
+    const indexByKey = createMemo(() => new Map(items().map((item, index) => [item.key, index])));
+    const itemAt = (key: string) => items()[indexByKey().get(key) ?? -1];
+    const graphWidth = () => `${lanes() * LANE_WIDTH}px`;
+
+    const CommitRow = (view: { index: number }) => {
+      const commit = () => log.commits[view.index];
+      const labels = createMemo(() => gitRefLabels(commit()?.refs ?? [], remotes()));
+      const head = () => {
+        const hash = headHash();
+        const current = commit();
+        return labels().some((label) => label.current) || (hash !== null && current?.hash.startsWith(hash) === true);
+      };
+      return (
+        <Show when={commit()}>
+          {(current) => (
+            <Button
+              variant="ghost"
+              class="explorer-graph-commit"
+              aria-expanded={openCommit() === current().hash ? "true" : "false"}
+              title={t("explorer.git.commitTitle", {
+                subject: current().subject,
+                hash: current().shortHash,
+                author: current().author,
+                date: format.date(current().authoredAt, { dateStyle: "medium", timeStyle: "short" }),
+              })}
+              onClick={() => void toggleCommit(current())}
+            >
+              <GraphCell row={graph()[view.index]} lanes={lanes()} height={COMMIT_ROW} node head={head()} />
+              <span class="explorer-graph-text">
+                <span class="explorer-graph-title">
+                  <For each={labels()} keyed={(label) => `${label.kind}\u0000${label.name}`}>
+                    {(label) => <RefBadge label={label()} headText={t("explorer.git.head")} />}
+                  </For>
+                  <span class="explorer-graph-subject">{current().subject}</span>
+                </span>
+                <span class="explorer-graph-meta">
+                  <span class="explorer-graph-hash">{current().shortHash}</span>
+                  <span class="explorer-graph-author">{current().author}</span>
+                  <span class="explorer-graph-time">{gitTimeAgo(format.locale, current().authoredAt)}</span>
+                </span>
+              </span>
+            </Button>
+          )}
+        </Show>
+      );
+    };
+
+    const DetailRow = (view: { item: Exclude<GraphItem, { type: "commit" }> }) => (
+      <div class="explorer-graph-detail">
+        <GraphCell row={graph()[view.item.index]} lanes={lanes()} height={DETAIL_ROW} node={false} head={false} />
+        <Switch>
+          <Match when={view.item.type === "file" && view.item}>
+            {(item) => {
+              const commit = () => log.commits[item().index];
+              return (
+                <Button
+                  variant="ghost"
+                  class="explorer-git-row explorer-graph-file"
+                  title={item().file.relativePath}
+                  onClick={() => {
+                    const current = commit();
+                    if (current) openCommitFile(current, item().file);
+                  }}
+                >
+                  <img
+                    class="explorer-row-icon"
+                    src={explorerIconUrl({ name: nameOf(item().file.path, session.state.separator), directory: false })}
+                    alt=""
+                  />
+                  <span class="explorer-git-name">{nameOf(item().file.path, session.state.separator)}</span>
+                  <span class="explorer-git-folder">{folderOf(item().file.relativePath)}</span>
+                  {changeBadge(item().file.change)}
+                </Button>
+              );
+            }}
+          </Match>
+          <Match when={view.item.type === "note" && view.item}>
+            {(item) => (
+              <span class="explorer-graph-note">
+                <Switch>
+                  <Match when={item().state === "loading"}>
+                    <Spinner size="sm" />
+                  </Match>
+                  <Match when={item().state === "error"}>
+                    {errorMessage(
+                      commitFiles[log.commits[item().index]?.hash ?? ""]?.error,
+                      t("explorer.git.filesFailed"),
+                    )}
+                  </Match>
+                  <Match when={true}>{t("explorer.git.noFiles")}</Match>
+                </Switch>
+              </span>
+            )}
+          </Match>
+        </Switch>
+      </div>
+    );
+
+    return (
+      <div
+        ref={(element: HTMLDivElement) => {
+          scroller = element;
+        }}
+        class="explorer-graph-scroll"
+        style={{ "--explorer-graph-width": graphWidth() }}
+      >
+        <ul
+          class="explorer-graph-canvas"
+          aria-label={t("explorer.git.history")}
+          style={{ height: `${virtualizer.totalSize()}px` }}
+        >
+          <For each={virtualizer.items()} keyed={(item) => item.key}>
+            {(entry) => {
+              const item = createMemo(() => itemAt(String(entry().key)));
+              return (
+                <li class="explorer-graph-row" style={{ top: `${entry().start}px`, height: `${entry().size}px` }}>
+                  <Switch>
+                    <Match when={item()?.type === "commit" && item()}>
+                      {(found) => <CommitRow index={found().index} />}
+                    </Match>
+                    <Match when={item()?.type !== "commit" && item()}>
+                      {(found) => {
+                        const detail = found();
+                        return detail.type === "commit" ? null : <DetailRow item={detail} />;
+                      }}
+                    </Match>
+                  </Switch>
+                </li>
+              );
+            }}
+          </For>
+        </ul>
+        <Show when={log.more}>
+          <Button
+            variant="link"
+            size="xs"
+            class="explorer-git-more"
+            loading={log.loadingMore}
+            disabled={log.loadingMore}
+            onClick={() => {
+              const root = activeRoot()?.path;
+              if (root) void loadLog(root, repository(), false);
+            }}
+          >
+            {t("explorer.git.loadMore")}
+          </Button>
+        </Show>
+      </div>
+    );
+  }
+
   return (
-    <section class="explorer-git" aria-label={t("explorer.git.label")}>
+    <section class="explorer-git" aria-label={t("explorer.git.tree")}>
       <header class="explorer-git-header">
         <GitBranch class="explorer-git-branch-icon" aria-hidden="true" />
-        <Show when={status()?.branch} fallback={<span class="explorer-git-branch">{t("explorer.pane.git")}</span>}>
+        <span class="explorer-git-title">{t("explorer.git.tree")}</span>
+        <Show when={status()?.branch}>
           {(branch) => (
             <>
               <span class="explorer-git-branch" title={branchName()}>
@@ -347,6 +630,12 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
           )}
         </Show>
         <span class="explorer-file-spacer" />
+        <SlidingTabs.Root value={wantAll() ? "all" : "current"} onChange={(value) => setWantAll(value === "all")}>
+          <SlidingTabs.List class="explorer-git-tabs" aria-label={t("explorer.git.branchScope")}>
+            <SlidingTabs.Trigger value="current">{t("explorer.git.currentBranch")}</SlidingTabs.Trigger>
+            <SlidingTabs.Trigger value="all">{t("explorer.git.allBranches")}</SlidingTabs.Trigger>
+          </SlidingTabs.List>
+        </SlidingTabs.Root>
         <IconButton
           variant="ghost"
           size="icon-xs"
@@ -376,7 +665,10 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
           </NativeSelect>
         </div>
       </Show>
-      <div class="explorer-git-scroll">
+      <Show when={log.narrowed}>
+        <p class="explorer-git-note">{t("explorer.git.branchesNarrowed")}</p>
+      </Show>
+      <div class="explorer-git-body">
         <Switch>
           <Match when={session.state.status !== "ready" || (!session.state.gitLoaded && activeRoot() !== null)}>
             <div class="explorer-git-state">
@@ -407,191 +699,42 @@ export function GitPanel(props: GitPanelProps): JSX.Element {
               </div>
             )}
           </Match>
-          <Match when={unavailable() === "not-repository"}>
+          <Match when={unavailable() === "not-repository" || log.state === "not-repository"}>
             <div class="explorer-git-state">
               <GitBranch aria-hidden="true" />
               <p>{t("explorer.git.notRepository")}</p>
             </div>
           </Match>
-          <Match when={unavailable() === "git-missing"}>
+          <Match when={unavailable() === "git-missing" || log.state === "git-missing"}>
             <div class="explorer-git-state">
               <GitBranch aria-hidden="true" />
               <p>{t("explorer.git.missing")}</p>
             </div>
           </Match>
+          <Match when={log.state === "loading"}>
+            <div class="explorer-git-state">
+              <Spinner />
+            </div>
+          </Match>
+          <Match when={log.state === "error"}>
+            <div class="explorer-git-state">
+              <GitBranch aria-hidden="true" />
+              <p>{errorMessage(log.error, t("explorer.git.logFailed"))}</p>
+              <Button variant="outline" size="sm" onClick={reloadLog}>
+                {t("common.retry")}
+              </Button>
+            </div>
+          </Match>
+          <Match when={log.commits.length === 0}>
+            <div class="explorer-git-state">
+              <p>{t("explorer.git.noCommits")}</p>
+            </div>
+          </Match>
           <Match when={true}>
-            <h3 class="explorer-git-heading">
-              {t("explorer.git.changes")}
-              <Badge variant="secondary">{format.number(changes().length)}</Badge>
-            </h3>
-            <Show when={changes().length > 0} fallback={<p class="explorer-git-empty">{t("explorer.git.clean")}</p>}>
-              <ul class="explorer-git-list" aria-label={t("explorer.git.changes")}>
-                <For each={shownChanges()} keyed={(file) => file.path}>
-                  {(file) => (
-                    <li>
-                      <Button
-                        variant="ghost"
-                        class="explorer-git-row"
-                        data-git={explorerGitChange(file())}
-                        title={file().relativePath}
-                        onClick={() => openChange(file())}
-                      >
-                        <img
-                          class="explorer-row-icon"
-                          src={explorerIconUrl({
-                            name: nameOf(file().path, session.state.separator),
-                            directory: file().directory,
-                          })}
-                          alt=""
-                        />
-                        <span class="explorer-git-name">{nameOf(file().path, session.state.separator)}</span>
-                        <span class="explorer-git-folder">{folderOf(file().relativePath)}</span>
-                        {changeBadge(explorerGitChange(file()))}
-                      </Button>
-                    </li>
-                  )}
-                </For>
-              </ul>
-              <Show when={!showAll() && changes().length > FILE_LIST_LIMIT}>
-                <Button variant="link" size="xs" class="explorer-git-more" onClick={() => setShowAll(true)}>
-                  {t("explorer.tree.showMore", { count: changes().length - FILE_LIST_LIMIT })}
-                </Button>
-              </Show>
-            </Show>
-            <h3 class="explorer-git-heading">{t("explorer.git.history")}</h3>
-            <Switch>
-              <Match when={log.state === "loading"}>
-                <div class="explorer-git-state">
-                  <Spinner />
-                </div>
-              </Match>
-              <Match when={log.state === "error"}>
-                <p class="explorer-git-empty">{errorMessage(log.error, t("explorer.git.logFailed"))}</p>
-              </Match>
-              <Match when={log.commits.length === 0}>
-                <p class="explorer-git-empty">{t("explorer.git.noCommits")}</p>
-              </Match>
-              <Match when={true}>
-                <ul class="explorer-git-list explorer-git-commits" aria-label={t("explorer.git.history")}>
-                  <For each={log.commits} keyed={(commit) => commit.hash}>
-                    {(commit) => (
-                      <li>
-                        <Button
-                          variant="ghost"
-                          class="explorer-git-commit"
-                          aria-expanded={openCommit() === commit().hash ? "true" : "false"}
-                          onClick={() => void toggleCommit(commit())}
-                        >
-                          <ChevronRight
-                            class={
-                              openCommit() === commit().hash
-                                ? "explorer-git-chevron explorer-git-chevron-open"
-                                : "explorer-git-chevron"
-                            }
-                            aria-hidden="true"
-                          />
-                          <span class="explorer-git-commit-text">
-                            <span class="explorer-git-subject">{commit().subject}</span>
-                            <span class="explorer-git-meta">
-                              <GitCommitHorizontal aria-hidden="true" />
-                              {commit().shortHash}
-                              <span class="explorer-git-dot" aria-hidden="true">
-                                ·
-                              </span>
-                              {commit().author}
-                              <span class="explorer-git-dot" aria-hidden="true">
-                                ·
-                              </span>
-                              {format.date(commit().authoredAt, { dateStyle: "medium" })}
-                            </span>
-                            <Show when={commit().refs.length > 0}>
-                              <span class="explorer-git-refs">
-                                <For each={commit().refs} keyed={(name) => name}>
-                                  {(name) => <Badge variant="secondary">{name()}</Badge>}
-                                </For>
-                              </span>
-                            </Show>
-                          </span>
-                        </Button>
-                        <Show when={openCommit() === commit().hash}>
-                          <CommitFiles
-                            state={commitFiles[commit().hash]}
-                            separator={session.state.separator}
-                            onOpen={(file) => openCommitFile(commit(), file)}
-                            fallbackError={t("explorer.git.filesFailed")}
-                            errorMessage={errorMessage}
-                            badge={changeBadge}
-                          />
-                        </Show>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-                <Show when={log.more}>
-                  <Button
-                    variant="link"
-                    size="xs"
-                    class="explorer-git-more"
-                    disabled={log.loadingMore}
-                    onClick={() => {
-                      const root = activeRoot()?.path;
-                      if (root) void loadLog(root, repository(), false);
-                    }}
-                  >
-                    {t("explorer.git.loadMore")}
-                  </Button>
-                </Show>
-              </Match>
-            </Switch>
+            <GraphList />
           </Match>
         </Switch>
       </div>
     </section>
-  );
-}
-
-function CommitFiles(props: {
-  state: CommitFilesState | undefined;
-  separator: string;
-  onOpen: (file: ExplorerGitCommitFile) => void;
-  fallbackError: string;
-  errorMessage: (error: unknown, fallback: string) => string;
-  badge: (change: ExplorerGitChange) => JSX.Element;
-}): JSX.Element {
-  return (
-    <div class="explorer-git-files">
-      <Show when={props.state && !props.state.loading} fallback={<Spinner size="sm" />}>
-        <Show
-          when={props.state?.error}
-          fallback={
-            <ul class="explorer-git-list">
-              <For each={props.state?.files ?? []} keyed={(file) => file.path}>
-                {(file) => (
-                  <li>
-                    <Button
-                      variant="ghost"
-                      class="explorer-git-row"
-                      title={file().relativePath}
-                      onClick={() => props.onOpen(file())}
-                    >
-                      <img
-                        class="explorer-row-icon"
-                        src={explorerIconUrl({ name: nameOf(file().path, props.separator), directory: false })}
-                        alt=""
-                      />
-                      <span class="explorer-git-name">{nameOf(file().path, props.separator)}</span>
-                      <span class="explorer-git-folder">{folderOf(file().relativePath)}</span>
-                      {props.badge(file().change)}
-                    </Button>
-                  </li>
-                )}
-              </For>
-            </ul>
-          }
-        >
-          <p class="explorer-git-empty">{props.errorMessage(props.state?.error, props.fallbackError)}</p>
-        </Show>
-      </Show>
-    </div>
   );
 }
