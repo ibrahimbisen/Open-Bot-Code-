@@ -378,6 +378,8 @@ export function liveActivityIslandText(
 ): DynamicIslandText {
   return {
     taskWorking: t("mobile.liveActivity.island.taskWorking"),
+    subagentsRunning: (count) => t("mobile.liveActivity.island.subagentsRunning", { count }),
+    backgroundRunning: (count) => t("mobile.liveActivity.island.backgroundRunning", { count }),
     questionHeader: t("mobile.liveActivity.island.questionHeader"),
     questionText: t("mobile.liveActivity.island.questionText"),
     optionFallback: (number) => t("mobile.liveActivity.island.optionFallback", { number }),

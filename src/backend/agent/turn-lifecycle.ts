@@ -453,7 +453,7 @@ export class TurnLifecycle {
   readonly #lastEventAt = new Map<string, number>();
   readonly #codexChildren = new Map<string, CodexSubagentParent>();
   readonly #codexChildTurns = new Map<string, { turnId: string; client: AgentClient }>();
-  readonly #subagentTurns = new Map<string, Map<string, number>>();
+  readonly #subagentTurns = new Map<string, Map<string, { running: number; since: number }>>();
   readonly #backgroundProcesses = new AgentBackgroundProcesses();
   readonly #resumedSubagents = new Set<string>();
   readonly #waitingThreads = new Map<string, { agentId: string; client: AgentClient; since: number }>();
@@ -482,12 +482,15 @@ export class TurnLifecycle {
     return this.#failedTurns;
   }
 
-  subagentTurns(agentIds: ReadonlySet<string>): Array<{ agentId: string; turnId: string; running: number }> {
-    const turns: Array<{ agentId: string; turnId: string; running: number }> = [];
+  subagentTurns(
+    agentIds: ReadonlySet<string>,
+  ): Array<{ agentId: string; turnId: string; running: number; since: number }> {
+    const turns: Array<{ agentId: string; turnId: string; running: number; since: number }> = [];
     for (const [agentId, counts] of this.#subagentTurns) {
       const turnId = [...counts.keys()].at(-1);
-      const running = [...counts.values()].reduce((sum, count) => sum + count, 0);
-      if (turnId && agentIds.has(agentId)) turns.push({ agentId, turnId, running });
+      const running = [...counts.values()].reduce((sum, count) => sum + count.running, 0);
+      const since = Math.min(...[...counts.values()].map((count) => count.since));
+      if (turnId && agentIds.has(agentId)) turns.push({ agentId, turnId, running, since });
     }
     return turns;
   }
@@ -3579,10 +3582,13 @@ export class TurnLifecycle {
   }
 
   #trackSubagents(agentId: string, turnId: string, subagents: readonly ConversationSubagent[] | undefined): boolean {
-    const running = subagents?.filter((subagent) => subagent.status === "running").length ?? 0;
+    const runningSubagents = subagents?.filter((subagent) => subagent.status === "running") ?? [];
+    const running = runningSubagents.length;
     const turns = this.#subagentTurns.get(agentId);
-    if (running === (turns?.get(turnId) ?? 0)) return false;
-    if (running > 0) this.#subagentTurns.set(agentId, (turns ?? new Map()).set(turnId, running));
+    const known = turns?.get(turnId);
+    const since = oldestStart(runningSubagents, known?.since ?? Date.now());
+    if (running === (known?.running ?? 0) && (running === 0 || since === known?.since)) return false;
+    if (running > 0) this.#subagentTurns.set(agentId, (turns ?? new Map()).set(turnId, { running, since }));
     else if (turns) {
       turns.delete(turnId);
       if (turns.size === 0) this.#subagentTurns.delete(agentId);
@@ -3980,6 +3986,11 @@ function showsOutput(message: ConversationMessage): boolean {
       message.questionPrompt !== undefined ||
       message.uiBlock !== undefined)
   );
+}
+
+function oldestStart(subagents: readonly ConversationSubagent[], fallback: number): number {
+  const starts = subagents.map((subagent) => Date.parse(subagent.startedAt)).filter(Number.isFinite);
+  return starts.length > 0 ? Math.min(...starts) : fallback;
 }
 
 function subagentStates(subagents: readonly ConversationSubagent[]): string {
