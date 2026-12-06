@@ -2970,7 +2970,7 @@ html.panel-resizing:has(.panel-resizer-vertical.panel-resizer-active) {
 }
 
 .sidebar-compact .agent-row-avatar {
-  transform: translateX(calc(4px + (46px - var(--agent-row-avatar-size)) / 2));
+  transform: translateX(4px);
 }
 
 .sidebar-compact .agent-row.sidebar-pinned-row {
@@ -3018,7 +3018,7 @@ html.panel-resizing:has(.panel-resizer-vertical.panel-resizer-active) {
 }
 
 .sidebar-compact .agent-row-avatar:dir(rtl) {
-  transform: translateX(calc(-4px - (46px - var(--agent-row-avatar-size)) / 2));
+  transform: translateX(-4px);
 }
 
 .sidebar-compact .agent-row-copy:dir(rtl) {
