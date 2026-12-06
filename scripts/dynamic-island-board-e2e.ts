@@ -392,6 +392,9 @@ await check("Open chat of a reply opens the chat", async () => {
   await hoverIsland();
   await showAll();
   const row = islandWindow.locator(".island-board-reply").filter({ hasText: replier.name }).first();
+  const moreReplies = islandWindow.locator(".island-board-more-replies");
+  if ((await row.count()) === 0 && (await moreReplies.count()) > 0)
+    await moreReplies.first().click({ timeout: 10_000 });
   if ((await row.getAttribute("data-open")) !== "true") await row.locator(".island-board-row").click();
   await shot("reply-open");
   await row.getByRole("button", { name: "Open chat" }).click({ timeout: 10_000 });

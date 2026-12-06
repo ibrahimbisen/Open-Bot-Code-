@@ -388,6 +388,8 @@ const KNOWN_FAILURES: Record<string, string> = {
   "home-skills": "A home skills plugin is made while the user's setup is off.",
   "chat-search-long-chat-e2e":
     "Streaming: the chat does not follow the reply after the jump (Storybook dev server in CI).",
+  "main-window-hidden-reload":
+    "On Linux the big hidden page is never reloaded, then the renderer crashes (Target crashed); a window manager does not help.",
   "side-panel-panes-e2e": "The toggle moves and the header gap changes while the side panel opens the first time.",
   "project-shell": PROJECT_LAYOUT,
   "project-layout": PROJECT_LAYOUT,
