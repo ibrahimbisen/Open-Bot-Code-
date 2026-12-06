@@ -151,8 +151,10 @@ import {
   nextBrowserProfileHue,
   normalizeMcpConfig,
   type OpenAttachmentInput,
+  type OpenCodeServerSettings,
   type OpenSharedFileInput,
   type OpenWorkspaceFileInput,
+  openCodeServerUrl,
   type PinnedMessage,
   type PinnedMessagesSnapshot,
   PLAN_CONTINUATION_ITEM_TYPE,
@@ -758,6 +760,13 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
   const sentReceipts = new Map<string, QueuedMessageReceipt>();
 
   const providerApiKeys = new Set<AgentProviderId>();
+  let openCodeServer: OpenCodeServerSettings = {
+    mode: "local",
+    url: "",
+    username: "",
+    folder: "",
+    passwordSaved: false,
+  };
 
   const agentListeners = new Set<Listener<AgentEvent>>();
   const updateListeners = new Set<Listener<UpdateStatus>>();
@@ -1744,6 +1753,21 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
       provider,
       status: providerApiKeys.has(provider) ? "saved" : "missing",
     }),
+    getOpenCodeServer: async () => ({ ...openCodeServer }),
+    setOpenCodeServer: async (update) => {
+      openCodeServer = {
+        mode: update.mode,
+        url: update.url.trim(),
+        username: update.username.trim(),
+        folder: update.folder.trim(),
+        passwordSaved: update.clearPassword ? false : openCodeServer.passwordSaved || Boolean(update.password),
+      };
+      return { ...openCodeServer };
+    },
+    checkOpenCodeServer: async (input) =>
+      openCodeServerUrl(input.url)
+        ? { status: "connected", version: "2.4.5" }
+        : { status: "invalid-url", version: null },
     providerRuntimes: mockProviderRuntimes.providerRuntimes,
     openUrl: async () => undefined,
     openHtmlInBrowser: async () => undefined,

@@ -51,6 +51,7 @@ import {
   OpenCodeKeyDialog,
   type ProviderKeyApi,
 } from "@codebot/ui/features/settings/OpenCodeKeyDialog";
+import type { OpenCodeServerControl } from "@codebot/ui/features/settings/OpenCodeServerSection";
 import {
   type ProviderClaudeChrome,
   type ProviderClaudeCompactWindow,
@@ -68,6 +69,7 @@ import { createEffect, createMemo, createSignal, createStore, Show, untrack } fr
 import { ProviderSignInDialogs } from "../../components/ProviderSignInDialogs";
 import type { ProviderConnectionApi } from "../../components/provider-connection-api";
 import { createCustomProviderHostState } from "../custom-providers/custom-provider-host-state";
+import { createOpenCodeServer } from "./opencode-server";
 import { createProviderClaudeChrome, type ProviderClaudeChromeSource } from "./provider-claude-chrome";
 import {
   createProviderClaudeCompactWindow,
@@ -122,6 +124,7 @@ interface ProviderSettingsSectionProps {
   claudeCompactWindow?: ProviderClaudeCompactWindow | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
+  openCodeServer?: OpenCodeServerControl | undefined;
 }
 
 function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
@@ -296,6 +299,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
         claudeCompactWindow={props.claudeCompactWindow}
         environment={props.environment}
         modelVisibility={props.modelVisibility}
+        openCodeServer={props.openCodeServer}
         footer={
           <>
             <Show when={props.providerDetection}>
@@ -539,6 +543,7 @@ export function HostProviderSettingsPanel(
     providerEnvironment?: ProviderEnvironmentSource | undefined;
     modelVisibility?: ProviderModelVisibilitySource | undefined;
     hostDefaultProvider?: HostDefaultProviderSource | undefined;
+    openCodeServer?: boolean | undefined;
   },
 ) {
   const hostDefaultProvider = createHostDefaultProvider(() => props.hostDefaultProvider);
@@ -564,6 +569,10 @@ export function HostProviderSettingsPanel(
   );
   const environment = createProviderEnvironment(
     () => props.providerEnvironment,
+    () => props.agentStatus,
+  );
+  const openCodeServer = createOpenCodeServer(
+    () => props.openCodeServer === true,
     () => props.agentStatus,
   );
   const keys = createProviderKeyState({
@@ -640,6 +649,7 @@ export function HostProviderSettingsPanel(
         claudeCompactWindow={claudeCompactWindow()}
         environment={environment()}
         modelVisibility={modelVisibility()}
+        openCodeServer={openCodeServer()}
         detectionSettings={
           <Show when={props.detectionSettings}>
             {(value) => (

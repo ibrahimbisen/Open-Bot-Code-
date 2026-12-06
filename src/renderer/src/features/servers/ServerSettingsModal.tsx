@@ -853,6 +853,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                   providerEnvironment={providerEnvironmentSource()}
                   modelVisibility={modelVisibilitySource()}
                   hostDefaultProvider={hostDefaultProviderSource()}
+                  openCodeServer={local()}
                 />
               )}
             </Show>

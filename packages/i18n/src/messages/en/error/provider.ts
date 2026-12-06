@@ -640,4 +640,22 @@ export const messages = defineMessages("error.provider", {
   "error.provider.hermesNeedsGitCurl": "Hermes Agent needs git and curl. Install them, then try again.",
   "error.provider.registryRemoveBusy":
     "Wait for the agent installation and active ACP work to finish before you remove it.",
+  "error.provider.opencodeRemoteNoAddress":
+    "Enter the address of your OpenCode server in Settings > Providers > OpenCode, or choose to start OpenCode on this computer.",
+  "error.provider.opencodeRemoteInvalidUrl":
+    "This is not a valid server address. Use a form such as http://192.168.1.20:4096, with no password in it.",
+  "error.provider.opencodeRemoteFieldTooLong": "A value of the OpenCode server setting is too long.",
+  "error.provider.opencodeRemoteUnreachable":
+    "CodeBot could not reach the OpenCode server at {url}. Make sure that `opencode serve` runs there, that the address and port are correct, and that a firewall does not block the port.",
+  "error.provider.opencodeRemoteUnauthorized":
+    "The OpenCode server refused the username or password. Use the value of OPENCODE_SERVER_PASSWORD on the server, and the username opencode unless the server sets another one.",
+  "error.provider.opencodeRemoteOutdated":
+    "The OpenCode server runs version {version}. CodeBot needs OpenCode {minimum} or newer on the server. Update OpenCode there, then try again.",
+  "error.provider.opencodeRemoteNotOpenCode": "The server at {url} answered, but it is not an OpenCode server.",
+  "error.provider.opencodeRemoteLost":
+    "CodeBot lost the connection to the OpenCode server. Check that the server runs and that this computer can reach it, then send the message again. ({detail})",
+  "error.provider.opencodeRemoteNoModels":
+    "The OpenCode server has no models. Connect a model provider on the server (for example with `opencode auth login`), then try again.",
+  "error.provider.opencodeRemoteWorkspaceOnly":
+    "Workspace only does not work when OpenCode runs on another computer. Choose Full access in the agent settings, or start OpenCode on this computer.",
 });
