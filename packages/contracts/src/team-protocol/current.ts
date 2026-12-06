@@ -92,6 +92,7 @@ import { CHANNEL_TASK_WAITS_CAPABILITY } from "./channel-task-waits-v1";
 import { CHAT_COLORS_CAPABILITY } from "./chat-colors-v1";
 import { CHAT_HISTORY_CAPABILITY } from "./chat-history-v1";
 import { CLAUDE_API_KEY_CAPABILITY } from "./claude-api-key-v1";
+import { CLAUDE_CHROME_CAPABILITY } from "./claude-chrome-v1";
 import { CLAUDE_COMPACT_WINDOW_CAPABILITY } from "./claude-compact-window-v1";
 import { CLAUDE_USER_SETUP_CAPABILITY } from "./claude-user-setup-v1";
 import { CLIENT_BROWSER_CAPABILITY } from "./client-browser-v1";
@@ -901,6 +902,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [PROJECT_AGENT_PLACEMENT_CAPABILITY, V10],
   [BROWSER_SWITCH_CAPABILITY, V10],
   [WORKING_STYLE_CAPABILITY, V10],
+  [CLAUDE_CHROME_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

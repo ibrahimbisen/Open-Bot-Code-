@@ -281,6 +281,7 @@ import type {
   DeleteChannelMessageInput,
   SetChannelImageInput,
 } from "./ipc-chat-channels";
+import type { ClaudeChromeSetting } from "./ipc-claude-chrome";
 import type { ClaudeCompactWindowSetting } from "./ipc-claude-compact-window";
 import type { ClaudeUserSetupSetting } from "./ipc-claude-user-setup";
 import type { CloudSyncConnectInput, CloudSyncStatus } from "./ipc-cloud-sync";
@@ -1359,6 +1360,8 @@ export const IPC_ENDPOINTS = {
     setClaudeUserSetup: scopedRequest<boolean, ClaudeUserSetupSetting, "required">()(
       "host-admin:set-claude-user-setup",
     ),
+    getClaudeChrome: scopedQuery<ClaudeChromeSetting, "required">()("host-admin:get-claude-chrome"),
+    setClaudeChrome: scopedRequest<boolean, ClaudeChromeSetting, "required">()("host-admin:set-claude-chrome"),
     getClaudeCompactWindow: scopedQuery<ClaudeCompactWindowSetting, "required">()(
       "host-admin:get-claude-compact-window",
     ),

@@ -155,6 +155,8 @@ export interface ProviderClaudeUserSetup {
   onChange: (enabled: boolean) => void;
 }
 
+export type ProviderClaudeChrome = ProviderClaudeUserSetup;
+
 export interface ProviderModelVisibilityControl {
   list: ProviderModelVisibility | null;
   error: string | null;
@@ -188,6 +190,7 @@ export interface ProviderSettingsPageProps extends ProviderRowHost {
   onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
+  claudeChrome?: ProviderClaudeChrome | undefined;
   claudeCompactWindow?: ProviderClaudeCompactWindow | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
@@ -627,8 +630,8 @@ function ProviderPage(props: PageProps) {
             <CompactWindowSection compaction={compaction()} disabled={props.disabled} menuMount={props.menuMount} />
           )}
         </Show>
-        <Show when={props.option.id === "claude" && props.claudeUserSetup}>
-          {(setup) => <ClaudeUserSetupSection setup={setup()} disabled={props.disabled} />}
+        <Show when={props.option.id === "claude" && (props.claudeUserSetup || props.claudeChrome)}>
+          <ClaudeUserSetupSection setup={props.claudeUserSetup} chrome={props.claudeChrome} disabled={props.disabled} />
         </Show>
         <Show when={models()}>{(control) => <ModelsSection control={control()} />}</Show>
         <Show when={isProviderEnvironmentProvider(props.option.id) && environment()}>
@@ -1954,40 +1957,81 @@ function CompactWindowSection(props: {
   );
 }
 
-function ClaudeUserSetupSection(props: { setup: ProviderClaudeUserSetup; disabled: boolean | undefined }) {
+function ClaudeUserSetupSection(props: {
+  setup: ProviderClaudeUserSetup | undefined;
+  chrome: ProviderClaudeChrome | undefined;
+  disabled: boolean | undefined;
+}) {
   const { t } = useText();
-  function claudeUserSetupDescription(): string {
-    if (props.setup.remote === true) return t("provider.settings.claudeUserSetupServerDescription");
-    return t("provider.settings.claudeUserSetupDescription");
-  }
   return (
     <SettingsSection title={t("provider.settings.claudeSetup")}>
       <ItemGroup class="settings-modal-card">
-        <Item class="settings-modal-row">
-          <ItemContent>
-            <ItemTitle id="provider-settings-claude-setup-label">{t("provider.settings.claudeUserSetup")}</ItemTitle>
-            <Show when={props.setup.error} fallback={<ItemDescription>{claudeUserSetupDescription()}</ItemDescription>}>
-              {(message) => (
-                <ItemDescription class="provider-settings-error" role="alert">
-                  {message()}
-                </ItemDescription>
-              )}
-            </Show>
-          </ItemContent>
-          <Show when={props.setup.value !== null}>
-            <ItemActions>
-              <Switch
-                checked={props.setup.value === true}
-                disabled={Boolean(props.disabled || props.setup.pending)}
-                aria-busy={props.setup.pending ? "true" : "false"}
-                aria-labelledby="provider-settings-claude-setup-label"
-                onChange={(enabled: boolean) => props.setup.onChange(enabled)}
-              />
-            </ItemActions>
-          </Show>
-        </Item>
+        <Show when={props.setup}>
+          {(setup) => (
+            <ClaudeSwitchRow
+              id="provider-settings-claude-setup-label"
+              title={t("provider.settings.claudeUserSetup")}
+              description={
+                setup().remote === true
+                  ? t("provider.settings.claudeUserSetupServerDescription")
+                  : t("provider.settings.claudeUserSetupDescription")
+              }
+              control={setup()}
+              disabled={props.disabled}
+            />
+          )}
+        </Show>
+        <Show when={props.chrome}>
+          {(chrome) => (
+            <ClaudeSwitchRow
+              id="provider-settings-claude-chrome-label"
+              title={t("provider.settings.claudeChrome")}
+              description={
+                chrome().remote === true
+                  ? t("provider.settings.claudeChromeServerDescription")
+                  : t("provider.settings.claudeChromeDescription")
+              }
+              control={chrome()}
+              disabled={props.disabled}
+            />
+          )}
+        </Show>
       </ItemGroup>
     </SettingsSection>
+  );
+}
+
+function ClaudeSwitchRow(props: {
+  id: string;
+  title: string;
+  description: string;
+  control: ProviderClaudeUserSetup;
+  disabled: boolean | undefined;
+}) {
+  return (
+    <Item class="settings-modal-row">
+      <ItemContent>
+        <ItemTitle id={props.id}>{props.title}</ItemTitle>
+        <Show when={props.control.error} fallback={<ItemDescription>{props.description}</ItemDescription>}>
+          {(message) => (
+            <ItemDescription class="provider-settings-error" role="alert">
+              {message()}
+            </ItemDescription>
+          )}
+        </Show>
+      </ItemContent>
+      <Show when={props.control.value !== null}>
+        <ItemActions>
+          <Switch
+            checked={props.control.value === true}
+            disabled={Boolean(props.disabled || props.control.pending)}
+            aria-busy={props.control.pending ? "true" : "false"}
+            aria-labelledby={props.id}
+            onChange={(enabled: boolean) => props.control.onChange(enabled)}
+          />
+        </ItemActions>
+      </Show>
+    </Item>
   );
 }
 
