@@ -5,8 +5,11 @@ import { useText } from "@codebot/ui/text";
 import { useAgents } from "../agents/agents-context";
 import { confirmModelChoice, withOpusRuntime } from "../model-confirm/model-confirm-state";
 import { useServers } from "../servers/servers-context";
+import { projectAgentStatus } from "./project-provider-use";
+import { useProjects } from "./projects-context";
 
 export function ProjectModelPicker(props: {
+  projectId?: string;
   runtime: ProjectRuntime;
   label: string;
   confirmName: string;
@@ -14,9 +17,12 @@ export function ProjectModelPicker(props: {
   disabled?: boolean;
   onChange: (runtime: ProjectRuntime) => void;
 }) {
-  const { modelOptions, agentStatus } = useAgents();
+  const { modelOptions, agentStatus: appStatus } = useAgents();
   const { activeServerId } = useServers();
   const { t } = useText();
+  const projects = useProjects();
+  const agentStatus = () =>
+    projectAgentStatus(appStatus(), props.projectId ? projects.project(props.projectId)?.providerUse : undefined);
 
   async function choose(
     model: AgentModelId,

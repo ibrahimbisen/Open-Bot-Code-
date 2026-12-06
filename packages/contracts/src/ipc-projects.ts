@@ -1,3 +1,4 @@
+import { AGENT_PROVIDERS } from "./agent-providers";
 import { INPUT_LIMITS } from "./input-limits";
 import { AGENT_FOLDER_LIMIT, folderInside, isAgentAdditionalFolders } from "./ipc-agent-folders";
 import {
@@ -11,7 +12,13 @@ import {
   isAvatarSeed,
   isReasoningEffort,
 } from "./ipc-agent-identity";
-import { type AgentProviderId, isAgentProvider, isProviderAccountId } from "./ipc-agent-status";
+import {
+  type AgentProviderId,
+  DEFAULT_PROVIDER_ACCOUNT_ID,
+  isAgentProvider,
+  isProviderAccountId,
+  MAX_PROVIDER_ACCOUNTS,
+} from "./ipc-agent-status";
 import { AGENT_TASK_HOLDS, type AgentTaskHold } from "./ipc-agent-tasks";
 import { integerInRange, isBoundedString, isIdentifier, isNullableBoundedString } from "./ipc-bounded-values";
 import { isBoolean, isDynamicRecord, isOneOf } from "./runtime-values";
@@ -62,6 +69,72 @@ export function isProjectRuntime(value: unknown): value is ProjectRuntime {
   );
 }
 
+export const PROJECT_PROVIDER_CHOICES = ["on", "off"] as const;
+export type ProjectProviderChoice = (typeof PROJECT_PROVIDER_CHOICES)[number];
+
+export interface ProjectProviderUse {
+  providers: Partial<Record<AgentProviderId, ProjectProviderChoice>>;
+  offAccounts: Partial<Record<AgentProviderId, string[]>>;
+}
+
+export const EMPTY_PROJECT_PROVIDER_USE: ProjectProviderUse = { providers: {}, offAccounts: {} };
+
+export function isProjectProviderUse(value: unknown): value is ProjectProviderUse {
+  if (!isDynamicRecord(value) || !isDynamicRecord(value.providers) || !isDynamicRecord(value.offAccounts)) return false;
+  const providers = Object.entries(value.providers);
+  const offAccounts = Object.entries(value.offAccounts);
+  return (
+    providers.length <= AGENT_PROVIDERS.length &&
+    providers.every(
+      ([provider, choice]) =>
+        isAgentProvider(provider) && provider !== "acp" && isOneOf(PROJECT_PROVIDER_CHOICES, choice),
+    ) &&
+    offAccounts.length <= AGENT_PROVIDERS.length &&
+    offAccounts.every(
+      ([provider, accounts]) =>
+        isAgentProvider(provider) &&
+        provider !== "acp" &&
+        Array.isArray(accounts) &&
+        accounts.length <= MAX_PROVIDER_ACCOUNTS &&
+        accounts.every(isProviderAccountId),
+    )
+  );
+}
+
+export function projectProviderOn(
+  use: ProjectProviderUse | undefined,
+  provider: AgentProviderId,
+  globallyOn: boolean,
+): boolean {
+  const choice = use?.providers[provider];
+  return choice === undefined ? globallyOn : choice === "on";
+}
+
+export function projectAccountOn(
+  use: ProjectProviderUse | undefined,
+  provider: AgentProviderId,
+  accountId: string | undefined,
+): boolean {
+  return !(use?.offAccounts[provider] ?? []).includes(accountId ?? DEFAULT_PROVIDER_ACCOUNT_ID);
+}
+
+export function projectProvidersOn(projects: readonly Pick<ProjectSummary, "providerUse" | "archivedAt">[]) {
+  return new Set(
+    projects.flatMap((project) =>
+      project.archivedAt === null
+        ? Object.entries(project.providerUse?.providers ?? {}).flatMap(([provider, choice]) =>
+            choice === "on" && isAgentProvider(provider) ? [provider] : [],
+          )
+        : [],
+    ),
+  );
+}
+
+export interface SetProjectProviderUseInput {
+  projectId: string;
+  providerUse: ProjectProviderUse;
+}
+
 export interface ProjectSummary {
   id: string;
   name: string;
@@ -74,6 +147,7 @@ export interface ProjectSummary {
   instructions: string;
   agentIds: string[];
   agentWorkspaces?: Record<string, string>;
+  providerUse?: ProjectProviderUse;
   ownerId: string | null;
   createdAt: string;
   updatedAt: string;
@@ -105,6 +179,7 @@ export function isProjectSummary(value: unknown): value is ProjectSummary {
     value.agentIds.length <= PROJECT_LIMITS.agents &&
     value.agentIds.every(isIdentifier) &&
     (value.agentWorkspaces === undefined || isProjectAgentWorkspaces(value.agentWorkspaces)) &&
+    (value.providerUse === undefined || isProjectProviderUse(value.providerUse)) &&
     (value.ownerId === null || isIdentifier(value.ownerId)) &&
     isBoundedString(value.createdAt, 160) &&
     isBoundedString(value.updatedAt, 160) &&

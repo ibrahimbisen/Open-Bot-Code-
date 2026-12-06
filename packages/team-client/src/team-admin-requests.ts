@@ -204,6 +204,9 @@ import {
   type ProviderEnvironmentProvider,
   type ProviderEnvironmentUpdate,
   type ProviderHostSignInStatus,
+  type ProviderInstanceRef,
+  type ProviderInstanceSetup,
+  type ProviderInstanceUpdate,
   type ProviderModelNameChange,
   type ProviderModelVisibility,
   type ProviderModelVisibilityChange,
@@ -391,6 +394,10 @@ import {
   PROVIDER_ENVIRONMENT_ROUTES,
 } from "@codebot/contracts/team-protocol/provider-environment-v1";
 import { PROVIDER_HOST_SIGN_IN_ROUTES } from "@codebot/contracts/team-protocol/provider-host-sign-in-v1";
+import {
+  decodeProviderInstanceResponse,
+  PROVIDER_INSTANCES_ROUTES,
+} from "@codebot/contracts/team-protocol/provider-instances-v1";
 import type {
   ProviderSignInRelay,
   ProviderSignInRelayProvider,
@@ -1130,6 +1137,30 @@ export function setHostProviderEnvironment(
   return adminCall(() =>
     request("POST", PROVIDER_ENVIRONMENT_ROUTES.update, decodeProviderEnvironmentResponse, {
       provider: update.provider,
+      variables: update.variables.map(({ name, value, sensitive }) => ({ name, value, sensitive })),
+    }),
+  );
+}
+
+export function getHostProviderInstance(
+  request: TeamApiRequest,
+  ref: ProviderInstanceRef,
+): Effect.Effect<ProviderInstanceSetup, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", PROVIDER_INSTANCES_ROUTES.settings, decodeProviderInstanceResponse, {
+      provider: ref.provider,
+      accountId: ref.accountId,
+    }),
+  );
+}
+
+export function setHostProviderInstance(
+  request: TeamApiRequest,
+  update: ProviderInstanceUpdate,
+): Effect.Effect<ProviderInstanceSetup, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", PROVIDER_INSTANCES_ROUTES.update, decodeProviderInstanceResponse, {
+      ...update,
       variables: update.variables.map(({ name, value, sensitive }) => ({ name, value, sensitive })),
     }),
   );

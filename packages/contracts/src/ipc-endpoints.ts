@@ -556,6 +556,7 @@ import type {
   SetProjectChatArchivedInput,
   SetProjectChatPinnedInput,
   SetProjectChatRuntimeInput,
+  SetProjectProviderUseInput,
   StartProjectChatInput,
   UpdateProjectAgentInput,
   UpdateProjectInput,
@@ -572,6 +573,7 @@ import type {
   ProviderEnvironmentProvider,
   ProviderEnvironmentUpdate,
 } from "./ipc-provider-environment";
+import type { ProviderInstanceRef, ProviderInstanceSetup, ProviderInstanceUpdate } from "./ipc-provider-instances";
 import type {
   AcknowledgeFailedTurnInput,
   BusyMessageModePreference,
@@ -1391,6 +1393,12 @@ export const IPC_ENDPOINTS = {
     setProviderEnvironment: scopedRequest<ProviderEnvironmentUpdate, ProviderEnvironment, "required">()(
       "host-admin:set-provider-environment",
     ),
+    getProviderInstance: scopedRequest<ProviderInstanceRef, ProviderInstanceSetup, "required">()(
+      "host-admin:get-provider-instance",
+    ),
+    setProviderInstance: scopedRequest<ProviderInstanceUpdate, ProviderInstanceSetup, "required">()(
+      "host-admin:set-provider-instance",
+    ),
     getModelVisibility: scopedRequest<AgentProviderRef, ProviderModelVisibility, "required">()(
       "host-admin:get-model-visibility",
     ),
@@ -1818,6 +1826,7 @@ export const IPC_ENDPOINTS = {
     get: scopedRequest<string, ProjectDetail>()("projects:get"),
     create: scopedRequest<CreateProjectInput, ProjectDetail>()("projects:create"),
     update: scopedRequest<UpdateProjectInput, ProjectDetail>()("projects:update"),
+    setProviderUse: scopedRequest<SetProjectProviderUseInput, ProjectDetail>()("projects:set-provider-use"),
     archive: scopedRequest<string, ProjectSummary>()("projects:archive"),
     restore: scopedRequest<string, ProjectSummary>()("projects:restore"),
     delete: scopedRequest<string, void>()("projects:delete"),

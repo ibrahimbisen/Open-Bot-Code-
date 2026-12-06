@@ -743,6 +743,7 @@ function ServerSettings() {
           claudeChrome={{}}
           claudeCompactWindow={{}}
           providerEnvironment={{}}
+          providerInstances={{}}
           hostModelVisibility={{}}
           hostDefaultProvider={{}}
           agentAccess={{ listAgents: () => appPort().agent.listAgents(server().id) }}

@@ -55,6 +55,11 @@ export const messages = defineMessages("error.provider", {
   "error.provider.environmentTooMany": "A provider can have at most {limit} variables.",
   "error.provider.environmentSecretsTooLarge":
     "The sensitive values are too long together. Save shorter values or fewer of them.",
+  "error.provider.instanceCliPathInvalid": "{path} is not a program file. Enter the full path of the CLI.",
+  "error.provider.instanceArgumentsUnsupported": "{provider} does not take launch arguments.",
+  "error.provider.instanceArgumentsTooMany": "An instance can have at most {limit} launch arguments.",
+  "error.provider.instanceArgumentsInvalid":
+    "The launch arguments are not valid. Use flags that start with --, like --flag value or --flag=value.",
   "error.provider.archiveSpecialFile": "The runtime archive contains a link or special file.",
   "error.provider.archiveUnsafePath": "The runtime archive contains an unsafe path.",
   "error.provider.runtimeSpecialFile": "The runtime contains a link or special file.",

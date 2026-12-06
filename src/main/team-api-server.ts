@@ -267,6 +267,7 @@ import { type OptionalTeamEvent, optionalTeamEvent } from "@codebot/contracts/te
 import { OWNER_TRANSFER_CAPABILITY } from "@codebot/contracts/team-protocol/owner-transfer-v1";
 import {
   PROJECT_AGENT_PLACEMENT_CAPABILITY,
+  PROJECT_PROVIDER_USE_CAPABILITY,
   PROJECTS_V1_CAPABILITY,
   type ProjectsWireEvent,
 } from "@codebot/contracts/team-protocol/projects-v1";
@@ -280,6 +281,7 @@ import { PROVIDER_ACCOUNT_MODELS_CAPABILITY } from "@codebot/contracts/team-prot
 import { PROVIDER_ACCOUNT_POOL_CAPABILITY } from "@codebot/contracts/team-protocol/provider-account-pool-v1";
 import { PROVIDER_DETECTION_CAPABILITY } from "@codebot/contracts/team-protocol/provider-detection-v1";
 import { PROVIDER_ENVIRONMENT_CAPABILITY } from "@codebot/contracts/team-protocol/provider-environment-v1";
+import { PROVIDER_INSTANCES_CAPABILITY } from "@codebot/contracts/team-protocol/provider-instances-v1";
 import { PROVIDER_MANY_ACCOUNTS_CAPABILITY } from "@codebot/contracts/team-protocol/provider-many-accounts-v1";
 import { PROVIDER_USE_CAPABILITY } from "@codebot/contracts/team-protocol/provider-use-v1";
 import { PROVIDERS_V8_CAPABILITY } from "@codebot/contracts/team-protocol/providers-v8";
@@ -514,6 +516,7 @@ import { routeProviderDefault } from "./team-api/route-provider-default";
 import { routeProviderDetection } from "./team-api/route-provider-detection";
 import { routeProviderEnvironment } from "./team-api/route-provider-environment";
 import { routeProviderHostSignIn } from "./team-api/route-provider-host-sign-in";
+import { routeProviderInstances } from "./team-api/route-provider-instances";
 import { routeProviderSignOut } from "./team-api/route-provider-sign-out";
 import { routeProviderUsageReset } from "./team-api/route-provider-usage-reset";
 import { routeProviderUse } from "./team-api/route-provider-use";
@@ -1425,6 +1428,7 @@ export class TeamApiServer {
       if ((await routeBrowserSwitch(context, this.#options.admin)) === "handled") return;
       if ((await routeBrowserTabLimit(context, this.#options.admin)) === "handled") return;
       if ((await routeProviderEnvironment(context, this.#options.admin)) === "handled") return;
+      if ((await routeProviderInstances(context, this.#options.admin)) === "handled") return;
       if ((await routeProviderDetection(context, this.#options.admin)) === "handled") return;
       if ((await routeModelVisibility(context, this.#options.admin)) === "handled") return;
       if ((await routeProviderDefault(context, this.#options.admin)) === "handled") return;
@@ -3018,6 +3022,7 @@ export class TeamApiServer {
           return this.#options.admin?.cacheExpiryCompaction !== undefined;
         if (capability === PROVIDER_ENVIRONMENT_CAPABILITY)
           return this.#options.admin?.providerEnvironment !== undefined;
+        if (capability === PROVIDER_INSTANCES_CAPABILITY) return this.#options.admin?.providerInstances !== undefined;
         if (capability === PROVIDER_DETECTION_CAPABILITY) return this.#options.admin?.providerDetection !== undefined;
         if (
           capability === MODEL_VISIBILITY_CAPABILITY ||
@@ -3053,7 +3058,11 @@ export class TeamApiServer {
         if (capability === WORKFLOW_FOLDERS_CAPABILITY)
           return this.#options.workflows !== undefined && this.#options.workflowFolders !== undefined;
         if (capability === CRM_CAPABILITY) return this.#options.crm !== undefined;
-        if (capability === PROJECTS_V1_CAPABILITY || capability === PROJECT_AGENT_PLACEMENT_CAPABILITY)
+        if (
+          capability === PROJECTS_V1_CAPABILITY ||
+          capability === PROJECT_AGENT_PLACEMENT_CAPABILITY ||
+          capability === PROJECT_PROVIDER_USE_CAPABILITY
+        )
           return this.#options.projects !== undefined;
         if (capability === SLASH_COMMANDS_CAPABILITY) return this.#options.slashCommands !== undefined;
         if (capability === REPLY_RULE_CAPABILITY || capability === TURN_STEP_DETAILS_CAPABILITY)

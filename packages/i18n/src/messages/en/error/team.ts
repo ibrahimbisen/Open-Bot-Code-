@@ -151,6 +151,7 @@ export const messages = defineMessages("error.team", {
     "This connection does not support compaction before the cache expires.",
   "error.team.mediaApprovalCreditsInvalid": "Enter a whole number of credits from 0 to 100,000.",
   "error.team.providerEnvironmentUnsupported": "This connection does not support provider variables.",
+  "error.team.providerInstancesUnsupported": "This connection does not support provider instances.",
   "error.team.modelVisibilityUnsupported": "The model list is not supported by this connection.",
   "error.team.modelNamesUnsupported": "This connection does not support model names.",
   "error.team.providerDefaultUnsupported": "The default provider is not supported by this connection.",

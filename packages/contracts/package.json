@@ -361,6 +361,7 @@
     "./team-protocol/media-approval-choice-v1": "./src/team-protocol/media-approval-choice-v1.ts",
     "./team-protocol/codebot-credits-events-v1": "./src/team-protocol/codebot-credits-events-v1.ts",
     "./team-protocol/provider-environment-v1": "./src/team-protocol/provider-environment-v1.ts",
+    "./team-protocol/provider-instances-v1": "./src/team-protocol/provider-instances-v1.ts",
     "./team-protocol/agent-thread-queue-v1": "./src/team-protocol/agent-thread-queue-v1.ts",
     "./team-protocol/agent-active-queues-v1": "./src/team-protocol/agent-active-queues-v1.ts",
     "./team-protocol/agent-background-work-v1": "./src/team-protocol/agent-background-work-v1.ts",

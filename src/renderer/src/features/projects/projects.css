@@ -1177,6 +1177,41 @@
   font-size: var(--codebot-text-md);
 }
 
+.project-providers-hint {
+  margin: 0;
+  color: var(--codebot-text-secondary);
+  font-size: var(--codebot-text-md);
+}
+
+.project-provider-list {
+  display: flex;
+  margin: 0;
+  flex-direction: column;
+  gap: var(--codebot-space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.project-provider-accounts {
+  display: flex;
+  margin: var(--codebot-space-1) 0 0;
+  flex-wrap: wrap;
+  gap: var(--codebot-space-1) var(--codebot-space-3);
+  padding: 0;
+  border: 0;
+}
+
+.project-provider-account {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--codebot-space-1);
+  font-size: var(--codebot-text-md);
+}
+
+.project-runtime-notice {
+  margin: var(--codebot-space-1) var(--codebot-space-2) 0;
+}
+
 .project-agent-list {
   display: flex;
   margin: 0;

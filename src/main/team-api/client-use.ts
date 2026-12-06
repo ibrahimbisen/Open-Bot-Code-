@@ -85,6 +85,7 @@ import { PROVIDER_ACCOUNT_POOL_ROUTES } from "@codebot/contracts/team-protocol/p
 import { PROVIDER_ACCOUNTS_ROUTES } from "@codebot/contracts/team-protocol/provider-accounts-v1";
 import { PROVIDER_DEFAULT_ROUTES } from "@codebot/contracts/team-protocol/provider-default-v1";
 import { PROVIDER_ENVIRONMENT_ROUTES } from "@codebot/contracts/team-protocol/provider-environment-v1";
+import { PROVIDER_INSTANCES_ROUTES } from "@codebot/contracts/team-protocol/provider-instances-v1";
 import { PROVIDER_MODEL_SOURCE_ROUTES } from "@codebot/contracts/team-protocol/provider-model-source-v1";
 import { PROVIDER_USE_ROUTES } from "@codebot/contracts/team-protocol/provider-use-v1";
 import { PROVIDERS_ADMIN_ROUTES } from "@codebot/contracts/team-protocol/providers-v1";
@@ -162,6 +163,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   CLAUDE_COMPACT_WINDOW_ROUTES.settings,
   CACHE_EXPIRY_COMPACTION_ROUTES.settings,
   PROVIDER_ENVIRONMENT_ROUTES.settings,
+  PROVIDER_INSTANCES_ROUTES.settings,
   MODEL_VISIBILITY_ROUTES.settings,
   MODEL_VISIBILITY_ROUTES.listing,
   MODEL_VISIBILITY_KEPT_ROUTES.list,

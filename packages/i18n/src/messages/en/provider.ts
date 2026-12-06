@@ -421,6 +421,27 @@ export const messages = defineMessages("provider", {
   "provider.settings.environmentDiscard": "Discard",
   "provider.settings.environmentSave": "Save",
   "provider.settings.environmentLoadFailed": "Could not load the variables of {name}.",
+  "provider.settings.instances": "Instances",
+  "provider.settings.instancesDescription":
+    "An instance is an account of {name} with its own variables, CLI and launch arguments. Agents and projects choose an instance like an account, and the account pool uses every instance.",
+  "provider.settings.instanceDefault": "The default instance uses the settings above.",
+  "provider.settings.instanceAdd": "Add instance",
+  "provider.settings.instanceNameLabel": "Name of the new instance",
+  "provider.settings.instanceNamePlaceholder": "Name, like Work or Staging",
+  "provider.settings.instanceChoose": "Instance to edit",
+  "provider.settings.instanceCliPath": "CLI path",
+  "provider.settings.instanceCliPathDescription":
+    "The full path of the {name} CLI that this instance runs. Leave it empty to use the CLI of the app.",
+  "provider.settings.instanceArguments": "Launch arguments",
+  "provider.settings.instanceArgumentsDescription":
+    "One argument per line, like --flag value. This instance starts with them.",
+  "provider.settings.instanceVariables": "Variables of {instance}",
+  "provider.settings.instanceVariablesDescription":
+    "API keys, base URLs and other settings for this instance only. They replace provider variables with the same name.",
+  "provider.settings.instanceSave": "Save launch settings",
+  "provider.settings.instanceSaved": "Saved. {instance} restarts when its current turns end.",
+  "provider.settings.instanceAdded": "{instance} was added. Sign it in from the account list.",
+  "provider.settings.instanceLoadFailed": "Could not load the settings of {instance}.",
   "provider.settings.models": "Models",
   "provider.settings.modelsDescription": {
     one: "{shown} of {count} model shows in the model picker.",

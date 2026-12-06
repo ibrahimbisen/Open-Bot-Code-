@@ -166,7 +166,11 @@ import { PASSWORD_MANAGERS_CAPABILITY } from "./password-managers-v1";
 import { PENDING_APPROVAL_CAPABILITY } from "./pending-approval-v1";
 import { PENDING_PROMPTS_CAPABILITY } from "./pending-prompts-v1";
 import { PHONE_FEEDBACK_CAPABILITY } from "./phone-feedback-v1";
-import { PROJECT_AGENT_PLACEMENT_CAPABILITY, PROJECTS_V1_CAPABILITY } from "./projects-v1";
+import {
+  PROJECT_AGENT_PLACEMENT_CAPABILITY,
+  PROJECT_PROVIDER_USE_CAPABILITY,
+  PROJECTS_V1_CAPABILITY,
+} from "./projects-v1";
 import { PROMPT_CACHE_TTL_CAPABILITY, PROMPT_CACHE_TTL_PI_CAPABILITY } from "./prompt-cache-ttl-v1";
 import { TEAM_PROMPT_DETAIL_CAPABILITY } from "./prompt-detail-v1";
 import { TEAM_PROMPT_MULTI_SELECT_CAPABILITY } from "./prompt-multi-select-v1";
@@ -181,6 +185,7 @@ import { PROVIDER_DEFAULT_CAPABILITY } from "./provider-default-v1";
 import { PROVIDER_DETECTION_CAPABILITY } from "./provider-detection-v1";
 import { PROVIDER_ENVIRONMENT_CAPABILITY } from "./provider-environment-v1";
 import { PROVIDER_HOST_SIGN_IN_CAPABILITY } from "./provider-host-sign-in-v1";
+import { PROVIDER_INSTANCES_CAPABILITY } from "./provider-instances-v1";
 import { PROVIDER_MANY_ACCOUNTS_CAPABILITY } from "./provider-many-accounts-v1";
 import { PROVIDER_MODEL_SOURCE_CAPABILITY } from "./provider-model-source-v1";
 import { PROVIDER_SIGN_IN_RELAY_V2_CAPABILITY } from "./provider-sign-in-relay-v2";
@@ -450,6 +455,7 @@ export {
   PENDING_APPROVAL_CAPABILITY,
   PHONE_FEEDBACK_CAPABILITY,
   PROJECT_AGENT_PLACEMENT_CAPABILITY,
+  PROJECT_PROVIDER_USE_CAPABILITY,
   PROJECTS_V1_CAPABILITY,
   PROMPT_CACHE_TTL_CAPABILITY,
   PROMPT_CACHE_TTL_PI_CAPABILITY,
@@ -908,6 +914,8 @@ const TEAM_CAPABILITY_REGISTRY = [
   [WORKING_STYLE_CAPABILITY, V10],
   [CLAUDE_CHROME_CAPABILITY, V10],
   [MODEL_NAMES_CAPABILITY, V10],
+  [PROJECT_PROVIDER_USE_CAPABILITY, V10],
+  [PROVIDER_INSTANCES_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

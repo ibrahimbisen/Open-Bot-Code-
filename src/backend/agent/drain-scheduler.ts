@@ -26,7 +26,7 @@ import { incomingAgentExchange } from "../conversation-snapshots";
 import { causeHelpers } from "../effect-boundary";
 import { channelLane, type DeliveryContext, laneChannelId, type MailboxStore, MESSAGING_LANE } from "../mailbox-store";
 import type { MessagingThreads } from "../messaging/messaging-threads";
-import { chatRuntimeOverride } from "../projects/project-context";
+import { chatRuntimeOverride, projectProviderUse } from "../projects/project-context";
 import { decodeTurnResponse } from "../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
 import type { ContextCompaction } from "./context-compaction";
@@ -876,6 +876,10 @@ export class DrainScheduler {
           throw new Error(REMOVED_ENDPOINT_MESSAGE);
       };
       yield* drainStep(requireServedModel(null));
+      yield* drainStep(() => {
+        const blocked = projectProviderUse().block(agent.id, providerForAgent(agent), agent.providerAccountId);
+        if (blocked) throw new Error(blocked);
+      });
       yield* this.#threads.applyPendingRuntimeRefresh(agent, new Set(batch.map((item) => item.delivery.id)));
       releaseRuntimeRefresh = this.#threads.holdRuntimeRefresh(agent.id, laneId !== null && laneId !== MESSAGING_LANE);
       const providerRunning = this.#providers.agentClientRunning(agent);

@@ -428,6 +428,8 @@ export class ProviderRuntime implements ProviderPort {
   #disposals = 0;
   readonly #modelCatalog: ModelCatalog;
   readonly #off: Set<AgentProvider>;
+  readonly #settingOff: Set<AgentProvider>;
+  readonly #projectOn = new Set<AgentProvider>();
   readonly #saveProviderUse: (provider: AgentProvider, on: boolean) => Effect.Effect<void, ProviderOperationFailed>;
   readonly #installedChosen: Set<AgentProvider>;
   readonly #installedFallback = new Set<AgentProvider>();
@@ -463,6 +465,7 @@ export class ProviderRuntime implements ProviderPort {
     accounts?: ProviderAccountStore;
   }) {
     this.#off = new Set(options.offProviders);
+    this.#settingOff = new Set(options.offProviders);
     this.#saveProviderUse = options.saveProviderUse ?? (() => Effect.void);
     this.#installedChosen = new Set(options.installedCliProviders);
     this.#saveInstalledChoice = options.saveInstalledCliChoice ?? (() => Effect.void);
@@ -546,9 +549,13 @@ export class ProviderRuntime implements ProviderPort {
             const temp = provider === "antigravity" ? antigravityTemp(this.#credentials) : undefined;
             return temp && { ...temp, provider: providerLabel(provider) };
           },
-          authenticate: (provider, cli, accountEnvironment, longStart) =>
+          instance: (provider, accountId) => this.#credentials.providerInstance?.(provider, accountId) ?? null,
+          instanceRemoved: (provider, accountId) =>
+            this.#credentials.providerInstanceRemoved?.(provider, accountId) ?? Effect.void,
+          authenticate: (provider, cli, accountEnvironment, longStart, accountVariables) =>
             this.#authenticateClient(provider, cli, {
               accountEnvironment,
+              ...(accountVariables ? { accountVariables } : {}),
               interruptibleStart: true,
               ...(longStart ? { startTimeoutMs: this.#longStartWaitMs(provider) } : {}),
             }).pipe(Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause }))),
@@ -682,9 +689,10 @@ export class ProviderRuntime implements ProviderPort {
           isCustomProviderHarness(row.id) && this.#hooks.endpointsPending
             ? { endpointsPending: this.#hooks.endpointsPending(row.id) }
             : {};
+        const settingOff = this.#settingOff.has(row.id) ? { off: true } : {};
         return this.#restartsWhenIdle.has(row.id)
-          ? { ...withAccounts, ...endpointsPending, restartPending: true }
-          : { ...withAccounts, ...endpointsPending };
+          ? { ...withAccounts, ...endpointsPending, ...settingOff, restartPending: true }
+          : { ...withAccounts, ...endpointsPending, ...settingOff };
       }),
     };
   }
@@ -705,7 +713,20 @@ export class ProviderRuntime implements ProviderPort {
   ) {
     if (provider === "acp")
       return yield* new ProviderOperationFailed({ cause: new Error("Invalid built-in provider.") });
-    if (on === !this.#off.has(provider)) return this.status();
+    if (on === !this.#settingOff.has(provider)) return this.status();
+    const keptByProject = this.#projectOn.has(provider);
+    if (!on && keptByProject) {
+      if (this.#hooks.isProviderAssigned(provider))
+        return yield* new ProviderOperationFailed({
+          cause: new Error(sourceText("error.provider.inUse", { provider: providerLabel(provider) })),
+        });
+      this.#settingOff.add(provider);
+      yield* this.#saveProviderUse(provider, on).pipe(
+        Effect.tapError(() => Effect.sync(() => this.#settingOff.delete(provider))),
+      );
+      this.#setStatus({});
+      return this.status();
+    }
     if (!on) {
       if (this.#hooks.isProviderAssigned(provider) || this.#hooks.isProviderBusy(provider))
         return yield* new ProviderOperationFailed({
@@ -721,50 +742,99 @@ export class ProviderRuntime implements ProviderPort {
       )
         return yield* new ProviderOperationFailed({ cause: new Error(sourceText("error.provider.useBusy")) });
       this.#off.add(provider);
+      this.#settingOff.add(provider);
     }
     yield* this.#saveProviderUse(provider, on).pipe(
       Effect.tapError(() =>
         Effect.sync(() => {
-          if (!on) this.#off.delete(provider);
+          if (!on) {
+            this.#off.delete(provider);
+            this.#settingOff.delete(provider);
+          }
           this.#setStatus({});
         }),
       ),
     );
     if (on) {
+      this.#settingOff.delete(provider);
+      if (keptByProject) {
+        this.#setStatus({});
+        return this.status();
+      }
       this.#off.delete(provider);
       yield* this.refreshProvider(provider);
-    } else {
-      this.#resetRestarts(provider);
-      this.#startFailures.delete(provider);
-      this.cancelProviderRestart(provider);
-      this.#released.delete(provider);
-      this.#exitRecovery.delete(provider);
-      this.#lastErrors.delete(provider);
-      yield* this.#stopProviderClient(provider);
-      this.#cli.delete(provider);
-      this.#accounts.delete(provider);
-      this.#forgetUsage(provider);
-      this.#setStatus({
-        providers: updateProviderStatus(this.#status.providers, provider, {
-          state: "not-started",
-          version: null,
-          message: null,
-        }),
-      });
-      const remaining = [...this.#clients.keys(), ...this.#released];
-      const primary = remaining.includes(this.#preferredProvider) ? this.#preferredProvider : remaining[0];
-      this.#setStatus({
-        phase: primary ? "ready" : "blocked",
-        cliVersion: primary ? (this.#status.providers?.find((row) => row.id === primary)?.version ?? null) : null,
-        auth: primary
-          ? requireProviderDriver(primary).authState(this.#accounts.get(primary) ?? null)
-          : { kind: "unknown" },
-        message: null,
-        capabilities: { ...this.#status.capabilities, chat: primary ? "ready" : "unavailable" },
-      });
-    }
+    } else yield* this.#turnOff(provider);
     return this.status();
   }, Effect.uninterruptible).bind(this);
+
+  providerSettingOn(provider: AgentProvider): boolean {
+    return !this.#settingOff.has(provider);
+  }
+
+  projectProvidersOn(): ReadonlySet<AgentProvider> {
+    return new Set(this.#projectOn);
+  }
+
+  readonly setProjectProvidersOn = Effect.fn("ProviderRuntime.setProjectProvidersOn")(function* (
+    this: ProviderRuntime,
+    providers: ReadonlySet<AgentProvider>,
+  ) {
+    const next = new Set<AgentProvider>([...providers].filter((provider) => provider !== "acp"));
+    const stopping = [...this.#projectOn].filter((provider) => !next.has(provider) && this.#settingOff.has(provider));
+    const starting = [...next].filter((provider) => !this.#projectOn.has(provider) && this.#settingOff.has(provider));
+    for (const provider of stopping)
+      if (
+        this.#hooks.isProviderBusy(provider) ||
+        this.#providerStarts.has(provider) ||
+        this.#providerConnectionCommands.has(provider) ||
+        this.#cliLogin.has(provider)
+      )
+        return yield* new ProviderOperationFailed({ cause: new Error(sourceText("error.provider.useBusy")) });
+    this.#projectOn.clear();
+    for (const provider of next) this.#projectOn.add(provider);
+    for (const provider of stopping) {
+      this.#off.add(provider);
+      yield* this.#turnOff(provider);
+    }
+    for (const provider of starting) {
+      this.#off.delete(provider);
+      yield* this.refreshProvider(provider).pipe(Effect.ignore);
+    }
+    if (stopping.length === 0 && starting.length === 0) return false;
+    this.#setStatus({});
+    return true;
+  }, Effect.uninterruptible).bind(this);
+
+  readonly #turnOff = Effect.fn("ProviderRuntime.turnOff")(function* (this: ProviderRuntime, provider: AgentProvider) {
+    this.#resetRestarts(provider);
+    this.#startFailures.delete(provider);
+    this.cancelProviderRestart(provider);
+    this.#released.delete(provider);
+    this.#exitRecovery.delete(provider);
+    this.#lastErrors.delete(provider);
+    yield* this.#stopProviderClient(provider);
+    this.#cli.delete(provider);
+    this.#accounts.delete(provider);
+    this.#forgetUsage(provider);
+    this.#setStatus({
+      providers: updateProviderStatus(this.#status.providers, provider, {
+        state: "not-started",
+        version: null,
+        message: null,
+      }),
+    });
+    const remaining = [...this.#clients.keys(), ...this.#released];
+    const primary = remaining.includes(this.#preferredProvider) ? this.#preferredProvider : remaining[0];
+    this.#setStatus({
+      phase: primary ? "ready" : "blocked",
+      cliVersion: primary ? (this.#status.providers?.find((row) => row.id === primary)?.version ?? null) : null,
+      auth: primary
+        ? requireProviderDriver(primary).authState(this.#accounts.get(primary) ?? null)
+        : { kind: "unknown" },
+      message: null,
+      capabilities: { ...this.#status.capabilities, chat: primary ? "ready" : "unavailable" },
+    });
+  }, Effect.uninterruptible);
 
   readonly #resolveProviderCli = Effect.fn("ProviderRuntime.resolveCli")(function* (
     this: ProviderRuntime,
@@ -1000,14 +1070,58 @@ export class ProviderRuntime implements ProviderPort {
     if (account && !this.#providerAccounts?.supported(provider))
       throw new Error(sourceText("error.provider.accountsUnsupported", { provider: providerLabel(provider) }));
     const accountEnvironment = account ? this.#providerAccounts?.environment(account) : undefined;
-    if (this.#clientFactory) return this.#clientFactory(provider, cli, undefined, accountEnvironment);
-    const context = accountEnvironment ? { ...this.#credentials, accountEnvironment } : this.#credentials;
+    const accountCli = account && this.#providerAccounts ? this.#providerAccounts.cliFor(account, cli) : cli;
+    if (this.#clientFactory) return this.#clientFactory(provider, accountCli, undefined, accountEnvironment);
+    const context = this.#accountContext(
+      accountEnvironment,
+      account ? this.#providerAccounts?.variables(account) : undefined,
+    );
     const driver = requireProviderDriver(provider);
     if (purpose === "media" && driver.createMediaClient)
-      return driver.createMediaClient(cli, this.#requestTimeoutMs, context);
-    if (driver.createProfileClient) return driver.createProfileClient(cli, this.#requestTimeoutMs, context);
-    return driver.createClient(cli, this.#requestTimeoutMs, context);
+      return driver.createMediaClient(accountCli, this.#requestTimeoutMs, context);
+    if (driver.createProfileClient) return driver.createProfileClient(accountCli, this.#requestTimeoutMs, context);
+    return driver.createClient(accountCli, this.#requestTimeoutMs, context);
   }
+
+  #accountContext(
+    accountEnvironment: Readonly<Record<string, string>> | undefined,
+    accountVariables: Readonly<Record<string, string>> | undefined,
+  ): ProviderClientContext {
+    if (!accountEnvironment) return this.#credentials;
+    const variables = accountVariables ?? {};
+    if (Object.keys(variables).length === 0) return { ...this.#credentials, accountEnvironment };
+    const shared = this.#credentials.providerEnvironment;
+    return {
+      ...this.#credentials,
+      accountEnvironment,
+      providerEnvironment: (provider) => ({ ...shared?.(provider), ...variables }),
+    };
+  }
+
+  readonly addProviderInstance = Effect.fn("ProviderRuntime.addProviderInstance")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider,
+    label: string | null,
+  ) {
+    if (!this.#providerAccounts)
+      return yield* new ProviderOperationFailed({
+        cause: new Error(sourceText("error.provider.accountsUnsupported", { provider: providerLabel(provider) })),
+      });
+    const accountId = yield* this.#providerAccounts
+      .addInstance(provider, label)
+      .pipe(Effect.mapError((error) => new ProviderOperationFailed({ cause: error.cause })));
+    this.#setStatus({});
+    return accountId;
+  }).bind(this);
+
+  readonly providerInstanceChanged = Effect.fn("ProviderRuntime.providerInstanceChanged")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider,
+    accountId: string,
+  ) {
+    yield* this.#providerAccounts?.instanceChanged(provider, accountId) ?? Effect.void;
+    this.#setStatus({});
+  }).bind(this);
 
   preferredProvider(): AgentProvider {
     return this.#preferredProvider;
@@ -2712,6 +2826,7 @@ export class ProviderRuntime implements ProviderPort {
       own.confinement?.lockLevel ?? null,
       own.confinement?.container?.name ?? null,
       own.account?.id ?? null,
+      own.account ? (this.#providerAccounts?.instanceRevision(own.account) ?? null) : null,
     ]);
   }
 
@@ -2733,10 +2848,13 @@ export class ProviderRuntime implements ProviderPort {
       });
     const disposals = this.#disposals;
     const accountEnvironment = own.account ? this.#providerAccounts?.environment(own.account) : undefined;
-    const { client } = yield* this.#authenticateClient(provider, cli, {
+    const accountVariables = own.account ? this.#providerAccounts?.variables(own.account) : undefined;
+    const accountCli = own.account && this.#providerAccounts ? this.#providerAccounts.cliFor(own.account, cli) : cli;
+    const { client } = yield* this.#authenticateClient(provider, accountCli, {
       startTimeoutMs: this.#longStartWaitMs(provider),
       ...(own.confinement ? { confinement: own.confinement } : {}),
       ...(accountEnvironment ? { accountEnvironment } : {}),
+      ...(accountVariables ? { accountVariables } : {}),
     }).pipe(
       Effect.mapError((failure) => {
         const cause = failure.cause;
@@ -3241,11 +3359,13 @@ export class ProviderRuntime implements ProviderPort {
         confinement,
         startTimeoutMs,
         accountEnvironment,
+        accountVariables,
         interruptibleStart,
       }: {
         confinement?: ProcessConfinement;
         startTimeoutMs?: number;
         accountEnvironment?: Readonly<Record<string, string>>;
+        accountVariables?: Readonly<Record<string, string>>;
         interruptibleStart?: boolean;
       } = {},
     ) {
@@ -3258,7 +3378,7 @@ export class ProviderRuntime implements ProviderPort {
             : driver.createClient(
                 cli,
                 this.#requestTimeoutMs,
-                accountEnvironment ? { ...this.#credentials, accountEnvironment } : this.#credentials,
+                this.#accountContext(accountEnvironment, accountVariables),
                 confinement,
               ),
         ),

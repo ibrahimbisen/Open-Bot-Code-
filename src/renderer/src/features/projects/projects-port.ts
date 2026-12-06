@@ -24,6 +24,7 @@ import {
   type SetProjectAgentWorkspaceInput,
   type SetProjectChatArchivedInput,
   type SetProjectChatPinnedInput,
+  type SetProjectProviderUseInput,
   type StartProjectChatInput,
   type UpdateProjectAgentInput,
   type UpdateProjectInput,
@@ -36,6 +37,7 @@ export interface EngineProjectsPort {
   get(projectId: string): Promise<ProjectDetail>;
   create(input: CreateProjectInput): Promise<ProjectDetail>;
   update(input: UpdateProjectInput): Promise<ProjectDetail>;
+  setProviderUse(input: SetProjectProviderUseInput): Promise<ProjectDetail>;
   archive(projectId: string): Promise<ProjectSummary>;
   restore(projectId: string): Promise<ProjectSummary>;
   delete(projectId: string): Promise<void>;
@@ -90,6 +92,7 @@ function ipcProjectsPort(serverId: string): EngineProjectsPort {
     get: (projectId) => projects().get(projectId, serverId),
     create: (input) => projects().create(plain(input), serverId),
     update: (input) => projects().update(plain(input), serverId),
+    setProviderUse: (input) => projects().setProviderUse(plain(input), serverId),
     archive: (projectId) => projects().archive(projectId, serverId),
     restore: (projectId) => projects().restore(projectId, serverId),
     delete: (projectId) => projects().delete(projectId, serverId),
@@ -147,6 +150,7 @@ function deferredPort(resolve: () => Promise<EngineProjectsPort>): EngineProject
     get: (projectId) => resolve().then((port) => port.get(projectId)),
     create: (input) => resolve().then((port) => port.create(input)),
     update: (input) => resolve().then((port) => port.update(input)),
+    setProviderUse: (input) => resolve().then((port) => port.setProviderUse(input)),
     archive: (projectId) => resolve().then((port) => port.archive(projectId)),
     restore: (projectId) => resolve().then((port) => port.restore(projectId)),
     delete: (projectId) => resolve().then((port) => port.delete(projectId)),

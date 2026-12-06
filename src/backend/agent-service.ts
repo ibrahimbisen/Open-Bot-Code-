@@ -369,6 +369,7 @@ import { isAnswer, MessagingThreads, toMessagingThreadFailed } from "./messaging
 import type { CustomProviderConfig } from "./opencode-config";
 import type { PasswordVault } from "./password-vault";
 import { canConfineProcesses } from "./process-confinement";
+import { projectProviderUse } from "./projects/project-context";
 import {
   type AppServerNotification,
   decodeRecordResponse,
@@ -490,6 +491,7 @@ export interface AgentServiceOptions {
   offProviders?: readonly AgentProvider[];
   providerAccounts?: ProviderAccountStore;
   saveProviderUse?: (provider: AgentProvider, on: boolean) => Effect.Effect<void, AgentLifecycleFailed>;
+  projectProvidersChanged?: () => Effect.Effect<void>;
   installedCliProviders?: readonly AgentProvider[];
   saveInstalledCliChoice?: (provider: AgentProvider, installed: boolean) => Effect.Effect<void, AgentLifecycleFailed>;
   localSkillTools?: (() => LocalSkillTools) | undefined;
@@ -612,6 +614,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #clearPictureBackground: AgentServiceOptions["clearPictureBackground"];
   readonly #providers: ProviderRuntime;
   readonly #providerUseChanges = Semaphore.makeUnsafe(1);
+  readonly #projectProvidersChanged: (() => Effect.Effect<void>) | undefined;
   readonly #endpoints: CustomEndpoints;
   readonly #prepareAgentWorkspace: (agent: AgentSummary) => Effect.Effect<void, AgentLifecycleFailed>;
   readonly #conversation: ConversationRuntime;
@@ -929,6 +932,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         },
       },
     });
+    this.#projectProvidersChanged = options.projectProvidersChanged;
     this.#providers = new ProviderRuntime({
       offProviders: options.offProviders ?? [],
       ...(options.providerAccounts ? { accounts: options.providerAccounts } : {}),
@@ -1082,7 +1086,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         endDroppedTurns: (provider) => this.#endDroppedTurns(provider),
         isProviderBusyApartFrom: (provider, agentId) => this.#isProviderBusyApartFrom(provider, agentId),
         isAgentBusy: (agentId) => this.#runsTurn(agentId),
-        isProviderAssigned: (provider) => this.#store.list().some((agent) => providerForAgent(agent) === provider),
+        isProviderAssigned: (provider) =>
+          this.#store
+            .list()
+            .some(
+              (agent) => providerForAgent(agent) === provider && !projectProviderUse().forcesOn(agent.id, provider),
+            ),
         afterIdleCheck: () => this.#deleteReleasedFolders(),
         captureConfigRevision: () => this.#endpoints.committedRevision(),
         endpointsPending: (harness) => this.#endpoints.pending(harness),
@@ -4350,7 +4359,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (this.#runsTurn(agentId) || this.#mailbox.hasStartedDelivery(agentId)) return null;
     const move = (choice: AgentModelChoice, reasoningEffort = agent.reasoningEffort) =>
       this.#moveInput(agentId, choice, reasoningEffort);
-    const returnTo = agent.usageLimitReturn && this.#returnTarget(agent.usageLimitReturn);
+    const returnTo = agent.usageLimitReturn && this.#returnTarget(agent.usageLimitReturn, agentId);
     if (returnTo && this.#usageLimitReady(returnTo) && this.#usageLimits.returnConfirmed(usageLimitOf(returnTo)))
       return {
         input: {
@@ -4384,13 +4393,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #returnCheckPending(agentId: string): boolean {
     const returnTo = this.#store.get(agentId)?.usageLimitReturn;
-    return returnTo !== undefined && this.#usageLimits.returnPending(usageLimitOf(this.#returnTarget(returnTo)));
+    return (
+      returnTo !== undefined && this.#usageLimits.returnPending(usageLimitOf(this.#returnTarget(returnTo, agentId)))
+    );
   }
 
-  #returnTarget(returnTo: AgentUsageLimitReturn): AgentUsageLimitReturn {
+  #returnTarget(returnTo: AgentUsageLimitReturn, agentId: string): AgentUsageLimitReturn {
     if (this.#usageLimitReady(returnTo) || !this.#pooled(returnTo)) return returnTo;
     this.#readPoolWhenStale(returnTo.provider);
-    const pick = this.#poolPick(returnTo.provider, returnTo.model, null, true);
+    const pick = this.#poolPick(returnTo.provider, returnTo.model, null, true, agentId);
     if (pick === null) return returnTo;
     const { providerAccountId: _savedAccount, ...choice } = returnTo;
     return pick === DEFAULT_PROVIDER_ACCOUNT_ID ? choice : { ...choice, providerAccountId: pick };
@@ -4411,7 +4422,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (!this.#movesInPool(agent)) return null;
     this.#readPoolWhenStale(choice.provider);
     const current = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
-    const pick = this.#poolPick(choice.provider, choice.model, current);
+    const pick = this.#poolPick(choice.provider, choice.model, current, false, agent.id);
     if (pick !== null) this.#providers.setPoolInUse(choice.provider, pick);
     if (pick === null || pick === current) return null;
     return {
@@ -4507,7 +4518,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (!agent || !this.#movesInPool(agent)) return false;
     const choice = agentModelChoice(agent);
     const current = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
-    const pick = this.#poolPick(choice.provider, choice.model, current);
+    const pick = this.#poolPick(choice.provider, choice.model, current, false, agentId);
     return pick !== null && pick !== current;
   }
 
@@ -4528,19 +4539,26 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#providers.accountPool(choice.provider) !== null;
   }
 
-  #poolPick(provider: AgentProvider, model: string | null, current: string | null, openOnly = false): string | null {
-    return pickPoolAccount(this.#readyPoolMembers(provider, model), current, Date.now() / 1000, openOnly);
+  #poolPick(
+    provider: AgentProvider,
+    model: string | null,
+    current: string | null,
+    openOnly = false,
+    agentId?: string,
+  ): string | null {
+    return pickPoolAccount(this.#readyPoolMembers(provider, model, agentId), current, Date.now() / 1000, openOnly);
   }
 
-  #readyPoolMembers(provider: AgentProvider, model: string | null) {
+  #readyPoolMembers(provider: AgentProvider, model: string | null, agentId?: string) {
     return this.#providers.poolMembers(provider, model ?? "").filter(
       (member) =>
-        model === null ||
-        this.#usageLimitReady({
-          provider,
-          model,
-          ...(member.accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? {} : { providerAccountId: member.accountId }),
-        }),
+        (agentId === undefined || projectProviderUse().accountOn(agentId, provider, member.accountId)) &&
+        (model === null ||
+          this.#usageLimitReady({
+            provider,
+            model,
+            ...(member.accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? {} : { providerAccountId: member.accountId }),
+          })),
     );
   }
 
@@ -4550,7 +4568,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const choice = agentModelChoice(agent);
     if (!this.#pooled(choice)) return false;
     const current = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
-    return this.#readyPoolMembers(choice.provider, choice.model).some((member) => member.accountId !== current);
+    return this.#readyPoolMembers(choice.provider, choice.model, agentId).some(
+      (member) => member.accountId !== current,
+    );
   }
 
   #refreshPoolInUse(provider: AgentProvider): void {
@@ -4623,7 +4643,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #mayContinueStoppedWork(agentId: string): boolean {
     const returnTo = this.#store.get(agentId)?.usageLimitReturn;
     return (
-      Boolean(returnTo && this.#usageLimitReady(this.#returnTarget(returnTo))) ||
+      Boolean(returnTo && this.#usageLimitReady(this.#returnTarget(returnTo, agentId))) ||
       this.#usageLimitBackup(agentId, true) !== undefined ||
       this.#poolBackup(agentId)
     );
@@ -5534,6 +5554,23 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
   }
 
+  setProjectProvidersOn(providers: ReadonlySet<AgentProvider>): Effect.Effect<void, AgentLifecycleFailed> {
+    return this.#providerUseChanges.withPermit(this.#providers.setProjectProvidersOn(providers)).pipe(
+      Effect.andThen((changed) => (changed ? (this.#projectProvidersChanged?.() ?? Effect.void) : Effect.void)),
+      Effect.mapError(
+        (failure) => new AgentLifecycleFailed({ operation: "setProjectProvidersOn", cause: failure.cause }),
+      ),
+    );
+  }
+
+  providerGloballyOn(provider: AgentProvider): boolean {
+    return this.#providers.providerSettingOn(provider);
+  }
+
+  projectProvidersOn(): ReadonlySet<AgentProvider> {
+    return this.#providers.projectProvidersOn();
+  }
+
   refreshProviders(options: { automatic: boolean }): Effect.Effect<AgentStatus, AgentLifecycleFailed> {
     return this.#providers
       .refreshProviders(options)
@@ -5683,6 +5720,20 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           (failure) => new AgentLifecycleFailed({ operation: "renameProviderAccount", cause: failure.cause }),
         ),
       );
+  }
+
+  addProviderInstance(provider: AgentProvider, label: string | null): Effect.Effect<string, AgentLifecycleFailed> {
+    return this.#providers
+      .addProviderInstance(provider, label)
+      .pipe(
+        Effect.mapError(
+          (failure) => new AgentLifecycleFailed({ operation: "addProviderInstance", cause: failure.cause }),
+        ),
+      );
+  }
+
+  providerInstanceChanged(provider: AgentProvider, accountId: string): Effect.Effect<void> {
+    return this.#providers.providerInstanceChanged(provider, accountId);
   }
 
   setProviderAccountPool(

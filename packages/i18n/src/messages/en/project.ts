@@ -149,6 +149,20 @@ export const messages = defineMessages("project", {
   "project.settings.folders": "Folders",
   "project.settings.agents": "Agents",
   "project.settings.danger": "Archive and delete",
+  "project.settings.providers": "Providers",
+  "project.providers.hint":
+    "Choose which providers the agents of this project can use. A provider that is off here is not in the model lists of this project.",
+  "project.providers.appOn": "App setting (on)",
+  "project.providers.appOff": "App setting (off)",
+  "project.providers.on": "On in this project",
+  "project.providers.off": "Off in this project",
+  "project.providers.accounts": "Accounts of {provider} in this project",
+  "project.providers.agentsBlocked":
+    "These agents use a provider or account that is off in this project. They do not start new work until you give them another model or turn it on: {agents}",
+  "project.providers.blockedProvider":
+    "{provider} is off in this project. New messages in this chat stop with an error. Choose another model, or turn {provider} on in the project settings.",
+  "project.providers.blockedAccount":
+    "The {provider} account of this agent is off in this project. New messages in this chat stop with an error. Choose another account, or turn it on in the project settings.",
   "project.settings.sections": "Settings sections",
   "project.settings.save": "Save",
   "project.settings.saved": "Saved",

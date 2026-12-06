@@ -139,6 +139,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
 
   readonly #extraEnv: Readonly<Record<string, string>> | undefined;
   readonly #configOverrides: readonly string[];
+  readonly #launchArguments: readonly string[];
 
   constructor(
     executable: string,
@@ -147,8 +148,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     turnContext = new TurnContext(),
     configOverrides: readonly string[] = [],
     modelAddressVariable?: string,
+    launchArguments: readonly string[] = [],
   ) {
     super();
+    this.#launchArguments = launchArguments;
     this.#turnContext = turnContext;
     this.#executable = executable;
     this.#requestTimeoutMs = requestTimeoutMs;
@@ -170,6 +173,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     this.#serverRequestIds.clear();
     const target = cliSpawnTarget(this.#executable, [
       "app-server",
+      ...this.#launchArguments,
       ...this.#configOverrides.flatMap((override) => ["-c", override]),
       "--listen",
       "stdio://",

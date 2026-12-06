@@ -1728,6 +1728,46 @@ environment on, and Codex leaves out the names with `KEY`, `SECRET` or `TOKEN`. 
 picks the account for each request, so the account of an agent and the account pool no longer choose the
 account that answers.
 
+### Project provider switches
+
+A project can override the local switch of each provider: follow the app, on, or off, and it can leave
+out accounts of a provider (`project-provider-use-v1`, `projects:set-provider-use`). The choices are in
+`codebot-project-provider-use-v1.json` (`src/main/project-provider-use-store.ts`), keyed by project id,
+and `ProjectService` adds them to each project summary as `providerUse`. A project that turns a provider
+on while the app switch is off keeps that runtime running (`ProviderRuntime.setProjectProvidersOn`); the
+status row keeps `off: true`, so the pickers outside the project still hide it, and the project pickers
+compute `off` again from the project choice (`projectAgentStatus`). The app switch can be turned off
+while a project keeps the provider on; the runtime then stops only when no active project keeps it.
+
+Before a delivery, `drain-scheduler.ts` asks `projectProviderUse().block`. An agent of a project where
+its provider or its account is off fails the delivery with `error.project.providerOff` or
+`error.project.accountOff`, and its messages stay as failed messages. The account pool skips accounts
+that are off for the agent's project. Deleting a project removes its choices. The choices are not in an
+instance transfer.
+
+### Provider instances
+
+An instance is an account of the provider (see [How many accounts a provider keeps](#how-many-accounts-a-provider-keeps))
+with its own launch setup: variables, a CLI path and, for Claude and Codex, launch arguments
+(`provider-instances-v1`, `src/main/provider-instance-store.ts`). Claude, Codex, Grok and Antigravity
+take instances; OpenCode and Pi reach more endpoints as custom providers, and Cursor keeps more keys as
+key accounts. The default account is the default instance and uses the provider variables and
+`CODEBOT_<PROVIDER>_PATH`.
+
+Names, plain values, the CLI path and the arguments are in `codebot-provider-instances-v1.json`, keyed
+`<provider>:<accountId>`. A sensitive value is in the encrypted provider key file under
+`codebot:provider-env:<provider>@<accountId>:<NAME>`. `ProviderAccounts.environment` starts with the
+instance variables, then the account home folder, so an instance cannot move its home. The instance
+variables also replace provider variables of the same name (`ProviderRuntime.#accountContext`).
+`ProviderAccounts.cliFor` swaps the executable and adds the arguments: Claude gets them as SDK
+`extraArgs` (flags only), Codex after `app-server`. The confined process key has a revision of the
+setup, so a change starts a new process at the agent's next turn. Removing the account removes its
+setup and secrets.
+
+Because an instance is an account, agents choose it with `providerAccountId`, the account pool shares
+work between all instances with room, the model lists and usage are per instance, and a project can
+leave out one instance.
+
 ### Backup models and failover
 
 An agent keeps an ordered list of backup models (`AgentBackupModels`, at most 8) in `agent_json`.

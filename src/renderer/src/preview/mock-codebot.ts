@@ -163,6 +163,7 @@ import {
   type ProviderDetectionSettings,
   type ProviderEnvironment,
   type ProviderEnvironmentProvider,
+  type ProviderInstanceSetup,
   type ProviderModelVisibility,
   parseAgentAccessChange,
   parseBrowserProxyAddress,
@@ -532,6 +533,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
   const shownModels = new Map<string, readonly string[]>();
   const customModelNames = new Map<string, string>();
   const customNameOf = (provider: string, id: string) => customModelNames.get(`${provider}\u0000${id}`);
+  const providerInstances = new Map<string, ProviderInstanceSetup>();
   let agentAccess: AgentAccessChange = { revision: 0, everyone: {}, roles: [] };
   let serverAudit: ServerAuditEntry[] = clone(STORY_SERVER_AUDIT_ENTRIES);
   const agentMemoryLimitListeners = new Set<(preference: AgentMemoryLimitPreference) => void>();
@@ -3827,6 +3829,41 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
             stored: variable.sensitive,
           })),
         };
+      },
+      getProviderInstance: async ({ provider, accountId }): Promise<ProviderInstanceSetup> =>
+        clone(
+          providerInstances.get(`${provider}:${accountId}`) ?? {
+            provider,
+            accountId,
+            variables: [],
+            cliPath: null,
+            launchArguments: [],
+          },
+        ),
+      setProviderInstance: async (update): Promise<ProviderInstanceSetup> => {
+        let accountId = update.accountId;
+        if (!accountId) {
+          const created = `a${Date.now().toString(16).padStart(16, "0").slice(-16)}`;
+          accountId = created;
+          changeProviderAccounts(update.provider, (accounts) => [
+            ...accounts,
+            { id: created, label: update.label ?? null, email: null, state: "signed-out", message: null },
+          ]);
+        }
+        const setup: ProviderInstanceSetup = {
+          provider: update.provider,
+          accountId,
+          variables: update.variables.map((variable) => ({
+            name: variable.name.trim(),
+            value: variable.sensitive ? "" : (variable.value ?? ""),
+            sensitive: variable.sensitive,
+            stored: variable.sensitive,
+          })),
+          cliPath: update.cliPath?.trim() || null,
+          launchArguments: update.launchArguments.filter((argument) => argument.trim() !== ""),
+        };
+        providerInstances.set(`${update.provider}:${accountId}`, setup);
+        return clone(setup);
       },
       getModelVisibility: async (provider) => modelVisibility(provider),
       setModelVisibility: async (input) => {

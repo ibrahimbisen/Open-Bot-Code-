@@ -16,18 +16,16 @@ import {
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   isProviderEnvironmentProvider,
+  isProviderInstanceProvider,
   MAX_PROVIDER_ACCOUNTS,
   PROMPT_CACHE_TTLS,
   type PromptCacheTtl,
   type ProviderAccountPool,
   type ProviderAccountState,
-  type ProviderEnvironment,
-  type ProviderEnvironmentVariableInput,
   type ProviderModelVisibility,
   type ProviderRuntimeDownload,
   type ProviderUsageResetOutcome,
   type ProviderUsageResets,
-  providerEnvironmentProblem,
 } from "@codebot/contracts/ipc";
 import type { AppFormat, AppMessages, AppTextKey, AppTranslate } from "@codebot/i18n";
 import {
@@ -44,7 +42,6 @@ import {
   Ellipsis,
   Gauge,
   Globe2,
-  IconButton,
   Input,
   Item,
   ItemActions,
@@ -79,7 +76,7 @@ import {
   X,
 } from "@codebot/ui";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, createStore, For, onCleanup, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, createStore, For, onCleanup, Show } from "solid-js";
 import { ProviderAccountRenameField } from "../../components/ProviderAccountList";
 import type { ProviderPickerOption } from "../../components/ProviderPicker";
 import {
@@ -111,11 +108,15 @@ import { providerUpdateAvailable, providerVersionLabel } from "../provider-updat
 import { DangerZone, DetailHeader, type IntegrationStatus } from "./IntegrationLayout";
 import { type KeyDialogText, OpenCodeKeyDialog, type ProviderKeyApi } from "./OpenCodeKeyDialog";
 import { type OpenCodeServerControl, OpenCodeServerSection } from "./OpenCodeServerSection";
+import { EnvironmentSection, type ProviderEnvironmentControl } from "./ProviderEnvironmentSection";
+import { type ProviderInstanceControl, ProviderInstancesSection } from "./ProviderInstancesSection";
 
 export interface ProviderSettingsDetail {
   title: string;
   back: () => void;
 }
+
+export type { ProviderEnvironmentControl, ProviderInstanceControl };
 
 export type ProviderDefaultChoice = AgentProviderId | "custom";
 
@@ -140,13 +141,6 @@ export interface ProviderClaudeCompactWindow {
   pending: boolean;
   error: string | null;
   onChange: (tokens: number | null) => void;
-}
-
-export interface ProviderEnvironmentControl {
-  value: ProviderEnvironment | null;
-  pending: boolean;
-  error: string | null;
-  onSave: (variables: ProviderEnvironmentVariableInput[]) => void;
 }
 
 export interface ProviderClaudeUserSetup {
@@ -196,6 +190,7 @@ export interface ProviderSettingsPageProps extends ProviderRowHost {
   claudeChrome?: ProviderClaudeChrome | undefined;
   claudeCompactWindow?: ProviderClaudeCompactWindow | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
+  instances?: ((provider: AgentProviderId) => ProviderInstanceControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
   openCodeServer?: OpenCodeServerControl | undefined;
   footer?: JSX.Element;
@@ -599,6 +594,10 @@ function ProviderPage(props: PageProps) {
   const models = createMemo(() => modelVisibility()?.(provider()));
   const environmentControl = createMemo(() => props.environment);
   const environment = createMemo(() => environmentControl()?.(provider()));
+  const instanceControl = createMemo(() => props.instances);
+  const instances = createMemo(() =>
+    isProviderInstanceProvider(provider()) && accountsShown() ? instanceControl()?.(provider()) : undefined,
+  );
   return (
     <>
       <DetailHeader
@@ -649,6 +648,17 @@ function ProviderPage(props: PageProps) {
               control={control()}
               provider={props.option.id}
               name={props.option.name}
+              disabled={props.disabled}
+            />
+          )}
+        </Show>
+        <Show when={instances()}>
+          {(control) => (
+            <ProviderInstancesSection
+              control={control()}
+              provider={props.option.id}
+              name={props.option.name}
+              accounts={props.option.accounts ?? []}
               disabled={props.disabled}
             />
           )}
@@ -2041,256 +2051,6 @@ function ClaudeSwitchRow(props: {
         </ItemActions>
       </Show>
     </Item>
-  );
-}
-
-interface EnvironmentRow {
-  id: number;
-  name: string;
-  value: string;
-  sensitive: boolean;
-  stored: boolean;
-}
-
-function EnvironmentSection(props: {
-  control: ProviderEnvironmentControl;
-  provider: AgentProviderId;
-  name: string;
-  disabled: boolean | undefined;
-}) {
-  const { t } = useText();
-  let nextId = 0;
-  const rowsOf = (environment: ProviderEnvironment | null): EnvironmentRow[] =>
-    (environment?.variables ?? []).map((variable) => ({ ...variable, id: nextId++ }));
-  const [draft, setDraft] = createSignal<EnvironmentRow[]>([]);
-  const [baseline, setBaseline] = createSignal<string>("[]");
-  const [leaving, setLeaving] = createSignal<ReadonlySet<number>>(new Set());
-  const [saved, setSaved] = createSignal(false);
-  const removeButtons = new Map<number, HTMLButtonElement>();
-  let addButton: HTMLButtonElement | undefined;
-  const snapshot = (rows: readonly Omit<EnvironmentRow, "id">[]) =>
-    JSON.stringify(rows.map(({ name, value, sensitive, stored }) => ({ name, value, sensitive, stored })));
-  const kept = () => draft().filter((row) => !leaving().has(row.id));
-  const dirty = () => snapshot(kept()) !== baseline();
-  const reset = (environment: ProviderEnvironment | null) => {
-    const rows = rowsOf(environment);
-    setLeaving(new Set<number>());
-    setDraft(rows);
-    setBaseline(snapshot(rows));
-  };
-  createEffect(
-    () => props.control.value,
-    (environment) => {
-      const keep = untrack(() => dirty() && !(saved() && !props.control.error));
-      if (keep) return;
-      reset(environment);
-    },
-  );
-  const busy = () => Boolean(props.disabled || props.control.pending || props.control.value === null);
-  const keptNames = () => kept().map((row) => row.name.trim());
-  const problem = (row: EnvironmentRow): string | null => {
-    if (!isProviderEnvironmentProvider(props.provider)) return null;
-    const name = row.name.trim();
-    if (name === "" && row.value === "") return null;
-    const found = providerEnvironmentProblem(props.provider, name, keptNames());
-    if (found === "name") return t("error.provider.environmentNameInvalid", { name: name || "…" });
-    if (found === "reserved") return t("error.provider.environmentNameReserved", { name });
-    if (found === "duplicate") return t("error.provider.environmentNameDuplicate", { name });
-    return null;
-  };
-  const invalid = () => kept().some((row) => problem(row) !== null);
-  const update = (id: number, change: Partial<EnvironmentRow>) => {
-    setSaved(false);
-    setDraft((rows) => rows.map((row) => (row.id === id ? { ...row, ...change } : row)));
-  };
-  const drop = (id: number) => {
-    setLeaving((current) => {
-      const next = new Set(current);
-      next.delete(id);
-      return next;
-    });
-    setDraft((rows) => rows.filter((row) => row.id !== id));
-    removeButtons.delete(id);
-  };
-  const remove = (id: number) => {
-    if (leaving().has(id)) return;
-    setSaved(false);
-    const rows = draft();
-    const index = rows.findIndex((row) => row.id === id);
-    const staying = rows.filter((row) => row.id !== id && !leaving().has(row.id));
-    const next = staying.find((row) => rows.indexOf(row) > index) ?? staying.at(-1) ?? null;
-    if (removeButtons.get(id)?.matches(":focus-visible"))
-      (next ? removeButtons.get(next.id) : addButton)?.focus({ preventScroll: true });
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      drop(id);
-      return;
-    }
-    setLeaving((current) => new Set(current).add(id));
-    setTimeout(() => {
-      if (leaving().has(id)) drop(id);
-    }, 260);
-  };
-  const save = () => {
-    const variables: ProviderEnvironmentVariableInput[] = kept()
-      .filter((row) => row.name.trim() !== "" || row.value !== "")
-      .map((row) => ({
-        name: row.name.trim(),
-        value: row.sensitive && row.stored && row.value === "" ? null : row.value,
-        sensitive: row.sensitive,
-      }));
-    setSaved(true);
-    props.control.onSave(variables);
-  };
-  const label = (row: EnvironmentRow, index: number) =>
-    row.name.trim() || t("provider.settings.environmentUnnamed", { index: index + 1 });
-  return (
-    <SettingsSection title={t("provider.settings.environment")}>
-      <ItemGroup class="settings-modal-card">
-        <Item class="settings-modal-row">
-          <ItemContent>
-            <ItemTitle>{t("provider.settings.environmentVariables")}</ItemTitle>
-            <Show
-              when={props.control.error}
-              fallback={
-                <ItemDescription>
-                  {t("provider.settings.environmentDescription", { name: props.name })}{" "}
-                  {props.provider === "codex" ? `${t("provider.settings.environmentCodexHint")} ` : ""}
-                  {t("provider.settings.environmentShellNote")}
-                </ItemDescription>
-              }
-            >
-              {(message) => (
-                <ItemDescription class="provider-settings-error" role="alert">
-                  {message()}
-                </ItemDescription>
-              )}
-            </Show>
-          </ItemContent>
-          <ItemActions>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={busy()}
-              ref={(element: HTMLButtonElement) => {
-                addButton = element;
-              }}
-              onClick={() => {
-                setSaved(false);
-                setDraft((rows) => [...rows, { id: nextId++, name: "", value: "", sensitive: false, stored: false }]);
-              }}
-            >
-              <Plus />
-              {t("provider.settings.environmentAdd")}
-            </Button>
-          </ItemActions>
-        </Item>
-        <For each={draft()} keyed={(row) => row.id}>
-          {(row, index) => (
-            <div
-              class="provider-environment-fold"
-              data-leaving={leaving().has(row().id) ? "" : undefined}
-              inert={leaving().has(row().id)}
-              onTransitionEnd={(event) => {
-                if (event.target === event.currentTarget && event.propertyName === "grid-template-rows") drop(row().id);
-              }}
-            >
-              <Item class="settings-modal-row provider-environment-row">
-                <div class="provider-environment-fields">
-                  <Input
-                    size="sm"
-                    class="provider-environment-mono"
-                    spellcheck={false}
-                    autocomplete="off"
-                    placeholder={t("provider.settings.environmentNamePlaceholder")}
-                    aria-label={t("provider.settings.environmentNameLabel", { index: index() + 1 })}
-                    disabled={busy()}
-                    value={row().name}
-                    onValueChange={(value) => update(row().id, { name: value, stored: false })}
-                  />
-                  <Input
-                    size="sm"
-                    class="provider-environment-mono"
-                    type={row().sensitive ? "password" : "text"}
-                    spellcheck={false}
-                    autocomplete="off"
-                    placeholder={
-                      row().stored
-                        ? t("provider.settings.environmentSaved")
-                        : t("provider.settings.environmentValuePlaceholder")
-                    }
-                    aria-label={t("provider.settings.environmentValueLabel", { name: label(row(), index()) })}
-                    disabled={busy()}
-                    value={row().value}
-                    onValueChange={(value) => update(row().id, { value })}
-                  />
-                  <Show when={problem(row())}>
-                    {(message) => <ItemDescription class="provider-settings-error">{message()}</ItemDescription>}
-                  </Show>
-                </div>
-                <ItemActions>
-                  <div class="provider-environment-sensitive">
-                    <Switch
-                      size="sm"
-                      checked={row().sensitive}
-                      disabled={busy()}
-                      aria-label={t("provider.settings.environmentSensitiveLabel", { name: label(row(), index()) })}
-                      onChange={(on: boolean) => update(row().id, { sensitive: on, stored: on && row().stored })}
-                    />
-                    <span aria-hidden="true">{t("provider.settings.environmentSensitive")}</span>
-                  </div>
-                  <IconButton
-                    variant="ghost"
-                    size="icon-sm"
-                    label={t("provider.settings.environmentRemoveLabel", { name: label(row(), index()) })}
-                    disabled={busy()}
-                    ref={(element: HTMLButtonElement) => {
-                      removeButtons.set(row().id, element);
-                    }}
-                    onClick={() => remove(row().id)}
-                  >
-                    <Trash2 />
-                  </IconButton>
-                </ItemActions>
-              </Item>
-            </div>
-          )}
-        </For>
-        <Show when={dirty() || (saved() && !props.control.pending && !props.control.error)}>
-          <Item class="settings-modal-row">
-            <ItemContent>
-              <ItemDescription>
-                {dirty()
-                  ? t("provider.settings.environmentPending", { name: props.name })
-                  : t("provider.settings.environmentDone", { name: props.name })}
-              </ItemDescription>
-            </ItemContent>
-            <Show when={dirty()}>
-              <ItemActions>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={props.control.pending}
-                  onClick={() => reset(props.control.value)}
-                >
-                  {t("provider.settings.environmentDiscard")}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  loading={props.control.pending}
-                  disabled={busy() || invalid()}
-                  onClick={save}
-                >
-                  {t("provider.settings.environmentSave")}
-                </Button>
-              </ItemActions>
-            </Show>
-          </Item>
-        </Show>
-      </ItemGroup>
-    </SettingsSection>
   );
 }
 

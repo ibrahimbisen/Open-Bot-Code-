@@ -45,11 +45,15 @@ import {
   type ProviderEnvironmentProvider,
   type ProviderEnvironmentUpdate,
   type ProviderEnvironmentVariableInput,
+  type ProviderInstanceRef,
+  type ProviderInstanceUpdate,
   type ProviderModelNameChange,
   type ProviderModelVisibilityChange,
   parseAgentAccessChange,
   parseHostTurnLimitsInput,
   parseHostVoiceModelChange,
+  parseProviderInstanceRef,
+  parseProviderInstanceUpdate,
   parseProviderModelNameChange,
   parseProviderModelVisibilityChange,
   parseProviderModelVisibilityProvider,
@@ -150,6 +154,11 @@ import {
   PROVIDER_ENVIRONMENT_CAPABILITY,
   PROVIDER_ENVIRONMENT_ROUTES,
 } from "@codebot/contracts/team-protocol/provider-environment-v1";
+import {
+  decodeProviderInstanceResponse,
+  PROVIDER_INSTANCES_CAPABILITY,
+  PROVIDER_INSTANCES_ROUTES,
+} from "@codebot/contracts/team-protocol/provider-instances-v1";
 import { SERVER_AUDIT_CAPABILITY, SERVER_AUDIT_ROUTES } from "@codebot/contracts/team-protocol/server-audit-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@codebot/contracts/team-protocol/skill-learning-v1";
 import { sourceText } from "@codebot/i18n/source";
@@ -174,6 +183,7 @@ import type { MemoryReviewPreferenceStore } from "../memory-review-preference-st
 import type { ModelVisibility } from "../model-visibility";
 import type { PromptCacheTtlPreferenceStore } from "../prompt-cache-ttl-preference-store";
 import type { ProviderEnvironmentControl } from "../provider-environment-store";
+import type { ProviderInstanceControl } from "../provider-instance-store";
 import { acceptEmpty, decodeHostReleaseStatusFromHost, type ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
@@ -226,6 +236,7 @@ interface HostAdminIpcDependencies {
   browserTabLimit: BrowserTabLimitControl;
   claudeCompactWindow: ClaudeCompactWindowControl;
   providerEnvironment: Pick<ProviderEnvironmentControl, "get" | "set">;
+  providerInstances: Pick<ProviderInstanceControl, "get" | "set">;
   modelVisibility: Pick<ModelVisibility, "settings" | "set" | "rename">;
   agentAccess: Pick<AgentAccessStore, "levels" | "set">;
   serverAudit: Pick<ServerAuditStore, "read">;
@@ -260,6 +271,7 @@ export function hostAdminIpcHandlers({
   browserTabLimit,
   claudeCompactWindow,
   providerEnvironment,
+  providerInstances,
   modelVisibility,
   agentAccess,
   serverAudit,
@@ -388,6 +400,13 @@ export function hostAdminIpcHandlers({
       throw new Error(sourceText("error.team.providerEnvironmentUnsupported"));
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeProviderEnvironmentResponse, { method: "POST", body }),
+    );
+  }
+  function remoteProviderInstance(serverId: string, route: string, body: ProviderInstanceRef | ProviderInstanceUpdate) {
+    if (!remoteServers.supportsCapability(serverId, PROVIDER_INSTANCES_CAPABILITY))
+      throw new Error(sourceText("error.team.providerInstancesUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodeProviderInstanceResponse, { method: "POST", body }),
     );
   }
   function remoteModelVisibility(
@@ -702,6 +721,14 @@ export function hostAdminIpcHandlers({
       setProviderEnvironment: scopedHandler(parseProviderEnvironmentUpdate, {
         local: (update) => runCauseEffect(providerEnvironment.set(update)),
         remote: (update, serverId) => remoteProviderEnvironment(serverId, PROVIDER_ENVIRONMENT_ROUTES.update, update),
+      }),
+      getProviderInstance: scopedHandler(parseProviderInstanceRef, {
+        local: (ref) => providerInstances.get(ref),
+        remote: (ref, serverId) => remoteProviderInstance(serverId, PROVIDER_INSTANCES_ROUTES.settings, ref),
+      }),
+      setProviderInstance: scopedHandler(parseProviderInstanceUpdate, {
+        local: (update) => runCauseEffect(providerInstances.set(update)),
+        remote: (update, serverId) => remoteProviderInstance(serverId, PROVIDER_INSTANCES_ROUTES.update, update),
       }),
       getModelVisibility: scopedHandler(parseProviderModelVisibilityProvider, {
         local: (provider) => runCauseEffect(modelVisibility.settings(provider)),

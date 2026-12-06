@@ -28,6 +28,11 @@ export const messages = defineMessages("error.project", {
     "The main folder of this project is missing: {path}. Restore the folder or choose a new main folder.",
   "error.project.ownerOnly": "Only the person who created this project can use it.",
   "error.project.memberFolder": "Use a folder in your own project space on this server.",
+  "error.project.providerOff":
+    "{provider} is off in the project {project}. Turn it on in the project settings, or give the agent a model of a provider that is on.",
+  "error.project.accountOff":
+    "The {provider} account of this agent is off in the project {project}. Turn it on in the project settings, or choose another account.",
+  "error.project.providerUseInvalid": "These project provider settings are not valid. Open the project settings again.",
   "error.project.memberOpenAccess":
     "Only an owner or admin can give a project access to files outside its folders on this computer.",
 });

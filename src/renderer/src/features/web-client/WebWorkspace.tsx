@@ -126,6 +126,7 @@ import {
   getHostPersonality,
   getHostPromptCacheTtl,
   getHostProviderEnvironment,
+  getHostProviderInstance,
   getHostReleaseStatus,
   getHostSkillLearning,
   getHostTimezone,
@@ -144,6 +145,7 @@ import {
   setHostPersonality,
   setHostPromptCacheTtl,
   setHostProviderEnvironment,
+  setHostProviderInstance,
   setHostSkillLearning,
   setHostTimezone,
   setHostUpdateSettings,
@@ -315,6 +317,7 @@ import type { HostClaudeChromeCalls } from "../settings/provider-claude-chrome";
 import type { HostClaudeCompactWindowCalls } from "../settings/provider-claude-compact-window";
 import type { HostClaudeUserSetupCalls } from "../settings/provider-claude-user-setup";
 import type { HostProviderEnvironmentCalls } from "../settings/provider-environment";
+import type { HostProviderInstanceCalls } from "../settings/provider-instances";
 import type { HostModelVisibilityCalls } from "../settings/provider-model-visibility";
 import type { HostPromptCacheTtlCalls } from "../settings/provider-prompt-cache";
 import { createSidebarAlertCards, SidebarAlertCards } from "../sidebar/SidebarAlertCards";
@@ -1665,6 +1668,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       ),
   };
   const hostModelNames = () => workspace.state.capabilities.includes(MODEL_NAMES_CAPABILITY);
+  const hostProviderInstanceCalls: HostProviderInstanceCalls = {
+    getProviderInstance: async (ref, serverId) =>
+      runTeamEffect(getHostProviderInstance(hostRequest(serverId), ref).pipe(Effect.mapError((error) => error.cause))),
+    setProviderInstance: async (update, serverId) =>
+      runTeamEffect(
+        setHostProviderInstance(hostRequest(serverId), update).pipe(Effect.mapError((error) => error.cause)),
+      ),
+  };
   const hostModelVisibilityCalls: HostModelVisibilityCalls = {
     getModelVisibility: async (provider, serverId) =>
       runTeamEffect(
@@ -3376,6 +3387,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         claudeChrome={{ calls: hostClaudeChromeCalls }}
                         claudeCompactWindow={{ calls: hostClaudeCompactWindowCalls }}
                         providerEnvironment={{ calls: hostProviderEnvironmentCalls }}
+                        providerInstances={{ calls: hostProviderInstanceCalls }}
                         hostModelVisibility={{ calls: hostModelVisibilityCalls }}
                         hostDefaultProvider={{ calls: providerAdmin.hostDefaultProviderCalls }}
                         agentAccess={{ calls: hostAgentAccessCalls, listAgents: () => workspace.runtime.listAgents() }}
