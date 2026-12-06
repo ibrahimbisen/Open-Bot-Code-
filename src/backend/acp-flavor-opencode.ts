@@ -12,6 +12,7 @@ import {
   isUnreadableContentDiagnostic,
   isUsageLimitDiagnostic,
 } from "./agent/provider-diagnostics";
+import { OPENCODE_REMOTE_LOST, OPENCODE_REMOTE_UNAUTHORIZED } from "./opencode-remote-agent";
 import { isRecord } from "./protocol";
 
 const logger = createCodeBotLogger("acp-client");
@@ -315,4 +316,66 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   relayStdioMcpServers: true,
   childSessionUpdates: true,
   promptMediaBase64Bytes: OPENCODE_PROMPT_MEDIA_BASE64_BYTES,
+};
+
+function remoteFailureName(error: unknown): string | null {
+  return error instanceof RequestError && isRecord(error.data) && typeof error.data.errorName === "string"
+    ? error.data.errorName
+    : null;
+}
+
+function remoteFailureDetail(error: unknown): string {
+  return error instanceof RequestError && isRecord(error.data) && typeof error.data.message === "string"
+    ? error.data.message
+    : "";
+}
+
+const {
+  relayStdioMcpServers: _relayStdioMcpServers,
+  mcpServersPerDirectory: _mcpServersPerDirectory,
+  mcpConnectLimitMs: _mcpConnectLimitMs,
+  childSessionUpdates: _childSessionUpdates,
+  ...REMOTE_SHARED_FLAVOR
+} = OPENCODE_ACP_FLAVOR;
+
+export const OPENCODE_REMOTE_ACP_FLAVOR: AcpFlavor = {
+  ...REMOTE_SHARED_FLAVOR,
+  serverLost: () => false,
+  stillStarting: () => false,
+  restoreFailure: () => null,
+  turnFailure: (
+    error,
+    detail,
+    redact,
+    log,
+    model,
+    endpoint,
+    savedKey,
+    providerKeyStored,
+    label,
+    refusalStatus,
+    savedKeyShadowed,
+  ) => {
+    const name = remoteFailureName(error);
+    if (name === OPENCODE_REMOTE_LOST)
+      return sourceText("error.provider.opencodeRemoteLost", {
+        detail: shownFailureDetail(redact(remoteFailureDetail(error))),
+      });
+    if (name === OPENCODE_REMOTE_UNAUTHORIZED) return sourceText("error.provider.opencodeRemoteUnauthorized");
+    return (
+      OPENCODE_ACP_FLAVOR.turnFailure?.(
+        error,
+        detail,
+        redact,
+        log,
+        model,
+        endpoint,
+        savedKey,
+        providerKeyStored,
+        label,
+        refusalStatus,
+        savedKeyShadowed,
+      ) ?? detail
+    );
+  },
 };

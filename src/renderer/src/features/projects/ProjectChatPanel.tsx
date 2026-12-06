@@ -36,6 +36,7 @@ import { createSlashCommandsFor } from "../slash-commands/slash-commands-source"
 import { ProjectModelPicker } from "./ProjectModelPicker";
 import { previewOfAttachment, previewOfFile } from "./project-agent-content";
 import type { ChatPanelParams } from "./project-dock-panels";
+import { ProjectRuntimeNotice } from "./project-provider-use";
 import { FALLBACK_RUNTIME, runtimeOfProfile } from "./project-runtime";
 import { projectSlots } from "./project-slots";
 import { useProjects } from "./projects-context";
@@ -117,6 +118,7 @@ function PanelHeader(props: {
         <Spinner class="project-panel-spinner" />
       </Show>
       <ProjectModelPicker
+        projectId={props.project.id}
         runtime={props.runtime}
         label={t("panel.header.model")}
         confirmName={agentName()?.name ?? props.title}
@@ -249,6 +251,7 @@ function ProjectDraftChat(props: { api: DockviewPanelApi; params: ChatPanelParam
         treeOpen={treeOpen()}
         onToggleTree={() => setTreeOpen((open) => !open)}
       />
+      <ProjectRuntimeNotice project={props.project} runtime={runtime()} />
       <div class="project-panel-body">
         <Show when={treeOpen() && projectSlots.chatFileTree}>
           {(Tree) => (
@@ -416,6 +419,7 @@ function ProjectOpenChat(props: { api: DockviewPanelApi; params: ChatPanelParams
         treeOpen={treeOpen()}
         onToggleTree={() => setTreeOpen((open) => !open)}
       />
+      <ProjectRuntimeNotice project={props.project} runtime={runtime()} />
       <div class="project-panel-body">
         <Show when={treeOpen() && projectSlots.chatFileTree}>
           {(Tree) => (

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { realpath, stat } from "node:fs/promises";
 import {
   type AgentEvent,
+  type AgentProviderId,
   type AgentSummary,
   type AgentTask,
   type ConversationMessageSender,
@@ -11,6 +12,7 @@ import {
   emptyProjectActivity,
   folderInside,
   insideProjectFolders,
+  isProjectProviderUse,
   type ListProjectChatsInput,
   PROJECT_LIMITS,
   type ProjectActivity,
@@ -26,16 +28,21 @@ import {
   type ProjectFolderChange,
   type ProjectFolderChoice,
   type ProjectFolderInput,
+  type ProjectProviderUse,
   type ProjectRuntime,
   type ProjectSummary,
+  projectAccountOn,
   projectActivityState,
   projectAgentWorkspace,
   projectFolders,
+  projectProviderOn,
+  projectProvidersOn,
   type SearchProjectChatsInput,
   type SetProjectAgentWorkspaceInput,
   type SetProjectChatArchivedInput,
   type SetProjectChatPinnedInput,
   type SetProjectChatRuntimeInput,
+  type SetProjectProviderUseInput,
   type StartProjectChatInput,
   type UpdateProjectAgentInput,
   type UpdateProjectInput,
@@ -43,13 +50,13 @@ import {
 import { sourceText } from "@codebot/i18n/source";
 import { createCodeBotLogger, toLogValue } from "@codebot/logging";
 import { Effect } from "effect";
-import { providerForAgent } from "../agent/thread-items";
+import { providerForAgent, providerLabel } from "../agent/thread-items";
 import { readAgentInstructionsFile, saveAgentInstructionsFile } from "../agent/workspace-instructions";
 import type { AgentService } from "../agent-service";
 import type { CodeBotDatabase } from "../codebot-database";
 import { runCauseEffect } from "../effect-boundary";
 import { ProjectChatQueries, type ProjectChatRow, searchExcerpt } from "./project-chat-queries";
-import { setAgentProjectContextSource, setChatRuntimeSource } from "./project-context";
+import { setAgentProjectContextSource, setChatRuntimeSource, setProjectProviderUseSource } from "./project-context";
 import {
   type ProjectOperations,
   type ProjectServiceEvent,
@@ -57,6 +64,7 @@ import {
   projectStep,
   toProjectFailed,
 } from "./project-operations";
+import type { ProjectProviderUseStore } from "./project-provider-use";
 import { ProjectStore } from "./project-store";
 
 type ProjectAgentHost = Pick<
@@ -74,11 +82,14 @@ type ProjectAgentHost = Pick<
   | "attentionThreadIds"
   | "on"
   | "off"
+  | "setProjectProvidersOn"
+  | "providerGloballyOn"
 >;
 
 export interface ProjectServiceOptions {
   database: CodeBotDatabase;
   agents: ProjectAgentHost;
+  providerUse?: ProjectProviderUseStore;
   readerId: () => string | null;
   isProtectedFolder: (path: string) => Promise<boolean>;
 }
@@ -129,6 +140,17 @@ function runtimeOf(agent: AgentSummary): ProjectRuntime {
   };
 }
 
+function normalizedProviderUse(use: ProjectProviderUse): ProjectProviderUse {
+  return {
+    providers: { ...use.providers },
+    offAccounts: Object.fromEntries(
+      Object.entries(use.offAccounts).flatMap(([provider, accounts]) =>
+        accounts && accounts.length > 0 ? [[provider, [...new Set(accounts)].sort()]] : [],
+      ),
+    ),
+  };
+}
+
 function fail(
   key:
     | "error.project.notFound"
@@ -141,7 +163,8 @@ function fail(
     | "error.project.runtimeProviderMismatch"
     | "error.project.folderMissing"
     | "error.project.folderProtected"
-    | "error.project.workspaceOutside",
+    | "error.project.workspaceOutside"
+    | "error.project.providerUseInvalid",
 ): never {
   throw new Error(sourceText(key));
 }
@@ -170,6 +193,82 @@ export class ProjectService implements ProjectOperations {
     for (const project of this.#store.list()) this.#projects.set(project.id, project);
     setAgentProjectContextSource((agentId) => this.#contextOf(agentId));
     setChatRuntimeSource((agentId, taskId) => this.#queries.chat(agentId, taskId)?.settings.runtime ?? null);
+    setProjectProviderUseSource({
+      block: (agentId, provider, accountId) => this.#providerBlock(agentId, provider, accountId),
+      forcesOn: (agentId, provider) => {
+        const project = this.#activeProjectOf(agentId);
+        return project !== null && this.#providerUseOf(project.id)?.providers[provider] === "on";
+      },
+      accountOn: (agentId, provider, accountId) => {
+        const project = this.#activeProjectOf(agentId);
+        return project === null || projectAccountOn(this.#providerUseOf(project.id), provider, accountId);
+      },
+    });
+  }
+
+  #providerUseOf(projectId: string): ProjectProviderUse | undefined {
+    return this.#options.providerUse?.get(projectId);
+  }
+
+  #withProviderUse(project: ProjectSummary): ProjectSummary {
+    const providerUse = this.#providerUseOf(project.id);
+    return providerUse ? { ...project, providerUse } : project;
+  }
+
+  #activeProjectOf(agentId: string): ProjectSummary | null {
+    for (const project of this.#projects.values())
+      if (project.archivedAt === null && project.agentIds.includes(agentId)) return project;
+    return null;
+  }
+
+  #providerBlock(agentId: string, provider: AgentProviderId, accountId: string | undefined): string | null {
+    if (provider === "acp") return null;
+    const project = this.#activeProjectOf(agentId);
+    if (!project) return null;
+    const use = this.#providerUseOf(project.id);
+    if (!use) return null;
+    const names = { provider: providerLabel(provider), project: project.name };
+    if (!projectProviderOn(use, provider, this.#options.agents.providerGloballyOn(provider)))
+      return sourceText("error.project.providerOff", names);
+    if (!projectAccountOn(use, provider, accountId)) return sourceText("error.project.accountOff", names);
+    return null;
+  }
+
+  #syncProvidersOn(): Effect.Effect<void> {
+    return this.#options.agents
+      .setProjectProvidersOn(projectProvidersOn(this.list()))
+      .pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() =>
+            logger.warn("A provider that a project turns on did not change.", toLogValue(failure.cause)),
+          ),
+        ),
+      );
+  }
+
+  setProviderUse(input: SetProjectProviderUseInput) {
+    const store = this.#options.providerUse;
+    return Effect.gen({ self: this }, function* () {
+      if (!store) return yield* projectStep(() => fail("error.project.providerUseInvalid"));
+      if (!isProjectProviderUse(input.providerUse))
+        return yield* projectStep(() => fail("error.project.providerUseInvalid"));
+      const project = yield* projectStep(() => this.#requireActive(input.projectId));
+      const previous = this.#providerUseOf(project.id) ?? null;
+      const next = normalizedProviderUse(input.providerUse);
+      const forced = (use: ProjectProviderUse | null) =>
+        projectProvidersOn(
+          this.list().map((summary) =>
+            summary.id === project.id ? { ...summary, providerUse: use ?? undefined } : summary,
+          ),
+        );
+      yield* this.#options.agents.setProjectProvidersOn(forced(next)).pipe(toProjectFailed);
+      yield* store.set(project.id, next).pipe(
+        Effect.tapError(() => Effect.ignore(this.#options.agents.setProjectProvidersOn(forced(previous)))),
+        toProjectFailed,
+      );
+      this.#changed(project);
+      return yield* this.get(project.id);
+    });
   }
 
   start(): Effect.Effect<void, never> {
@@ -183,6 +282,7 @@ export class ProjectService implements ProjectOperations {
           this.#lastActivity = JSON.stringify(this.listActivity());
         }),
       ),
+      Effect.andThen(() => this.#syncProvidersOn()),
     );
   }
 
@@ -193,6 +293,7 @@ export class ProjectService implements ProjectOperations {
     this.#options.agents.off("taskRead", this.#onRead);
     setAgentProjectContextSource(() => null);
     setChatRuntimeSource(() => null);
+    setProjectProviderUseSource(null);
   }
 
   async reconcile(): Promise<void> {
@@ -226,13 +327,14 @@ export class ProjectService implements ProjectOperations {
   }
 
   list(): ProjectSummary[] {
-    return [...this.#projects.values()].sort(
-      (left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
-    );
+    return [...this.#projects.values()]
+      .sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id))
+      .map((project) => this.#withProviderUse(project));
   }
 
   find(projectId: string): ProjectSummary | null {
-    return this.#projects.get(projectId) ?? null;
+    const project = this.#projects.get(projectId);
+    return project ? this.#withProviderUse(project) : null;
   }
 
   subscribe(listener: (event: ProjectServiceEvent) => void): () => void {
@@ -328,7 +430,11 @@ export class ProjectService implements ProjectOperations {
         chatCount: counts.get(agent.id) ?? 0,
       });
     }
-    return { project, agents: projectAgents, folders: await this.#folderState(project) };
+    return {
+      project: this.#withProviderUse(project),
+      agents: projectAgents,
+      folders: await this.#folderState(project),
+    };
   }
 
   get(projectId: string) {
@@ -501,8 +607,8 @@ export class ProjectService implements ProjectOperations {
       if (project.archivedAt !== null) return project;
       const next = this.#update(projectId, { archivedAt: new Date().toISOString() }, false);
       this.#changed(next, []);
-      return next;
-    });
+      return this.#withProviderUse(next);
+    }).pipe(Effect.tap(() => this.#syncProvidersOn()));
   }
 
   restore(projectId: string) {
@@ -511,8 +617,8 @@ export class ProjectService implements ProjectOperations {
       if (project.archivedAt === null) return project;
       const next = this.#update(projectId, { archivedAt: null }, false);
       this.#changed(next, []);
-      return next;
-    });
+      return this.#withProviderUse(next);
+    }).pipe(Effect.tap(() => this.#syncProvidersOn()));
   }
 
   delete(projectId: string) {
@@ -539,7 +645,8 @@ export class ProjectService implements ProjectOperations {
         null,
         project.agentIds.filter((agentId) => !created.has(agentId)),
       );
-    });
+      await Effect.runPromise(Effect.ignore(this.#options.providerUse?.set(projectId, null) ?? Effect.void));
+    }).pipe(Effect.tap(() => this.#syncProvidersOn()));
   }
 
   addFolder(input: ProjectFolderInput) {

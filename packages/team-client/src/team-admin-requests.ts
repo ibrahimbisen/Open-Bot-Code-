@@ -204,6 +204,10 @@ import {
   type ProviderEnvironmentProvider,
   type ProviderEnvironmentUpdate,
   type ProviderHostSignInStatus,
+  type ProviderInstanceRef,
+  type ProviderInstanceSetup,
+  type ProviderInstanceUpdate,
+  type ProviderModelNameChange,
   type ProviderModelVisibility,
   type ProviderModelVisibilityChange,
   type ProviderRuntimeSnapshot,
@@ -370,6 +374,7 @@ import {
   MEDIA_APPROVAL_CREDITS_ROUTES,
 } from "@codebot/contracts/team-protocol/media-approval-credits-v1";
 import { MEMORY_REVIEW_ROUTES } from "@codebot/contracts/team-protocol/memory-review-v1";
+import { MODEL_NAMES_ROUTES } from "@codebot/contracts/team-protocol/model-names-v1";
 import { MODEL_VISIBILITY_ROUTES } from "@codebot/contracts/team-protocol/model-visibility-v1";
 import { ONEPASSWORD_CONNECTOR_ROUTES } from "@codebot/contracts/team-protocol/onepassword-connector-v1";
 import { PASSWORD_MANAGERS_ROUTES } from "@codebot/contracts/team-protocol/password-managers-v1";
@@ -389,6 +394,10 @@ import {
   PROVIDER_ENVIRONMENT_ROUTES,
 } from "@codebot/contracts/team-protocol/provider-environment-v1";
 import { PROVIDER_HOST_SIGN_IN_ROUTES } from "@codebot/contracts/team-protocol/provider-host-sign-in-v1";
+import {
+  decodeProviderInstanceResponse,
+  PROVIDER_INSTANCES_ROUTES,
+} from "@codebot/contracts/team-protocol/provider-instances-v1";
 import type {
   ProviderSignInRelay,
   ProviderSignInRelayProvider,
@@ -1133,6 +1142,30 @@ export function setHostProviderEnvironment(
   );
 }
 
+export function getHostProviderInstance(
+  request: TeamApiRequest,
+  ref: ProviderInstanceRef,
+): Effect.Effect<ProviderInstanceSetup, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", PROVIDER_INSTANCES_ROUTES.settings, decodeProviderInstanceResponse, {
+      provider: ref.provider,
+      accountId: ref.accountId,
+    }),
+  );
+}
+
+export function setHostProviderInstance(
+  request: TeamApiRequest,
+  update: ProviderInstanceUpdate,
+): Effect.Effect<ProviderInstanceSetup, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", PROVIDER_INSTANCES_ROUTES.update, decodeProviderInstanceResponse, {
+      ...update,
+      variables: update.variables.map(({ name, value, sensitive }) => ({ name, value, sensitive })),
+    }),
+  );
+}
+
 export function getHostModelVisibility(
   request: TeamApiRequest,
   provider: AgentProviderRef,
@@ -1150,6 +1183,26 @@ export function setHostModelVisibility(
     request("POST", MODEL_VISIBILITY_ROUTES.update, decodeProviderModelVisibility, {
       provider: change.provider,
       shown: change.shown,
+    }),
+  );
+}
+
+export function getHostModelNames(
+  request: TeamApiRequest,
+  provider: AgentProviderRef,
+): Effect.Effect<ProviderModelVisibility, TeamAdminRequestError> {
+  return adminCall(() => request("POST", MODEL_NAMES_ROUTES.settings, decodeProviderModelVisibility, { provider }));
+}
+
+export function setHostModelName(
+  request: TeamApiRequest,
+  change: ProviderModelNameChange,
+): Effect.Effect<ProviderModelVisibility, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", MODEL_NAMES_ROUTES.update, decodeProviderModelVisibility, {
+      provider: change.provider,
+      id: change.id,
+      name: change.name,
     }),
   );
 }

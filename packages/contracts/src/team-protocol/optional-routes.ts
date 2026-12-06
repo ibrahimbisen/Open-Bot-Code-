@@ -112,6 +112,7 @@ import { MEDIA_APPROVAL_CREDITS_CODECS } from "./media-approval-credits-v1";
 import { MEMORY_REVIEW_CODECS } from "./memory-review-v1";
 import { MESSAGE_DELETE_CODECS } from "./message-delete-v1";
 import { MESSAGE_PINS_CODECS } from "./message-pins-v1";
+import { MODEL_NAMES_CODECS } from "./model-names-v1";
 import { MODEL_STEERING_CODECS } from "./model-steering-v1";
 import { MODEL_VISIBILITY_KEPT_CODECS } from "./model-visibility-kept-v1";
 import { MODEL_VISIBILITY_CODECS } from "./model-visibility-v1";
@@ -133,6 +134,7 @@ import { PROVIDER_DEFAULT_CODECS } from "./provider-default-v1";
 import { PROVIDER_DETECTION_CODECS } from "./provider-detection-v1";
 import { PROVIDER_ENVIRONMENT_CODECS } from "./provider-environment-v1";
 import { PROVIDER_HOST_SIGN_IN_CODECS } from "./provider-host-sign-in-v1";
+import { PROVIDER_INSTANCES_CODECS } from "./provider-instances-v1";
 import { PROVIDER_MODEL_SOURCE_CODECS } from "./provider-model-source-v1";
 import { PROVIDER_SIGN_IN_RELAY_V2_CODECS } from "./provider-sign-in-relay-v2";
 import { PROVIDER_SIGN_OUT_CODECS } from "./provider-sign-out-v1";
@@ -246,6 +248,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...PROVIDER_MODEL_SOURCE_CODECS,
   ...MODEL_VISIBILITY_CODECS,
   ...MODEL_VISIBILITY_KEPT_CODECS,
+  ...MODEL_NAMES_CODECS,
   ...SERVER_AUDIT_CODECS,
   ...PROVIDER_DEFAULT_CODECS,
   ...DISCORD_ACCESS_CODECS,
@@ -297,6 +300,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...MEDIA_APPROVAL_CREDITS_CODECS,
   ...MEDIA_APPROVAL_CHOICE_CODECS,
   ...PROVIDER_ENVIRONMENT_CODECS,
+  ...PROVIDER_INSTANCES_CODECS,
   ...PROVIDER_ACCOUNT_MODELS_CODECS,
   ...PROVIDER_ACCOUNT_POOL_CODECS,
   ...PROVIDER_ACCOUNT_KEYS_CODECS,

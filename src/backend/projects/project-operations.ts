@@ -19,6 +19,7 @@ import type {
   SetProjectChatArchivedInput,
   SetProjectChatPinnedInput,
   SetProjectChatRuntimeInput,
+  SetProjectProviderUseInput,
   StartProjectChatInput,
   UpdateProjectAgentInput,
   UpdateProjectInput,
@@ -43,6 +44,7 @@ export interface ProjectOperations {
   get(projectId: string): Effect.Effect<ProjectDetail, ProjectFailed>;
   create(input: CreateProjectInput, ownerId: string | null): Effect.Effect<ProjectDetail, ProjectFailed>;
   update(input: UpdateProjectInput): Effect.Effect<ProjectDetail, ProjectFailed>;
+  setProviderUse(input: SetProjectProviderUseInput): Effect.Effect<ProjectDetail, ProjectFailed>;
   archive(projectId: string): Effect.Effect<ProjectSummary, ProjectFailed>;
   restore(projectId: string): Effect.Effect<ProjectSummary, ProjectFailed>;
   delete(projectId: string): Effect.Effect<void, ProjectFailed>;

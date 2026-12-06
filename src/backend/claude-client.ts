@@ -31,6 +31,7 @@ import {
   type AgentContextCategoryUsage,
   type AgentReasoningEffort,
   agentProviderName,
+  claudeLaunchFlags,
   defaultProviderModel,
   newAgentModel,
 } from "@codebot/contracts/ipc";
@@ -1882,6 +1883,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (handoff) this.#reportMcpDrops?.(this.provider, handoff.dropped);
     const mcpServers = handoff ? { ...(mcpConfigFile ? {} : handoff.servers), ...codeBotServers } : {};
     const extraArgs: Record<string, string | null> = {
+      ...claudeLaunchFlags(this.#cli.launchArguments ?? []),
       ...(claudeTakesPromptSnapshotFlag(this.#cli.version) ? { "system-prompt-snapshot": "off" } : {}),
       ...(mcpConfigFile ? { "mcp-config": mcpConfigFile } : {}),
       ...(config.chrome ? { chrome: null } : { "no-chrome": null }),

@@ -6,6 +6,7 @@ import {
   type ProjectDetail,
   type ProjectRuntime,
 } from "@codebot/contracts/ipc";
+import { PROJECT_PROVIDER_USE_CAPABILITY } from "@codebot/contracts/team-protocol/projects-v1";
 import {
   Alert,
   AlertContent,
@@ -29,13 +30,15 @@ import {
 import { useText } from "@codebot/ui/text";
 import { createEffect, createSignal, For, Show, untrack } from "solid-js";
 import { useAgents } from "../agents/agents-context";
+import { useServers } from "../servers/servers-context";
 import { AccessLevelPicker, ProjectColorPicker, ProjectRoleInput } from "./ProjectFormParts";
 import { ProjectModelPicker } from "./ProjectModelPicker";
+import { ProjectProvidersSection } from "./ProjectProvidersSection";
 import { runtimeOfProfile } from "./project-runtime";
 import { projectSlots } from "./project-slots";
 import { useProjects } from "./projects-context";
 
-const SECTIONS = ["general", "folders", "agents", "danger"] as const;
+const SECTIONS = ["general", "folders", "agents", "providers", "danger"] as const;
 type Section = (typeof SECTIONS)[number];
 
 export function ProjectSettingsDialog(props: { projectId: string; onClose: () => void }) {
@@ -44,6 +47,9 @@ export function ProjectSettingsDialog(props: { projectId: string; onClose: () =>
   const [section, setSection] = createSignal<Section>("general");
   const project = () => projects.project(props.projectId);
   const detail = () => projects.detailOf(props.projectId);
+  const { activeServer, activeServerSupportsCapability } = useServers();
+  const providerUseServed = () =>
+    activeServer()?.kind !== "remote" || activeServerSupportsCapability(PROJECT_PROVIDER_USE_CAPABILITY);
 
   createEffect(
     () => props.projectId,
@@ -82,6 +88,9 @@ export function ProjectSettingsDialog(props: { projectId: string; onClose: () =>
                     <Tabs.Trigger value="general">{t("project.settings.general")}</Tabs.Trigger>
                     <Tabs.Trigger value="folders">{t("project.settings.folders")}</Tabs.Trigger>
                     <Tabs.Trigger value="agents">{t("project.settings.agents")}</Tabs.Trigger>
+                    <Show when={providerUseServed()}>
+                      <Tabs.Trigger value="providers">{t("project.settings.providers")}</Tabs.Trigger>
+                    </Show>
                     <Tabs.Trigger value="danger">{t("project.settings.danger")}</Tabs.Trigger>
                   </Tabs.List>
                   <Tabs.Content value="general" class="project-settings-panel">
@@ -93,6 +102,11 @@ export function ProjectSettingsDialog(props: { projectId: string; onClose: () =>
                   <Tabs.Content value="agents" class="project-settings-panel">
                     <AgentsSection projectId={current().id} detail={detail()} />
                   </Tabs.Content>
+                  <Show when={providerUseServed()}>
+                    <Tabs.Content value="providers" class="project-settings-panel">
+                      <ProjectProvidersSection projectId={current().id} detail={detail()} />
+                    </Tabs.Content>
+                  </Show>
                   <Tabs.Content value="danger" class="project-settings-panel">
                     <DangerSection projectId={current().id} onClose={props.onClose} />
                   </Tabs.Content>
@@ -211,6 +225,7 @@ function GeneralSection(props: { projectId: string }) {
       </Field>
       <Field label={t("project.field.model")} description={t("project.field.modelHint")}>
         <ProjectModelPicker
+          projectId={props.projectId}
           variant="field"
           runtime={shownRuntime()}
           label={t("project.field.model")}
@@ -512,6 +527,7 @@ function AgentForm(props: { projectId: string; agent: ProjectAgent | null; onDon
       </Field>
       <Field label={t("project.agent.model")}>
         <ProjectModelPicker
+          projectId={props.projectId}
           variant="field"
           runtime={shownRuntime()}
           label={t("project.agent.model")}

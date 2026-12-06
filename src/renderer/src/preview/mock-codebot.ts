@@ -151,8 +151,10 @@ import {
   nextBrowserProfileHue,
   normalizeMcpConfig,
   type OpenAttachmentInput,
+  type OpenCodeServerSettings,
   type OpenSharedFileInput,
   type OpenWorkspaceFileInput,
+  openCodeServerUrl,
   type PinnedMessage,
   type PinnedMessagesSnapshot,
   PLAN_CONTINUATION_ITEM_TYPE,
@@ -161,9 +163,11 @@ import {
   type ProviderDetectionSettings,
   type ProviderEnvironment,
   type ProviderEnvironmentProvider,
+  type ProviderInstanceSetup,
   type ProviderModelVisibility,
   parseAgentAccessChange,
   parseBrowserProxyAddress,
+  parseProviderModelNameChange,
   parseProviderModelVisibilityChange,
   parseSetMcpAccessInput,
   providerEnvironmentProblem,
@@ -527,6 +531,9 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     { name: string; value: string; sensitive: boolean }[]
   >();
   const shownModels = new Map<string, readonly string[]>();
+  const customModelNames = new Map<string, string>();
+  const customNameOf = (provider: string, id: string) => customModelNames.get(`${provider}\u0000${id}`);
+  const providerInstances = new Map<string, ProviderInstanceSetup>();
   let agentAccess: AgentAccessChange = { revision: 0, everyone: {}, roles: [] };
   let serverAudit: ServerAuditEntry[] = clone(STORY_SERVER_AUDIT_ENTRIES);
   const agentMemoryLimitListeners = new Set<(preference: AgentMemoryLimitPreference) => void>();
@@ -755,6 +762,13 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
   const sentReceipts = new Map<string, QueuedMessageReceipt>();
 
   const providerApiKeys = new Set<AgentProviderId>();
+  let openCodeServer: OpenCodeServerSettings = {
+    mode: "local",
+    url: "",
+    username: "",
+    folder: "",
+    passwordSaved: false,
+  };
 
   const agentListeners = new Set<Listener<AgentEvent>>();
   const updateListeners = new Set<Listener<UpdateStatus>>();
@@ -929,7 +943,10 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     const shown = shownModels.get(provider);
     return clone({
       provider,
-      models: listed.map((model) => ({ id: model.id, name: model.name })),
+      models: listed.map((model) => {
+        const customName = customNameOf(provider, model.id);
+        return customName ? { id: model.id, name: model.name, customName } : { id: model.id, name: model.name };
+      }),
       shown: listed.filter((model) => !shown || shown.includes(model.id)).map((model) => model.id),
       changed: shown !== undefined,
     });
@@ -1738,6 +1755,21 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
       provider,
       status: providerApiKeys.has(provider) ? "saved" : "missing",
     }),
+    getOpenCodeServer: async () => ({ ...openCodeServer }),
+    setOpenCodeServer: async (update) => {
+      openCodeServer = {
+        mode: update.mode,
+        url: update.url.trim(),
+        username: update.username.trim(),
+        folder: update.folder.trim(),
+        passwordSaved: update.clearPassword ? false : openCodeServer.passwordSaved || Boolean(update.password),
+      };
+      return { ...openCodeServer };
+    },
+    checkOpenCodeServer: async (input) =>
+      openCodeServerUrl(input.url)
+        ? { status: "connected", version: "2.4.5" }
+        : { status: "invalid-url", version: null },
     providerRuntimes: mockProviderRuntimes.providerRuntimes,
     openUrl: async () => undefined,
     openHtmlInBrowser: async () => undefined,
@@ -2195,14 +2227,16 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
       },
       listModels: async (serverId) =>
         clone([
-          ...allModels().filter((model) => {
-            const shown = shownModels.get(model.provider);
-            return (
-              !shown ||
-              shown.includes(model.id) ||
-              agents.some((agent) => agent.provider === model.provider && agent.model === model.id)
-            );
-          }),
+          ...allModels()
+            .filter((model) => {
+              const shown = shownModels.get(model.provider);
+              return (
+                !shown ||
+                shown.includes(model.id) ||
+                agents.some((agent) => agent.provider === model.provider && agent.model === model.id)
+              );
+            })
+            .map((model) => ({ ...model, name: customNameOf(model.provider, model.id) ?? model.name })),
           ...(serverId === storyForeignServerId ? [STORY_FOREIGN_MODEL] : []),
         ]),
       listAgents: async (serverId) =>
@@ -3796,11 +3830,54 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
           })),
         };
       },
+      getProviderInstance: async ({ provider, accountId }): Promise<ProviderInstanceSetup> =>
+        clone(
+          providerInstances.get(`${provider}:${accountId}`) ?? {
+            provider,
+            accountId,
+            variables: [],
+            cliPath: null,
+            launchArguments: [],
+          },
+        ),
+      setProviderInstance: async (update): Promise<ProviderInstanceSetup> => {
+        let accountId = update.accountId;
+        if (!accountId) {
+          const created = `a${Date.now().toString(16).padStart(16, "0").slice(-16)}`;
+          accountId = created;
+          changeProviderAccounts(update.provider, (accounts) => [
+            ...accounts,
+            { id: created, label: update.label ?? null, email: null, state: "signed-out", message: null },
+          ]);
+        }
+        const setup: ProviderInstanceSetup = {
+          provider: update.provider,
+          accountId,
+          variables: update.variables.map((variable) => ({
+            name: variable.name.trim(),
+            value: variable.sensitive ? "" : (variable.value ?? ""),
+            sensitive: variable.sensitive,
+            stored: variable.sensitive,
+          })),
+          cliPath: update.cliPath?.trim() || null,
+          launchArguments: update.launchArguments.filter((argument) => argument.trim() !== ""),
+        };
+        providerInstances.set(`${update.provider}:${accountId}`, setup);
+        return clone(setup);
+      },
       getModelVisibility: async (provider) => modelVisibility(provider),
       setModelVisibility: async (input) => {
         const change = parseProviderModelVisibilityChange(input);
         if (change.shown === null) shownModels.delete(change.provider);
         else shownModels.set(change.provider, change.shown);
+        emitAgentEvent({ type: "status", status: clone(agentStatus) });
+        return modelVisibility(change.provider);
+      },
+      setModelName: async (input) => {
+        const change = parseProviderModelNameChange(input);
+        const key = `${change.provider}\u0000${change.id}`;
+        if (change.name === null) customModelNames.delete(key);
+        else customModelNames.set(key, change.name);
         emitAgentEvent({ type: "status", status: clone(agentStatus) });
         return modelVisibility(change.provider);
       },

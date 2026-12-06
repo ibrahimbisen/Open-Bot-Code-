@@ -12,9 +12,10 @@ const USAGE = `Usage: bun scripts/dynamic-island-board-e2e.ts --debug-port=<port
 Drives a running development app that has its own profile, was started with
 --remote-debugging-port=<debug port> and --inspect=127.0.0.1:<inspector port>, and uses a fake Codex CLI
 (scripts/dev-automation/bench-fake-codex.ts) that writes its log to <path>. The profile must have at
-least 7 agents and the Dynamic Island window must be open. The script makes one agent reply, makes 4
+least 7 agents. The script turns the Dynamic Island on when it is off. The script makes one agent reply, makes 4
 agents work, makes one agent ask a question and one agent ask for an approval. It then uses the agent
-list of the island: it approves, answers, opens a chat, and writes
+list of the island: it approves, answers, opens a chat. Last, one agent ends its turn while two of its
+subagents still run, and the script checks that the agent stays under Working until they end. It writes
 .codebot-build/dynamic-island-board/report.json and screenshots. Do not point it at a profile that has
 real chats.`;
 
@@ -37,7 +38,7 @@ interface BoardDom {
   state: string | null;
   focus: string | null;
   needsYou: { name: string; open: boolean; time: string; datetime: string | null }[];
-  working: { name: string; time: string }[];
+  working: { name: string; time: string; datetime: string | null; task: string; subagents: string }[];
   replies: { name: string; time: string; datetime: string | null }[];
   buttons: string[];
   options: string[];
@@ -107,6 +108,12 @@ async function inMain(statement: string): Promise<void> {
   await main.evaluate(`(() => { const w = ${WINDOW}; if (!w) throw new Error("no main window"); ${statement}; })()`);
 }
 
+if (!pages().some((candidate) => candidate.url().includes("surface=dynamic-island"))) {
+  await page.evaluate(async () => {
+    const preference = await window.codebot.dynamicIsland.getPreference();
+    await window.codebot.dynamicIsland.setPreference({ ...preference, enabled: true });
+  });
+}
 const islandPage = await until(
   "the Dynamic Island page is open",
   async () => pages().find((candidate) => candidate.url().includes("surface=dynamic-island")) ?? null,
@@ -143,6 +150,9 @@ async function boardDom(): Promise<BoardDom> {
       working: rows(".island-board-working").map((row) => ({
         name: text(row.querySelector(".island-board-name")),
         time: text(row.querySelector(".island-board-time")),
+        datetime: row.querySelector(".island-board-time")?.getAttribute("datetime") ?? null,
+        task: text(row.querySelector(".island-board-text")),
+        subagents: text(row.querySelector("[data-kind='subagents']")),
       })),
       replies: rows(".island-board-reply").map((row) => ({
         name: text(row.querySelector(".island-board-name")),
@@ -179,6 +189,11 @@ interface CodexEvent {
   serverRequest?: string;
   serverResponse?: string;
   result?: unknown;
+  turnId?: string;
+  turnEnded?: string;
+  subagentsStarted?: string[];
+  subagentsEnded?: string[];
+  at?: number;
 }
 
 function codexEvents(): CodexEvent[] {
@@ -399,6 +414,73 @@ await check("Open chat of a reply opens the chat", async () => {
   await shot("reply-open");
   await row.getByRole("button", { name: "Open chat" }).click({ timeout: 10_000 });
   await until("the main window opens the chat", openedChat, (name) => name === nameOf.get(replier.id));
+});
+
+await check("an agent with an ended turn and running subagents stays under Working until they end", async () => {
+  const helper = workers.at(-1);
+  assert.ok(helper);
+  await inMain("w.hide()");
+  const before = codexEvents().length;
+  const newEvents = () => codexEvents().slice(before);
+  await send(helper.id, "Start two helpers in the background. [subagents] [short]");
+  const started = await until(
+    "the fake Codex starts the subagents",
+    async () => newEvents().find((event) => event.subagentsStarted !== undefined),
+    Boolean,
+  );
+  assert.ok(started?.turnId && started.at);
+  const parentTurn = started.turnId;
+  const ended = await until(
+    "the turn of the agent ends",
+    async () => newEvents().find((event) => event.turnEnded === parentTurn),
+    Boolean,
+  );
+  const listed = await until("the island lists the agent under Working with its subagents", board, (value) =>
+    value.working.some((item) => item.agent.id === helper.id && item.turnId === null && item.subagents === 2),
+  );
+  assert.ok(!newEvents().some((event) => event.subagentsEnded !== undefined), "the subagents ended before the check");
+  const item = listed.working.find((entry) => entry.agent.id === helper.id);
+  assert.ok(item?.startedAt);
+  assert.equal(item.task, "2 subagents running");
+  const startedAt = Date.parse(item.startedAt);
+  assert.ok(Math.abs(startedAt - (started.at ?? 0)) < 5_000, `startedAt ${item.startedAt}, spawn ${started.at}`);
+  assert.ok(startedAt <= (ended?.at ?? 0), `startedAt ${item.startedAt} is after the turn end ${ended?.at}`);
+  assert.ok(!listed.replies.some((reply) => reply.agent.id === helper.id), "the agent is also under New replies");
+  assert.ok(!listed.finished.some((entry) => entry.agent.id === helper.id), "the agent is also under Finished");
+  const value = await presentation();
+  assert.ok(
+    value.mode === "working" && value.working.some((entry) => entry.agent.id === helper.id),
+    `the compact island does not show the agent as working: ${value.mode}`,
+  );
+  await hoverIsland();
+  await showAll();
+  const dom = await until(
+    "the list shows the agent with its subagents",
+    boardDom,
+    (state) => state.working.some((row) => row.name === helper.name && row.subagents === "2"),
+    10_000,
+  );
+  await shot("subagents-working");
+  const row = dom.working.find((entry) => entry.name === helper.name);
+  assert.ok(row);
+  assert.equal(row.task, "2 subagents running");
+  assert.equal(row.datetime, item.startedAt);
+  assert.match(row.time, ELAPSED_LABEL);
+  await islandWindow.mouse.move(2, 370);
+  await until(
+    "the subagents end",
+    async () => newEvents().some((event) => event.subagentsEnded !== undefined),
+    Boolean,
+  );
+  const after = await until(
+    "the agent leaves Working",
+    board,
+    (state) =>
+      !state.working.some((entry) => entry.agent.id === helper.id) &&
+      state.finished.some((entry) => entry.agent.id === helper.id),
+  );
+  notes.push(`after the subagents: replies ${after.replies.map((reply) => nameOf.get(reply.agent.id)).join(", ")}`);
+  await shot("subagents-ended");
 });
 
 main.close();

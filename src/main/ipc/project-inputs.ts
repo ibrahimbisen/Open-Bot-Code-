@@ -5,6 +5,7 @@ import {
   type CreateProjectInput,
   isAvatarColor,
   isProjectAccessLevel,
+  isProjectProviderUse,
   isProjectRuntime,
   type ListProjectChatsInput,
   PROJECT_CHAT_ARCHIVE_FILTERS,
@@ -19,6 +20,7 @@ import {
   type SetProjectChatArchivedInput,
   type SetProjectChatPinnedInput,
   type SetProjectChatRuntimeInput,
+  type SetProjectProviderUseInput,
   type StartProjectChatInput,
   type UpdateProjectAgentInput,
   type UpdateProjectInput,
@@ -123,6 +125,21 @@ export function parseUpdateProject(value: unknown): UpdateProjectInput {
   if (value.mainFolder !== undefined) fields.mainFolder = folderPath(value.mainFolder, "mainFolder");
   if (Object.keys(fields).length === 1) throw new Error("A project update is required.");
   return fields;
+}
+
+export function parseSetProjectProviderUse(value: unknown): SetProjectProviderUseInput {
+  if (!isObject(value) || !isProjectProviderUse(value.providerUse))
+    throw new Error("Invalid project provider settings.");
+  const { providers, offAccounts } = value.providerUse;
+  return {
+    projectId: parseProjectId(value.projectId),
+    providerUse: {
+      providers: { ...providers },
+      offAccounts: Object.fromEntries(
+        Object.entries(offAccounts).map(([provider, accounts]) => [provider, [...new Set(accounts)]]),
+      ),
+    },
+  };
 }
 
 export function parseChooseProjectFolder(value: unknown): ChooseProjectFolderInput {

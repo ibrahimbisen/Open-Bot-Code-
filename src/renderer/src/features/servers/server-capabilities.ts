@@ -109,6 +109,7 @@ export function serverSupportsCapability(
       capability === "cache-expiry-compaction-v1" ||
       capability === "media-approval-credits-v1" ||
       capability === "model-visibility-v1" ||
+      capability === "model-names-v1" ||
       capability === "claude-api-key-v1" ||
       capability === "codex-api-key-v1" ||
       capability === "mistral-code-sign-in-v1" ||

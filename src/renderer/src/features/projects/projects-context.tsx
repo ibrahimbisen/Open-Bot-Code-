@@ -7,6 +7,7 @@ import type {
   ProjectChatRef,
   ProjectDetail,
   ProjectFolderChange,
+  ProjectProviderUse,
   ProjectRuntime,
   ProjectSummary,
   UpdateProjectAgentInput,
@@ -304,6 +305,16 @@ const Projects = createSimpleContext({
       return detail;
     }
 
+    async function setProviderUse(projectId: string, providerUse: ProjectProviderUse): Promise<ProjectDetail> {
+      const detail = await port.setProviderUse({ projectId, providerUse });
+      setState((current) => {
+        current.details[detail.project.id] = detail;
+        const index = current.projects.findIndex((entry) => entry.id === detail.project.id);
+        if (index >= 0) current.projects[index] = detail.project;
+      });
+      return detail;
+    }
+
     async function archiveProject(projectId: string): Promise<void> {
       try {
         await port.archive(projectId);
@@ -526,6 +537,7 @@ const Projects = createSimpleContext({
       setPickerOpen,
       createProject,
       updateProject,
+      setProviderUse,
       archiveProject,
       restoreProject,
       deleteProject,

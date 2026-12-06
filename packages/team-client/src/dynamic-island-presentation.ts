@@ -17,6 +17,8 @@ import {
   type QueueSnapshot,
 } from "@codebot/contracts/ipc";
 
+const BACKGROUND_WORK_ID = "background";
+
 type PromptEvent = Extract<AgentEvent, { type: "prompt" }>;
 type BrowserTakeoverEvent = Extract<AgentEvent, { type: "browser-takeover-requested" }>;
 type AttentionCandidate =
@@ -27,6 +29,8 @@ type AttentionCandidate =
 
 export interface DynamicIslandText {
   taskWorking: string;
+  subagentsRunning: (count: number) => string;
+  backgroundRunning: (count: number) => string;
   questionHeader: string;
   questionText: string;
   optionFallback: (number: number) => string;
@@ -53,6 +57,7 @@ export interface DynamicIslandPresentationInput {
   failedTurns: Record<string, string | undefined>;
   subagents?: Record<string, number>;
   backgroundWork?: Record<string, number>;
+  backgroundSince?: Record<string, string>;
 }
 
 export interface DynamicIslandBoardSources {
@@ -139,7 +144,7 @@ export function createDynamicIslandPresentation(
     .slice(0, 3)
     .map((agent) => ({
       agent: agentIdentity(agent),
-      task: currentTask(agent.id, input.queues, text),
+      task: currentTask(agent.id, input, text),
       turnId: input.activeTurns[agent.id] ?? null,
     }));
   if (working.length > 0) return { serverId: input.serverId, mode: "working", working };
@@ -174,18 +179,15 @@ export function createDynamicIslandBoard(
   );
   const waiting = new Set(attention.map((entry) => entry.item.agent.id));
   const workingAgents = visibleAgents.filter((agent) => !waiting.has(agent.id) && isAgentWorking(agent.id, input));
-  const working = workingAgents.map((agent) => {
-    const workId = dynamicIslandWorkId(agent.id, input);
-    return {
-      serverId: input.serverId,
-      agent: agentIdentity(agent),
-      task: currentTask(agent.id, input.queues, text),
-      turnId: input.activeTurns[agent.id] ?? null,
-      startedAt: workId ? sources.workStart(agent.id, workId) : null,
-      subagents: islandCount(input.subagents?.[agent.id] ?? 0),
-      background: islandCount(input.backgroundWork?.[agent.id] ?? 0),
-    };
-  });
+  const working = workingAgents.map((agent) => ({
+    serverId: input.serverId,
+    agent: agentIdentity(agent),
+    task: currentTask(agent.id, input, text),
+    turnId: input.activeTurns[agent.id] ?? null,
+    startedAt: workStartedAt(agent.id, input, sources),
+    subagents: islandCount(input.subagents?.[agent.id] ?? 0),
+    background: islandCount(input.backgroundWork?.[agent.id] ?? 0),
+  }));
   const workingIds = new Set(workingAgents.map((agent) => agent.id));
   const idleAgents = visibleAgents.filter((agent) => !workingIds.has(agent.id) && !waiting.has(agent.id));
   const replies = unreadMessages(input, idleAgents).map((message) => ({
@@ -224,8 +226,14 @@ export function mergeDynamicIslandBoards(boards: readonly DynamicIslandBoard[]):
   };
 }
 
-function dynamicIslandWorkId(agentId: string, input: DynamicIslandPresentationInput): string | null {
-  return runningDelivery(input.queues[agentId])?.id ?? input.activeTurns[agentId] ?? null;
+function workStartedAt(
+  agentId: string,
+  input: DynamicIslandPresentationInput,
+  sources: DynamicIslandBoardSources,
+): string {
+  const workId = runningDelivery(input.queues[agentId])?.id ?? input.activeTurns[agentId];
+  if (workId) return sources.workStart(agentId, workId);
+  return input.backgroundSince?.[agentId] ?? sources.workStart(agentId, BACKGROUND_WORK_ID);
 }
 
 function dynamicIslandAttentionKey(candidate: AttentionCandidate): string {
@@ -263,11 +271,27 @@ function messageTimestamp(value: string): number {
 }
 
 function isAgentWorking(agentId: string, input: DynamicIslandPresentationInput): boolean {
-  return Boolean(input.activeTurns[agentId]) || Boolean(runningDelivery(input.queues[agentId]));
+  return (
+    Boolean(input.activeTurns[agentId]) ||
+    Boolean(runningDelivery(input.queues[agentId])) ||
+    (input.subagents?.[agentId] ?? 0) > 0 ||
+    (input.backgroundWork?.[agentId] ?? 0) > 0
+  );
 }
 
-function currentTask(agentId: string, queues: Record<string, QueueSnapshot>, text: DynamicIslandText): string {
-  return truncate(runningDelivery(queues[agentId])?.text.trim() || text.taskWorking, 240);
+function currentTask(agentId: string, input: DynamicIslandPresentationInput, text: DynamicIslandText): string {
+  const delivery = runningDelivery(input.queues[agentId])?.text.trim();
+  return truncate(
+    delivery || (input.activeTurns[agentId] ? text.taskWorking : backgroundTask(agentId, input, text)),
+    240,
+  );
+}
+
+function backgroundTask(agentId: string, input: DynamicIslandPresentationInput, text: DynamicIslandText): string {
+  const subagents = input.subagents?.[agentId] ?? 0;
+  if (subagents > 0) return text.subagentsRunning(subagents);
+  const background = input.backgroundWork?.[agentId] ?? 0;
+  return background > 0 ? text.backgroundRunning(background) : text.taskWorking;
 }
 
 function runningDelivery(snapshot: QueueSnapshot | undefined) {

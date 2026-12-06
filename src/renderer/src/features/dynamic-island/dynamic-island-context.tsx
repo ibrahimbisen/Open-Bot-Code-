@@ -138,6 +138,8 @@ function islandText(): DynamicIslandText {
   const { t, errorMessage } = currentText();
   return {
     taskWorking: t("island.task.working"),
+    subagentsRunning: (count) => t("island.task.subagents", { count }),
+    backgroundRunning: (count) => t("island.board.background", { count }),
     questionHeader: t("island.question.defaultHeader"),
     questionText: t("island.question.defaultText"),
     optionFallback: (number) => t("island.question.optionFallback", { number }),

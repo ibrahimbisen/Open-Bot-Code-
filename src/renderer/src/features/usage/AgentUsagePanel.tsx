@@ -36,6 +36,7 @@ import { createEffect, createStore, onSettled, Show } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { createPageHeaderFrame } from "../window/page-header-frame";
 import { createBackgroundRefresh } from "./background-refresh";
+import { withModelNames } from "./usage-model-names";
 import { type UsagePort, usagePort } from "./usage-port";
 
 interface AgentUsagePanelProps {
@@ -87,10 +88,14 @@ export function AgentUsagePanel(props: AgentUsagePanelProps) {
         draft.result = null;
       });
     try {
-      const [result, agents] = await Promise.all([
+      const [report, agents, models] = await Promise.all([
         port().agent.getHostAnalytics({ ...range }, serverId),
         port().agent.listAgents(serverId),
+        port()
+          .agent.listModels(serverId)
+          .catch(() => []),
       ]);
+      const result = report && withModelNames(report, models);
       if (request === generation && props.serverId === serverId && state.range.agentId === agentId)
         setState((draft) => {
           draft.agents = agents;

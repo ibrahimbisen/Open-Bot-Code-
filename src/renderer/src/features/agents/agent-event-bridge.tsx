@@ -96,6 +96,7 @@ export function AgentEventBridge() {
   const { applyAgentStatus, refreshAgentProviders } = useProviders();
   const {
     agentList,
+    modelOptions,
     setModelOptions,
     explicitlyOpenedAgentChatId,
     applyStoredAgents,
@@ -487,8 +488,11 @@ export function AgentEventBridge() {
           errorBanners.noteError(key, event.message, message);
           setConversationErrors((current) => ({ ...current, [key]: message }));
           const provider = event.provider ? providerDisplayName(event.provider) : null;
-          const run =
-            provider && event.model ? currentText().t("agent.error.run", { provider, model: event.model }) : provider;
+          const model =
+            event.model &&
+            (modelOptions().find((option) => option.provider === event.provider && option.id === event.model)?.name ??
+              event.model);
+          const run = provider && model ? currentText().t("agent.error.run", { provider, model }) : provider;
           const link = event.link;
           const details = agentErrorDetails(event.message, message);
           const notice = isRetryNotice(event.message);

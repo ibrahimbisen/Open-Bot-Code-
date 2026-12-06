@@ -95,6 +95,7 @@ import type { ProviderDetection } from "../provider-detection";
 import type { ProviderDetectionSettingsStore } from "../provider-detection-settings-store";
 import type { ProviderEnvironmentControl } from "../provider-environment-store";
 import type { ProviderHostSignIns } from "../provider-host-sign-ins";
+import type { ProviderInstanceControl } from "../provider-instance-store";
 import type { ProviderRuntimeManager } from "../provider-runtime-manager";
 import type { PushNotificationService } from "../push-notifications";
 import type { RemoteScreenGateway } from "../remote-screen-gateway";
@@ -497,11 +498,12 @@ export interface TeamApiAdmin {
   browserTabLimit?: BrowserTabLimitControl;
   claudeCompactWindow?: ClaudeCompactWindowControl;
   providerEnvironment?: Pick<ProviderEnvironmentControl, "get" | "set">;
+  providerInstances?: Pick<ProviderInstanceControl, "get" | "set">;
   providerDetection?: {
     detection: Pick<ProviderDetection, "scanModelServers" | "scanAgents" | "discoverModels">;
     settings: Pick<ProviderDetectionSettingsStore, "get" | "set">;
   };
-  modelVisibility?: Pick<ModelVisibility, "settings" | "set" | "picker" | "listings" | "kept">;
+  modelVisibility?: Pick<ModelVisibility, "settings" | "set" | "picker" | "listings" | "kept" | "rename" | "named">;
   defaultProvider?: TeamApiDefaultProvider;
   routineResults?: TeamApiRoutineResults;
   routineRunCommand?: Pick<AgentService, "listAgents" | "automationRunCommand">;

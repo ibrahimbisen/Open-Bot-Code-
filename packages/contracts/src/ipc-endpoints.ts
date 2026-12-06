@@ -510,7 +510,11 @@ import type {
   WhatsAppOverview,
   WhatsAppSenderInput,
 } from "./ipc-messaging";
-import type { ProviderModelVisibility, ProviderModelVisibilityChange } from "./ipc-model-visibility";
+import type {
+  ProviderModelNameChange,
+  ProviderModelVisibility,
+  ProviderModelVisibilityChange,
+} from "./ipc-model-visibility";
 import type {
   NotificationOpenedEvent,
   NotificationPreference,
@@ -521,6 +525,12 @@ import type {
   OnePasswordConnectorStatus,
   OnePasswordHostConnectInput,
 } from "./ipc-onepassword-connector";
+import type {
+  OpenCodeServerCheck,
+  OpenCodeServerCheckInput,
+  OpenCodeServerSettings,
+  OpenCodeServerUpdate,
+} from "./ipc-opencode-server";
 import type { PasswordManagerConnectInput, PasswordManagerId, PasswordManagerStatus } from "./ipc-password-managers";
 import type {
   ChooseProjectFolderInput,
@@ -546,6 +556,7 @@ import type {
   SetProjectChatArchivedInput,
   SetProjectChatPinnedInput,
   SetProjectChatRuntimeInput,
+  SetProjectProviderUseInput,
   StartProjectChatInput,
   UpdateProjectAgentInput,
   UpdateProjectInput,
@@ -562,6 +573,7 @@ import type {
   ProviderEnvironmentProvider,
   ProviderEnvironmentUpdate,
 } from "./ipc-provider-environment";
+import type { ProviderInstanceRef, ProviderInstanceSetup, ProviderInstanceUpdate } from "./ipc-provider-instances";
 import type {
   AcknowledgeFailedTurnInput,
   BusyMessageModePreference,
@@ -925,6 +937,9 @@ export const IPC_ENDPOINTS = {
     signOutProvider: request<AgentProviderId, AgentStatus>()("app:sign-out-provider"),
     providerUsageResets: request<AgentProviderId, ProviderUsageResets[]>()("app:provider-usage-resets"),
     resetProviderUsage: request<ResetProviderUsageInput, ProviderUsageResetOutcome>()("app:reset-provider-usage"),
+    getOpenCodeServer: request<undefined, OpenCodeServerSettings>()("app:get-opencode-server"),
+    setOpenCodeServer: request<OpenCodeServerUpdate, OpenCodeServerSettings>()("app:set-opencode-server"),
+    checkOpenCodeServer: request<OpenCodeServerCheckInput, OpenCodeServerCheck>()("app:check-opencode-server"),
   },
   providerRuntimes: {
     getStatus: request<undefined, ProviderRuntimeSnapshot>()("provider-runtimes:get-status"),
@@ -1378,11 +1393,20 @@ export const IPC_ENDPOINTS = {
     setProviderEnvironment: scopedRequest<ProviderEnvironmentUpdate, ProviderEnvironment, "required">()(
       "host-admin:set-provider-environment",
     ),
+    getProviderInstance: scopedRequest<ProviderInstanceRef, ProviderInstanceSetup, "required">()(
+      "host-admin:get-provider-instance",
+    ),
+    setProviderInstance: scopedRequest<ProviderInstanceUpdate, ProviderInstanceSetup, "required">()(
+      "host-admin:set-provider-instance",
+    ),
     getModelVisibility: scopedRequest<AgentProviderRef, ProviderModelVisibility, "required">()(
       "host-admin:get-model-visibility",
     ),
     setModelVisibility: scopedRequest<ProviderModelVisibilityChange, ProviderModelVisibility, "required">()(
       "host-admin:set-model-visibility",
+    ),
+    setModelName: scopedRequest<ProviderModelNameChange, ProviderModelVisibility, "required">()(
+      "host-admin:set-model-name",
     ),
     getAgentAccess: scopedQuery<AgentAccessSnapshot, "required">()("host-admin:get-agent-access"),
     setAgentAccess: scopedRequest<AgentAccessChange, AgentAccessSnapshot, "required">()("host-admin:set-agent-access"),
@@ -1802,6 +1826,7 @@ export const IPC_ENDPOINTS = {
     get: scopedRequest<string, ProjectDetail>()("projects:get"),
     create: scopedRequest<CreateProjectInput, ProjectDetail>()("projects:create"),
     update: scopedRequest<UpdateProjectInput, ProjectDetail>()("projects:update"),
+    setProviderUse: scopedRequest<SetProjectProviderUseInput, ProjectDetail>()("projects:set-provider-use"),
     archive: scopedRequest<string, ProjectSummary>()("projects:archive"),
     restore: scopedRequest<string, ProjectSummary>()("projects:restore"),
     delete: scopedRequest<string, void>()("projects:delete"),

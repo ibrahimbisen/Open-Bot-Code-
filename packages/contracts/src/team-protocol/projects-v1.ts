@@ -12,12 +12,14 @@ import type { TeamProtocolV2Json } from "./webrtc-framing";
 
 export const PROJECTS_V1_CAPABILITY = "projects-v1";
 export const PROJECT_AGENT_PLACEMENT_CAPABILITY = "project-agent-placement-v1";
+export const PROJECT_PROVIDER_USE_CAPABILITY = "project-provider-use-v1";
 
 export const PROJECTS_V1_ROUTES = {
   list: "/v1/projects/list",
   get: "/v1/projects/get",
   create: "/v1/projects/create",
   update: "/v1/projects/update",
+  setProviderUse: "/v1/projects/provider-use",
   archive: "/v1/projects/archive",
   restore: "/v1/projects/restore",
   delete: "/v1/projects/delete",

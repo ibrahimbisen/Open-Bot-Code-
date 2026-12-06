@@ -67,6 +67,7 @@ import type {
 import type { HostClaudeUserSetupOptions, ProviderClaudeUserSetupSource } from "../settings/provider-claude-user-setup";
 import type { HostProviderEnvironmentOptions, ProviderEnvironmentSource } from "../settings/provider-environment";
 import type { HostDefaultProviderOptions, HostDefaultProviderSource } from "../settings/provider-host-default";
+import type { HostProviderInstanceOptions, ProviderInstanceSource } from "../settings/provider-instances";
 import type { HostModelVisibilityOptions, ProviderModelVisibilitySource } from "../settings/provider-model-visibility";
 import type { HostPromptCacheTtlOptions, ProviderPromptCacheSource } from "../settings/provider-prompt-cache";
 import { LocalModelServersSettings } from "../status-bar/LocalModelServersSettings";
@@ -149,6 +150,7 @@ export interface ServerSettingsModalProps {
   claudeChrome?: HostClaudeChromeOptions | undefined;
   claudeCompactWindow?: HostClaudeCompactWindowOptions | undefined;
   providerEnvironment?: HostProviderEnvironmentOptions | undefined;
+  providerInstances?: HostProviderInstanceOptions | undefined;
   hostModelVisibility?: HostModelVisibilityOptions | undefined;
   hostDefaultProvider?: HostDefaultProviderOptions | undefined;
   agentAccess?: ServerAgentAccessOptions | undefined;
@@ -336,10 +338,16 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
       return undefined;
     return { ...options, serverId: props.server.id };
   }
+  function providerInstanceSource(): ProviderInstanceSource | undefined {
+    const options = props.providerInstances;
+    if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "provider-instances-v1"))
+      return undefined;
+    return { ...options, serverId: props.server.id };
+  }
   function modelVisibilitySource(): ProviderModelVisibilitySource | undefined {
     const options = props.hostModelVisibility;
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "model-visibility-v1")) return undefined;
-    return { ...options, serverId: props.server.id };
+    return { ...options, serverId: props.server.id, renames: serverCanAdminister(props.server, "model-names-v1") };
   }
   function hostDefaultProviderSource(): HostDefaultProviderSource | undefined {
     const options = props.hostDefaultProvider;
@@ -851,8 +859,10 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                   claudeChrome={claudeChromeSource()}
                   claudeCompactWindow={claudeCompactWindowSource()}
                   providerEnvironment={providerEnvironmentSource()}
+                  providerInstances={providerInstanceSource()}
                   modelVisibility={modelVisibilitySource()}
                   hostDefaultProvider={hostDefaultProviderSource()}
+                  openCodeServer={local()}
                 />
               )}
             </Show>

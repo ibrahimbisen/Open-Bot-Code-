@@ -404,17 +404,24 @@ import { McpOAuthStore } from "./mcp-oauth-store";
 import { MCP_SERVER_OWNERS_FILE, McpServerOwnersStore } from "./mcp-server-owners-store";
 import { MemoryReviewPreferenceStore } from "./memory-review-preference-store";
 import { MessagingCredentialStore } from "./messaging-credential-store";
+import { ModelNames } from "./model-names";
 import { createModelReasoningSupport, MODEL_REASONING_RETRY_WAITS_MS } from "./model-reasoning-probe";
 import { ModelReleaseCatalog, ModelVisibility } from "./model-visibility";
 import { NotificationPreferenceStore } from "./notification-preference-store";
 import { OnePasswordConnectorService } from "./onepassword-connector-service";
 import { OnePasswordConnectorStore } from "./onepassword-connector-store";
+import {
+  createOpenCodeServerPreferenceStore,
+  type OpenCodeServerControl,
+  openCodeServerControl,
+} from "./opencode-server-store";
 import { EncryptedRecordStore } from "./password-managers/encrypted-record-store";
 import { PasswordManagersService } from "./password-managers/password-managers-service";
 import { managedProtonPassCli } from "./password-managers/proton-pass-cli-installer";
 import { ProtonPassDriver, protonPassRecordSchema } from "./password-managers/proton-pass-driver";
 import { PointerForwardingGate } from "./pointer-forwarding-gate";
 import { ProcessLauncher } from "./process-launcher";
+import { createProjectProviderUseStore } from "./project-provider-use-store";
 import { PromptCacheTtlPreferenceStore } from "./prompt-cache-ttl-preference-store";
 import { ProviderAccountsHost } from "./provider-accounts-host";
 import { ProviderCredentialStore } from "./provider-credential-store";
@@ -426,6 +433,11 @@ import {
   providerEnvironmentControl,
 } from "./provider-environment-store";
 import { ProviderHostSignIns } from "./provider-host-sign-ins";
+import {
+  createProviderInstancePreferenceStore,
+  type ProviderInstanceControl,
+  providerInstanceControl,
+} from "./provider-instance-store";
 import { startAccountLog, startAgentLog, startProviderLog } from "./provider-log";
 import { toProviderRuntimeFailure } from "./provider-runtime-effects";
 import { ProviderRuntimeManager, providerRuntimeRoot, runtimeTarget } from "./provider-runtime-manager";
@@ -573,7 +585,10 @@ const CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE = "codebot-cache-expiry-compaction
 const CRM_PREFERENCE_FILE = "codebot-crm-v1.json";
 const CLAUDE_COMPACT_WINDOW_PREFERENCE_FILE = "codebot-claude-compact-window-v1.json";
 const PROVIDER_ENVIRONMENT_PREFERENCE_FILE = "codebot-provider-environment-v1.json";
+const OPENCODE_SERVER_PREFERENCE_FILE = "codebot-opencode-server-v1.json";
+const PROVIDER_INSTANCE_PREFERENCE_FILE = "codebot-provider-instances-v1.json";
 const MODEL_VISIBILITY_PREFERENCE_FILE = "codebot-model-visibility-v1.json";
+const MODEL_NAMES_PREFERENCE_FILE = "codebot-model-names-v1.json";
 const REMOTE_SESSION_REUSE_PREFERENCE_FILE = "codebot-remote-session-reuse-preference-v1.json";
 const EXTERNAL_LINK_PREFERENCE_FILE = "codebot-external-link-preference-v1.json";
 const REMOTE_NETWORK_ROUTE_PREFERENCE_FILE = "codebot-remote-network-route-v1.json";
@@ -782,6 +797,8 @@ export interface ApplicationServices {
   browserTabLimit: BrowserTabLimitControl;
   claudeCompactWindow: ClaudeCompactWindowControl;
   providerEnvironment: ProviderEnvironmentControl;
+  openCodeServer: OpenCodeServerControl;
+  providerInstances: ProviderInstanceControl;
   modelVisibility: ModelVisibility;
   remoteSessionReuse: RemoteSessionReusePreferenceStore;
   externalLinkPreference: ExternalLinkPreferenceStore;
@@ -1586,6 +1603,12 @@ export async function createApplicationServices({
   const providerEnvironment = createProviderEnvironmentPreferenceStore(
     join(app.getPath("userData"), PROVIDER_ENVIRONMENT_PREFERENCE_FILE),
   );
+  const openCodeServer = createOpenCodeServerPreferenceStore(
+    join(app.getPath("userData"), OPENCODE_SERVER_PREFERENCE_FILE),
+  );
+  const providerInstanceStore = createProviderInstancePreferenceStore(
+    join(app.getPath("userData"), PROVIDER_INSTANCE_PREFERENCE_FILE),
+  );
   const remoteSessionReuse = createRemoteSessionReusePreferenceStore(
     join(app.getPath("userData"), REMOTE_SESSION_REUSE_PREFERENCE_FILE),
   );
@@ -1632,6 +1655,8 @@ export async function createApplicationServices({
       crmPreference.load(),
       claudeCompactWindow.load(),
       providerEnvironment.load(),
+      openCodeServer.load(),
+      providerInstanceStore.load(),
       remoteSessionReuse.load(),
       externalLinkPreference.load(),
       remoteNetworkRoute.load(),
@@ -1690,11 +1715,19 @@ export async function createApplicationServices({
     knownAgentIds: () => store.list().map((agent) => agent.id),
   });
   const providerUse = new ProviderUseSettingsStore(join(app.getPath("userData"), "codebot-provider-use-v1.json"));
+  let providersOnInProjects: () => ReadonlySet<string> = () => new Set();
+  const projectProviderUse = createProjectProviderUseStore(
+    join(app.getPath("userData"), "codebot-project-provider-use-v1.json"),
+  );
   const providerAccounts = new ProviderAccountStore(
     join(app.getPath("userData"), "codebot-provider-accounts-v1.json"),
     join(app.getPath("userData"), "provider-accounts"),
   );
-  await Promise.all([runCauseEffect(providerUse.load()), runCauseEffect(providerAccounts.load())]);
+  await Promise.all([
+    runCauseEffect(providerUse.load()),
+    runCauseEffect(providerAccounts.load()),
+    runCauseEffect(projectProviderUse.load()),
+  ]);
   const providerRuntimesRoot =
     localServerChild?.runtimeRoot ??
     providerRuntimeRoot({
@@ -1707,7 +1740,7 @@ export async function createApplicationServices({
     refreshProvider: () => service.refreshProvider("hermes"),
   });
   const providerRuntimes = new ProviderRuntimeManager({
-    isProviderOn: (provider) => !providerUse.off().includes(provider),
+    isProviderOn: (provider) => !providerUse.off().includes(provider) || providersOnInProjects().has(provider),
     root: providerRuntimesRoot,
     downloadRoot: providerDownloads,
     hermesInstaller,
@@ -1804,6 +1837,28 @@ export async function createApplicationServices({
       Effect.asVoid,
     ),
   );
+  const openCodeServerSetting = openCodeServerControl(openCodeServer, providerCredentials, () =>
+    service.providerSpawnSettingsChanged("opencode").pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() =>
+          logger.warn("OpenCode did not restart after its server setting changed.", toLogValue(failure.cause)),
+        ),
+      ),
+      Effect.tap(() => Effect.sync(() => service.notifyProviderSettingsChanged())),
+      Effect.asVoid,
+    ),
+  );
+  const providerInstances = providerInstanceControl(providerInstanceStore, providerCredentials, () => ({
+    exists: (provider, accountId) =>
+      (service.getStatus().providers ?? []).some(
+        (row) => row.id === provider && (row.accounts ?? []).some((account) => account.id === accountId),
+      ),
+    add: (provider, label) => service.addProviderInstance(provider, label),
+    changed: (provider, accountId) =>
+      service
+        .providerInstanceChanged(provider, accountId)
+        .pipe(Effect.tap(() => Effect.sync(() => service.notifyProviderSettingsChanged()))),
+  }));
   const mcpOAuthStore = new McpOAuthStore(join(app.getPath("userData"), MCP_OAUTH_FILE), secretCipher);
   const mcpOAuthLoadError = await Effect.runPromise(mcpOAuthStore.load());
   if (mcpOAuthLoadError) {
@@ -2250,6 +2305,7 @@ export async function createApplicationServices({
     },
     mcpAgentAccess: (mcpServerId, agentId) => mcpAccessStore.allowsAgent(mcpServerId, agentId),
     hiddenModels: (provider) => modelVisibility.hiddenIn(provider),
+    modelName: (provider, model) => modelNames.nameOf(provider, model),
     prepareMcpTest: (config) =>
       prepareToolRuntimeForTest(config, {
         startToolRuntimes: () => {
@@ -2282,6 +2338,7 @@ export async function createApplicationServices({
         Effect.tap(() => providerRuntimes.providerUseChanged()),
         Effect.mapError((error) => new AgentLifecycleFailed({ operation: "saveProviderUse", cause: error.cause })),
       ),
+    projectProvidersChanged: () => providerRuntimes.providerUseChanged(),
     installedCliProviders: providerUse.installed(),
     saveInstalledCliChoice: (provider, installed) =>
       isManagedRuntimeProvider(provider)
@@ -2316,6 +2373,9 @@ export async function createApplicationServices({
       claudeChrome: () => claudeChrome.get().enabled,
       claudeCompactWindow: () => claudeCompactWindow.get().tokens,
       providerEnvironment: (provider) => providerEnvironmentSetting.resolve(provider),
+      openCodeServer: () => openCodeServerSetting.resolve(),
+      providerInstance: (provider, accountId) => providerInstances.resolve(provider, accountId),
+      providerInstanceRemoved: (provider, accountId) => providerInstances.remove(provider, accountId),
       customProviders: () => modelReasoning.configs(),
       customAgents: () => customAgents.configs(),
       mcpServers: () => service.enabledMcpServers(),
@@ -2399,6 +2459,7 @@ export async function createApplicationServices({
       }),
     tables,
   });
+  providersOnInProjects = () => service.projectProvidersOn();
   teardown.push(TEARDOWN_ORDER.service, "the agent service", () => runCauseEffect(service.stop()));
   serverPersonality.onChange(() => service.responseStyleChanged());
   hostTurnLimits.onChange(() => service.turnLimitsChanged());
@@ -2418,6 +2479,11 @@ export async function createApplicationServices({
   const claudeCompactWindowSetting = claudeCompactWindowControl(claudeCompactWindow, () =>
     service.notifyProviderSettingsChanged(),
   );
+  const modelNames = new ModelNames({
+    path: join(app.getPath("userData"), MODEL_NAMES_PREFERENCE_FILE),
+    modelsChanged: () => service.notifyProviderSettingsChanged(),
+  });
+  await runCauseEffect(modelNames.load());
   const modelVisibility = new ModelVisibility({
     path: join(app.getPath("userData"), MODEL_VISIBILITY_PREFERENCE_FILE),
     catalog: modelReleaseCatalog,
@@ -2425,6 +2491,7 @@ export async function createApplicationServices({
     listAgents: () => service.listAgents(),
     customEndpoints: () => customProviders.list(),
     modelsChanged: () => service.notifyProviderSettingsChanged(),
+    names: modelNames,
   });
   await runCauseEffect(modelVisibility.load());
   const turnAnswer = (agentId: string, turnId: string): string | null =>
@@ -2670,6 +2737,7 @@ export async function createApplicationServices({
   const projects = new ProjectService({
     database: store.database,
     agents: service,
+    providerUse: projectProviderUse,
     readerId: () => host.conversationSender()?.id ?? null,
     isProtectedFolder: (path) => isProtectedFolder(path, [], service.sharedRoot, app.getPath("userData")),
   });
@@ -3458,6 +3526,7 @@ export async function createApplicationServices({
       cacheExpiryCompaction: cacheExpiryCompactionSetting,
       claudeCompactWindow: claudeCompactWindowSetting,
       providerEnvironment: providerEnvironmentSetting,
+      providerInstances,
       providerDetection: { detection: providerDetection, settings: providerDetectionSettings },
       modelVisibility,
       defaultProvider: {
@@ -4392,6 +4461,8 @@ export async function createApplicationServices({
     cacheExpiryCompaction: cacheExpiryCompactionSetting,
     claudeCompactWindow: claudeCompactWindowSetting,
     providerEnvironment: providerEnvironmentSetting,
+    openCodeServer: openCodeServerSetting,
+    providerInstances,
     modelVisibility,
     remoteSessionReuse,
     externalLinkPreference,

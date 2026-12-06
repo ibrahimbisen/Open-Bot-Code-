@@ -10,8 +10,12 @@ import {
   type AgentProviderId,
   type ConnectProviderAccountInput,
   type ConnectProviderAccountKeyInput,
+  isOpenCodeServerMode,
   isProviderAccountId,
   MAX_PROVIDER_ACCOUNTS,
+  OPENCODE_SERVER_LIMITS,
+  type OpenCodeServerCheckInput,
+  type OpenCodeServerUpdate,
   PROVIDER_ACCOUNT_LABEL_MAX_LENGTH,
   type RemoveProviderAccountInput,
   type RenameProviderAccountInput,
@@ -29,6 +33,7 @@ import { AgentLifecycleFailed, type AgentService } from "../../backend/agent-ser
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { SignInRegion } from "../../backend/kimi-region";
 import type { LocalSignInPages } from "../local-sign-in-pages";
+import type { OpenCodeServerControl } from "../opencode-server-store";
 import type { ProviderCredentialStore } from "../provider-credential-store";
 import type { ProviderRuntimeManager } from "../provider-runtime-manager";
 import { parseProviderId } from "./app-inputs";
@@ -41,6 +46,7 @@ export interface ProviderIpcDependencies {
   service: AgentService;
   providerRuntimes: ProviderRuntimeManager;
   credentials: ProviderCredentialStore;
+  openCodeServer: OpenCodeServerControl;
   openLink: (url: string) => Promise<void>;
   signInPages: Pick<LocalSignInPages, "opened" | "forget">;
 }
@@ -49,6 +55,7 @@ export function providerIpcHandlers({
   service,
   providerRuntimes,
   credentials,
+  openCodeServer,
   openLink,
   signInPages,
 }: ProviderIpcDependencies): Pick<IpcGroupHandlers, "providers" | "providerRuntimes"> {
@@ -173,6 +180,11 @@ export function providerIpcHandlers({
         provider,
         status: credentials.status(provider),
       })),
+      getOpenCodeServer: handler(() => openCodeServer.get()),
+      setOpenCodeServer: payloadHandler(parseOpenCodeServerUpdate, (update) =>
+        runCauseEffect(openCodeServer.set(update)),
+      ),
+      checkOpenCodeServer: payloadHandler(parseOpenCodeServerCheckInput, (input) => openCodeServer.check(input)),
     },
     providerRuntimes: {
       getStatus: handler(() => providerRuntimes.getStatus()),
@@ -277,4 +289,36 @@ export function parseRenameProviderAccountInput(value: unknown): RenameProviderA
   const label = value.label?.trim() || null;
   if (label && label.length > PROVIDER_ACCOUNT_LABEL_MAX_LENGTH) throw new Error("Invalid provider account.");
   return { ...parseRemoveProviderAccountInput(value), label };
+}
+
+function parseOpenCodeServerUpdate(value: unknown): OpenCodeServerUpdate {
+  if (!isDynamicRecord(value) || !isOpenCodeServerMode(value.mode))
+    throw new Error("The OpenCode server settings are not valid.");
+  return {
+    mode: value.mode,
+    url: boundedString(value.url, "url", OPENCODE_SERVER_LIMITS.url),
+    username: boundedString(value.username, "username", OPENCODE_SERVER_LIMITS.username),
+    folder: boundedString(value.folder, "folder", OPENCODE_SERVER_LIMITS.folder),
+    password:
+      value.password === null ? null : boundedString(value.password, "password", OPENCODE_SERVER_LIMITS.password),
+    clearPassword: value.clearPassword === true,
+  };
+}
+
+function parseOpenCodeServerCheckInput(value: unknown): OpenCodeServerCheckInput {
+  if (!isDynamicRecord(value)) throw new Error("The OpenCode server check is not valid.");
+  return {
+    url: boundedString(value.url, "url", OPENCODE_SERVER_LIMITS.url),
+    username: boundedString(value.username, "username", OPENCODE_SERVER_LIMITS.username),
+    password:
+      value.password === null || value.password === undefined
+        ? null
+        : boundedString(value.password, "password", OPENCODE_SERVER_LIMITS.password),
+  };
+}
+
+function boundedString(value: unknown, field: string, maxLength: number): string {
+  if (!isString(value)) throw new Error(`${field} must be text.`);
+  if (value.length > maxLength) throw new Error(`${field} is too long.`);
+  return value;
 }

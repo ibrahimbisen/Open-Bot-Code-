@@ -2,7 +2,7 @@ import { type ChildProcessWithoutNullStreams, execFile, spawn } from "node:child
 import { basename } from "node:path";
 import { Readable, Writable } from "node:stream";
 import { promisify } from "node:util";
-import { type Client, ClientSideConnection, ndJsonStream } from "@agentclientprotocol/sdk";
+import { type Client, ClientSideConnection, ndJsonStream, type Stream } from "@agentclientprotocol/sdk";
 import { sourceText } from "@codebot/i18n/source";
 import { createCodeBotLogger } from "@codebot/logging";
 import { Deferred, Effect } from "effect";
@@ -44,10 +44,18 @@ export interface AcpConnectionOptions {
   diagnostic(message: string, origin: DiagnosticOrigin): void;
   exit(error: Error): void;
   client(): Client;
+  inProcess?: ((stream: Stream) => InProcessAgent) | undefined;
 }
+
+export interface InProcessAgent {
+  close(): void;
+}
+
+type AcpMessage = Stream["readable"] extends ReadableStream<infer Message> ? Message : never;
 
 export class AcpConnection {
   #process: ChildProcessWithoutNullStreams | null = null;
+  #inProcess: InProcessAgent | null = null;
   #connection: ClientSideConnection | null = null;
   #ended: Deferred.Deferred<ProcessEnd> | null = null;
   #stopping = false;
@@ -55,6 +63,7 @@ export class AcpConnection {
   readonly #stoppedProcesses = new WeakSet<ChildProcessWithoutNullStreams>();
   constructor(private readonly options: AcpConnectionOptions) {}
   get running(): boolean {
+    if (this.#inProcess) return !this.#stopping;
     return this.#process !== null && this.#process.exitCode === null && !this.#stopping;
   }
   get ended(): Deferred.Deferred<ProcessEnd> | null {
@@ -73,6 +82,11 @@ export class AcpConnection {
   start(): void {
     if (this.running) return;
     this.#stopping = false;
+    const inProcess = this.options.inProcess;
+    if (inProcess) {
+      this.#startInProcess(inProcess);
+      return;
+    }
     const direct = cliSpawnTarget(this.options.cli.executable, this.options.argv);
     const target = this.options.confine ? this.options.confine(direct) : direct;
     const privateTemp = this.options.privateTemp;
@@ -177,6 +191,33 @@ export class AcpConnection {
     });
   }
 
+  #startInProcess(open: (stream: Stream) => InProcessAgent): void {
+    const toAgent = new TransformStream<AcpMessage, AcpMessage>();
+    const toClient = new TransformStream<AcpMessage, AcpMessage>({
+      transform: (message, controller) => {
+        this.#lastOutputAt = Date.now();
+        this.options.peek?.(message);
+        controller.enqueue(message);
+      },
+    });
+    this.#lastOutputAt = Date.now();
+    this.#connection = new ClientSideConnection(() => this.options.client(), {
+      writable: toAgent.writable,
+      readable: toClient.readable,
+    });
+    this.#inProcess = open({ writable: toClient.writable, readable: toAgent.readable });
+    this.#ended = Deferred.makeUnsafe<ProcessEnd>();
+    logger.info("An in-process ACP agent started.", { provider: this.options.provider });
+  }
+
+  #stopInProcess(): void {
+    const agent = this.#inProcess;
+    if (!agent) return;
+    this.#inProcess = null;
+    agent.close();
+    if (this.#ended) Deferred.doneUnsafe(this.#ended, Effect.succeed({ ending: "it was stopped", detail: null }));
+  }
+
   readonly run = Effect.fn("AcpConnection.run")(function* (
     this: AcpConnection,
     argv: readonly string[],
@@ -209,6 +250,7 @@ export class AcpConnection {
     cleanup: Effect.Effect<void, ProviderClientOperationError>,
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     this.#stopping = true;
+    this.#stopInProcess();
     const child = this.#process;
     if (child && child.exitCode === null) this.#stoppedProcesses.add(child);
     this.#process = null;
