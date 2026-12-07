@@ -29,7 +29,7 @@ import type { TeamStore } from "./team-store";
 
 const logger = createCodeBotLogger("host-borrow");
 
-export class HostBorrowFailed extends Schema.TaggedError<HostBorrowFailed>()("HostBorrowFailed", {
+class HostBorrowFailed extends Schema.TaggedError<HostBorrowFailed>()("HostBorrowFailed", {
   cause: Schema.Defect(),
 }) {}
 
@@ -101,7 +101,7 @@ function decodeSettings(value: unknown): HostBorrowSettings {
   }
 }
 
-export function decodeHostBorrowFile(parsed: unknown): HostBorrowFile | null {
+function decodeHostBorrowFile(parsed: unknown): HostBorrowFile | null {
   if (!isDynamicRecord(parsed) || parsed.version !== 1) return null;
   return {
     settings: decodeSettings(parsed.settings),

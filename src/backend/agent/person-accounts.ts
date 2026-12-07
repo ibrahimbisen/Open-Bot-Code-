@@ -76,7 +76,7 @@ function windowsOf(candidate: PoolCandidate): AccountUsageWindow[] {
   );
 }
 
-export function fitsPoolRule(candidate: PoolCandidate, rule: PersonPoolRule, nowSeconds: number): boolean {
+function fitsPoolRule(candidate: PoolCandidate, rule: PersonPoolRule, nowSeconds: number): boolean {
   const windows = windowsOf(candidate);
   if (windows.length === 0) return false;
   const leftEnough = windows.every((window) => {

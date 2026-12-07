@@ -1,5 +1,13 @@
 import { decodeHostBorrowOverview, decodeHostBorrowStatus, decodeHostBorrowStopResult } from "@codebot/contracts/ipc";
 
-export const decodeHostBorrowStatusFromMain = decodeHostBorrowStatus;
-export const decodeHostBorrowOverviewFromMain = decodeHostBorrowOverview;
-export const decodeHostBorrowStopResultFromMain = decodeHostBorrowStopResult;
+export function decodeHostBorrowStatusFromMain(value: unknown) {
+  return decodeHostBorrowStatus(value);
+}
+
+export function decodeHostBorrowOverviewFromMain(value: unknown) {
+  return decodeHostBorrowOverview(value);
+}
+
+export function decodeHostBorrowStopResultFromMain(value: unknown) {
+  return decodeHostBorrowStopResult(value);
+}

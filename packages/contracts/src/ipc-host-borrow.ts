@@ -162,8 +162,6 @@ export function decodeHostBorrowSettings(value: unknown): HostBorrowSettings {
   };
 }
 
-export const parseHostBorrowSettings = decodeHostBorrowSettings;
-
 function decodeAccount(value: unknown): HostBorrowAccount {
   if (
     !isDynamicRecord(value) ||

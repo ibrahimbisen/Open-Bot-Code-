@@ -1,10 +1,10 @@
 import {
   canAdministerServer,
+  decodeHostBorrowSettings,
   type HostBorrowAccountInput,
   type HostBorrowSettings,
   type PersonPoolInput,
   parseHostBorrowAccountInput,
-  parseHostBorrowSettings,
   parsePersonPoolInput,
 } from "@codebot/contracts/ipc";
 import { HOST_BORROW_CAPABILITY, HOST_BORROW_ROUTES } from "@codebot/contracts/team-protocol/host-borrow-v1";
@@ -89,7 +89,7 @@ export async function routeHostBorrow(
       return json(200, borrow.overview());
     case HOST_BORROW_ROUTES.update: {
       requireAdmin(member);
-      const settings: HostBorrowSettings = parse(parseHostBorrowSettings, body);
+      const settings: HostBorrowSettings = parse(decodeHostBorrowSettings, body);
       return json(200, await run(() => runCauseEffect(borrow.setSettings(settings))));
     }
     case HOST_BORROW_ROUTES.stopAll:
