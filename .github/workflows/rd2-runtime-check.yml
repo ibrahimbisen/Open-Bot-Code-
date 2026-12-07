@@ -90,6 +90,11 @@ jobs:
             mingw-w64-ucrt-x86_64-opus
             mingw-w64-ucrt-x86_64-toolchain
 
+      - name: Use OpenSSL 3 on Windows
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: pacman -Udd --noconfirm https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-openssl-3.6.5-1-any.pkg.tar.zst
+
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         run: |
