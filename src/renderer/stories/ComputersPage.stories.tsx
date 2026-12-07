@@ -1,0 +1,125 @@
+import type { MachineMetrics, ServerSummary } from "@codebot/contracts/ipc";
+import { fn } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { ComputersPageView, type ComputersPageViewProps } from "../src/features/computers/ComputersPageView";
+import {
+  type ComputerRow,
+  computerStats,
+  isThisComputer,
+  orderComputers,
+  remoteDesktopBlock,
+} from "../src/features/computers/computers-model";
+
+const GB = 1024 ** 3;
+
+function server(id: string, name: string, change: Partial<ServerSummary>): ServerSummary {
+  return {
+    id,
+    name,
+    notificationsMuted: false,
+    notificationsMutedUntil: null,
+    notificationLevel: "all",
+    kind: "remote",
+    state: "online",
+    apiUrl: null,
+    remoteDesktopAvailable: true,
+    logoUrl: null,
+    role: "owner",
+    active: false,
+    compatibility: {
+      localAppVersion: "0.80.24",
+      hostAppVersion: "0.80.24",
+      localProtocol: { minimum: 1, maximum: 12 },
+      hostProtocol: { minimum: 1, maximum: 12 },
+      negotiatedProtocol: 12,
+      capabilities: ["remote-desktop", "machine-resources-v1"],
+    },
+    issue: null,
+    ...change,
+  };
+}
+
+function metrics(cpuPercent: number, memoryUsedGb: number, memoryTotalGb: number): MachineMetrics {
+  return {
+    diskUsedBytes: null,
+    diskFreeBytes: null,
+    diskTotalBytes: null,
+    memoryAvailableBytes: (memoryTotalGb - memoryUsedGb) * GB,
+    memoryTotalBytes: memoryTotalGb * GB,
+    cpuPercent,
+    cpuMillicores: 8000,
+    checkedAt: "2026-12-07T10:00:00.000Z",
+  };
+}
+
+const fleet: { server: ServerSummary; reading?: MachineMetrics | null }[] = [
+  {
+    server: server("local", "MacBook Pro", {
+      kind: "local",
+      role: "owner",
+      active: true,
+      remoteDesktopAvailable: false,
+    }),
+    reading: metrics(18, 11, 16),
+  },
+  { server: server("mini-1", "Mac mini (office)", { platform: "darwin" }), reading: metrics(42, 9, 16) },
+  { server: server("mini-2", "Mac mini (studio)", { platform: "darwin", state: "offline" }) },
+  { server: server("desk-1", "Gaming PC", { platform: "win32" }), reading: metrics(91, 29, 32) },
+  {
+    server: server("desk-2", "Work PC", { platform: "win32", remoteDesktopAvailable: false }),
+    reading: metrics(7, 6, 16),
+  },
+  { server: server("nas", "Home server", { platform: "linux", role: "member" }) },
+  {
+    server: server("laptop", "Old laptop", {
+      platform: "linux",
+      state: "error",
+      issue: { code: "authentication_required", message: "Sign in again.", retryable: false },
+    }),
+  },
+];
+
+function rows(featureOn: boolean): ComputerRow[] {
+  return orderComputers(
+    fleet.map(({ server: summary, reading }) => ({
+      server: summary,
+      thisComputer: isThisComputer(summary),
+      platform: isThisComputer(summary) ? "darwin" : (summary.platform ?? null),
+      stats: computerStats(summary, reading),
+      block: remoteDesktopBlock(summary, featureOn),
+    })),
+  );
+}
+
+function Preview(props: Partial<ComputersPageViewProps>) {
+  const on = props.remoteDesktopOn ?? true;
+  return (
+    <div style={{ height: "100vh", display: "flex", "flex-direction": "column" }}>
+      <ComputersPageView
+        computers={props.computers ?? rows(on)}
+        remoteDesktopOn={on}
+        canTurnOn={props.canTurnOn ?? true}
+        turningOn={false}
+        opening={props.opening ?? null}
+        onBack={fn()}
+        onOpen={fn()}
+        onTurnOn={fn()}
+      />
+    </div>
+  );
+}
+
+const meta = {
+  title: "Remote desktop/My computers page",
+  component: Preview,
+  parameters: { layout: "fullscreen" },
+} satisfies Meta<typeof Preview>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Default: Story = {};
+export const Opening: Story = { args: { opening: "mini-1" } };
+export const FeatureOff: Story = { args: { remoteDesktopOn: false } };
+export const FeatureOffMember: Story = { args: { remoteDesktopOn: false, canTurnOn: false } };
+export const OnlyThisComputer: Story = { args: { computers: rows(true).slice(0, 1) } };

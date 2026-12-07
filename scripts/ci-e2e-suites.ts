@@ -361,6 +361,7 @@ const APP: CiE2eEntry[] = [
     env: { CODEBOT_DEV_HIDDEN_RELOAD_SECONDS: "2" },
   },
   fakeCodexApp("html-browser-copy", "--inspect", "scripts/html-browser-copy-e2e.ts"),
+  fakeCodexApp("my-computers", "scripts/my-computers-e2e.ts"),
 ];
 
 const PROJECT_LAYOUT =

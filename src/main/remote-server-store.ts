@@ -13,6 +13,7 @@ import {
 } from "../backend/atomic-json-file";
 import {
   emptyStoredRemoteServers,
+  type HostPlatform,
   readStoredRemoteServers,
   type StoredRemoteServer,
   type StoredRemoteServers,
@@ -47,6 +48,7 @@ export interface RemoteServerPatch {
   logoVersion?: string | null;
   appearance?: ServerAppearance | null;
   remoteDesktopAvailable?: boolean;
+  hostPlatform?: HostPlatform;
 }
 
 export interface RemoteServerDirectory {
