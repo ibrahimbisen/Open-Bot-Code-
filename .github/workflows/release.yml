@@ -241,6 +241,9 @@ jobs:
         if: steps.remote-desktop.outputs.bundled == 'true'
         run: bun run verify:remote-desktop-runtime --windows
 
+      - name: Build the locked-screen remote desktop service
+        run: bun scripts/build-remote-desktop-service.ts
+
       - name: Build the app
         run: bun run build
 

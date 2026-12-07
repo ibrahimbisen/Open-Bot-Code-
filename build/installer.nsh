@@ -203,6 +203,13 @@
   Pop $0
 !macroend
 
+!macro codeBotRemoveLockedScreenService
+  ${if} ${FileExists} "$PROGRAMFILES64\OpenBot Code Remote Desktop\codebot-remote-desktop-service.exe"
+    DetailPrint "Removing the OpenBot Code locked-screen remote desktop service."
+    ExecShellWait "runas" "$PROGRAMFILES64\OpenBot Code Remote Desktop\codebot-remote-desktop-service.exe" "uninstall" SW_HIDE
+  ${endIf}
+!macroend
+
 ; An update runs the old uninstaller first. Keep the key then, so that links work during the update.
 ; Delete the key only when it still opens this copy. Another copy can own it now.
 !macro customUnInstall
@@ -213,6 +220,7 @@
       DeleteRegKey SHCTX "Software\Classes\codebot"
     ${endIf}
     Pop $0
+    !insertmacro codeBotRemoveLockedScreenService
   ${endIf}
 !macroend
 

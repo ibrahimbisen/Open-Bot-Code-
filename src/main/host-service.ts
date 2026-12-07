@@ -23,6 +23,7 @@ import type {
   DirectTypingRealtimeEvent,
   HostStatus,
   InviteSummary,
+  LockedScreenAccessStatus,
   MarkAgentTaskReadInput,
   MarkConversationReadInput,
   MarkConversationUnreadInput,
@@ -33,6 +34,7 @@ import type {
   RemoteDesktopIceServer,
   RemoteDesktopSetupAction,
   SendDirectMessageInput,
+  SetLockedScreenAccessInput,
   SetTeamTypingInput,
   TeamMemberSummary,
   TeamPresenceSnapshot,
@@ -94,6 +96,7 @@ import {
   type WorkflowPushNeed,
 } from "./push-notifications";
 import type { RemoteControlPolicyStore } from "./remote-control-policy-store";
+import type { RemoteDesktopLockedAccess } from "./remote-desktop-locked-access";
 import type { RemoteDesktopRuntimePaths } from "./remote-desktop-runtime-artifact";
 import { appendRemoteDiagnosticLog } from "./remote-diagnostics";
 import {
@@ -223,6 +226,7 @@ interface HostServiceOptions {
   askRemoteControl?: (memberName: string) => Effect.Effect<boolean, RemoteWorkflowError>;
   platform?: "darwin" | "win32" | "linux";
   unattended?: boolean;
+  lockedScreenAccess?: RemoteDesktopLockedAccess;
   teamWebRtcBridge?: TeamWebRtcBridge;
   peerMemberChanged?: (peerId: string, membershipId: string | null) => void;
   privateNetwork?: () => boolean;
@@ -352,6 +356,7 @@ export class HostService extends EventEmitter<HostEvents> {
     this.#remoteScreen = new RemoteScreenGateway({
       platform: options.platform ?? normalizeRemoteDesktopPlatform(process.platform),
       unattended: options.unattended ?? false,
+      lockedAccess: options.lockedScreenAccess,
       runtimePaths: options.remoteDesktopRuntimePaths ?? null,
       runtimeStateDirectory: options.remoteDesktopStateDirectory ?? ".codebot-remote-desktop",
       getRuntimeCredentials:
@@ -671,6 +676,29 @@ export class HostService extends EventEmitter<HostEvents> {
     if (!store)
       return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.controlUnavailable")) });
     return yield* store.set(policy).pipe(Effect.mapError(({ cause }) => new RemoteWorkflowError({ cause })));
+  }).bind(this);
+
+  readonly getLockedScreenAccess = Effect.fn("HostService.getLockedScreenAccess")(function* (
+    this: HostService,
+  ): Effect.fn.Return<LockedScreenAccessStatus, RemoteWorkflowError> {
+    const access = this.#options.lockedScreenAccess;
+    if (!access) return { state: "unsupported", platform: this.#remoteScreen.capabilities().platform };
+    const status = yield* access.status();
+    this.emit("changed", this.getStatus());
+    return status;
+  }).bind(this);
+
+  readonly setLockedScreenAccess = Effect.fn("HostService.setLockedScreenAccess")(function* (
+    this: HostService,
+    input: SetLockedScreenAccessInput,
+  ): Effect.fn.Return<LockedScreenAccessStatus, RemoteWorkflowError> {
+    const access = this.#options.lockedScreenAccess;
+    if (!access)
+      return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.lockedAccessUnsupported")) });
+    if (!input.enabled) yield* this.#remoteScreen.closeAllSessions();
+    const status = yield* access.set(input.enabled);
+    this.emit("changed", this.getStatus());
+    return status;
   }).bind(this);
 
   readonly stopRemoteControl = Effect.fn("HostService.stopRemoteControl")(

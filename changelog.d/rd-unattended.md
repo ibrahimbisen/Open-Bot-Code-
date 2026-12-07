@@ -1,0 +1,3 @@
+### Added
+
+- Remote desktop has a new setting, "Allow access when this computer is locked", in Server Settings > Remote desktop on the host. It is off by default. On Windows, it installs a service so that remote desktop shows the lock screen, the sign-in screen and administrator prompts, and you can unlock the computer from far away. On macOS, it installs a login window helper so that remote desktop shows the login window after Switch User. The computer asks for administrator approval when you turn it on or off. The Windows uninstaller also removes the service. On macOS, turn the setting off before you delete the app. OpenBot Code must still run on the host: after a restart or a sign-out, sign in at the computer first.

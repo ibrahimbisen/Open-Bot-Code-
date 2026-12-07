@@ -24,6 +24,7 @@ import { serverCanAdminister } from "../servers/server-capabilities";
 import { useServerSettings } from "../servers/server-settings";
 import { useServers } from "../servers/servers-context";
 import { useAgentActions } from "./agent-actions";
+import { createAgentComputer } from "./agent-computer";
 import { useAgents } from "./agents-context";
 import { withHostAccountUsage } from "./host-provider-accounts";
 
@@ -125,9 +126,15 @@ export function WorkspaceAgentSetup() {
     setAgentSetupDraft(next);
     await create(next);
   }
+  const computer = createAgentComputer({
+    draft: agentSetupDraft,
+    projectChosen: () => projectId() !== null,
+    status: agentStatus,
+    models: modelOptions,
+  });
   function create(draft: FirstAgentDraft): Promise<string | undefined> {
     const targetId = projectId();
-    return targetId ? createInProject(draft, targetId) : createAgent(draft);
+    return targetId ? createInProject(draft, targetId) : computer.create(draft, createAgent);
   }
   async function createInProject(draft: FirstAgentDraft, targetId: string): Promise<string | undefined> {
     if (!projects || creatingAgent()) return;
@@ -218,6 +225,7 @@ export function WorkspaceAgentSetup() {
       projects={projectChoices()}
       projectId={projectId()}
       onProjectChange={setChosenProjectId}
+      computer={computer.field()}
       onSubmit={submit}
       onCancel={agentList().length > 0 ? cancelAgentSetup : undefined}
     />

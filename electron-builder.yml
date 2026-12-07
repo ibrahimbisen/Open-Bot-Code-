@@ -140,6 +140,8 @@ win:
       to: voice/runtime
     - from: build/remote-desktop-runtime
       to: remote-desktop-runtime
+    - from: build/remote-desktop-service
+      to: remote-desktop-service
     - from: build/cua-driver/win32/x64
       to: cua-driver/win32/x64
   target:
