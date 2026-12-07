@@ -175,6 +175,31 @@ export const RemoteMember: Story = {
   },
 };
 
+export const SharingOwner: Story = {
+  args: { initialSection: "sharing" },
+};
+
+export const SharingMember: Story = {
+  args: {
+    server: {
+      ...remoteServer,
+      role: "member",
+      state: "online",
+      compatibility: {
+        localAppVersion: "44.0.0",
+        hostAppVersion: "44.0.0",
+        localProtocol: { minimum: 10, maximum: 10 },
+        hostProtocol: { minimum: 10, maximum: 10 },
+        negotiatedProtocol: 10,
+        capabilities: ["host-borrow-v1"],
+      },
+    },
+    hostStatus: null,
+    invites: [],
+    initialSection: "sharing",
+  },
+};
+
 const STORY_BROWSER_PROFILES: BrowserProfileSummary[] = [
   { id: "0a1b2c3d4e5f60718293a4b5c6d7e8f9", name: "Client A", hue: 215, agentIds: ["chief", "research"], tabCount: 3 },
   { id: "f9e8d7c6b5a4938271605f4e3d2c1b0a", name: "Client B", hue: 30, agentIds: ["sales"], tabCount: 1 },

@@ -35,8 +35,8 @@ export function createMockHostBorrow(): CodeBotDesktopApi["hostBorrow"] {
     mode: settings.mode,
     idleMinutes: settings.idleMinutes,
     hours: settings.hours,
-    fallback: true,
-    accounts: [],
+    fallback: false,
+    accounts: [...accounts],
     pools: [...pools],
   });
   return {
