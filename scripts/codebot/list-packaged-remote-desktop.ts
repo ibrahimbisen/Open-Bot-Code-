@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { createCodeBotLogger } from "@codebot/logging";
 import { loadNativeRuntimeLock } from "../native-runtime-lock";
 import { runtimeTarget, runtimeTargetParts } from "../remote-desktop-runtime-release";
+import { remoteDesktopSourceFiles } from "../remote-desktop-runtime-sources";
 
 const logger = createCodeBotLogger("list-packaged-remote-desktop");
 
@@ -32,8 +33,7 @@ const required = [
   join(runtimeRoot, "DISTRIBUTION-SHA256SUMS.txt"),
   join(runtimeRoot, "licenses/Sunshine-GPL-3.0.txt"),
   join(runtimeRoot, "licenses/moonlight-web-stream-GPL-3.0.txt"),
-  join(runtimeRoot, `sources/Sunshine-${lock.remoteDesktop.sunshine.version}-source.tar.gz`),
-  join(runtimeRoot, `sources/moonlight-web-stream-${lock.remoteDesktop.moonlightWeb.version}-codebot-source.tar.gz`),
+  ...(await remoteDesktopSourceFiles(runtimeRoot, lock)).map((name) => join(runtimeRoot, name)),
 ];
 const missing: string[] = [];
 for (const path of required) {

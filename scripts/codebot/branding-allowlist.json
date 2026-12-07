@@ -6,11 +6,6 @@
       "path": "scripts/bench-compare.ts",
       "contains": "\".openbot-build\"",
       "reason": "The RAM and CPU baseline is an upstream build tree, which keeps its build output in this folder."
-    },
-    {
-      "path": "native-runtime.lock.json",
-      "contains": "\"repository\": \"nightly-labs/openbot\"",
-      "reason": "The pinned remote desktop runtime is the immutable prerelease that the upstream project built from the Sunshine and Moonlight Web sources and patches in this repository. Release builds download it at build time and check every SHA-256 in the lock; the app never calls it."
     }
   ]
 }

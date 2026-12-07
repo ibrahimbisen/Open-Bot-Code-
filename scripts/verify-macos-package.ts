@@ -8,6 +8,8 @@ import { isDynamicRecord } from "@codebot/contracts/runtime-values";
 import { createCodeBotLogger } from "@codebot/logging";
 import { FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
 import { isMissingFileError } from "../src/backend/file-errors";
+import { loadNativeRuntimeLock } from "./native-runtime-lock";
+import { remoteDesktopSourceFiles } from "./remote-desktop-runtime-sources";
 
 const logger = createCodeBotLogger("verify-macos-package");
 
@@ -83,10 +85,9 @@ await Promise.all([
   access(resolve(resourcesPath, "remote-desktop-runtime/licenses/moonlight-web-stream-GPL-3.0.txt")),
   access(resolve(resourcesPath, "remote-desktop-runtime/source-manifest.json")),
   access(resolve(resourcesPath, "remote-desktop-runtime/DISTRIBUTION-SHA256SUMS.txt")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/sources/Sunshine-v2026.516.143833-source.tar.gz")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/sources/sunshine-v2026.516.143833-codebot.patch")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/sources/moonlight-web-stream-v2.10.0-codebot-source.tar.gz")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/sources/moonlight-web-stream-v2.10.0-codebot.patch")),
+  ...(
+    await remoteDesktopSourceFiles(resolve(resourcesPath, "remote-desktop-runtime"), await loadNativeRuntimeLock())
+  ).map((name) => access(resolve(resourcesPath, "remote-desktop-runtime", name))),
   access(resolve(remoteRuntimePath, "Sunshine.app/Contents/MacOS/Sunshine")),
   access(resolve(remoteRuntimePath, "web-server")),
   access(resolve(remoteRuntimePath, "streamer")),

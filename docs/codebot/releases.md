@@ -45,19 +45,22 @@ newer than `0.79.12`.
 | Windows (x64) | `CodeBot-<version>-x64.exe`, `CodeBot-<version>-x64.exe.blockmap`, `latest.yml` |
 | Linux (x64) | `CodeBot-<version>-x86_64.AppImage`, `latest-linux.yml` |
 
-Each build also contains the remote desktop runtime (Sunshine and Moonlight Web) in
-`resources/remote-desktop-runtime/`: the programs for that system, their GPL-3.0 licenses, the corresponding
-source archives and patches, and SHA-256 lists. Before `bun run build`, each job runs
-`scripts/install-remote-desktop-runtime.ts` and `verify:remote-desktop-runtime`. The installer downloads only
-the prerelease and the files that `native-runtime.lock.json` (`remoteDesktop.artifactRelease` and
-`releaseArtifacts`) names, and stops when one SHA-256 is different. After packaging,
-`scripts/codebot/list-packaged-remote-desktop.ts` lists the packaged runtime files in the job summary and
-stops the release when a program, a license or a source archive is missing. On macOS the list also shows the
-code signature of `Sunshine.app`, `web-server` and `streamer`.
+Each build contains the remote desktop runtime (Sunshine and Moonlight Web) in
+`resources/remote-desktop-runtime/` when `native-runtime.lock.json` pins one: the programs for that system,
+their GPL-3.0 licenses, the corresponding source archives and patches, and SHA-256 lists. Before
+`bun run build`, each job runs `scripts/codebot/prepare-release-remote-desktop.ts`. With a pin, it downloads
+only the prerelease and the files that the lock names (`remoteDesktop.artifactRelease` and
+`releaseArtifacts`), stops when one SHA-256 is different, and `verify:remote-desktop-runtime` checks the
+files. After packaging, `scripts/codebot/list-packaged-remote-desktop.ts` lists the packaged runtime files in
+the job summary and stops the release when a program, a license or a source archive is missing. On macOS the
+list also shows the code signature of `Sunshine.app`, `web-server` and `streamer`. Without a pin the job
+shows a warning and the package has no remote desktop.
 
-The pinned runtime today is the immutable prerelease `remote-desktop-runtime-1a675ecd...` of the upstream
-repository. The upstream project built it from the same Sunshine and Moonlight Web commits and the same
-patches in `vendor/remote-desktop/patches/` that this repository has. To build and use your own copy, see
+The runtime that the upstream project published does not fit this repository: the mechanical rename changed
+the names in the patches and in the app code (for example `/api/codebot/displays`, `CODEBOT_REMOTE_SETUP` and
+the `codebot-moonlight` viewer messages), and the upstream programs use the old names. So this repository
+builds its own runtime from the same Sunshine and Moonlight Web commits with its own patches (recipe 19).
+To pin it the first time, see
 [Build the remote desktop runtime in this repository](#build-the-remote-desktop-runtime-in-this-repository).
 Intel Macs and Linux arm64 have no build yet.
 
@@ -71,7 +74,10 @@ gh workflow run release.yml -R ibrahimbisen/Open-Bot-Code- --ref <branch> -f dry
 ```
 
 A dry run builds and packages all three systems as a release does, but it makes no draft release, uploads
-nothing to Releases and does not publish. It keeps the DMG, the Windows installer, the AppImage, the update
+nothing to Releases and does not publish. While the lock pins no runtime, add
+`-f runtime_run=<run ID>` with the ID of a successful "Remote desktop runtime" run: the dry run then packages
+the runtime that this run built (its workflow artifacts). The archive is checked against the SHA-256 that the
+same build wrote, and against the recipe digest of the lock. It keeps the DMG, the Windows installer, the AppImage, the update
 files and the list of remote desktop files as workflow artifacts for 3 days. It has its own concurrency group,
 so it does not wait for a release or cancel one. It uses one run number, so the next release version skips
 one number.
@@ -87,9 +93,18 @@ patches on macOS arm64, macOS x64, Windows x64 and Linux x64, checks them and ru
   workflow), also publishes the immutable prerelease `remote-desktop-runtime-<input digest>` in this
   repository. A prerelease is not an app release: it has no `latest*.yml`, and the apps do not see it.
 
-To change a patch (for example for sound), increase `remoteDesktop.recipeVersion`, start the workflow by hand
-on your branch, and pin its result on the same branch before you merge, because the release jobs stop when the
-lock does not match:
+The first pin: after this workflow file is on `main`, the push that brings it builds and publishes the
+prerelease for recipe 19. Then pin it and push the lock (the next release then contains the runtime):
+
+```sh
+gh release download remote-desktop-runtime-<input digest> -R ibrahimbisen/Open-Bot-Code- --pattern remote-desktop-runtime-manifest.json
+bun scripts/pin-remote-desktop-runtime.ts remote-desktop-runtime-manifest.json
+bunx biome check --write native-runtime.lock.json
+```
+
+To change a patch later (for example for sound), increase `remoteDesktop.recipeVersion`, start the workflow by
+hand on your branch, and pin its result on the same branch before you merge, because the release jobs stop
+when a pinned lock does not match:
 
 ```sh
 gh workflow run remote-desktop-runtime.yml -R ibrahimbisen/Open-Bot-Code- --ref <branch>

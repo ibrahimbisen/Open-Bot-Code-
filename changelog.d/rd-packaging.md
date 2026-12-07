@@ -1,6 +1,6 @@
 ### Added
 
-- The macOS, Windows and Linux downloads now include the remote desktop programs (Sunshine and Moonlight Web), with their GPL-3.0 licenses and source code. Before, remote desktop showed as not available in these builds.
+- The macOS, Windows and Linux downloads include the remote desktop programs (Sunshine and Moonlight Web), with their GPL-3.0 licenses and source code, from the first release after this repository builds and pins them. Before, remote desktop showed as not available in these builds.
 
 ### Changed
 

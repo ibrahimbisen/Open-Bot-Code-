@@ -9,6 +9,8 @@ import { createCodeBotLogger, toLogValue } from "@codebot/logging";
 import { FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
 import { parse as parseYaml } from "yaml";
 import { isMissingFileError } from "../src/backend/file-errors";
+import { loadNativeRuntimeLock } from "./native-runtime-lock";
+import { remoteDesktopSourceFiles } from "./remote-desktop-runtime-sources";
 
 const logger = createCodeBotLogger("verify-windows-package");
 
@@ -69,10 +71,9 @@ await Promise.all([
   access(resolve(resourcesPath, "remote-desktop-runtime/licenses/moonlight-web-stream-GPL-3.0.txt")),
   access(resolve(resourcesPath, "remote-desktop-runtime/source-manifest.json")),
   access(resolve(resourcesPath, "remote-desktop-runtime/DISTRIBUTION-SHA256SUMS.txt")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/sources/Sunshine-v2026.516.143833-source.tar.gz")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/sources/sunshine-v2026.516.143833-codebot.patch")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/sources/moonlight-web-stream-v2.10.0-codebot-source.tar.gz")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/sources/moonlight-web-stream-v2.10.0-codebot.patch")),
+  ...(
+    await remoteDesktopSourceFiles(resolve(resourcesPath, "remote-desktop-runtime"), await loadNativeRuntimeLock())
+  ).map((name) => access(resolve(resourcesPath, "remote-desktop-runtime", name))),
   access(resolve(resourcesPath, "remote-desktop-runtime/win32/x64/sunshine.exe")),
   access(resolve(resourcesPath, "remote-desktop-runtime/win32/x64/web-server.exe")),
   access(resolve(resourcesPath, "remote-desktop-runtime/win32/x64/streamer.exe")),

@@ -5,6 +5,7 @@ import { createCodeBotLogger } from "@codebot/logging";
 import { bundledLibraryLicense, isPortableLoadPath, readMachOLoadPaths } from "./mac-runtime-dylibs";
 import { createRemoteDesktopInputDigest, loadNativeRuntimeLock } from "./native-runtime-lock";
 import { runtimeTarget } from "./remote-desktop-runtime-release";
+import { remoteDesktopSourceFiles } from "./remote-desktop-runtime-sources";
 
 const logger = createCodeBotLogger("verify-remote-desktop-runtime");
 
@@ -33,6 +34,7 @@ const target = runtimeTarget(platform, architecture);
 const names = lock.remoteDesktop.targets[target];
 const sunshinePatch = basename(lock.remoteDesktop.sunshine.patch.path);
 const moonlightPatch = basename(lock.remoteDesktop.moonlightWeb.patch.path);
+const sourceFiles = await remoteDesktopSourceFiles(distributionRoot, lock);
 await Promise.all([
   ...names.map((name) => access(join(root, name))),
   access(join(root, "static/stream.html")),
@@ -41,14 +43,7 @@ await Promise.all([
     : []),
   access(resolve("build/remote-desktop-runtime/licenses/Sunshine-GPL-3.0.txt")),
   access(resolve("build/remote-desktop-runtime/licenses/moonlight-web-stream-GPL-3.0.txt")),
-  access(resolve(`build/remote-desktop-runtime/sources/Sunshine-${lock.remoteDesktop.sunshine.version}-source.tar.gz`)),
-  access(resolve("build/remote-desktop-runtime/sources", sunshinePatch)),
-  access(
-    resolve(
-      `build/remote-desktop-runtime/sources/moonlight-web-stream-${lock.remoteDesktop.moonlightWeb.version}-codebot-source.tar.gz`,
-    ),
-  ),
-  access(resolve("build/remote-desktop-runtime/sources", moonlightPatch)),
+  ...sourceFiles.map((name) => access(join(distributionRoot, name))),
   access(join(distributionRoot, "DISTRIBUTION-SHA256SUMS.txt")),
 ]);
 
