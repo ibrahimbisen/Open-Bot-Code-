@@ -47,12 +47,26 @@ newer than `0.79.12`.
 
 Each build contains the remote desktop runtime (Sunshine and Moonlight Web) in
 `resources/remote-desktop-runtime/` when `native-runtime.lock.json` pins one: the programs for that system,
-their GPL-3.0 licenses, the corresponding source archives and patches, and SHA-256 lists. Before
+their GPL-3.0 licenses, the licenses of every library built into them, the corresponding source archives
+and patches, and SHA-256 lists. Before
 `bun run build`, each job runs `scripts/codebot/prepare-release-remote-desktop.ts`. With a pin, it downloads
 only the prerelease and the files that the lock names (`remoteDesktop.artifactRelease` and
 `releaseArtifacts`), stops when one SHA-256 is different, and `verify:remote-desktop-runtime` checks the
 files. After packaging, `scripts/codebot/list-packaged-remote-desktop.ts` lists the packaged runtime files in
-the job summary and stops the release when a program, a license or a source archive is missing. On macOS the
+the job summary and stops the release when a program, a license or a source archive is missing.
+
+The runtime build writes `licenses/THIRD-PARTY-LICENSES.json` and `licenses/third-party/`
+(`scripts/remote-desktop-runtime-licenses.ts`). It links Sunshine with a link map, so it knows every static
+library in `sunshine`: FFmpeg, x264, x265 and SVT-AV1 from the LizardByte build-deps archive (their license texts
+are in `vendor/remote-desktop/licenses/ffmpeg-bundle`, taken from the commits that build-deps pins), Boost and the
+Sunshine submodules from their sources, MSYS2 packages on Windows (OpenSSL, Opus, miniupnpc, MinHook, curl and
+others) from `pacman`, Debian packages on Linux from `/usr/share/doc`, and Homebrew packages on macOS. For
+`web-server` and `streamer` it takes every Rust crate that `cargo metadata` lists for the target (with the OpenSSL
+that `openssl-src` builds), and on macOS the npm packages of the Sunshine web page. A crate or package without a
+license file gets the SPDX text of its license from `vendor/remote-desktop/licenses/spdx`. The build and
+`verify:remote-desktop-runtime` stop when a license is unknown, a listed file is missing, or a required one
+(Boost, FFmpeg, x264, x265, SVT-AV1, moonlight-common-c, the vendored OpenSSL and, on Windows, OpenSSL, Opus and
+miniupnpc) is not there. On macOS the
 list also shows the code signature of `Sunshine.app`, `web-server` and `streamer`. Without a pin the job
 shows a warning and the package has no remote desktop.
 

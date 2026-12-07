@@ -4,6 +4,7 @@ import { basename, join, resolve } from "node:path";
 import { createCodeBotLogger } from "@codebot/logging";
 import { bundledLibraryLicense, isPortableLoadPath, readMachOLoadPaths } from "./mac-runtime-dylibs";
 import { createRemoteDesktopInputDigest, loadNativeRuntimeLock } from "./native-runtime-lock";
+import { verifyThirdPartyLicenses } from "./remote-desktop-runtime-licenses";
 import { runtimeTarget } from "./remote-desktop-runtime-release";
 import { remoteDesktopSourceFiles } from "./remote-desktop-runtime-sources";
 
@@ -35,6 +36,8 @@ const names = lock.remoteDesktop.targets[target];
 const sunshinePatch = basename(lock.remoteDesktop.sunshine.patch.path);
 const moonlightPatch = basename(lock.remoteDesktop.moonlightWeb.patch.path);
 const sourceFiles = await remoteDesktopSourceFiles(distributionRoot, lock);
+const licenseProblems = verifyThirdPartyLicenses(distributionRoot, target, platform);
+if (licenseProblems.length > 0) throw new Error(`The runtime is missing licences: ${licenseProblems.join("; ")}`);
 await Promise.all([
   ...names.map((name) => access(join(root, name))),
   access(join(root, "static/stream.html")),

@@ -3,6 +3,7 @@ import { appendFile, mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createCodeBotLogger } from "@codebot/logging";
 import { loadNativeRuntimeLock } from "../native-runtime-lock";
+import { verifyThirdPartyLicenses } from "../remote-desktop-runtime-licenses";
 import { runtimeTarget, runtimeTargetParts } from "../remote-desktop-runtime-release";
 import { remoteDesktopSourceFiles } from "../remote-desktop-runtime-sources";
 
@@ -39,6 +40,10 @@ const missing: string[] = [];
 for (const path of required) {
   if (!(await isFile(path))) missing.push(path.slice(resourcesPath.length + 1));
 }
+
+missing.push(
+  ...verifyThirdPartyLicenses(runtimeRoot, target, targetPlatform).map((item) => `remote-desktop-runtime: ${item}`),
+);
 
 const files = await listFiles(runtimeRoot);
 const totalBytes = files.reduce((sum, file) => sum + file.bytes, 0);
