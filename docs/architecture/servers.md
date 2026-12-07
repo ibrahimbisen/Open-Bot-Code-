@@ -108,6 +108,20 @@ the metric furthest above its level in place of the storage card, which then doe
 above the level (95%, or 10 points above a higher level) it is red and cannot be closed. A closed card
 stays closed for that metric and level until the use goes below every level.
 
+The "My computers" page of the left rail (`src/renderer/src/features/computers/`) lists every server
+in the server list: this computer, the servers on this computer, joined servers and the computers of
+the account. It reads the same metrics route for each online server where the user is an owner or
+admin, every 10 seconds while the page is open and the window is visible; a member sees no use. The
+system of a joined server is the `platform` of its `GET /v1/remote-screen/capabilities` answer, which
+the client already reads to check remote desktop. The client keeps it as `hostPlatform` in
+`codebot-remote-servers-v1.json` and sends it as `ServerSummary.platform`, so an offline computer
+still shows its system. The page adds no Team API route. Its "Remote desktop" button opens the
+existing remote desktop view. It is off, with the reason next to it, for this computer and the
+servers on it, while the Remote desktop switch is off, for an offline or signed-out server, a host
+or client that needs an update, and a host whose remote desktop is not ready. The client cannot read
+the remote control policy of a joined server, so a host that refuses the role of the user shows the
+refusal in the remote desktop view.
+
 ### Hosted sites per server
 
 A hosted site belongs to the server that published it (`hosted_sites.server_id`, D1 `0024`). The user
