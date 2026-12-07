@@ -8,7 +8,9 @@ import {
   type InvitePreview,
   type InviteSummary,
   isAvatarColor,
+  isLockedScreenAccessState,
   isRemoteControlAccess,
+  type LockedScreenAccessStatus,
   REMOTE_DESKTOP_ERROR_CODES,
   type RemoteControlPolicy,
   type RemoteDesktopConnectResult,
@@ -115,6 +117,14 @@ export function decodeRemoteControlPolicy(value: unknown): RemoteControlPolicy {
   const policy = decodeRecord(value, "remote control policy");
   if (!isRemoteControlAccess(policy.access)) throw new Error("Invalid remote control access.");
   return { access: policy.access, askOnHost: requiredBoolean(policy, "askOnHost") };
+}
+
+export function decodeLockedScreenAccessStatus(value: unknown): LockedScreenAccessStatus {
+  const status = decodeRecord(value, "locked screen access");
+  if (!isLockedScreenAccessState(status.state)) throw new Error("Invalid locked screen access state.");
+  if (status.platform !== "darwin" && status.platform !== "win32" && status.platform !== "linux")
+    throw new Error("Invalid locked screen access platform.");
+  return { state: status.state, platform: status.platform };
 }
 
 export function decodeTeamMember(value: unknown): TeamMemberSummary {

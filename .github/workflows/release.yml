@@ -178,6 +178,9 @@ jobs:
       - name: Install the Computer Use driver
         run: bun scripts/install-cua-driver.ts win32 x64
 
+      - name: Build the locked-screen remote desktop service
+        run: bun scripts/build-remote-desktop-service.ts
+
       - name: Build the app
         run: bun run build
 

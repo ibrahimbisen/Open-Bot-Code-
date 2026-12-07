@@ -1443,7 +1443,7 @@ function moonlightSlotUser(slot: number): string {
   return `codebot-remote-slot-${slot}`;
 }
 
-function sunshinePasswordHash(password: string, salt: string): string {
+export function sunshinePasswordHash(password: string, salt: string): string {
   return createHash("sha256")
     .update(password + salt)
     .digest()

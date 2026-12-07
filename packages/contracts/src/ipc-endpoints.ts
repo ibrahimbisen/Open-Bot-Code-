@@ -673,6 +673,7 @@ import type {
   InvitePreview,
   InviteSummary,
   JoinServerInput,
+  LockedScreenAccessStatus,
   LoginServerInput,
   MarkDirectReadInput,
   ReadDirectConversationPageInput,
@@ -687,6 +688,7 @@ import type {
   ScopedTeamPresenceSnapshot,
   SendDirectMessageInput,
   ServerSummary,
+  SetLockedScreenAccessInput,
   SetServerHiddenInput,
   SetServerMutedInput,
   SetServerNotificationLevelInput,
@@ -2152,6 +2154,10 @@ export const IPC_ENDPOINTS = {
     getRemoteControlPolicy: request<undefined, RemoteControlPolicy>()("host:get-remote-control-policy"),
     setRemoteControlPolicy: request<RemoteControlPolicy, RemoteControlPolicy>()("host:set-remote-control-policy"),
     stopRemoteControl: request<undefined, HostStatus>()("host:stop-remote-control"),
+    getLockedScreenAccess: request<undefined, LockedScreenAccessStatus>()("host:get-locked-screen-access"),
+    setLockedScreenAccess: request<SetLockedScreenAccessInput, LockedScreenAccessStatus>()(
+      "host:set-locked-screen-access",
+    ),
     event: event<HostStatus>()("host:event"),
   },
   events: {

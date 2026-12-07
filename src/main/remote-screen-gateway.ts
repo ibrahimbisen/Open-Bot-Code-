@@ -68,6 +68,16 @@ const viewerStateSchema = z.object({
 const requireModule = createRequire(import.meta.url);
 const webSockets: typeof Ws = requireModule(join(dirname(requireModule.resolve("ws/package.json")), "index.js"));
 
+type RemoteScreenRuntimeOptions = ConstructorParameters<typeof SunshineMoonlightRuntime>[0];
+
+export interface RemoteScreenLockedAccess {
+  active(): boolean;
+  allowsLockedScreen(): boolean;
+  runtimeOptions(): Partial<
+    Pick<RemoteScreenRuntimeOptions, "spawnProcess" | "allocateSunshineBasePort" | "credentials">
+  > | null;
+}
+
 export type RemoteScreenGatewayCreateRuntime = (
   options: ConstructorParameters<typeof SunshineMoonlightRuntime>[0],
 ) => RemoteScreenRuntime;
@@ -76,6 +86,7 @@ interface RemoteScreenGatewayOptions {
   platform: "darwin" | "win32" | "linux";
   sessionEnvironment?: Readonly<Record<string, string | undefined>>;
   unattended: boolean;
+  lockedAccess?: RemoteScreenLockedAccess | undefined;
   runtimePaths: RemoteDesktopRuntimePaths | null;
   runtimeStateDirectory: string;
   getRuntimeCredentials: () => Effect.Effect<{ username: string; password: string }, RemoteWorkflowError>;
@@ -399,7 +410,7 @@ export class RemoteScreenGateway {
     return {
       ready: !this.#linuxWithoutX11 && Boolean(this.#options.runtimePaths),
       platform: this.#options.platform,
-      unattended: this.#options.unattended,
+      unattended: this.#options.unattended || Boolean(this.#options.lockedAccess?.active()),
       runtime: "sunshine-moonlight",
       protocolVersion: 2,
       displays: structuredClone(displays),
@@ -546,12 +557,13 @@ export class RemoteScreenGateway {
         cause: new RemoteScreenError(503, "host_unavailable", sourceText("error.remote.runtimeMissing")),
       });
     }
-    if (this.#options.platform === "win32" && this.#options.sessionDisconnected?.()) {
+    const lockedScreenAllowed = Boolean(this.#options.lockedAccess?.allowsLockedScreen());
+    if (this.#options.platform === "win32" && !lockedScreenAllowed && this.#options.sessionDisconnected?.()) {
       return yield* new RemoteWorkflowError({
         cause: new RemoteScreenError(503, "host_unavailable", sourceText("error.remote.windowsSessionDisconnected")),
       });
     }
-    if (this.#options.platform === "darwin" && (yield* this.#macScreenStaysLocked())) {
+    if (this.#options.platform === "darwin" && !lockedScreenAllowed && (yield* this.#macScreenStaysLocked())) {
       return yield* new RemoteWorkflowError({
         cause: new RemoteScreenError(503, "host_unavailable", sourceText("error.remote.macScreenLocked")),
       });
@@ -1104,11 +1116,13 @@ export class RemoteScreenGateway {
     const dependencies = yield* ScreenDependencies;
     if (!this.#runtime) {
       const onDiagnostic = this.#options.onDiagnostic;
+      const lockedRuntime = this.#options.lockedAccess?.runtimeOptions() ?? {};
       const runtime: RemoteScreenRuntime = this.#options.createRuntime({
+        ...lockedRuntime,
         paths,
         stateDirectory: this.#options.runtimeStateDirectory,
         platform: this.#options.platform,
-        credentials: yield* dependencies.credentials(),
+        credentials: lockedRuntime.credentials ?? (yield* dependencies.credentials()),
         getDisplays: () => this.#options.getDisplays?.() ?? [],
         getDisplayScreenOrigin: this.#options.getDisplayScreenOrigin,
         getIceServers: () =>

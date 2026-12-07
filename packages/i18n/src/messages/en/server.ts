@@ -568,6 +568,19 @@ export const messages = defineMessages("server", {
   "server.desktop.policyLoadFailed": "Could not load the remote control settings.",
   "server.desktop.policySaveFailed": "Could not save the remote control settings.",
   "server.desktop.stopFailed": "Could not stop remote control.",
+  "server.desktop.lockedLabel": "Allow access when this computer is locked",
+  "server.desktop.lockedDescriptionWindows":
+    "Off by default. When on, remote desktop also shows the lock screen, the sign-in screen and administrator prompts, so you can unlock this computer from far away. OpenBot Code installs a Windows service that runs as the system account only during a remote desktop session. Windows asks for administrator approval. Remote desktop still needs OpenBot Code to run: after a restart or a sign-out, sign in at the computer first.",
+  "server.desktop.lockedDescriptionMac":
+    "Off by default. When on, remote desktop also shows the macOS login window when this Mac switches to it while you stay signed in (Switch User). macOS asks for an administrator password to install a login window helper. The normal lock screen, a Mac after a restart or a sign-out, and the FileVault unlock screen stay out of reach.",
+  "server.desktop.lockedUnsupported":
+    "Access when this computer is locked is not available here. It needs Windows or macOS and the remote desktop components. Remote desktop works only while you are signed in and the screen is unlocked.",
+  "server.desktop.lockedUpdate":
+    "The locked-screen helper is older than this app. Update it so that remote desktop keeps working while this computer is locked.",
+  "server.desktop.lockedUpdateAction": "Update",
+  "server.desktop.lockedWaiting": "Approve the change in the system dialog on this computer.",
+  "server.desktop.lockedLoadFailed": "Could not read the locked-screen access setting.",
+  "server.desktop.lockedSaveFailed": "Could not change the locked-screen access setting.",
   "server.settings.providersTitle": "Providers",
   "server.settings.providersDescription": "Manage the AI providers of the computer that runs this server.",
   "server.settings.providersSwitchNote": "Switch to {name} to manage its AI providers.",

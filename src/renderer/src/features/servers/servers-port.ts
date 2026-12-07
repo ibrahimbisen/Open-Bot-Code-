@@ -37,11 +37,13 @@ export interface ServersPort {
   host: Pick<
     CodeBotDesktopApi["host"],
     | "configure"
+    | "getLockedScreenAccess"
     | "getRemoteControlPolicy"
     | "getStatus"
     | "onEvent"
     | "recheckScreenRecording"
     | "rotateIdentityKey"
+    | "setLockedScreenAccess"
     | "setRemoteControlPolicy"
     | "start"
     | "stop"

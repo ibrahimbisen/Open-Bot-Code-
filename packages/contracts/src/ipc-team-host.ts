@@ -478,6 +478,22 @@ export interface RemoteControlPolicy {
 
 export const DEFAULT_REMOTE_CONTROL_POLICY: RemoteControlPolicy = { access: "members", askOnHost: false };
 
+export const LOCKED_SCREEN_ACCESS_STATES = ["unsupported", "off", "on", "update"] as const;
+export type LockedScreenAccessState = (typeof LOCKED_SCREEN_ACCESS_STATES)[number];
+
+export interface LockedScreenAccessStatus {
+  state: LockedScreenAccessState;
+  platform: "darwin" | "win32" | "linux";
+}
+
+export interface SetLockedScreenAccessInput {
+  enabled: boolean;
+}
+
+export function isLockedScreenAccessState(value: unknown): value is LockedScreenAccessState {
+  return isOneOf(LOCKED_SCREEN_ACCESS_STATES, value);
+}
+
 export function isRemoteControlAccess(value: unknown): value is RemoteControlAccess {
   return isOneOf(REMOTE_CONTROL_ACCESS_LEVELS, value);
 }

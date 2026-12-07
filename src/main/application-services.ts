@@ -449,6 +449,8 @@ import { decodeQueuedMessageReceipt, decodeRemoteAgentTask } from "./remote-agen
 import { RemoteConnectTrace } from "./remote-connect-trace";
 import { createRemoteControlPolicyStore } from "./remote-control-policy-store";
 import { createRemoteControlQuestion } from "./remote-control-question";
+import { RemoteDesktopLockedAccess } from "./remote-desktop-locked-access";
+import { WINDOWS_LOCKED_ACCESS_SERVICE_FILE } from "./remote-desktop-locked-access-scripts";
 import { RemoteDesktopManager } from "./remote-desktop-manager";
 import { resolveRemoteDesktopRuntime } from "./remote-desktop-runtime-artifact";
 import { appendRemoteDiagnosticLog } from "./remote-diagnostics";
@@ -3361,6 +3363,23 @@ export async function createApplicationServices({
   };
   const remoteDesktopRuntimeCredentials = { username: "codebot", password: randomBytes(32).toString("base64url") };
   const attachmentPreviews = new AttachmentPreviews(join(app.getPath("userData"), "attachment-previews"));
+  const remoteDesktopServiceExecutable = join(
+    app.isPackaged ? process.resourcesPath : join(resolve(__dirname, "../.."), "build"),
+    "remote-desktop-service",
+    "win32",
+    "x64",
+    WINDOWS_LOCKED_ACCESS_SERVICE_FILE,
+  );
+  const remoteDesktopLockedAccess = new RemoteDesktopLockedAccess({
+    platform: process.platform === "darwin" || process.platform === "win32" ? process.platform : "linux",
+    runtimePaths: serverModeEnvironment || localServerChild ? null : remoteDesktopRuntime,
+    windowsServiceExecutable:
+      process.platform === "win32" && existsSync(remoteDesktopServiceExecutable)
+        ? remoteDesktopServiceExecutable
+        : null,
+    userDataDirectory: app.getPath("userData"),
+  });
+  Effect.runFork(remoteDesktopLockedAccess.status().pipe(Effect.ignore));
   const host = new HostService({
     appVersion: app.getVersion(),
     store: teamStore,
@@ -3664,6 +3683,7 @@ export async function createApplicationServices({
     sendTeamInviteEmail: (input) => centralAuth.sendTeamInviteEmail(input).pipe(toRemoteWorkflowError),
     platform: process.platform === "darwin" || process.platform === "win32" ? process.platform : "linux",
     unattended: false,
+    lockedScreenAccess: remoteDesktopLockedAccess,
     remoteDesktopRuntimePaths: remoteDesktopRuntime,
     remoteControlPolicy,
     ...(serverModeEnvironment || localServerChild
