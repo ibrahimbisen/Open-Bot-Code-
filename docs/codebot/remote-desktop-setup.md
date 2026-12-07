@@ -1,0 +1,190 @@
+# Remote desktop: set-up guide
+
+With remote desktop you see and control the screen of one of your computers from another computer, like
+Chrome Remote Desktop, from inside OpenBot Code. This guide is for a home server with Debian and Docker.
+
+## What you need
+
+Each computer signs in to your own account service. The account service gives the computers short
+tickets, and Signal uses the tickets to connect them. The picture then goes directly between the two
+computers. Choose one of two ways for the network:
+
+| | A. Tailscale (simple) | B. Cloudflare Tunnel and TURN |
+| --- | --- | --- |
+| Works from | Devices in your tailnet only | Any network, also for people who do not use Tailscale |
+| Router ports | None | UDP and TCP 3478 and a small UDP range |
+| DNS | None (Tailscale names) | `account`, `signal` and `turn` names in Cloudflare |
+| Relay when no direct path | Tailscale does it (DERP) | Your TURN server (coturn) |
+
+The services are the same for both: `remote/compose.home.yaml` starts the account service, Signal and TURN
+in Docker. Each service listens on `127.0.0.1` only; Tailscale or the tunnel takes the traffic to them.
+
+The account service uses your Nextcloud for sign-in. See [account-service.md](account-service.md),
+step 1, for the Nextcloud client.
+
+## 1. Server: common steps
+
+Do these on the home server.
+
+1. Get the code of the release that your computers use:
+
+   ```sh
+   git clone https://github.com/ibrahimbisen/Open-Bot-Code-.git /opt/codebot
+   cd /opt/codebot
+   ```
+
+   Install Bun (https://bun.sh) to run the helper commands.
+
+2. Make the keys of the account service:
+
+   ```sh
+   bun install --frozen-lockfile --ignore-scripts
+   bun run --cwd apps/auth-api keys
+   ```
+
+   Keep the printed values secret and make a backup of them.
+
+3. Copy `apps/auth-api/.env.example` to `remote/account.env` and fill it:
+   - `ACCOUNT_PUBLIC_URL`: the HTTPS address of the account service (see 2A or 2B).
+   - `ACCOUNT_SECRET_KEY`, `REMOTE_TICKET_KEY_ID`, `REMOTE_TICKET_PRIVATE_JWK`, `REMOTE_TICKET_PUBLIC_JWKS`:
+     the values of step 2.
+   - `OIDC_ISSUER_URL` (or `NEXTCLOUD_URL`), `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`: your Nextcloud client.
+     Its redirect address is `<ACCOUNT_PUBLIC_URL>/v1/auth/oidc/callback`.
+   - `REMOTE_SIGNAL_URL`: the `wss://` address of Signal (see 2A or 2B), ending in `/v1/signal`.
+   - Leave `REMOTE_AUTH_WEBHOOK_URL`, `ACCOUNT_LISTEN_HOST`, `ACCOUNT_PORT` and `ACCOUNT_DATA_DIR` as they are.
+     The compose file sets them.
+
+4. Copy `remote/home.env.example` to `remote/.env.home` and fill it:
+   - `REMOTE_AUTH_WEBHOOK_SECRET`: the value of step 2.
+   - `REMOTE_SESSION_SECRET`, `REMOTE_METRICS_TOKEN`, `TURN_SHARED_SECRET`: a new secret for each one
+     (`openssl rand -base64 48`).
+   - `TURN_DOMAIN`, `TURN_PUBLIC_IP`: see 2A or 2B.
+   - If port 3100, 8081 or 9642 is already in use on the server, change `ACCOUNT_LOCAL_PORT`,
+     `SIGNAL_LOCAL_PORT` or `SIGNAL_HEALTH_PORT`.
+
+5. Start the services and check them:
+
+   ```sh
+   bun run remote:home:up
+   curl -fsS http://127.0.0.1:3100/health/ready
+   curl -fsS http://127.0.0.1:8081/health/ready
+   curl -fsS http://127.0.0.1:8081/health/turn
+   ```
+
+   `bun run remote:home:logs` shows the logs. `bun run remote:home:down` stops the services; the account
+   data stays in the Docker volume `account-data`.
+
+## 2A. Network with Tailscale
+
+1. Install Tailscale on the server and on each computer and phone, and sign in to the same tailnet.
+2. On the server, turn on HTTPS for the tailnet (Tailscale admin console > DNS > HTTPS certificates), then
+   publish the two services in the tailnet:
+
+   ```sh
+   sudo tailscale serve --bg --https=443 http://127.0.0.1:3100
+   sudo tailscale serve --bg --https=8443 http://127.0.0.1:8081
+   ```
+
+3. Use the Tailscale name of the server, for example `homeserver.example-tailnet.ts.net`:
+   - `ACCOUNT_PUBLIC_URL=https://homeserver.example-tailnet.ts.net`
+   - `REMOTE_SIGNAL_URL=wss://homeserver.example-tailnet.ts.net:8443/v1/signal`
+   - `TURN_DOMAIN=homeserver.example-tailnet.ts.net` and `TURN_PUBLIC_IP=<Tailscale IPv4 of the server>`.
+     TURN is not used on this path, but the compose file needs the values.
+4. In OpenBot Code on each computer that you want to control, open Settings > Mobile Connect > How devices
+   connect and choose **Private network**. The badge "Tailscale found" shows that the computer is in the
+   tailnet. With this choice the computer uses no STUN and no TURN: the picture goes directly between the
+   Tailscale addresses (100.x.y.z) of the two computers, or through Tailscale's own relay when there is no
+   direct path. Only devices in the tailnet (or on the same Wi-Fi) can connect to it.
+
+Restart the services after a change to `remote/account.env` or `remote/.env.home`
+(`bun run remote:home:up`).
+
+## 2B. Network with Cloudflare Tunnel and TURN
+
+The tunnel carries the account service and Signal (HTTPS and WebSocket). It cannot carry TURN, because TURN
+uses UDP. So TURN needs a DNS-only name and open ports on the router.
+
+1. In Cloudflare Zero Trust > Networks > Tunnels, use your tunnel (or make one) and add two public
+   hostnames:
+   - `account.example.com` > `http://localhost:3100`
+   - `signal.example.com` > `http://localhost:8081`
+
+   If cloudflared does not run on this server yet, put the tunnel token in `CLOUDFLARE_TUNNEL_TOKEN` and set
+   `COMPOSE_PROFILES=tunnel` in `remote/.env.home`. Then the compose file also starts cloudflared.
+2. In Cloudflare DNS, add an `A` record `turn.example.com` with the public IPv4 address of your home, with
+   **Proxy status: DNS only** (grey cloud). A proxied (orange) name does not work for TURN.
+3. On the router, forward to the server: UDP 3478, TCP 3478 and the UDP range `TURN_MIN_PORT` to
+   `TURN_MAX_PORT` (default 49160-49200). If the server has a firewall (ufw), open the same ports there.
+4. Set:
+   - `ACCOUNT_PUBLIC_URL=https://account.example.com`
+   - `REMOTE_SIGNAL_URL=wss://signal.example.com/v1/signal`
+   - `TURN_DOMAIN=turn.example.com` and `TURN_PUBLIC_IP=<public IPv4 of your home>`.
+5. If your home IPv4 address changes, change `TURN_PUBLIC_IP` and the `turn` DNS record, and start the
+   services again. A dynamic DNS client can update the record.
+
+Notes:
+
+- `REMOTE_SIGNAL_IDLE_SECONDS=40` makes Signal ping a quiet connection before Cloudflare closes it
+  (Cloudflare closes a WebSocket with no traffic after about 100 seconds).
+- This set-up has no `turns:` (TLS) port 5349. Networks that allow only HTTPS can then fail to relay.
+- A computer in your home that uses `turn.example.com` needs a router that supports NAT loopback (hairpin).
+  At home the computers normally connect directly, so this matters only when a direct path is blocked.
+
+## 3. App settings on each computer
+
+1. Install OpenBot Code from the GitHub release.
+2. Settings > Profile > Account service: enter the `ACCOUNT_PUBLIC_URL`, save, and choose **Sign in**. Sign in
+   with your Nextcloud user. Use the same user on all your computers.
+3. Server Settings > Hidden features > **Remote desktop** is on by default. Server Settings > Remote desktop
+   access:
+   - **Who can control this computer**: "Only the owner" is the default. Choose "Owner and admins" or "All
+     members" only for people you trust.
+   - **Ask on this computer**: when on, a person at this computer must accept each session. Leave it off for
+     a computer that nobody sits at.
+   - **Stop all remote control** ends every session at once.
+4. Give the operating system permissions (next section), then select **Check again** and **Test on this
+   Mac** (or this computer) in the Remote desktop access panel.
+5. On the other computer, open the server rail, choose the computer, and open its desktop.
+
+## 4. Permissions on each computer that you control
+
+Only the computer that you control (the host) needs these. Nothing here installs a driver or a system
+service.
+
+### macOS
+
+- System Settings > Privacy & Security > **Screen Recording**: turn on OpenBot Code (macOS can also list
+  `Sunshine`; turn on the one that the prompt names). If Sunshine is not in the list, select **Show Sunshine in
+  Finder** in the app and add `Sunshine.app` with **+**.
+- System Settings > Privacy & Security > **Accessibility**: the same, for mouse and keyboard control.
+- Allow **Local Network** if macOS asks, so that computers on the same network can connect directly.
+- A user must be logged in. The login window and a locked screen cannot be controlled.
+- The release builds are not notarized today. Without a Developer ID signature a new version can make macOS
+  ask for the two permissions again after an update.
+
+### Windows
+
+- No permission list. When Windows Firewall asks about `streamer.exe` or OpenBot Code, allow **Private
+  networks** (also **Public networks** if you connect from outside your home).
+- A user must be logged in. Windows does not let a normal program control UAC prompts, the lock screen or
+  the login screen; those show black or do not take input.
+
+### Linux
+
+- The desktop must be an **X11** session (on the login screen choose "Ubuntu on Xorg" or similar). Wayland
+  is not supported; the panel shows "Needs an X11 session".
+- Install the libraries of the runtime once:
+
+  ```sh
+  sudo apt install libcap2 libcurl4t64 libevdev2 libglib2.0-0t64 libnuma1 libpulse0 libssl3t64 libva2 \
+    libx11-6 libxcb-shm0 libxcb-xfixes0 libxcb1 libxfixes3 libxrandr2 libxtst6
+  ```
+
+  On older releases the names can have no `t64` ending.
+- Linux encodes the picture in software, so it uses more CPU than macOS and Windows.
+
+## Limits today
+
+- One monitor at a time, no sound, no lock or login screen (other work is on these).
+- Not tested with a real Nextcloud and not on the real home server. The Docker stack is tested in CI with a
+  mock identity provider (`bun run test:remote-home-stack`, workflow "Remote home stack").

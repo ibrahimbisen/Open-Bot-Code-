@@ -169,6 +169,16 @@ nothing and answers 503: only the host can check the signature, and the sender s
 when Signal started: only then does a hosted server with a live connection sleep. Deploy the account
 service before Signal.
 
+## Home server
+
+`compose.home.yaml` runs the account service, Signal and coturn on one Docker host, behind Tailscale or a
+Cloudflare Tunnel, with the web services on loopback only (`bun run remote:home:up`). See
+[the remote desktop set-up guide](../docs/codebot/remote-desktop-setup.md). The workflow "Remote home stack"
+tests it in Docker (`bun run test:remote-home-stack`).
+
+`REMOTE_SIGNAL_IDLE_SECONDS` (8 to 960, default 120) is the idle time after which Signal pings a socket.
+Behind a proxy that closes quiet WebSockets, such as Cloudflare (about 100 seconds), set it lower.
+
 ## Production requirements
 
 - Linux with Docker Engine and Docker Compose.
