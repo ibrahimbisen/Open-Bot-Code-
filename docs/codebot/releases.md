@@ -66,7 +66,15 @@ that `openssl-src` builds), and on macOS the npm packages of the Sunshine web pa
 license file gets the SPDX text of its license from `vendor/remote-desktop/licenses/spdx`. The build and
 `verify:remote-desktop-runtime` stop when a license is unknown, a listed file is missing, or a required one
 (Boost, FFmpeg, x264, x265, SVT-AV1, moonlight-common-c, the vendored OpenSSL and, on Windows, OpenSSL, Opus and
-miniupnpc) is not there. On macOS the
+miniupnpc) is not there.
+
+Sunshine links FFmpeg, x264 and x265 as ready-made libraries from the LizardByte build-deps release that its
+`third-party/build-deps` submodule pins. Their GPL source must ship too, so the build checks that build-deps pins the
+commits in `BUILD_DEPS_SOURCES` (`scripts/remote-desktop-runtime-sources.ts`), downloads those source archives,
+checks their SHA-256 and puts them in `sources/` (about 20 MB). The build scripts and patches of build-deps are in
+the Sunshine source archive. `verify:remote-desktop-runtime` checks the three archives and their SHA-256, and the
+package list stops the release when one is missing. When Sunshine moves to a new build-deps release, update
+`BUILD_DEPS_SOURCES` with the new commits and SHA-256 values. On macOS the
 list also shows the code signature of `Sunshine.app`, `web-server` and `streamer`. Without a pin the job
 shows a warning and the package has no remote desktop.
 

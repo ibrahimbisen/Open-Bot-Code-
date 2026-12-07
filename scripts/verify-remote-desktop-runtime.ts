@@ -6,7 +6,7 @@ import { bundledLibraryLicense, isPortableLoadPath, readMachOLoadPaths } from ".
 import { createRemoteDesktopInputDigest, loadNativeRuntimeLock } from "./native-runtime-lock";
 import { verifyThirdPartyLicenses } from "./remote-desktop-runtime-licenses";
 import { runtimeTarget } from "./remote-desktop-runtime-release";
-import { remoteDesktopSourceFiles } from "./remote-desktop-runtime-sources";
+import { BUILD_DEPS_SOURCES, buildDepsSourceFile, remoteDesktopSourceFiles } from "./remote-desktop-runtime-sources";
 
 const logger = createCodeBotLogger("verify-remote-desktop-runtime");
 
@@ -36,6 +36,16 @@ const names = lock.remoteDesktop.targets[target];
 const sunshinePatch = basename(lock.remoteDesktop.sunshine.patch.path);
 const moonlightPatch = basename(lock.remoteDesktop.moonlightWeb.patch.path);
 const sourceFiles = await remoteDesktopSourceFiles(distributionRoot, lock);
+for (const item of BUILD_DEPS_SOURCES) {
+  const file = join(distributionRoot, "sources", buildDepsSourceFile(item));
+  if (
+    createHash("sha256")
+      .update(await readFile(file))
+      .digest("hex") !== item.sha256
+  ) {
+    throw new Error(`The ${item.name} corresponding source is missing or wrong: ${file}`);
+  }
+}
 const licenseProblems = verifyThirdPartyLicenses(distributionRoot, target, platform);
 if (licenseProblems.length > 0) throw new Error(`The runtime is missing licences: ${licenseProblems.join("; ")}`);
 await Promise.all([

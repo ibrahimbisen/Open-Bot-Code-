@@ -15,6 +15,7 @@ on:
       - "scripts/pin-remote-desktop-runtime.ts"
       - "scripts/remote-desktop-runtime-release.ts"
       - "scripts/remote-desktop-runtime-licenses.ts"
+      - "scripts/remote-desktop-runtime-sources.ts"
       - "scripts/remote-desktop-runtime-smoke.ts"
       - "scripts/verify-remote-desktop-runtime.ts"
       - "vendor/remote-desktop/**"
@@ -32,6 +33,7 @@ on:
       - "scripts/pin-remote-desktop-runtime.ts"
       - "scripts/remote-desktop-runtime-release.ts"
       - "scripts/remote-desktop-runtime-licenses.ts"
+      - "scripts/remote-desktop-runtime-sources.ts"
       - "scripts/verify-remote-desktop-runtime.ts"
       - "vendor/remote-desktop/**"
   workflow_dispatch:

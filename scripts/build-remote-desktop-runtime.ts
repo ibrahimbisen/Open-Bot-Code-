@@ -19,6 +19,7 @@ import {
   verifyThirdPartyLicenses,
 } from "./remote-desktop-runtime-licenses";
 import { runtimeTarget, runtimeTargetParts } from "./remote-desktop-runtime-release";
+import { BUILD_DEPS_SOURCES, buildDepsSourceFile } from "./remote-desktop-runtime-sources";
 
 const platform =
   process.platform === "darwin" || process.platform === "win32" || process.platform === "linux"
@@ -181,10 +182,33 @@ async function packageCorrespondingSource(
     resolve(lock.remoteDesktop.moonlightWeb.patch.path),
     join(sourceOutput, lock.remoteDesktop.moonlightWeb.patch.path.split("/").at(-1) ?? "moonlight-codebot.patch"),
   );
+  await packageBuildDepsSources(sunshineSource, sourceOutput);
   await writeFile(
     join(sourceOutput, "README.txt"),
-    "These archives are the corresponding source used to build the bundled GPL-3.0 Sunshine and Moonlight Web programs. Both archives already contain the CodeBot changes. The separate patches show those changes against the pinned upstream versions.\n",
+    [
+      "These archives are the corresponding source used to build the bundled GPL-3.0 Sunshine and Moonlight Web programs. Both archives already contain the CodeBot changes. The separate patches show those changes against the pinned upstream versions.",
+      `Sunshine links FFmpeg, x264 and x265 from the LizardByte build-deps release that its third-party/build-deps submodule pins. The build scripts and patches of that release are in the Sunshine archive under third-party/build-deps. ${BUILD_DEPS_SOURCES.map((item) => `${buildDepsSourceFile(item)} is ${item.name} at commit ${item.commit} (https://github.com/${item.repository}).`).join(" ")}`,
+      "",
+    ].join("\n"),
   );
+}
+
+async function packageBuildDepsSources(sunshineSource: string, sourceOutput: string): Promise<void> {
+  const buildDeps = join(sunshineSource, "third-party", "build-deps");
+  for (const item of BUILD_DEPS_SOURCES) {
+    const pinned = execFileSync("git", ["-C", buildDeps, "ls-tree", "HEAD", item.submodule], { encoding: "utf8" })
+      .trim()
+      .split(/\s+/)[2];
+    if (pinned !== item.commit) {
+      throw new Error(`build-deps pins ${item.submodule} at ${pinned ?? "nothing"}, not ${item.commit}.`);
+    }
+    const url = `https://github.com/${item.repository}/archive/${item.commit}.tar.gz`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`The ${item.name} source download failed with HTTP ${response.status}.`);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (sha256(bytes) !== item.sha256) throw new Error(`The ${item.name} source checksum failed for ${url}.`);
+    await writeFile(join(sourceOutput, buildDepsSourceFile(item)), bytes);
+  }
 }
 
 async function downloadAndExtract(url: string, expectedSha256: string, destination: string): Promise<string> {
