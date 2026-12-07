@@ -2,7 +2,7 @@ name: RD-2 runtime build check (temporary, test branch only)
 
 on:
   push:
-    branches: ["test/rd-2"]
+    branches: ["rd2-tmp/mac-cmake"]
   workflow_dispatch:
 
 permissions:
@@ -21,14 +21,6 @@ jobs:
             platform: darwin
             architecture: arm64
             target: darwin-arm64
-          - os: windows-2025
-            platform: win32
-            architecture: x64
-            target: win32-x64
-          - os: ubuntu-24.04
-            platform: linux
-            architecture: x64
-            target: linux-x64
     env:
       CODEBOT_ALLOW_RUNTIME_SOURCE_BUILD: "1"
     steps:
@@ -63,6 +55,9 @@ jobs:
           brew install cmake ninja node pkgconf icu4c@78 miniupnpc openssl@3 opus
           if brew list openssl@4 >/dev/null 2>&1; then brew unlink openssl@4; fi
           brew link --force --overwrite openssl@3
+          curl -fsSL -o "$RUNNER_TEMP/cmake.tar.gz" https://github.com/Kitware/CMake/releases/download/v3.31.8/cmake-3.31.8-macos-universal.tar.gz
+          tar -xzf "$RUNNER_TEMP/cmake.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/cmake-3.31.8-macos-universal/CMake.app/Contents/bin" >> "$GITHUB_PATH"
 
       - name: Set up Windows build dependencies
         if: runner.os == 'Windows'
