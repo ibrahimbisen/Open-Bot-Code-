@@ -19,7 +19,7 @@ import {
   readMachineFacts,
 } from "@codebot/ui/features/servers/machine-pick";
 import { useText } from "@codebot/ui/text";
-import { createEffect, createMemo, createSignal, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, flush, untrack } from "solid-js";
 import { useI18n } from "../../i18n-context";
 import { machinePreference, newAgentComputerChoice, setNewAgentComputerChoice } from "../servers/machine-preferences";
 import { serverSupportsCapability } from "../servers/server-capabilities";
@@ -140,6 +140,7 @@ export function createAgentComputer(deps: {
       ...(reason ? { description: reason } : {}),
     });
     setCreatingAgent(false);
+    flush();
     await openInstalledMarketplaceAgent({ id: created.id, name: created.name }, target.id);
     return created.id;
   }
@@ -174,6 +175,7 @@ export function createAgentComputer(deps: {
       }
       if (target.id === currentId) {
         setCreatingAgent(false);
+        flush();
         const agentId = await createHere(draft);
         if (agentId && reason)
           toast.success(t("agent.setup.computerCreated", { name: target.name }), { description: reason });
