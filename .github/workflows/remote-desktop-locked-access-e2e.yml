@@ -10,6 +10,8 @@ on:
       - src/main/remote-screen-gateway.ts
       - scripts/build-remote-desktop-service.ts
       - scripts/remote-desktop-locked-access-e2e.ts
+      - build/installer.nsh
+      - electron-builder.yml
       - .github/workflows/remote-desktop-locked-access-e2e.yml
   pull_request:
     branches: [main]
@@ -20,6 +22,8 @@ on:
       - src/main/remote-screen-gateway.ts
       - scripts/build-remote-desktop-service.ts
       - scripts/remote-desktop-locked-access-e2e.ts
+      - build/installer.nsh
+      - electron-builder.yml
       - .github/workflows/remote-desktop-locked-access-e2e.yml
   workflow_dispatch:
 
@@ -61,5 +65,48 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: remote-desktop-locked-access-e2e-${{ matrix.os }}
+          path: .codebot-build/remote-desktop-locked-access-e2e/report.json
+          if-no-files-found: warn
+
+  installer-uninstall:
+    name: Windows uninstaller removes the service
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun and install dependencies
+        uses: ./.github/actions/setup-bun
+
+      - name: Build the locked-screen remote desktop service
+        run: bun scripts/build-remote-desktop-service.ts
+
+      - name: Build the app
+        run: bun run build
+
+      - name: Package the installer
+        run: |
+          mkdir -p .codebot-build/voice/runtime build/remote-desktop-runtime build/cua-driver/win32/x64
+          bun scripts/codebot/electron-builder.ts --win nsis --x64 --publish never
+
+      - name: Install the app, install the service, and run the app uninstaller
+        run: |
+          shopt -s nullglob
+          installers=(dist/*.exe)
+          bun scripts/remote-desktop-locked-access-e2e.ts "--installer=${installers[0]}"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: remote-desktop-locked-access-installer-e2e
           path: .codebot-build/remote-desktop-locked-access-e2e/report.json
           if-no-files-found: warn

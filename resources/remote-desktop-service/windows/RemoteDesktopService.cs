@@ -549,6 +549,48 @@ namespace OpenBotCode.RemoteDesktop
         }
     }
 
+    internal static class Uninstaller
+    {
+        public static int Run()
+        {
+            if (!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
+            {
+                Console.Error.WriteLine("CodeBot: removing the locked-screen helper needs administrator rights.");
+                return 5;
+            }
+            foreach (var service in ServiceController.GetServices())
+            {
+                using (service)
+                {
+                    if (service.ServiceName != Layout.ServiceName) continue;
+                    if (service.Status != ServiceControllerStatus.Stopped)
+                    {
+                        if (service.Status != ServiceControllerStatus.StopPending) service.Stop();
+                        service.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(20));
+                    }
+                }
+            }
+            var delete = Process.Start(new ProcessStartInfo("sc.exe", "delete " + Layout.ServiceName)
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false
+            });
+            delete.WaitForExit();
+            if (Directory.Exists(Layout.StateDirectory)) Directory.Delete(Layout.StateDirectory, true);
+            var install = Layout.InstallDirectory;
+            if (!install.EndsWith("\\OpenBot Code Remote Desktop", StringComparison.OrdinalIgnoreCase)) return 0;
+            Process.Start(new ProcessStartInfo(
+                Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+                "/d /c ping -n 3 127.0.0.1 >nul & rmdir /s /q \"" + install + "\"")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                WorkingDirectory = Environment.SystemDirectory
+            });
+            return 0;
+        }
+    }
+
     internal static class Program
     {
         public static int Main(string[] args)
@@ -565,6 +607,7 @@ namespace OpenBotCode.RemoteDesktop
                     return 2;
                 }
             }
+            if (args.Length == 1 && args[0] == "uninstall") return Uninstaller.Run();
             if (args.Length == 1 && args[0] == "version")
             {
                 Console.WriteLine("1");

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { type ChildProcess, execFileSync, spawnSync } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { sourceText } from "@codebot/i18n/source";
 import { createCodeBotLogger } from "@codebot/logging";
 import { Effect } from "effect";
@@ -321,6 +321,82 @@ async function windowsChecks(): Promise<void> {
     !existsSync(layout.installDirectory) && !existsSync(layout.stateDirectory),
   );
   check("win32: status is off after the uninstall", (await runCauseEffect(access.status())).state === "off");
+
+  run("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(work, "install.ps1")]);
+  check("win32: the service is installed again", (await runCauseEffect(access.status())).state === "on");
+  run("powershell.exe", [
+    "-NoProfile",
+    "-Command",
+    `Start-Process -FilePath '${layout.serviceExecutable}' -ArgumentList 'uninstall' -Verb RunAs -Wait`,
+  ]);
+  await expectWindowsServiceRemoved("the service program's uninstall command", layout);
+  await rm(work, { recursive: true, force: true });
+}
+
+async function expectWindowsServiceRemoved(
+  remover: string,
+  layout: ReturnType<typeof windowsLockedAccessLayout>,
+): Promise<void> {
+  check(
+    `win32: ${remover} removes the service`,
+    await waitFor(() => tryRun("sc.exe", ["query", WINDOWS_LOCKED_ACCESS_SERVICE]).code !== 0, 60_000),
+  );
+  check(
+    `win32: ${remover} removes the files`,
+    await waitFor(() => !existsSync(layout.installDirectory) && !existsSync(layout.stateDirectory), 30_000),
+  );
+}
+
+function findFile(directory: string, name: string, depth: number): string | null {
+  if (!existsSync(directory)) return null;
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isFile() && entry.name === name) return path;
+    if (entry.isDirectory() && depth > 0) {
+      const found = findFile(path, name, depth - 1);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+async function windowsInstallerChecks(installer: string): Promise<void> {
+  const work = await mkdtemp(join(tmpdir(), "codebot-locked-installer-"));
+  await mkdir(join(work, "runtime"), { recursive: true });
+  await writeFile(join(work, "FakeSunshine.cs"), FAKE_SUNSHINE);
+  compileFakeSunshine(work);
+  run("powershell.exe", ["-NoProfile", "-Command", `Start-Process -FilePath '${installer}' -ArgumentList '/S' -Wait`]);
+  const programs = join(process.env.LOCALAPPDATA ?? "", "Programs");
+  const uninstaller = findFile(programs, "Uninstall OpenBot Code.exe", 2);
+  check("win32 installer: the app is installed", uninstaller !== null, programs);
+  assert(uninstaller, "The installer did not install the app.");
+  const service = join(
+    dirname(uninstaller),
+    "resources",
+    "remote-desktop-service",
+    "win32",
+    "x64",
+    "codebot-remote-desktop-service.exe",
+  );
+  check("win32 installer: the app contains the service program", existsSync(service), service);
+  const layout = windowsLockedAccessLayout(process.env);
+  const userSid = run("powershell.exe", WINDOWS_CURRENT_USER_SID_COMMAND).trim();
+  await writeFile(
+    join(work, "install.ps1"),
+    windowsInstallScript({ runtimeSource: join(work, "runtime"), serviceSource: service, userSid, layout }),
+  );
+  run("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(work, "install.ps1")]);
+  check(
+    "win32 installer: the service is installed from the app",
+    tryRun("sc.exe", ["query", WINDOWS_LOCKED_ACCESS_SERVICE]).code === 0 && existsSync(layout.serviceExecutable),
+  );
+  run("powershell.exe", [
+    "-NoProfile",
+    "-Command",
+    `Start-Process -FilePath '${uninstaller}' -ArgumentList '/S' -Wait`,
+  ]);
+  check("win32 installer: the uninstaller removes the app", await waitFor(() => !existsSync(uninstaller), 120_000));
+  await expectWindowsServiceRemoved("the app uninstaller", layout);
   await rm(work, { recursive: true, force: true });
 }
 
@@ -436,7 +512,9 @@ await mkdir(OUT, { recursive: true });
 let failure: unknown = null;
 try {
   await gatewayChecks();
-  if (process.platform === "win32") await windowsChecks();
+  const installer = process.argv.find((argument) => argument.startsWith("--installer="))?.slice(12);
+  if (process.platform === "win32" && installer) await windowsInstallerChecks(resolve(installer));
+  else if (process.platform === "win32") await windowsChecks();
   else if (process.platform === "darwin" && process.env.CI === "true") await macChecks();
   else check("system install checks skipped: they run only in CI on Windows or macOS", true);
 } catch (error) {

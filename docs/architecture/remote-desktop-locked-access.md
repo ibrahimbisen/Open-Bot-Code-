@@ -136,8 +136,12 @@ Windows, on each computer:
 3. Approve the UAC prompt (an administrator account or password is needed).
 4. Stay signed in to Windows (locking is fine). After a restart, sign in once at the computer.
 5. When the app updates its runtime, the setting shows "Update": press it and approve UAC again.
-6. To remove: turn the setting off and approve UAC. Uninstalling the app does not remove the
-   service: turn the setting off before uninstalling (not automated; see below).
+6. To remove: turn the setting off and approve UAC. The app uninstaller also removes the service
+   and its files (`codeBotRemoveLockedScreenService` in `build/installer.nsh`): it runs
+   `codebot-remote-desktop-service.exe uninstall` from `%ProgramFiles%` with the administrator prompt.
+   An update keeps the service. If you refuse that prompt, the service stays; remove it later from
+   an administrator PowerShell:
+   `& "$env:ProgramFiles\OpenBot Code Remote Desktop\codebot-remote-desktop-service.exe" uninstall`.
 
 macOS, on each Mac:
 
@@ -147,12 +151,30 @@ macOS, on each Mac:
    (macOS 26+, Apple silicon, Remote Login on), then sign in once.
 4. Use Switch User (or Fast User Switching) instead of locking when you want to reach the Mac from far
    away. The plain lock screen does not work.
+5. To remove: turn the setting off and enter an administrator password. macOS has no uninstaller and
+   the app has no "uninstall" command, so moving the app to the Trash keeps the helper. Turn the
+   setting off first. If the app is already deleted, run in Terminal:
+
+   ```sh
+   sudo launchctl bootout loginwindow/app.openbotcode.remote-desktop.loginwindow 2>/dev/null
+   sudo rm -f /Library/LaunchAgents/app.openbotcode.remote-desktop.loginwindow.plist
+   sudo rm -rf "/Library/PrivilegedHelperTools/OpenBot Code Remote Desktop" \
+     "/Library/Application Support/OpenBot Code/Remote Desktop"
+   ```
+
+   These are the same commands as `macUninstallScript` in
+   `src/main/remote-desktop-locked-access-scripts.ts`. Without the app, the helper does nothing:
+   it starts Sunshine at the login window, and Sunshine listens only on this Mac (127.0.0.1) with a
+   password that only the deleted app knew.
 
 ## Open points
 
-- The service program is not signed. A release should sign
-  `codebot-remote-desktop-service.exe` with the same certificate as the app.
-- The NSIS uninstaller does not remove the service yet.
+- Signing: the Windows release job signs nothing today (`CSC_IDENTITY_AUTO_DISCOVERY=false`, no
+  Windows certificate secret), so the service program is not signed, like the app itself.
+  `electron-builder.windows-signing.yml` (Azure Trusted Signing) is not used by `release.yml`. When
+  Windows signing is turned on, electron-builder signs the `.exe` files that it packs, which includes
+  `resources/remote-desktop-service/win32/x64/codebot-remote-desktop-service.exe` (not verified).
+  Check that it is signed, because it runs as SYSTEM.
 - Sunshine is GPL-3.0. The service runs Sunshine as a separate program (no linking), as the app does
   today, so the same source offer applies (`build/remote-desktop-runtime/sources`).
 - Not tested on a real computer: a stream of the Windows lock screen and UAC through the service, and
