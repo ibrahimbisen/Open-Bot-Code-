@@ -110,7 +110,14 @@ function chooseLoadBalancedMachine(
   return selected;
 }
 
-type MachineBlockReason = "offline" | "not-joined" | "manual" | "no-provider" | "no-account" | "no-model";
+type MachineBlockReason =
+  | "offline"
+  | "not-joined"
+  | "manual"
+  | "not-shared"
+  | "no-provider"
+  | "no-account"
+  | "no-model";
 export type MachineSkipReason = MachineBlockReason | "no-load" | "busy";
 
 export interface MachineRequest {
@@ -125,6 +132,7 @@ export interface MachineFacts {
   status: AgentStatus | null;
   models: readonly ClientAgentModelOption[] | null;
   load: MachineLoad | null;
+  borrowable?: boolean | null;
 }
 
 function machineBlock(facts: MachineFacts, request: MachineRequest): MachineBlockReason | null {
@@ -132,6 +140,7 @@ function machineBlock(facts: MachineFacts, request: MachineRequest): MachineBloc
   if (server.state !== "online" || server.capabilitiesPending) return "offline";
   if (server.hidden || (server.kind === "remote" && server.role === null)) return "not-joined";
   if (facts.preference === "manual") return "manual";
+  if (facts.borrowable === false) return "not-shared";
   if (!status) return "offline";
   const listed = models?.filter((option) => option.provider === request.provider) ?? [];
   const explicit = status.providers?.find((item) => item.id === request.provider);
@@ -238,6 +247,7 @@ export interface MachinePickPort {
   getStatus(serverId: string): Promise<AgentStatus>;
   listModels(serverId: string): Promise<ClientAgentModelOption[]>;
   getMachineMetrics(serverId: string): Promise<MachineMetrics | null>;
+  borrowable?(server: ServerSummary): Promise<boolean | null>;
 }
 
 const MACHINE_READ_TIMEOUT_MS = 6_000;
@@ -271,12 +281,14 @@ export async function readMachineFacts(
       const reachable = server.state === "online" && !server.hidden && preference !== "manual";
       if (!reachable) return { server, preference, status: null, models: null, load: null };
       const cached = known.get(server.id);
-      const [status, models, metrics] = await Promise.all([
+      const borrowable = port.borrowable;
+      const [status, models, metrics, shared] = await Promise.all([
         cached ? Promise.resolve(cached.status) : withinTime(() => port.getStatus(server.id)),
         cached ? Promise.resolve(cached.models) : withinTime(() => port.listModels(server.id)),
         withinTime(() => port.getMachineMetrics(server.id)),
+        borrowable ? withinTime(() => borrowable(server)) : Promise.resolve(null),
       ]);
-      return { server, preference, status, models, load: machineLoad(metrics, clock()) };
+      return { server, preference, status, models, load: machineLoad(metrics, clock()), borrowable: shared };
     }),
   );
 }

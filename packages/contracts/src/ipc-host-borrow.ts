@@ -6,6 +6,7 @@ import {
   type ProviderAccountState,
 } from "./ipc-agent-status";
 import { integerInRange, isBoundedString, isIdentifier } from "./ipc-bounded-values";
+import { DEFAULT_LEFTOVER_SETTINGS, LEFTOVER_LIMITS, type LeftoverSettings } from "./ipc-leftover-limits";
 import { isDynamicRecord } from "./runtime-values";
 
 export const HOST_BORROW_MODES = ["always", "idle", "never"] as const;
@@ -22,13 +23,15 @@ export const HOST_BORROW_PROVIDER_LIMIT = 16;
 export const HOST_BORROW_AGENT_LIMIT = 1_000;
 export const HOST_BORROW_NAME_LIMIT = 200;
 export const HOST_BORROW_PROVIDER_ID_LIMIT = 64;
-export const PERSON_POOL_RULE_DEFAULT: PersonPoolRule = { minLeftPercent: 50, resetWithinHours: 36 };
-export const PERSON_POOL_RESET_HOURS_MAX = 24 * 14;
-
-export interface PersonPoolRule {
-  minLeftPercent: number;
-  resetWithinHours: number;
-}
+export type PersonPoolRule = Pick<LeftoverSettings, "minLeftPercent" | "resetWithinHours">;
+export const PERSON_POOL_RULE_DEFAULT: PersonPoolRule = {
+  minLeftPercent: DEFAULT_LEFTOVER_SETTINGS.minLeftPercent,
+  resetWithinHours: DEFAULT_LEFTOVER_SETTINGS.resetWithinHours,
+};
+export const PERSON_POOL_RULE_LIMITS = {
+  minLeftPercent: LEFTOVER_LIMITS.minLeftPercent,
+  resetWithinHours: LEFTOVER_LIMITS.resetWithinHours,
+} as const;
 
 export interface HostBorrowHours {
   start: number;
@@ -137,8 +140,16 @@ export function decodePersonPoolRule(value: unknown): PersonPoolRule | null {
   if (value === null) return null;
   if (
     !isDynamicRecord(value) ||
-    !integerInRange(value.minLeftPercent, 0, 100) ||
-    !integerInRange(value.resetWithinHours, 1, PERSON_POOL_RESET_HOURS_MAX)
+    !integerInRange(
+      value.minLeftPercent,
+      PERSON_POOL_RULE_LIMITS.minLeftPercent.minimum,
+      PERSON_POOL_RULE_LIMITS.minLeftPercent.maximum,
+    ) ||
+    !integerInRange(
+      value.resetWithinHours,
+      PERSON_POOL_RULE_LIMITS.resetWithinHours.minimum,
+      PERSON_POOL_RULE_LIMITS.resetWithinHours.maximum,
+    )
   )
     invalid();
   return { minLeftPercent: value.minLeftPercent, resetWithinHours: value.resetWithinHours };

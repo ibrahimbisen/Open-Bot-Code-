@@ -30,6 +30,7 @@ import {
   agentBrowserProfile,
   agentMemoryEnabled,
   type ChannelCommand,
+  canAdministerServer,
   DEFAULT_APP_LANGUAGE,
   DEFAULT_DYNAMIC_ISLAND_PREFERENCE,
   decodeChannel,
@@ -74,6 +75,7 @@ import { toAgentRemovalFailed } from "../backend/agent/agent-removal";
 import { configureBrowserGate } from "../backend/agent/browser-gate";
 import { pasteCodeLoginSupported } from "../backend/agent/cli-code-login";
 import { toMcpGatewayFailed } from "../backend/agent/mcp-gateway";
+import { personAccounts } from "../backend/agent/person-accounts";
 import { ProviderAccountStore } from "../backend/agent/provider-account-store";
 import { AgentApiKeys } from "../backend/agent-api-keys";
 import { AgentDatabaseSupervisor } from "../backend/agent-data/agent-database-supervisor";
@@ -3317,6 +3319,16 @@ export async function createApplicationServices({
     },
     host: () => leftoverHostService,
     ownerSender: () => leftoverHostService?.conversationSender(),
+    personPool: (personKey, provider) => {
+      const member = teamStore.configured ? teamStore.getMember(personKey) : null;
+      if (!member || canAdministerServer(member.role)) return undefined;
+      const people = personAccounts();
+      if (!people.poolOn(personKey, provider)) return [];
+      return service
+        .personAccountRows()
+        .filter((row) => row.provider === provider && row.state === "connected" && people.ownerOf(row.id) === personKey)
+        .map((row) => row.id);
+    },
   });
   await runCauseEffect(leftover.store.load()).catch((error: unknown) =>
     logger.warn("The leftover limits file did not load.", toLogValue(error)),

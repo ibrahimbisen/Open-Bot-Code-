@@ -52,7 +52,7 @@ const OWNER = { username: "owner-user", password: "owner-password-123" };
 const MEMBER = { username: "mia", password: "member-password-123" };
 const OTHER = { username: "noor", password: "member-password-456" };
 const STEP_DEADLINE_MS = 60_000;
-const PROVIDER = "codex";
+const PROVIDER = "codex" as const;
 const SECRET = "e2e-secret-token-value";
 const OWNER_AGENT = "agent-owner";
 const MEMBER_AGENT = "agent-member";
@@ -89,6 +89,7 @@ plugin({
 const { TeamApiServer } = await import("../src/main/team-api-server");
 const { TeamStore } = await import("../src/main/team-store");
 const { HostBorrowService } = await import("../src/main/host-borrow-service");
+const { personHoldsOwnAccounts } = await import("../src/main/leftover-limits/leftover-host");
 
 interface Step {
   name: string;
@@ -666,6 +667,25 @@ try {
     await settings(ownerToken, { fallback: [] });
     assert.equal(accountAllowed(OTHER_AGENT, ownerAccount), false, "Fallback stayed on.");
     return table;
+  });
+
+  await step("leftover limits give each person only their own accounts", () => {
+    const ownerAccount = current().accountStore.list(PROVIDER)[0]?.id;
+    const memberAccount = memberAccounts[0];
+    assert.ok(ownerAccount && memberAccount);
+    const known = [DEFAULT_PROVIDER_ACCOUNT_ID, ownerAccount, memberAccount, otherAccount].map((accountId) => ({
+      provider: PROVIDER,
+      accountId,
+    }));
+    const ids = (key: string, owner: boolean) =>
+      personHoldsOwnAccounts({ key, name: key, owner }, known).map((account) => account.accountId);
+    const held = { owner: ids("owner", true), member: ids(member.id, false), other: ids(other.id, false) };
+    assert.deepEqual(held, {
+      owner: [DEFAULT_PROVIDER_ACCOUNT_ID, ownerAccount],
+      member: [memberAccount],
+      other: [otherAccount],
+    });
+    return { owner: held.owner.length, member: held.member.length, other: held.other.length };
   });
 
   await step("pool rotation picks only from the agent's own person, even when others have more left", () => {

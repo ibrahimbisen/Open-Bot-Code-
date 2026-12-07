@@ -1158,8 +1158,11 @@ the host. The backend asks `person-accounts.ts` through a source that `HostBorro
   accounts with more than `minLeftPercent` left and a reset within `resetWithinHours` (default 50 and
   36), and all own accounts when none fits.
 
-The machine picker reads `HostBorrowService.isBorrowableFor(memberId)` on the host, and a member
-reads the status route on a joined host. The local owner sees a notice with the names of members
+On the host, `HostBorrowService.isBorrowableFor(memberId)` says whether a member may use the computer
+now. The Auto computer choice (`machine-pick.ts`) asks each joined host where the user is a member
+through the status route (`MachinePickPort.borrowable`) and skips a host that does not share now
+(`not-shared`). Leftover limits use the same own accounts (`personHoldsOwnAccounts`) and the own pool
+of each member (`docs/codebot/leftover-limits.md`). The local owner sees a notice with the names of members
 that use the computer and a Stop all button (`ServerSharingNotice.tsx`).
 
 Isolation: member agents run as the same OS user as the owner. A member agent gets workspace access

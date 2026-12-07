@@ -9,8 +9,10 @@ import type {
   StartAgentTaskInput,
   TeamMemberSummary,
 } from "@codebot/contracts/ipc";
+import { DEFAULT_PROVIDER_ACCOUNT_ID } from "@codebot/contracts/ipc";
 import { createCodeBotLogger, toLogValue } from "@codebot/logging";
 import { Effect } from "effect";
+import { personAccounts } from "../../backend/agent/person-accounts";
 import type { TeamApiLeftover } from "../team-api/dependencies";
 import { memberSender } from "../team-api/request-helpers";
 import type { LeftoverAccountRef } from "./leftover-model";
@@ -65,12 +67,20 @@ export interface LeftoverHostOptions {
   } | null;
   ownerSender: () => ConversationMessageSender | undefined;
   accountsOf?: LeftoverAccountsOf;
+  personPool?: (personKey: string, provider: AgentProviderId) => readonly string[] | undefined;
   startJob?: LeftoverJobStarter;
 }
 
 type PoolRow = { provider: AgentProviderId } & ProviderAccountPool;
 
 export const ownerHoldsHostAccounts: LeftoverAccountsOf = (person, known) => (person.owner ? known : []);
+
+export const personHoldsOwnAccounts: LeftoverAccountsOf = (person, known) =>
+  known.filter((account) => {
+    const owner =
+      account.accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? null : personAccounts().ownerOf(account.accountId);
+    return person.owner ? owner === null : owner === person.key;
+  });
 
 export function leftoverEventForLocal(event: AgentEvent, memberId: string | undefined, ownerMemberId: string | null) {
   return (
@@ -129,7 +139,7 @@ export function createLeftoverHost(options: LeftoverHostOptions) {
   };
   const service = new LeftoverService(store, {
     people,
-    accountsOf: options.accountsOf ?? ownerHoldsHostAccounts,
+    accountsOf: options.accountsOf ?? personHoldsOwnAccounts,
     usage,
     knownUsage,
     accountLabel: (account) =>
@@ -144,7 +154,9 @@ export function createLeftoverHost(options: LeftoverHostOptions) {
       const level = options.host()?.memberAgentLevel(personKey, agentId) ?? "none";
       return level === "chat" || level === "manage";
     },
-    poolAccounts: (provider) => {
+    poolAccounts: (provider, person) => {
+      const own = person.owner ? undefined : options.personPool?.(person.key, provider);
+      if (own !== undefined) return own;
       const pool = providerAccounts.pools().pools.find((row) => row.provider === provider);
       if (!pool) return null;
       const accounts = providerAccounts.list().providers.find((row) => row.provider === provider)?.accounts ?? [];

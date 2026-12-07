@@ -268,6 +268,19 @@ try {
     return reasons;
   });
 
+  check("Auto skips a computer whose owner does not share it with this member now", () => {
+    const shared = facts(server("shared", "Shared"), "normal", metrics(80, 0.8, 2));
+    const closed = { ...facts(server("closed", "Closed"), "prefer", metrics(0, 0.1, 64)), borrowable: false };
+    const unknown = { ...facts(server("unknown", "Unknown"), "normal", metrics(90, 0.9, 2)), borrowable: null };
+    const result = pickMachine([closed, shared, unknown], request, "shared", NOW);
+    assert.equal(result.pick?.serverId, "shared");
+    assert.deepEqual(
+      result.skipped.find((entry) => entry.serverId === "closed"),
+      { serverId: "closed", name: "Closed", reason: "not-shared" },
+    );
+    return { picked: result.pick?.serverId };
+  });
+
   check("Auto falls back by preference when no computer sends its load, and says when none is ready", () => {
     const noLoad = pickMachine(
       [facts(server("a", "Studio"), "normal", null), facts(server("b", "Desk"), "prefer", null)],

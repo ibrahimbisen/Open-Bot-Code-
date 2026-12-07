@@ -9,7 +9,7 @@ import {
   HOST_BORROW_PROVIDER_ID_LIMIT,
   HOST_BORROW_PROVIDER_LIMIT,
   HOST_BORROW_REASONS,
-  PERSON_POOL_RESET_HOURS_MAX,
+  PERSON_POOL_RULE_LIMITS,
 } from "../ipc-host-borrow";
 import {
   type AdminDecoder,
@@ -55,7 +55,16 @@ const idleMinutes = between(1, HOST_BORROW_IDLE_MINUTES_MAX);
 const minute = between(0, HOST_BORROW_DAY_MINUTES - 1);
 const hours = nullable(fields({ start: minute, end: minute }));
 const rule = nullable(
-  fields({ minLeftPercent: between(0, 100), resetWithinHours: between(1, PERSON_POOL_RESET_HOURS_MAX) }),
+  fields({
+    minLeftPercent: between(
+      PERSON_POOL_RULE_LIMITS.minLeftPercent.minimum,
+      PERSON_POOL_RULE_LIMITS.minLeftPercent.maximum,
+    ),
+    resetWithinHours: between(
+      PERSON_POOL_RULE_LIMITS.resetWithinHours.minimum,
+      PERSON_POOL_RULE_LIMITS.resetWithinHours.maximum,
+    ),
+  }),
 );
 const account = fields({
   provider,
