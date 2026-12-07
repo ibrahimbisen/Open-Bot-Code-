@@ -273,6 +273,54 @@ sends input through XTest, so a hosted server under Xvfb needs no uinput device 
 capability. On a server with an agent display, Sunshine runs on that display (see
 [Agent display on a server](#agent-display-on-a-server)). Linux has no permission checks: an X11 session is ready.
 
+### Sound
+
+Sunshine streams the host's sound (`stream_audio = enabled`) as an Opus track on the same WebRTC
+connection as the video. CodeBot's Moonlight Web patch keeps Moonlight's WebRTC audio track and its
+audio element player; it still removes the WebSocket transport. The viewer asks Sunshine to keep
+the sound on the host too (`play_audio_local`), so a person at the computer still hears it, Windows
+keeps its default output device and macOS does not mute the speakers.
+
+- macOS: Sunshine's Core Audio process tap (`AudioHardwareCreateProcessTap`) captures the mix of
+  all apps, with no virtual audio driver. It needs macOS 14.2 or later and the **System Audio
+  Recording** permission (System Settings › Privacy & Security › Screen & System Audio Recording ›
+  System Audio Recording Only). macOS attributes it to the app that starts Sunshine, so
+  `electron-builder.yml` has `NSAudioCaptureUsageDescription`. macOS has no public check for this
+  permission, so the setup panel does not show it. Without it, or on an older macOS, the stream has
+  no sound and the picture still works. ScreenCaptureKit audio (macOS 13) is not used: Sunshine
+  captures video with its own path, and the tap already needs no driver.
+- Windows: WASAPI loopback of the default output device. No driver is needed.
+- Linux: the monitor source of the default PulseAudio sink (PipeWire through `pipewire-pulse`). A
+  hosted server under Xvfb has no sound server, so its stream has no sound.
+
+When Sunshine cannot open the sound, it logs an error and streams without sound. The gateway adds
+`codebot-audio` code to its `stream.html` script. When an audio track arrives, the script posts
+`viewer-audio` to the parent window, and the desktop bar then shows a sound button. The button posts
+`{ source: "codebot-remote-desktop", type: "audio", muted }` to the viewer; the script accepts it
+only from the parent window and sets the volume of each audio element, so Moonlight's own unmute on
+a click does not turn the sound on again. The desktop app keeps the choice until it quits.
+
+### Monitors
+
+The bar shows each monitor of the host as a button. CodeBot's Sunshine patch adds
+`POST /api/codebot/display`, which sets `output_name` and, while a stream runs, raises Sunshine's
+`switch_display` event, the same event as Sunshine's Ctrl+Alt+Shift+F1–F12 shortcut. The capture
+thread then opens the new monitor inside the running stream: the WebRTC connection stays, the
+stream keeps its size (Sunshine scales the new monitor into it) and the change takes less than a
+second. The gateway then sends a `CodeBotDisplaySwitched` text frame on the viewer's stream socket;
+the viewer script takes it before Moonlight and reports `connected`, so a released phone app or
+desktop app that waits for a new stream stops waiting. When the endpoint fails, for example with an
+older runtime, the gateway restarts Sunshine on the new monitor and closes each stream with 4410, as
+before. `scripts/remote-desktop-sound-monitors-e2e.ts` checks the sound messages, the mute, the
+live switch and the restart fallback through the real gateway in a browser.
+
+All monitors at once is not built. Sunshine captures one monitor per process, and on Windows
+(DXGI) and macOS each capture is one monitor, so one wide stream needs a new native compositor, and
+it is often wider than the 4096 px limit of H.264 hardware encoders. Several streams need one
+Sunshine process, one encoder session and one WebRTC video per monitor: each extra monitor adds about
+the RAM and CPU of one more stream on the host, 10 to 20 Mbit/s (more through TURN), and one more
+decoder on the viewer. Consumer NVIDIA cards also limit encoder sessions.
+
 ### Host controls
 
 The host owner chooses in Server settings › Remote desktop which roles may start a session
@@ -280,7 +328,7 @@ The host owner chooses in Server settings › Remote desktop which roles may sta
 allow each session. The section shows for the local server on every platform; the client setup
 steps in it stay macOS only. `remote-control-policy-store.ts` keeps both settings in a JSON file in
 userData, as the Private network setting does. The route checks the role on `sessions`, `setup`,
-`test` and `display`: a new display restarts every open stream.
+`test` and `display`: a new display changes every open stream.
 
 `remote-control-question.ts` asks with a sheet on the main window. A request is refused when
 nobody allows it in 30 s, when a revoke or Stop all ends it, or when a client on a direct HTTP
@@ -316,8 +364,10 @@ only its loopback address, and cannot call the app. The app calls the page with 
   reads the same channel and leaves frames of other streams alone.
 - The proxy reads the viewer's `viewer-state` reports on their way to the host, so the screen
   knows when the first frame arrives (the desktop's 60 s limit) and whether the video is direct or
-  relayed. A failure report does not close the page: after a display change the host closes the
-  stream socket with 4410, and the viewer loads again by itself. During a display change the screen
+  relayed. A failure report does not close the page: after a display change that needs a Sunshine
+  restart, the host closes the stream socket with 4410, and the viewer loads again by itself. After
+  a live display change, the viewer reports `connected` again without a new load (see
+  [Monitors](#monitors)). During a display change the screen
   says "Switching to <display>…" and keeps the old stream's end report. It shows that report, or a
   switch failure, only when the new stream shows no picture within 30 s.
 - The app's page script sets Moonlight's `mlSettings` before the page starts: H.264, a stream no
