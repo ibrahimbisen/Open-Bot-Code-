@@ -99,6 +99,12 @@ function createMockViewerUrl(imageUrl: string, id: string) {
     transport: "p2p",
     message: "Remote control connected.",
   });
+  const viewerAudio = JSON.stringify({
+    source: "codebot-moonlight",
+    type: "viewer-audio",
+    sessionId: id,
+    available: true,
+  });
   const html = `<!doctype html>
 <html>
   <head>
@@ -113,7 +119,10 @@ function createMockViewerUrl(imageUrl: string, id: string) {
     <img src="${absoluteImageUrl}" alt="Mock Mac desktop" />
     <script>
       window.addEventListener("load", () => {
-        setTimeout(() => parent.postMessage(${viewerState}, "*"), 0);
+        setTimeout(() => {
+          parent.postMessage(${viewerState}, "*");
+          parent.postMessage(${viewerAudio}, "*");
+        }, 0);
       });
     </script>
   </body>

@@ -1027,7 +1027,8 @@ Google account requests retain the Electron version token for sign-in compatibil
 When the owner publishes CodeBot, the app starts an authenticated Team API on a localhost port. The
 client and host use a separate CodeBot Signal service to establish WebRTC. Signal carries only
 short-lived authentication, SDP, and ICE messages. Team API data uses WebRTC DataChannels. Remote
-Desktop media and input use a separate WebRTC connection. A paste in the Remote Desktop viewer
+Desktop media and input use a separate WebRTC connection. The media is the host's screen and the
+sound that the host plays; the viewer can mute the sound. A paste in the Remote Desktop viewer
 sends the member's clipboard text to the host, which puts it on the host's clipboard. The live browser view sends compressed
 images of the host's browser tab, and the watching member's pointer and key input, through the
 desktop DataChannel of the Team API connection. ICE uses a direct peer-to-peer path when possible. If a direct path is not possible, encrypted WebRTC traffic uses an CodeBot coturn relay.

@@ -1,9 +1,19 @@
 import type { RemoteDesktopErrorCode, RemoteDesktopSession, ServerSummary } from "@codebot/contracts/ipc";
-import { ArrowLeft, Button, Monitor, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@codebot/ui";
+import {
+  ArrowLeft,
+  Button,
+  IconButton,
+  LabelTooltip,
+  LabelTooltipTrigger,
+  Monitor,
+  SlidingTabs,
+  Volume2,
+  VolumeX,
+} from "@codebot/ui";
 import { AgentAvatar } from "@codebot/ui/features/agents/AgentAvatar";
 import { useText } from "@codebot/ui/text";
 import { type JSX, Portal } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { z } from "zod";
 
 interface RemoteDesktopWorkspaceProps {
@@ -26,7 +36,6 @@ interface RemoteDesktopWorkspaceProps {
 
 type ViewerState = "idle" | "connecting" | "connected" | "error";
 const STREAM_READY_TIMEOUT_MS = 60_000;
-type RemoteDisplay = RemoteDesktopSession["displays"][number];
 const viewerMessageSchema = z.object({
   source: z.literal("codebot-moonlight"),
   type: z.literal("viewer-state"),
@@ -35,12 +44,20 @@ const viewerMessageSchema = z.object({
   transport: z.enum(["p2p", "relay"]).optional(),
   message: z.string().optional(),
 });
+const viewerAudioMessageSchema = z.object({
+  source: z.literal("codebot-moonlight"),
+  type: z.literal("viewer-audio"),
+  sessionId: z.string().min(1),
+  available: z.literal(true),
+});
+const [soundMuted, setSoundMuted] = createSignal(false);
 
 export function RemoteDesktopWorkspace(props: RemoteDesktopWorkspaceProps) {
   const { t, errorMessage } = useText();
   const [viewerState, setViewerState] = createSignal<ViewerState>("idle");
   const [viewerError, setViewerError] = createSignal<string | null>(null);
   const [actionBusy, setActionBusy] = createSignal<"retry" | "disconnect" | "display" | null>(null);
+  const [soundAvailable, setSoundAvailable] = createSignal(false);
   let workspaceElement: HTMLElement | undefined;
   let viewerFrame: HTMLIFrameElement | undefined;
   let activeSessionId = "";
@@ -58,9 +75,6 @@ export function RemoteDesktopWorkspace(props: RemoteDesktopWorkspaceProps) {
     () => props.connectionErrorCode ?? props.session?.errorCode ?? null,
   );
   const displays = createMemo(() => props.session?.displays ?? []);
-  const selectedDisplay = createMemo(() =>
-    displays().find((display) => display.id === props.session?.selectedDisplayId),
-  );
   createEffect(
     () => props.visible,
     (visible) => {
@@ -82,6 +96,7 @@ export function RemoteDesktopWorkspace(props: RemoteDesktopWorkspaceProps) {
       }
       if (session.id !== activeSessionId) {
         activeSessionId = session.id;
+        setSoundAvailable(false);
         setViewerError(null);
         setViewerState(
           session.phase === "connected" ? "connected" : session.phase === "error" ? "error" : "connecting",
@@ -105,13 +120,35 @@ export function RemoteDesktopWorkspace(props: RemoteDesktopWorkspaceProps) {
     },
   );
 
+  const sendSoundState = () => {
+    const session = props.session;
+    if (!session) return;
+    viewerFrame?.contentWindow?.postMessage(
+      { source: "codebot-remote-desktop", type: "audio", muted: soundMuted() },
+      viewerTargetOrigin(session.viewerUrl),
+    );
+  };
+
+  const toggleSound = () => {
+    setSoundMuted((muted) => !muted);
+    sendSoundState();
+  };
+
   const receiveViewerState = (event: MessageEvent) => {
     const session = props.session;
     if (!session || event.source !== viewerFrame?.contentWindow || event.origin !== new URL(session.viewerUrl).origin) {
       return;
     }
+    const audio = viewerAudioMessageSchema.safeParse(event.data);
+    if (audio.success) {
+      if (audio.data.sessionId !== session.id) return;
+      setSoundAvailable(true);
+      sendSoundState();
+      return;
+    }
     const parsed = viewerMessageSchema.safeParse(event.data);
     if (!parsed.success || parsed.data.sessionId !== session.id) return;
+    sendSoundState();
     setViewerState(parsed.data.state);
     props.onViewerState?.(parsed.data.state);
     setViewerError(
@@ -152,9 +189,8 @@ export function RemoteDesktopWorkspace(props: RemoteDesktopWorkspaceProps) {
   }
 
   async function selectDisplay(displayId: string) {
-    if (actionBusy()) return;
+    if (actionBusy() || displayId === props.session?.selectedDisplayId) return;
     setActionBusy("display");
-    setViewerState("connecting");
     setViewerError(null);
     try {
       await props.onSelectDisplay(props.server.id, displayId);
@@ -182,27 +218,55 @@ export function RemoteDesktopWorkspace(props: RemoteDesktopWorkspaceProps) {
         <header class="window-drag remote-desktop-header">
           <Show when={!props.testControls}>
             <Show when={displays().length > 1}>
-              <div class="no-drag remote-desktop-display-controls">
-                <Select<RemoteDisplay>
-                  class="remote-desktop-display-select"
-                  options={displays()}
-                  optionValue="id"
-                  optionTextValue="label"
-                  value={selectedDisplay()}
-                  disabled={actionBusy() !== null}
-                  onChange={(display) => display && void selectDisplay(display.id)}
-                  itemComponent={(item) => <SelectItem item={item.item}>{item.item.rawValue.label}</SelectItem>}
+              <div
+                class="no-drag remote-desktop-display-controls"
+                aria-busy={actionBusy() === "display" ? "true" : undefined}
+              >
+                <SlidingTabs.Root
+                  value={props.session?.selectedDisplayId ?? undefined}
+                  activationMode="manual"
+                  onChange={(displayId: string) => void selectDisplay(displayId)}
                 >
-                  <SelectTrigger size="sm" aria-label={t("remoteDesktop.displayLabel")}>
-                    <SelectValue<RemoteDisplay>>
-                      {(state) => state.selectedOption()?.label ?? t("remoteDesktop.selectDisplay")}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent class="remote-desktop-display-select-content" />
-                </Select>
+                  <SlidingTabs.List class="remote-desktop-display-tabs" aria-label={t("remoteDesktop.displayLabel")}>
+                    <For each={displays()}>
+                      {(display) => (
+                        <LabelTooltip
+                          placement="bottom"
+                          content={t("remoteDesktop.displayDetails", {
+                            name: display.label,
+                            width: display.width,
+                            height: display.height,
+                          })}
+                        >
+                          <LabelTooltipTrigger
+                            as={SlidingTabs.Trigger}
+                            value={display.id}
+                            class="remote-desktop-display-tab"
+                            disabled={actionBusy() !== null}
+                          >
+                            <Monitor size={13} aria-hidden="true" />
+                            <span class="remote-desktop-display-tab-label">{display.label}</span>
+                          </LabelTooltipTrigger>
+                        </LabelTooltip>
+                      )}
+                    </For>
+                  </SlidingTabs.List>
+                </SlidingTabs.Root>
               </div>
             </Show>
             <div class="no-drag remote-desktop-actions">
+              <Show when={soundAvailable()}>
+                <IconButton
+                  type="button"
+                  variant="ghost"
+                  class="remote-desktop-sound-button"
+                  label={soundMuted() ? t("remoteDesktop.unmuteSound") : t("remoteDesktop.muteSound")}
+                  aria-pressed={soundMuted() ? "true" : "false"}
+                  onClick={toggleSound}
+                >
+                  {soundMuted() ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+                </IconButton>
+              </Show>
               <Button
                 type="button"
                 class="remote-desktop-back-button"
@@ -297,6 +361,11 @@ export function RemoteDesktopWorkspace(props: RemoteDesktopWorkspaceProps) {
       </main>
     </Portal>
   );
+}
+
+function viewerTargetOrigin(viewerUrl: string): string {
+  const origin = new URL(viewerUrl).origin;
+  return origin === "null" ? "*" : origin;
 }
 
 function DesktopEmptyState(props: { title: string; message: string }) {

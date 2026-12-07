@@ -1331,7 +1331,7 @@ index 2f703dbc..504bcd79 100644
        send_response(response, output_tree);
      } catch (std::exception &e) {
        BOOST_LOG(warning) << "SavePin: "sv << e.what();
-@@ -1356,6 +1435,79 @@ namespace confighttp {
+@@ -1356,6 +1435,120 @@ namespace confighttp {
      }
    }
  
@@ -1408,10 +1408,51 @@ index 2f703dbc..504bcd79 100644
 +    send_response(response, output_tree);
 +  }
 +
++  void selectCodeBotDisplay(const resp_https_t &response, const req_https_t &request) {
++    if (!check_content_type(response, request, "application/json")) {
++      return;
++    }
++    if (!authenticate(response, request)) {
++      return;
++    }
++
++    print_req(request);
++
++    const auto body = nlohmann::json::parse(request->content.string(), nullptr, false);
++    if (!body.is_object() || !body.contains("displayId") || !body["displayId"].is_string()) {
++      bad_request(response, request, "Invalid display.");
++      return;
++    }
++    const auto display_id = body["displayId"].get<std::string>();
++    if (display_id.empty() || display_id.size() > 128) {
++      bad_request(response, request, "Invalid display.");
++      return;
++    }
++
++    const auto capture_name = display_device::map_output_name(display_id);
++    const auto display_names = platf::display_names(platf::mem_type_e::system);
++    const auto found = std::find(display_names.begin(), display_names.end(), capture_name);
++    if (found == display_names.end()) {
++      not_found(response, request, "Display not found.");
++      return;
++    }
++
++    config::video.output_name = display_id;
++    const bool live = rtsp_stream::session_count() > 0;
++    if (live) {
++      mail::man->event<int>(mail::switch_display)->raise(static_cast<int>(std::distance(display_names.begin(), found)));
++    }
++
++    nlohmann::json output_tree;
++    output_tree["status"] = true;
++    output_tree["live"] = live;
++    send_response(response, output_tree);
++  }
++
    /**
     * @brief Reset the display device persistence.
     * @param response The HTTP response object.
-@@ -1778,8 +1930,14 @@ namespace confighttp {
+@@ -1778,8 +1971,15 @@ namespace confighttp {
      server.resource["^/api/covers/upload$"]["POST"] = uploadCover;
      server.resource["^/api/csrf-token$"]["GET"] = getCSRFToken;
      server.resource["^/api/password$"]["POST"] = savePassword;
@@ -1423,6 +1464,7 @@ index 2f703dbc..504bcd79 100644
 +    server.resource["^/api/codebot/test$"]["GET"] = codeBotTest;
 +    server.resource["^/api/codebot/test$"]["POST"] = codeBotTest;
 +    server.resource["^/api/codebot/displays$"]["GET"] = getCodeBotDisplays;
++    server.resource["^/api/codebot/display$"]["POST"] = selectCodeBotDisplay;
      server.resource["^/api/reset-display-device-persistence$"]["POST"] = resetDisplayDevicePersistence;
      server.resource["^/api/restart$"]["POST"] = restart;
      server.resource["^/api/vigembus/status$"]["GET"] = getViGEmBusStatus;
@@ -1430,11 +1472,12 @@ diff --git a/src/confighttp.h b/src/confighttp.h
 index e8c4ea00..404fef87 100644
 --- a/src/confighttp.h
 +++ b/src/confighttp.h
-@@ -46,6 +46,11 @@ namespace confighttp {
+@@ -46,6 +46,12 @@ namespace confighttp {
    void browseDirectory(const resp_https_t &response, const req_https_t &request);
    void getLocale(const resp_https_t &response, const req_https_t &request);
    void getCSRFToken(const resp_https_t &response, const req_https_t &request);
 +  void getCodeBotDisplays(const resp_https_t &response, const req_https_t &request);
++  void selectCodeBotDisplay(const resp_https_t &response, const req_https_t &request);
 +
 +  void getPendingPairings(const resp_https_t &, const req_https_t &);
 +  void cancelPairing(const resp_https_t &, const req_https_t &);

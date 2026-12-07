@@ -69,7 +69,7 @@ export class RemoteDesktopManager extends EventEmitter<RemoteDesktopEvents> {
     yield* this.#servers.selectRemoteDesktopDisplay(serverId, displayId);
     for (const [id, session] of this.#sessions) {
       if (session.serverId !== serverId) continue;
-      this.#sessions.set(id, { ...session, selectedDisplayId: displayId, phase: "connecting" });
+      this.#sessions.set(id, { ...session, selectedDisplayId: displayId });
     }
     this.#emitChanged();
   });

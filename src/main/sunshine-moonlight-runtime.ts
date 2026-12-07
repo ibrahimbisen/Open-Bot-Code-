@@ -452,6 +452,33 @@ export class SunshineMoonlightRuntime {
     if (this.#state) this.#state = { ...this.#state, selectedDisplayId: displayId };
   }).bind(this);
 
+  readonly switchDisplayLive = Effect.fn("SunshineMoonlightRuntime.switchDisplayLive")(function* (
+    this: SunshineMoonlightRuntime,
+    displayId: string,
+  ): Effect.fn.Return<boolean, RemoteDesktopOperationError> {
+    if (!this.#state || childEnded(this.#sunshine)) return false;
+    const switched = yield* Effect.result(
+      sunshineRequestEffect(
+        yield* desktopSync(() => this.#requireSunshineHttpsPort()),
+        "/api/codebot/display",
+        this.#options.credentials,
+        join(this.#options.stateDirectory, "sunshine-cert.pem"),
+        JSON.stringify({ displayId }),
+      ),
+    );
+    if (Result.isFailure(switched)) {
+      this.#options.onDiagnostic?.(
+        "sunshine",
+        "CodeBot: Sunshine did not switch the display while streaming. CodeBot restarts Sunshine on the new display.\n",
+      );
+      return false;
+    }
+    this.#selectedDisplayId = displayId;
+    yield* this.#writeSunshineConfigEffect();
+    if (this.#state) this.#state = { ...this.#state, selectedDisplayId: displayId };
+    return true;
+  }).bind(this);
+
   canSwitchToSoftwareEncoder(): boolean {
     return this.#options.platform === "win32" && !this.#softwareEncoder;
   }
@@ -654,7 +681,7 @@ export class SunshineMoonlightRuntime {
       "sunshine_name = CodeBot Remote Desktop",
       `port = ${basePort}`,
       "upnp = disabled",
-      "stream_audio = disabled",
+      "stream_audio = enabled",
       "origin_web_ui_allowed = pc",
       "address_family = ipv4",
       "bind_address = 127.0.0.1",

@@ -62,8 +62,33 @@
 .remote-desktop-display-controls {
   min-width: 0;
   display: flex;
-  flex: 0 1 168px;
+  flex: 0 1 auto;
   align-items: center;
+  margin-inline-start: 8px;
+}
+
+.remote-desktop-display-tabs {
+  max-width: 100%;
+}
+
+.remote-desktop-display-tab {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 180px;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--codebot-text-sm);
+}
+
+.remote-desktop-display-tab-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remote-desktop-display-controls[aria-busy="true"] .remote-desktop-display-tab[aria-selected="true"] {
+  opacity: 0.6;
 }
 
 .remote-desktop-back-button,
@@ -99,17 +124,6 @@
   overflow: hidden;
   display: block;
   object-fit: contain;
-}
-
-.remote-desktop-display-select {
-  width: min(168px, 22vw);
-  min-width: 112px;
-  flex: 0 1 168px;
-  font-size: var(--codebot-text-sm);
-}
-
-.remote-desktop-display-select-content {
-  z-index: calc(var(--codebot-layer-toast) + 1);
 }
 
 .remote-desktop-overlay {

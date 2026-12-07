@@ -313,7 +313,7 @@
       "licenseSha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
       "patch": {
         "path": "vendor/remote-desktop/patches/sunshine-v2026.516.143833-codebot.patch",
-        "sha256": "1acd07ffa99e97be36ae1230d4b76b9f17d3a426697e656f73b3d15a4cc0cb31"
+        "sha256": "de6212a03c2b7c0d9dcc4eb88a2d0d63677734baefcd387b5b330454b8438ea9"
       },
       "overrides": [],
       "submodules": {
@@ -355,7 +355,7 @@
       "licenseSha256": "8b1ba204bb69a0ade2bfcf65ef294a920f6bb361b317dba43c7ef29d96332b9b",
       "patch": {
         "path": "vendor/remote-desktop/patches/moonlight-web-stream-v2.10.0-codebot.patch",
-        "sha256": "e373d1c9104a2c7d1f896f1725acadcf3345ca92dc27856361a82f060f991f55"
+        "sha256": "130ca0ab56d58e47288b9a6e21cd7b01f354b777d62bf0dd75cf53abffb12618"
       },
       "overrides": [],
       "submodules": {}

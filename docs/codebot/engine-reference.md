@@ -360,6 +360,11 @@ macOS can attribute access to the application that starts Sunshine; enable the a
 system prompt. Return to CodeBot to check again. If a restart is required, end remote sessions first.
 A check never restarts an active session.
 
+For sound, a Mac host needs macOS 14.2 or later and the **System Audio Recording** permission
+(System Settings → Privacy & Security → Screen & System Audio Recording → System Audio Recording
+Only). macOS asks for it at the first stream with sound; allow the application that the prompt names.
+The panel cannot check this permission. Without it the stream has no sound.
+
 Select **Test on this Mac** for a local test. If native checks are unavailable, it tests video only and disables viewer input. After the checks pass, it can test mouse and keyboard too. Select **Test remote desktop** from another computer for a remote test.
 The test requires an otherwise unused remote desktop host. It opens a temporary host panel, keeps remote
 input inside that panel, and asks you to click a target and type a four-digit code. Confirm that the picture

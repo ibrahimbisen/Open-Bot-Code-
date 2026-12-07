@@ -123,6 +123,7 @@ mac:
     NSLocationUsageDescription: OpenBot Code shares the location of this Mac with a page in the OpenBot Code browser only when you allow it.
     NSLocationWhenInUseUsageDescription: OpenBot Code shares the location of this Mac with a page in the OpenBot Code browser only when you allow it.
     NSScreenCaptureUsageDescription: OpenBot Code captures the screen so an agent can see the app windows you ask it to control.
+    NSAudioCaptureUsageDescription: OpenBot Code sends the sound of this computer to the people that you let use remote desktop.
     NSAppleEventsUsageDescription: OpenBot Code sends Automation events so an agent can control the apps you ask it to control.
     NSCalendarsFullAccessUsageDescription: OpenBot Code lets the commands that an agent runs read and change your calendar events.
     NSCalendarsWriteOnlyAccessUsageDescription: OpenBot Code lets the commands that an agent runs add events to your calendars.

@@ -22,6 +22,8 @@ import { runCauseEffect } from "../backend/effect-boundary";
 import { recordRestartActivity } from "../backend/restart-activity";
 import { readBodyWithin } from "./http-body";
 import { listenLoopback } from "./listen-loopback";
+import { remoteDesktopAudioScript } from "./remote-desktop-audio";
+import { remoteDesktopDisplaySwitchedFrame, remoteDesktopDisplaySwitchScript } from "./remote-desktop-display-switch";
 import { RemoteDesktopOperationError } from "./remote-desktop-effects";
 import { remoteDesktopKeyboardScript } from "./remote-desktop-keyboard";
 import { remoteDesktopPasteScript } from "./remote-desktop-paste";
@@ -97,6 +99,7 @@ interface RemoteScreenGatewayOptions {
 export interface RemoteScreenRuntime {
   start: SunshineMoonlightRuntime["start"];
   selectDisplay: SunshineMoonlightRuntime["selectDisplay"];
+  switchDisplayLive?: SunshineMoonlightRuntime["switchDisplayLive"];
   stop: SunshineMoonlightRuntime["stop"];
   screenCaptureDenied?(): boolean;
   windowsCaptureDenied?(): boolean;
@@ -699,6 +702,22 @@ export class RemoteScreenGateway {
         Effect.void,
         () =>
           Effect.gen({ self: this }, function* () {
+            const switchedLive = yield* (this.#runtime?.switchDisplayLive?.(displayId) ?? Effect.succeed(false)).pipe(
+              Effect.catch(() => Effect.succeed(false)),
+            );
+            if (switchedLive) {
+              this.#selectedDisplayId = displayId;
+              for (const session of this.#sessions.values()) {
+                session.snapshot.selectedDisplayId = displayId;
+                if (
+                  session.snapshot.phase === "connected" &&
+                  session.clientSocket?.readyState === webSockets.WebSocket.OPEN
+                ) {
+                  session.clientSocket.send(remoteDesktopDisplaySwitchedFrame(displayId));
+                }
+              }
+              return;
+            }
             for (const session of this.#sessions.values()) {
               session.snapshot.phase = "connecting";
               session.snapshot.message = sourceText("status.remote.switchingMonitor");
@@ -1202,7 +1221,9 @@ export class RemoteScreenGateway {
           this.#sessions.size === 1 && this.#runtime?.canSwitchToSoftwareEncoder?.() === true,
         ) +
           (writeClipboard ? remoteDesktopPasteScript(this.#options.platform) : "") +
-          remoteDesktopKeyboardScript(),
+          remoteDesktopKeyboardScript() +
+          remoteDesktopAudioScript() +
+          remoteDesktopDisplaySwitchScript(),
       );
       return;
     }

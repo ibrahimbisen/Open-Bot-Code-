@@ -2500,10 +2500,10 @@ index 2951118..0a3826e 100644
 +}
 diff --git a/scripts/copy-static.mjs b/scripts/copy-static.mjs
 new file mode 100644
-index 0000000..295666b
+index 0000000..fd6189d
 --- /dev/null
 +++ b/scripts/copy-static.mjs
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,27 @@
 +import { copyFile, mkdir, readdir, rm } from "node:fs/promises";
 +import { extname } from "node:path";
 +
@@ -2513,16 +2513,13 @@ index 0000000..295666b
 +const excludedPaths = new Set(["stream/transport/web_socket.js"]);
 +
 +await copyDirectory(sourceRoot, outputRoot);
-+await Promise.all([
-+  rm(new URL("stream/audio/", outputRoot), { force: true, recursive: true }),
-+  rm(new URL("stream/transport/web_socket.js", outputRoot), { force: true }),
-+]);
++await rm(new URL("stream/transport/web_socket.js", outputRoot), { force: true });
 +
 +async function copyDirectory(source, output, relativeDirectory = "") {
 +  await mkdir(output, { recursive: true });
 +  for (const entry of await readdir(source, { withFileTypes: true })) {
 +    const relativePath = `${relativeDirectory}${entry.name}`;
-+    if (relativePath === "stream/audio" || excludedPaths.has(relativePath)) {
++    if (excludedPaths.has(relativePath)) {
 +      continue;
 +    }
 +    const sourcePath = new URL(entry.name, source);
@@ -2619,85 +2616,6 @@ index 3142b8b..03009c8 100644
  pub mod webrtc;
  
  /// Look at TransportChannelId
-diff --git a/streamer/src/transport/webrtc/mod.rs b/streamer/src/transport/webrtc/mod.rs
-index 401bc7a..0873e73 100644
---- a/streamer/src/transport/webrtc/mod.rs
-+++ b/streamer/src/transport/webrtc/mod.rs
-@@ -61,14 +61,12 @@ use crate::{
-         InboundPacket, OutboundPacket, TransportChannel, TransportError, TransportEvent,
-         TransportEvents, TransportSender,
-         webrtc::{
--            audio::{WebRtcAudio, register_audio_codecs},
-             sender::register_header_extensions,
-             video::{WebRtcVideo, register_video_codecs},
-         },
-     },
- };
- 
--mod audio;
- mod sender;
- mod video;
- 
-@@ -79,7 +77,6 @@ struct WebRtcInner {
-     stats_channel: Arc<RTCDataChannel>,
-     input_channels: Mutex<Vec<Arc<RTCDataChannel>>>,
-     video: Mutex<WebRtcVideo>,
--    audio: Mutex<WebRtcAudio>,
-     // Timeout / Terminate
-     pub timeout_terminate_request: Mutex<Option<Instant>>,
- }
-@@ -87,7 +84,7 @@ struct WebRtcInner {
- pub async fn new(
-     config: &WebRtcConfig,
-     video_frame_queue_size: usize,
--    audio_sample_queue_size: usize,
-+    _audio_sample_queue_size: usize,
- ) -> Result<(WebRTCTransportSender, WebRTCTransportEvents), anyhow::Error> {
-     // -- Configure WebRTC
-     let rtc_config = RTCConfiguration {
-@@ -131,7 +128,6 @@ pub async fn new(
-     // -- Register media codecs
-     // TODO: register them based on the sdp
-     let mut api_media = MediaEngine::default();
--    register_audio_codecs(&mut api_media).expect("failed to register audio codecs");
-     register_video_codecs(&mut api_media).expect("failed to register video codecs");
-     register_header_extensions(&mut api_media).expect("failed to register header extensions");
- 
-@@ -163,14 +159,9 @@ pub async fn new(
-         stats_channel,
-         input_channels: Default::default(),
-         video: Mutex::new(WebRtcVideo::new(
--            runtime.clone(),
--            Arc::downgrade(&peer),
--            video_frame_queue_size,
--        )),
--        audio: Mutex::new(WebRtcAudio::new(
-             runtime,
-             Arc::downgrade(&peer),
--            audio_sample_queue_size,
-+            video_frame_queue_size,
-         )),
-         timeout_terminate_request: Mutex::new(None),
-     });
-@@ -619,15 +610,11 @@ impl TransportSender for WebRTCTransportSender {
-         audio_config: AudioConfig,
-         stream_config: OpusMultistreamConfig,
-     ) -> i32 {
--        let mut audio = self.inner.audio.lock().await;
--
--        audio.setup(&self.inner, audio_config, stream_config).await
-+        let _ = (audio_config, stream_config);
-+        0
-     }
-     async fn send_audio_sample(&self, data: &[u8]) -> Result<(), TransportError> {
--        let mut audio = self.inner.audio.lock().await;
--
--        audio.send_audio_sample(data).await;
--
-+        let _ = data;
-         Ok(())
-     }
- 
 diff --git a/web/stream.html b/web/stream.html
 index 0cbbad6..b4fff64 100644
 --- a/web/stream.html
@@ -2715,7 +2633,7 @@ index 0cbbad6..b4fff64 100644
          try {
              const raw = localStorage.getItem("mlSettings");
 diff --git a/web/stream.ts b/web/stream.ts
-index 28fa35e..ec27049 100644
+index 28fa35e..50439cc 100644
 --- a/web/stream.ts
 +++ b/web/stream.ts
 @@ -17,7 +17,36 @@ import { requestKeyboardLock } from "./iframe.js";
@@ -2760,7 +2678,7 @@ index 28fa35e..ec27049 100644
  
          const settings = getLocalStreamSettings(bootstrapRole.default_settings)
 +        settings.dataTransport = "webrtc"
-+        settings.playAudioLocal = false
++        settings.playAudioLocal = true
 +        settings.enterFullscreenOnStreamStart = false
          Object.assign(this.inputConfig, {
              mouseMode: settings.mouseMode,
@@ -2806,27 +2724,19 @@ index 28fa35e..ec27049 100644
          }
      }
  
-@@ -246,7 +268,6 @@ class ViewerApp implements Component {
-         this.focusInput()
- 
-         this.stream.getVideoRenderer()?.onUserInteraction()
--        this.stream.getAudioPlayer()?.onUserInteraction()
-     }
-     private armFullscreenOnNextInteraction() {
-         if (this.autoEnterFullscreenOnStart) {
 diff --git a/web/stream/index.ts b/web/stream/index.ts
-index 6231fb2..10a5490 100644
+index 6231fb2..684f284 100644
 --- a/web/stream/index.ts
 +++ b/web/stream/index.ts
-@@ -1,17 +1,12 @@
+@@ -1,17 +1,14 @@
  import { Api } from "../api.js"
  import { App, ConnectionStatus, GeneralClientMessage, GeneralServerMessage, StreamCapabilities, StreamClientMessage, StreamPermissions, StreamServerMessage, StreamSettings, TransportChannelId } from "../api_bindings.js"
 -import { showNotification } from "../component/notification.js"
  import { Component } from "../component/index.js"
 -import { Settings, TransportType } from "../component/settings_menu.js"
--import { AudioPlayer } from "./audio/index.js"
--import { buildAudioPipeline } from "./audio/pipeline.js"
 +import { Settings } from "../component/settings_menu.js"
+ import { AudioPlayer } from "./audio/index.js"
+ import { buildAudioPipeline } from "./audio/pipeline.js"
  import { BIG_BUFFER, ByteBuffer } from "./buffer.js"
  import { defaultStreamInputConfig, StreamInput } from "./input.js"
  import { Logger, LogMessageInfo } from "./log.js"
@@ -2837,7 +2747,7 @@ index 6231fb2..10a5490 100644
  import { WebRTCTransport } from "./transport/webrtc.js"
  import { allVideoCodecs, andVideoCodecs, createSupportedVideoFormatsBits, emptyVideoCodecs, getSelectedVideoCodec, hasAnyCodec, VideoCodecSupport } from "./video.js"
  import { VideoRenderer } from "./video/index.js"
-@@ -88,7 +83,6 @@ function isFirefox(): boolean {
+@@ -88,7 +85,6 @@ function isFirefox(): boolean {
  }
  
  const WEBRTC_CONNECT_TIMEOUT_MS = 15000
@@ -2845,32 +2755,15 @@ index 6231fb2..10a5490 100644
  
  export class Stream implements Component {
      private logger: Logger = new Logger()
-@@ -106,10 +100,8 @@ export class Stream implements Component {
+@@ -106,7 +102,6 @@ export class Stream implements Component {
  
      private ws: WebSocket
      private iceServers: Array<RTCIceServer> | null = null
 -    private transportOverride: TransportType | null = null
  
      private videoRenderer: VideoRenderer | null = null
--    private audioPlayer: AudioPlayer | null = null
- 
-     private input: StreamInput
-     private stats: StreamStats
-@@ -206,13 +198,6 @@ export class Stream implements Component {
-             const height = message.ConnectionComplete.height
-             const fps = message.ConnectionComplete.fps
- 
--            const audioSampleRate = message.ConnectionComplete.audio_sample_rate
--            const audioChannelCount = message.ConnectionComplete.audio_channel_count
--            const audioStreams = message.ConnectionComplete.audio_streams
--            const audioCoupledStreams = message.ConnectionComplete.audio_coupled_streams
--            const audioSamplesPerFrame = message.ConnectionComplete.audio_samples_per_frame
--            const audioMapping = message.ConnectionComplete.audio_mapping
--
-             const format = getSelectedVideoCodec(formatRaw)
-             if (format == null) {
-                 this.debugLog(`Video Format ${formatRaw} was not found! Couldn't start stream!`, { type: "fatal" })
-@@ -235,31 +220,16 @@ export class Stream implements Component {
+     private audioPlayer: AudioPlayer | null = null
+@@ -235,13 +230,8 @@ export class Stream implements Component {
                  this.debugLog("HDR requested by user, waiting for host confirmation...")
              }
  
@@ -2885,32 +2778,17 @@ index 6231fb2..10a5490 100644
 +                throw "Video renderer not initialized!"
              }
  
--            await Promise.all([
--                this.videoRenderer.setup({
--                    codec: format,
--                    fps,
--                    width,
--                    height,
--                }),
+             await Promise.all([
+@@ -251,7 +241,7 @@ export class Stream implements Component {
+                     width,
+                     height,
+                 }),
 -                this.audioPlayer.setup({
--                    sampleRate: audioSampleRate,
--                    channels: audioChannelCount,
--                    streams: audioStreams,
--                    coupledStreams: audioCoupledStreams,
--                    samplesPerFrame: audioSamplesPerFrame,
--                    mapping: audioMapping,
--                })
--            ])
-+            await this.videoRenderer.setup({
-+                codec: format,
-+                fps,
-+                width,
-+                height,
-+            })
- 
-             this.markConnectionComplete()
-         } else if ("ConnectionTerminated" in message) {
-@@ -294,31 +264,19 @@ export class Stream implements Component {
++                this.audioPlayer?.setup({
+                     sampleRate: audioSampleRate,
+                     channels: audioChannelCount,
+                     streams: audioStreams,
+@@ -294,31 +284,19 @@ export class Stream implements Component {
      async startConnection() {
          this.debugLog(`Permissions: ${JSON.stringify(this.permissions)}`)
  
@@ -2949,7 +2827,7 @@ index 6231fb2..10a5490 100644
  
          ws.addEventListener("error", (event) => {
              if (this.ws !== ws) {
-@@ -332,11 +290,11 @@ export class Stream implements Component {
+@@ -332,11 +310,11 @@ export class Stream implements Component {
              }
              this.onWsOpen()
          })
@@ -2963,7 +2841,7 @@ index 6231fb2..10a5490 100644
          })
          ws.addEventListener("message", (event) => {
              if (this.ws !== ws) {
-@@ -357,35 +315,6 @@ export class Stream implements Component {
+@@ -357,35 +335,6 @@ export class Stream implements Component {
              }
          })
      }
@@ -2999,7 +2877,7 @@ index 6231fb2..10a5490 100644
      private setTransport(transport: Transport) {
          if (this.transport) {
              this.transport.close()
-@@ -518,8 +447,10 @@ export class Stream implements Component {
+@@ -518,8 +467,10 @@ export class Stream implements Component {
          const transport = new WebRTCTransport(this.logger)
          transport.onsendmessage = (message) => this.sendWsMessage({ WebRtc: message })
  
@@ -3011,7 +2889,7 @@ index 6231fb2..10a5490 100644
          })
          this.setTransport(transport)
  
-@@ -565,60 +496,13 @@ export class Stream implements Component {
+@@ -565,50 +516,7 @@ export class Stream implements Component {
              }
          })
      }
@@ -3059,41 +2937,17 @@ index 6231fb2..10a5490 100644
 -        this.logger.debug(`}`)
 -
 -        // Create pipelines
--        const [supportedVideoCodecs] = await Promise.all([this.createVideoRenderer(), this.createAudioPlayer()])
-+        const supportedVideoCodecs = await this.createVideoRenderer()
+         const [supportedVideoCodecs] = await Promise.all([this.createVideoRenderer(), this.createAudioPlayer()])
  
          const videoPipelineName = `${this.transport?.getChannel(TransportChannelId.HOST_VIDEO).type} (transport) -> ${this.videoRenderer?.implementationName} (renderer)`
-         this.debugLog(`Using video pipeline: ${videoPipelineName}`)
+@@ -721,41 +629,25 @@ export class Stream implements Component {
+         }
  
--        const audioPipelineName = `${this.transport?.getChannel(TransportChannelId.HOST_AUDIO).type} (transport) -> ${this.audioPlayer?.implementationName} (player)`
--        this.debugLog(`Using audio pipeline: ${audioPipelineName}`)
--
-         this.stats.setVideoPipeline(videoPipelineName, this.videoRenderer)
--        this.stats.setAudioPipeline(audioPipelineName, this.audioPlayer)
- 
-         return supportedVideoCodecs
-     }
-@@ -707,64 +591,13 @@ export class Stream implements Component {
- 
-         return pipelineCodecSupport
-     }
--    private async createAudioPlayer(): Promise<boolean> {
--        if (this.audioPlayer) {
--            this.debugLog("Found an old audio player -> cleaning it up")
--
--            this.audioPlayer.unmount(this.divElement)
--            this.audioPlayer.cleanup()
--            this.audioPlayer = null
--        }
--        if (!this.transport) {
--            this.debugLog("Failed to setup audio without transport")
--            return false
--        }
--
--        this.transport.setupHostAudio({
+         this.transport.setupHostAudio({
 -            type: ["audiotrack", "data"]
--        })
--
++            type: ["audiotrack"]
+         })
+ 
 -        const audio = this.transport?.getChannel(TransportChannelId.HOST_AUDIO)
 -        if (audio.type == "audiotrack") {
 -            const { audioPlayer, error } = await buildAudioPipeline("audiotrack", this.settings, this.logger)
@@ -3122,35 +2976,43 @@ index 6231fb2..10a5490 100644
 -
 -            this.audioPlayer = audioPlayer
 -        } else {
--            this.debugLog(`Cannot find audio pipeline for transport type "${audio.type}"`)
--            return false
--        }
--
--        return true
--    }
++        const audio = this.transport.getChannel(TransportChannelId.HOST_AUDIO)
++        if (audio.type != "audiotrack") {
+             this.debugLog(`Cannot find audio pipeline for transport type "${audio.type}"`)
+             return false
+         }
+ 
++        const { audioPlayer, error } = await buildAudioPipeline("audiotrack", this.settings, this.logger)
++        if (error) {
++            this.debugLog("The stream continues without sound because no audio player is supported")
++            return false
++        }
++
++        audioPlayer.mount(this.divElement)
++        audio.addTrackListener((track) => audioPlayer.setTrack(track))
++        this.audioPlayer = audioPlayer
++
+         return true
+     }
      private async startStream(videoCodecSupport: VideoCodecSupport): Promise<void> {
-         const settings: StreamSettings = {
-             bitrate_kbps: this.settings.bitrate,
+@@ -764,7 +656,7 @@ export class Stream implements Component {
              fps: this.settings.fps,
              width: this.streamerSize[0],
              height: this.streamerSize[1],
 -            play_audio_local: this.settings.playAudioLocal,
-+            play_audio_local: false,
++            play_audio_local: true,
              supported_codecs: createSupportedVideoFormatsBits(videoCodecSupport),
              hdr: this.settings.hdr ?? false,
          }
-@@ -800,10 +633,6 @@ export class Stream implements Component {
-     getVideoRenderer(): VideoRenderer | null {
-         return this.videoRenderer
+@@ -803,7 +695,6 @@ export class Stream implements Component {
+     getAudioPlayer(): AudioPlayer | null {
+         return this.audioPlayer
      }
--    getAudioPlayer(): AudioPlayer | null {
--        return this.audioPlayer
--    }
 -
      // -- Raw Web Socket stuff
      private wsSendBuffer: Array<string> = []
  
-@@ -814,8 +643,11 @@ export class Stream implements Component {
+@@ -814,8 +705,11 @@ export class Stream implements Component {
              this.ws.send(raw)
          }
      }
@@ -3163,7 +3025,7 @@ index 6231fb2..10a5490 100644
      }
      private onError(event: Event) {
          this.debugLog(`Web Socket or WebRtcPeer Error`)
-@@ -866,6 +698,13 @@ export class Stream implements Component {
+@@ -866,6 +760,13 @@ export class Stream implements Component {
          return this.stats
      }
  
@@ -3177,33 +3039,6 @@ index 6231fb2..10a5490 100644
      getStreamerSize(): [number, number] {
          return this.streamerSize
      }
-diff --git a/web/stream/pipeline/index.ts b/web/stream/pipeline/index.ts
-index 7facc18..48a5ccd 100644
---- a/web/stream/pipeline/index.ts
-+++ b/web/stream/pipeline/index.ts
-@@ -1,9 +1,3 @@
--import { AudioBufferPipe } from "../audio/audio_buffer_pipe.js";
--import { AudioContextTrackPipe } from "../audio/audio_context_track_pipe.js";
--import { OpusAudioDecoderPipe } from "../audio/opus_decoder_pipe.js";
--import { AudioDecoderPipe } from "../audio/audio_decoder_pipe.js";
--import { DepacketizeAudioPipe } from "../audio/depacketize_pipe.js";
--import { AudioMediaStreamTrackGeneratorPipe } from "../audio/media_stream_track_generator_pipe.js";
- import { Logger } from "../log.js";
- import { VideoCodecSupport } from "../video.js";
- import { OpenH264DecoderPipe } from "../video/openh264_decoder_pipe.js";
-@@ -156,12 +150,5 @@ export function pipes(): Array<PipeStatic> {
-         WorkerVideoMediaStreamProcessorCanvasPipe,
-         WorkerDataToVideoTrackPipe,
-         WorkerDataToCanvasGlRenderOpenH264Pipe,
--        // Audio
--        DepacketizeAudioPipe,
--        AudioMediaStreamTrackGeneratorPipe,
--        AudioDecoderPipe,
--        OpusAudioDecoderPipe,
--        AudioBufferPipe,
--        AudioContextTrackPipe,
-     ]
- }
 diff --git a/web/stream/transport/webrtc.ts b/web/stream/transport/webrtc.ts
 index 977a906..e51f447 100644
 --- a/web/stream/transport/webrtc.ts
