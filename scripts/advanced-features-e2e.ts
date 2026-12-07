@@ -311,11 +311,12 @@ try {
     return login(MEMBER);
   });
 
-  await step("default: every switch is off and the host offers the capability", async () => {
+  await step("default: only remote desktop is on and the host offers the capability", async () => {
     const read = await call(ADVANCED_FEATURES_ROUTES.settings, { token: ownerToken });
     assert.equal(read.status, 200, JSON.stringify(read.body));
     assert.deepEqual(settingsOf(read.body), { ...DEFAULT_ADVANCED_FEATURES });
-    assert.ok(Object.values(DEFAULT_ADVANCED_FEATURES).every((value) => value === false));
+    for (const feature of ADVANCED_FEATURE_IDS)
+      assert.equal(DEFAULT_ADVANCED_FEATURES[feature], feature === "remoteDesktop", `${feature} default`);
     assert.ok(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).includes(ADVANCED_FEATURES_CAPABILITY));
   });
 
@@ -358,15 +359,55 @@ try {
       assert.equal(on.status, 200, JSON.stringify(on.body));
       const onSettings = settingsOf(on.body);
       assert.equal(onSettings[feature], true);
-      for (const other of ADVANCED_FEATURE_IDS) if (other !== feature) assert.equal(onSettings[other], false);
+      for (const other of ADVANCED_FEATURE_IDS)
+        if (other !== feature) assert.equal(onSettings[other], DEFAULT_ADVANCED_FEATURES[other]);
       const tools = GATED_TOOLS.get(feature) ?? [];
       for (const tool of tools) assert.equal(gate.toolHiddenByAdvancedFeature(tool), false, `${tool} still hidden.`);
       const off = await call(ADVANCED_FEATURES_ROUTES.update, { token: ownerToken, body: { feature, enabled: false } });
       assert.equal(off.status, 200);
-      assert.deepEqual(settingsOf(off.body), { ...DEFAULT_ADVANCED_FEATURES });
+      assert.deepEqual(settingsOf(off.body), { ...DEFAULT_ADVANCED_FEATURES, [feature]: false });
       for (const tool of tools) assert.ok(gate.toolHiddenByAdvancedFeature(tool), `${tool} not hidden again.`);
+      if (feature === "remoteDesktop") {
+        await stopHost();
+        host = await startHost();
+        const token = await login(OWNER);
+        const read = await call(ADVANCED_FEATURES_ROUTES.settings, { token });
+        assert.equal(
+          settingsOf(read.body).remoteDesktop,
+          false,
+          "The owner's choice to turn remote desktop off did not stay.",
+        );
+        const back = await call(ADVANCED_FEATURES_ROUTES.update, { token, body: { feature, enabled: true } });
+        assert.equal(back.status, 200, JSON.stringify(back.body));
+      }
     });
   }
+
+  await step("upgrade: a saved file from before turns remote desktop on once, and later choices stay", async () => {
+    const before = readFileSync(preferencePath, "utf8");
+    await stopHost();
+    writeFileSync(
+      preferencePath,
+      `${JSON.stringify({ version: 1, ...DEFAULT_ADVANCED_FEATURES, routines: true, remoteDesktop: false })}\n`,
+    );
+    host = await startHost();
+    let token = await login(OWNER);
+    const upgraded = settingsOf((await call(ADVANCED_FEATURES_ROUTES.settings, { token })).body);
+    assert.deepEqual(upgraded, { ...DEFAULT_ADVANCED_FEATURES, routines: true, remoteDesktop: true });
+    const off = await call(ADVANCED_FEATURES_ROUTES.update, {
+      token,
+      body: { feature: "remoteDesktop", enabled: false },
+    });
+    assert.equal(off.status, 200, JSON.stringify(off.body));
+    await stopHost();
+    host = await startHost();
+    token = await login(OWNER);
+    const kept = settingsOf((await call(ADVANCED_FEATURES_ROUTES.settings, { token })).body);
+    assert.deepEqual(kept, { ...DEFAULT_ADVANCED_FEATURES, routines: true, remoteDesktop: false });
+    await stopHost();
+    writeFileSync(preferencePath, before);
+    host = await startHost();
+  });
 
   await step("browser: the owner turns the browser off and on through the team API", async () => {
     assert.ok(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).includes(BROWSER_SWITCH_CAPABILITY));

@@ -4,12 +4,17 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and check the packages, but make no release and upload nothing to Releases
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.repository }}
+  group: ${{ inputs.dry_run && format('release-dry-run-{0}', github.run_id) || format('release-{0}', github.repository) }}
   cancel-in-progress: false
 
 jobs:
@@ -42,6 +47,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Create the draft release
+        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -116,6 +122,13 @@ jobs:
       - name: Install the Computer Use driver
         run: bun run prepare:cua-driver
 
+      - name: Install the remote desktop runtime
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          bun scripts/install-remote-desktop-runtime.ts darwin arm64
+          bun run verify:remote-desktop-runtime
+
       - name: Build the app
         run: bun run build
 
@@ -137,7 +150,23 @@ jobs:
       - name: Verify the update files
         run: bun run verify:update-artifacts macos
 
+      - name: List the remote desktop files in the package
+        run: bun scripts/codebot/list-packaged-remote-desktop.ts darwin arm64
+
+      - name: Keep the dry run files
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: dry-run-macos
+          path: |
+            dist/*.dmg
+            dist/latest-mac.yml
+            dist/remote-desktop-files-*.txt
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Upload the macOS files to the draft release
+        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -178,6 +207,13 @@ jobs:
       - name: Install the Computer Use driver
         run: bun scripts/install-cua-driver.ts win32 x64
 
+      - name: Install the remote desktop runtime
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          PATH="/c/Windows/System32:$PATH" bun scripts/install-remote-desktop-runtime.ts win32 x64
+          bun run verify:remote-desktop-runtime --windows
+
       - name: Build the app
         run: bun run build
 
@@ -187,7 +223,23 @@ jobs:
       - name: Verify the update files
         run: bun run verify:update-artifacts windows
 
+      - name: List the remote desktop files in the package
+        run: bun scripts/codebot/list-packaged-remote-desktop.ts win32 x64
+
+      - name: Keep the dry run files
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: dry-run-windows
+          path: |
+            dist/*.exe
+            dist/latest.yml
+            dist/remote-desktop-files-*.txt
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Upload the Windows files to the draft release
+        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -224,6 +276,13 @@ jobs:
       - name: Install the Computer Use driver
         run: bun scripts/install-cua-driver.ts linux x64
 
+      - name: Install the remote desktop runtime
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          bun scripts/install-remote-desktop-runtime.ts linux x64
+          bun run verify:remote-desktop-runtime --linux
+
       - name: Build the app
         run: bun run build
 
@@ -233,7 +292,23 @@ jobs:
       - name: Verify the update files
         run: bun run verify:update-artifacts linux
 
+      - name: List the remote desktop files in the package
+        run: bun scripts/codebot/list-packaged-remote-desktop.ts linux x64
+
+      - name: Keep the dry run files
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: dry-run-linux
+          path: |
+            dist/*.AppImage
+            dist/latest-linux.yml
+            dist/remote-desktop-files-*.txt
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Upload the Linux files to the draft release
+        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -244,6 +319,7 @@ jobs:
   publish-release:
     name: Publish release
     needs: [create-release, build-macos, build-windows, build-linux]
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -45,9 +45,76 @@ newer than `0.79.12`.
 | Windows (x64) | `CodeBot-<version>-x64.exe`, `CodeBot-<version>-x64.exe.blockmap`, `latest.yml` |
 | Linux (x64) | `CodeBot-<version>-x86_64.AppImage`, `latest-linux.yml` |
 
-The remote desktop runtime is not in these builds: its pinned download is an upstream release that
-this repository does not have. The app works without it; only remote desktop is not available.
+Each build also contains the remote desktop runtime (Sunshine and Moonlight Web) in
+`resources/remote-desktop-runtime/`: the programs for that system, their GPL-3.0 licenses, the corresponding
+source archives and patches, and SHA-256 lists. Before `bun run build`, each job runs
+`scripts/install-remote-desktop-runtime.ts` and `verify:remote-desktop-runtime`. The installer downloads only
+the prerelease and the files that `native-runtime.lock.json` (`remoteDesktop.artifactRelease` and
+`releaseArtifacts`) names, and stops when one SHA-256 is different. After packaging,
+`scripts/codebot/list-packaged-remote-desktop.ts` lists the packaged runtime files in the job summary and
+stops the release when a program, a license or a source archive is missing. On macOS the list also shows the
+code signature of `Sunshine.app`, `web-server` and `streamer`.
+
+The pinned runtime today is the immutable prerelease `remote-desktop-runtime-1a675ecd...` of the upstream
+repository. The upstream project built it from the same Sunshine and Moonlight Web commits and the same
+patches in `vendor/remote-desktop/patches/` that this repository has. To build and use your own copy, see
+[Build the remote desktop runtime in this repository](#build-the-remote-desktop-runtime-in-this-repository).
 Intel Macs and Linux arm64 have no build yet.
+
+## Dry run
+
+To test a release without making one: GitHub > Actions > Release > Run workflow, choose the branch and select
+**dry_run**, or
+
+```sh
+gh workflow run release.yml -R ibrahimbisen/Open-Bot-Code- --ref <branch> -f dry_run=true
+```
+
+A dry run builds and packages all three systems as a release does, but it makes no draft release, uploads
+nothing to Releases and does not publish. It keeps the DMG, the Windows installer, the AppImage, the update
+files and the list of remote desktop files as workflow artifacts for 3 days. It has its own concurrency group,
+so it does not wait for a release or cancel one. It uses one run number, so the next release version skips
+one number.
+
+## Build the remote desktop runtime in this repository
+
+`.github/workflows/remote-desktop-runtime.yml` builds Sunshine and Moonlight Web from the pinned sources and
+patches on macOS arm64, macOS x64, Windows x64 and Linux x64, checks them and runs the smoke tests.
+
+- A push to a `test/...` branch that changes the recipe (the lock file, the runtime scripts or
+  `vendor/remote-desktop/`) builds and checks only. It publishes nothing.
+- A push to `main` that changes the recipe, or a manual run (Actions > Remote desktop runtime > Run
+  workflow), also publishes the immutable prerelease `remote-desktop-runtime-<input digest>` in this
+  repository. A prerelease is not an app release: it has no `latest*.yml`, and the apps do not see it.
+
+To change a patch (for example for sound), increase `remoteDesktop.recipeVersion`, start the workflow by hand
+on your branch, and pin its result on the same branch before you merge, because the release jobs stop when the
+lock does not match:
+
+```sh
+gh workflow run remote-desktop-runtime.yml -R ibrahimbisen/Open-Bot-Code- --ref <branch>
+gh release download remote-desktop-runtime-<input digest> -R ibrahimbisen/Open-Bot-Code- --pattern remote-desktop-runtime-manifest.json
+bun scripts/pin-remote-desktop-runtime.ts remote-desktop-runtime-manifest.json
+```
+
+The pin step writes this repository's name and the new SHA-256 values into `native-runtime.lock.json`.
+A manual run needs the workflow file on `main` first.
+
+## Signing of the bundled programs
+
+- macOS: with the signing secrets, electron-builder signs every program in `remote-desktop-runtime`
+  (`Sunshine.app` with its libraries, `web-server`, `streamer` and their libraries) with the same Developer ID
+  and the hardened runtime, and uses `build/entitlements.mac.inherit.plist`. They need no extra entitlement:
+  Screen Recording and Accessibility are privacy permissions that the user gives in System Settings. The
+  bundled libraries have the same team ID, so library validation passes. Notarization also covers them; it
+  needs the `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` secrets, and the first two are not
+  set today. Without a Developer ID signature each update has a new code identity, so macOS can ask again for
+  Screen Recording and Accessibility after an update.
+- Windows: the builds are not signed (see [unsigned-builds.md](unsigned-builds.md)). `sunshine.exe`,
+  `web-server.exe` and `streamer.exe` are installed by the installer, so they have no download mark and
+  SmartScreen does not stop them. Windows Firewall can ask once whether `streamer.exe` may use the network.
+- Linux: AppImages are not signed. The runtime needs the system libraries that
+  `scripts/hosting/packages.txt` lists under "The remote desktop runtime".
 
 ## macOS signing
 

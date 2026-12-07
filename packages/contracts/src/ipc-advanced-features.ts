@@ -24,7 +24,7 @@ export const DEFAULT_ADVANCED_FEATURES: Readonly<AdvancedFeatureSettings> = {
   marketplace: false,
   chatApps: false,
   computerUse: false,
-  remoteDesktop: false,
+  remoteDesktop: true,
 };
 
 export function isAdvancedFeatureId(value: unknown): value is AdvancedFeatureId {
@@ -34,7 +34,10 @@ export function isAdvancedFeatureId(value: unknown): value is AdvancedFeatureId 
 export function normalizeAdvancedFeatures(value: unknown): AdvancedFeatureSettings {
   const source = isDynamicRecord(value) ? value : {};
   const next = { ...DEFAULT_ADVANCED_FEATURES };
-  for (const id of ADVANCED_FEATURE_IDS) if (source[id] === true) next[id] = true;
+  for (const id of ADVANCED_FEATURE_IDS) {
+    const value = source[id];
+    if (isBoolean(value)) next[id] = value;
+  }
   return next;
 }
 

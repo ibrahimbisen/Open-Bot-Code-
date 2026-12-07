@@ -476,7 +476,7 @@ export interface RemoteControlPolicy {
   askOnHost: boolean;
 }
 
-export const DEFAULT_REMOTE_CONTROL_POLICY: RemoteControlPolicy = { access: "members", askOnHost: false };
+export const DEFAULT_REMOTE_CONTROL_POLICY: RemoteControlPolicy = { access: "owner", askOnHost: false };
 
 export function isRemoteControlAccess(value: unknown): value is RemoteControlAccess {
   return isOneOf(REMOTE_CONTROL_ACCESS_LEVELS, value);
