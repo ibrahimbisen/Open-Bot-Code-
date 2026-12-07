@@ -218,4 +218,12 @@ export const messages = defineMessages("error.team", {
   "error.team.backgroundProcessesUnsupported": "Background processes are not supported by this connection.",
   "error.team.providerUseUnsupported": "Turning providers on and off is not supported by this connection.",
   "error.team.providerUseInvalid": "This provider does not have an on/off switch.",
+  "error.team.leftoverUnsupported": "Leftover limits are not supported by this connection.",
+  "error.team.leftoverJobNotFound": "This job is no longer in the list.",
+  "error.team.leftoverAgentNotFound": "This agent is not on this server.",
+  "error.team.leftoverNoAccess": "You cannot send messages to this agent.",
+  "error.team.leftoverNotOwnAccount":
+    "This agent does not use only your own account. A job runs only on your own account, never on the account of another person.",
+  "error.team.leftoverBelowFloor": "Less than {floor}% is left. Jobs start only above this floor.",
+  "error.team.leftoverTooManyJobs": "The list is full. It can have {limit} jobs.",
 });

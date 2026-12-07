@@ -38,6 +38,7 @@ import {
   agentEventNeedsUser,
   agentEventRequestThread,
   notificationForAgentEvent,
+  notificationForLeftover,
   notificationForUsageLimit,
   notificationRequestKey,
   settledRequestKeys,
@@ -353,7 +354,18 @@ export function createRendererForwarders({
       withdrawRequestNotification(key);
   }
 
+  function notifyLeftover(serverId: string, event: Extract<AgentEvent, { type: "leftover-reminder" }>): void {
+    const server = getRemoteServerManager()
+      ?.list()
+      .find((candidate) => candidate.id === serverId);
+    if (!desktopNotificationsEnabled() || !server || server.notificationsMuted) return;
+    if (server.notificationLevel === "nothing" || !Notification.isSupported()) return;
+    const content = notificationForLeftover(event, getTranslate(), getFormat());
+    showRetainedNotification(new Notification({ title: content.title, body: content.body }));
+  }
+
   async function notifyAgentEvent(serverId: string, received: AgentEvent): Promise<void> {
+    if (received.type === "leftover-reminder") return notifyLeftover(serverId, received);
     withdrawResolvedNotification(serverId, received);
     if (received.type === "thread-turn-completed" && !received.routine) return;
     if (teammateTurnCompleted(received)) return;

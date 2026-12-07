@@ -260,6 +260,7 @@ import { createMockHostTimezone } from "./mock-host-timezone";
 import { createMockHostTurnLimits } from "./mock-host-turn-limits";
 import { createMockHostUpdate, type MockHostUpdateOptions } from "./mock-host-update";
 import { createMockHostVoiceModel } from "./mock-host-voice-model";
+import { createMockLeftover } from "./mock-leftover";
 import { createMockLivePageShares } from "./mock-live-page-shares";
 import { createMockLivePages, type MockLivePagesOptions } from "./mock-live-pages";
 import { createMockLocalModelServers } from "./mock-local-model-servers";
@@ -1537,6 +1538,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
         return task;
       },
     }),
+    leftover: createMockLeftover(() => agents.map((agent) => agent.id)),
     backgroundProcesses: {
       list: async () => clone(backgroundProcesses),
       stop: async (id) => {

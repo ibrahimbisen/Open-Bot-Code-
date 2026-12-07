@@ -247,6 +247,7 @@ import {
 } from "@codebot/contracts/team-protocol/host-update-v1";
 import { HOST_VOICE_MODEL_CAPABILITY } from "@codebot/contracts/team-protocol/host-voice-model-v1";
 import { teamHttpCodec } from "@codebot/contracts/team-protocol/http-codecs";
+import { LEFTOVER_LIMITS_CAPABILITY } from "@codebot/contracts/team-protocol/leftover-limits-v1";
 import { LIBRARY_FOLDERS_EVENTS_CAPABILITY } from "@codebot/contracts/team-protocol/library-folders-events-v1";
 import { LIBRARY_FOLDERS_CAPABILITY } from "@codebot/contracts/team-protocol/library-folders-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@codebot/contracts/team-protocol/live-voice-account-v1";
@@ -484,6 +485,7 @@ import { routeHostUpdate } from "./team-api/route-host-update";
 import { routeHostVoiceModel } from "./team-api/route-host-voice-model";
 import { routeInstanceTransfer } from "./team-api/route-instance-transfer";
 import { routeInstanceTransferChunks } from "./team-api/route-instance-transfer-chunks";
+import { routeLeftoverLimits } from "./team-api/route-leftover-limits";
 import { routeLibraryFolders } from "./team-api/route-library-folders";
 import { routeLiveActivityPush } from "./team-api/route-live-activity-push";
 import { liveVoiceWireEvent, routeLiveVoice, TeamLiveVoiceSessions } from "./team-api/route-live-voice";
@@ -1408,6 +1410,7 @@ export class TeamApiServer {
       if ((await routeHostAppearance(context, this.#options.admin)) === "handled") return;
       if ((await routeHostUpdate(context, this.#options.admin)) === "handled") return;
       if ((await routeHostTimezone(context, this.#options.admin)) === "handled") return;
+      if ((await routeLeftoverLimits(context, this.#options.leftover)) === "handled") return;
       if ((await routeHostVoiceModel(context, this.#options.admin)) === "handled") return;
       if ((await routeHostSignalHome(context, this.#options.admin)) === "handled") return;
       if ((await routeHostTurnLimits(context, this.#options.admin)) === "handled") return;
@@ -3023,6 +3026,7 @@ export class TeamApiServer {
         if (capability === PROVIDER_ENVIRONMENT_CAPABILITY)
           return this.#options.admin?.providerEnvironment !== undefined;
         if (capability === PROVIDER_INSTANCES_CAPABILITY) return this.#options.admin?.providerInstances !== undefined;
+        if (capability === LEFTOVER_LIMITS_CAPABILITY) return this.#options.leftover !== undefined;
         if (capability === PROVIDER_DETECTION_CAPABILITY) return this.#options.admin?.providerDetection !== undefined;
         if (
           capability === MODEL_VISIBILITY_CAPABILITY ||
@@ -3316,6 +3320,7 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
   if (event.type === "host-turn-limits-changed") return HOST_TURN_LIMITS_EVENTS_CAPABILITY;
   if (event.type === "library-folders-changed") return LIBRARY_FOLDERS_EVENTS_CAPABILITY;
   if (event.type === "usage-credits-changed") return USAGE_CREDITS_CAPABILITY;
+  if (event.type === "leftover-reminder") return LEFTOVER_LIMITS_CAPABILITY;
   if (event.type === "turn-progress") return TEAM_AGENT_ACTIVITY_CAPABILITY;
   if (event.type === "runtime-snapshot") return "agent-runtime-snapshots";
   if (event.type === "sidebar-layout-changed") return "sidebar-layout";

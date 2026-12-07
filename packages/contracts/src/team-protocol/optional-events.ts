@@ -18,6 +18,7 @@ import { type CrmEvent, crmEvent } from "./crm-v1";
 import { type HostAppearanceEvent, hostAppearanceEvent } from "./host-appearance-v1";
 import { type HostTurnLimitsEvent, hostTurnLimitsEvent } from "./host-turn-limits-events-v1";
 import { type HostRestartEvent, hostRestartEvent } from "./host-update-v1";
+import { type LeftoverReminderEvent, leftoverReminderEvent } from "./leftover-limits-v1";
 import { type LibraryFoldersEvent, libraryFoldersEvent } from "./library-folders-events-v1";
 import { type LiveVoiceEvent, liveVoiceEvent } from "./live-voice-v1";
 import { type MachineAlertEvent, machineAlertEvent } from "./machine-resources-v1";
@@ -50,6 +51,7 @@ export type OptionalTeamEvent =
   | HostAppearanceEvent
   | HostRestartEvent
   | HostTurnLimitsEvent
+  | LeftoverReminderEvent
   | LibraryFoldersEvent
   | LiveVoiceEvent
   | MachineAlertEvent
@@ -89,6 +91,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     hostAppearanceEvent(value) ??
     hostRestartEvent(value) ??
     hostTurnLimitsEvent(value) ??
+    leftoverReminderEvent(value) ??
     libraryFoldersEvent(value) ??
     liveVoiceEvent(value) ??
     machineAlertEvent(value) ??

@@ -372,6 +372,7 @@
     "./team-protocol/hermes-import-v1": "./src/team-protocol/hermes-import-v1.ts",
     "./team-protocol/provider-detection-v1": "./src/team-protocol/provider-detection-v1.ts",
     "./team-protocol/live-voice-v1": "./src/team-protocol/live-voice-v1.ts",
+    "./team-protocol/leftover-limits-v1": "./src/team-protocol/leftover-limits-v1.ts",
     "./team-protocol/live-voice-account-v1": "./src/team-protocol/live-voice-account-v1.ts",
     "./team-protocol/host-voice-model-v1": "./src/team-protocol/host-voice-model-v1.ts",
     "./team-protocol/voice-transcription-v1": "./src/team-protocol/voice-transcription-v1.ts",
