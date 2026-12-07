@@ -38,6 +38,7 @@ import { ProviderModelPicker } from "../../components/ProviderModelPicker";
 import { currentText, useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
 import { AgentAvatar } from "./AgentAvatar";
+import { AgentComputerField, type AgentComputerFieldProps } from "./AgentComputerField";
 import { avatarColorChoiceLabel } from "./avatar-hue-label";
 import { InstructionsLimit, instructionsTooLong } from "./InstructionsLimit";
 
@@ -74,6 +75,7 @@ export interface FirstAgentSetupProps {
   projects?: readonly FirstAgentProjectChoice[] | undefined;
   projectId?: string | null | undefined;
   onProjectChange?: ((projectId: string | null) => void) | undefined;
+  computer?: AgentComputerFieldProps | undefined;
   suggestions: FirstAgentSuggestion[];
   mode?: "first" | "additional";
   submitting?: boolean;
@@ -540,6 +542,17 @@ export function FirstAgentSetup(props: FirstAgentSetupProps) {
               />
               <InstructionsLimit text={props.value.purpose} />
             </Field>
+            <Show when={props.computer}>
+              {(computer) => (
+                <AgentComputerField
+                  choices={computer().choices}
+                  value={computer().value}
+                  note={computer().note}
+                  disabled={props.submitting}
+                  onChange={(computerId) => computer().onChange(computerId)}
+                />
+              )}
+            </Show>
             <Show when={projectChoices()}>
               {(choices) => (
                 <div ref={setProjectField}>

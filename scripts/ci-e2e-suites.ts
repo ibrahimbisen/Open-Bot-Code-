@@ -280,6 +280,7 @@ const DESKTOP = [
     "haiku-backup-e2e",
     "model-confirm-e2e",
     "new-agent-model-e2e",
+    "machine-picker-e2e",
     "claude-subagent-count-e2e",
     "english-only-e2e",
     "cloud-sync-login-e2e",
