@@ -5,6 +5,8 @@ import { useText } from "@codebot/ui/text";
 import { Show } from "solid-js";
 import { useAuth } from "../account/account-context";
 import { ServerSharingNotice } from "../servers/ServerSharingNotice";
+import { ServerSharingWaitNotice } from "../servers/ServerSharingWaitNotice";
+import { serverSupportsCapability } from "../servers/server-capabilities";
 import { useServerSettings } from "../servers/server-settings";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
@@ -34,6 +36,15 @@ export function ProjectStatusEntries(props: { compact: boolean }) {
     t("project.status.server.entry", { name: serverName(), state: t(SERVER_STATE_LABEL[serverState()]) });
   const openAccount = (button: HTMLElement) => settings.openAppSettings(button, "profile");
   const openServer = (button: HTMLElement) => openServerSettings(activeServerId(), button, null);
+  const memberOfActiveHost = () => {
+    const server = activeServer();
+    return (
+      server?.kind === "remote" &&
+      server.role === "member" &&
+      server.state === "online" &&
+      serverSupportsCapability(server, "host-borrow-v1")
+    );
+  };
   return (
     <div class="project-status-entries" data-compact={props.compact ? "" : undefined}>
       <Show
@@ -82,6 +93,10 @@ export function ProjectStatusEntries(props: { compact: boolean }) {
         </Button>
         <ServerSharingNotice
           serverId={activeServer()?.kind === "local" ? activeServerId() : null}
+          onOpen={(button) => openServerSettings(activeServerId(), button, "sharing")}
+        />
+        <ServerSharingWaitNotice
+          serverId={memberOfActiveHost() ? activeServerId() : null}
           onOpen={(button) => openServerSettings(activeServerId(), button, "sharing")}
         />
         <StatusBarMount />

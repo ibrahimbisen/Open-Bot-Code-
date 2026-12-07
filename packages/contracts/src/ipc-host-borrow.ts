@@ -46,7 +46,7 @@ export interface HostBorrowSettings {
 }
 
 export const DEFAULT_HOST_BORROW_SETTINGS: HostBorrowSettings = {
-  mode: "always",
+  mode: "idle",
   idleMinutes: HOST_BORROW_IDLE_MINUTES_DEFAULT,
   hours: null,
   fallback: [],
@@ -86,6 +86,7 @@ export interface HostBorrowMember {
 
 export interface HostBorrowOverview {
   settings: HostBorrowSettings;
+  ruleChosen: boolean;
   borrowable: boolean;
   reason: HostBorrowReason;
   idleSeconds: number | null;
@@ -235,13 +236,20 @@ function decodeMember(value: unknown): HostBorrowMember {
 }
 
 export function decodeHostBorrowOverview(value: unknown): HostBorrowOverview {
-  if (!isDynamicRecord(value) || typeof value.borrowable !== "boolean" || !isReason(value.reason)) invalid();
+  if (
+    !isDynamicRecord(value) ||
+    typeof value.borrowable !== "boolean" ||
+    typeof value.ruleChosen !== "boolean" ||
+    !isReason(value.reason)
+  )
+    invalid();
   const idleSeconds = value.idleSeconds;
   if (idleSeconds !== null && !integerInRange(idleSeconds, 0, Number.MAX_SAFE_INTEGER)) invalid();
   const pausedUntil = value.pausedUntil;
   if (pausedUntil !== null && !integerInRange(pausedUntil, 0, Number.MAX_SAFE_INTEGER)) invalid();
   return {
     settings: decodeHostBorrowSettings(value.settings),
+    ruleChosen: value.ruleChosen,
     borrowable: value.borrowable,
     reason: value.reason,
     idleSeconds,

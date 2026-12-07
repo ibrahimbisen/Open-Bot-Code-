@@ -1139,7 +1139,7 @@ Routes:
 | `POST /v1/host/borrow/accounts/sign-in` | Member | Starts a sign-in relay for a new own account. The next account that the store makes for that provider within 15 minutes belongs to the member |
 | `POST /v1/host/borrow/accounts/remove` | Account owner or admin | Removes a member account |
 | `POST /v1/admin/host/borrow` | Admin | The rule, the idle time, the members with their accounts (names and states only, never a token) and running agents |
-| `POST /v1/admin/host/borrow/update` | Admin | The rule: `always`, `idle` (no input for N minutes, default 10) or `never`, optional allowed hours, and the members that may use the host accounts (fallback, default none) |
+| `POST /v1/admin/host/borrow/update` | Admin | The rule: `always`, `idle` (no input for N minutes, default 10; the default rule) or `never`, optional allowed hours, and the members that may use the host accounts (fallback, default none) |
 | `POST /v1/admin/host/borrow/stop-all` | Admin | Stops the running turns of member agents now and holds new member work for one hour. A new rule ends the hold |
 
 The person of an agent is the member who made it (`AgentAccessStore` owners). Owners and admins are
@@ -1163,7 +1163,10 @@ now. The Auto computer choice (`machine-pick.ts`) asks each joined host where th
 through the status route (`MachinePickPort.borrowable`) and skips a host that does not share now
 (`not-shared`). Leftover limits use the same own accounts (`personHoldsOwnAccounts`) and the own pool
 of each member (`docs/codebot/leftover-limits.md`). The local owner sees a notice with the names of members
-that use the computer and a Stop all button (`ServerSharingNotice.tsx`).
+that use the computer and a Stop all button (`ServerSharingNotice.tsx`). Until the owner saves a rule, the overview has `ruleChosen: false`, and
+the Sharing section of a host with members says that member work now waits while the owner is active.
+A member sees "Waiting: the owner is using this computer" in the status bar of a joined host while new
+work waits (`ServerSharingWaitNotice.tsx`), and the reason in the Sharing section.
 
 Isolation: member agents run as the same OS user as the owner. A member agent gets workspace access
 (not full access), and a new member project gets the strict folder lock. The folder lock blocks the

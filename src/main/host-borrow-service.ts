@@ -45,12 +45,19 @@ interface PoolSetting {
 
 interface HostBorrowFile {
   settings: HostBorrowSettings;
+  ruleChosen: boolean;
   owners: Record<string, string>;
   pools: Record<string, Record<string, PoolSetting>>;
   hostRules: Record<string, PersonPoolRule>;
 }
 
-const EMPTY_FILE: HostBorrowFile = { settings: DEFAULT_HOST_BORROW_SETTINGS, owners: {}, pools: {}, hostRules: {} };
+const EMPTY_FILE: HostBorrowFile = {
+  settings: DEFAULT_HOST_BORROW_SETTINGS,
+  ruleChosen: false,
+  owners: {},
+  pools: {},
+  hostRules: {},
+};
 
 function decodeOwners(value: unknown): Record<string, string> {
   if (!isDynamicRecord(value)) return {};
@@ -105,6 +112,7 @@ function decodeHostBorrowFile(parsed: unknown): HostBorrowFile | null {
   if (!isDynamicRecord(parsed) || parsed.version !== 1) return null;
   return {
     settings: decodeSettings(parsed.settings),
+    ruleChosen: parsed.ruleChosen === true,
     owners: decodeOwners(parsed.owners),
     pools: decodePools(parsed.pools),
     hostRules: decodeHostRules(parsed.hostRules),
@@ -298,7 +306,7 @@ export class HostBorrowService {
   }).bind(this);
 
   overview(): HostBorrowOverview {
-    const { settings } = this.#store.get();
+    const { settings, ruleChosen } = this.#store.get();
     const working = new Set(this.#dependencies.service.workingAgentIds());
     const agents = this.#dependencies.service.listAgents();
     const people = new Map<string, string[]>();
@@ -320,6 +328,7 @@ export class HostBorrowService {
       this.#pausedUntil !== null && this.#pausedUntil > this.#now().getTime() ? this.#pausedUntil : null;
     return {
       settings,
+      ruleChosen,
       ...this.state(),
       idleSeconds: idle === null ? null : Math.max(0, Math.floor(idle)),
       pausedUntil,
@@ -341,7 +350,7 @@ export class HostBorrowService {
     settings: HostBorrowSettings,
   ) {
     const previous = this.#store.get().settings.mode;
-    yield* this.#store.update((file) => ({ ...file, settings }));
+    yield* this.#store.update((file) => ({ ...file, settings, ruleChosen: true }));
     if (settings.mode !== previous) this.#pausedUntil = null;
     this.tick();
     return this.overview();

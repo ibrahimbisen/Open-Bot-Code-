@@ -7,7 +7,8 @@ import {
 } from "@codebot/contracts/ipc";
 
 export function createMockHostBorrow(): CodeBotDesktopApi["hostBorrow"] {
-  let settings: HostBorrowSettings = { ...DEFAULT_HOST_BORROW_SETTINGS, mode: "idle", fallback: [] };
+  let settings: HostBorrowSettings = { ...DEFAULT_HOST_BORROW_SETTINGS, fallback: [] };
+  let ruleChosen = false;
   let runningAgentIds = ["agent-preview-member"];
   let accounts: HostBorrowStatus["accounts"] = [
     { provider: "claude", accountId: "a0123456789abcdef", label: "Sam", state: "connected" },
@@ -15,6 +16,7 @@ export function createMockHostBorrow(): CodeBotDesktopApi["hostBorrow"] {
   let pools: HostBorrowStatus["pools"] = [];
   const overview = (): HostBorrowOverview => ({
     settings: { ...settings, fallback: [...settings.fallback] },
+    ruleChosen,
     borrowable: settings.mode !== "never",
     reason: settings.mode === "never" ? "never" : "allowed",
     idleSeconds: 900,
@@ -52,6 +54,7 @@ export function createMockHostBorrow(): CodeBotDesktopApi["hostBorrow"] {
     getOverview: async () => overview(),
     setSettings: async (next) => {
       settings = { ...next, fallback: [...next.fallback] };
+      ruleChosen = true;
       return overview();
     },
     stopAll: async () => {

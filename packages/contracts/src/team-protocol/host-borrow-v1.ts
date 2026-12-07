@@ -87,6 +87,7 @@ const status = fields({
 });
 const overview = fields({
   settings,
+  ruleChosen: boolean,
   borrowable: boolean,
   reason,
   idleSeconds: nullable(count),

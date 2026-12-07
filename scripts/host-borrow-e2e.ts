@@ -507,14 +507,33 @@ try {
   owners[OTHER_AGENT] = other.id;
   owners[OWNER_AGENT] = ownerId;
 
-  await step("the host offers host-borrow-v1 and a member reads the sharing state", async () => {
+  await step("by default members wait while the owner is active, and both see it", async () => {
     assert.ok(CURRENT.includes(HOST_BORROW_CAPABILITY), "The current client list has no host-borrow-v1.");
+    idleSeconds = 0;
     const read = await status(member.token);
-    assert.equal(read.mode, "always");
-    assert.equal(read.borrowable, true);
+    assert.equal(read.mode, "idle");
+    assert.equal(read.idleMinutes, 10);
+    assert.equal(read.borrowable, false);
+    assert.equal(read.reason, "owner-active");
+    assert.equal(personAccounts().mayStart(MEMBER_AGENT), false, "Member work did not wait by default.");
+    assert.equal(personAccounts().mayStart(OWNER_AGENT), true);
     assert.equal(read.fallback, false, "A member got fallback by default.");
     assert.deepEqual(read.accounts, []);
-    return read;
+    const seen = await overview(ownerToken);
+    assert.equal(seen.ruleChosen, false, "The owner is not told about the default rule.");
+    assert.equal(seen.settings.mode, "idle");
+    const kept = await settings(ownerToken, {});
+    assert.equal(kept.ruleChosen, true, "Keeping the rule did not save the choice.");
+    assert.equal(kept.settings.mode, "idle");
+    idleSeconds = 11 * 60;
+    assert.equal((await status(member.token)).borrowable, true, "Member work did not start when the owner was away.");
+    idleSeconds = 0;
+    return {
+      mode: read.mode,
+      reason: read.reason,
+      ruleChosenBefore: seen.ruleChosen,
+      ruleChosenAfter: kept.ruleChosen,
+    };
   });
 
   await step("a member gets 403 on the owner routes, and the owner gets 403 on the member sign-in", async () => {

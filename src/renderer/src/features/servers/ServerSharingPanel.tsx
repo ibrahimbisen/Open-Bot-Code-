@@ -13,6 +13,11 @@ import {
 } from "@codebot/contracts/ipc";
 import type { AppTextKey } from "@codebot/i18n";
 import {
+  Alert,
+  AlertActions,
+  AlertContent,
+  AlertDescription,
+  AlertTitle,
   Button,
   Item,
   ItemActions,
@@ -202,6 +207,23 @@ export function ServerSharingPanel(props: {
   return (
     <>
       <Show when={props.admin}>
+        <Show when={overview()?.ruleChosen === false && (overview()?.members.length ?? 0) > 0 ? overview() : null}>
+          {(current) => (
+            <Alert tone="neutral" role="status" class="server-sharing-new-rule">
+              <AlertContent>
+                <AlertTitle>{t("server.sharing.newRuleTitle")}</AlertTitle>
+                <AlertDescription>
+                  {t("server.sharing.newRuleDescription", { count: current().settings.idleMinutes })}
+                </AlertDescription>
+              </AlertContent>
+              <AlertActions>
+                <Button size="sm" variant="outline" disabled={props.disabled} onClick={() => saveSettings({})}>
+                  {t("server.sharing.newRuleKeep")}
+                </Button>
+              </AlertActions>
+            </Alert>
+          )}
+        </Show>
         <SettingsSection title={t("server.sharing.ruleTitle")}>
           <ItemGroup class="settings-modal-card">
             <Item>
