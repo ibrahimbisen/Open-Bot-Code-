@@ -56,7 +56,7 @@ export function remoteDesktopBlock(server: ServerSummary, featureOn: boolean): R
   return server.remoteDesktopAvailable ? null : "not-ready";
 }
 
-export function computerStatsAllowed(server: ServerSummary): boolean {
+function computerStatsAllowed(server: ServerSummary): boolean {
   return serverRoleCanAdminister(server);
 }
 
