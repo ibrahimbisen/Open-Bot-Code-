@@ -451,7 +451,7 @@ import type {
   LocalModelServerWatchInput,
   SaveLocalModelServerSettingsInput,
 } from "./ipc-local-model-servers";
-import type { MachineAlertSettings, MachineMetrics } from "./ipc-machine-resources";
+import type { MachineAlertSettings, MachineLoadReading, MachineMetrics } from "./ipc-machine-resources";
 import type {
   AgentPublicationPreview,
   AgentSubmission,
@@ -2113,6 +2113,7 @@ export const IPC_ENDPOINTS = {
     getUsage: scopedRequest<GetStorageUsageInput, StorageUsage | null, "required">()("storage:get-usage"),
     getDisk: scopedQuery<StorageDisk | null, "required">()("storage:get-disk"),
     getMachineMetrics: scopedQuery<MachineMetrics | null, "required">()("storage:get-machine-metrics"),
+    getMachineLoad: scopedQuery<MachineLoadReading | null, "required">()("storage:get-machine-load"),
     deleteFile: scopedRequest<DeleteStoredFileInput, void, "required">()("storage:delete-file"),
     clear: scopedRequest<ClearStorageInput, void, "required">()("storage:clear"),
     openFile: scopedRequest<OpenStoredFileInput, void, "required">()("storage:open-file"),

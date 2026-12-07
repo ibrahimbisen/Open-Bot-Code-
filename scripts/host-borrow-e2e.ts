@@ -6,12 +6,16 @@ import { join, resolve } from "node:path";
 import {
   type AccountUsageWindow,
   type AgentSummary,
+  DEFAULT_MACHINE_ALERT_SETTINGS,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   decodeHostBorrowOverview,
   decodeHostBorrowStatus,
   decodeHostBorrowStopResult,
+  decodeMachineLoadReading,
+  decodeMachineMetrics,
   type HostBorrowSettings,
   MAX_PROVIDER_ACCOUNTS,
+  type MachineMetrics,
   PERSON_POOL_RULE_DEFAULT,
 } from "@codebot/contracts/ipc";
 import { isDynamicRecord } from "@codebot/contracts/runtime-values";
@@ -19,10 +23,20 @@ import { TEAM_API_ROUTES } from "@codebot/contracts/team-api-routes";
 import { TEAM_APP_VERSION_HEADER, TEAM_PROTOCOL_VERSION_HEADER } from "@codebot/contracts/team-protocol";
 import { teamCapabilitiesForProtocol, teamCapabilityHeaders } from "@codebot/contracts/team-protocol/current";
 import { HOST_BORROW_CAPABILITY, HOST_BORROW_ROUTES } from "@codebot/contracts/team-protocol/host-borrow-v1";
+import {
+  MACHINE_LOAD_CAPABILITY,
+  MACHINE_LOAD_FIELDS,
+  MACHINE_LOAD_ROUTES,
+} from "@codebot/contracts/team-protocol/machine-load-v1";
+import {
+  MACHINE_RESOURCES_CAPABILITY,
+  MACHINE_RESOURCES_ROUTES,
+} from "@codebot/contracts/team-protocol/machine-resources-v1";
 import { PROVIDER_ACCOUNTS_ROUTES } from "@codebot/contracts/team-protocol/provider-accounts-v1";
 import { teamSideRouteCodec } from "@codebot/contracts/team-protocol/side-routes";
 import { TEAM_PROTOCOL_V10 } from "@codebot/contracts/team-protocol/v10";
 import { sourceText } from "@codebot/i18n/source";
+import { MACHINE_PREFERENCE_WEIGHTS, machineLoad, machineScore } from "@codebot/ui/features/servers/machine-pick";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import {
@@ -44,7 +58,12 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
 import type { AgentAccessState } from "../src/main/agent-access-store";
-import type { TeamApiBrowser, TeamApiProviderAccounts, TeamApiSignInRelay } from "../src/main/team-api/dependencies";
+import type {
+  TeamApiBrowser,
+  TeamApiMachine,
+  TeamApiProviderAccounts,
+  TeamApiSignInRelay,
+} from "../src/main/team-api/dependencies";
 
 const OUT = resolve(import.meta.dirname, "../.codebot-build/host-borrow-e2e");
 const HOST_VERSION = "0.0.0-e2e";
@@ -57,6 +76,25 @@ const SECRET = "e2e-secret-token-value";
 const OWNER_AGENT = "agent-owner";
 const MEMBER_AGENT = "agent-member";
 const OTHER_AGENT = "agent-other";
+const GB = 1024 ** 3;
+const HOST_METRICS: MachineMetrics = {
+  diskUsedBytes: 410 * GB,
+  diskFreeBytes: 90 * GB,
+  diskTotalBytes: 500 * GB,
+  memoryAvailableBytes: 12 * GB,
+  memoryTotalBytes: 32 * GB,
+  cpuPercent: 14,
+  cpuMillicores: 12_000,
+  gpuPercent: 9,
+  checkedAt: "2026-12-07T12:00:00.000Z",
+};
+const MEMBER_LOAD = {
+  cpuPercent: 14,
+  cpuMillicores: 12_000,
+  memoryAvailableBytes: 12 * GB,
+  memoryTotalBytes: 32 * GB,
+  gpuPercent: 9,
+};
 
 plugin({
   name: "host-borrow-electron-boundary",
@@ -242,6 +280,19 @@ const working = new Set<string>();
 const stopRequests: string[][] = [];
 const moves: { agentId: string; providerAccountId: string | undefined }[] = [];
 let peopleChanged = 0;
+let machineReads = 0;
+const hostMachine: TeamApiMachine = {
+  metrics: () =>
+    Effect.sync(() => {
+      machineReads += 1;
+      return HOST_METRICS;
+    }),
+  alerts: () => DEFAULT_MACHINE_ALERT_SETTINGS,
+  setAlerts: () => Effect.die(new Error("Not used by this check.")),
+  canBeResponsible: () => false,
+  pending: () => [],
+  subscribe: () => () => {},
+};
 const listedAgents = [agentSummary(OWNER_AGENT), agentSummary(MEMBER_AGENT), agentSummary(OTHER_AGENT)];
 
 interface Host {
@@ -381,6 +432,7 @@ async function startHost(): Promise<Host> {
     providerAccounts: providerAccounts(accounts),
     signInRelay: signInRelay(accountStore),
     hostBorrow: borrow,
+    machine: hostMachine,
   });
   const port = await Effect.runPromise(server.start());
   return { database, agents, team, accountStore, accounts, borrow, server, port };
@@ -403,13 +455,16 @@ interface Reply {
   body: unknown;
 }
 
-async function call(path: string, input: { token?: string; body?: unknown } = {}): Promise<Reply> {
+async function call(
+  path: string,
+  input: { token?: string; body?: unknown; capabilities?: readonly string[] } = {},
+): Promise<Reply> {
   const headers: Record<string, string> = {
     Accept: "application/json",
     "Content-Type": "application/json",
     [TEAM_PROTOCOL_VERSION_HEADER]: String(TEAM_PROTOCOL_V10),
     [TEAM_APP_VERSION_HEADER]: HOST_VERSION,
-    ...teamCapabilityHeaders(TEAM_PROTOCOL_V10, CURRENT),
+    ...teamCapabilityHeaders(TEAM_PROTOCOL_V10, input.capabilities ?? CURRENT),
   };
   if (input.token) headers.Authorization = `Bearer ${input.token}`;
   const response = await fetch(`http://127.0.0.1:${current().port}${path}`, {
@@ -550,6 +605,69 @@ try {
     assert.equal((await overview(ownerToken)).settings.fallback.length, 0, "A member changed the settings.");
     return Object.fromEntries(Object.entries(replies).map(([label, reply]) => [label, reply.status]));
   });
+
+  await step(
+    "a member reads only the CPU, memory and GPU load, and only while the owner shares the computer",
+    async () => {
+      assert.ok(CURRENT.includes(MACHINE_LOAD_CAPABILITY), "The current client list has no machine-load-v1.");
+      idleSeconds = 0;
+      const readsBefore = machineReads;
+      const closed = await call(MACHINE_LOAD_ROUTES.load, { token: member.token });
+      assert.equal(closed.status, 403, `closed: ${closed.status} ${JSON.stringify(closed.body)}`);
+      assert.ok(
+        isDynamicRecord(closed.body) && closed.body.error === sourceText("error.host.borrowLoadNotShared"),
+        "The refusal does not say that the owner does not share the computer.",
+      );
+      assert.equal(machineReads, readsBefore, "The host read the machine for a member that it refused.");
+      const memberFull = await call(MACHINE_RESOURCES_ROUTES.metrics, { token: member.token });
+      assert.equal(memberFull.status, 403, "A member read the full machine details.");
+
+      const ownerFull = ok(
+        await call(MACHINE_RESOURCES_ROUTES.metrics, { token: ownerToken }),
+        "owner metrics",
+        decodeMachineMetrics,
+      );
+      assert.deepEqual(ownerFull, HOST_METRICS, "The owner no longer gets the full machine details.");
+      const ownerLoad = await call(MACHINE_LOAD_ROUTES.load, { token: ownerToken });
+      assert.equal(ownerLoad.status, 200, `owner load: ${ownerLoad.status} ${JSON.stringify(ownerLoad.body)}`);
+      assert.deepEqual(ownerLoad.body, MEMBER_LOAD);
+
+      idleSeconds = 11 * 60;
+      assert.equal((await status(member.token)).borrowable, true, "The computer is not shared after the owner left.");
+      const shared = await call(MACHINE_LOAD_ROUTES.load, { token: member.token });
+      assert.equal(shared.status, 200, `shared: ${shared.status} ${JSON.stringify(shared.body)}`);
+      assert.ok(isDynamicRecord(shared.body), "The load is not an object.");
+      assert.deepEqual(Object.keys(shared.body).sort(), [...MACHINE_LOAD_FIELDS].sort(), "The load has extra fields.");
+      assert.deepEqual(shared.body, MEMBER_LOAD);
+      const text = JSON.stringify(shared.body);
+      for (const hidden of ["disk", "checkedAt", "2026-12-07", String(500 * GB), String(90 * GB)])
+        assert.equal(text.includes(hidden), false, `The member load shows ${hidden}.`);
+      const reading = decodeMachineLoadReading(shared.body);
+      const now = Date.now();
+      const score = machineScore(machineLoad(reading, now), MACHINE_PREFERENCE_WEIGHTS.normal, now);
+      assert.ok(score !== null && score > 0, "Auto cannot use the load that a member reads.");
+
+      const oldClient = await call(MACHINE_LOAD_ROUTES.load, {
+        token: member.token,
+        capabilities: CURRENT.filter((capability) => capability !== MACHINE_LOAD_CAPABILITY),
+      });
+      assert.equal(oldClient.status, 400, "A client without machine-load-v1 read the load.");
+      assert.ok(CURRENT.includes(MACHINE_RESOURCES_CAPABILITY));
+
+      idleSeconds = 0;
+      const closedAgain = await call(MACHINE_LOAD_ROUTES.load, { token: member.token });
+      assert.equal(closedAgain.status, 403, "A member still reads the load after the owner came back.");
+      return {
+        closed: closed.status,
+        memberFull: memberFull.status,
+        owner: ownerLoad.status,
+        shared: shared.body,
+        score,
+        oldClient: oldClient.status,
+        closedAgain: closedAgain.status,
+      };
+    },
+  );
 
   const memberAccounts = await step(
     "a member adds 20 own accounts while the owner holds 20, and the 21st is refused",

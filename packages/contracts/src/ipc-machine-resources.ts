@@ -20,6 +20,24 @@ export interface MachineMetrics {
   checkedAt: string;
 }
 
+export interface MachineLoadReading {
+  cpuPercent: number | null;
+  cpuMillicores: number;
+  memoryAvailableBytes: number | null;
+  memoryTotalBytes: number | null;
+  gpuPercent: number | null;
+}
+
+export function machineLoadReading(metrics: MachineMetrics): MachineLoadReading {
+  return {
+    cpuPercent: metrics.cpuPercent,
+    cpuMillicores: metrics.cpuMillicores,
+    memoryAvailableBytes: metrics.memoryAvailableBytes,
+    memoryTotalBytes: metrics.memoryTotalBytes,
+    gpuPercent: metrics.gpuPercent ?? null,
+  };
+}
+
 export interface MachineAlertSettings {
   diskPercent: number;
   memoryPercent: number;
@@ -99,6 +117,29 @@ export function decodeMachineMetrics(value: unknown): MachineMetrics {
 
 export function decodeOptionalMachineMetrics(value: unknown): MachineMetrics | null {
   return value === null ? null : decodeMachineMetrics(value);
+}
+
+export function decodeMachineLoadReading(value: unknown): MachineLoadReading {
+  if (
+    !isDynamicRecord(value) ||
+    !(value.cpuPercent === null || isPercent(value.cpuPercent)) ||
+    !isCount(value.cpuMillicores) ||
+    !isNullableCount(value.memoryAvailableBytes) ||
+    !isNullableCount(value.memoryTotalBytes) ||
+    !(value.gpuPercent === null || isPercent(value.gpuPercent))
+  )
+    throw new Error("Invalid machine load.");
+  return {
+    cpuPercent: value.cpuPercent,
+    cpuMillicores: value.cpuMillicores,
+    memoryAvailableBytes: value.memoryAvailableBytes,
+    memoryTotalBytes: value.memoryTotalBytes,
+    gpuPercent: value.gpuPercent,
+  };
+}
+
+export function decodeOptionalMachineLoadReading(value: unknown): MachineLoadReading | null {
+  return value === null ? null : decodeMachineLoadReading(value);
 }
 
 export function decodeMachineAlertSettings(value: unknown): MachineAlertSettings {

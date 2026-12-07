@@ -1,4 +1,4 @@
-import { type MachineMetrics, machineMetricPercent } from "@codebot/contracts/ipc";
+import type { MachineLoadReading } from "@codebot/contracts/ipc";
 import type { AppTextKey } from "@codebot/i18n";
 import {
   Item,
@@ -27,13 +27,19 @@ const PREFERENCE_LABEL = {
   manual: "server.settings.machinePickManual",
 } as const satisfies Record<MachinePreference, AppTextKey>;
 
+function memoryUsedPercent(load: MachineLoadReading): number | null {
+  const { memoryTotalBytes: total, memoryAvailableBytes: free } = load;
+  if (total === null || free === null || total <= 0) return null;
+  return Math.floor(Math.min(1, Math.max(0, (total - free) / total)) * 100);
+}
+
 export function ServerMachinePickSetting(props: {
   serverId: string;
   online: boolean;
   menuMount: HTMLElement | undefined;
 }) {
   const { t } = useText();
-  const [metrics, setMetrics] = createSignal<MachineMetrics | null>(null);
+  const [metrics, setMetrics] = createSignal<MachineLoadReading | null>(null);
   const { servers } = useServers();
   const shown = () => servers().filter((server) => !server.hidden).length > 1;
 
@@ -43,7 +49,7 @@ export function ServerMachinePickSetting(props: {
       setMetrics(null);
       if (!online) return;
       let current = true;
-      window.codebot.storage.getMachineMetrics(serverId).then(
+      window.codebot.storage.getMachineLoad(serverId).then(
         (next) => {
           if (current) setMetrics(next);
         },
@@ -57,11 +63,11 @@ export function ServerMachinePickSetting(props: {
 
   const loadText = () => {
     const current = metrics();
-    const cpu = current ? machineMetricPercent(current, "cpu") : null;
-    const memory = current ? machineMetricPercent(current, "memory") : null;
+    const cpu = current?.cpuPercent ?? null;
+    const memory = current ? memoryUsedPercent(current) : null;
     if (!current || cpu === null || memory === null) return t("server.settings.machinePickNoLoad");
     const gpu = current.gpuPercent;
-    return gpu === undefined || gpu === null
+    return gpu === null
       ? t("server.settings.machinePickLoad", { cpu, memory })
       : t("server.settings.machinePickLoadGpu", { cpu, memory, gpu });
   };

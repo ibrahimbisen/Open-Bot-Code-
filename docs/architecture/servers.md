@@ -108,6 +108,18 @@ the metric furthest above its level in place of the storage card, which then doe
 above the level (95%, or 10 points above a higher level) it is red and cannot be closed. A closed card
 stays closed for that metric and level until the use goes below every level.
 
+The optional `machine-load-v1` capability (`team-protocol/machine-load-v1.ts`, protocol 10) adds
+`POST /v1/host/machine/load` (`src/main/team-api/route-machine-load.ts`). It answers only the five
+load fields of the Auto computer choice: `cpuPercent`, `cpuMillicores`, `memoryAvailableBytes`,
+`memoryTotalBytes` and `gpuPercent` (null when the host cannot read the GPU). It has no disk, no
+time, no host name, no path, no process and no alert data. An owner or admin always gets it. A member
+gets it only while `HostBorrowService.isBorrowableFor(memberId)` is true, so only while the Sharing
+rule lets that member use the computer; otherwise the host answers 403
+(`error.host.borrowLoadNotShared`) and does not read the machine. A host advertises it when it has
+both the machine metrics and computer sharing. The read is a passive route. The client reads it with
+`storage.getMachineLoad`: from a host without `machine-load-v1`, it uses the admin metrics route and
+keeps only the same five fields, so a member of an older host still gets no load.
+
 The "My computers" page of the left rail (`src/renderer/src/features/computers/`) lists every server
 in the server list: this computer, the servers on this computer, joined servers and the computers of
 the account. It reads the same metrics route for each online server where the user is an owner or
@@ -1175,7 +1187,9 @@ the host. The backend asks `person-accounts.ts` through a source that `HostBorro
 On the host, `HostBorrowService.isBorrowableFor(memberId)` says whether a member may use the computer
 now. The Auto computer choice (`machine-pick.ts`) asks each joined host where the user is a member
 through the status route (`MachinePickPort.borrowable`) and skips a host that does not share now
-(`not-shared`). Leftover limits use the same own accounts (`personHoldsOwnAccounts`) and the own pool
+(`not-shared`). It reads the CPU, memory and GPU load of each host through `machine-load-v1`, which a
+member can read while the host shares with them, so Auto compares member hosts by load too. A member
+host without `machine-load-v1` sends no load, and Auto uses it only as a fallback (`no-load`). Leftover limits use the same own accounts (`personHoldsOwnAccounts`) and the own pool
 of each member (`docs/codebot/leftover-limits.md`). The local owner sees a notice with the names of members
 that use the computer and a Stop all button (`ServerSharingNotice.tsx`). Until the owner saves a rule, the overview has `ruleChosen: false`, and
 the Sharing section of a host with members says that member work now waits while the owner is active.
@@ -1271,6 +1285,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `sidebar-pins-v1` | Read, replace and seed the member's own ordered list of pinned agents and channels | none: each member, own pins only |
 | `live-voice-v1` | Start and stop Codex live voice with an agent, with the host's Codex sign-in; the `live-voice` event goes to the member who started it. Protocol 9 only | none: each member who can chat with the agent |
 | `machine-resources-v1` | Read the disk, memory and CPU use of the host machine; read and set the alert levels and the owner or admin who gets the `machine-alert` event | `storage`, `hostAdmin` |
+| `machine-load-v1` | Read only the CPU, memory and GPU load of the host machine for the Auto computer choice. An owner or admin always; a member only while the Sharing rule of `host-borrow-v1` lets that member use the computer. Protocol 10 only | `storage.getMachineLoad` |
 | `prompt-cache-ttl-v1` | Read and set how long Claude keeps the prompt cache of the host's agents | `hostAdmin` |
 | `claude-compact-window-v1` | Read and set the size at which Claude Code compacts the chats of the host's agents. Protocol 9 only | `hostAdmin` |
 | `media-approval-credits-v1` | Read and set the CodeBot credits that one `generate_image` or `generate_video` call of the host's agents can spend before the user must approve it, and the default image and video model. Protocol 10 only | `hostAdmin` |

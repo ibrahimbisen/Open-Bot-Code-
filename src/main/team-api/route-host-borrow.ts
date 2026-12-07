@@ -21,7 +21,15 @@ import { readJson, requireAdmin, stringField } from "./request-helpers";
 
 export type TeamApiHostBorrow = Pick<
   HostBorrowService,
-  "status" | "setPool" | "beginSignIn" | "endSignIn" | "removeAccount" | "overview" | "setSettings" | "stopAll"
+  | "status"
+  | "setPool"
+  | "beginSignIn"
+  | "endSignIn"
+  | "removeAccount"
+  | "overview"
+  | "setSettings"
+  | "stopAll"
+  | "isBorrowableFor"
 >;
 
 const ROUTES: ReadonlySet<string> = new Set(Object.values(HOST_BORROW_ROUTES));

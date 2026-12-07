@@ -2,9 +2,11 @@ import {
   assertStorageUsageScope,
   decodeChannelStorageUsage,
   decodeLibraryFoldersSnapshot,
+  decodeMachineLoadReading,
   decodeMachineMetrics,
   decodeStorageDisk,
   decodeStorageUsage,
+  machineLoadReading,
   parseClearStorageInput,
   parseDeleteStoredFileInput,
   parseGetStorageUsageInput,
@@ -19,6 +21,7 @@ import {
   LIBRARY_FOLDERS_CAPABILITY,
   LIBRARY_FOLDERS_ROUTES,
 } from "@codebot/contracts/team-protocol/library-folders-v1";
+import { MACHINE_LOAD_CAPABILITY, MACHINE_LOAD_ROUTES } from "@codebot/contracts/team-protocol/machine-load-v1";
 import {
   MACHINE_RESOURCES_CAPABILITY,
   MACHINE_RESOURCES_ROUTES,
@@ -147,6 +150,27 @@ export function storageIpcHandlers({
               method: "POST",
               body: {},
             }),
+          );
+        },
+      }),
+      getMachineLoad: scopedQueryHandler({
+        local: async () => machineLoadReading(await runCauseEffect(machine.metrics())),
+        remote: (serverId) => {
+          if (remoteServers.supportsCapability(serverId, MACHINE_LOAD_CAPABILITY))
+            return runCauseEffect(
+              remoteServers.request(serverId, MACHINE_LOAD_ROUTES.load, decodeMachineLoadReading, {
+                method: "POST",
+                body: {},
+              }),
+            );
+          if (!remoteServers.supportsCapability(serverId, MACHINE_RESOURCES_CAPABILITY)) return null;
+          return runCauseEffect(
+            remoteServers.request(
+              serverId,
+              MACHINE_RESOURCES_ROUTES.metrics,
+              (value) => machineLoadReading(decodeMachineMetrics(value)),
+              { method: "POST", body: {} },
+            ),
           );
         },
       }),

@@ -8,11 +8,19 @@ import {
   type AgentStatus,
   type ClientAgentModelOption,
   type CreateAgentInput,
+  decodeMachineLoadReading,
   decodeMachineMetrics,
   isAgentStatus,
+  type MachineLoadReading,
   type MachineMetrics,
+  machineLoadReading,
   type ServerSummary,
 } from "@codebot/contracts/ipc";
+import {
+  MACHINE_LOAD_CODECS,
+  MACHINE_LOAD_FIELDS,
+  MACHINE_LOAD_ROUTES,
+} from "@codebot/contracts/team-protocol/machine-load-v1";
 import {
   MACHINE_RESOURCES_CODECS,
   MACHINE_RESOURCES_ROUTES,
@@ -307,6 +315,57 @@ try {
     return { noLoad: machinePickText(t, noLoad), busy: machinePickText(t, busy) };
   });
 
+  check("the member load route answers only the CPU, memory and GPU load", () => {
+    const codec = MACHINE_LOAD_CODECS.get(MACHINE_LOAD_ROUTES.load);
+    assert.ok(codec, "no codec for the member load route");
+    const full = metrics(20, 0.5, 8, 33);
+    const reading = machineLoadReading(full);
+    assert.deepEqual(Object.keys(reading).sort(), [...MACHINE_LOAD_FIELDS].sort());
+    assert.deepEqual(codec.response(200, full), reading, "the codec keeps a field that is not load");
+    assert.deepEqual(decodeMachineLoadReading(reading), reading);
+    assert.equal(machineLoadReading(metrics(20, 0.5, 8)).gpuPercent, null);
+    assert.throws(() => decodeMachineLoadReading({ ...reading, cpuPercent: 140 }));
+    assert.throws(() => codec.response(200, { ...reading, memoryTotalBytes: "a lot" }));
+    return reading;
+  });
+
+  const memberHosts = new Map<string, { load: MachineLoadReading | null; shared: boolean | null }>([
+    ["shared-member", { load: machineLoadReading(metrics(10, 0.25, 16, 5)), shared: true }],
+    ["closed-member", { load: null, shared: false }],
+    ["old-member", { load: null, shared: null }],
+  ]);
+  const memberPort: MachinePickPort = {
+    getStatus: async () => status(),
+    listModels: async () => models(MODEL),
+    getMachineLoad: async (serverId) =>
+      serverId === "local" ? machineLoadReading(metrics(85, 0.6, 8)) : (memberHosts.get(serverId)?.load ?? null),
+    borrowable: async (summary) => memberHosts.get(summary.id)?.shared ?? null,
+  };
+  const memberRead = await readMachineFacts(
+    [
+      server("local", "This computer", { kind: "local", active: true, thisComputer: true }),
+      server("shared-member", "Shared studio", { role: "member" }),
+      server("closed-member", "Closed studio", { role: "member" }),
+      server("old-member", "Old studio", { role: "member" }),
+    ],
+    (id) => (id === "closed-member" ? "prefer" : "normal"),
+    memberPort,
+  );
+  const memberResult = pickMachine(memberRead, request, "local", Date.now());
+
+  check("Auto picks a joined computer where the user is a member by its load", () => {
+    assert.equal(memberResult.pick?.serverId, "shared-member");
+    assert.equal(memberResult.pick?.why, "load");
+    assert.equal(
+      machinePickText(t, memberResult),
+      t("agent.setup.computerPickLoadGpu", { name: "Shared studio", cpu: 10, memory: 25, gpu: 5 }),
+    );
+    const reasons = Object.fromEntries(memberResult.skipped.map((entry) => [entry.serverId, entry.reason]));
+    assert.equal(reasons["closed-member"], "not-shared", "a computer that is not shared is not skipped");
+    assert.equal(reasons["old-member"], "no-load", "an older server without the load is not a fallback");
+    return { line: machinePickText(t, memberResult), skipped: memberResult.skipped };
+  });
+
   const created: { serverId: string; input: CreateAgentInput }[] = [];
   const hosts = new Map<
     string,
@@ -325,7 +384,10 @@ try {
       return host.status;
     },
     listModels: async (serverId) => hosts.get(serverId)?.models ?? [],
-    getMachineMetrics: (serverId) => hosts.get(serverId)?.metrics() ?? Promise.resolve(null),
+    getMachineLoad: async (serverId) => {
+      const reading = await (hosts.get(serverId)?.metrics() ?? Promise.resolve(null));
+      return reading && machineLoadReading(reading);
+    },
     createAgent: async (input, serverId) => {
       created.push({ serverId, input });
       return { id: `agent-on-${serverId}` };

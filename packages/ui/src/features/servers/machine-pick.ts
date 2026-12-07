@@ -29,7 +29,7 @@ import {
   type AgentStatus,
   type ClientAgentModelOption,
   DEFAULT_PROVIDER_ACCOUNT_ID,
-  type MachineMetrics,
+  type MachineLoadReading,
   type ServerSummary,
 } from "@codebot/contracts/ipc";
 import type { AppTranslate } from "@codebot/i18n";
@@ -58,7 +58,9 @@ export interface MachineLoad {
   receivedAt: number;
 }
 
-export function machineLoad(metrics: MachineMetrics | null, receivedAt: number): MachineLoad | null {
+type MachineLoadInput = Omit<MachineLoadReading, "gpuPercent"> & { gpuPercent?: number | null };
+
+export function machineLoad(metrics: MachineLoadInput | null, receivedAt: number): MachineLoad | null {
   if (!metrics || metrics.memoryAvailableBytes === null || metrics.memoryTotalBytes === null) return null;
   return {
     cpuCount: metrics.cpuMillicores / 1000,
@@ -246,7 +248,7 @@ export function machinePickText(t: AppTranslate, result: MachinePickResult): str
 export interface MachinePickPort {
   getStatus(serverId: string): Promise<AgentStatus>;
   listModels(serverId: string): Promise<ClientAgentModelOption[]>;
-  getMachineMetrics(serverId: string): Promise<MachineMetrics | null>;
+  getMachineLoad(serverId: string): Promise<MachineLoadReading | null>;
   borrowable?(server: ServerSummary): Promise<boolean | null>;
 }
 
@@ -285,7 +287,7 @@ export async function readMachineFacts(
       const [status, models, metrics, shared] = await Promise.all([
         cached ? Promise.resolve(cached.status) : withinTime(() => port.getStatus(server.id)),
         cached ? Promise.resolve(cached.models) : withinTime(() => port.listModels(server.id)),
-        withinTime(() => port.getMachineMetrics(server.id)),
+        withinTime(() => port.getMachineLoad(server.id)),
         borrowable ? withinTime(() => borrowable(server)) : Promise.resolve(null),
       ]);
       return { server, preference, status, models, load: machineLoad(metrics, clock()), borrowable: shared };

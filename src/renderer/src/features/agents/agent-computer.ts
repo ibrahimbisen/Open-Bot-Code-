@@ -38,7 +38,7 @@ function agentComputerPort(): AgentComputerPort {
   return {
     getStatus: (serverId) => api.agent.getStatus(serverId),
     listModels: (serverId) => api.agent.listModels(serverId),
-    getMachineMetrics: (serverId) => api.storage.getMachineMetrics(serverId),
+    getMachineLoad: (serverId) => api.storage.getMachineLoad(serverId),
     borrowable: async (server) =>
       server.kind === "remote" && server.role === "member" && serverSupportsCapability(server, HOST_BORROW_CAPABILITY)
         ? (await api.hostBorrow.getStatus(server.id)).borrowable

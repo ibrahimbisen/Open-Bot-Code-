@@ -254,6 +254,7 @@ import { LIBRARY_FOLDERS_CAPABILITY } from "@codebot/contracts/team-protocol/lib
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@codebot/contracts/team-protocol/live-voice-account-v1";
 import { LIVE_VOICE_CAPABILITY } from "@codebot/contracts/team-protocol/live-voice-v1";
 import { MAC_APPS_LIMIT_CAPABILITY } from "@codebot/contracts/team-protocol/mac-apps-limit-v1";
+import { MACHINE_LOAD_CAPABILITY } from "@codebot/contracts/team-protocol/machine-load-v1";
 import {
   MACHINE_RESOURCES_CAPABILITY,
   type MachineAlertEvent,
@@ -492,6 +493,7 @@ import { routeLibraryFolders } from "./team-api/route-library-folders";
 import { routeLiveActivityPush } from "./team-api/route-live-activity-push";
 import { liveVoiceWireEvent, routeLiveVoice, TeamLiveVoiceSessions } from "./team-api/route-live-voice";
 import { routeLocalServers } from "./team-api/route-local-servers";
+import { routeMachineLoad } from "./team-api/route-machine-load";
 import { routeMachineResources } from "./team-api/route-machine-resources";
 import { routeMcpServers } from "./team-api/route-mcp";
 import { routeMcpAccess } from "./team-api/route-mcp-access";
@@ -1319,6 +1321,7 @@ export class TeamApiServer {
       )
         return;
       if ((await routeMachineResources(context, this.#options.machine)) === "handled") return;
+      if ((await routeMachineLoad(context, this.#options.machine, this.#options.hostBorrow)) === "handled") return;
       if ((await routeBackgroundProcesses(context, this.#options.backgroundProcesses, hidden)) === "handled") return;
       if ((await routeAgentAdmin(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeAgentHostSettings(context, this.#options.admin, hidden)) === "handled") return;
@@ -2920,6 +2923,8 @@ export class TeamApiServer {
         if (capability === STORAGE_CHANNEL_CAPABILITY)
           return this.#options.storage !== undefined && this.#options.channels !== undefined;
         if (capability === MACHINE_RESOURCES_CAPABILITY) return this.#options.machine !== undefined;
+        if (capability === MACHINE_LOAD_CAPABILITY)
+          return this.#options.machine !== undefined && this.#options.hostBorrow !== undefined;
         if (capability === SERVER_SAFE_MODE_CAPABILITY) return false;
         if (capability === EXPLORER_CAPABILITY) return this.#options.explorer !== undefined;
         if (capability === BACKGROUND_PROCESSES_CAPABILITY) return this.#options.backgroundProcesses !== undefined;

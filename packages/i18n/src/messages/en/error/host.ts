@@ -44,4 +44,5 @@ export const messages = defineMessages("error.host", {
   "error.host.borrowUnsupported": "This server cannot share its computer yet. Update the server.",
   "error.host.borrowAdminUsesProviders": "Owners and admins add accounts in Server settings > Providers.",
   "error.host.borrowMemberFullAccess": "Members cannot give an agent full access to this computer.",
+  "error.host.borrowLoadNotShared": "The owner does not share this computer with you now, so you cannot see its load.",
 });

@@ -105,6 +105,7 @@ import { LIVE_ACTIVITY_PUSH_CODECS } from "./live-activity-push-v1";
 import { LIVE_VOICE_ACCOUNT_CODECS } from "./live-voice-account-v1";
 import { LIVE_VOICE_CODECS } from "./live-voice-v1";
 import { LOCAL_SERVERS_CODECS } from "./local-servers-v1";
+import { MACHINE_LOAD_CODECS } from "./machine-load-v1";
 import { MACHINE_RESOURCES_CODECS } from "./machine-resources-v1";
 import { MCP_ACCESS_CODECS } from "./mcp-access-v1";
 import { MCP_SIGN_IN_APP_CODECS } from "./mcp-sign-in-app-v1";
@@ -336,6 +337,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...STORAGE_USER_FILES_CODECS,
   ...STORAGE_CHANNEL_CODECS,
   ...MACHINE_RESOURCES_CODECS,
+  ...MACHINE_LOAD_CODECS,
   ...PROVIDER_ACCOUNTS_CODECS,
   ...PROVIDER_ACCOUNT_RELAY_CODECS,
   ...PROVIDER_ACCOUNT_RELAY_V2_CODECS,

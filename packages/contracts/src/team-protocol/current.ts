@@ -145,6 +145,7 @@ import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "./live-voice-account-v1";
 import { LIVE_VOICE_CAPABILITY } from "./live-voice-v1";
 import { LOCAL_SERVERS_CAPABILITY } from "./local-servers-v1";
 import { MAC_APPS_LIMIT_CAPABILITY } from "./mac-apps-limit-v1";
+import { MACHINE_LOAD_CAPABILITY } from "./machine-load-v1";
 import { MACHINE_RESOURCES_CAPABILITY } from "./machine-resources-v1";
 import { MCP_ACCESS_CAPABILITY } from "./mcp-access-v1";
 import { MCP_MANY_SERVERS_CAPABILITY } from "./mcp-many-servers-v1";
@@ -920,6 +921,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [PROVIDER_INSTANCES_CAPABILITY, V10],
   [HOST_BORROW_CAPABILITY, V10],
   [LEFTOVER_LIMITS_CAPABILITY, V10],
+  [MACHINE_LOAD_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);
