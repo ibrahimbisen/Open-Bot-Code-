@@ -16,6 +16,7 @@ import {
   GalleryVerticalEnd,
   Globe2,
   ListChecks,
+  Monitor,
   MotionTooltip,
   Pin,
   PinOff,
@@ -421,6 +422,7 @@ export type PageRailPage =
   | "library"
   | "livePages"
   | "browsers"
+  | "computers"
   | "providers"
   | "crm"
   | "marketplace"
@@ -434,6 +436,7 @@ export const PAGE_RAIL_PINNABLE_PAGES = [
   "library",
   "livePages",
   "browsers",
+  "computers",
   "providers",
   "crm",
 ] as const satisfies readonly PageRailPage[];
@@ -464,6 +467,8 @@ export interface PageRailProps {
   onPreloadLivePages?: (() => void) | undefined;
   onBrowsers?: ((button: HTMLElement) => void) | undefined;
   browserTabCount?: number | undefined;
+  onComputers?: ((button: HTMLElement) => void) | undefined;
+  onPreloadComputers?: (() => void) | undefined;
   onProviders?: ((button: HTMLElement) => void) | undefined;
   onCrm?: ((button: HTMLElement) => void) | undefined;
   onCrmConnectors?: ((button: HTMLElement) => void) | undefined;
@@ -739,6 +744,17 @@ export function PageRail(props: PageRailProps) {
         icon: Globe2,
         open: onBrowsers,
         badge: count > 0 ? count : undefined,
+      });
+    }
+    const onComputers = props.onComputers;
+    if (onComputers) {
+      list.push({
+        id: "computers",
+        label: t("app.rail.computers"),
+        hint: t("app.rail.hint.computers"),
+        icon: Monitor,
+        open: onComputers,
+        preload: props.onPreloadComputers,
       });
     }
     const onProviders = props.onProviders;

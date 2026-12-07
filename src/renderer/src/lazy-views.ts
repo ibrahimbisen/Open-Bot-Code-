@@ -21,6 +21,9 @@ export const LivePagesPage = lazy(() =>
 export const BrowsersPage = lazy(() =>
   import("./features/browser/BrowsersPage").then((module) => ({ default: module.BrowsersPage })),
 );
+export const ComputersPage = lazy(() =>
+  import("./features/computers/ComputersPage").then((module) => ({ default: module.ComputersPage })),
+);
 export const CrmScreen = lazy(() =>
   import("./features/crm/CrmScreen").then((module) => ({ default: module.CrmScreen })),
 );
