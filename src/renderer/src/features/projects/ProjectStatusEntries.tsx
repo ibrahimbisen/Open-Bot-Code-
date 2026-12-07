@@ -4,6 +4,7 @@ import { Button, IconButton, UserRound } from "@codebot/ui";
 import { useText } from "@codebot/ui/text";
 import { Show } from "solid-js";
 import { useAuth } from "../account/account-context";
+import { ServerSharingNotice } from "../servers/ServerSharingNotice";
 import { useServerSettings } from "../servers/server-settings";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
@@ -79,6 +80,10 @@ export function ProjectStatusEntries(props: { compact: boolean }) {
           <span class="project-status-entry-text">{serverName()}</span>
           <span class="project-status-entry-detail">{t(SERVER_STATE_LABEL[serverState()])}</span>
         </Button>
+        <ServerSharingNotice
+          serverId={activeServer()?.kind === "local" ? activeServerId() : null}
+          onOpen={(button) => openServerSettings(activeServerId(), button, "sharing")}
+        />
         <StatusBarMount />
       </Show>
     </div>

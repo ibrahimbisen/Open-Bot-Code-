@@ -33,4 +33,15 @@ export const messages = defineMessages("error.host", {
   "error.host.tenantHealthMissing":
     "Tenant health reports are missing or unhealthy after restart. Inspect tenant sessions before another update.",
   "error.host.personalityInvalid": "This response style is not known.",
+  "error.host.borrowNoOwnAccount":
+    "Your agents on this computer need your own {provider} account. Sign in to it in Server settings > Sharing. The owner did not let your agents use their accounts.",
+  "error.host.borrowUseOwnAccount":
+    "This agent uses an account of the owner of this computer. Pick your own {provider} account for it in the agent settings.",
+  "error.host.borrowOtherPersonAccount":
+    "This {provider} account belongs to another person on this computer. Only their agents can use it.",
+  "error.host.borrowAccountNotYours": "This account is not yours, so you cannot remove it.",
+  "error.host.borrowInvalid": "This sharing setting is not valid.",
+  "error.host.borrowUnsupported": "This server cannot share its computer yet. Update the server.",
+  "error.host.borrowAdminUsesProviders": "Owners and admins add accounts in Server settings > Providers.",
+  "error.host.borrowMemberFullAccess": "Members cannot give an agent full access to this computer.",
 });

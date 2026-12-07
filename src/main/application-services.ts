@@ -299,6 +299,7 @@ import { githubSkillSource } from "./github-skill-source";
 import { hermesRoot } from "./hermes-import-reader";
 import { HermesImportService } from "./hermes-import-service";
 import { HermesInstaller } from "./hermes-installer";
+import { HOST_BORROW_PREFERENCE_FILE, HostBorrowService } from "./host-borrow-service";
 import { HostEventsRuntime } from "./host-events-runtime";
 import {
   agentWebhookRoutineWriter,
@@ -788,6 +789,7 @@ export interface ApplicationServices {
   serverPersonality: ServerPersonalityPreferenceStore;
   replyRule: ReplyRulePreferenceStore;
   workingStyle: WorkingStylePreferenceStore;
+  hostBorrow: HostBorrowService;
   promptCacheTtl: PromptCacheTtlPreferenceStore;
   claudeUserSetup: ClaudeUserSetupControl;
   claudeChrome: ClaudeChromeControl;
@@ -3338,6 +3340,15 @@ export async function createApplicationServices({
       windows.getMainWindow()?.webContents === contents ||
       windows.getChatWindows().some((chat) => chat.webContents === contents),
   );
+  const hostBorrow = new HostBorrowService({
+    path: join(app.getPath("userData"), HOST_BORROW_PREFERENCE_FILE),
+    service,
+    team: teamStore,
+    agentAccess,
+    idleSeconds: () => computerIdle.seconds(),
+  });
+  await runCauseEffect(hostBorrow.load());
+  teardown.push(TEARDOWN_ORDER.providerAccountsHost, "The sharing rule of this computer", () => hostBorrow.close());
   const localServerMembers = new LocalServerMembers(() => process.stdout.write(formatLocalServerMembersRequest()));
   const mcpAccess: McpAccessControl = {
     revision: () => mcpAccessStore.revision(),
@@ -3452,6 +3463,7 @@ export async function createApplicationServices({
       readTurnStepDetails: (agentId, turnId) => service.readTurnStepDetails(agentId, turnId),
     },
     workingStyle,
+    hostBorrow,
     hiddenAgents: service,
     routineRunPlaces: service.routineRecords,
     agentNotificationLevels,
@@ -4452,6 +4464,7 @@ export async function createApplicationServices({
     serverPersonality,
     replyRule,
     workingStyle,
+    hostBorrow,
     promptCacheTtl,
     claudeUserSetup: claudeUserSetupSetting,
     claudeChrome: claudeChromeSetting,

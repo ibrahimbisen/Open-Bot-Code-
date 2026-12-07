@@ -332,6 +332,11 @@ import {
   decodeExplorerRoots,
   decodeExplorerWriteResult,
 } from "./explorer-decoding";
+import {
+  decodeHostBorrowOverviewFromMain,
+  decodeHostBorrowStatusFromMain,
+  decodeHostBorrowStopResultFromMain,
+} from "./host-borrow-decoding";
 import { decodeHostReleaseStatusFromMain } from "./host-release-decoding";
 import {
   decodeLocalModelServerCandidates,
@@ -1301,6 +1306,7 @@ const codebotApi: CodeBotDesktopApi = {
     resetUsage: decodeProviderUsageResetOutcomeFromMain,
     signOut: decodeVoid,
     startRelaySignIn: decodeVoid,
+    startOwnAccountRelaySignIn: decodeVoid,
     startAccountRelaySignIn: decodeVoid,
     relaySignInStatus: decodeProviderRelaySignInStatus,
     openRelaySignIn: decodeVoid,
@@ -1828,6 +1834,14 @@ const codebotApi: CodeBotDesktopApi = {
     getWorkingStyle: decodeWorkingStyleFromMain,
     setWorkingStyle: decodeWorkingStyleFromMain,
     readTurnSteps: decodeTurnStepDetailsFromMain,
+  }),
+  hostBorrow: bridgeGroup(IPC_ENDPOINTS.hostBorrow, {
+    getStatus: decodeHostBorrowStatusFromMain,
+    setPool: decodeHostBorrowStatusFromMain,
+    removeAccount: decodeHostBorrowStatusFromMain,
+    getOverview: decodeHostBorrowOverviewFromMain,
+    setSettings: decodeHostBorrowOverviewFromMain,
+    stopAll: decodeHostBorrowStopResultFromMain,
   }),
 };
 

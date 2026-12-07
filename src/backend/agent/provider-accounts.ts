@@ -37,6 +37,7 @@ import { stopProcessTree } from "../windows-process-tree";
 import { usageWindowResetSince } from "./account-usage";
 import { captureBrowser, signInPageByCodeBot } from "./browser-capture";
 import { type CliCodeLogin, type CliCodePrompt, pasteCodeLoginSupported, startCliCodeLogin } from "./cli-code-login";
+import { ownedByPerson } from "./person-accounts";
 import type { ProviderAccountStore, StoredProviderAccount } from "./provider-account-store";
 import { ProviderProcessFailed, waitForSignInProcess, waitForSuccessfulProcess } from "./provider-status";
 import { providerLabel } from "./thread-items";
@@ -249,6 +250,7 @@ export class ProviderAccounts {
       ...this.#store
         .list(provider)
         .filter((account) => !isKeyAccount(account) || !this.#host.defaultUsesApiKey(provider))
+        .filter((account) => !ownedByPerson(account.id))
         .map((account) => {
           const state = this.#states.get(account.id);
           const models = this.#models.get(account.id);
@@ -639,6 +641,18 @@ export class ProviderAccounts {
       .pipe(Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause })));
     this.#host.changed();
   }).bind(this);
+
+  personRows(): { provider: AgentProviderId; id: string; label: string | null; state: ProviderAccountState }[] {
+    return this.#store
+      .list()
+      .filter((account) => ownedByPerson(account.id))
+      .map((account) => ({
+        provider: account.provider,
+        id: account.id,
+        label: account.label,
+        state: this.#states.get(account.id)?.state ?? "checking",
+      }));
+  }
 
   planAccounts(provider: AgentProviderId): string[] {
     if (!this.#support(provider)) return [];

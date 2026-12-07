@@ -132,6 +132,7 @@ export async function routeProjects(
       const create = parse(parseCreateProject, input);
       if (!admin) {
         refuseOpenAccess(create.accessLevel);
+        create.accessLevel ??= "strict";
         create.mainFolder = await memberFolder(root, member.id, create.mainFolder);
         const extra: string[] = [];
         for (const folder of create.additionalFolders ?? []) extra.push(await memberFolder(root, member.id, folder));

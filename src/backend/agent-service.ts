@@ -276,6 +276,7 @@ import {
   startingModel,
   workflowProvider,
 } from "./agent/model-choice";
+import { accountAllowed, personPoolOn, ruleCandidates } from "./agent/person-accounts";
 import { PlanContinuation } from "./agent/plan-continuation";
 import { ProfileClients } from "./agent/profile-clients";
 import {
@@ -2371,6 +2372,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#providers.accountUsage();
   }
 
+  personAccountRows() {
+    return this.#providers.personAccountRows();
+  }
+
   listAgents(): AgentSummary[] {
     return this.#duplication.visibleAgents(this.#store.list());
   }
@@ -2552,6 +2557,35 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   memoryLimit(): number {
     return this.#memories.limit();
   }
+
+  peopleChanged(): void {
+    const agentIds = this.#store.list().map((agent) => agent.id);
+    this.#drain.scheduleDrains(agentIds);
+    this.#drain.retrySlotWaiters();
+  }
+
+  workingAgentIds(): string[] {
+    const working = new Set<string>();
+    for (const [agentId, snapshot] of this.#conversation.activeSnapshots())
+      if (snapshot.activeTurnId) working.add(agentId);
+    return [...working];
+  }
+
+  readonly stopTurns = Effect.fn("AgentService.stopTurns")(function* (
+    this: AgentService,
+    agentIds: ReadonlySet<string>,
+  ) {
+    let stopped = 0;
+    for (const [agentId, snapshot] of [...this.#conversation.activeSnapshots()]) {
+      const turnId = snapshot.activeTurnId;
+      if (!turnId || !agentIds.has(agentId)) continue;
+      const threadId = snapshot.threadId;
+      const execution = threadId !== null && this.#conversation.isExecutionThread(threadId) ? threadId : undefined;
+      yield* this.interrupt(agentId, turnId, execution).pipe(Effect.ignore);
+      stopped += 1;
+    }
+    return stopped;
+  }).bind(this);
 
   turnLimitsChanged(): void {
     const agentIds = this.#store.list().map((agent) => agent.id);
@@ -3889,7 +3923,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ? null
         : undefined;
     if (input.providerAccountId === undefined) return undefined;
-    if (!next || !this.#pooled(next)) return null;
+    if (!next || !this.#pooled(next, input.agentId)) return null;
     if (next.providerAccountId) return next.providerAccountId;
     return input.providerAccountId === DEFAULT_PROVIDER_ACCOUNT_ID ? DEFAULT_PROVIDER_ACCOUNT_ID : null;
   }
@@ -4399,7 +4433,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #returnTarget(returnTo: AgentUsageLimitReturn, agentId: string): AgentUsageLimitReturn {
-    if (this.#usageLimitReady(returnTo) || !this.#pooled(returnTo)) return returnTo;
+    if (this.#usageLimitReady(returnTo) || !this.#pooled(returnTo, agentId)) return returnTo;
     this.#readPoolWhenStale(returnTo.provider);
     const pick = this.#poolPick(returnTo.provider, returnTo.model, null, true, agentId);
     if (pick === null) return returnTo;
@@ -4523,7 +4557,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #movesInPool(agent: AgentSummary): boolean {
-    return this.#pooled(agentModelChoice(agent)) && !this.#keepsPinnedAccount(agent);
+    return this.#pooled(agentModelChoice(agent), agent.id) && !this.#keepsPinnedAccount(agent);
   }
 
   #keepsPinnedAccount(agent: AgentSummary): boolean {
@@ -4534,9 +4568,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     );
   }
 
-  #pooled(choice: AgentModelChoice): boolean {
+  #pooled(choice: AgentModelChoice, agentId: string | undefined): boolean {
     if (choice.provider === "claude" && choice.providerAccountId === CLAUDE_API_KEY_ACCOUNT_ID) return false;
-    return this.#providers.accountPool(choice.provider) !== null;
+    return personPoolOn(agentId, choice.provider) ?? this.#providers.accountPool(choice.provider) !== null;
   }
 
   #poolPick(
@@ -4546,12 +4580,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     openOnly = false,
     agentId?: string,
   ): string | null {
-    return pickPoolAccount(this.#readyPoolMembers(provider, model, agentId), current, Date.now() / 1000, openOnly);
+    const now = Date.now() / 1000;
+    const members = ruleCandidates(agentId, provider, this.#readyPoolMembers(provider, model, agentId), now);
+    return pickPoolAccount(members, current, now, openOnly);
   }
 
   #readyPoolMembers(provider: AgentProvider, model: string | null, agentId?: string) {
-    return this.#providers.poolMembers(provider, model ?? "").filter(
+    return this.#providers.poolMembers(provider, model ?? "", personPoolOn(agentId, provider) === true).filter(
       (member) =>
+        accountAllowed(agentId, member.accountId) &&
         (agentId === undefined || projectProviderUse().accountOn(agentId, provider, member.accountId)) &&
         (model === null ||
           this.#usageLimitReady({
@@ -4566,7 +4603,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const agent = this.#store.get(agentId);
     if (!agent) return false;
     const choice = agentModelChoice(agent);
-    if (!this.#pooled(choice)) return false;
+    if (!this.#pooled(choice, agentId)) return false;
     const current = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
     return this.#readyPoolMembers(choice.provider, choice.model, agentId).some(
       (member) => member.accountId !== current,

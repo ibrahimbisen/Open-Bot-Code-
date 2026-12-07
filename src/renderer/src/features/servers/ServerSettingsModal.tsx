@@ -1,12 +1,13 @@
-import type {
-  AvatarImageInput,
-  HostStatus,
-  InviteSummary,
-  ServerAppearance,
-  ServerSummary,
-  TeamInviteSummary,
-  TeamPresenceMember,
-  UpdateTeamMemberInput,
+import {
+  type AvatarImageInput,
+  canAdministerServer,
+  type HostStatus,
+  type InviteSummary,
+  type ServerAppearance,
+  type ServerSummary,
+  type TeamInviteSummary,
+  type TeamPresenceMember,
+  type UpdateTeamMemberInput,
 } from "@codebot/contracts/ipc";
 import { CRM_CAPABILITY } from "@codebot/contracts/team-protocol/crm-v1";
 import type { AppTextKey } from "@codebot/i18n";
@@ -41,6 +42,7 @@ import {
   Store,
   Tabs,
   Text,
+  UserCheck,
   UsersRound,
 } from "@codebot/ui";
 import type { ProviderSettingsDetail } from "@codebot/ui/features/settings/ProviderSettingsPage";
@@ -93,6 +95,7 @@ import { createServerOwnerTransferSection, type OwnerTransferCalls } from "./Ser
 import { type ServerPersonalityOptions, ServerPersonalitySetting } from "./ServerPersonalitySetting";
 import { createServerRolesSection, type ServerAgentAccessOptions } from "./ServerRolesSection";
 import { type ServerRoutineFeedOptions, ServerRoutineFeedPanel } from "./ServerRoutineFeedPanel";
+import { ServerSharingPanel } from "./ServerSharingPanel";
 import type { ServerSignalHomeOptions } from "./ServerSignalHomeSetting";
 import type { ServerSkillLearningOptions } from "./ServerSkillLearningSetting";
 import type { ServerTimezoneOptions } from "./ServerTimezoneSetting";
@@ -100,7 +103,7 @@ import { type ServerTransferOptions, ServerTransferPanel } from "./ServerTransfe
 import type { ServerTurnLimitsOptions } from "./ServerTurnLimitsSetting";
 import { type ServerUpdateOptions, ServerUpdatePanel } from "./ServerUpdatePanel";
 import type { ServerVoiceModelOptions } from "./ServerVoiceModelSetting";
-import { PROVIDER_SEARCH_NAMES, serverCanAdminister } from "./server-capabilities";
+import { PROVIDER_SEARCH_NAMES, serverCanAdminister, serverSupportsCapability } from "./server-capabilities";
 import type { ServerSettingsSectionHost } from "./server-settings-section";
 
 export interface ServerSettingsModalProps {
@@ -177,6 +180,7 @@ export type ServerSettingsSection =
   | "memory"
   | "vault"
   | "members"
+  | "sharing"
   | "roles"
   | "audit"
   | "desktop"
@@ -198,6 +202,7 @@ const sections = {
   memory: { title: "server.settings.memoryTitle", description: "server.settings.memoryDescription" },
   vault: { title: "server.settings.vaultTitle", description: "server.settings.vaultDescription" },
   members: { title: "server.settings.membersTitle", description: "server.settings.membersDescription" },
+  sharing: { title: "server.sharing.title", description: "server.sharing.description" },
   roles: { title: "server.settings.rolesTitle", description: "server.settings.rolesDescription" },
   audit: { title: "server.settings.auditTitle", description: "server.settings.auditDescription" },
   desktop: { title: "server.settings.desktopTitle", description: "server.settings.desktopDescription" },
@@ -262,6 +267,7 @@ const NAV_SECTIONS: ReadonlyArray<{ value: Section; icon: typeof Settings; group
   { value: "browser-profiles", icon: AppWindow, group: "server.settings.group.agents" },
   { value: "routines", icon: CalendarClock, group: "server.settings.group.agents" },
   { value: "members", icon: UsersRound, group: "server.settings.group.people" },
+  { value: "sharing", icon: UserCheck, group: "server.settings.group.people" },
   { value: "roles", icon: ShieldCheck, group: "server.settings.group.people" },
   { value: "audit", icon: History, group: "server.settings.group.people" },
   { value: "storage", icon: HardDrive, group: "server.settings.group.server" },
@@ -408,6 +414,9 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   const audit = createServerAuditSection(host, () => section() === "audit");
   const agents = createServerAgentsSection(host, () => section() === "agents");
   const memory = createServerMemorySection(host);
+  const sharingAdmin = () => local() || canAdministerServer(props.server.role);
+  const sharingAvailable = () =>
+    actionsAvailable() && (local() ? configured() : serverSupportsCapability(props.server, "host-borrow-v1"));
 
   const sectionSupported = (value: Section): boolean => {
     switch (value) {
@@ -422,6 +431,8 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
         return memory.available();
       case "vault":
         return Boolean(props.vault);
+      case "sharing":
+        return sharingAvailable();
       case "roles":
         return roles.available();
       case "audit":
@@ -613,6 +624,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
         value === "memory" ||
         value === "vault" ||
         value === "members" ||
+        value === "sharing" ||
         value === "roles" ||
         value === "audit" ||
         value === "desktop" ||
@@ -793,6 +805,17 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
               <ServerVaultPanel {...vault()} menuMount={modalElement()} onDetailChange={setVaultDetail} />
             </Tabs.Content>
           )}
+        </Show>
+        <Show when={sharingAvailable()}>
+          <Tabs.Content value="sharing" class="settings-modal-tab-panel server-settings-panel" data-tab="sharing">
+            <ServerSharingPanel
+              serverId={props.server.id}
+              admin={sharingAdmin()}
+              disabled={Boolean(busy())}
+              menuMount={modalElement()}
+              run={run}
+            />
+          </Tabs.Content>
         </Show>
         <Tabs.Content value="members" class="settings-modal-tab-panel server-settings-panel" data-tab="members">
           <members.Panel />

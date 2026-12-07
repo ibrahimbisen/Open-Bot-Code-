@@ -254,6 +254,7 @@ import { type MockCrmSeed, mockCrm } from "./mock-crm";
 import { createMockEvents } from "./mock-events";
 import { createMockExplorer } from "./mock-explorer";
 import { createMockGitHubConnector } from "./mock-github-connector";
+import { createMockHostBorrow } from "./mock-host-borrow";
 import { createMockHostPersonality } from "./mock-host-personality";
 import { createMockHostSignalHome } from "./mock-host-signal-home";
 import { createMockHostTimezone } from "./mock-host-timezone";
@@ -2000,6 +2001,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
         await api.signOutProvider(provider);
       },
       startRelaySignIn: async () => undefined,
+      startOwnAccountRelaySignIn: async () => undefined,
       startAccountRelaySignIn: async () => undefined,
       relaySignInStatus: async () => ({ page: null, result: null }),
       openRelaySignIn: async () => undefined,
@@ -4015,6 +4017,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     },
     remoteDesktop: mockTeam.remoteDesktop,
     replies: createMockReplies(options.turnStepDetails).api,
+    hostBorrow: createMockHostBorrow(),
   };
 
   return {

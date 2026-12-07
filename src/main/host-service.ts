@@ -172,6 +172,7 @@ interface HostServiceOptions {
   slashCommands?: ForwardedApiOptions["slashCommands"];
   replies?: ForwardedApiOptions["replies"];
   workingStyle?: ForwardedApiOptions["workingStyle"];
+  hostBorrow?: ForwardedApiOptions["hostBorrow"];
   hiddenAgents?: ForwardedApiOptions["hiddenAgents"];
   routineRunPlaces?: ForwardedApiOptions["routineRunPlaces"];
   agentNotificationLevels?: AgentNotificationLevelStore;
@@ -524,6 +525,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...(options.slashCommands === undefined ? {} : { slashCommands: options.slashCommands }),
       ...(options.replies === undefined ? {} : { replies: options.replies }),
       ...(options.workingStyle === undefined ? {} : { workingStyle: options.workingStyle }),
+      ...(options.hostBorrow === undefined ? {} : { hostBorrow: options.hostBorrow }),
       ...(options.hiddenAgents === undefined ? {} : { hiddenAgents: options.hiddenAgents }),
       ...(options.routineRunPlaces === undefined ? {} : { routineRunPlaces: options.routineRunPlaces }),
       ...(options.agentNotificationLevels === undefined
