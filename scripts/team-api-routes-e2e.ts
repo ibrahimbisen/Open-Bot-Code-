@@ -2555,6 +2555,7 @@ const machineMetrics = {
   memoryTotalBytes: 16 * 1024 ** 3,
   cpuPercent: 37,
   cpuMillicores: 1500,
+  gpuPercent: 23,
   checkedAt: "2026-10-27T12:00:00.000Z",
 };
 const machineAlertStore = new MachineAlertPreferenceStore(join(root, "machine-alerts.json"));

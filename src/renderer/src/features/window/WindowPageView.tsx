@@ -1,6 +1,14 @@
 import { useText } from "@codebot/ui/text";
 import { Loading, Match, Show, Switch } from "solid-js";
-import { AgentUsagePanel, BrowsersPage, CrmPage, LibraryPanel, LivePagesPage, WorkflowsPage } from "../../lazy-views";
+import {
+  AgentUsagePanel,
+  BrowsersPage,
+  CrmPage,
+  LeftoverSection,
+  LibraryPanel,
+  LivePagesPage,
+  WorkflowsPage,
+} from "../../lazy-views";
 import { SkillsMarketplace } from "../../WorkspaceOverlays";
 import { SchedulePanel } from "../schedule/SchedulePanel";
 import { useServers } from "../servers/servers-context";
@@ -63,6 +71,13 @@ export function WindowPageView() {
                   agentId={usage.state.agentId}
                   onBack={usage.closeUsage}
                   machine={<UsageMachine serverId={serverId()} />}
+                  leftover={
+                    <Show when={usage.state.agentId === undefined}>
+                      <Loading>
+                        <LeftoverSection serverId={serverId()} />
+                      </Loading>
+                    </Show>
+                  }
                 />
               </Loading>
             }

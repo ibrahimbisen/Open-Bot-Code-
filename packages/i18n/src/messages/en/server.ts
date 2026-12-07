@@ -296,6 +296,18 @@ export const messages = defineMessages("server", {
     "New routines use this timezone when the message does not give the sender's timezone. On a server, the browser also uses it after the next restart.",
   "server.settings.timezoneAutomatic": "Automatic ({zone})",
   "server.settings.timezoneLoadFailed": "Could not load the server timezone.",
+  "server.settings.machinePickTitle": "Auto computer choice",
+  "server.settings.machinePick": "Use this computer for new agents",
+  "server.settings.machinePickDescription":
+    "When you choose Auto for a new agent, OpenBot Code picks the online computer with the most free CPU and memory. This setting makes it pick this computer more or less often.",
+  "server.settings.machinePickPrefer": "Prefer",
+  "server.settings.machinePickNormal": "Normal",
+  "server.settings.machinePickLess": "Less often",
+  "server.settings.machinePickManual": "Manual only",
+  "server.settings.machinePickLoad": "Now: CPU {cpu}% used, memory {memory}% used.",
+  "server.settings.machinePickLoadGpu": "Now: CPU {cpu}% used, memory {memory}% used, GPU {gpu}% used.",
+  "server.settings.machinePickNoLoad":
+    "This computer does not send its load to you. Auto uses it only when no other computer sends its load.",
   "server.settings.connectionTitle": "Connection",
   "server.settings.signalHome": "Signal server",
   "server.settings.signalHomeDescription":

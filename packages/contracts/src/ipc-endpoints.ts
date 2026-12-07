@@ -422,6 +422,7 @@ import type {
   InstanceTransferSummary,
   InstanceTransferUploadProgress,
 } from "./ipc-instance-transfer";
+import type { AddLeftoverJobInput, LeftoverJobInput, LeftoverOverview, LeftoverSettings } from "./ipc-leftover-limits";
 import type { LibraryFolderAction, LibraryFoldersSnapshot } from "./ipc-library-folders";
 import type {
   LivePagePeopleInput,
@@ -1056,6 +1057,13 @@ export const IPC_ENDPOINTS = {
   backgroundProcesses: {
     list: scopedQuery<BackgroundProcess[] | null, "required">()("background-processes:list"),
     stop: scopedRequest<string, void, "required">()("background-processes:stop"),
+  },
+  leftover: {
+    overview: scopedQuery<LeftoverOverview, "required">()("leftover:overview"),
+    saveSettings: scopedRequest<LeftoverSettings, LeftoverOverview, "required">()("leftover:save-settings"),
+    addJob: scopedRequest<AddLeftoverJobInput, LeftoverOverview, "required">()("leftover:add-job"),
+    removeJob: scopedRequest<LeftoverJobInput, LeftoverOverview, "required">()("leftover:remove-job"),
+    startJob: scopedRequest<LeftoverJobInput, LeftoverOverview, "required">()("leftover:start-job"),
   },
   slashCommands: {
     list: scopedRequest<SlashCommandChatInput, SlashCommandList, "required">()("slash-commands:list"),
@@ -2243,6 +2251,7 @@ export const IPC_GROUP_PATHS = {
   computerUse: "computerUse",
   macAutomation: "macAutomation",
   backgroundProcesses: "backgroundProcesses",
+  leftover: "leftover",
   skills: "skills",
   slashCommands: "slashCommands",
   customProviders: "customProviders",

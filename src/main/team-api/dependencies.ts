@@ -18,6 +18,7 @@ import type {
   SidebarLayoutSnapshot,
   SidebarPin,
   SidebarPinsSnapshot,
+  TeamMemberSummary,
   TeamPresenceSnapshot,
   UpdateHostIdentityInput,
   VoiceLiveEvent,
@@ -77,6 +78,7 @@ import type { HostTurnLimitsPreferenceStore } from "../host-turn-limits-preferen
 import type { HostVoiceModelService } from "../host-voice-model";
 import type { InstanceTransferService } from "../instance-transfer-service";
 import type { McpToolRuntimePreparation } from "../ipc/mcp-server-handlers";
+import type { LeftoverService, LeftoverViewer } from "../leftover-limits/leftover-service";
 import type { LibraryFoldersService } from "../library-folders-service";
 import type { LiveActivityPushService } from "../live-activity-push";
 import type { MachineAlertMonitor } from "../machine-alerts";
@@ -642,6 +644,11 @@ export type TeamApiAgentAccess = Pick<AgentAccessStore, "copyAgent" | "get" | "l
   Partial<Pick<AgentAccessStore, "claimAgents">>;
 export type TeamApiServerAudit = Pick<ServerAuditStore, "read">;
 
+export interface TeamApiLeftover {
+  viewer(member: TeamMemberSummary): LeftoverViewer;
+  service: Pick<LeftoverService, "overview" | "saveSettings" | "addJob" | "removeJob" | "startJob">;
+}
+
 export interface TeamApiOptions {
   events?: HostEventsApi | undefined;
   channels?: ChannelService | undefined;
@@ -685,6 +692,7 @@ export interface TeamApiOptions {
   hiddenAgents?: TeamApiHiddenAgents;
   routineRunPlaces?: TeamApiRoutineRunPlaces;
   agentNotificationLevels?: TeamApiAgentNotificationLevels;
+  leftover?: TeamApiLeftover;
   sidebarPins?: TeamApiSidebarPins;
   agentAccess?: TeamApiAgentAccess;
   serverAudit?: TeamApiServerAudit;

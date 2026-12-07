@@ -98,6 +98,7 @@ import { hiddenReloadIpcHandlers } from "./ipc/hidden-reload-handlers";
 import { hostAdminIpcHandlers } from "./ipc/host-admin-handlers";
 import { hostBorrowIpcHandlers } from "./ipc/host-borrow-handlers";
 import { instanceTransferIpcHandlers } from "./ipc/instance-transfer-handlers";
+import { leftoverIpcHandlers } from "./ipc/leftover-handlers";
 import { livePageSharesIpcHandlers } from "./ipc/live-page-shares-handlers";
 import { livePagesIpcHandlers } from "./ipc/live-pages-handlers";
 import { localModelServersIpcHandlers } from "./ipc/local-model-servers-handlers";
@@ -131,6 +132,7 @@ import { vaultIpcHandlers } from "./ipc/vault-handlers";
 import { voiceIpcHandlers } from "./ipc/voice-handlers";
 import { workflowIpcHandlers } from "./ipc/workflow-handlers";
 import { KeepAwake } from "./keep-awake";
+import { leftoverEventForLocal } from "./leftover-limits/leftover-host";
 import { stopAppImageCrashpadHandlerAtExit } from "./linux-appimage-crashpad";
 import { relaunchApp } from "./linux-appimage-relaunch";
 import { installLinuxDesktopEntry } from "./linux-desktop-entry";
@@ -770,6 +772,7 @@ function registerIpcHandlers({
   memoryReview,
   skillLearning,
   browsingMemory,
+  leftover,
   agentAccess,
   mcpAccess,
   serverAudit,
@@ -924,6 +927,7 @@ function registerIpcHandlers({
       agents: () => service.listAgents(),
       remoteServers,
     }),
+    ...leftoverIpcHandlers({ leftover: () => leftover, remoteServers }),
     ...providerIpcHandlers({
       service,
       providerRuntimes,
@@ -1626,7 +1630,12 @@ if (!hasSingleInstanceLock) {
         perfTime(`ipc.invoke ${call.name}`, call.durationMs);
       });
       service.on("event", (event) => trace.observeAgentEvent(event));
-      service.on("event", (event) => forwardAgentEvent("local", event));
+      service.on("event", (event, memberId) => {
+        if (
+          leftoverEventForLocal(event, memberId, built.teamStore.configured ? built.teamStore.getOwnerMemberId() : null)
+        )
+          forwardAgentEvent("local", event);
+      });
       built.projects.subscribe((event) => forwardProjectEvent("local", event));
       built.remoteServers.on("projectEvent", (serverId, event) => forwardRemoteProjectEvent(serverId, event));
       let webhookAgentIds = new Set(service.listAgents().map((agent) => agent.id));

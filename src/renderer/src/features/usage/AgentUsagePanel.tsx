@@ -47,6 +47,7 @@ interface AgentUsagePanelProps {
   onBack: () => void;
   port?: UsagePort;
   machine?: JSX.Element;
+  leftover?: JSX.Element;
 }
 interface UsageState {
   range: HostAnalyticsInput;
@@ -255,6 +256,7 @@ export function AgentUsagePanel(props: AgentUsagePanelProps) {
         </div>
       </PageHeader>
       <div ref={reportBody} class="agent-usage-body">
+        {props.leftover}
         <Show when={state.phase === "loading"}>
           <div class="agent-usage-loading" role="status">
             <span>{t("usage.panel.loading")}</span>

@@ -34,6 +34,19 @@ export const messages = defineMessages("agent", {
   "agent.setup.purposePlaceholder": "Plan trips, compare options, or help with everyday work.",
   "agent.setup.project": "Project",
   "agent.setup.projectNone": "No project",
+  "agent.setup.computer": "Computer",
+  "agent.setup.computerAuto": "Auto",
+  "agent.setup.computerChecking": "Auto checks the load of your computers.",
+  "agent.setup.computerPickLoad":
+    "Auto picks {name}: it has the most free power (CPU {cpu}% used, memory {memory}% used).",
+  "agent.setup.computerPickLoadGpu":
+    "Auto picks {name}: it has the most free power (CPU {cpu}% used, memory {memory}% used, GPU {gpu}% used).",
+  "agent.setup.computerPickNoLoad":
+    "Auto picks {name}: no computer sends its load, so Auto uses your computer settings.",
+  "agent.setup.computerPickBusy": "Auto picks {name}: all computers are busy, so Auto uses your computer settings.",
+  "agent.setup.computerPickNone": "No online computer has this model and account. Choose a computer.",
+  "agent.setup.computerCreated": "Created on {name}",
+  "agent.setup.computerOffline": "{name} is not online. Choose another computer.",
   "agent.description.tooLong": "Shorten the description to {limit} characters. A longer description is not saved.",
   "agent.instructions.length": "{length} / {limit}",
   "agent.instructions.tooLong": "Shorten the instructions to {limit} characters. Longer instructions are not saved.",

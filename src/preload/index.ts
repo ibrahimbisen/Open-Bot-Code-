@@ -338,6 +338,7 @@ import {
   decodeHostBorrowStopResultFromMain,
 } from "./host-borrow-decoding";
 import { decodeHostReleaseStatusFromMain } from "./host-release-decoding";
+import { decodeLeftover } from "./leftover-decoding";
 import {
   decodeLocalModelServerCandidates,
   decodeLocalModelServerStatuses,
@@ -959,6 +960,13 @@ const codebotApi: CodeBotDesktopApi = {
   backgroundProcesses: bridgeGroup(IPC_ENDPOINTS.backgroundProcesses, {
     list: decodeBackgroundProcesses,
     stop: decodeVoid,
+  }),
+  leftover: bridgeGroup(IPC_ENDPOINTS.leftover, {
+    overview: decodeLeftover,
+    saveSettings: decodeLeftover,
+    addJob: decodeLeftover,
+    removeJob: decodeLeftover,
+    startJob: decodeLeftover,
   }),
   providerRuntimes: bridgeGroup(IPC_ENDPOINTS.providerRuntimes, {
     getStatus: decodeProviderRuntimeSnapshot,

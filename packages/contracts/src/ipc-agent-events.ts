@@ -30,9 +30,13 @@ import { isQueueSnapshot, type QueueSnapshot } from "./ipc-queue";
 import { isSidebarLayoutSnapshot, type SidebarLayoutSnapshot } from "./ipc-sidebar-layout";
 import { isSidebarPinsSnapshot, type SidebarPin } from "./ipc-sidebar-pins";
 import type { ServerNotificationLevel } from "./ipc-team-host";
-import { isBoolean, isDynamicRecord, isNumber, isString } from "./runtime-values";
+import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
 
 export type AgentTurnOrigin = "user" | "routine" | "agent" | "unknown";
+
+export const LEFTOVER_REMINDER_KINDS = ["reminder", "job-ask", "job-started"] as const;
+export type LeftoverReminderKind = (typeof LEFTOVER_REMINDER_KINDS)[number];
+export const LEFTOVER_REMINDER_JOB_TEXT_LIMIT = 200;
 
 export const AGENT_STEP_ACTIVITIES = [
   "searching",
@@ -186,6 +190,14 @@ export type AgentEvent =
       provider: AgentProviderId;
       resetsAt: number | null;
       agentCount: number;
+    }
+  | {
+      type: "leftover-reminder";
+      kind: LeftoverReminderKind;
+      provider: AgentProviderId;
+      leftPercent: number;
+      resetsAt: number | null;
+      job?: string;
     }
   | {
       type: "subagent-failed";
@@ -413,6 +425,16 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
         isIdentifier(value.turnId) &&
         isIdentifier(value.subagentId) &&
         isBoundedString(value.title, CONVERSATION_SUBAGENT_TITLE_LIMIT)
+      );
+    case "leftover-reminder":
+      return (
+        isOneOf(LEFTOVER_REMINDER_KINDS, value.kind) &&
+        isAgentProvider(value.provider) &&
+        isNumber(value.leftPercent) &&
+        value.leftPercent >= 0 &&
+        value.leftPercent <= 100 &&
+        (value.resetsAt === null || (isNumber(value.resetsAt) && Number.isFinite(value.resetsAt))) &&
+        (value.job === undefined || isBoundedString(value.job, LEFTOVER_REMINDER_JOB_TEXT_LIMIT))
       );
     case "usage-limit-reached":
       return (

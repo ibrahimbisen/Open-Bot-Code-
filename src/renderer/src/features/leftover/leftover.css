@@ -1,0 +1,115 @@
+.leftover-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--codebot-space-4);
+}
+
+.leftover-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--codebot-space-6);
+}
+
+.leftover-people,
+.leftover-accounts,
+.leftover-job-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--codebot-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.leftover-people {
+  grid-row: span 2;
+}
+
+.leftover-person,
+.leftover-own,
+.leftover-jobs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--codebot-space-3);
+  padding: var(--codebot-space-4);
+  background: var(--codebot-bg-surface);
+  border-radius: var(--codebot-radius-md);
+}
+
+.leftover-person-header,
+.leftover-account-name {
+  display: flex;
+  align-items: center;
+  gap: var(--codebot-space-2);
+}
+
+.leftover-account {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--codebot-space-2) var(--codebot-space-3);
+}
+
+.leftover-account .account-usage-windows {
+  grid-column: 2;
+}
+
+.leftover-account[data-matches] .account-usage-window {
+  --account-usage-window-tone: var(--codebot-success);
+}
+
+.leftover-account-logo {
+  inline-size: var(--codebot-icon-md);
+  block-size: var(--codebot-icon-md);
+}
+
+.leftover-job {
+  display: flex;
+  align-items: center;
+  gap: var(--codebot-space-2);
+}
+
+.leftover-job-copy {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--codebot-space-1);
+}
+
+.leftover-job-prompt {
+  overflow-wrap: anywhere;
+}
+
+.leftover-job-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--codebot-space-2);
+}
+
+.leftover-job-form-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--codebot-space-2);
+}
+
+.leftover-muted {
+  margin: 0;
+  color: var(--codebot-text-secondary);
+}
+
+.leftover-error {
+  margin: 0;
+  color: var(--codebot-danger);
+}
+
+@container (max-width: 760px) {
+  .leftover-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .leftover-people {
+    grid-row: auto;
+  }
+}

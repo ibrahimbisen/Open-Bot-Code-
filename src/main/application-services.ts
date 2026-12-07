@@ -327,6 +327,7 @@ import { InstanceTransferService } from "./instance-transfer-service";
 import { InterfaceSizeService } from "./interface-size-service";
 import { prepareToolRuntimeForTest } from "./ipc/mcp-server-handlers";
 import { LanguageService } from "./language-service";
+import { createLeftoverHost, type LeftoverHost } from "./leftover-limits/leftover-host";
 import { LibraryFoldersService } from "./library-folders-service";
 import { relaunchApp } from "./linux-appimage-relaunch";
 import {
@@ -576,6 +577,7 @@ const SKILL_LEARNING_PREFERENCE_FILE = "codebot-skill-learning-v1.json";
 const BROWSING_MEMORY_PREFERENCE_FILE = "codebot-browsing-memory-v1.json";
 const USER_BROWSING_FILE = "codebot-browsing-steps-v1.json";
 const AGENT_NOTIFICATION_LEVELS_FILE = "codebot-agent-notification-levels-v1.json";
+const LEFTOVER_LIMITS_FILE = "codebot-leftover-limits-v1.json";
 const SIDEBAR_PINS_FILE = "codebot-sidebar-pins-v1.json";
 const HOST_TURN_LIMITS_PREFERENCE_FILE = "codebot-host-turn-limits-v1.json";
 const SERVER_PERSONALITY_PREFERENCE_FILE = "codebot-server-personality-v1.json";
@@ -637,6 +639,7 @@ const TEARDOWN_ORDER = {
   dynamicIsland: 20,
   agentDock: 20.5,
   machineAlerts: 21,
+  leftoverLimits: 21.5,
   themePalettes: 22,
   explorer: 22.5,
   providerAccountsHost: 27,
@@ -779,6 +782,7 @@ export interface ApplicationServices {
   skillLearning: SkillLearningPreferenceStore;
   browsingMemory: BrowsingMemoryPreferenceStore;
   agentNotificationLevels: AgentNotificationLevelStore;
+  leftover: LeftoverHost;
   sidebarPins: SidebarPinStore;
   agentAccess: AgentAccessStore;
   mcpAccess: McpAccessControl;
@@ -3299,6 +3303,24 @@ export async function createApplicationServices({
       false,
   );
   const providerAccountsHost = new ProviderAccountsHost({ service, browser });
+  let leftoverHostService: HostService | null = null;
+  const leftover = createLeftoverHost({
+    path: join(app.getPath("userData"), LEFTOVER_LIMITS_FILE),
+    agents: service,
+    providerAccounts: providerAccountsHost,
+    team: {
+      get configured() {
+        return teamStore.configured;
+      },
+      listMembers: () => teamStore.listMembers(),
+      getOwnerMemberId: () => teamStore.getOwnerMemberId(),
+    },
+    host: () => leftoverHostService,
+    ownerSender: () => leftoverHostService?.conversationSender(),
+  });
+  await runCauseEffect(leftover.store.load()).catch((error: unknown) =>
+    logger.warn("The leftover limits file did not load.", toLogValue(error)),
+  );
   const signInRelayHost = new SignInRelayHost({
     mcp: mcpHostSignIns,
     providers: providerSignIns,
@@ -3467,6 +3489,7 @@ export async function createApplicationServices({
     hiddenAgents: service,
     routineRunPlaces: service.routineRecords,
     agentNotificationLevels,
+    leftover: leftover.teamApi,
     sidebarPins,
     agentAccess,
     serverAudit,
@@ -4389,6 +4412,8 @@ export async function createApplicationServices({
   performance.mark("codebot:services.updates");
   await runCauseEffect(hostUpdateCoordinator.tick());
   performance.mark("codebot:services.host-update");
+  leftoverHostService = host;
+  teardown.push(TEARDOWN_ORDER.leftoverLimits, "the leftover limits checks", leftover.start());
   hostUpdateCoordinator.start();
   teardown.push(TEARDOWN_ORDER.hostUpdateCoordinator, "the host update coordinator", () =>
     Effect.runPromise(hostUpdateCoordinator.stop()),
@@ -4454,6 +4479,7 @@ export async function createApplicationServices({
     skillLearning,
     browsingMemory,
     agentNotificationLevels,
+    leftover,
     sidebarPins,
     agentAccess,
     mcpAccess,
