@@ -8,7 +8,7 @@ import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readJson } from "./request-helpers";
 
-export type TeamApiMachineLoadSharing = Pick<HostBorrowService, "isBorrowableFor">;
+type TeamApiMachineLoadSharing = Pick<HostBorrowService, "isBorrowableFor">;
 
 export async function routeMachineLoad(
   context: TeamApiRequestContext,
