@@ -69,7 +69,7 @@ index 42a5dbe1..9ef25249 100644
 +target_compile_features(codebot-setup-test PRIVATE cxx_std_20)
 +target_link_libraries(codebot-setup-test PRIVATE nlohmann_json::nlohmann_json ${APP_KIT_LIBRARY} ${APP_SERVICES_LIBRARY})
 diff --git a/package-lock.json b/package-lock.json
-index f8381b16..049b6fbb 100644
+index f8381b16..d3446c42 100644
 --- a/package-lock.json
 +++ b/package-lock.json
 @@ -12,109 +12,42 @@
@@ -79,7 +79,7 @@ index f8381b16..049b6fbb 100644
 -        "vue": "3.5.34",
 -        "vue-i18n": "11.4.2",
 +        "vue": "3.5.43",
-+        "vue-i18n": "11.4.16",
++        "vue-i18n": "11.4.26",
          "vue3-simple-icons": "16.10.0"
        },
        "devDependencies": {
@@ -261,17 +261,17 @@ index f8381b16..049b6fbb 100644
 -      "version": "11.4.2",
 -      "resolved": "https://registry.npmjs.org/@intlify/core-base/-/core-base-11.4.2.tgz",
 -      "integrity": "sha512-7fpuCcVmeLv2T9qHsARqGvh8xt+sV2fH+Q+gMHFwB/rPXzo85DpbJFKn7dBH1L5p0c2cSh2DW+2h/64EKrISmA==",
-+      "version": "11.4.16",
-+      "resolved": "https://registry.npmjs.org/@intlify/core-base/-/core-base-11.4.16.tgz",
-+      "integrity": "sha512-xB8nMdMRLNx7b0zPvrHy0+N9uq9Vfi1aUxHqWgn2e2/TbjCKy8HfoFpnUXXxVP8I0p1ccd6LFSC3XsFjZ3vweA==",
++      "version": "11.4.26",
++      "resolved": "https://registry.npmjs.org/@intlify/core-base/-/core-base-11.4.26.tgz",
++      "integrity": "sha512-ic9veHqoOc28y3cyrQuOfLKUOcChqzqlPydA+ZcQ4PlVh56uwIkQ4wEzmtG65YgHU4lHGCbuHnh7+SdClvyTAA==",
        "license": "MIT",
        "dependencies": {
 -        "@intlify/devtools-types": "11.4.2",
 -        "@intlify/message-compiler": "11.4.2",
 -        "@intlify/shared": "11.4.2"
-+        "@intlify/devtools-types": "11.4.16",
-+        "@intlify/message-compiler": "11.4.16",
-+        "@intlify/shared": "11.4.16"
++        "@intlify/devtools-types": "11.4.26",
++        "@intlify/message-compiler": "11.4.26",
++        "@intlify/shared": "11.4.26"
        },
        "engines": {
 -        "node": ">= 16"
@@ -285,15 +285,15 @@ index f8381b16..049b6fbb 100644
 -      "version": "11.4.2",
 -      "resolved": "https://registry.npmjs.org/@intlify/devtools-types/-/devtools-types-11.4.2.tgz",
 -      "integrity": "sha512-3u8EN1kB6EMSi96KXs5k7a8y2X2g4+h3X6iwVZU47cP4n+mTuq//WMjG588BzSp/2XQ/dTXo2BLUXX+XS+PNfA==",
-+      "version": "11.4.16",
-+      "resolved": "https://registry.npmjs.org/@intlify/devtools-types/-/devtools-types-11.4.16.tgz",
-+      "integrity": "sha512-Bl7arICsKgwcSEQuZJun3swenN4jwSpg35lCpijFznYbW9GvkfH4wLxcI5+gz7d/EHqu66UT9CZDIdnQdgMAGg==",
++      "version": "11.4.26",
++      "resolved": "https://registry.npmjs.org/@intlify/devtools-types/-/devtools-types-11.4.26.tgz",
++      "integrity": "sha512-utB0ERqfSlMK9Aj0f35Eu9NlcKysO63vKhlzFltSMb6Quyr4Eu/jPwD0BeRfrGESZg8XMGHAzAaMdD9OfiWbxQ==",
        "license": "MIT",
        "dependencies": {
 -        "@intlify/core-base": "11.4.2",
 -        "@intlify/shared": "11.4.2"
-+        "@intlify/core-base": "11.4.16",
-+        "@intlify/shared": "11.4.16"
++        "@intlify/core-base": "11.4.26",
++        "@intlify/shared": "11.4.26"
        },
        "engines": {
 -        "node": ">= 16"
@@ -307,14 +307,15 @@ index f8381b16..049b6fbb 100644
 -      "version": "11.4.2",
 -      "resolved": "https://registry.npmjs.org/@intlify/message-compiler/-/message-compiler-11.4.2.tgz",
 -      "integrity": "sha512-a6CDSGSMTGrg0BjD97x8TBYPf7qQMDlZipJ6UDfv/pd4OIym8TMlHu3MsH0bTNnRdAG2D6EFEykIgiQPqvtTkA==",
-+      "version": "11.4.16",
-+      "resolved": "https://registry.npmjs.org/@intlify/message-compiler/-/message-compiler-11.4.16.tgz",
-+      "integrity": "sha512-p4lDWmBAsi3ja+PuEfPRavYyvqkYn/Upxz7UpnyI9LgIIy8XawcGIDzN+k99Z+99etO3HmDXGeTxnJIJGgSZ+g==",
++      "version": "11.4.26",
++      "resolved": "https://registry.npmjs.org/@intlify/message-compiler/-/message-compiler-11.4.26.tgz",
++      "integrity": "sha512-w8owc1F08cUN8+FhUSHhDo8kHD5kAv/LzJovF+7L6MgRWQdE5xY1PEVGpn5eDAEn0QNRYMblADuemcRR7HMs8g==",
        "license": "MIT",
        "dependencies": {
 -        "@intlify/shared": "11.4.2",
-+        "@intlify/shared": "11.4.16",
-         "source-map-js": "^1.0.2"
+-        "source-map-js": "^1.0.2"
++        "@intlify/shared": "11.4.26",
++        "source-map-js": "^1.2.2"
        },
        "engines": {
 -        "node": ">= 16"
@@ -328,9 +329,9 @@ index f8381b16..049b6fbb 100644
 -      "version": "11.4.2",
 -      "resolved": "https://registry.npmjs.org/@intlify/shared/-/shared-11.4.2.tgz",
 -      "integrity": "sha512-NzpHbguRCsOHDwxmlBa9qu/imc+/QWgsYUaK6FZeNC0wK8QfAbhqrktEp/haVzxU1aikH8IX4ytD+mfFEMi/9A==",
-+      "version": "11.4.16",
-+      "resolved": "https://registry.npmjs.org/@intlify/shared/-/shared-11.4.16.tgz",
-+      "integrity": "sha512-xehmkbEgbbNh/V+d8r3hFup0ViaN29YTJSAfRr28C54rxjyZEO0RNQKqW7VVajj16gLdglotNjiq+sIVNtHGzw==",
++      "version": "11.4.26",
++      "resolved": "https://registry.npmjs.org/@intlify/shared/-/shared-11.4.26.tgz",
++      "integrity": "sha512-+b/UdBLxrV/vsOJhs42egloedqh5gmxlQ7HAB9+PRG1XHHq78vK7Fb/Yn0zccLnUAWbKlncXyHWPx1HoIxJoiQ==",
        "license": "MIT",
        "engines": {
 -        "node": ">= 16"
@@ -854,6 +855,19 @@ index f8381b16..049b6fbb 100644
        }
      },
      "node_modules/concat-map": {
+@@ -1748,9 +1452,9 @@
+       }
+     },
+     "node_modules/cross-spawn": {
+-      "version": "7.0.6",
+-      "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz",
+-      "integrity": "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==",
++      "version": "7.1.2",
++      "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz",
++      "integrity": "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==",
+       "dev": true,
+       "license": "MIT",
+       "dependencies": {
 @@ -1798,6 +1502,17 @@
          "node": ">=4.0.0"
        }
@@ -949,15 +963,7 @@ index f8381b16..049b6fbb 100644
        "funding": [
          {
            "type": "github",
-@@ -2376,6 +2067,7 @@
-       "integrity": "sha512-QP88BAKvMam/3NxH6vj2o21R6MjxZUAd6nlwAS/pnGvN9IVLocLHxGYIzFhg6fUQ+5th6P4dv4eW9jX3DSIj7A==",
-       "dev": true,
-       "license": "MIT",
-+      "peer": true,
-       "engines": {
-         "node": ">=12"
-       },
-@@ -2384,9 +2076,9 @@
+@@ -2384,9 +2075,9 @@
        }
      },
      "node_modules/postcss": {
@@ -970,7 +976,7 @@ index f8381b16..049b6fbb 100644
        "funding": [
          {
            "type": "opencollective",
-@@ -2403,9 +2095,9 @@
+@@ -2403,9 +2094,9 @@
        ],
        "license": "MIT",
        "dependencies": {
@@ -982,7 +988,7 @@ index f8381b16..049b6fbb 100644
        },
        "engines": {
          "node": "^10 || ^12 || >=14"
-@@ -2537,19 +2229,6 @@
+@@ -2537,19 +2228,6 @@
        ],
        "license": "MIT"
      },
@@ -1002,7 +1008,7 @@ index f8381b16..049b6fbb 100644
      "node_modules/serve": {
        "version": "14.2.6",
        "resolved": "https://registry.npmjs.org/serve/-/serve-14.2.6.tgz",
-@@ -2646,9 +2325,9 @@
+@@ -2646,9 +2324,9 @@
        "license": "ISC"
      },
      "node_modules/source-map-js": {
@@ -1015,7 +1021,7 @@ index f8381b16..049b6fbb 100644
        "license": "BSD-3-Clause",
        "engines": {
          "node": ">=0.10.0"
-@@ -2738,16 +2417,6 @@
+@@ -2738,16 +2416,6 @@
          "url": "https://github.com/sponsors/SuperchupuDev"
        }
      },
@@ -1032,7 +1038,7 @@ index f8381b16..049b6fbb 100644
      "node_modules/type-fest": {
        "version": "2.19.0",
        "resolved": "https://registry.npmjs.org/type-fest/-/type-fest-2.19.0.tgz",
-@@ -2761,37 +2430,6 @@
+@@ -2761,37 +2429,6 @@
          "url": "https://github.com/sponsors/sindresorhus"
        }
      },
@@ -1070,23 +1076,20 @@ index f8381b16..049b6fbb 100644
      "node_modules/update-check": {
        "version": "1.5.4",
        "resolved": "https://registry.npmjs.org/update-check/-/update-check-1.5.4.tgz",
-@@ -2814,11 +2452,12 @@
+@@ -2814,9 +2451,9 @@
        }
      },
      "node_modules/vite": {
 -      "version": "6.4.2",
 -      "resolved": "https://registry.npmjs.org/vite/-/vite-6.4.2.tgz",
 -      "integrity": "sha512-2N/55r4JDJ4gdrCvGgINMy+HH3iRpNIz8K6SFwVsA+JbQScLiC+clmAxBgwiSPgcG9U15QmvqCGWzMbqda5zGQ==",
-+      "version": "6.4.4",
-+      "resolved": "https://registry.npmjs.org/vite/-/vite-6.4.4.tgz",
-+      "integrity": "sha512-xGjU/SyjeNyb0E4KxXBvYz/1C+3JXuujvf2hXNOtnlcE+58o5ajd9N2/n2VhkiJvpCP2qQasnUpx5PXNeI+p1Q==",
++      "version": "6.4.6",
++      "resolved": "https://registry.npmjs.org/vite/-/vite-6.4.6.tgz",
++      "integrity": "sha512-RtsraAwEG68idOA6iUOoIpOlcSKROnf815aIq9qHTSrDNpLoBrBa12suyfcEd8qn0xwOVQI1Yhm1GbmTjF600A==",
        "dev": true,
        "license": "MIT",
-+      "peer": true,
        "dependencies": {
-         "esbuild": "^0.25.0",
-         "fdir": "^6.4.4",
-@@ -2902,16 +2541,17 @@
+@@ -2902,16 +2539,16 @@
        }
      },
      "node_modules/vue": {
@@ -1097,7 +1100,6 @@ index f8381b16..049b6fbb 100644
 +      "resolved": "https://registry.npmjs.org/vue/-/vue-3.5.43.tgz",
 +      "integrity": "sha512-o5qZoksdnjIKvW1srZ3ab7pcDNYAerBjRe54D0LBLfRdCYFrSgBHVXokMas35czQc0//lmx4/tuY4ZNQ+Rf2Ng==",
        "license": "MIT",
-+      "peer": true,
        "dependencies": {
 -        "@vue/compiler-dom": "3.5.34",
 -        "@vue/compiler-sfc": "3.5.34",
@@ -1112,24 +1114,24 @@ index f8381b16..049b6fbb 100644
        },
        "peerDependencies": {
          "typescript": "*"
-@@ -2923,18 +2563,18 @@
+@@ -2923,18 +2560,18 @@
        }
      },
      "node_modules/vue-i18n": {
 -      "version": "11.4.2",
 -      "resolved": "https://registry.npmjs.org/vue-i18n/-/vue-i18n-11.4.2.tgz",
 -      "integrity": "sha512-sADDeKXqAGsPX6tK3t3y2ZiMpbVWN12tG+MhTiJ06rVoh58eGtM4wFyw3uWGbVkXByVp9Ne/AP+nSSzI+J9OAQ==",
-+      "version": "11.4.16",
-+      "resolved": "https://registry.npmjs.org/vue-i18n/-/vue-i18n-11.4.16.tgz",
-+      "integrity": "sha512-Kv9tp6iTmaAeOwop7hkAo28N1IBsbSVpnxyE26b6gqc4Q2E9Ke3ZHHA3oqqwS6/cYLT1henZU4etTaLQxrK98Q==",
++      "version": "11.4.26",
++      "resolved": "https://registry.npmjs.org/vue-i18n/-/vue-i18n-11.4.26.tgz",
++      "integrity": "sha512-Hsn+5ZxPK1Os8+zv2rSQf3YShJPrKs7NTozxfZBheeLYIyXExEil7er7uHS0WA7adIhTchOyhFif8+iv6PiDRw==",
        "license": "MIT",
        "dependencies": {
 -        "@intlify/core-base": "11.4.2",
 -        "@intlify/devtools-types": "11.4.2",
 -        "@intlify/shared": "11.4.2",
-+        "@intlify/core-base": "11.4.16",
-+        "@intlify/devtools-types": "11.4.16",
-+        "@intlify/shared": "11.4.16",
++        "@intlify/core-base": "11.4.26",
++        "@intlify/devtools-types": "11.4.26",
++        "@intlify/shared": "11.4.26",
          "@vue/devtools-api": "^6.5.0"
        },
        "engines": {
@@ -1138,7 +1140,7 @@ index f8381b16..049b6fbb 100644
        },
        "funding": {
          "url": "https://github.com/sponsors/kazupon"
-@@ -2952,13 +2592,6 @@
+@@ -2952,13 +2589,6 @@
          "vue": "^3"
        }
      },
@@ -1152,7 +1154,7 @@ index f8381b16..049b6fbb 100644
      "node_modules/which": {
        "version": "2.0.2",
        "resolved": "https://registry.npmjs.org/which/-/which-2.0.2.tgz",
-@@ -3021,16 +2654,6 @@
+@@ -3021,16 +2651,6 @@
        "funding": {
          "url": "https://github.com/chalk/ansi-styles?sponsor=1"
        }
@@ -1170,7 +1172,7 @@ index f8381b16..049b6fbb 100644
    }
  }
 diff --git a/package.json b/package.json
-index f95d49f9..c85fcf15 100644
+index f95d49f9..eb9e146c 100644
 --- a/package.json
 +++ b/package.json
 @@ -13,15 +13,19 @@
@@ -1180,7 +1182,7 @@ index f95d49f9..c85fcf15 100644
 -    "vue": "3.5.34",
 -    "vue-i18n": "11.4.2",
 +    "vue": "3.5.43",
-+    "vue-i18n": "11.4.16",
++    "vue-i18n": "11.4.26",
      "vue3-simple-icons": "16.10.0"
    },
    "devDependencies": {
