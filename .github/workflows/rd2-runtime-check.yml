@@ -21,6 +21,14 @@ jobs:
             platform: darwin
             architecture: arm64
             target: darwin-arm64
+          - os: windows-2025
+            platform: win32
+            architecture: x64
+            target: win32-x64
+          - os: ubuntu-24.04
+            platform: linux
+            architecture: x64
+            target: linux-x64
     env:
       CODEBOT_ALLOW_RUNTIME_SOURCE_BUILD: "1"
     steps:
