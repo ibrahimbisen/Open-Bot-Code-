@@ -1,4 +1,4 @@
-export const REMOTE_DESKTOP_DISPLAY_SWITCHED_FRAME = "CodeBotDisplaySwitched";
+const REMOTE_DESKTOP_DISPLAY_SWITCHED_FRAME = "CodeBotDisplaySwitched";
 
 export function remoteDesktopDisplaySwitchedFrame(displayId: string): string {
   return JSON.stringify({ [REMOTE_DESKTOP_DISPLAY_SWITCHED_FRAME]: { displayId } });

@@ -1,4 +1,4 @@
-export const REMOTE_DESKTOP_AUDIO_MESSAGE_SOURCE = "codebot-remote-desktop";
+const REMOTE_DESKTOP_AUDIO_MESSAGE_SOURCE = "codebot-remote-desktop";
 
 export function remoteDesktopAudioScript(): string {
   return `{

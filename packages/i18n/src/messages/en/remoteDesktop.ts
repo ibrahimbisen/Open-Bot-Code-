@@ -7,7 +7,6 @@ export const messages = defineMessages("remoteDesktop", {
   "remoteDesktop.switchDisplayFailed": "Could not switch the shared monitor.",
   "remoteDesktop.workspaceLabel": "Remote control",
   "remoteDesktop.displayLabel": "Remote display",
-  "remoteDesktop.selectDisplay": "Select display",
   "remoteDesktop.displayDetails": "{name}, {width} × {height}",
   "remoteDesktop.muteSound": "Mute sound",
   "remoteDesktop.unmuteSound": "Turn on sound",
