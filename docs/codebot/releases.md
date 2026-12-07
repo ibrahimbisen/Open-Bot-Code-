@@ -116,7 +116,7 @@ patches on macOS arm64, macOS x64, Windows x64 and Linux x64, checks them and ru
   repository. A prerelease is not an app release: it has no `latest*.yml`, and the apps do not see it.
 
 The first pin: after this workflow file is on `main`, the push that brings it builds and publishes the
-prerelease for recipe 19. Then pin it and push the lock (the next release then contains the runtime):
+prerelease for the current recipe. Then pin it and push the lock (the next release then contains the runtime):
 
 ```sh
 gh release download remote-desktop-runtime-<input digest> -R ibrahimbisen/Open-Bot-Code- --pattern remote-desktop-runtime-manifest.json
