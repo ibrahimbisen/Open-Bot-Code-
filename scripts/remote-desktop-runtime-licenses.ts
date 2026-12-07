@@ -144,7 +144,11 @@ export class ThirdPartyLicenses {
       this.attempt(() => {
         const commit = submodules[path];
         if (!commit) throw new Error(`The Sunshine submodule ${path} is not pinned.`);
-        const sources = licenseFiles(join(sunshineSource, ...path.split("/")), 0);
+        const found = licenseFiles(join(sunshineSource, ...path.split("/")), 0);
+        const sources =
+          found.length > 0
+            ? found
+            : licenseFiles(resolve(this.sourceRoot, VENDORED_LICENSE_ROOT, "sunshine-submodules", basename(path)), 0);
         if (sources.length === 0) throw new Error(`The Sunshine submodule ${path} has no licence file.`);
         this.add({
           component: basename(path),
