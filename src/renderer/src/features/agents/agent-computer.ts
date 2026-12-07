@@ -6,6 +6,7 @@ import {
   type ServerSummary,
 } from "@codebot/contracts/ipc";
 import { AGENT_WELCOME_CAPABILITY, TEAM_AGENT_CREATE_MODEL_CAPABILITY } from "@codebot/contracts/team-protocol/current";
+import { HOST_BORROW_CAPABILITY } from "@codebot/contracts/team-protocol/host-borrow-v1";
 import { preferredLanguageName } from "@codebot/i18n/languages";
 import { toast } from "@codebot/ui";
 import { type AgentComputerFieldProps, AUTO_AGENT_COMPUTER } from "@codebot/ui/features/agents/AgentComputerField";
@@ -38,6 +39,10 @@ function agentComputerPort(): AgentComputerPort {
     getStatus: (serverId) => api.agent.getStatus(serverId),
     listModels: (serverId) => api.agent.listModels(serverId),
     getMachineMetrics: (serverId) => api.storage.getMachineMetrics(serverId),
+    borrowable: async (server) =>
+      server.kind === "remote" && server.role === "member" && serverSupportsCapability(server, HOST_BORROW_CAPABILITY)
+        ? (await api.hostBorrow.getStatus(server.id)).borrowable
+        : null,
     createAgent: (input, serverId) => api.agent.createAgent(input, serverId),
   };
 }

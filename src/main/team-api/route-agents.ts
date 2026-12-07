@@ -220,7 +220,14 @@ export async function routeAgents(
     const input = agentCreate(await readJson(request));
     requireVisibleProvider(input);
     const welcome = capabilities.has(AGENT_WELCOME_CAPABILITY);
-    const claim = (agent: AgentSummary) => Effect.promise(() => context.claimAgents([agent.id])).pipe(Effect.as(agent));
+    const claimed = (agent: AgentSummary) =>
+      Effect.promise(() => context.claimAgents([agent.id])).pipe(Effect.as(agent));
+    const claim = (agent: AgentSummary) =>
+      canAdministerServer(member.role)
+        ? claimed(agent)
+        : claimed(agent).pipe(
+            Effect.andThen(agents.updateAgent({ agentId: agent.id, access: "workspace" }, undefined, false)),
+          );
     return json(201, await runCauseEffect(agents.createAgent(input, claim, undefined, memberSender(member), welcome)));
   }
 
@@ -253,6 +260,8 @@ export async function routeAgents(
     if (method === "PATCH" && !action) {
       const input = agentUpdate(await readJson(request), agentId);
       if (input.provider !== undefined) requireVisibleProvider({ provider: input.provider });
+      if (input.access === "full" && !canAdministerServer(member.role))
+        throw new HttpError(403, sourceText("error.host.borrowMemberFullAccess"));
       return json(200, await runCauseEffect(agents.updateAgent(input, undefined, false)));
     }
     if (method === "POST" && action === "duplicate") {

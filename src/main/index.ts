@@ -96,6 +96,7 @@ import { explorerIpcHandlers } from "./ipc/explorer-handlers";
 import { githubConnectorIpcHandlers } from "./ipc/github-connector-handlers";
 import { hiddenReloadIpcHandlers } from "./ipc/hidden-reload-handlers";
 import { hostAdminIpcHandlers } from "./ipc/host-admin-handlers";
+import { hostBorrowIpcHandlers } from "./ipc/host-borrow-handlers";
 import { instanceTransferIpcHandlers } from "./ipc/instance-transfer-handlers";
 import { leftoverIpcHandlers } from "./ipc/leftover-handlers";
 import { livePageSharesIpcHandlers } from "./ipc/live-page-shares-handlers";
@@ -781,6 +782,7 @@ function registerIpcHandlers({
   serverPersonality,
   replyRule,
   workingStyle,
+  hostBorrow,
   promptCacheTtl,
   claudeUserSetup,
   claudeChrome,
@@ -1042,6 +1044,11 @@ function registerIpcHandlers({
     }),
     ...memoryIpcHandlers({ service, remoteServers }),
     ...replyIpcHandlers({ replyRule, workingStyle, service, remoteServers }),
+    ...hostBorrowIpcHandlers({
+      hostBorrow,
+      ownerId: () => (teamStore.configured ? teamStore.getOwnerMemberId() : null) ?? "owner",
+      remoteServers,
+    }),
     ...sharedTableIpcHandlers({ service, remoteServers }),
     ...routineIpcHandlers({ service, remoteServers }),
     ...workflowIpcHandlers({

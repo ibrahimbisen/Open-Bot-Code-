@@ -77,7 +77,7 @@ export interface LeftoverServiceDependencies {
   accountLabel(account: LeftoverAccountRef): string | null;
   agents(): readonly LeftoverAgent[];
   agentAllowed(personKey: string, agentId: string): boolean;
-  poolAccounts(provider: AgentProviderId): readonly string[] | null;
+  poolAccounts(provider: AgentProviderId, person: LeftoverPersonInfo): readonly string[] | null;
   startJob(start: LeftoverJobStart): Effect.Effect<{ taskId: string | null }, unknown>;
   jobRunning(job: LeftoverStartedJob): boolean;
   notify(personKey: string, event: LeftoverReminderEvent): void;
@@ -263,7 +263,7 @@ export class LeftoverService {
     if (!person || !agent || !this.#dependencies.agentAllowed(personKey, agent.id)) return null;
     const used = agentAccounts(agent);
     const pools = [...new Set(used.map((account) => account.provider))].flatMap((provider) =>
-      (this.#dependencies.poolAccounts(provider) ?? []).map((accountId) => ({ provider, accountId })),
+      (this.#dependencies.poolAccounts(provider, person) ?? []).map((accountId) => ({ provider, accountId })),
     );
     const own = this.#dependencies.accountsOf(person, [...used, ...pools]);
     const owned = (account: LeftoverAccountRef) => own.some((candidate) => sameAccount(candidate, account));

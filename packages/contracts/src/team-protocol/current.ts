@@ -121,6 +121,7 @@ import { HERMES_IMPORT_CAPABILITY } from "./hermes-import-v1";
 import { TEAM_HISTORY_EXTENT_CAPABILITY } from "./history-extent-v1";
 import { HOST_ADMIN_CAPABILITY } from "./host-admin-v1";
 import { HOST_APPEARANCE_CAPABILITY } from "./host-appearance-v1";
+import { HOST_BORROW_CAPABILITY } from "./host-borrow-v1";
 import { HOST_KEY_ROTATION_CAPABILITY } from "./host-key-rotation-v1";
 import { HOST_MEMBER_UPDATE_CAPABILITY } from "./host-member-update-v1";
 import { HOST_PERSONALITY_CAPABILITY } from "./host-personality-v1";
@@ -917,6 +918,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [MODEL_NAMES_CAPABILITY, V10],
   [PROJECT_PROVIDER_USE_CAPABILITY, V10],
   [PROVIDER_INSTANCES_CAPABILITY, V10],
+  [HOST_BORROW_CAPABILITY, V10],
   [LEFTOVER_LIMITS_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 

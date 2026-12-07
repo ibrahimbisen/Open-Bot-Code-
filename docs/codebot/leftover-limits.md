@@ -18,14 +18,18 @@ The provider terms allow each person's agents to use only that person's own subs
 
 ## Hooks for other work
 
-`createLeftoverHost` in `leftover-host.ts` takes two optional hooks.
+`createLeftoverHost` in `leftover-host.ts` takes three optional hooks.
 
-| Hook | Default on `main` | Use |
+| Hook | Default | Use |
 | --- | --- | --- |
-| `accountsOf(person, known)` | `ownerHoldsHostAccounts`: the owner holds every host account, members hold none | Own logins for members: return the accounts that the member signed in to on the host |
+| `accountsOf(person, known)` | `personHoldsOwnAccounts`: the owner holds the host accounts, and each member holds the accounts that the member signed in to on the host (`person-accounts.ts`, set by `HostBorrowService`) | Give a person other accounts |
+| `personPool(personKey, provider)` | The host pool for everyone | The app passes the member's own pool: the member's connected accounts when the member's pool is on, else none. Admins use the host pool |
 | `startJob({ personKey, agentId, prompt, account })` | `agents.startTask` as the person | Start the job in another way, but keep `account` |
 
-Until members have their own logins on a host, members see no accounts and cannot add jobs.
+`ownerHoldsHostAccounts` (the owner holds every host account, members hold none) is the result when
+no member has an own account. The own pool rule of a person in computer sharing has the same shape,
+default and limits as the leftover settings (`PersonPoolRule` is `minLeftPercent` and
+`resetWithinHours` of `LeftoverSettings`).
 
 The Auto computer choice (`packages/ui/src/features/servers/machine-pick.ts`) picks a computer when
 someone creates a new agent. A leftover job runs on an agent that already exists, and its account

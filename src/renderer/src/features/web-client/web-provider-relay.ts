@@ -6,6 +6,7 @@ import {
   relayCallbackQuery,
   relayPageUrl,
 } from "@codebot/contracts/ipc";
+import { PROVIDER_ACCOUNT_RELAY_V2_PROVIDERS } from "@codebot/contracts/team-protocol/provider-account-relay-v2";
 import type { ProviderAccountRelay } from "@codebot/contracts/team-protocol/provider-account-relays";
 import type { providerSignInRelay } from "@codebot/contracts/team-protocol/provider-sign-in-relays";
 import { sourceText } from "@codebot/i18n/source";
@@ -14,6 +15,7 @@ import {
   cancelProviderSignInRelay,
   completeSignInRelay,
   signInRelayStatus,
+  startOwnAccountSignInRelay,
   startProviderAccountSignInRelay,
   startProviderSignInRelay,
   type TeamAdminRequestError,
@@ -37,6 +39,7 @@ type RelayApi = Pick<
   ProviderAdminDesktopApi,
   | "startRelaySignIn"
   | "startAccountRelaySignIn"
+  | "startOwnAccountRelaySignIn"
   | "relaySignInStatus"
   | "openRelaySignIn"
   | "pasteRelaySignIn"
@@ -116,6 +119,11 @@ export function webProviderRelay(
       return startRelay(provider, serverId, (send) =>
         startProviderAccountSignInRelay(send, relay, { provider: relayProvider, accountId }),
       );
+    },
+    startOwnAccountRelaySignIn: (provider, serverId) => {
+      const relayProvider = PROVIDER_ACCOUNT_RELAY_V2_PROVIDERS.find((candidate) => candidate === provider);
+      if (!relayProvider) return Promise.reject(new Error(sourceText("error.team.providersUnsupported")));
+      return startRelay(provider, serverId, (send) => startOwnAccountSignInRelay(send, relayProvider));
     },
     relaySignInStatus: async (provider, serverId) => {
       const entry = relayed.get(keyOf(provider, serverId));

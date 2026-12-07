@@ -74,6 +74,7 @@ export * from "./ipc-hermes-import";
 export * from "./ipc-hidden-agents";
 export * from "./ipc-hidden-reload";
 export * from "./ipc-host-analytics";
+export * from "./ipc-host-borrow";
 export * from "./ipc-host-personality";
 export * from "./ipc-host-release";
 export * from "./ipc-host-signal-home";

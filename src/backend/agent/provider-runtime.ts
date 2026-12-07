@@ -1993,6 +1993,10 @@ export class ProviderRuntime implements ProviderPort {
     return this.#providerAccounts?.liveVoiceAccount() ?? null;
   }
 
+  personAccountRows() {
+    return this.#providerAccounts?.personRows() ?? [];
+  }
+
   codexPlanAccountInPlaceOfKey(): string | undefined {
     if (this.#accounts.get("codex")?.type !== "apiKey") return undefined;
     return this.#providerAccounts?.planAccounts("codex")[0];
@@ -2015,8 +2019,8 @@ export class ProviderRuntime implements ProviderPort {
     return { leftOut: [...pool.leftOut], inUse: this.#poolInUse.get(provider) ?? null };
   }
 
-  poolMembers(provider: AgentProvider, model: string): PoolCandidate[] {
-    const pool = this.#providerAccounts?.pool(provider);
+  poolMembers(provider: AgentProvider, model: string, personal = false): PoolCandidate[] {
+    const pool = personal ? { leftOut: [] } : this.#providerAccounts?.pool(provider);
     if (!pool || !this.#providerAccounts) return [];
     const ownSignIn =
       this.#clients.has(provider) || this.#released.has(provider)

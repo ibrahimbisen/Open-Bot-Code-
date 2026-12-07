@@ -115,6 +115,7 @@ import type { VoiceOperationError } from "../voice-model-service";
 import type { WorkflowFileExporter } from "../workflow-file-export";
 import type { WorkflowFoldersService } from "../workflow-folders-service";
 import type { TeamApiExplorer } from "./route-explorer";
+import type { TeamApiHostBorrow } from "./route-host-borrow";
 import type { TeamApiReplies } from "./route-replies";
 import type { TeamApiSlashCommands } from "./route-slash-commands";
 import type { TeamApiWorkingStyle } from "./route-working-style";
@@ -687,6 +688,7 @@ export interface TeamApiOptions {
   slashCommands?: TeamApiSlashCommands;
   replies?: TeamApiReplies;
   workingStyle?: TeamApiWorkingStyle;
+  hostBorrow?: TeamApiHostBorrow;
   hiddenAgents?: TeamApiHiddenAgents;
   routineRunPlaces?: TeamApiRoutineRunPlaces;
   agentNotificationLevels?: TeamApiAgentNotificationLevels;

@@ -238,6 +238,7 @@ import {
   HOST_APPEARANCE_EVENT,
   type HostAppearanceEvent,
 } from "@codebot/contracts/team-protocol/host-appearance-v1";
+import { HOST_BORROW_CAPABILITY } from "@codebot/contracts/team-protocol/host-borrow-v1";
 import { HOST_PERSONALITY_CAPABILITY } from "@codebot/contracts/team-protocol/host-personality-v1";
 import { HOST_SIGNAL_HOME_CAPABILITY } from "@codebot/contracts/team-protocol/host-signal-home-v1";
 import {
@@ -475,6 +476,7 @@ import { routeGithubSkills } from "./team-api/route-github-skills";
 import { routeHermesImport } from "./team-api/route-hermes-import";
 import { routeHostAdmin } from "./team-api/route-host-admin";
 import { routeHostAppearance } from "./team-api/route-host-appearance";
+import { routeHostBorrow } from "./team-api/route-host-borrow";
 import { routeHostKeyRotation } from "./team-api/route-host-key-rotation";
 import { routeHostPersonality } from "./team-api/route-host-personality";
 import { routeHostRestart } from "./team-api/route-host-restart";
@@ -1513,6 +1515,7 @@ export class TeamApiServer {
       if ((await routeSlashCommands(context, this.#options.slashCommands)) === "handled") return;
       if ((await routeReplies(context, this.#options.replies)) === "handled") return;
       if ((await routeWorkingStyle(context, this.#options.workingStyle)) === "handled") return;
+      if ((await routeHostBorrow(context, this.#options.hostBorrow, this.#options.signInRelay)) === "handled") return;
       if ((await this.#routeEvents(context)) === "handled") return;
       if ((await routeAgentImport(context, this.#options.agentImport, newAgentHidden)) === "handled") return;
       if ((await routeHermesImport(context, this.#options.hermesImport, newAgentHidden)) === "handled") return;
@@ -3072,6 +3075,7 @@ export class TeamApiServer {
         if (capability === REPLY_RULE_CAPABILITY || capability === TURN_STEP_DETAILS_CAPABILITY)
           return this.#options.replies !== undefined;
         if (capability === WORKING_STYLE_CAPABILITY) return this.#options.workingStyle !== undefined;
+        if (capability === HOST_BORROW_CAPABILITY) return this.#options.hostBorrow !== undefined;
         if (capability === WORKFLOWS_GITHUB_CAPABILITY) return this.#options.workflows?.github !== undefined;
         if (capability === WORKFLOWS_MEDIA_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOWS_SUNRA_CAPABILITY) return this.#options.workflows !== undefined;

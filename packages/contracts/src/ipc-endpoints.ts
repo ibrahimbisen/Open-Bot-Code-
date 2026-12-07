@@ -399,6 +399,14 @@ import type { ApplyHermesImportInput, HermesImportPreview } from "./ipc-hermes-i
 import type { HiddenAgentsSnapshot, SetAgentHiddenInput } from "./ipc-hidden-agents";
 import type { HiddenReloadAnswer, HiddenReloadRequest } from "./ipc-hidden-reload";
 import type { HostAnalytics, HostAnalyticsInput } from "./ipc-host-analytics";
+import type {
+  HostBorrowAccountInput,
+  HostBorrowOverview,
+  HostBorrowSettings,
+  HostBorrowStatus,
+  HostBorrowStopResult,
+  PersonPoolInput,
+} from "./ipc-host-borrow";
 import type { HostPersonality } from "./ipc-host-personality";
 import type { HostReleaseStatus } from "./ipc-host-release";
 import type { HostSignalHomeSettings } from "./ipc-host-signal-home";
@@ -1181,6 +1189,9 @@ export const IPC_ENDPOINTS = {
     ),
     signOut: scopedRequest<AgentProviderId, void, "required">()("provider-admin:sign-out"),
     startRelaySignIn: scopedRequest<AgentProviderId, void, "required">()("provider-admin:start-relay-sign-in"),
+    startOwnAccountRelaySignIn: scopedRequest<AgentProviderId, void, "required">()(
+      "provider-admin:start-own-account-relay-sign-in",
+    ),
     startAccountRelaySignIn: scopedRequest<ConnectProviderAccountInput, void, "required">()(
       "provider-admin:start-account-relay-sign-in",
     ),
@@ -2221,6 +2232,14 @@ export const IPC_ENDPOINTS = {
     setWorkingStyle: scopedRequest<WorkingStyleSettings, WorkingStyleSettings>()("replies:set-working-style"),
     readTurnSteps: scopedRequest<TurnStepDetailsInput, TurnStepDetails>()("replies:read-turn-steps"),
   },
+  hostBorrow: {
+    getStatus: scopedQuery<HostBorrowStatus, "required">()("host-borrow:get-status"),
+    setPool: scopedRequest<PersonPoolInput, HostBorrowStatus, "required">()("host-borrow:set-pool"),
+    removeAccount: scopedRequest<HostBorrowAccountInput, HostBorrowStatus, "required">()("host-borrow:remove-account"),
+    getOverview: scopedQuery<HostBorrowOverview, "required">()("host-borrow:get-overview"),
+    setSettings: scopedRequest<HostBorrowSettings, HostBorrowOverview, "required">()("host-borrow:set-settings"),
+    stopAll: scopedQuery<HostBorrowStopResult, "required">()("host-borrow:stop-all"),
+  },
 } as const;
 
 export type IpcEndpoints = typeof IPC_ENDPOINTS;
@@ -2295,6 +2314,7 @@ export const IPC_GROUP_PATHS = {
   remoteDesktop: "remoteDesktop",
   explorer: "explorer",
   replies: "replies",
+  hostBorrow: "hostBorrow",
 } as const satisfies { readonly [Group in keyof IpcEndpoints]: string | null };
 
 export type IpcGroupName = keyof IpcEndpoints;

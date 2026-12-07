@@ -349,6 +349,7 @@ import { EVENTS_ROUTES } from "@codebot/contracts/team-protocol/events-v1";
 import { GITHUB_SKILLS_ROUTES } from "@codebot/contracts/team-protocol/github-skills-v1";
 import { HOST_ADMIN_ROUTES } from "@codebot/contracts/team-protocol/host-admin-v1";
 import { HOST_APPEARANCE_ROUTES, type ServerAppearance } from "@codebot/contracts/team-protocol/host-appearance-v1";
+import { HOST_BORROW_ROUTES } from "@codebot/contracts/team-protocol/host-borrow-v1";
 import { HOST_KEY_ROTATION_ROUTES } from "@codebot/contracts/team-protocol/host-key-rotation-v1";
 import { HOST_MEMBER_UPDATE_ROUTES } from "@codebot/contracts/team-protocol/host-member-update-v1";
 import { HOST_PERSONALITY_ROUTES } from "@codebot/contracts/team-protocol/host-personality-v1";
@@ -1330,6 +1331,13 @@ export function startProviderAccountSignInRelay(
   input: { provider: ProviderAccountRelayProvider; accountId: string | null },
 ): Effect.Effect<{ flowId: string }, TeamAdminRequestError> {
   return adminCall(() => request("POST", relay.start, decodeSignInRelayFlow, { ...input }));
+}
+
+export function startOwnAccountSignInRelay(
+  request: TeamApiRequest,
+  provider: ProviderAccountRelayProvider,
+): Effect.Effect<{ flowId: string }, TeamAdminRequestError> {
+  return adminCall(() => request("POST", HOST_BORROW_ROUTES.signIn, decodeSignInRelayFlow, { provider }));
 }
 
 export function startLinkSignInRelay(

@@ -1455,3 +1455,14 @@
 .project-role-menu {
   min-width: 180px;
 }
+
+.project-status-sharing {
+  display: flex;
+  align-items: center;
+  gap: var(--codebot-space-0-5);
+  min-width: 0;
+}
+
+.project-status-sharing .project-status-entry.ui-button {
+  flex: 1 1 auto;
+}
