@@ -336,6 +336,9 @@ async function writeThirdPartyLicenses(
   )?.[1];
   if (!host) throw new Error("rustc did not report its host target.");
   collectCargoLicenses(licenses, moonlightSource, host, environment);
+  if (licenses.problems.length > 0) {
+    throw new Error(`The runtime is missing licences:\n${licenses.problems.join("\n")}`);
+  }
   await rm(join(licensesRoot, "third-party"), { recursive: true, force: true });
   const index = await licenses.write(licensesRoot, target);
   const problems = verifyThirdPartyLicenses(dirname(licensesRoot), target, targetPlatform);

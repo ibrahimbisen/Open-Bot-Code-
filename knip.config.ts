@@ -65,6 +65,11 @@ const config: KnipConfig = {
     "gdbus",
     "import",
     "nvidia-smi",
+    "rustc",
+    "cygpath",
+    "pacman",
+    "dpkg",
+    "dpkg-query",
   ],
   workspaces: {
     ".": {

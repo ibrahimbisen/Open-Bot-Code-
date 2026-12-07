@@ -2,7 +2,10 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { createCodeBotLogger } from "@codebot/logging";
 import { z } from "zod";
+
+const logger = createCodeBotLogger("remote-desktop-runtime-licenses");
 
 const THIRD_PARTY_LICENSE_INDEX = "THIRD-PARTY-LICENSES.json";
 const VENDORED_LICENSE_ROOT = "vendor/remote-desktop/licenses";
@@ -60,11 +63,20 @@ const SUNSHINE_TOOLING_SUBMODULES = new Set([
 
 export class ThirdPartyLicenses {
   private readonly pending = new Map<string, PendingLicense>();
+  readonly problems: string[] = [];
 
   constructor(
     private readonly platform: RuntimePlatform,
     private readonly sourceRoot: string,
   ) {}
+
+  attempt(work: () => void): void {
+    try {
+      work();
+    } catch (error) {
+      this.problems.push(error instanceof Error ? error.message : String(error));
+    }
+  }
 
   add(entry: PendingLicense): void {
     const key = `${entry.usedBy}\u0000${entry.component}\u0000${entry.version}`;
@@ -129,16 +141,18 @@ export class ThirdPartyLicenses {
   addSunshineSubmodules(sunshineSource: string, submodules: Readonly<Record<string, string>>, required: string[]) {
     for (const path of required) {
       if (SUNSHINE_TOOLING_SUBMODULES.has(path)) continue;
-      const commit = submodules[path];
-      if (!commit) throw new Error(`The Sunshine submodule ${path} is not pinned.`);
-      const sources = licenseFiles(join(sunshineSource, ...path.split("/")), 0);
-      if (sources.length === 0) throw new Error(`The Sunshine submodule ${path} has no licence file.`);
-      this.add({
-        component: basename(path),
-        version: commit.slice(0, 12),
-        license: "see files",
-        usedBy: "sunshine",
-        sources,
+      this.attempt(() => {
+        const commit = submodules[path];
+        if (!commit) throw new Error(`The Sunshine submodule ${path} is not pinned.`);
+        const sources = licenseFiles(join(sunshineSource, ...path.split("/")), 0);
+        if (sources.length === 0) throw new Error(`The Sunshine submodule ${path} has no licence file.`);
+        this.add({
+          component: basename(path),
+          version: commit.slice(0, 12),
+          license: "see files",
+          usedBy: "sunshine",
+          sources,
+        });
       });
     }
   }
@@ -149,41 +163,48 @@ export class ThirdPartyLicenses {
     for (const name of readdirSync(deps)) {
       if (!name.endsWith("-src")) continue;
       const component = name.slice(0, -"-src".length);
-      const sources = licenseFiles(join(deps, name), 0);
-      if (sources.length === 0) throw new Error(`The Sunshine dependency ${component} has no licence file.`);
-      this.add({ component, version: "fetched", license: "see files", usedBy: "sunshine", sources });
+      this.attempt(() => {
+        const sources = licenseFiles(join(deps, name), 0);
+        if (sources.length === 0) throw new Error(`The Sunshine dependency ${component} has no licence file.`);
+        this.add({ component, version: "fetched", license: "see files", usedBy: "sunshine", sources });
+      });
     }
   }
 
   addFfmpegHeaders(): void {
     if (this.platform === "darwin") return;
-    for (const header of FFMPEG_HEADERS) this.addVendoredFfmpeg(header.component, header.license, header.directory);
+    for (const header of FFMPEG_HEADERS) {
+      this.attempt(() => this.addVendoredFfmpeg(header.component, header.license, header.directory));
+    }
   }
 
   addLinkedArchives(mapFile: string, build: string): void {
     const archives = linkedArchives(readFileSync(mapFile, "utf8"), this.platform);
     if (archives.length === 0) throw new Error(`The Sunshine link map lists no static libraries: ${mapFile}.`);
+    logger.info(`Static libraries in sunshine:\n${archives.join("\n")}`);
     const buildRoot = normalize(build);
-    for (const linked of archives) {
-      const archive = isAbsolute(linked) ? linked : resolve(build, linked);
-      const path = normalize(archive);
-      const name = basename(path).replace(/\.(a|lib)$/i, "");
-      if (path.startsWith(normalize(join(build, "_deps", "ffmpeg")))) {
-        const entry = FFMPEG_BUNDLE[name];
-        if (!entry) throw new Error(`The FFmpeg bundle library ${name} has no licence recorded for it.`);
-        this.addVendoredFfmpeg(entry.component, entry.license, entry.directory);
-        continue;
-      }
-      if (path.startsWith(buildRoot)) {
-        const dependency = /[\\/]_deps[\\/]([^\\/]+)-build[\\/]/.exec(path)?.[1];
-        if (dependency && !existsSync(join(build, "_deps", `${dependency}-src`))) {
-          throw new Error(`The Sunshine dependency ${dependency} is linked but its source has no licence.`);
-        }
-        continue;
-      }
-      if (isToolchainRuntime(path, this.platform)) continue;
-      this.addSystemArchive(archive);
+    for (const linked of archives) this.attempt(() => this.addLinkedArchive(linked, build, buildRoot));
+  }
+
+  private addLinkedArchive(linked: string, build: string, buildRoot: string): void {
+    const archive = isAbsolute(linked) ? linked : resolve(build, linked);
+    const path = normalize(archive);
+    const name = basename(archive).replace(/\.(a|lib)$/i, "");
+    if (path.startsWith(normalize(join(build, "_deps", "ffmpeg")))) {
+      const entry = FFMPEG_BUNDLE[name];
+      if (!entry) throw new Error(`The FFmpeg bundle library ${name} has no licence recorded for it.`);
+      this.addVendoredFfmpeg(entry.component, entry.license, entry.directory);
+      return;
     }
+    if (path.startsWith(buildRoot)) {
+      const dependency = /[\\/]_deps[\\/]([^\\/]+)-build[\\/]/.exec(path)?.[1];
+      if (dependency && !existsSync(join(build, "_deps", `${dependency}-src`))) {
+        throw new Error(`The Sunshine dependency ${dependency} is linked but its source has no licence.`);
+      }
+      return;
+    }
+    if (isToolchainRuntime(path, this.platform)) return;
+    this.addSystemArchive(archive);
   }
 
   private addVendoredFfmpeg(component: string, license: string, directory: string): void {
@@ -305,26 +326,28 @@ export function collectCargoLicenses(
       }),
     ),
   );
-  for (const crate of shippedCrates(metadata)) {
-    const directory = dirname(crate.manifest_path);
-    const depth = /-(sys|src)$/.test(crate.name) ? 4 : 0;
-    const sources = licenseFiles(directory, depth);
-    if (crate.license_file) {
-      const path = resolve(directory, crate.license_file);
-      if (existsSync(path) && !sources.some((item) => item.path === path)) sources.push({ path, name: basename(path) });
-    }
-    if (sources.length === 0) {
-      licenses.addSpdxFallback(crate.name, crate.version, crate.license ?? "", "moonlight-web-stream");
-      continue;
-    }
-    licenses.add({
-      component: crate.name,
-      version: crate.version,
-      license: crate.license ?? "see files",
-      usedBy: "moonlight-web-stream",
-      sources,
-    });
+  for (const crate of shippedCrates(metadata)) licenses.attempt(() => addCrate(licenses, crate));
+}
+
+function addCrate(licenses: ThirdPartyLicenses, crate: CargoPackage): void {
+  const directory = dirname(crate.manifest_path);
+  const depth = /-(sys|src)$/.test(crate.name) ? 4 : 0;
+  const sources = licenseFiles(directory, depth);
+  if (crate.license_file) {
+    const path = resolve(directory, crate.license_file);
+    if (existsSync(path) && !sources.some((item) => item.path === path)) sources.push({ path, name: basename(path) });
   }
+  if (sources.length === 0) {
+    licenses.addSpdxFallback(crate.name, crate.version, crate.license ?? "", "moonlight-web-stream");
+    return;
+  }
+  licenses.add({
+    component: crate.name,
+    version: crate.version,
+    license: crate.license ?? "see files",
+    usedBy: "moonlight-web-stream",
+    sources,
+  });
 }
 
 export function collectNpmLicenses(licenses: ThirdPartyLicenses, source: string, usedBy: string) {
@@ -333,12 +356,12 @@ export function collectNpmLicenses(licenses: ThirdPartyLicenses, source: string,
     if (!key.startsWith("node_modules/") || entry.dev || entry.devOptional) continue;
     const directory = join(source, ...key.split("/"));
     const name = key.slice(key.lastIndexOf("node_modules/") + "node_modules/".length);
-    if (!existsSync(directory)) {
-      if (entry.optional) continue;
-      throw new Error(`The npm package ${name} for ${usedBy} is not installed.`);
-    }
-    const license = typeof entry.license === "string" ? entry.license : "";
-    licenses.addDirectory(name, entry.version ?? "", license || "see files", usedBy, directory);
+    if (!existsSync(directory) && entry.optional) continue;
+    licenses.attempt(() => {
+      if (!existsSync(directory)) throw new Error(`The npm package ${name} for ${usedBy} is not installed.`);
+      const license = typeof entry.license === "string" ? entry.license : "";
+      licenses.addDirectory(name, entry.version ?? "", license || "see files", usedBy, directory);
+    });
   }
 }
 
