@@ -57,6 +57,7 @@ const SERVICES = packageTests(
   "thread-notifications",
   "routine-pause-resume",
   "routine-timezone-move",
+  "leftover-limits",
   "routine-overnight-window",
   "agent-waits-tools",
   "agent-waits-side-thread",

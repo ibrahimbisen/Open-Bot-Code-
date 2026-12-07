@@ -6,15 +6,16 @@ import type {
   ConversationMessageSender,
   HostProviderAccounts,
   ProviderAccountPool,
+  StartAgentTaskInput,
   TeamMemberSummary,
 } from "@codebot/contracts/ipc";
 import { createCodeBotLogger, toLogValue } from "@codebot/logging";
 import { Effect } from "effect";
-import type { AgentService } from "../../backend/agent-service";
 import type { TeamApiLeftover } from "../team-api/dependencies";
 import { memberSender } from "../team-api/request-helpers";
 import type { LeftoverAccountRef } from "./leftover-model";
 import {
+  type LeftoverAgent,
   type LeftoverJobStart,
   type LeftoverPersonInfo,
   type LeftoverReminderEvent,
@@ -34,14 +35,24 @@ export type LeftoverAccountsOf = (
   known: readonly LeftoverAccountRef[],
 ) => readonly LeftoverAccountRef[];
 
+type AgentEventListener = (event: AgentEvent, memberId?: string) => void;
+
+export interface LeftoverAgentsPort {
+  getUsage(): Effect.Effect<AccountUsage, unknown>;
+  getProviderAccountUsage(): Effect.Effect<AccountUsage, unknown>;
+  listAgents(): readonly LeftoverAgent[];
+  startTask(input: StartAgentTaskInput, sender?: ConversationMessageSender): Effect.Effect<{ id: string }, unknown>;
+  listTasks(agentId: string): { tasks: readonly { id: string; state: string }[] };
+  emit(name: "event", event: AgentEvent, memberId?: string): boolean;
+  on(name: "event", listener: AgentEventListener): unknown;
+  off(name: "event", listener: AgentEventListener): unknown;
+}
+
 export type LeftoverJobStarter = (start: LeftoverJobStart) => Effect.Effect<{ taskId: string | null }, unknown>;
 
 export interface LeftoverHostOptions {
   path: string;
-  agents: Pick<
-    AgentService,
-    "getUsage" | "getProviderAccountUsage" | "listAgents" | "startTask" | "listTasks" | "emit" | "on" | "off"
-  >;
+  agents: LeftoverAgentsPort;
   providerAccounts: { list(): Omit<HostProviderAccounts, "pools">; pools(): { pools: PoolRow[] } };
   team: {
     configured: boolean;
