@@ -56,6 +56,7 @@
 @import "@codebot/ui/features/usage/agent-usage-report.css";
 @import "@codebot/ui/features/usage/usage-machine-meter.css";
 @import "./features/usage/usage.css";
+@import "./features/leftover/leftover.css";
 @import "dockview-core/dist/styles/dockview.css";
 @import "./features/projects/projects.css";
 @import "./features/schedule/schedule.css";
@@ -75,6 +76,7 @@
 @import "./features/crm/crm-page.css";
 @import "./features/live-pages/live-pages.css";
 @import "./features/browser/browsers-page.css";
+@import "./features/computers/computers-page.css";
 @import "@codebot/ui/features/settings/opencode-key-dialog.css";
 @import "./features/settings/settings-mobile-connect.css";
 @import "@codebot/ui/features/settings/integration-layout.css";

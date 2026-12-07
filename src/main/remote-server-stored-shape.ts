@@ -22,6 +22,7 @@ export interface StoredRemoteServer {
   username: string;
   encryptedToken: string;
   remoteDesktopAvailable: boolean;
+  hostPlatform?: HostPlatform;
   logoVersion?: string | null;
   appearance?: ServerAppearance | null;
   role: TeamRole;
@@ -33,6 +34,9 @@ export interface StoredRemoteServer {
   storageGb?: number;
   paymentRequired?: true;
 }
+
+const HOST_PLATFORMS = ["darwin", "win32", "linux"] as const;
+export type HostPlatform = (typeof HOST_PLATFORMS)[number];
 
 interface PreservedRemoteServer {
   beforeId: string | null;
@@ -193,6 +197,7 @@ function readStoredRemoteServer(value: unknown): StoredRemoteServer | null {
     username: value.username,
     encryptedToken: value.encryptedToken,
     remoteDesktopAvailable: value.remoteDesktopAvailable ?? false,
+    ...(isOneOf(HOST_PLATFORMS, value.hostPlatform) ? { hostPlatform: value.hostPlatform } : {}),
     ...(value.logoVersion === undefined ? {} : { logoVersion: value.logoVersion }),
     role: value.role,
     ...(value.transport === undefined ? {} : { transport: value.transport }),

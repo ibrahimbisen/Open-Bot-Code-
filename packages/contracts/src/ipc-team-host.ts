@@ -81,6 +81,7 @@ export interface ServerSummary {
   state: ServerConnectionState;
   apiUrl: string | null;
   remoteDesktopAvailable: boolean;
+  platform?: RemoteDesktopCapabilities["platform"];
   logoUrl: string | null;
   appearance?: ServerAppearance | null;
   role: TeamRole | null;

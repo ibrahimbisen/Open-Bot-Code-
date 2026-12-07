@@ -18,6 +18,7 @@ the engine that CodeBot keeps.
 | [user-guide.md](user-guide.md) | How to use CodeBot: projects, chats, panels, replies, commands, folder lock, themes |
 | [home-server.md](home-server.md) | Home server: update server, Nextcloud login, account service, Signal and TURN |
 | [account-service.md](account-service.md) | Account service, Nextcloud, Signal and TURN in detail |
+| [leftover-limits.md](leftover-limits.md) | Everyone's leftover limits, reminders, jobs, and the hooks for own logins and the machine picker |
 | [folder-lock.md](folder-lock.md), [themes.md](themes.md), [local-models.md](local-models.md) | Design notes of these parts |
 | [engine-reference.md](engine-reference.md) | Long text of the upstream README: provider setup, data folders, attachments |
 

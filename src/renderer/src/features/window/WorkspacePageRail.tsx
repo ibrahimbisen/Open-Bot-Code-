@@ -8,7 +8,7 @@ import { useText } from "@codebot/ui/text";
 import { Show } from "solid-js";
 import { appPort } from "../../app-port";
 import { useLayout } from "../../layout";
-import { LivePagesPage, WorkflowsPage } from "../../lazy-views";
+import { ComputersPage, LivePagesPage, WorkflowsPage } from "../../lazy-views";
 import { usePlatform } from "../../platform";
 import { useProviders } from "../../providers";
 import { useAdvancedFeatures } from "../advanced/advanced-features-context";
@@ -136,6 +136,8 @@ export function WorkspacePageRail(props: { hidden: boolean; projects?: boolean }
       onPreloadLivePages={() => void LivePagesPage.preload()}
       onBrowsers={browsersAvailable() ? windowPage.openBrowsers : undefined}
       browserTabCount={advanced.browserEnabled() ? browserTabs.browserTabs().filter(agentBrowserTab).length : 0}
+      onComputers={platform.chatWindow === null ? windowPage.openComputers : undefined}
+      onPreloadComputers={() => void ComputersPage.preload()}
       onProviders={openProviders()}
       onCrm={crmRailAction()}
       onCrmConnectors={crmConnectorsAction()}

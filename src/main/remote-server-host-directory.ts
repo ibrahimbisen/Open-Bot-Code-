@@ -151,6 +151,7 @@ export function reconcileWebRtcHosts(input: WebRtcHostReconciliationInput): WebR
     if (input.isConnected(server.id) && server.publicKey === refreshed.publicKey) {
       refreshed.remoteDesktopAvailable = server.remoteDesktopAvailable;
     }
+    if (server.hostPlatform !== undefined) refreshed.hostPlatform = server.hostPlatform;
     if (server.appearance !== undefined && (refreshed.appearance === undefined || input.isConnected(server.id)))
       refreshed.appearance = server.appearance;
     return [refreshed];

@@ -8,6 +8,9 @@ export const AgentTemplateInstall = lazy(() =>
 export const AgentUsagePanel = lazy(() =>
   import("./features/usage/AgentUsagePanel").then((module) => ({ default: module.AgentUsagePanel })),
 );
+export const LeftoverSection = lazy(() =>
+  import("./features/leftover/LeftoverSection").then((module) => ({ default: module.LeftoverSection })),
+);
 export const LibraryPanel = lazy(() =>
   import("./features/files/LibraryPanel").then((module) => ({ default: module.LibraryPanel })),
 );
@@ -17,6 +20,9 @@ export const LivePagesPage = lazy(() =>
 );
 export const BrowsersPage = lazy(() =>
   import("./features/browser/BrowsersPage").then((module) => ({ default: module.BrowsersPage })),
+);
+export const ComputersPage = lazy(() =>
+  import("./features/computers/ComputersPage").then((module) => ({ default: module.ComputersPage })),
 );
 export const CrmScreen = lazy(() =>
   import("./features/crm/CrmScreen").then((module) => ({ default: module.CrmScreen })),

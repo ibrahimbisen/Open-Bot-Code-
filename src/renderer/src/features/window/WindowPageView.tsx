@@ -1,6 +1,15 @@
 import { useText } from "@codebot/ui/text";
 import { Loading, Match, Show, Switch } from "solid-js";
-import { AgentUsagePanel, BrowsersPage, CrmPage, LibraryPanel, LivePagesPage, WorkflowsPage } from "../../lazy-views";
+import {
+  AgentUsagePanel,
+  BrowsersPage,
+  ComputersPage,
+  CrmPage,
+  LeftoverSection,
+  LibraryPanel,
+  LivePagesPage,
+  WorkflowsPage,
+} from "../../lazy-views";
 import { SkillsMarketplace } from "../../WorkspaceOverlays";
 import { SchedulePanel } from "../schedule/SchedulePanel";
 import { useServers } from "../servers/servers-context";
@@ -23,13 +32,14 @@ export function WindowPageView() {
     servers().find((server) => server.id === serverId)?.name ?? t("app.page.serverFallback");
   const livePages = () => windowPage.page() === "livePages";
   const browsers = () => windowPage.page() === "browsers";
+  const computers = () => windowPage.page() === "computers";
   return (
     <Show
       when={windowPage.page() !== "pricing"}
       fallback={<div class="window-page-portal" ref={windowPage.setPricingMount} />}
     >
       <Show
-        when={settingsKind() || livePages() || browsers() ? null : usage.state.serverId}
+        when={settingsKind() || livePages() || browsers() || computers() ? null : usage.state.serverId}
         fallback={
           <Show
             when={settingsKind()}
@@ -44,6 +54,11 @@ export function WindowPageView() {
                 <Match when={browsers()}>
                   <Loading>
                     <BrowsersPage />
+                  </Loading>
+                </Match>
+                <Match when={computers()}>
+                  <Loading>
+                    <ComputersPage />
                   </Loading>
                 </Match>
               </Switch>
@@ -63,6 +78,13 @@ export function WindowPageView() {
                   agentId={usage.state.agentId}
                   onBack={usage.closeUsage}
                   machine={<UsageMachine serverId={serverId()} />}
+                  leftover={
+                    <Show when={usage.state.agentId === undefined}>
+                      <Loading>
+                        <LeftoverSection serverId={serverId()} />
+                      </Loading>
+                    </Show>
+                  }
                 />
               </Loading>
             }

@@ -178,6 +178,7 @@ interface HostServiceOptions {
   hiddenAgents?: ForwardedApiOptions["hiddenAgents"];
   routineRunPlaces?: ForwardedApiOptions["routineRunPlaces"];
   agentNotificationLevels?: AgentNotificationLevelStore;
+  leftover?: ForwardedApiOptions["leftover"];
   sidebarPins?: SidebarPinStore;
   agentAccess?: AgentAccessStore;
   serverAudit?: Pick<ServerAuditStore, "read" | "record">;
@@ -534,6 +535,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...(options.agentNotificationLevels === undefined
         ? {}
         : { agentNotificationLevels: this.#agentNotificationLevels(options.agentNotificationLevels) }),
+      ...(options.leftover === undefined ? {} : { leftover: options.leftover }),
       ...(options.sidebarPins === undefined ? {} : { sidebarPins: this.#sidebarPins(options.sidebarPins) }),
       ...(options.agentAccess === undefined ? {} : { agentAccess: options.agentAccess }),
       ...(options.serverAudit === undefined ? {} : { serverAudit: options.serverAudit }),
@@ -1370,6 +1372,14 @@ export class HostService extends EventEmitter<HostEvents> {
     (operation) => this.#memberWrites.withPermit(operation),
     (operation) => this.#provide(operation),
   ).bind(this);
+
+  memberAgentLevel(memberId: string, agentId: string): AgentAccessLevel {
+    return this.#api.agentLevel(memberId, agentId);
+  }
+
+  pushLeftover(memberId: string, event: Extract<AgentEvent, { type: "leftover-reminder" }>): void {
+    this.#pushNotifications?.leftover(memberId, event);
+  }
 
   getPresence(): TeamPresenceSnapshot {
     return this.#api.getPresence();

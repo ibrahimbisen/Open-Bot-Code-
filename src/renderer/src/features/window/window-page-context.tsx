@@ -15,11 +15,14 @@ export type WindowPage =
   | "library"
   | "livePages"
   | "browsers"
+  | "computers"
   | "crm"
   | "marketplace"
   | "settings"
   | "server-settings"
   | "pricing";
+
+type LocalPage = "livePages" | "browsers" | "computers";
 
 export type WindowPageKind = "agents" | "settings" | "titled";
 
@@ -47,7 +50,7 @@ const context = createSimpleContext({
     const [serverSettingsQuery, setServerSettingsQuery] = createSignal("");
     const [openFirstServerSectionRequest, setOpenFirstServerSectionRequest] = createSignal(0);
 
-    const [localPage, setLocalPage] = createSignal<"livePages" | "browsers" | null>(null);
+    const [localPage, setLocalPage] = createSignal<LocalPage | null>(null);
     let localPageTrigger: HTMLElement | null = null;
     const closeLocalPage = () => setLocalPage(null);
 
@@ -130,7 +133,7 @@ const context = createSimpleContext({
       if (untrack(serverSettings.serverSettingsOpen)) untrack(() => serverSettings.openServerSettings(serverId, null));
     });
 
-    function openLocalPage(page: "livePages" | "browsers", source: HTMLElement | null): void {
+    function openLocalPage(page: LocalPage, source: HTMLElement | null): void {
       leavePricing();
       localPageTrigger = source;
       settings.setAppSettingsOpen(false);
@@ -222,6 +225,12 @@ const context = createSimpleContext({
         openLocalPage("browsers", source);
       },
       closeBrowsers() {
+        leaveLocalPage();
+      },
+      openComputers(source: HTMLElement | null) {
+        openLocalPage("computers", source);
+      },
+      closeComputers() {
         leaveLocalPage();
       },
       openCrm(source: HTMLElement | null, connectors = false) {
