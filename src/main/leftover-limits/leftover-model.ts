@@ -82,7 +82,7 @@ export function matchesRule(
   );
 }
 
-export function leastLeft(account: Pick<LeftoverAccount, "fiveHour" | "weekly">): number | null {
+function leastLeft(account: Pick<LeftoverAccount, "fiveHour" | "weekly">): number | null {
   const lefts = [account.fiveHour, account.weekly].flatMap((window) => (window ? [window.leftPercent] : []));
   return lefts.length === 0 ? null : Math.min(...lefts);
 }

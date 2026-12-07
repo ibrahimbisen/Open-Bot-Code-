@@ -31,6 +31,7 @@ import {
   type LeftoverAccountsOf,
   type LeftoverAgentsPort,
   OWNER_LEFTOVER_KEY,
+  ownerHoldsHostAccounts,
 } from "../src/main/leftover-limits/leftover-host";
 import { accountKey, type LeftoverAccountRef } from "../src/main/leftover-limits/leftover-model";
 import type { LeftoverAgent, LeftoverReminderEvent } from "../src/main/leftover-limits/leftover-service";
@@ -290,6 +291,8 @@ try {
     await runCauseEffect(plain.store.load());
     const view = await runCauseEffect(plain.service.overview(owner));
     assert.equal(view.people.find((person) => person.personId === ADA_MEMBER)?.accounts.length, 0);
+    const known = [{ provider: "codex" as const, accountId: ADA_CODEX }];
+    assert.deepEqual(ownerHoldsHostAccounts({ key: ADA_MEMBER, name: "Ada", owner: false }, known), []);
     assert.ok((view.people.find((person) => person.self)?.accounts.length ?? 0) > 0);
     const message = await refusal(plain.service.addJob(ada, { prompt: "Tidy docs", agentId: "agent-owner" }));
     assert.equal(message, sourceText("error.team.leftoverNotOwnAccount"));

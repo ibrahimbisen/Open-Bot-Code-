@@ -20,7 +20,7 @@ export interface LeftoverPersonRecord {
   reminded: Record<string, number>;
 }
 
-export const EMPTY_LEFTOVER_RECORD: LeftoverPersonRecord = {
+const EMPTY_LEFTOVER_RECORD: LeftoverPersonRecord = {
   settings: DEFAULT_LEFTOVER_SETTINGS,
   jobs: [],
   started: [],

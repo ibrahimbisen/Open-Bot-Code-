@@ -48,7 +48,7 @@ export interface LeftoverAgentsPort {
   off(name: "event", listener: AgentEventListener): unknown;
 }
 
-export type LeftoverJobStarter = (start: LeftoverJobStart) => Effect.Effect<{ taskId: string | null }, unknown>;
+type LeftoverJobStarter = (start: LeftoverJobStart) => Effect.Effect<{ taskId: string | null }, unknown>;
 
 export interface LeftoverHostOptions {
   path: string;

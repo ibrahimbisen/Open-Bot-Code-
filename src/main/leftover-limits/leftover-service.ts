@@ -383,7 +383,7 @@ export class LeftoverService {
   }
 }
 
-export function agentAccounts(agent: LeftoverAgent): LeftoverAccountRef[] {
+function agentAccounts(agent: LeftoverAgent): LeftoverAccountRef[] {
   const choices = [
     { provider: agent.provider, accountId: agent.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID },
     ...(agent.pendingRuntime
