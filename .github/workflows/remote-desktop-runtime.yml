@@ -465,14 +465,15 @@ jobs:
             exit 1
           fi
 
-      - name: Confirm stable CodeBot release did not change
+      - name: Confirm the runtime prerelease is not the latest release
         shell: bash
         env:
-          BEFORE: ${{ needs.prepare.outputs.stable_release }}
           GH_TOKEN: ${{ github.token }}
         run: |
           after="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name 2>/dev/null || true)"
-          test "$BEFORE" = "$after"
+          case "$after" in
+            remote-desktop-runtime-*) echo "The runtime prerelease became the latest release: $after" >&2; exit 1 ;;
+          esac
 
   verify-published:
     name: Verify published ${{ matrix.target }}

@@ -366,7 +366,31 @@
       "win32-x64": ["sunshine.exe", "web-server.exe", "streamer.exe"],
       "linux-x64": ["sunshine", "web-server", "streamer"]
     },
-    "releaseArtifacts": {}
+    "releaseArtifacts": {
+      "darwin-arm64": {
+        "asset": "remote-desktop-runtime-darwin-arm64.tar.gz",
+        "sha256": "d315f42229f66a5b3a66ede87f7ca6383b22bc80a9b372a09333d4ba6d88cbab"
+      },
+      "darwin-x64": {
+        "asset": "remote-desktop-runtime-darwin-x64.tar.gz",
+        "sha256": "60b1566498438fb254952f8050e5e514b5262e3dc9504ce939c5db04e4ca5c93"
+      },
+      "win32-x64": {
+        "asset": "remote-desktop-runtime-win32-x64.tar.gz",
+        "sha256": "a519190f5e9df4017d90fde3caa64f1562ae26856c9496bff1a50a09f069371b"
+      },
+      "linux-x64": {
+        "asset": "remote-desktop-runtime-linux-x64.tar.gz",
+        "sha256": "d76effee698f6e72cb15fdbde6d6ae04501eb111b9369a1b63537adbff0472cc"
+      }
+    },
+    "artifactRelease": {
+      "repository": "ibrahimbisen/Open-Bot-Code-",
+      "tag": "remote-desktop-runtime-a9c3a7d6c3addff3773dc49e6a7b90de50654338ae4a0f4825d2d13fbc0afafe",
+      "inputDigest": "a9c3a7d6c3addff3773dc49e6a7b90de50654338ae4a0f4825d2d13fbc0afafe",
+      "manifestAsset": "remote-desktop-runtime-manifest.json",
+      "manifestSha256": "3ac7caedd50e85287e8fc67df1b867127c5cefe213d5c44a01cf244a63b233b9"
+    }
   },
   "bun": {
     "registry": "https://registry.npmjs.org",
