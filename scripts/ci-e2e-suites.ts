@@ -44,6 +44,7 @@ const SERVICES = packageTests(
   "conversation-ownership",
   "team-webrtc-wire-parity",
   "remote-viewer-proxy",
+  "remote-desktop-sound-monitors",
   "server-safe-mode",
   "team-session-revoke",
   "sign-in-relay-paste",
