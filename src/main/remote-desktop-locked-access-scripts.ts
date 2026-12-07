@@ -2,7 +2,7 @@ import { join, win32 } from "node:path";
 
 export const WINDOWS_LOCKED_ACCESS_SERVICE = "OpenBotCodeRemoteDesktop";
 export const WINDOWS_LOCKED_ACCESS_SERVICE_FILE = "codebot-remote-desktop-service.exe";
-export const MAC_LOGIN_WINDOW_AGENT_LABEL = "app.openbotcode.remote-desktop.loginwindow";
+const MAC_LOGIN_WINDOW_AGENT_LABEL = "app.openbotcode.remote-desktop.loginwindow";
 export const MAC_LOGIN_WINDOW_AGENT_PLIST = `/Library/LaunchAgents/${MAC_LOGIN_WINDOW_AGENT_LABEL}.plist`;
 export const MAC_LOGIN_WINDOW_HELPER_DIRECTORY = "/Library/PrivilegedHelperTools/OpenBot Code Remote Desktop";
 export const MAC_LOGIN_WINDOW_STATE_DIRECTORY = "/Library/Application Support/OpenBot Code/Remote Desktop";
@@ -37,7 +37,7 @@ export function windowsLockedAccessLayout(
   };
 }
 
-export function windowsServiceSecurity(userSid: string): string {
+function windowsServiceSecurity(userSid: string): string {
   if (!SECURITY_IDENTIFIER.test(userSid)) throw new Error("The Windows account identifier is not valid.");
   return `${WINDOWS_SERVICE_SDDL_BASE}(A;;CCLCSWRPWPDTLOCRRC;;;${userSid})`;
 }
@@ -77,8 +77,7 @@ export function windowsInstallScript(input: {
     "New-Item -ItemType Directory -Force -Path $state | Out-Null",
     "Invoke-Checked 'icacls.exe' @($state, '/setowner', '*S-1-5-18', '/Q')",
     "Invoke-Checked 'icacls.exe' @($state, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', ('*' + $sid + ':(OI)(CI)RX'), '/Q')",
-    "Invoke-Checked 'sc.exe' @('create', $name, 'binPath=', ('\"' + $executable + '\"'), 'start=', 'demand', 'obj=', 'LocalSystem', 'DisplayName=', 'OpenBot Code remote desktop (locked screen)')",
-    "Invoke-Checked 'sc.exe' @('description', $name, 'Lets OpenBot Code show the lock screen, the sign-in screen and administrator prompts to its remote desktop. It runs only while a remote desktop session uses it.')",
+    "New-Service -Name $name -BinaryPathName ('\"' + $executable + '\"') -StartupType Manual -DisplayName 'OpenBot Code remote desktop (locked screen)' -Description 'Lets OpenBot Code show the lock screen, the sign-in screen and administrator prompts to its remote desktop. It runs only while a remote desktop session uses it.' | Out-Null",
     `Invoke-Checked 'sc.exe' @('sdset', $name, ${powerShellText(security)})`,
     "",
   ].join("\r\n");
@@ -145,7 +144,7 @@ export interface MacLoginWindowCredentials {
   port: number;
 }
 
-export function macLoginWindowAgentPlist(): string {
+function macLoginWindowAgentPlist(): string {
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
@@ -183,7 +182,7 @@ export function macLoginWindowAgentPlist(): string {
   ].join("\n");
 }
 
-export function macLoginWindowSunshineConfig(port: number): string {
+function macLoginWindowSunshineConfig(port: number): string {
   const state = (name: string) => join(MAC_LOGIN_WINDOW_STATE_DIRECTORY, name);
   return [
     "sunshine_name = CodeBot Remote Desktop",

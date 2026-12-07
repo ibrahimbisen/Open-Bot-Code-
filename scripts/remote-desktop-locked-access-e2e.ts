@@ -221,11 +221,8 @@ async function windowsChecks(): Promise<void> {
   check("win32: the service starts only on demand", /START_TYPE\s*:\s*3\s+DEMAND_START/u.test(configuration));
   check("win32: the service path is quoted", configuration.includes(`"${layout.serviceExecutable}"`), configuration);
   const security = run("sc.exe", ["sdshow", WINDOWS_LOCKED_ACCESS_SERVICE]);
-  check(
-    "win32: the signed-in user may start and stop the service",
-    security.includes(`;;;${userSid})`),
-    security.trim(),
-  );
+  const userAce = new RegExp(`\\(A;;[A-Z]*RPWP[A-Z]*;;;(?:${userSid}${userSid.endsWith("-500") ? "|LA" : ""})\\)`, "u");
+  check("win32: the signed-in user may start and stop the service", userAce.test(security), security.trim());
   const owner = run("powershell.exe", [
     "-NoProfile",
     "-Command",

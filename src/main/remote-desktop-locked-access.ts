@@ -27,11 +27,11 @@ import type { RemoteDesktopRuntimePaths } from "./remote-desktop-runtime-artifac
 import { RemoteWorkflowError } from "./remote-service-effects";
 import { type RemoteRuntimeSpawn, sunshinePasswordHash } from "./sunshine-moonlight-runtime";
 
-export const MAC_LOGIN_WINDOW_SUNSHINE_PORT = 48_300;
+const MAC_LOGIN_WINDOW_SUNSHINE_PORT = 48_300;
 const LOGIN_WINDOW_CREDENTIALS_FILE = "remote-desktop-login-window.json";
 const WINDOWS_SERVICE_MISSING = 1060;
 
-export interface LockedAccessCommandResult {
+interface LockedAccessCommandResult {
   code: number;
   stdout: string;
 }
