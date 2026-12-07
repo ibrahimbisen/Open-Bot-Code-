@@ -177,7 +177,9 @@ export class HostBorrowService {
       ownerOf: (accountId) => this.#ownerOf(accountId),
       pendingOwner: (provider) => {
         const pending = this.#pending;
-        return pending && pending.provider === provider && pending.until > Date.now() ? pending.memberId : null;
+        return pending && pending.provider === provider && pending.until > this.#now().getTime()
+          ? pending.memberId
+          : null;
       },
       claimNew: (provider, accountId, owner) => {
         if (this.#pending?.provider === provider && this.#pending.memberId === owner) this.#pending = null;
@@ -247,7 +249,7 @@ export class HostBorrowService {
   }
 
   beginSignIn(memberId: string, provider: AgentProviderId): void {
-    this.#pending = { provider, memberId, until: Date.now() + SIGN_IN_CLAIM_MS };
+    this.#pending = { provider, memberId, until: this.#now().getTime() + SIGN_IN_CLAIM_MS };
   }
 
   endSignIn(memberId: string): void {
@@ -314,7 +316,8 @@ export class HostBorrowService {
     for (const member of this.#members())
       if (member.role === "member" && !people.has(member.id)) people.set(member.id, []);
     const idle = this.#dependencies.idleSeconds();
-    const pausedUntil = this.#pausedUntil !== null && this.#pausedUntil > Date.now() ? this.#pausedUntil : null;
+    const pausedUntil =
+      this.#pausedUntil !== null && this.#pausedUntil > this.#now().getTime() ? this.#pausedUntil : null;
     return {
       settings,
       ...this.state(),
@@ -337,14 +340,15 @@ export class HostBorrowService {
     this: HostBorrowService,
     settings: HostBorrowSettings,
   ) {
+    const previous = this.#store.get().settings.mode;
     yield* this.#store.update((file) => ({ ...file, settings }));
-    if (this.state().borrowable) this.#pausedUntil = null;
+    if (settings.mode !== previous) this.#pausedUntil = null;
     this.tick();
     return this.overview();
   }).bind(this);
 
   readonly stopAll = Effect.fn("HostBorrowService.stopAll")(function* (this: HostBorrowService) {
-    this.#pausedUntil = Date.now() + STOP_PAUSE_MS;
+    this.#pausedUntil = this.#now().getTime() + STOP_PAUSE_MS;
     const borrowed = new Set(
       this.#dependencies.service
         .listAgents()

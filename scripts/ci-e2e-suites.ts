@@ -263,6 +263,7 @@ const DESKTOP = [
     "projects",
     "provider-detection",
     "provider-many-accounts",
+    "host-borrow",
     "provider-runtime-blocked",
     "provider-runtime-kernel",
     "provider-update-only-copy",
