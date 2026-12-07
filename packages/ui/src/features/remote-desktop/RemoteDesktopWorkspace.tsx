@@ -125,7 +125,7 @@ export function RemoteDesktopWorkspace(props: RemoteDesktopWorkspaceProps) {
     if (!session) return;
     viewerFrame?.contentWindow?.postMessage(
       { source: "codebot-remote-desktop", type: "audio", muted: soundMuted() },
-      new URL(session.viewerUrl).origin,
+      viewerTargetOrigin(session.viewerUrl),
     );
   };
 
@@ -361,6 +361,11 @@ export function RemoteDesktopWorkspace(props: RemoteDesktopWorkspaceProps) {
       </main>
     </Portal>
   );
+}
+
+function viewerTargetOrigin(viewerUrl: string): string {
+  const origin = new URL(viewerUrl).origin;
+  return origin === "null" ? "*" : origin;
 }
 
 function DesktopEmptyState(props: { title: string; message: string }) {
