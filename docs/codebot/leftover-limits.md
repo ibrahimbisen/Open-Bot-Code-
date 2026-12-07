@@ -23,6 +23,12 @@ The provider terms allow each person's agents to use only that person's own subs
 | Hook | Default on `main` | Use |
 | --- | --- | --- |
 | `accountsOf(person, known)` | `ownerHoldsHostAccounts`: the owner holds every host account, members hold none | Own logins for members: return the accounts that the member signed in to on the host |
-| `startJob({ personKey, agentId, prompt, account })` | `agents.startTask` as the person | Machine picker: start the job on the chosen computer, but keep `account` |
+| `startJob({ personKey, agentId, prompt, account })` | `agents.startTask` as the person | Start the job in another way, but keep `account` |
 
 Until members have their own logins on a host, members see no accounts and cannot add jobs.
+
+The Auto computer choice (`packages/ui/src/features/servers/machine-pick.ts`) picks a computer when
+someone creates a new agent. A leftover job runs on an agent that already exists, and its account
+is on the computer of that agent, so the job does not use the picker. To run jobs on a picked
+computer later, pass a `startJob` hook that starts the job there with the same person's account on
+that computer.

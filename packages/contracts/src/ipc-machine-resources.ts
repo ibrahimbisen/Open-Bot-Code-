@@ -16,6 +16,7 @@ export interface MachineMetrics {
   memoryTotalBytes: number | null;
   cpuPercent: number | null;
   cpuMillicores: number;
+  gpuPercent?: number | null;
   checkedAt: string;
 }
 
@@ -64,6 +65,7 @@ export function machineMetricTone(percent: number | null, level: number | null):
 const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 const isNullableCount = (value: unknown): value is number | null => value === null || isCount(value);
+const isPercent = (value: unknown): value is number => isCount(value) && value <= 100;
 const isLevel = (value: unknown): value is number =>
   isCount(value) && value >= MACHINE_ALERT_LEVEL_MIN && value <= MACHINE_ALERT_LEVEL_MAX;
 
@@ -77,6 +79,7 @@ export function decodeMachineMetrics(value: unknown): MachineMetrics {
     !isNullableCount(value.memoryTotalBytes) ||
     !(value.cpuPercent === null || (isCount(value.cpuPercent) && value.cpuPercent <= 100)) ||
     !isCount(value.cpuMillicores) ||
+    !(value.gpuPercent === undefined || value.gpuPercent === null || isPercent(value.gpuPercent)) ||
     !isString(value.checkedAt) ||
     value.checkedAt.length > 64
   )
@@ -89,6 +92,7 @@ export function decodeMachineMetrics(value: unknown): MachineMetrics {
     memoryTotalBytes: value.memoryTotalBytes,
     cpuPercent: value.cpuPercent,
     cpuMillicores: value.cpuMillicores,
+    ...(value.gpuPercent === undefined ? {} : { gpuPercent: value.gpuPercent }),
     checkedAt: value.checkedAt,
   };
 }
