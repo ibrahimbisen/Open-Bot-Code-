@@ -1,0 +1,158 @@
+name: RD-2 runtime build check (temporary, test branch only)
+
+on:
+  push:
+    branches: ["test/rd-2"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: darwin
+            architecture: arm64
+            target: darwin-arm64
+          - os: windows-2025
+            platform: win32
+            architecture: x64
+            target: win32-x64
+          - os: ubuntu-24.04
+            platform: linux
+            architecture: x64
+            target: linux-x64
+    env:
+      CODEBOT_ALLOW_RUNTIME_SOURCE_BUILD: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Set up Windows Node.js
+        if: runner.os == 'Windows'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+
+      - name: Export Windows tool paths
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "CODEBOT_BUN_DIR=$(Split-Path (Get-Command bun).Source -Parent)" >> $env:GITHUB_ENV
+          "CODEBOT_CARGO_DIR=$(Split-Path (Get-Command cargo).Source -Parent)" >> $env:GITHUB_ENV
+          "CODEBOT_NODE_DIR=$(Split-Path (Get-Command node).Source -Parent)" >> $env:GITHUB_ENV
+          "CODEBOT_PERL_DIR=$(Split-Path (Get-Command perl).Source -Parent)" >> $env:GITHUB_ENV
+
+      - name: Install macOS build dependencies
+        if: runner.os == 'macOS'
+        run: |
+          brew install cmake ninja node pkgconf icu4c@78 miniupnpc openssl@3 opus
+          if brew list openssl@4 >/dev/null 2>&1; then brew unlink openssl@4; fi
+          brew link --force --overwrite openssl@3
+
+      - name: Set up Windows build dependencies
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@e9898307ac31d1a803454791be09ab9973336e1c # v2.31.1
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-boost
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-cppwinrt
+            mingw-w64-ucrt-x86_64-curl-winssl
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-graphviz
+            mingw-w64-ucrt-x86_64-MinHook
+            mingw-w64-ucrt-x86_64-miniupnpc
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-nlohmann-json
+            mingw-w64-ucrt-x86_64-onevpl
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-opus
+            mingw-w64-ucrt-x86_64-toolchain
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake gcc-14 g++-14 ninja-build pkg-config clang libclang-dev \
+            libcap-dev libcurl4-openssl-dev libdrm-dev libevdev-dev libgbm-dev libminiupnpc-dev libnuma-dev \
+            libopus-dev libpulse-dev libssl-dev libsystemd-dev systemd-dev libudev-dev libva-dev libwayland-dev \
+            libx11-dev libxcb-shm0-dev libxcb-xfixes0-dev libxcb1-dev libxfixes-dev libxrandr-dev libxtst-dev \
+            python3-jinja2 python3-setuptools
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build runtime on Linux
+        if: runner.os == 'Linux'
+        env:
+          CC: gcc-14
+          CXX: g++-14
+          CMAKE_GENERATOR: Ninja
+        run: bun run build:remote-desktop-runtime
+
+      - name: Build runtime on macOS
+        if: runner.os == 'macOS'
+        env:
+          CMAKE_GENERATOR: Ninja
+        run: bun run build:remote-desktop-runtime
+
+      - name: Build runtime on Windows
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        env:
+          CMAKE_GENERATOR: Ninja
+        run: |
+          native_perl="$(cygpath "$CODEBOT_PERL_DIR")/perl.exe"
+          "$native_perl" -e 'die "Windows Perl is required\n" unless $^O eq "MSWin32";'
+          export OPENSSL_SRC_PERL="$(cygpath -w "$native_perl")"
+          export PATH="$PATH:$(cygpath "$CODEBOT_BUN_DIR"):$(cygpath "$CODEBOT_CARGO_DIR"):$(cygpath "$CODEBOT_NODE_DIR")"
+          bun run build:remote-desktop-runtime
+
+      - name: Verify runtime
+        shell: bash
+        run: bun scripts/verify-remote-desktop-runtime.ts ${{ matrix.platform == 'win32' && '--windows' || matrix.platform == 'linux' && '--linux' || '' }}
+
+      - name: Run macOS smoke test
+        if: runner.os == 'macOS'
+        run: bun run test:remote-desktop-runtime
+
+      - name: Run Linux smoke test
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libxtst6
+          xvfb-run -a bun run test:remote-desktop-runtime
+
+      - name: Check the live display endpoint is in Sunshine
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          binary="$(find build/remote-desktop-runtime -type f \( -name sunshine -o -name Sunshine \) | head -n 1)"
+          strings "$binary" | grep -F '/api/codebot/display$'
+
+      - name: Upload runtime build
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: rd2-remote-desktop-runtime-${{ matrix.target }}
+          path: build/remote-desktop-runtime
+          if-no-files-found: error
+          retention-days: 7
