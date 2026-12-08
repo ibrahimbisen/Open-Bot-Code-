@@ -1,0 +1,22 @@
+[package]
+name = "codebot-tauri-shell"
+description = "Tauri 2 shell spike: runs the existing SolidJS renderer in WKWebView with an ipcRenderer shim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "codebot-tauri-shell"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

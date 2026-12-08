@@ -1,0 +1,153 @@
+// Spike entry. ?mode=mock (default): real App on the preview mock window.codebot.
+// ?mode=bridge: real src/preload/index.ts bundled with the Tauri electron shim; calls go to Rust `ipc_invoke`.
+// ?mode=compat: WKWebView probe table. All modes report to Rust `spike_report` for measurement.
+import { render } from "@solidjs/web";
+
+// WKWebView has no requestIdleCallback; src/renderer/src/completion-sound.ts calls it unguarded.
+// Shell-side polyfill for the spike; the proper fix is a guard in the renderer.
+if (typeof window.requestIdleCallback !== "function") {
+  window.requestIdleCallback = (cb) =>
+    window.setTimeout(() => cb({ didTimeout: false, timeRemaining: () => 8 }), 1) as unknown as number;
+  window.cancelIdleCallback = (id) => window.clearTimeout(id);
+}
+
+const params = new URLSearchParams(location.search);
+const mode = params.get("mode") ?? "mock";
+const tauri = (window as unknown as { __TAURI__?: { core: { invoke: (c: string, a?: unknown) => Promise<unknown> } } }).__TAURI__;
+const report = (kind: string, data: unknown) => tauri?.core.invoke("spike_report", { kind, data: JSON.stringify(data) });
+const root = document.getElementById("root") as HTMLElement;
+
+async function startMock() {
+  const [{ WindowBackdropBubbles }, { CodeBotPlayground }, { syncAppearance }, { syncLogoColor }] = await Promise.all([
+    import("../../../../src/renderer/src/features/window/backdrop-bubbles"),
+    import("../../../../src/renderer/src/preview/CodeBotPlayground"),
+    import("../../../../src/renderer/src/appearance-choice"),
+    import("../../../../src/renderer/src/logo-color"),
+    import("../../../../src/renderer/src/styles.css"),
+  ]);
+  // The renderer reads window.codebot during start-up; the playground replaces this mock with its own.
+  const { createMockCodeBot } = await import("../../../../src/renderer/src/preview/mock-codebot");
+  window.codebot = createMockCodeBot().api;
+  syncAppearance({ windowGlass: true });
+  syncLogoColor();
+  render(
+    () => (
+      <WindowBackdropBubbles>
+        <CodeBotPlayground />
+      </WindowBackdropBubbles>
+    ),
+    root,
+  );
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  await report("first-paint", { ms: performance.now(), mode });
+}
+
+async function startBridge() {
+  await import("../../../../src/preload/index");
+  const api = (window as unknown as { codebot: Record<string, unknown> }).codebot;
+  const groups = Object.keys(api);
+  const methodCount = groups.reduce((n, g) => {
+    const v = api[g];
+    return n + (typeof v === "object" && v ? Object.keys(v).length : 1);
+  }, 0);
+  const results: Record<string, string> = {};
+  const probe = async (label: string, f: () => Promise<unknown>) => {
+    try {
+      results[label] = `ok: ${JSON.stringify(await f()).slice(0, 120)}`;
+    } catch (e) {
+      results[label] = `rejected: ${String(e).slice(0, 160)}`;
+    }
+  };
+  const raw = tauri!.core.invoke;
+  await probe("raw ipc_invoke spike:ping", () => raw("ipc_invoke", { channel: "spike:ping", args: [{ n: 1 }] }));
+  await probe("raw ipc_invoke unknown channel", () => raw("ipc_invoke", { channel: "nope", args: [] }));
+  const events: unknown[] = [];
+  await probe("event round trip", async () => {
+    const ev = tauri as unknown as { event: { listen: (n: string, cb: (e: unknown) => void) => Promise<unknown> } };
+    await ev.event.listen("codebot://ipc", (e) => events.push(e));
+    await raw("ipc_invoke", { channel: "spike:emit", args: [] });
+    await new Promise((r) => setTimeout(r, 200));
+    return events.length;
+  });
+  const text = `window.codebot installed by real preload: ${groups.length} top-level members, ~${methodCount} methods.\n` +
+    Object.entries(results).map(([k, v]) => `${k} -> ${v}`).join("\n");
+  root.innerHTML = `<pre style="color:#ddd;background:#111;padding:16px;font:13px ui-monospace">${text.replace(/</g, "&lt;")}</pre>`;
+  await report("bridge", { groups: groups.length, methodCount, results });
+}
+
+async function startCompat() {
+  await import("../../../../src/renderer/src/styles.css");
+  const { runProbes } = await import("./compat");
+  const probes = await runProbes();
+  const counts = { pass: 0, warn: 0, fail: 0 };
+  for (const p of probes) counts[p.status]++;
+  const color = { pass: "#4ade80", warn: "#fbbf24", fail: "#f87171" } as const;
+  root.innerHTML =
+    `<div style="padding:12px;background:#0b0b0d;color:#ddd;font:12px ui-monospace;min-height:100vh"><h3>WKWebView compat: ${counts.pass} pass / ${counts.warn} warn / ${counts.fail} fail</h3>` +
+    probes
+      .map(
+        (p) =>
+          `<div><span style="color:${color[p.status]}">${p.status.toUpperCase().padEnd(4)}</span> [${p.group}] ${p.name} - ${p.detail.replace(/</g, "&lt;")}</div>`,
+      )
+      .join("") +
+    "</div>";
+  await report("compat", { ua: navigator.userAgent, counts, probes });
+  installManualPanel();
+}
+
+const starters = { mock: startMock, bridge: startBridge, compat: startCompat } as const;
+(starters[mode as keyof typeof starters] ?? startMock)().catch((e) => {
+  root.innerHTML = `<pre style="color:#f88">${String(e?.stack ?? e)}</pre>`;
+  void report("error", { message: String(e?.stack ?? e) });
+});
+
+// Manual / gesture probes: clipboard needs a user gesture; drag-drop and IME need real OS input.
+function installManualPanel() {
+  const panel = document.createElement("div");
+  panel.style.cssText = "position:fixed;right:12px;top:12px;width:360px;padding:12px;background:#1b1b22;color:#ddd;font:12px ui-monospace;border:1px solid #444;border-radius:8px";
+  panel.innerHTML = `<button id="clip" style="padding:6px 10px">Run clipboard probes (user gesture)</button>
+    <div id="clipout" style="margin:6px 0;white-space:pre-wrap"></div>
+    <div id="drop" style="height:70px;border:2px dashed #888;display:grid;place-items:center">drop files here</div>
+    <div id="dropout" style="white-space:pre-wrap;margin:6px 0"></div>
+    <input id="ime" placeholder="type / IME here" style="width:100%;padding:4px" />
+    <div id="imeout" style="white-space:pre-wrap;margin:6px 0"></div>
+    <div id="keys" style="white-space:pre-wrap"></div>`;
+  document.body.append(panel);
+  const $ = (id: string) => panel.querySelector<HTMLElement>(`#${id}`) as HTMLElement;
+  $("clip").addEventListener("click", async () => {
+    const { clipboardChecks } = await import("./compat");
+    const out: import("./compat").Probe[] = [];
+    await clipboardChecks(out);
+    $("clipout").textContent = out.map((p) => `${p.status} ${p.name}: ${p.detail.slice(0, 80)}`).join("\n");
+    await report("clipboard-gesture", out);
+  });
+  const log: unknown[] = [];
+  const drop = $("drop");
+  drop.addEventListener("dragover", (e) => e.preventDefault());
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const files = [...(e.dataTransfer?.files ?? [])].map((f) => f.name);
+    log.push({ html5: files, text: e.dataTransfer?.getData("text/plain") });
+    $("dropout").textContent = JSON.stringify(log);
+    void report("dnd", log);
+  });
+  tauri?.core && (tauri as unknown as { event: { listen: (n: string, cb: (e: { payload: unknown }) => void) => void } }).event.listen("tauri://drag-drop", (e) => {
+    log.push({ tauri: e.payload });
+    $("dropout").textContent = JSON.stringify(log);
+    void report("dnd", log);
+  });
+  const imeLog: string[] = [];
+  const ime = $("ime") as HTMLInputElement;
+  for (const t of ["compositionstart", "compositionupdate", "compositionend"])
+    ime.addEventListener(t, (e) => {
+      imeLog.push(`${t}:${(e as CompositionEvent).data}`);
+      $("imeout").textContent = imeLog.join(" ");
+      void report("ime", imeLog);
+    });
+  const keys: string[] = [];
+  window.addEventListener("keydown", (e) => {
+    keys.push(`${e.metaKey ? "Cmd+" : ""}${e.ctrlKey ? "Ctrl+" : ""}${e.shiftKey ? "Shift+" : ""}${e.key}`);
+    $("keys").textContent = `keydown: ${keys.slice(-8).join(" ")}`;
+    void report("keys", keys);
+  });
+}
