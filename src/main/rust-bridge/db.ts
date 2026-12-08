@@ -71,10 +71,10 @@ export function spawnRustAgentDatabaseHost(binary = resolveRustDatabaseHostBinar
 }
 
 /**
- * Off by default. CODEBOT_RUST_MAIN_DB=1 will make Rust the ONLY writer of `codebot.db` (see
- * docs/rust-migration/main-db-plan.md). Nothing in the app reads this yet: the Rust layer (`codebot_db::store`,
- * `schema`, `memory`) is finished and tested, but the bridge endpoints (`db:*` in codebot-core) and the TS
- * `CodeBotDatabase` switch come in the next slice. Never turn it on together with the TS migrator on the same file.
+ * Off by default. CODEBOT_RUST_MAIN_DB=1 makes Rust the ONLY writer of `codebot.db` (see
+ * docs/rust-migration/main-db-plan.md): `DatabaseCore` does not open the file (`rustOwnsMainDatabase` in
+ * database-core.ts reads the same variable), codebot-core registers the `db:*` endpoints, and `db-main.ts` is the
+ * TS facade. Never turn it on together with the TS migrator on the same file.
  */
 export function rustMainDatabaseEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   const value = env.CODEBOT_RUST_MAIN_DB?.trim().toLowerCase();

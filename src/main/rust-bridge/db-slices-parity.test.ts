@@ -1,0 +1,406 @@
+// @vitest-environment node
+// biome-ignore-all lint/plugin: JSON payloads cross the bridge as generic records.
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: fixture data is plain JSON; test agents are partial summaries.
+// Makes the slice fixtures for the Rust database layer (crates/db/tests/slices/fixtures.json): memory search and paging,
+// agent roster, and the usage tables. Each case is a script: seed SQL with fixed ids and times, then calls named like the
+// `db:*` endpoints with the result the TypeScript code gave. `crates/db/tests/slices.rs` replays the script through
+// `MainDb::call` on a fresh Rust database and requires the same results and the same table dumps.
+// Run with CODEBOT_DB_WRITE_SLICE_FIXTURES=1 to write the file (Node 22+). Without it the test checks the file is current.
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Effect } from "effect";
+import { describe, expect, it } from "vitest";
+import { AgentMemoryStore } from "../../backend/agent-memory-store";
+import { CodeBotDatabase } from "../../backend/codebot-database";
+
+const FIXTURES = join(import.meta.dirname, "..", "..", "..", "crates", "db", "tests", "slices", "fixtures.json");
+
+type Step =
+  | { kind: "sql"; sql: string; params: (string | number | null)[] }
+  | { kind: "call"; method: string; params: Record<string, unknown>; result: unknown }
+  | { kind: "dump"; tables: Record<string, Record<string, unknown>[]> };
+
+interface Scenario {
+  name: string;
+  steps: Step[];
+}
+
+const json = <T>(value: T): T => JSON.parse(JSON.stringify(value ?? null));
+
+async function open(): Promise<{ database: CodeBotDatabase; close: () => void }> {
+  const dir = mkdtempSync(join(tmpdir(), "codebot-slices-"));
+  const database = new CodeBotDatabase(dir);
+  await Effect.runPromise(database.initialize());
+  return {
+    database,
+    close: () => {
+      database.close();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+class Recorder {
+  readonly steps: Step[] = [];
+  constructor(readonly database: CodeBotDatabase) {}
+  sql(sql: string, ...params: (string | number | null)[]): void {
+    this.database.connection.prepare(sql).run(...params);
+    this.steps.push({ kind: "sql", sql, params });
+  }
+  call(method: string, params: Record<string, unknown>, run: () => unknown): unknown {
+    let result: unknown;
+    try {
+      result = json(run());
+    } catch (error) {
+      result = {
+        error: error instanceof Error ? error.message : String(error),
+        code: (error as { code?: string }).code,
+      };
+    }
+    this.steps.push({ kind: "call", method, params, result });
+    return result;
+  }
+  dump(tables: Record<string, string>): void {
+    const out: Record<string, Record<string, unknown>[]> = {};
+    for (const [table, query] of Object.entries(tables))
+      out[table] = json(this.database.connection.prepare(query).all());
+    this.steps.push({ kind: "dump", tables: out });
+  }
+}
+
+const MEMORY_SQL = `INSERT INTO projection_agent_memories
+  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`;
+
+async function memoryScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  try {
+    const recorder = new Recorder(database);
+    const store = new AgentMemoryStore(database);
+    const rows: [string, string, string, string, string | null, string | null][] = [
+      ["m01", "a1", "The user prefers dark mode in every editor", "manual", null, null],
+      ["m02", "a1", "Deploys go through the staging server first", "automatic", "t1", "github.com"],
+      ["m03", "a1", "Remember: coffee order is a flat white", "manual", null, null],
+      ["m04", "a1", "東京のオフィスは渋谷にあります", "manual", null, null],
+      ["m05", "a1", "Uses PostgreSQL migrations, never edits applied ones", "automatic", "t2", "example.com"],
+      ["m06", "a1", "tokenizer settings live in the config folder", "automatic", "t3", "github.com"],
+      ["m07", "a2", "Other agent memory about dark mode", "manual", null, null],
+      ["m08", "a1", "Café ritual: ünïcode letters and 日本語テキスト mixed", "manual", null, null],
+    ];
+    for (let index = 0; index < 40; index++)
+      rows.push([
+        `p${String(index).padStart(2, "0")}`,
+        "a3",
+        `Paged memory ${index} ${"x".repeat(380)}`,
+        "manual",
+        null,
+        null,
+      ]);
+    for (const [id, agent, text, origin, turn, site] of rows) {
+      const minute = String(rows.findIndex((row) => row[0] === id) % 50).padStart(2, "0");
+      const created = `2026-03-01T10:${minute}:00.000Z`;
+      recorder.sql(MEMORY_SQL, id, agent, text, text.toLowerCase(), origin, turn, created, created, site);
+    }
+    recorder.sql(
+      "UPDATE agent_memory_selections SET inclusion = 'essential', user_controlled = 1, revision = 2 WHERE memory_id = ?",
+      "m03",
+    );
+    recorder.sql(
+      "UPDATE projection_agent_memories SET updated_at = ? WHERE memory_id = ?",
+      "2026-03-02T00:00:00.000Z",
+      "m05",
+    );
+    const agent = (agentId: string) => ({ agentId });
+    recorder.call("db:memory.list", agent("a1"), () => store.list("a1"));
+    recorder.call("db:memory.get", { agentId: "a1", memoryId: "m02" }, () => store.get("a1", "m02"));
+    recorder.call("db:memory.get", { agentId: "a2", memoryId: "m02" }, () => store.get("a2", "m02"));
+    recorder.call("db:memory.count", agent("a1"), () => store.count("a1"));
+    recorder.call("db:memory.listSelections", agent("a1"), () => store.listSelections("a1"));
+    recorder.call("db:memory.selectionState", agent("a1"), () => store.selectionState("a1"));
+    recorder.call("db:memory.listForSites", { agentId: "a1", sites: ["github.com", "example.com"], limit: 5 }, () =>
+      store.listForSites("a1", ["github.com", "example.com"], 5),
+    );
+    recorder.call("db:memory.listForSites", { agentId: "a1", sites: [], limit: 5 }, () =>
+      store.listForSites("a1", [], 5),
+    );
+    const queries: [string, number | undefined][] = [
+      ["dark mode", undefined],
+      ["dark", 1],
+      ["postgres migrations", 5],
+      ["tokenizing", 5],
+      ["flat white coffee", 3],
+      ["渋谷", 5],
+      ["日本語", 5],
+      ["unicode", 5],
+      ["café", 5],
+      ["nothing matches this", 5],
+      ["", 5],
+      ["  !!  ", 5],
+      ["dark", 0],
+      ["dark", 11],
+      ["x".repeat(257), 5],
+      ["paged memory", 10],
+    ];
+    for (const [query, limit] of queries) {
+      const params = limit === undefined ? { agentId: "a1", query } : { agentId: "a1", query, limit };
+      recorder.call("db:memory.search", params, () => store.search("a1", query, limit));
+    }
+    recorder.call("db:memory.search", { agentId: "a3", query: "paged memory", limit: 10 }, () =>
+      store.search("a3", "paged memory", 10),
+    );
+    recorder.call("db:memory.listPage", { agentId: "a1", after: null }, () => store.listPage("a1", null));
+    recorder.call("db:memory.listPage", { agentId: "a1", after: "m03" }, () => store.listPage("a1", "m03"));
+    // Pages of an agent whose memories are too large for one page: follow the cursors.
+    let cursor: string | null = null;
+    for (let page = 0; page < 6; page++) {
+      const after: string | null = cursor;
+      const result = recorder.call("db:memory.listPage", { agentId: "a3", after }, () =>
+        store.listPage("a3", after),
+      ) as {
+        nextCursor?: string | null;
+      };
+      cursor = result.nextCursor ?? null;
+      if (cursor === null) break;
+    }
+    return { name: "memory", steps: recorder.steps };
+  } finally {
+    close();
+  }
+}
+
+const AGENT_TABLES = {
+  projection_agents:
+    "SELECT agent_id, thread_id, model, updated_at, sort_order, agent_json, last_event_sequence FROM projection_agents ORDER BY agent_id",
+  projection_threads: "SELECT * FROM projection_threads ORDER BY thread_id",
+  orchestration_events:
+    "SELECT sequence, command_id, aggregate_type, aggregate_id, event_type, payload_json FROM orchestration_events ORDER BY sequence",
+  orchestration_command_receipts:
+    "SELECT command_id, first_sequence, last_sequence, result_json FROM orchestration_command_receipts ORDER BY command_id",
+};
+
+function agent(id: string, name: string, extra: Record<string, unknown> = {}): { id: string; [key: string]: unknown } {
+  return {
+    id,
+    name,
+    model: "gpt-5",
+    threadId: `thread-${id}`,
+    updatedAt: "2026-04-01T08:00:00.000Z",
+    provider: "codex",
+    ...extra,
+  };
+}
+
+async function rosterScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  try {
+    const recorder = new Recorder(database);
+    const replace = (
+      commandId: string,
+      agents: { id: string }[],
+      eventType: string,
+      modelChange?: Record<string, unknown>,
+    ) => {
+      const params = {
+        commandId,
+        agentsJson: agents.map((entry) => JSON.stringify(entry)),
+        eventType,
+        payloadJson: JSON.stringify(modelChange ? { agents, modelChange } : { agents }),
+      };
+      recorder.call("db:roster.replace", params, () =>
+        database.replaceAgents(commandId, agents as never, eventType, modelChange as never),
+      );
+      recorder.dump(AGENT_TABLES);
+    };
+    const reads = () => {
+      recorder.call("db:roster.list", {}, () => ({
+        agentsJson: database.listAgents().map((entry) => JSON.stringify(entry)),
+      }));
+      recorder.call("db:roster.latest", {}, () => ({
+        agentsJson: database.latestRosterAgents().map((entry) => JSON.stringify(entry)),
+      }));
+      recorder.call("db:roster.unclaimedThreads", {}, () => database.unclaimedThreads());
+    };
+    const a = agent("a", "Alpha");
+    const b = agent("b", "Beta", { effort: "high" });
+    const c = agent("c", "Gamma", { threadId: null });
+    reads();
+    replace("roster:1", [a, b, c], "agents.synced");
+    reads();
+    // Reorder, change B, drop C: unchanged agents keep their rows, older roster events are pruned.
+    const b2 = agent("b", "Beta renamed", { effort: "low", updatedAt: "2026-04-02T08:00:00.000Z" });
+    replace("roster:2", [b2, a], "agents.synced");
+    // A thread of an unknown agent is unclaimed until an agent owns it.
+    recorder.sql(
+      "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, ?, ?, 0)",
+      "orphan-thread",
+      "ghost",
+      "Orphan",
+      "2026-04-01T00:00:00.000Z",
+      "2026-04-01T00:00:00.000Z",
+    );
+    reads();
+    // A model change keeps its event through later pruning.
+    const modelChange = {
+      initiatingAgentId: "a",
+      targetAgentId: "b",
+      previous: { provider: "codex", model: "gpt-5", reasoningEffort: "low" },
+      next: { provider: "codex", model: "gpt-5.5", reasoningEffort: "high" },
+    };
+    replace(
+      "roster:3",
+      [agent("b", "Beta renamed", { model: "gpt-5.5", updatedAt: "2026-04-03T08:00:00.000Z" }), a],
+      "agent.model-changed",
+      modelChange,
+    );
+    replace("roster:4", [a, agent("d", "Delta")], "agents.synced");
+    // The same command again does nothing.
+    replace("roster:4", [a], "agents.synced");
+    // Same agents, thread title changed behind the roster's back: claim_thread_projection repairs it.
+    recorder.sql("UPDATE projection_threads SET title = ? WHERE thread_id = ?", "stale", "thread-a");
+    replace("roster:5", [a, agent("d", "Delta")], "agents.synced");
+    reads();
+    return { name: "roster", steps: recorder.steps };
+  } finally {
+    close();
+  }
+}
+
+const USAGE_TABLES = {
+  agent_usage_activity:
+    "SELECT agent_id, activity_id, session_id, turn_id, provider, model, kind FROM agent_usage_activity ORDER BY agent_id, activity_id",
+  agent_usage_skill_loads: "SELECT * FROM agent_usage_skill_loads ORDER BY agent_id, load_id",
+};
+
+async function usageScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  try {
+    const recorder = new Recorder(database);
+    const record = `INSERT INTO agent_usage_records
+      (agent_id, record_id, session_id, turn_id, provider, model, occurred_at, tokens_json, estimated_cost_usd, rate_basis, recorded_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)`;
+    const seeds: [string, string, string, string, string, string, string][] = [
+      ["a1", "r1", "s1", "t1", "claude", "sonnet", '{"uncachedInput":10,"cachedInput":5,"cacheCreation":0,"output":7}'],
+      ["a1", "r2", "s1", "t1", "claude", "sonnet", '{"uncachedInput":1,"cachedInput":0,"cacheCreation":2,"output":3}'],
+      ["a1", "r3", "s1", "t1", "claude", "opus", '{"uncachedInput":4,"cachedInput":4,"cacheCreation":4,"output":null}'],
+      ["a1", "r4", "s1", "t1", "claude", "opus", '{"uncachedInput":4,"cachedInput":4,"cacheCreation":4,"output":9}'],
+      ["a1", "r5", "s1", "t2", "codex", "gpt-5", '{"uncachedInput":99,"cachedInput":0,"cacheCreation":0,"output":1}'],
+      ["a2", "r6", "s9", "t1", "codex", "gpt-5", '{"uncachedInput":50,"cachedInput":0,"cacheCreation":0,"output":1}'],
+    ];
+    for (const [agentId, id, session, turn, provider, model, tokens] of seeds)
+      recorder.sql(
+        record,
+        agentId,
+        id,
+        session,
+        turn,
+        provider,
+        model,
+        "2026-05-01T12:00:00.000Z",
+        tokens,
+        "2026-05-01T12:00:00.000Z",
+      );
+    recorder.sql(
+      record,
+      "a1",
+      "old",
+      "s1",
+      "t1",
+      "claude",
+      "sonnet",
+      "2026-04-01T12:00:00.000Z",
+      '{"uncachedInput":1000,"cachedInput":0,"cacheCreation":0,"output":0}',
+      "2026-04-01T12:00:00.000Z",
+    );
+    recorder.sql(
+      "INSERT INTO agent_usage_activity VALUES (?, ?, ?, ?, ?, ?, 'turn', ?)",
+      "a1",
+      "turn:s1:t1",
+      "s1",
+      "t1",
+      "claude",
+      "sonnet",
+      "2026-05-01T12:00:00.000Z",
+    );
+    const turn = { agentId: "a1", sessionId: "s1", turnId: "t1" };
+    recorder.call("db:usage.turnModel", turn, () => database.usage.turnModel("a1", "s1", "t1"));
+    recorder.call("db:usage.turnModel", { ...turn, turnId: "none" }, () =>
+      database.usage.turnModel("a1", "s1", "none"),
+    );
+    recorder.call("db:usage.reroute", { ...turn, model: "haiku" }, () =>
+      database.usage.reroute("a1", "s1", "t1", "haiku"),
+    );
+    recorder.call("db:usage.turnModel", turn, () => database.usage.turnModel("a1", "s1", "t1"));
+    recorder.call("db:usage.startTurn", { ...turn, turnId: "t3", provider: "grok", model: "grok-4" }, () =>
+      database.usage.startTurn("a1", "s1", "t3", "grok", "grok-4"),
+    );
+    // A second start for the same turn is ignored.
+    recorder.call("db:usage.startTurn", { ...turn, turnId: "t3", provider: "grok", model: "other" }, () =>
+      database.usage.startTurn("a1", "s1", "t3", "grok", "other"),
+    );
+    for (const [agentId, turnId, since] of [
+      ["a1", "t1", "2026-05-01T00:00:00.000Z"],
+      ["a1", "t1", "2026-03-01T00:00:00.000Z"],
+      ["a1", "t2", "2026-05-01T00:00:00.000Z"],
+      ["a1", "none", "2026-05-01T00:00:00.000Z"],
+      ["a2", "t1", "2026-05-01T00:00:00.000Z"],
+    ] as const)
+      recorder.call("db:usage.readTurn", { agentId, turnId, since }, () =>
+        database.usage.readTurn(agentId, turnId, since),
+      );
+    // Skill loads: TypeScript prices them; the fixture keeps the price it computed and the Rust side stores it.
+    const skill = {
+      agentId: "a1",
+      sessionId: "s1",
+      turnId: "t1",
+      itemId: "item-1",
+      provider: "claude",
+      model: "claude-sonnet-5-5",
+      skill: "pdf",
+      tokens: 1200,
+      occurredAt: "2026-05-01T12:30:00.000Z",
+    };
+    for (const sample of [
+      skill,
+      skill,
+      { ...skill, itemId: "item-2", tokens: null },
+      { ...skill, itemId: "item-3", provider: "nobody", model: "nothing", tokens: 50 },
+    ]) {
+      database.usage.recordSkillLoad(sample);
+      const stored = database.connection
+        .prepare("SELECT estimated_cost_usd AS cost FROM agent_usage_skill_loads WHERE agent_id = ? AND load_id = ?")
+        .get(sample.agentId, JSON.stringify([sample.sessionId, sample.itemId, sample.skill])) as {
+        cost: number | null;
+      };
+      recorder.steps.push({
+        kind: "call",
+        method: "db:usage.recordSkillLoad",
+        params: { ...sample, cost: stored.cost },
+        result: null,
+      });
+    }
+    recorder.dump(USAGE_TABLES);
+    return { name: "usage", steps: recorder.steps };
+  } finally {
+    close();
+  }
+}
+
+async function build(): Promise<Scenario[]> {
+  return [await memoryScenario(), await rosterScenario(), await usageScenario()];
+}
+
+describe("slice fixtures for the Rust database layer", () => {
+  it("are current (or are written with CODEBOT_DB_WRITE_SLICE_FIXTURES=1)", async () => {
+    const scenarios = await build();
+    // The memory scenario really exercises paging and the byte budget.
+    const pages = scenarios[0]?.steps.filter((step) => step.kind === "call" && step.method === "db:memory.listPage");
+    expect(pages?.length).toBeGreaterThan(3);
+    const text = `${JSON.stringify(scenarios, null, 1)}\n`;
+    if (process.env.CODEBOT_DB_WRITE_SLICE_FIXTURES === "1") {
+      writeFileSync(FIXTURES, text);
+      return;
+    }
+    expect(JSON.parse(readFileSync(FIXTURES, "utf8"))).toEqual(JSON.parse(text));
+  });
+});

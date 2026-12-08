@@ -14,6 +14,7 @@ codebot-bridge = { path = "../bridge" }
 codebot-workspace = { path = "../workspace" }
 codebot-catalog = { path = "../catalog" }
 codebot-os = { path = "../os" }
+codebot-db = { path = "../db" }
 codebot-runtime = { path = "../runtime", features = ["rpc"] }
 codebot-workflows = { path = "../workflows" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }

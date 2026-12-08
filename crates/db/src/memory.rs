@@ -661,3 +661,199 @@ fn forget_events_before(db: &CodeBotDb, memory_id: &str, deletion_sequence: i64)
     )?;
     Ok(())
 }
+
+// ---- search and paging (moved from codebot-catalog so the SQL lives in one place) ----------
+
+pub const SEARCH_QUERY_MESSAGE: &str = "Enter one or more search words, up to 256 characters.";
+
+/// A memory with its selection, as `AgentMemoryStore.#retrieved` returns it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RetrievedMemory {
+    #[serde(flatten)]
+    pub memory: Memory,
+    pub inclusion: String,
+    pub user_controlled: bool,
+    pub revision: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryPage {
+    pub memories: Vec<RetrievedMemory>,
+    pub has_more: bool,
+    /// Only present on `list_page` results.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next_cursor: Option<Option<String>>,
+}
+
+fn term_pattern() -> &'static regex::Regex {
+    static TERM: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"[\p{L}\p{N}\p{M}]+").expect("regex"));
+    &TERM
+}
+
+impl AgentMemoryStore<'_> {
+    fn retrieved(&self, agent_id: &str, memory_id: &str) -> Result<RetrievedMemory> {
+        match (self.get(agent_id, memory_id)?, self.get_selection(agent_id, memory_id)?) {
+            (Some(memory), Some(selection)) => Ok(RetrievedMemory {
+                memory,
+                inclusion: selection.inclusion,
+                user_controlled: selection.user_controlled,
+                revision: selection.revision,
+            }),
+            _ => Err(gone()),
+        }
+    }
+
+    /// `AgentMemoryStore.search(agentId, query, limit)`.
+    pub fn search(&self, agent_id: &str, query: &str, limit: usize) -> Result<MemoryPage> {
+        use std::collections::BTreeSet;
+        let terms: Vec<&str> = term_pattern().find_iter(query).map(|m| m.as_str()).collect();
+        if utf16_len(query) > 256 || terms.is_empty() || !(1..=10).contains(&limit) {
+            return Err(memory_error("query", SEARCH_QUERY_MESSAGE));
+        }
+        let mut seen = BTreeSet::new();
+        let mut parts: Vec<String> = Vec::new();
+        for term in &terms {
+            let letters: Vec<char> = term.chars().collect();
+            let mut candidates = vec![format!("\"{term}\"")];
+            if letters.len() >= 6 {
+                let keep = 4.max(letters.len() - 3);
+                candidates.push(format!("\"{}\"*", letters[..keep].iter().collect::<String>()));
+            }
+            for candidate in candidates {
+                if seen.insert(candidate.clone()) {
+                    parts.push(candidate);
+                }
+            }
+        }
+        let expression = parts.join(" OR ");
+        let indexed: Vec<String> = {
+            let mut statement = self.db.connection().prepare(
+                "SELECT m.memory_id FROM agent_memory_search JOIN projection_agent_memories m ON m.rowid = agent_memory_search.rowid
+       WHERE agent_memory_search MATCH ? AND m.agent_id = ?
+       ORDER BY bm25(agent_memory_search), m.updated_at DESC, m.memory_id LIMIT ?",
+            )?;
+            statement
+                .query_map(params![expression, agent_id, (limit + 1) as i64], |r| r.get(0))?
+                .collect::<std::result::Result<_, _>>()?
+        };
+        let ids: Vec<String> = if indexed.len() > limit {
+            indexed
+        } else {
+            let unique: Vec<&str> = {
+                let mut s = BTreeSet::new();
+                terms.iter().copied().filter(|t| s.insert(*t)).collect()
+            };
+            let clauses = vec!["text LIKE ?"; unique.len()].join(" OR ");
+            let sql = format!(
+                "SELECT memory_id, text FROM projection_agent_memories
+       WHERE agent_id = ? AND ({clauses})
+       ORDER BY updated_at DESC, memory_id"
+            );
+            let mut values: Vec<rusqlite::types::Value> = vec![agent_id.to_string().into()];
+            values.extend(unique.iter().map(|t| rusqlite::types::Value::from(format!("%{t}%"))));
+            let mut statement = self.db.connection().prepare(&sql)?;
+            let rows: Vec<(String, String)> = statement
+                .query_map(rusqlite::params_from_iter(values), |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<std::result::Result<_, _>>()?;
+            let mut merged = indexed;
+            for (id, text) in rows {
+                if unique.iter().any(|t| unindexed_term_matches(t, &text)) && !merged.contains(&id) {
+                    merged.push(id);
+                }
+            }
+            merged.truncate(limit + 1);
+            merged
+        };
+        let mut memories: Vec<RetrievedMemory> = Vec::new();
+        let mut has_more = ids.len() > limit;
+        for id in ids.iter().take(limit) {
+            let memory = self.retrieved(agent_id, id)?;
+            memories.push(memory);
+            let probe = serde_json::json!({ "memories": memories, "hasMore": false }).to_string();
+            if probe.len() > AGENT_MEMORY_CONTEXT_BUDGET_BYTES {
+                memories.pop();
+                has_more = true;
+                break;
+            }
+        }
+        Ok(MemoryPage { memories, has_more, next_cursor: None })
+    }
+
+    /// `AgentMemoryStore.listPage(agentId, after)`.
+    pub fn list_page(&self, agent_id: &str, after: Option<&str>) -> Result<MemoryPage> {
+        let ids: Vec<String> = {
+            let mut statement = self.db.connection().prepare(
+                "SELECT memory_id FROM projection_agent_memories WHERE agent_id = ? AND (? IS NULL OR memory_id > ?)
+       ORDER BY memory_id LIMIT 26",
+            )?;
+            statement.query_map(params![agent_id, after, after], |r| r.get(0))?.collect::<std::result::Result<_, _>>()?
+        };
+        let mut has_more = ids.len() > 25;
+        let mut memories: Vec<RetrievedMemory> = Vec::new();
+        for id in ids.iter().take(25) {
+            let memory = self.retrieved(agent_id, id)?;
+            memories.push(memory);
+            let probe = serde_json::json!({ "memories": memories, "hasMore": true, "nextCursor": id }).to_string();
+            if probe.len() > AGENT_MEMORY_CONTEXT_BUDGET_BYTES {
+                memories.pop();
+                has_more = true;
+                break;
+            }
+        }
+        let next = if has_more { memories.last().map(|m| m.memory.id.clone()) } else { None };
+        Ok(MemoryPage { memories, has_more, next_cursor: Some(next) })
+    }
+}
+
+// ---- unindexed (CJK and similar) term matching --------------------------------------------
+
+fn is_unspaced_script(c: char) -> bool {
+    matches!(c as u32,
+        0x4E00..=0x9FFF | 0x3400..=0x4DBF | 0x20000..=0x2A6DF | 0x2A700..=0x2EBEF | 0x30000..=0x323AF | 0xF900..=0xFAFF | 0x2E80..=0x2FDF | 0x3005 | 0x3007 | 0x3021..=0x3029 | 0x3038..=0x303B // Han
+        | 0x3041..=0x3096 | 0x309D..=0x309F | 0x1B001..=0x1B11F | 0x1F200 // Hiragana
+        | 0x30A1..=0x30FA | 0x30FD..=0x30FF | 0x31F0..=0x31FF | 0x32D0..=0x32FE | 0x3300..=0x3357 | 0xFF66..=0xFF6F | 0xFF71..=0xFF9D // Katakana
+        | 0x1100..=0x11FF | 0x3131..=0x318E | 0xA960..=0xA97C | 0xAC00..=0xD7A3 | 0xD7B0..=0xD7FB | 0xFFA0..=0xFFDC // Hangul
+        | 0x0E01..=0x0E3A | 0x0E40..=0x0E5B // Thai
+        | 0x0E81..=0x0EDF // Lao
+        | 0x1780..=0x17FF | 0x19E0..=0x19FF // Khmer
+        | 0x1000..=0x109F | 0xA9E0..=0xA9FE | 0xAA60..=0xAA7F // Myanmar
+    )
+}
+
+fn is_edge(c: char) -> bool {
+    is_unspaced_script(c) || !(c.is_alphanumeric() || is_mark(c))
+}
+
+fn is_mark(c: char) -> bool {
+    matches!(c as u32, 0x0300..=0x036F | 0x0483..=0x0489 | 0x0591..=0x05BD | 0x064B..=0x065F | 0x0900..=0x0903 | 0x093A..=0x094F | 0x0E31 | 0x0E34..=0x0E3A | 0x0E47..=0x0E4E | 0x1AB0..=0x1AFF | 0x1DC0..=0x1DFF | 0x20D0..=0x20FF | 0xFE00..=0xFE0F | 0xFE20..=0xFE2F | 0x3099..=0x309A)
+}
+
+/// `unindexedTermMatcher(term).pattern.test(text)`: a term made of unspaced-script letters matches anywhere;
+/// any other term matches only when it touches unspaced-script text (the index covers the rest).
+pub fn unindexed_term_matches(term: &str, text: &str) -> bool {
+    let needle: Vec<char> = term.to_lowercase().chars().collect();
+    let hay: Vec<char> = text.to_lowercase().chars().collect();
+    if needle.is_empty() {
+        return true;
+    }
+    let spaced_contains = |at: usize| hay[at..at + needle.len()] == needle[..];
+    if term.chars().any(is_unspaced_script) {
+        return hay.windows(needle.len()).any(|w| w == &needle[..]);
+    }
+    if hay.len() < needle.len() {
+        return false;
+    }
+    (0..=hay.len() - needle.len()).any(|at| {
+        if !spaced_contains(at) {
+            return false;
+        }
+        let before = at.checked_sub(1).map(|i| hay[i]);
+        let after = hay.get(at + needle.len()).copied();
+        let a = before.is_some_and(is_unspaced_script) && after.is_none_or(is_edge);
+        let b = before.is_none_or(is_edge) && after.is_some_and(is_unspaced_script);
+        a || b
+    })
+}

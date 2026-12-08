@@ -34,8 +34,19 @@ export const COLLAPSE_WHITESPACE_FUNCTION = "codebot_collapse_whitespace";
 
 export const LOWERCASE_FUNCTION = "codebot_lowercase";
 
+/**
+ * `CODEBOT_RUST_MAIN_DB=1`: the Rust core (`codebot-db`) is the only opener and writer of `codebot.db`
+ * (docs/rust-migration/main-db-plan.md). Off by default.
+ */
+export function rustOwnsMainDatabase(env: NodeJS.ProcessEnv = process.env): boolean {
+  const value = env.CODEBOT_RUST_MAIN_DB?.trim().toLowerCase();
+  return value === "1" || value === "true" || value === "on";
+}
+
 export interface DatabaseCoreOptions {
   userDataPath: string;
+  /** Skip opening the file (Rust owns it). Defaults to `rustOwnsMainDatabase()`. */
+  rustOwned?: boolean | undefined;
   checkIntegrity?: ((databasePath: string) => Effect.Effect<readonly unknown[] | null>) | undefined;
 }
 
@@ -43,16 +54,23 @@ export class DatabaseCore {
   readonly path: string;
   readonly #legacyBackupRoot: string;
   readonly #checkIntegrity: DatabaseCoreOptions["checkIntegrity"];
+  readonly #rustOwned: boolean;
   #db: DatabaseSync | null = null;
 
   constructor(options: DatabaseCoreOptions) {
     this.path = join(options.userDataPath, "codebot.db");
     this.#legacyBackupRoot = join(options.userDataPath, "legacy-backup-v1");
     this.#checkIntegrity = options.checkIntegrity;
+    this.#rustOwned = options.rustOwned ?? rustOwnsMainDatabase();
+  }
+
+  /** True when the Rust core owns the file: this class never opens it and has no connection. */
+  get rustOwned(): boolean {
+    return this.#rustOwned;
   }
 
   initialize = Effect.fn("DatabaseCore.initialize")(function* (this: DatabaseCore) {
-    if (this.#db) return;
+    if (this.#db || this.#rustOwned) return;
     yield* storedIO(() => mkdir(dirname(this.path), { recursive: true, mode: 0o700 }));
     const closedCleanly = yield* storedSync(() => !existsSync(`${this.path}-wal`));
     const db = yield* storedSync(() => new DatabaseSync(this.path));
@@ -100,7 +118,13 @@ export class DatabaseCore {
   }
 
   get connection(): DatabaseSync {
-    if (!this.#db) throw new Error("CodeBot database is not initialized.");
+    if (!this.#db) {
+      throw new Error(
+        this.#rustOwned
+          ? "CodeBot database is owned by the Rust core (CODEBOT_RUST_MAIN_DB); this code path is not ported yet."
+          : "CodeBot database is not initialized.",
+      );
+    }
     return this.#db;
   }
 

@@ -12,6 +12,7 @@ use codebot_bridge::server::{EventSink, Registry};
 use codebot_workspace::handlers::{Workspace, WorkspaceConfig};
 
 pub mod app_config;
+pub mod db_endpoints;
 pub mod domain_endpoints;
 use serde_json::Value;
 use std::sync::Arc;
@@ -58,6 +59,7 @@ impl Services {
         codebot_workspace::handlers::register(&mut registry, workspace.clone());
         register_catalog(&mut registry);
         register_os(&mut registry);
+        db_endpoints::register_db(&mut registry);
         domain_endpoints::register_runtime(&mut registry);
         domain_endpoints::register_workflows(&mut registry);
         Self { registry, workspace }

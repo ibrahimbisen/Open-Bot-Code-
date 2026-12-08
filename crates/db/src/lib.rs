@@ -7,13 +7,17 @@
 //! past its deadline, which is why requests are handled strictly one at a time.
 
 pub mod authorizer;
+pub mod backup;
+pub mod endpoints;
 pub mod host;
 pub mod memory;
 pub mod migrations;
 pub mod project_migrations;
 pub mod protocol;
+pub mod roster;
 pub mod schema;
 pub mod store;
+pub mod usage;
 
 pub use host::Host;
 pub use protocol::{READY_LINE, handle_line};

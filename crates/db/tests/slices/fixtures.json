@@ -1,0 +1,3328 @@
+[
+ {
+  "name": "memory",
+  "steps": [
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "m01",
+     "a1",
+     "The user prefers dark mode in every editor",
+     "the user prefers dark mode in every editor",
+     "manual",
+     null,
+     "2026-03-01T10:00:00.000Z",
+     "2026-03-01T10:00:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "m02",
+     "a1",
+     "Deploys go through the staging server first",
+     "deploys go through the staging server first",
+     "automatic",
+     "t1",
+     "2026-03-01T10:01:00.000Z",
+     "2026-03-01T10:01:00.000Z",
+     "github.com"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "m03",
+     "a1",
+     "Remember: coffee order is a flat white",
+     "remember: coffee order is a flat white",
+     "manual",
+     null,
+     "2026-03-01T10:02:00.000Z",
+     "2026-03-01T10:02:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "m04",
+     "a1",
+     "東京のオフィスは渋谷にあります",
+     "東京のオフィスは渋谷にあります",
+     "manual",
+     null,
+     "2026-03-01T10:03:00.000Z",
+     "2026-03-01T10:03:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "m05",
+     "a1",
+     "Uses PostgreSQL migrations, never edits applied ones",
+     "uses postgresql migrations, never edits applied ones",
+     "automatic",
+     "t2",
+     "2026-03-01T10:04:00.000Z",
+     "2026-03-01T10:04:00.000Z",
+     "example.com"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "m06",
+     "a1",
+     "tokenizer settings live in the config folder",
+     "tokenizer settings live in the config folder",
+     "automatic",
+     "t3",
+     "2026-03-01T10:05:00.000Z",
+     "2026-03-01T10:05:00.000Z",
+     "github.com"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "m07",
+     "a2",
+     "Other agent memory about dark mode",
+     "other agent memory about dark mode",
+     "manual",
+     null,
+     "2026-03-01T10:06:00.000Z",
+     "2026-03-01T10:06:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "m08",
+     "a1",
+     "Café ritual: ünïcode letters and 日本語テキスト mixed",
+     "café ritual: ünïcode letters and 日本語テキスト mixed",
+     "manual",
+     null,
+     "2026-03-01T10:07:00.000Z",
+     "2026-03-01T10:07:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p00",
+     "a3",
+     "Paged memory 0 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 0 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:08:00.000Z",
+     "2026-03-01T10:08:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p01",
+     "a3",
+     "Paged memory 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:09:00.000Z",
+     "2026-03-01T10:09:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p02",
+     "a3",
+     "Paged memory 2 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 2 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:10:00.000Z",
+     "2026-03-01T10:10:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p03",
+     "a3",
+     "Paged memory 3 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 3 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:11:00.000Z",
+     "2026-03-01T10:11:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p04",
+     "a3",
+     "Paged memory 4 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 4 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:12:00.000Z",
+     "2026-03-01T10:12:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p05",
+     "a3",
+     "Paged memory 5 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 5 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:13:00.000Z",
+     "2026-03-01T10:13:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p06",
+     "a3",
+     "Paged memory 6 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 6 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:14:00.000Z",
+     "2026-03-01T10:14:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p07",
+     "a3",
+     "Paged memory 7 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 7 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:15:00.000Z",
+     "2026-03-01T10:15:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p08",
+     "a3",
+     "Paged memory 8 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 8 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:16:00.000Z",
+     "2026-03-01T10:16:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p09",
+     "a3",
+     "Paged memory 9 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 9 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:17:00.000Z",
+     "2026-03-01T10:17:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p10",
+     "a3",
+     "Paged memory 10 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 10 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:18:00.000Z",
+     "2026-03-01T10:18:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p11",
+     "a3",
+     "Paged memory 11 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 11 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:19:00.000Z",
+     "2026-03-01T10:19:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p12",
+     "a3",
+     "Paged memory 12 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 12 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:20:00.000Z",
+     "2026-03-01T10:20:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p13",
+     "a3",
+     "Paged memory 13 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 13 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:21:00.000Z",
+     "2026-03-01T10:21:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p14",
+     "a3",
+     "Paged memory 14 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 14 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:22:00.000Z",
+     "2026-03-01T10:22:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p15",
+     "a3",
+     "Paged memory 15 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 15 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:23:00.000Z",
+     "2026-03-01T10:23:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p16",
+     "a3",
+     "Paged memory 16 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 16 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:24:00.000Z",
+     "2026-03-01T10:24:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p17",
+     "a3",
+     "Paged memory 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:25:00.000Z",
+     "2026-03-01T10:25:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p18",
+     "a3",
+     "Paged memory 18 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 18 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:26:00.000Z",
+     "2026-03-01T10:26:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p19",
+     "a3",
+     "Paged memory 19 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 19 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:27:00.000Z",
+     "2026-03-01T10:27:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p20",
+     "a3",
+     "Paged memory 20 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 20 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:28:00.000Z",
+     "2026-03-01T10:28:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p21",
+     "a3",
+     "Paged memory 21 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 21 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:29:00.000Z",
+     "2026-03-01T10:29:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p22",
+     "a3",
+     "Paged memory 22 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 22 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:30:00.000Z",
+     "2026-03-01T10:30:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p23",
+     "a3",
+     "Paged memory 23 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 23 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:31:00.000Z",
+     "2026-03-01T10:31:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p24",
+     "a3",
+     "Paged memory 24 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 24 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:32:00.000Z",
+     "2026-03-01T10:32:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p25",
+     "a3",
+     "Paged memory 25 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 25 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:33:00.000Z",
+     "2026-03-01T10:33:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p26",
+     "a3",
+     "Paged memory 26 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 26 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:34:00.000Z",
+     "2026-03-01T10:34:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p27",
+     "a3",
+     "Paged memory 27 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 27 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:35:00.000Z",
+     "2026-03-01T10:35:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p28",
+     "a3",
+     "Paged memory 28 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 28 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:36:00.000Z",
+     "2026-03-01T10:36:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p29",
+     "a3",
+     "Paged memory 29 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 29 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:37:00.000Z",
+     "2026-03-01T10:37:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p30",
+     "a3",
+     "Paged memory 30 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 30 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:38:00.000Z",
+     "2026-03-01T10:38:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p31",
+     "a3",
+     "Paged memory 31 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 31 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:39:00.000Z",
+     "2026-03-01T10:39:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p32",
+     "a3",
+     "Paged memory 32 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 32 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:40:00.000Z",
+     "2026-03-01T10:40:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p33",
+     "a3",
+     "Paged memory 33 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 33 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:41:00.000Z",
+     "2026-03-01T10:41:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p34",
+     "a3",
+     "Paged memory 34 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 34 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:42:00.000Z",
+     "2026-03-01T10:42:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p35",
+     "a3",
+     "Paged memory 35 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 35 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:43:00.000Z",
+     "2026-03-01T10:43:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p36",
+     "a3",
+     "Paged memory 36 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 36 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:44:00.000Z",
+     "2026-03-01T10:44:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p37",
+     "a3",
+     "Paged memory 37 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 37 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:45:00.000Z",
+     "2026-03-01T10:45:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p38",
+     "a3",
+     "Paged memory 38 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 38 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:46:00.000Z",
+     "2026-03-01T10:46:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "p39",
+     "a3",
+     "Paged memory 39 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "paged memory 39 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "manual",
+     null,
+     "2026-03-01T10:47:00.000Z",
+     "2026-03-01T10:47:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "UPDATE agent_memory_selections SET inclusion = 'essential', user_controlled = 1, revision = 2 WHERE memory_id = ?",
+    "params": [
+     "m03"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "UPDATE projection_agent_memories SET updated_at = ? WHERE memory_id = ?",
+    "params": [
+     "2026-03-02T00:00:00.000Z",
+     "m05"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.list",
+    "params": {
+     "agentId": "a1"
+    },
+    "result": [
+     {
+      "id": "m05",
+      "text": "Uses PostgreSQL migrations, never edits applied ones",
+      "origin": "automatic",
+      "sourceTurnId": "t2",
+      "createdAt": "2026-03-01T10:04:00.000Z",
+      "updatedAt": "2026-03-02T00:00:00.000Z",
+      "site": "example.com",
+      "agentId": "a1"
+     },
+     {
+      "id": "m08",
+      "text": "Café ritual: ünïcode letters and 日本語テキスト mixed",
+      "origin": "manual",
+      "sourceTurnId": null,
+      "createdAt": "2026-03-01T10:07:00.000Z",
+      "updatedAt": "2026-03-01T10:07:00.000Z",
+      "agentId": "a1"
+     },
+     {
+      "id": "m06",
+      "text": "tokenizer settings live in the config folder",
+      "origin": "automatic",
+      "sourceTurnId": "t3",
+      "createdAt": "2026-03-01T10:05:00.000Z",
+      "updatedAt": "2026-03-01T10:05:00.000Z",
+      "site": "github.com",
+      "agentId": "a1"
+     },
+     {
+      "id": "m04",
+      "text": "東京のオフィスは渋谷にあります",
+      "origin": "manual",
+      "sourceTurnId": null,
+      "createdAt": "2026-03-01T10:03:00.000Z",
+      "updatedAt": "2026-03-01T10:03:00.000Z",
+      "agentId": "a1"
+     },
+     {
+      "id": "m03",
+      "text": "Remember: coffee order is a flat white",
+      "origin": "manual",
+      "sourceTurnId": null,
+      "createdAt": "2026-03-01T10:02:00.000Z",
+      "updatedAt": "2026-03-01T10:02:00.000Z",
+      "agentId": "a1"
+     },
+     {
+      "id": "m02",
+      "text": "Deploys go through the staging server first",
+      "origin": "automatic",
+      "sourceTurnId": "t1",
+      "createdAt": "2026-03-01T10:01:00.000Z",
+      "updatedAt": "2026-03-01T10:01:00.000Z",
+      "site": "github.com",
+      "agentId": "a1"
+     },
+     {
+      "id": "m01",
+      "text": "The user prefers dark mode in every editor",
+      "origin": "manual",
+      "sourceTurnId": null,
+      "createdAt": "2026-03-01T10:00:00.000Z",
+      "updatedAt": "2026-03-01T10:00:00.000Z",
+      "agentId": "a1"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.get",
+    "params": {
+     "agentId": "a1",
+     "memoryId": "m02"
+    },
+    "result": {
+     "id": "m02",
+     "text": "Deploys go through the staging server first",
+     "origin": "automatic",
+     "sourceTurnId": "t1",
+     "createdAt": "2026-03-01T10:01:00.000Z",
+     "updatedAt": "2026-03-01T10:01:00.000Z",
+     "site": "github.com",
+     "agentId": "a1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.get",
+    "params": {
+     "agentId": "a2",
+     "memoryId": "m02"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.count",
+    "params": {
+     "agentId": "a1"
+    },
+    "result": 7
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.listSelections",
+    "params": {
+     "agentId": "a1"
+    },
+    "result": [
+     {
+      "memoryId": "m01",
+      "inclusion": "searchable",
+      "userControlled": false,
+      "revision": 0
+     },
+     {
+      "memoryId": "m02",
+      "inclusion": "searchable",
+      "userControlled": false,
+      "revision": 0
+     },
+     {
+      "memoryId": "m03",
+      "inclusion": "essential",
+      "userControlled": true,
+      "revision": 2
+     },
+     {
+      "memoryId": "m04",
+      "inclusion": "searchable",
+      "userControlled": false,
+      "revision": 0
+     },
+     {
+      "memoryId": "m05",
+      "inclusion": "searchable",
+      "userControlled": false,
+      "revision": 1
+     },
+     {
+      "memoryId": "m06",
+      "inclusion": "searchable",
+      "userControlled": false,
+      "revision": 0
+     },
+     {
+      "memoryId": "m08",
+      "inclusion": "searchable",
+      "userControlled": false,
+      "revision": 0
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.selectionState",
+    "params": {
+     "agentId": "a1"
+    },
+    "result": {
+     "selections": [
+      {
+       "memoryId": "m01",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "memoryId": "m02",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "memoryId": "m03",
+       "inclusion": "essential",
+       "userControlled": true,
+       "revision": 2
+      },
+      {
+       "memoryId": "m04",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "memoryId": "m05",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 1
+      },
+      {
+       "memoryId": "m06",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "memoryId": "m08",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      }
+     ],
+     "usedBytes": 125,
+     "budgetBytes": 8192
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.listForSites",
+    "params": {
+     "agentId": "a1",
+     "sites": [
+      "github.com",
+      "example.com"
+     ],
+     "limit": 5
+    },
+    "result": [
+     {
+      "id": "m05",
+      "text": "Uses PostgreSQL migrations, never edits applied ones",
+      "origin": "automatic",
+      "sourceTurnId": "t2",
+      "createdAt": "2026-03-01T10:04:00.000Z",
+      "updatedAt": "2026-03-02T00:00:00.000Z",
+      "site": "example.com",
+      "agentId": "a1"
+     },
+     {
+      "id": "m06",
+      "text": "tokenizer settings live in the config folder",
+      "origin": "automatic",
+      "sourceTurnId": "t3",
+      "createdAt": "2026-03-01T10:05:00.000Z",
+      "updatedAt": "2026-03-01T10:05:00.000Z",
+      "site": "github.com",
+      "agentId": "a1"
+     },
+     {
+      "id": "m02",
+      "text": "Deploys go through the staging server first",
+      "origin": "automatic",
+      "sourceTurnId": "t1",
+      "createdAt": "2026-03-01T10:01:00.000Z",
+      "updatedAt": "2026-03-01T10:01:00.000Z",
+      "site": "github.com",
+      "agentId": "a1"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.listForSites",
+    "params": {
+     "agentId": "a1",
+     "sites": [],
+     "limit": 5
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a1",
+     "query": "dark mode"
+    },
+    "result": {
+     "memories": [
+      {
+       "id": "m01",
+       "text": "The user prefers dark mode in every editor",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:00:00.000Z",
+       "updatedAt": "2026-03-01T10:00:00.000Z",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      }
+     ],
+     "hasMore": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a1",
+     "query": "dark",
+     "limit": 1
+    },
+    "result": {
+     "memories": [
+      {
+       "id": "m01",
+       "text": "The user prefers dark mode in every editor",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:00:00.000Z",
+       "updatedAt": "2026-03-01T10:00:00.000Z",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      }
+     ],
+     "hasMore": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a1",
+     "query": "postgres migrations",
+     "limit": 5
+    },
+    "result": {
+     "memories": [
+      {
+       "id": "m05",
+       "text": "Uses PostgreSQL migrations, never edits applied ones",
+       "origin": "automatic",
+       "sourceTurnId": "t2",
+       "createdAt": "2026-03-01T10:04:00.000Z",
+       "updatedAt": "2026-03-02T00:00:00.000Z",
+       "site": "example.com",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 1
+      }
+     ],
+     "hasMore": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a1",
+     "query": "tokenizing",
+     "limit": 5
+    },
+    "result": {
+     "memories": [
+      {
+       "id": "m06",
+       "text": "tokenizer settings live in the config folder",
+       "origin": "automatic",
+       "sourceTurnId": "t3",
+       "createdAt": "2026-03-01T10:05:00.000Z",
+       "updatedAt": "2026-03-01T10:05:00.000Z",
+       "site": "github.com",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      }
+     ],
+     "hasMore": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a1",
+     "query": "flat white coffee",
+     "limit": 3
+    },
+    "result": {
+     "memories": [
+      {
+       "id": "m03",
+       "text": "Remember: coffee order is a flat white",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:02:00.000Z",
+       "updatedAt": "2026-03-01T10:02:00.000Z",
+       "agentId": "a1",
+       "inclusion": "essential",
+       "userControlled": true,
+       "revision": 2
+      }
+     ],
+     "hasMore": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a1",
+     "query": "渋谷",
+     "limit": 5
+    },
+    "result": {
+     "memories": [
+      {
+       "id": "m04",
+       "text": "東京のオフィスは渋谷にあります",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:03:00.000Z",
+       "updatedAt": "2026-03-01T10:03:00.000Z",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      }
+     ],
+     "hasMore": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a1",
+     "query": "日本語",
+     "limit": 5
+    },
+    "result": {
+     "memories": [
+      {
+       "id": "m08",
+       "text": "Café ritual: ünïcode letters and 日本語テキスト mixed",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:07:00.000Z",
+       "updatedAt": "2026-03-01T10:07:00.000Z",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      }
+     ],
+     "hasMore": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a1",
+     "query": "unicode",
+     "limit": 5
+    },
+    "result": {
+     "memories": [
+      {
+       "id": "m08",
+       "text": "Café ritual: ünïcode letters and 日本語テキスト mixed",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:07:00.000Z",
+       "updatedAt": "2026-03-01T10:07:00.000Z",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      }
+     ],
+     "hasMore": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a1",
+     "query": "café",
+     "limit": 5
+    },
+    "result": {
+     "memories": [
+      {
+       "id": "m08",
+       "text": "Café ritual: ünïcode letters and 日本語テキスト mixed",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:07:00.000Z",
+       "updatedAt": "2026-03-01T10:07:00.000Z",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      }
+     ],
+     "hasMore": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a1",
+     "query": "nothing matches this",
+     "limit": 5
+    },
+    "result": {
+     "memories": [],
+     "hasMore": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a1",
+     "query": "",
+     "limit": 5
+    },
+    "result": {
+     "error": "Enter one or more search words, up to 256 characters.",
+     "code": "query"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a1",
+     "query": "  !!  ",
+     "limit": 5
+    },
+    "result": {
+     "error": "Enter one or more search words, up to 256 characters.",
+     "code": "query"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a1",
+     "query": "dark",
+     "limit": 0
+    },
+    "result": {
+     "error": "Enter one or more search words, up to 256 characters.",
+     "code": "query"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a1",
+     "query": "dark",
+     "limit": 11
+    },
+    "result": {
+     "error": "Enter one or more search words, up to 256 characters.",
+     "code": "query"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a1",
+     "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "limit": 5
+    },
+    "result": {
+     "error": "Enter one or more search words, up to 256 characters.",
+     "code": "query"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a1",
+     "query": "paged memory",
+     "limit": 10
+    },
+    "result": {
+     "memories": [],
+     "hasMore": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.search",
+    "params": {
+     "agentId": "a3",
+     "query": "paged memory",
+     "limit": 10
+    },
+    "result": {
+     "memories": [
+      {
+       "id": "p39",
+       "text": "Paged memory 39 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:47:00.000Z",
+       "updatedAt": "2026-03-01T10:47:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p38",
+       "text": "Paged memory 38 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:46:00.000Z",
+       "updatedAt": "2026-03-01T10:46:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p37",
+       "text": "Paged memory 37 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:45:00.000Z",
+       "updatedAt": "2026-03-01T10:45:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p36",
+       "text": "Paged memory 36 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:44:00.000Z",
+       "updatedAt": "2026-03-01T10:44:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p35",
+       "text": "Paged memory 35 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:43:00.000Z",
+       "updatedAt": "2026-03-01T10:43:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p34",
+       "text": "Paged memory 34 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:42:00.000Z",
+       "updatedAt": "2026-03-01T10:42:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p33",
+       "text": "Paged memory 33 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:41:00.000Z",
+       "updatedAt": "2026-03-01T10:41:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p32",
+       "text": "Paged memory 32 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:40:00.000Z",
+       "updatedAt": "2026-03-01T10:40:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p31",
+       "text": "Paged memory 31 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:39:00.000Z",
+       "updatedAt": "2026-03-01T10:39:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p30",
+       "text": "Paged memory 30 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:38:00.000Z",
+       "updatedAt": "2026-03-01T10:38:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      }
+     ],
+     "hasMore": true
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.listPage",
+    "params": {
+     "agentId": "a1",
+     "after": null
+    },
+    "result": {
+     "memories": [
+      {
+       "id": "m01",
+       "text": "The user prefers dark mode in every editor",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:00:00.000Z",
+       "updatedAt": "2026-03-01T10:00:00.000Z",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "m02",
+       "text": "Deploys go through the staging server first",
+       "origin": "automatic",
+       "sourceTurnId": "t1",
+       "createdAt": "2026-03-01T10:01:00.000Z",
+       "updatedAt": "2026-03-01T10:01:00.000Z",
+       "site": "github.com",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "m03",
+       "text": "Remember: coffee order is a flat white",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:02:00.000Z",
+       "updatedAt": "2026-03-01T10:02:00.000Z",
+       "agentId": "a1",
+       "inclusion": "essential",
+       "userControlled": true,
+       "revision": 2
+      },
+      {
+       "id": "m04",
+       "text": "東京のオフィスは渋谷にあります",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:03:00.000Z",
+       "updatedAt": "2026-03-01T10:03:00.000Z",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "m05",
+       "text": "Uses PostgreSQL migrations, never edits applied ones",
+       "origin": "automatic",
+       "sourceTurnId": "t2",
+       "createdAt": "2026-03-01T10:04:00.000Z",
+       "updatedAt": "2026-03-02T00:00:00.000Z",
+       "site": "example.com",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 1
+      },
+      {
+       "id": "m06",
+       "text": "tokenizer settings live in the config folder",
+       "origin": "automatic",
+       "sourceTurnId": "t3",
+       "createdAt": "2026-03-01T10:05:00.000Z",
+       "updatedAt": "2026-03-01T10:05:00.000Z",
+       "site": "github.com",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "m08",
+       "text": "Café ritual: ünïcode letters and 日本語テキスト mixed",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:07:00.000Z",
+       "updatedAt": "2026-03-01T10:07:00.000Z",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      }
+     ],
+     "hasMore": false,
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.listPage",
+    "params": {
+     "agentId": "a1",
+     "after": "m03"
+    },
+    "result": {
+     "memories": [
+      {
+       "id": "m04",
+       "text": "東京のオフィスは渋谷にあります",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:03:00.000Z",
+       "updatedAt": "2026-03-01T10:03:00.000Z",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "m05",
+       "text": "Uses PostgreSQL migrations, never edits applied ones",
+       "origin": "automatic",
+       "sourceTurnId": "t2",
+       "createdAt": "2026-03-01T10:04:00.000Z",
+       "updatedAt": "2026-03-02T00:00:00.000Z",
+       "site": "example.com",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 1
+      },
+      {
+       "id": "m06",
+       "text": "tokenizer settings live in the config folder",
+       "origin": "automatic",
+       "sourceTurnId": "t3",
+       "createdAt": "2026-03-01T10:05:00.000Z",
+       "updatedAt": "2026-03-01T10:05:00.000Z",
+       "site": "github.com",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "m08",
+       "text": "Café ritual: ünïcode letters and 日本語テキスト mixed",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:07:00.000Z",
+       "updatedAt": "2026-03-01T10:07:00.000Z",
+       "agentId": "a1",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      }
+     ],
+     "hasMore": false,
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.listPage",
+    "params": {
+     "agentId": "a3",
+     "after": null
+    },
+    "result": {
+     "memories": [
+      {
+       "id": "p00",
+       "text": "Paged memory 0 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:08:00.000Z",
+       "updatedAt": "2026-03-01T10:08:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p01",
+       "text": "Paged memory 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:09:00.000Z",
+       "updatedAt": "2026-03-01T10:09:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p02",
+       "text": "Paged memory 2 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:10:00.000Z",
+       "updatedAt": "2026-03-01T10:10:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p03",
+       "text": "Paged memory 3 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:11:00.000Z",
+       "updatedAt": "2026-03-01T10:11:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p04",
+       "text": "Paged memory 4 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:12:00.000Z",
+       "updatedAt": "2026-03-01T10:12:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p05",
+       "text": "Paged memory 5 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:13:00.000Z",
+       "updatedAt": "2026-03-01T10:13:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p06",
+       "text": "Paged memory 6 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:14:00.000Z",
+       "updatedAt": "2026-03-01T10:14:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p07",
+       "text": "Paged memory 7 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:15:00.000Z",
+       "updatedAt": "2026-03-01T10:15:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p08",
+       "text": "Paged memory 8 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:16:00.000Z",
+       "updatedAt": "2026-03-01T10:16:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p09",
+       "text": "Paged memory 9 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:17:00.000Z",
+       "updatedAt": "2026-03-01T10:17:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p10",
+       "text": "Paged memory 10 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:18:00.000Z",
+       "updatedAt": "2026-03-01T10:18:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p11",
+       "text": "Paged memory 11 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:19:00.000Z",
+       "updatedAt": "2026-03-01T10:19:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p12",
+       "text": "Paged memory 12 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:20:00.000Z",
+       "updatedAt": "2026-03-01T10:20:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      }
+     ],
+     "hasMore": true,
+     "nextCursor": "p12"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.listPage",
+    "params": {
+     "agentId": "a3",
+     "after": "p12"
+    },
+    "result": {
+     "memories": [
+      {
+       "id": "p13",
+       "text": "Paged memory 13 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:21:00.000Z",
+       "updatedAt": "2026-03-01T10:21:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p14",
+       "text": "Paged memory 14 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:22:00.000Z",
+       "updatedAt": "2026-03-01T10:22:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p15",
+       "text": "Paged memory 15 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:23:00.000Z",
+       "updatedAt": "2026-03-01T10:23:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p16",
+       "text": "Paged memory 16 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:24:00.000Z",
+       "updatedAt": "2026-03-01T10:24:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p17",
+       "text": "Paged memory 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:25:00.000Z",
+       "updatedAt": "2026-03-01T10:25:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p18",
+       "text": "Paged memory 18 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:26:00.000Z",
+       "updatedAt": "2026-03-01T10:26:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p19",
+       "text": "Paged memory 19 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:27:00.000Z",
+       "updatedAt": "2026-03-01T10:27:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p20",
+       "text": "Paged memory 20 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:28:00.000Z",
+       "updatedAt": "2026-03-01T10:28:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p21",
+       "text": "Paged memory 21 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:29:00.000Z",
+       "updatedAt": "2026-03-01T10:29:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p22",
+       "text": "Paged memory 22 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:30:00.000Z",
+       "updatedAt": "2026-03-01T10:30:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p23",
+       "text": "Paged memory 23 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:31:00.000Z",
+       "updatedAt": "2026-03-01T10:31:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p24",
+       "text": "Paged memory 24 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:32:00.000Z",
+       "updatedAt": "2026-03-01T10:32:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p25",
+       "text": "Paged memory 25 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:33:00.000Z",
+       "updatedAt": "2026-03-01T10:33:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      }
+     ],
+     "hasMore": true,
+     "nextCursor": "p25"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.listPage",
+    "params": {
+     "agentId": "a3",
+     "after": "p25"
+    },
+    "result": {
+     "memories": [
+      {
+       "id": "p26",
+       "text": "Paged memory 26 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:34:00.000Z",
+       "updatedAt": "2026-03-01T10:34:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p27",
+       "text": "Paged memory 27 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:35:00.000Z",
+       "updatedAt": "2026-03-01T10:35:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p28",
+       "text": "Paged memory 28 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:36:00.000Z",
+       "updatedAt": "2026-03-01T10:36:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p29",
+       "text": "Paged memory 29 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:37:00.000Z",
+       "updatedAt": "2026-03-01T10:37:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p30",
+       "text": "Paged memory 30 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:38:00.000Z",
+       "updatedAt": "2026-03-01T10:38:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p31",
+       "text": "Paged memory 31 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:39:00.000Z",
+       "updatedAt": "2026-03-01T10:39:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p32",
+       "text": "Paged memory 32 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:40:00.000Z",
+       "updatedAt": "2026-03-01T10:40:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p33",
+       "text": "Paged memory 33 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:41:00.000Z",
+       "updatedAt": "2026-03-01T10:41:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p34",
+       "text": "Paged memory 34 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:42:00.000Z",
+       "updatedAt": "2026-03-01T10:42:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p35",
+       "text": "Paged memory 35 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:43:00.000Z",
+       "updatedAt": "2026-03-01T10:43:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p36",
+       "text": "Paged memory 36 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:44:00.000Z",
+       "updatedAt": "2026-03-01T10:44:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p37",
+       "text": "Paged memory 37 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:45:00.000Z",
+       "updatedAt": "2026-03-01T10:45:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      },
+      {
+       "id": "p38",
+       "text": "Paged memory 38 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:46:00.000Z",
+       "updatedAt": "2026-03-01T10:46:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      }
+     ],
+     "hasMore": true,
+     "nextCursor": "p38"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.listPage",
+    "params": {
+     "agentId": "a3",
+     "after": "p38"
+    },
+    "result": {
+     "memories": [
+      {
+       "id": "p39",
+       "text": "Paged memory 39 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "origin": "manual",
+       "sourceTurnId": null,
+       "createdAt": "2026-03-01T10:47:00.000Z",
+       "updatedAt": "2026-03-01T10:47:00.000Z",
+       "agentId": "a3",
+       "inclusion": "searchable",
+       "userControlled": false,
+       "revision": 0
+      }
+     ],
+     "hasMore": false,
+     "nextCursor": null
+    }
+   }
+  ]
+ },
+ {
+  "name": "roster",
+  "steps": [
+   {
+    "kind": "call",
+    "method": "db:roster.list",
+    "params": {},
+    "result": {
+     "agentsJson": []
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.latest",
+    "params": {},
+    "result": {
+     "agentsJson": []
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.unclaimedThreads",
+    "params": {},
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.replace",
+    "params": {
+     "commandId": "roster:1",
+     "agentsJson": [
+      "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+      "{\"id\":\"b\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\",\"effort\":\"high\"}",
+      "{\"id\":\"c\",\"name\":\"Gamma\",\"model\":\"gpt-5\",\"threadId\":null,\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ],
+     "eventType": "agents.synced",
+     "payloadJson": "{\"agents\":[{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"b\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\",\"effort\":\"high\"},{\"id\":\"c\",\"name\":\"Gamma\",\"model\":\"gpt-5\",\"threadId\":null,\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+    },
+    "result": null
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agents": [
+      {
+       "agent_id": "a",
+       "thread_id": "thread-a",
+       "model": "gpt-5",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "sort_order": 0,
+       "agent_json": "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+       "last_event_sequence": 1
+      },
+      {
+       "agent_id": "b",
+       "thread_id": "thread-b",
+       "model": "gpt-5",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "sort_order": 1,
+       "agent_json": "{\"id\":\"b\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\",\"effort\":\"high\"}",
+       "last_event_sequence": 1
+      },
+      {
+       "agent_id": "c",
+       "thread_id": null,
+       "model": "gpt-5",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "sort_order": 2,
+       "agent_json": "{\"id\":\"c\",\"name\":\"Gamma\",\"model\":\"gpt-5\",\"threadId\":null,\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+       "last_event_sequence": 1
+      }
+     ],
+     "projection_threads": [
+      {
+       "thread_id": "thread-a",
+       "agent_id": "a",
+       "title": "Alpha",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "last_event_sequence": 1
+      },
+      {
+       "thread_id": "thread-b",
+       "agent_id": "b",
+       "title": "Beta",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "last_event_sequence": 1
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "payload_json": "{\"agents\":[{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"b\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\",\"effort\":\"high\"},{\"id\":\"c\",\"name\":\"Gamma\",\"model\":\"gpt-5\",\"threadId\":null,\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "roster:1",
+       "first_sequence": 1,
+       "last_sequence": 1,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.list",
+    "params": {},
+    "result": {
+     "agentsJson": [
+      "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+      "{\"id\":\"b\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\",\"effort\":\"high\"}",
+      "{\"id\":\"c\",\"name\":\"Gamma\",\"model\":\"gpt-5\",\"threadId\":null,\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.latest",
+    "params": {},
+    "result": {
+     "agentsJson": [
+      "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+      "{\"id\":\"b\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\",\"effort\":\"high\"}",
+      "{\"id\":\"c\",\"name\":\"Gamma\",\"model\":\"gpt-5\",\"threadId\":null,\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.unclaimedThreads",
+    "params": {},
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.replace",
+    "params": {
+     "commandId": "roster:2",
+     "agentsJson": [
+      "{\"id\":\"b\",\"name\":\"Beta renamed\",\"model\":\"gpt-5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-02T08:00:00.000Z\",\"provider\":\"codex\",\"effort\":\"low\"}",
+      "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ],
+     "eventType": "agents.synced",
+     "payloadJson": "{\"agents\":[{\"id\":\"b\",\"name\":\"Beta renamed\",\"model\":\"gpt-5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-02T08:00:00.000Z\",\"provider\":\"codex\",\"effort\":\"low\"},{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+    },
+    "result": null
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agents": [
+      {
+       "agent_id": "a",
+       "thread_id": "thread-a",
+       "model": "gpt-5",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "sort_order": 1,
+       "agent_json": "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+       "last_event_sequence": 2
+      },
+      {
+       "agent_id": "b",
+       "thread_id": "thread-b",
+       "model": "gpt-5",
+       "updated_at": "2026-04-02T08:00:00.000Z",
+       "sort_order": 0,
+       "agent_json": "{\"id\":\"b\",\"name\":\"Beta renamed\",\"model\":\"gpt-5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-02T08:00:00.000Z\",\"provider\":\"codex\",\"effort\":\"low\"}",
+       "last_event_sequence": 2
+      }
+     ],
+     "projection_threads": [
+      {
+       "thread_id": "thread-a",
+       "agent_id": "a",
+       "title": "Alpha",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "last_event_sequence": 2
+      },
+      {
+       "thread_id": "thread-b",
+       "agent_id": "b",
+       "title": "Beta renamed",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-02T08:00:00.000Z",
+       "last_event_sequence": 2
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 2,
+       "command_id": "roster:2",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "payload_json": "{\"agents\":[{\"id\":\"b\",\"name\":\"Beta renamed\",\"model\":\"gpt-5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-02T08:00:00.000Z\",\"provider\":\"codex\",\"effort\":\"low\"},{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "roster:2",
+       "first_sequence": 2,
+       "last_sequence": 2,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, ?, ?, 0)",
+    "params": [
+     "orphan-thread",
+     "ghost",
+     "Orphan",
+     "2026-04-01T00:00:00.000Z",
+     "2026-04-01T00:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.list",
+    "params": {},
+    "result": {
+     "agentsJson": [
+      "{\"id\":\"b\",\"name\":\"Beta renamed\",\"model\":\"gpt-5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-02T08:00:00.000Z\",\"provider\":\"codex\",\"effort\":\"low\"}",
+      "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.latest",
+    "params": {},
+    "result": {
+     "agentsJson": [
+      "{\"id\":\"b\",\"name\":\"Beta renamed\",\"model\":\"gpt-5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-02T08:00:00.000Z\",\"provider\":\"codex\",\"effort\":\"low\"}",
+      "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.unclaimedThreads",
+    "params": {},
+    "result": [
+     {
+      "threadId": "orphan-thread",
+      "agentId": "ghost"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.replace",
+    "params": {
+     "commandId": "roster:3",
+     "agentsJson": [
+      "{\"id\":\"b\",\"name\":\"Beta renamed\",\"model\":\"gpt-5.5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-03T08:00:00.000Z\",\"provider\":\"codex\"}",
+      "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ],
+     "eventType": "agent.model-changed",
+     "payloadJson": "{\"agents\":[{\"id\":\"b\",\"name\":\"Beta renamed\",\"model\":\"gpt-5.5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-03T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}],\"modelChange\":{\"initiatingAgentId\":\"a\",\"targetAgentId\":\"b\",\"previous\":{\"provider\":\"codex\",\"model\":\"gpt-5\",\"reasoningEffort\":\"low\"},\"next\":{\"provider\":\"codex\",\"model\":\"gpt-5.5\",\"reasoningEffort\":\"high\"}}}"
+    },
+    "result": null
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agents": [
+      {
+       "agent_id": "a",
+       "thread_id": "thread-a",
+       "model": "gpt-5",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "sort_order": 1,
+       "agent_json": "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+       "last_event_sequence": 2
+      },
+      {
+       "agent_id": "b",
+       "thread_id": "thread-b",
+       "model": "gpt-5.5",
+       "updated_at": "2026-04-03T08:00:00.000Z",
+       "sort_order": 0,
+       "agent_json": "{\"id\":\"b\",\"name\":\"Beta renamed\",\"model\":\"gpt-5.5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-03T08:00:00.000Z\",\"provider\":\"codex\"}",
+       "last_event_sequence": 3
+      }
+     ],
+     "projection_threads": [
+      {
+       "thread_id": "orphan-thread",
+       "agent_id": "ghost",
+       "title": "Orphan",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T00:00:00.000Z",
+       "updated_at": "2026-04-01T00:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "thread_id": "thread-a",
+       "agent_id": "a",
+       "title": "Alpha",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "last_event_sequence": 2
+      },
+      {
+       "thread_id": "thread-b",
+       "agent_id": "b",
+       "title": "Beta renamed",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-03T08:00:00.000Z",
+       "last_event_sequence": 3
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 3,
+       "command_id": "roster:3",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agent.model-changed",
+       "payload_json": "{\"agents\":[{\"id\":\"b\",\"name\":\"Beta renamed\",\"model\":\"gpt-5.5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-03T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}],\"modelChange\":{\"initiatingAgentId\":\"a\",\"targetAgentId\":\"b\",\"previous\":{\"provider\":\"codex\",\"model\":\"gpt-5\",\"reasoningEffort\":\"low\"},\"next\":{\"provider\":\"codex\",\"model\":\"gpt-5.5\",\"reasoningEffort\":\"high\"}}}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "roster:3",
+       "first_sequence": 3,
+       "last_sequence": 3,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.replace",
+    "params": {
+     "commandId": "roster:4",
+     "agentsJson": [
+      "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+      "{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ],
+     "eventType": "agents.synced",
+     "payloadJson": "{\"agents\":[{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+    },
+    "result": null
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agents": [
+      {
+       "agent_id": "a",
+       "thread_id": "thread-a",
+       "model": "gpt-5",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "sort_order": 0,
+       "agent_json": "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+       "last_event_sequence": 4
+      },
+      {
+       "agent_id": "d",
+       "thread_id": "thread-d",
+       "model": "gpt-5",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "sort_order": 1,
+       "agent_json": "{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+       "last_event_sequence": 4
+      }
+     ],
+     "projection_threads": [
+      {
+       "thread_id": "orphan-thread",
+       "agent_id": "ghost",
+       "title": "Orphan",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T00:00:00.000Z",
+       "updated_at": "2026-04-01T00:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "thread_id": "thread-a",
+       "agent_id": "a",
+       "title": "Alpha",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "thread_id": "thread-b",
+       "agent_id": "b",
+       "title": "Beta renamed",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-03T08:00:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "thread_id": "thread-d",
+       "agent_id": "d",
+       "title": "Delta",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 3,
+       "command_id": "roster:3",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agent.model-changed",
+       "payload_json": "{\"agents\":[{\"id\":\"b\",\"name\":\"Beta renamed\",\"model\":\"gpt-5.5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-03T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}],\"modelChange\":{\"initiatingAgentId\":\"a\",\"targetAgentId\":\"b\",\"previous\":{\"provider\":\"codex\",\"model\":\"gpt-5\",\"reasoningEffort\":\"low\"},\"next\":{\"provider\":\"codex\",\"model\":\"gpt-5.5\",\"reasoningEffort\":\"high\"}}}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "roster:4",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "payload_json": "{\"agents\":[{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "roster:3",
+       "first_sequence": 3,
+       "last_sequence": 3,
+       "result_json": "null"
+      },
+      {
+       "command_id": "roster:4",
+       "first_sequence": 4,
+       "last_sequence": 4,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.replace",
+    "params": {
+     "commandId": "roster:4",
+     "agentsJson": [
+      "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ],
+     "eventType": "agents.synced",
+     "payloadJson": "{\"agents\":[{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+    },
+    "result": null
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agents": [
+      {
+       "agent_id": "a",
+       "thread_id": "thread-a",
+       "model": "gpt-5",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "sort_order": 0,
+       "agent_json": "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+       "last_event_sequence": 4
+      },
+      {
+       "agent_id": "d",
+       "thread_id": "thread-d",
+       "model": "gpt-5",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "sort_order": 1,
+       "agent_json": "{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+       "last_event_sequence": 4
+      }
+     ],
+     "projection_threads": [
+      {
+       "thread_id": "orphan-thread",
+       "agent_id": "ghost",
+       "title": "Orphan",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T00:00:00.000Z",
+       "updated_at": "2026-04-01T00:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "thread_id": "thread-a",
+       "agent_id": "a",
+       "title": "Alpha",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "thread_id": "thread-b",
+       "agent_id": "b",
+       "title": "Beta renamed",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-03T08:00:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "thread_id": "thread-d",
+       "agent_id": "d",
+       "title": "Delta",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 3,
+       "command_id": "roster:3",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agent.model-changed",
+       "payload_json": "{\"agents\":[{\"id\":\"b\",\"name\":\"Beta renamed\",\"model\":\"gpt-5.5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-03T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}],\"modelChange\":{\"initiatingAgentId\":\"a\",\"targetAgentId\":\"b\",\"previous\":{\"provider\":\"codex\",\"model\":\"gpt-5\",\"reasoningEffort\":\"low\"},\"next\":{\"provider\":\"codex\",\"model\":\"gpt-5.5\",\"reasoningEffort\":\"high\"}}}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "roster:4",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "payload_json": "{\"agents\":[{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "roster:3",
+       "first_sequence": 3,
+       "last_sequence": 3,
+       "result_json": "null"
+      },
+      {
+       "command_id": "roster:4",
+       "first_sequence": 4,
+       "last_sequence": 4,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "sql",
+    "sql": "UPDATE projection_threads SET title = ? WHERE thread_id = ?",
+    "params": [
+     "stale",
+     "thread-a"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.replace",
+    "params": {
+     "commandId": "roster:5",
+     "agentsJson": [
+      "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+      "{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ],
+     "eventType": "agents.synced",
+     "payloadJson": "{\"agents\":[{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+    },
+    "result": null
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agents": [
+      {
+       "agent_id": "a",
+       "thread_id": "thread-a",
+       "model": "gpt-5",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "sort_order": 0,
+       "agent_json": "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+       "last_event_sequence": 4
+      },
+      {
+       "agent_id": "d",
+       "thread_id": "thread-d",
+       "model": "gpt-5",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "sort_order": 1,
+       "agent_json": "{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+       "last_event_sequence": 4
+      }
+     ],
+     "projection_threads": [
+      {
+       "thread_id": "orphan-thread",
+       "agent_id": "ghost",
+       "title": "Orphan",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T00:00:00.000Z",
+       "updated_at": "2026-04-01T00:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "thread_id": "thread-a",
+       "agent_id": "a",
+       "title": "Alpha",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "thread_id": "thread-b",
+       "agent_id": "b",
+       "title": "Beta renamed",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-03T08:00:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "thread_id": "thread-d",
+       "agent_id": "d",
+       "title": "Delta",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 3,
+       "command_id": "roster:3",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agent.model-changed",
+       "payload_json": "{\"agents\":[{\"id\":\"b\",\"name\":\"Beta renamed\",\"model\":\"gpt-5.5\",\"threadId\":\"thread-b\",\"updatedAt\":\"2026-04-03T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}],\"modelChange\":{\"initiatingAgentId\":\"a\",\"targetAgentId\":\"b\",\"previous\":{\"provider\":\"codex\",\"model\":\"gpt-5\",\"reasoningEffort\":\"low\"},\"next\":{\"provider\":\"codex\",\"model\":\"gpt-5.5\",\"reasoningEffort\":\"high\"}}}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "roster:5",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "payload_json": "{\"agents\":[{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "roster:3",
+       "first_sequence": 3,
+       "last_sequence": 3,
+       "result_json": "null"
+      },
+      {
+       "command_id": "roster:5",
+       "first_sequence": 5,
+       "last_sequence": 5,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.list",
+    "params": {},
+    "result": {
+     "agentsJson": [
+      "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+      "{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.latest",
+    "params": {},
+    "result": {
+     "agentsJson": [
+      "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+      "{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.unclaimedThreads",
+    "params": {},
+    "result": [
+     {
+      "threadId": "orphan-thread",
+      "agentId": "ghost"
+     },
+     {
+      "threadId": "thread-b",
+      "agentId": "b"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "usage",
+  "steps": [
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO agent_usage_records\n      (agent_id, record_id, session_id, turn_id, provider, model, occurred_at, tokens_json, estimated_cost_usd, rate_basis, recorded_at)\n      VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)",
+    "params": [
+     "a1",
+     "r1",
+     "s1",
+     "t1",
+     "claude",
+     "sonnet",
+     "2026-05-01T12:00:00.000Z",
+     "{\"uncachedInput\":10,\"cachedInput\":5,\"cacheCreation\":0,\"output\":7}",
+     "2026-05-01T12:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO agent_usage_records\n      (agent_id, record_id, session_id, turn_id, provider, model, occurred_at, tokens_json, estimated_cost_usd, rate_basis, recorded_at)\n      VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)",
+    "params": [
+     "a1",
+     "r2",
+     "s1",
+     "t1",
+     "claude",
+     "sonnet",
+     "2026-05-01T12:00:00.000Z",
+     "{\"uncachedInput\":1,\"cachedInput\":0,\"cacheCreation\":2,\"output\":3}",
+     "2026-05-01T12:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO agent_usage_records\n      (agent_id, record_id, session_id, turn_id, provider, model, occurred_at, tokens_json, estimated_cost_usd, rate_basis, recorded_at)\n      VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)",
+    "params": [
+     "a1",
+     "r3",
+     "s1",
+     "t1",
+     "claude",
+     "opus",
+     "2026-05-01T12:00:00.000Z",
+     "{\"uncachedInput\":4,\"cachedInput\":4,\"cacheCreation\":4,\"output\":null}",
+     "2026-05-01T12:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO agent_usage_records\n      (agent_id, record_id, session_id, turn_id, provider, model, occurred_at, tokens_json, estimated_cost_usd, rate_basis, recorded_at)\n      VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)",
+    "params": [
+     "a1",
+     "r4",
+     "s1",
+     "t1",
+     "claude",
+     "opus",
+     "2026-05-01T12:00:00.000Z",
+     "{\"uncachedInput\":4,\"cachedInput\":4,\"cacheCreation\":4,\"output\":9}",
+     "2026-05-01T12:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO agent_usage_records\n      (agent_id, record_id, session_id, turn_id, provider, model, occurred_at, tokens_json, estimated_cost_usd, rate_basis, recorded_at)\n      VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)",
+    "params": [
+     "a1",
+     "r5",
+     "s1",
+     "t2",
+     "codex",
+     "gpt-5",
+     "2026-05-01T12:00:00.000Z",
+     "{\"uncachedInput\":99,\"cachedInput\":0,\"cacheCreation\":0,\"output\":1}",
+     "2026-05-01T12:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO agent_usage_records\n      (agent_id, record_id, session_id, turn_id, provider, model, occurred_at, tokens_json, estimated_cost_usd, rate_basis, recorded_at)\n      VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)",
+    "params": [
+     "a2",
+     "r6",
+     "s9",
+     "t1",
+     "codex",
+     "gpt-5",
+     "2026-05-01T12:00:00.000Z",
+     "{\"uncachedInput\":50,\"cachedInput\":0,\"cacheCreation\":0,\"output\":1}",
+     "2026-05-01T12:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO agent_usage_records\n      (agent_id, record_id, session_id, turn_id, provider, model, occurred_at, tokens_json, estimated_cost_usd, rate_basis, recorded_at)\n      VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)",
+    "params": [
+     "a1",
+     "old",
+     "s1",
+     "t1",
+     "claude",
+     "sonnet",
+     "2026-04-01T12:00:00.000Z",
+     "{\"uncachedInput\":1000,\"cachedInput\":0,\"cacheCreation\":0,\"output\":0}",
+     "2026-04-01T12:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO agent_usage_activity VALUES (?, ?, ?, ?, ?, ?, 'turn', ?)",
+    "params": [
+     "a1",
+     "turn:s1:t1",
+     "s1",
+     "t1",
+     "claude",
+     "sonnet",
+     "2026-05-01T12:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.turnModel",
+    "params": {
+     "agentId": "a1",
+     "sessionId": "s1",
+     "turnId": "t1"
+    },
+    "result": "sonnet"
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.turnModel",
+    "params": {
+     "agentId": "a1",
+     "sessionId": "s1",
+     "turnId": "none"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.reroute",
+    "params": {
+     "agentId": "a1",
+     "sessionId": "s1",
+     "turnId": "t1",
+     "model": "haiku"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.turnModel",
+    "params": {
+     "agentId": "a1",
+     "sessionId": "s1",
+     "turnId": "t1"
+    },
+    "result": "haiku"
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.startTurn",
+    "params": {
+     "agentId": "a1",
+     "sessionId": "s1",
+     "turnId": "t3",
+     "provider": "grok",
+     "model": "grok-4"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.startTurn",
+    "params": {
+     "agentId": "a1",
+     "sessionId": "s1",
+     "turnId": "t3",
+     "provider": "grok",
+     "model": "other"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.readTurn",
+    "params": {
+     "agentId": "a1",
+     "turnId": "t1",
+     "since": "2026-05-01T00:00:00.000Z"
+    },
+    "result": [
+     {
+      "provider": "claude",
+      "model": "sonnet",
+      "tokens": {
+       "uncachedInput": 11,
+       "cachedInput": 5,
+       "cacheCreation": 2,
+       "output": 10
+      }
+     },
+     {
+      "provider": "claude",
+      "model": "opus",
+      "tokens": {
+       "uncachedInput": 8,
+       "cachedInput": 8,
+       "cacheCreation": 8,
+       "output": null
+      }
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.readTurn",
+    "params": {
+     "agentId": "a1",
+     "turnId": "t1",
+     "since": "2026-03-01T00:00:00.000Z"
+    },
+    "result": [
+     {
+      "provider": "claude",
+      "model": "sonnet",
+      "tokens": {
+       "uncachedInput": 1011,
+       "cachedInput": 5,
+       "cacheCreation": 2,
+       "output": 10
+      }
+     },
+     {
+      "provider": "claude",
+      "model": "opus",
+      "tokens": {
+       "uncachedInput": 8,
+       "cachedInput": 8,
+       "cacheCreation": 8,
+       "output": null
+      }
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.readTurn",
+    "params": {
+     "agentId": "a1",
+     "turnId": "t2",
+     "since": "2026-05-01T00:00:00.000Z"
+    },
+    "result": [
+     {
+      "provider": "codex",
+      "model": "gpt-5",
+      "tokens": {
+       "uncachedInput": 99,
+       "cachedInput": 0,
+       "cacheCreation": 0,
+       "output": 1
+      }
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.readTurn",
+    "params": {
+     "agentId": "a1",
+     "turnId": "none",
+     "since": "2026-05-01T00:00:00.000Z"
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.readTurn",
+    "params": {
+     "agentId": "a2",
+     "turnId": "t1",
+     "since": "2026-05-01T00:00:00.000Z"
+    },
+    "result": [
+     {
+      "provider": "codex",
+      "model": "gpt-5",
+      "tokens": {
+       "uncachedInput": 50,
+       "cachedInput": 0,
+       "cacheCreation": 0,
+       "output": 1
+      }
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.recordSkillLoad",
+    "params": {
+     "agentId": "a1",
+     "sessionId": "s1",
+     "turnId": "t1",
+     "itemId": "item-1",
+     "provider": "claude",
+     "model": "claude-sonnet-5-5",
+     "skill": "pdf",
+     "tokens": 1200,
+     "occurredAt": "2026-05-01T12:30:00.000Z",
+     "cost": 0.0024
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.recordSkillLoad",
+    "params": {
+     "agentId": "a1",
+     "sessionId": "s1",
+     "turnId": "t1",
+     "itemId": "item-1",
+     "provider": "claude",
+     "model": "claude-sonnet-5-5",
+     "skill": "pdf",
+     "tokens": 1200,
+     "occurredAt": "2026-05-01T12:30:00.000Z",
+     "cost": 0.0024
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.recordSkillLoad",
+    "params": {
+     "agentId": "a1",
+     "sessionId": "s1",
+     "turnId": "t1",
+     "itemId": "item-2",
+     "provider": "claude",
+     "model": "claude-sonnet-5-5",
+     "skill": "pdf",
+     "tokens": null,
+     "occurredAt": "2026-05-01T12:30:00.000Z",
+     "cost": null
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.recordSkillLoad",
+    "params": {
+     "agentId": "a1",
+     "sessionId": "s1",
+     "turnId": "t1",
+     "itemId": "item-3",
+     "provider": "nobody",
+     "model": "nothing",
+     "skill": "pdf",
+     "tokens": 50,
+     "occurredAt": "2026-05-01T12:30:00.000Z",
+     "cost": null
+    },
+    "result": null
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "agent_usage_activity": [
+      {
+       "agent_id": "a1",
+       "activity_id": "turn:s1:t1",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "claude",
+       "model": "haiku",
+       "kind": "turn"
+      },
+      {
+       "agent_id": "a1",
+       "activity_id": "turn:s1:t3",
+       "session_id": "s1",
+       "turn_id": "t3",
+       "provider": "grok",
+       "model": "grok-4",
+       "kind": "turn"
+      }
+     ],
+     "agent_usage_skill_loads": [
+      {
+       "agent_id": "a1",
+       "load_id": "[\"s1\",\"item-1\",\"pdf\"]",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "claude",
+       "model": "claude-sonnet-5-5",
+       "skill": "pdf",
+       "tokens": 1200,
+       "estimated_cost_usd": 0.0024,
+       "occurred_at": "2026-05-01T12:30:00.000Z"
+      },
+      {
+       "agent_id": "a1",
+       "load_id": "[\"s1\",\"item-2\",\"pdf\"]",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "claude",
+       "model": "claude-sonnet-5-5",
+       "skill": "pdf",
+       "tokens": null,
+       "estimated_cost_usd": null,
+       "occurred_at": "2026-05-01T12:30:00.000Z"
+      },
+      {
+       "agent_id": "a1",
+       "load_id": "[\"s1\",\"item-3\",\"pdf\"]",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "nobody",
+       "model": "nothing",
+       "skill": "pdf",
+       "tokens": 50,
+       "estimated_cost_usd": null,
+       "occurred_at": "2026-05-01T12:30:00.000Z"
+      }
+     ]
+    }
+   }
+  ]
+ }
+]
