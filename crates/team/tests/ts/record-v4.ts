@@ -6,6 +6,8 @@ import { toWireAgentKeys, toWireAgentKeysObjectForPath } from "../../../../packa
 import * as a4 from "../../../../packages/contracts/src/team-protocol/v4-adapter";
 import * as a5 from "../../../../packages/contracts/src/team-protocol/v5-adapter";
 import * as a6 from "../../../../packages/contracts/src/team-protocol/v6-adapter";
+import * as a7 from "../../../../packages/contracts/src/team-protocol/v7-adapter";
+import * as a8 from "../../../../packages/contracts/src/team-protocol/v8-adapter";
 import { record, save, type FnTable } from "./adapter-lib";
 import { SAMPLES } from "./adapter-samples";
 import { FEATURE_SAMPLES } from "./adapter-samples-features";
@@ -14,7 +16,10 @@ const VERSIONS: [number, any][] = [
   [4, a4],
   [5, a5],
   [6, a6],
+  [7, a7],
+  [8, a8],
 ];
+const ALL = { historyExtent: true, uiBlocks: true, subagents: true, promptMultiSelect: true, videoGeneration: true, usageTertiary: true, usageGroups: true, usageReadFailed: true, agentPendingRuntime: true, memoryChanges: true };
 const keys = (sample: any, value: any) =>
   JSON.stringify(value && typeof value === "object" && !Array.isArray(value) ? toWireAgentKeysObjectForPath(sample.path, value) : toWireAgentKeys(value));
 
@@ -40,6 +45,14 @@ for (const [n, adapter] of VERSIONS) {
   table.c.req[`v${n}.encReqM`] = (s, v) => adapter[`encode${P}Request`](s.method, s.path, v, { agentCreateModel: true });
   table.c.res[`v${n}.encRes`] = (s, v) => adapter[`encode${P}Response`](s.method, s.path, s.status, v);
   table.c.res[`v${n}.encResP`] = (s, v) => adapter[`encode${P}Response`](s.method, s.path, s.status, v, { preserveSemanticTags: true });
+  if (n >= 7) {
+    table.c.res[`v${n}.encResX`] = (s, v) => adapter[`encode${P}Response`](s.method, s.path, s.status, v, ALL);
+    table.c.res[`v${n}.encResH`] = (s, v) => adapter[`encode${P}Response`](s.method, s.path, s.status, v, { historyExtent: true, subagents: true });
+  }
+  if (n >= 8) {
+    table.c.res[`v${n}.encResQ`] = (s, v) => adapter[`encode${P}Response`](s.method, s.path, s.status, v, { queueHold: true });
+    table.c.res[`v${n}.encResS`] = (s, v) => adapter[`encode${P}Response`](s.method, s.path, s.status, v, { queueHold: true, queueHoldSignIn: true, usageGroups: true });
+  }
   table.w.req[`v${n}.decReq`] = (s, v) => J(adapter[`decode${P}Request`](s.method, s.path, v));
   table.w.req[`v${n}.decReqP`] = (s, v) => J(adapter[`decode${P}Request`](s.method, s.path, v, { preserveSemanticTags: true }));
   table.w.req[`v${n}.decReqM`] = (s, v) => J(adapter[`decode${P}Request`](s.method, s.path, v, { agentCreateModel: true }));

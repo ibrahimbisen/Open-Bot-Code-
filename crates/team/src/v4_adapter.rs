@@ -12,6 +12,7 @@ use crate::conversation::{with_conversation_plans, with_conversation_senders, wi
 use crate::ipc::*;
 use crate::js::{is_safe_integer, stringify, utf16_len};
 use crate::jsdate;
+use crate::marks::*;
 use crate::routes::*;
 use crate::tz::is_valid_time_zone;
 use crate::v1_adapter::{to_current_agent_keys, to_current_agent_keys_object_for_path, to_wire_agent_keys};
@@ -46,7 +47,7 @@ fn is_queue_edit_route(method: &str, path: &str) -> bool {
     static P: OnceLock<Regex> = OnceLock::new();
     method == "POST" && matches(&P, r"^/v1/agents/[^/]+/queue/edit$", &pathname(path))
 }
-fn scoped_usage_route(method: &str, path: &str) -> bool {
+pub(crate) fn scoped_usage_route(method: &str, path: &str) -> bool {
     static P: OnceLock<Regex> = OnceLock::new();
     method == "GET" && matches(&P, r"^/v1/agents/[^/]+/usage$", &pathname(path))
 }
@@ -587,9 +588,23 @@ pub struct RequestOptions {
     pub agent_create_model: bool,
 }
 
+/// The options of the response encoders. Everything after `preserve_semantic_tags` is v7 or v8 (`false`: the peer did
+/// not announce the capability).
 #[derive(Clone, Copy, Default)]
 pub struct ResponseOptions {
     pub preserve_semantic_tags: bool,
+    pub history_extent: bool,
+    pub ui_blocks: bool,
+    pub subagents: bool,
+    pub prompt_multi_select: bool,
+    pub video_generation: bool,
+    pub usage_tertiary: bool,
+    pub usage_groups: bool,
+    pub usage_read_failed: bool,
+    pub agent_pending_runtime: bool,
+    pub memory_changes: bool,
+    pub queue_hold: bool,
+    pub queue_hold_sign_in: bool,
 }
 
 /// One protocol version (4 to 8): the frozen provider-aware codec and the features it announces.
@@ -602,6 +617,8 @@ pub struct Adapter {
 pub const V4: Adapter = Adapter { version: 4, profile: &v1_http::V4_BASE };
 pub const V5: Adapter = Adapter { version: 5, profile: &v1_http::V5_BASE };
 pub const V6: Adapter = Adapter { version: 6, profile: &v1_http::V6_BASE };
+pub const V7: Adapter = Adapter { version: 7, profile: &v1_http::V7_BASE };
+pub const V8: Adapter = Adapter { version: 8, profile: &v1_http::V8_BASE };
 
 impl Adapter {
     /// `decodeTeamProtocolVNHttpRequest` (`vN.ts`): only the duplicate-agent route is not a base route.
@@ -795,11 +812,11 @@ impl Adapter {
         }
         if is_queue_edit_route(method, path) {
             let text = self.base_encode_response("GET", "/v1/agents/queue/queue", status, value, preserve)?;
-            return Ok(stringify(&self.queue_extras(&parse(&text), value, true)?));
+            return Ok(stringify(&self.queue_extras(&parse(&text), value, false)?));
         }
         if is_queue_snapshot_route(method, path) && ok {
             let text = self.base_encode_response(method, path, status, value, preserve)?;
-            return Ok(stringify(&self.queue_extras(&parse(&text), value, true)?));
+            return Ok(stringify(&self.queue_extras(&parse(&text), value, false)?));
         }
         if is_conversation_route(method, path) && ok {
             let projected = parse(&self.base_encode_response(method, path, status, value, preserve)?);
@@ -817,9 +834,10 @@ impl Adapter {
         Ok(stringify(&self.duplicate_response(path, status, &to_wire_agent_keys(value))?))
     }
 
-    /// The marks put back on a queue snapshot (`withQueueMarks`, later `withQueueHold`).
-    fn queue_extras(&self, projected: &Value, source: &Value, _sending: bool) -> Res {
-        with_queue_marks(projected, source)
+    /// The marks put back on a queue snapshot (`withQueueMarks`; decoding also `withQueueHold` from v8 on).
+    fn queue_extras(&self, projected: &Value, source: &Value, decoding: bool) -> Res {
+        let marked = with_queue_marks(projected, source)?;
+        if decoding && self.version >= 8 { with_queue_hold(&marked, source, false, true) } else { Ok(marked) }
     }
 
     /// The marks put back on a conversation snapshot.
@@ -830,7 +848,61 @@ impl Adapter {
 
     /// `encodeTeamProtocolVNCurrentHttpResponse`.
     pub fn encode_response(&self, method: &str, path: &str, status: u16, value: &Value, options: &ResponseOptions) -> Res<String> {
-        self.encode_frozen_response(method, path, status, value, options.preserve_semantic_tags)
+        let encoded = self.encode_frozen_response(method, path, status, value, options.preserve_semantic_tags)?;
+        if self.version < 7 || status >= 400 {
+            return Ok(encoded);
+        }
+        let v8 = self.version >= 8;
+        if v8 && options.queue_hold && (is_queue_snapshot_route(method, path) || is_queue_edit_route(method, path)) {
+            return Ok(stringify(&with_queue_hold(&parse(&encoded), value, true, options.queue_hold_sign_in)?));
+        }
+        let usage = v8 && is_usage_route(method, path);
+        let conversation = is_conversation_route(method, path);
+        let with_usage = usage && options.usage_tertiary;
+        let with_groups = usage && options.usage_groups;
+        let with_read_failed = usage && options.usage_read_failed;
+        let with_extent = options.history_extent && is_history_extent_route(method, path);
+        let with_blocks = options.ui_blocks && conversation;
+        let with_subagents = options.subagents && conversation;
+        let with_multi_select = options.prompt_multi_select && conversation;
+        let with_video = options.video_generation && conversation;
+        let with_pending = v8 && options.agent_pending_runtime && is_agent_list_route(method, path);
+        let with_memory = v8 && options.memory_changes && conversation;
+        if ![with_usage, with_groups, with_read_failed, with_extent, with_blocks, with_subagents, with_multi_select, with_video, with_pending, with_memory].contains(&true) {
+            return Ok(encoded);
+        }
+        let mut output = parse(&encoded);
+        if with_usage {
+            output = with_usage_tertiary(&output, value, true)?;
+        }
+        if with_groups {
+            output = with_usage_groups(&output, value, true)?;
+        }
+        if with_read_failed {
+            output = with_usage_read_failed(&output, value, true)?;
+        }
+        if with_extent {
+            output = with_page_history_extent(&output, value)?;
+        }
+        if with_blocks {
+            output = with_conversation_ui_blocks(&output, value)?;
+        }
+        if with_subagents {
+            output = with_conversation_subagents(&output, value)?;
+        }
+        if with_multi_select {
+            output = with_conversation_prompt_multi_select(&output, value)?;
+        }
+        if with_video {
+            output = with_conversation_video_generation(&output, value)?;
+        }
+        if with_pending {
+            output = with_agent_pending_runtimes(&output, value, true)?;
+        }
+        if with_memory {
+            output = with_conversation_memory_changes(&output, value)?;
+        }
+        Ok(stringify(&output))
     }
 
     fn decode_frozen_response(&self, method: &str, path: &str, status: u16, value: &Value) -> Res {
@@ -867,11 +939,11 @@ impl Adapter {
         }
         if is_queue_edit_route(method, path) {
             let decoded = decode_response_current(self.profile, "GET", "/v1/agents/queue/queue", status, value)?;
-            return self.queue_extras(&decoded, value, false);
+            return self.queue_extras(&decoded, value, true);
         }
         if is_queue_snapshot_route(method, path) && ok {
             let decoded = decode_response_current(self.profile, method, path, status, value)?;
-            return self.queue_extras(&decoded, value, false);
+            return self.queue_extras(&decoded, value, true);
         }
         if is_conversation_route(method, path) && ok {
             let decoded = decode_response_current(self.profile, method, path, status, value)?;
@@ -891,6 +963,27 @@ impl Adapter {
 
     /// `decodeTeamProtocolVNCurrentHttpResponse`.
     pub fn decode_response(&self, method: &str, path: &str, status: u16, value: &Value) -> Res {
-        self.decode_frozen_response(method, path, status, value)
+        let decoded = self.decode_frozen_response(method, path, status, value)?;
+        if self.version < 7 || status >= 400 {
+            return Ok(decoded);
+        }
+        let v8 = self.version >= 8;
+        if v8 && is_agent_list_route(method, path) {
+            return with_agent_pending_runtimes(&decoded, value, false);
+        }
+        let with_usage = if v8 && is_usage_route(method, path) {
+            with_usage_read_failed(&with_usage_groups(&with_usage_tertiary(&decoded, value, false)?, value, false)?, value, false)?
+        } else {
+            decoded
+        };
+        let with_extent = if is_history_extent_route(method, path) { with_page_history_extent(&with_usage, value)? } else { with_usage };
+        if !is_conversation_route(method, path) {
+            return Ok(with_extent);
+        }
+        let blocks = with_conversation_ui_blocks(&with_extent, value)?;
+        let subagents = with_conversation_subagents(&blocks, value)?;
+        let multi = with_conversation_prompt_multi_select(&subagents, value)?;
+        let video = with_conversation_video_generation(&multi, value)?;
+        if v8 { with_conversation_memory_changes(&video, value) } else { Ok(video) }
     }
 }

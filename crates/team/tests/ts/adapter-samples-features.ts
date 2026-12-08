@@ -89,3 +89,43 @@ res("GET", `${A}/usage`, { limits: [{ id: "codex", primary: { usedPercent: 12.5,
 res("POST", `${A}/duplicate`, { bot, layout }, 201);
 res("POST", `${A}/duplicate`, { error: "no" }, 404);
 res("GET", `${A}/analytics`, { error: "no" }, 404);
+
+// ---- v7 and v8 features (the v4..v6 adapters ignore them)
+const confirmBlock = {
+  version: 1, blockId: "b1",
+  spec: { type: "confirm", title: "Sure?", danger: true, confirmHold: 1000, fields: [{ label: "Env", select: "env", options: ["dev", "prod"] }, { label: "Note", value: "x" }], preview: "p", actions: [{ id: "yes", label: "Yes", style: "primary", confirm: true }, { id: "no", label: "No" }] },
+  state: { status: "answered", response: { actionId: "yes", values: { env: "dev" } }, respondedBy: { id: "m1", name: "Ann" }, respondedAt: T, outcome: "done", autoAnswer: { actionId: "yes", at: T, done: true } },
+};
+const formBlock = {
+  version: 1, blockId: "b2",
+  spec: { type: "form", title: "Login", fields: [{ id: "user", kind: "text", label: "User", required: true, placeholder: "u" }, { id: "pw", kind: "text", label: "Password", secret: true }, { id: "mode", kind: "select", options: ["a", "b"], value: "a" }, { id: "d", kind: "date", label: "Date", value: "2026-02-28" }, { id: "s", kind: "segmented", options: ["x", "y"], label: "S" }], submit: "Go" },
+  state: { status: "answered", response: { actionId: "submit", values: { user: "ann", mode: "b", d: "2026-03-01" } } },
+  vault: { kind: "login", saved: { id: "v1", name: "Site", brand: "visa", last4: "4242" } }, apiKey: true, location: true,
+};
+const quickBlock = { version: 1, blockId: "b3", spec: { type: "quick_replies", title: "T", options: [{ id: "a", label: "A" }, { id: "b", label: "B" }], allowText: true }, state: { status: "answered", response: { actionId: "_text", text: "hello" } } };
+const choiceBlock = { version: 1, blockId: "b4", spec: { type: "choice", title: "Pick", multiple: true, options: [{ id: "a", label: "A", meta: "m", selected: true }, { id: "b", label: "B" }], submit: "OK" }, state: { status: "pending" } };
+const subagent = { id: "sa1", title: "  Research   topic ", agentType: "explorer", prompt: "  find\n things ", status: "completed", startedAt: T, endedAt: T, steps: [{ id: "st1", kind: "search", text: "a   b" }, { id: "st2", kind: "tool", text: "  " }], error: null, background: true, taskId: "task1" };
+const prompt = { ...message.questionPrompt, questions: message.questionPrompt.questions.map((q: any, i: number) => ({ ...q, multiSelect: i === 0 })) };
+const conversation = (messages: unknown[], extra: Record<string, unknown> = {}) => ({ agentId: "agent-1", threadId: "th1", activeTurnId: null, revision: 5, readState, messages, ...extra });
+const m = (id: string, extra: Record<string, unknown>) => ({ ...message, id, ...extra });
+res("GET", `${A}/conversation`, conversation([
+  m("c1", { uiBlock: confirmBlock }), m("c2", { uiBlock: formBlock }), m("c3", { uiBlock: quickBlock }), m("c4", { uiBlock: choiceBlock }),
+  m("c5", { subagents: [subagent, { ...subagent, id: "sa2", taskId: undefined, background: undefined, prompt: null, agentType: null, error: "boom" }] }),
+  m("c6", { questionPrompt: prompt }), m("c7", { videoGeneration: { prompt: "p", aspectRatio: "landscape", durationSeconds: 5, resolution: "720p", error: "e" } }),
+  m("c8", { memoryChanges: [{ memoryId: "mem1", action: "saved", text: "t" }, { memoryId: "mem2", action: "updated", text: "n", previousText: "o" }] }),
+]));
+res("GET", `${A}/conversation-page`, conversation([m("c9", { uiBlock: quickBlock })], { threadId: null, activeTurnId: "t1", pageInfo: { hasOlder: true, olderCursor: "c1", olderCount: 12, oldestAt: T }, references: { r1: m("r1", { subagents: [subagent] }) } }));
+res("GET", `${A}/conversation-page`, conversation([m("c10", {})], { threadId: null, activeTurnId: "t1", pageInfo: { hasOlder: false, olderCursor: null, olderCount: 0 }, references: { msg0: m("msg0", {}) } }));
+res("GET", "/v1/direct/conversations/dt1/page", { threadId: "dt1", otherMemberId: "m2", messages: [], revision: 2, pageInfo: { hasOlder: true, olderCursor: "c1", oldestAt: T }, readState: { unreadCount: 0, firstUnreadMessageId: null, throughSequence: 4 } });
+const window = { usedPercent: 12.5, windowDurationMins: 300, resetsAt: 1.8e9 };
+const usage = { limits: [
+  { id: "codex", primary: window, secondary: null, tertiary: { ...window, usedPercent: 3 }, groups: [{ name: "g", models: ["m1"], primary: window, secondary: null }] },
+  { id: "claude", primary: null, secondary: null, readFailed: true },
+  { id: "grok", primary: window, secondary: window, readFailed: true },
+] };
+res("GET", "/v1/agents/usage", usage);
+res("GET", `${A}/usage`, usage);
+res("GET", "/v1/agents", [{ ...bot, pendingRuntime: { provider: "claude", model: "opus-4", reasoningEffort: "high", providerAccountId: "default" } }, { ...bot, id: "agent-2" }, { ...bot, id: "agent-3", pendingRuntime: { provider: "kimi", model: "m", reasoningEffort: "high" } }]);
+res("GET", `${A}/queue`, { ...queueMarked, hold: { reason: "provider-restart", provider: "claude" } });
+res("GET", `${A}/queue`, { ...queueMarked, hold: { reason: "sign-in", provider: "codex" } });
+res("POST", `${A}/queue/edit`, { ...queueMarked, hold: { reason: "provider-restart", provider: "Bad_Id" } });

@@ -83,14 +83,28 @@ fn v2_webrtc_http_adapter() {
 
 #[test]
 fn feature_adapters_v4_to_v8() {
-    use codebot_team::v4_adapter::{Adapter, RequestOptions, ResponseOptions, V4, V5, V6};
-    let adapters: [(&str, Adapter, &str); 3] = [("v4", V4, "adapter-v4.json"), ("v5", V5, "adapter-v5.json"), ("v6", V6, "adapter-v6.json")];
+    use codebot_team::v4_adapter::{Adapter, RequestOptions, ResponseOptions, V4, V5, V6, V7, V8};
+    let adapters: [(&str, Adapter, &str); 5] =
+        [("v4", V4, "adapter-v4.json"), ("v5", V5, "adapter-v5.json"), ("v6", V6, "adapter-v6.json"), ("v7", V7, "adapter-v7.json"), ("v8", V8, "adapter-v8.json")];
     let mut total = 0;
     for (version, adapter, file) in adapters {
         total += replay_adapter(file, |name, s: &AdapterSample, input: &Value| {
             let (_, function) = name.split_once('.').unwrap();
             let request = |preserve, model| RequestOptions { preserve_semantic_tags: preserve, agent_create_model: model };
-            let response = |preserve| ResponseOptions { preserve_semantic_tags: preserve };
+            let response = |preserve| ResponseOptions { preserve_semantic_tags: preserve, ..Default::default() };
+            let all = ResponseOptions {
+                history_extent: true,
+                ui_blocks: true,
+                subagents: true,
+                prompt_multi_select: true,
+                video_generation: true,
+                usage_tertiary: true,
+                usage_groups: true,
+                usage_read_failed: true,
+                agent_pending_runtime: true,
+                memory_changes: true,
+                ..Default::default()
+            };
             assert!(name.starts_with(version), "{name}");
             match function {
                 "encReq" => flat(adapter.encode_request(&s.method, &s.path, input, &request(false, false))),
@@ -101,6 +115,16 @@ fn feature_adapters_v4_to_v8() {
                 "decReqM" => text(adapter.decode_request(&s.method, &s.path, input, &request(false, true))),
                 "encRes" => flat(adapter.encode_response(&s.method, &s.path, s.status, input, &response(false))),
                 "encResP" => flat(adapter.encode_response(&s.method, &s.path, s.status, input, &response(true))),
+                "encResX" => flat(adapter.encode_response(&s.method, &s.path, s.status, input, &all)),
+                "encResH" => flat(adapter.encode_response(&s.method, &s.path, s.status, input, &ResponseOptions { history_extent: true, subagents: true, ..Default::default() })),
+                "encResQ" => flat(adapter.encode_response(&s.method, &s.path, s.status, input, &ResponseOptions { queue_hold: true, ..Default::default() })),
+                "encResS" => flat(adapter.encode_response(
+                    &s.method,
+                    &s.path,
+                    s.status,
+                    input,
+                    &ResponseOptions { queue_hold: true, queue_hold_sign_in: true, usage_groups: true, ..Default::default() },
+                )),
                 "decRes" => text(adapter.decode_response(&s.method, &s.path, s.status, input)),
                 other => panic!("unknown function {other}"),
             }
