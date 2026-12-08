@@ -1,7 +1,12 @@
 // Records the REAL TS parseBrowserProxyAddress / browserProxyName / browserProfileName / agentBrowserSessionKey results
 // for a fixed list of inputs. Usage (repo root): bun run --tsconfig-override crates/browser/tools/tsconfig.json crates/browser/tools/ts-proxy-cases.ts <outFile>
+import type { AvatarHue } from "../../../packages/contracts/src/ipc-agent-identity";
 import { browserProfileName, nextBrowserProfileHue } from "../../../packages/contracts/src/ipc-browser-profiles";
-import { browserProxyName, parseBrowserProxyAddress } from "../../../packages/contracts/src/ipc-browser-proxies";
+import {
+  type BrowserProxyNameParts,
+  browserProxyName,
+  parseBrowserProxyAddress,
+} from "../../../packages/contracts/src/ipc-browser-proxies";
 import { agentBrowserSessionKey } from "../../../src/backend/browser-state";
 
 const addresses = [
@@ -39,22 +44,22 @@ const addresses = [
   "http://user%zz:p@h.test",
 ];
 const names = [" Work ", "", "   ", "x".repeat(60), "x".repeat(61), "é".repeat(60)];
-const nameParts = [
+const nameParts: BrowserProxyNameParts[] = [
   { id: "1", scheme: "http", host: "h.test", port: 80, username: null },
   { id: "2", scheme: "http", host: "h.test", port: 8080, username: null },
   { id: "3", scheme: "socks5", host: "h.test", port: 8080, username: "u" },
   { id: "4", scheme: "socks5", host: "h.test", port: 8080, username: "v" },
   { id: "5", scheme: "socks5", host: "other.test", port: 1080, username: null },
-] as const;
-const hues = [[], [215, 215, 30], [215, 30, 150, 320, 55, 185, 245, 0], [0, 0, 0], [215]];
+];
+const hues: AvatarHue[][] = [[], [215, 215, 30], [215, 30, 150, 320, 55, 185, 245, 0], [0, 0, 0], [215]];
 await Bun.write(
   process.argv[2] ?? "proxy-cases.json",
   JSON.stringify(
     {
       addresses: addresses.map((input) => ({ input, parsed: parseBrowserProxyAddress(input) })),
       names: names.map((input) => ({ input, name: browserProfileName(input) })),
-      proxyNames: nameParts.map((p) => ({ id: p.id, name: browserProxyName(p as any, nameParts as any) })),
-      hues: hues.map((used) => ({ used, next: nextBrowserProfileHue(used as any) })),
+      proxyNames: nameParts.map((p) => ({ id: p.id, name: browserProxyName(p, nameParts) })),
+      hues: hues.map((used) => ({ used, next: nextBrowserProfileHue(used) })),
       sessionKeys: ["agent-1", "browser-profile:abc", ""].map((id) => ({ id, key: agentBrowserSessionKey(id) })),
     },
     null,
