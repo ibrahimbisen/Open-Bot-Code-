@@ -5,6 +5,7 @@ pub mod api;
 pub mod audit;
 pub mod auth;
 pub mod capabilities;
+pub mod dispatch;
 pub mod error;
 pub mod framing;
 pub mod js;

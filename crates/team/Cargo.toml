@@ -29,3 +29,7 @@ tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time"] }
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
+
+[[bin]]
+name = "team-probe"
+path = "src/bin/team-probe.rs"

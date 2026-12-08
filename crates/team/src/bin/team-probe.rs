@@ -1,0 +1,23 @@
+//! Serves the `team:*` methods as JSON lines on stdin/stdout: `{"id":1,"method":"team:...","params":{}}`
+//! answers `{"id":1,"result":...}` or `{"id":1,"error":{"code":..,"message":".."}}`.
+use codebot_team::dispatch;
+use serde_json::{Value, json};
+use std::io::{BufRead, Write};
+
+fn main() {
+    let stdin = std::io::stdin();
+    let mut out = std::io::stdout().lock();
+    for line in stdin.lock().lines().map_while(Result::ok) {
+        let Ok(request) = serde_json::from_str::<Value>(&line) else { continue };
+        let id = request.get("id").cloned().unwrap_or(Value::Null);
+        let method = request.get("method").and_then(Value::as_str).unwrap_or("");
+        let params = request.get("params").cloned().unwrap_or(Value::Null);
+        let reply = match dispatch::call(method, &params) {
+            Ok(result) => json!({"id": id, "result": result}),
+            Err(e) => json!({"id": id, "error": {"code": e.code, "message": e.message}}),
+        };
+        if writeln!(out, "{reply}").and_then(|()| out.flush()).is_err() {
+            break;
+        }
+    }
+}

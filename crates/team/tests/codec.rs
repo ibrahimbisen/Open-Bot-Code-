@@ -376,3 +376,16 @@ fn binary_chunks_and_transcripts_match() {
         expect_result(text.chars().take(60).collect::<String>().as_str(), &case["result"], actual, true);
     }
 }
+
+#[test]
+fn dispatch_answers_the_probe_methods() {
+    use codebot_team::dispatch::call;
+    let out = call("team:protocol.negotiate", &json!({"local": {"minimum": 3, "maximum": 9}, "remote": {"minimum": 1, "maximum": 10}})).unwrap();
+    assert_eq!(out, json!({"protocol": 9, "update": null}));
+    let out = call("team:frame.decode", &json!({"family": "event", "text": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3}"})).unwrap();
+    assert_eq!(out["throughSequence"], 3);
+    let encoded = call("team:chunk.encode", &json!({"transferId": "t", "offset": 5, "bytesBase64": "AQI="})).unwrap();
+    let decoded = call("team:chunk.decode", &json!({"frameBase64": encoded})).unwrap();
+    assert_eq!(decoded, json!({"transferId": "t", "offset": 5, "bytesBase64": "AQI="}));
+    assert_eq!(call("team:nope", &json!({})).unwrap_err().code, -32601);
+}
