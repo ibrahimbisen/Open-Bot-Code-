@@ -1,3 +1,4 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: `process.resourcesPath` is an Electron addition to `process`.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -21,7 +22,9 @@ export function resolveRustDatabaseHostBinary(env: NodeJS.ProcessEnv = process.e
   const resources = (process as { resourcesPath?: string }).resourcesPath;
   const candidates = [
     ...(resources ? [join(resources, "bin", name)] : []),
-    ...(env.CARGO_TARGET_DIR ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)] : []),
+    ...(env.CARGO_TARGET_DIR
+      ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)]
+      : []),
     join(process.cwd(), "target", "release", name),
     join(process.cwd(), "target", "debug", name),
   ];
@@ -70,13 +73,30 @@ export function spawnRustAgentDatabaseHost(binary = resolveRustDatabaseHostBinar
   };
 }
 
+export type RustDbArea = "memory" | "roster" | "usage" | "threads";
+
+export const RUST_DB_AREAS: readonly RustDbArea[] = ["memory", "roster", "usage", "threads"];
+
 /**
- * Off by default. CODEBOT_RUST_MAIN_DB=1 makes Rust the ONLY writer of `codebot.db` (see
- * docs/rust-migration/main-db-plan.md): `DatabaseCore` does not open the file (`rustOwnsMainDatabase` in
- * database-core.ts reads the same variable), codebot-core registers the `db:*` endpoints, and `db-main.ts` is the
- * TS facade. Never turn it on together with the TS migrator on the same file.
+ * Per-area switches for the Rust-owned parts of `codebot.db` (docs/rust-migration/main-db-plan.md). All off by
+ * default: `CODEBOT_RUST_DB_MEMORY`, `CODEBOT_RUST_DB_ROSTER`, `CODEBOT_RUST_DB_USAGE`, `CODEBOT_RUST_DB_THREADS`.
+ * One area on never breaks the others: TS keeps its own connection for every area that is still off.
  */
-export function rustMainDatabaseEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  const value = env.CODEBOT_RUST_MAIN_DB?.trim().toLowerCase();
+export function rustDbAreaEnabled(area: RustDbArea, env: NodeJS.ProcessEnv = process.env): boolean {
+  const value = env[`CODEBOT_RUST_DB_${area.toUpperCase()}`]?.trim().toLowerCase();
   return value === "1" || value === "true" || value === "on";
+}
+
+export function anyRustDbArea(env: NodeJS.ProcessEnv = process.env): boolean {
+  return RUST_DB_AREAS.some((area) => rustDbAreaEnabled(area, env));
+}
+
+/** The `CODEBOT_RUST_DB_*` entries of `env`, to pass on to the helper process. */
+export function rustDbAreaEnv(env: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  return Object.fromEntries(
+    RUST_DB_AREAS.filter((area) => rustDbAreaEnabled(area, env)).map((area) => [
+      `CODEBOT_RUST_DB_${area.toUpperCase()}`,
+      "1",
+    ]),
+  );
 }

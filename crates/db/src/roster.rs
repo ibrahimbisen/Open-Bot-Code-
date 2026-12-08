@@ -4,7 +4,7 @@
 //! stored bytes stay identical to what the TS store writes. Rust reads `id`, `threadId`, `model`, `updatedAt`
 //! and `name` out of the text and never re-serializes it.
 //!
-//! Not ported yet: `hardDeleteAgent` (needs `revokeRoutineWebhooks`, workflow and routine tables).
+//! `hard_delete_agent` is the port of `hardDeleteAgent` (with `revokeRoutineWebhooks` for the agent routine tables).
 
 use crate::schema::{DbError, Result, now_iso};
 use crate::store::{CodeBotDb, EventInput};
@@ -144,6 +144,164 @@ impl<'a> AgentRoster<'a> {
         )?;
         Ok(())
     }
+
+    /// `hardDeleteAgent`: remove an agent and everything that hangs off it, forgetting its history and secrets.
+    /// `payload_json` is the event payload text (`{"agents": remainingAgents}`).
+    pub fn hard_delete_agent(&self, command_id: &str, agent_id: &str, thread_id: Option<&str>, payload_json: &str) -> Result<()> {
+        self.db.dispatch(
+            command_id,
+            &[EventInput {
+                aggregate_type: "agents".into(),
+                aggregate_id: "agents".into(),
+                event_type: "agents.rebased-after-delete".into(),
+                payload_json: payload_json.into(),
+                occurred_at: None,
+            }],
+            |db, sequences| {
+                let sequence = sequences.first().copied().unwrap_or(0);
+                hard_delete(db.connection(), agent_id, thread_id, sequence)?;
+                Ok(Value::Null)
+            },
+        )?;
+        Ok(())
+    }
+}
+
+fn column_strings(conn: &rusqlite::Connection, sql: &str, args: &[&dyn rusqlite::ToSql]) -> Result<Vec<String>> {
+    let mut statement = conn.prepare(sql)?;
+    Ok(statement.query_map(args, |r| r.get(0))?.collect::<std::result::Result<_, _>>()?)
+}
+
+fn placeholders(count: usize) -> String {
+    vec!["?"; count].join(", ")
+}
+
+fn hard_delete(conn: &rusqlite::Connection, agent_id: &str, thread_id: Option<&str>, sequence: i64) -> Result<()> {
+    for table in ["agent_usage_records", "agent_usage_checkpoints", "agent_usage_activity", "agent_usage_skill_loads"] {
+        conn.execute(&format!("DELETE FROM {table} WHERE agent_id = ?"), [agent_id])?;
+    }
+    conn.execute(
+        "DELETE FROM orchestration_command_receipts WHERE command_id IN (SELECT command_id FROM orchestration_events WHERE aggregate_type = 'agent-usage' AND aggregate_id = ?)",
+        [agent_id],
+    )?;
+    conn.execute("DELETE FROM orchestration_events WHERE aggregate_type = 'agent-usage' AND aggregate_id = ?", [agent_id])?;
+    let memory_ids = column_strings(conn, "SELECT memory_id FROM projection_agent_memories WHERE agent_id = ?", &[&agent_id])?;
+    let routine_ids = column_strings(conn, "SELECT routine_id FROM projection_agent_routines WHERE agent_id = ?", &[&agent_id])?;
+    if !memory_ids.is_empty() {
+        let marks = placeholders(memory_ids.len());
+        let args: Vec<&dyn rusqlite::ToSql> = memory_ids.iter().map(|m| m as &dyn rusqlite::ToSql).collect();
+        conn.execute(
+            &format!(
+                "DELETE FROM orchestration_command_receipts WHERE command_id IN (
+               SELECT DISTINCT command_id
+               FROM orchestration_events
+               WHERE aggregate_type = 'agent-memory' AND aggregate_id IN ({marks})
+             )"
+            ),
+            args.as_slice(),
+        )?;
+        conn.execute(
+            &format!(
+                "DELETE FROM orchestration_events
+             WHERE aggregate_type = 'agent-memory' AND aggregate_id IN ({marks})"
+            ),
+            args.as_slice(),
+        )?;
+    }
+    if !routine_ids.is_empty() {
+        let marks = placeholders(routine_ids.len());
+        let args: Vec<&dyn rusqlite::ToSql> = routine_ids.iter().map(|m| m as &dyn rusqlite::ToSql).collect();
+        conn.execute(
+            &format!(
+                "DELETE FROM orchestration_command_receipts WHERE command_id IN (
+               SELECT DISTINCT command_id FROM orchestration_events
+               WHERE aggregate_type IN ('agent-routine', 'routine-run') AND aggregate_id IN ({marks})
+             )"
+            ),
+            args.as_slice(),
+        )?;
+        conn.execute(
+            &format!(
+                "DELETE FROM orchestration_events
+             WHERE aggregate_type IN ('agent-routine', 'routine-run') AND aggregate_id IN ({marks})"
+            ),
+            args.as_slice(),
+        )?;
+    }
+    let hosted = "aggregate_type = 'hosted-site-terminal'
+               AND event_type = 'hosted-site.terminal-pending'
+               AND COALESCE(json_extract(payload_json, '$.agentId'), json_extract(payload_json, '$.botId')) = ?";
+    conn.execute(
+        &format!(
+            "DELETE FROM orchestration_command_receipts WHERE command_id IN (
+             SELECT DISTINCT command_id FROM orchestration_events
+             WHERE {hosted}
+           )"
+        ),
+        [agent_id],
+    )?;
+    conn.execute(&format!("DELETE FROM orchestration_events WHERE {hosted}"), [agent_id])?;
+    let filter = if thread_id.is_some() {
+        "(aggregate_id = ? OR aggregate_id = ? OR
+              (aggregate_type = 'agents' AND aggregate_id = 'agents' AND sequence < ?))"
+    } else {
+        "(aggregate_id = ? OR
+              (aggregate_type = 'agents' AND aggregate_id = 'agents' AND sequence < ?))"
+    };
+    let mut args: Vec<rusqlite::types::Value> = vec![agent_id.to_string().into()];
+    if let Some(thread) = thread_id {
+        args.push(thread.to_string().into());
+    }
+    args.push(sequence.into());
+    conn.execute(
+        &format!(
+            "DELETE FROM orchestration_command_receipts WHERE command_id IN (
+             SELECT DISTINCT command_id FROM orchestration_events WHERE {filter}
+           )"
+        ),
+        rusqlite::params_from_iter(args.iter()),
+    )?;
+    conn.execute(&format!("DELETE FROM orchestration_events WHERE {filter}"), rusqlite::params_from_iter(args.iter()))?;
+    conn.execute("DELETE FROM projection_agents WHERE agent_id = ?", [agent_id])?;
+    conn.execute("DELETE FROM projection_agent_memories WHERE agent_id = ?", [agent_id])?;
+    // revokeRoutineWebhooks("agent", routineIds, { forget: true }) at the current time.
+    let now = now_iso();
+    for routine_id in &routine_ids {
+        conn.execute(
+            "INSERT OR IGNORE INTO projection_webhook_route_revocations (route_id, created_at)
+     SELECT route_id, ? FROM projection_routine_webhooks WHERE routine_id = ?",
+            params![now, routine_id],
+        )?;
+        conn.execute("DELETE FROM projection_routine_webhooks WHERE routine_id = ?", [routine_id])?;
+    }
+    for routine_id in &routine_ids {
+        conn.execute("DELETE FROM projection_webhook_receipts WHERE owner_kind = ? AND routine_id = ?", params!["agent", routine_id])?;
+    }
+    conn.execute("DELETE FROM projection_agent_routines WHERE agent_id = ?", [agent_id])?;
+    conn.execute("DELETE FROM routine_flow_links WHERE from_agent_id = ? OR to_agent_id = ?", [agent_id, agent_id])?;
+    conn.execute(
+        "DELETE FROM routine_flow_positions WHERE canvas_agent_id = ? OR node_key = ?",
+        [agent_id, &format!("agent:{agent_id}")],
+    )?;
+    conn.execute("DELETE FROM routine_flow_steps WHERE agent_id = ?", [agent_id])?;
+    conn.execute(
+        "UPDATE workflows SET graph_revision = graph_revision + 1
+           WHERE workflow_id IN (SELECT workflow_id FROM workflow_nodes WHERE agent_id = ?)",
+        [agent_id],
+    )?;
+    conn.execute(
+        "UPDATE workflow_nodes SET agent_id = NULL, fields_json = json_remove(fields_json, '$.agentId') WHERE agent_id = ?",
+        [agent_id],
+    )?;
+    conn.execute("UPDATE workflow_steps SET agent_id = NULL WHERE agent_id = ?", [agent_id])?;
+    conn.execute("DELETE FROM agent_waits WHERE agent_id = ?", [agent_id])?;
+    conn.execute("DELETE FROM projection_reactions WHERE agent_id = ?", [agent_id])?;
+    conn.execute("DELETE FROM projection_deliveries WHERE recipient_agent_id = ?", [agent_id])?;
+    conn.execute("DELETE FROM projection_queue_state WHERE agent_id = ?", [agent_id])?;
+    if let Some(thread) = thread_id {
+        conn.execute("DELETE FROM projection_threads WHERE thread_id = ?", [thread])?;
+    }
+    Ok(())
 }
 
 fn insert_agent_row(conn: &rusqlite::Connection, agent: &AgentRow, index: usize, sequence: i64) -> Result<()> {

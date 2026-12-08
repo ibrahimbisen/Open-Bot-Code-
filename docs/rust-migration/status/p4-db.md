@@ -1,3 +1,6 @@
+> **WIP, UNTESTED (phase 2 commit).** Written while waiting for the heavy-lock: per-area switches `CODEBOT_RUST_DB_MEMORY|ROSTER|USAGE|THREADS` (replace `CODEBOT_RUST_MAIN_DB`), sync worker bridge (`db-sync.ts`, bin `codebot-main-db`), `db-memory.ts` + `agent-memory-backend.ts` (AgentMemories routed), `db:memory.commitRemember/initializeSelection/getSelection`, roster `hardDelete`, new slice fixtures (memory-writes, hardDelete), `db-startup.ts` wired in `application-services.ts`, plan doc section "Sync bridge / Sharing the file".
+> Next steps: (1) run `cargo test -p codebot-db -p codebot-core` and vitest (db-main, db-memory, db-slices-parity, db-parity, codebot-database) and fix failures; regenerate slice fixtures with CODEBOT_DB_WRITE_SLICE_FIXTURES=1; (2) route roster callers via facade; (3) remove catalog search/listPage copy + note in p2-catalog status; (4) usage rest (record + price list, readTurnTotals, report, recordUsageMessage); (5) threads area. New deps unchanged (regex in db, codebot-db in core). Sections below describe phase 1 and are partly outdated (CODEBOT_RUST_MAIN_DB is gone).
+
 # p4-db status: Rust-owned main database (crate `db`)
 
 Design: `docs/rust-migration/main-db-plan.md`. Adapter flag: `rustMainDatabaseEnabled()` (`CODEBOT_RUST_MAIN_DB`, off, not read by the app yet).

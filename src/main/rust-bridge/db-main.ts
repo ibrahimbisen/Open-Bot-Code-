@@ -1,7 +1,7 @@
 // biome-ignore-all lint/plugin: JSON payloads cross the bridge as generic records.
 // biome-ignore-all lint/nursery/noUnsafeTypeAssertion: replies are JSON from the Rust core; the typed wrappers name the shape the parity fixtures pin.
 // TypeScript facade over the `db:*` endpoints of codebot-core (crate codebot-db). Off unless CODEBOT_RUST_MAIN_DB=1
-// (see `rustMainDatabaseEnabled` in ./db.ts). Same method names as the TS stores, but async: the bridge is a pipe.
+// (per-area switches, see `rustDbAreaEnabled` in ./db.ts). Same method names as the TS stores, but async: the bridge is a pipe.
 //
 //   const db = createRustMainDb((method, params) => bridge.request(method, params));
 //   await db.init({ userData, appVersion });          // optional; the first call opens the database too

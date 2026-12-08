@@ -34,11 +34,15 @@ pub const METHODS: &[&str] = &[
     "db:memory.setInclusions",
     "db:memory.search",
     "db:memory.listPage",
+    "db:memory.getSelection",
+    "db:memory.initializeSelection",
+    "db:memory.commitRemember",
     "db:roster.list",
     "db:roster.get",
     "db:roster.unclaimedThreads",
     "db:roster.latest",
     "db:roster.replace",
+    "db:roster.hardDelete",
     "db:usage.collectionStartedAt",
     "db:usage.reroute",
     "db:usage.turnModel",
@@ -46,6 +50,53 @@ pub const METHODS: &[&str] = &[
     "db:usage.recordSkillLoad",
     "db:usage.readTurn",
 ];
+
+/// The areas of `codebot.db` that can move to Rust one at a time. Each has its own switch
+/// (`CODEBOT_RUST_DB_MEMORY|ROSTER|USAGE|THREADS`, all off by default). A method of an area that is off is refused.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Areas {
+    pub memory: bool,
+    pub roster: bool,
+    pub usage: bool,
+    pub threads: bool,
+}
+
+fn flag_on(value: Option<String>) -> bool {
+    matches!(value.map(|v| v.trim().to_lowercase()).as_deref(), Some("1" | "true" | "on"))
+}
+
+impl Areas {
+    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true };
+
+    pub fn from_env() -> Self {
+        let read = |name: &str| flag_on(std::env::var(name).ok());
+        Self {
+            memory: read("CODEBOT_RUST_DB_MEMORY"),
+            roster: read("CODEBOT_RUST_DB_ROSTER"),
+            usage: read("CODEBOT_RUST_DB_USAGE"),
+            threads: read("CODEBOT_RUST_DB_THREADS"),
+        }
+    }
+
+    pub fn any(&self) -> bool {
+        self.memory || self.roster || self.usage || self.threads
+    }
+
+    pub fn allows(&self, method: &str) -> bool {
+        match method.strip_prefix("db:").and_then(|m| m.split_once('.')).map(|(area, _)| area) {
+            Some("memory") => self.memory,
+            Some("roster") => self.roster,
+            Some("usage") => self.usage,
+            Some("threads") => self.threads,
+            _ => method == "db:init",
+        }
+    }
+
+    /// The methods to register for these areas (`db:init` whenever any area is on).
+    pub fn methods(&self) -> Vec<&'static str> {
+        METHODS.iter().copied().filter(|m| self.allows(m) && (*m != "db:init" || self.any())).collect()
+    }
+}
 
 pub const INVALID_PARAMS: i64 = -32602;
 pub const INTERNAL: i64 = -32603;
@@ -92,7 +143,7 @@ fn params<T: DeserializeOwned>(value: &Value) -> Result<T, EndpointError> {
 struct Agent {
     agent_id: String,
     #[serde(default)]
-    limit: Option<usize>,
+    memory_limit: Option<usize>,
 }
 
 #[derive(Deserialize)]
@@ -112,18 +163,27 @@ struct Init {
 }
 
 pub struct MainDb {
+    areas: Areas,
     default_user_data: Option<PathBuf>,
     db: Mutex<Option<CodeBotDb>>,
 }
 
 impl MainDb {
     /// `default_user_data` is the app data folder when `db:init` does not carry one (`CODEBOT_USER_DATA`).
+    /// All areas on (tests and tools).
     pub fn new(default_user_data: Option<PathBuf>) -> Self {
-        Self { default_user_data, db: Mutex::new(None) }
+        Self::with_areas(default_user_data, Areas::ALL)
+    }
+
+    pub fn with_areas(default_user_data: Option<PathBuf>, areas: Areas) -> Self {
+        Self { areas, default_user_data, db: Mutex::new(None) }
     }
 
     pub fn from_env() -> Self {
-        Self::new(std::env::var_os("CODEBOT_USER_DATA").filter(|v| !v.is_empty()).map(PathBuf::from))
+        Self::with_areas(
+            std::env::var_os("CODEBOT_USER_DATA").filter(|v| !v.is_empty()).map(PathBuf::from),
+            Areas::from_env(),
+        )
     }
 
     fn init(&self, user_data: Option<String>, app_version: Option<String>) -> Reply {
@@ -147,12 +207,21 @@ impl MainDb {
     }
 
     pub fn call(&self, method: &str, input: &Value) -> Reply {
+        let empty = json!({});
+        let input = if input.is_null() { &empty } else { input };
         if method == "db:init" {
             let init: Init = params(input)?;
             return self.init(init.user_data, init.app_version);
         }
         if !METHODS.contains(&method) {
             return Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method {method}"), reason: None });
+        }
+        if !self.areas.allows(method) {
+            return Err(EndpointError {
+                code: METHOD_NOT_FOUND,
+                message: format!("{method} is off: its CODEBOT_RUST_DB_* switch is not set."),
+                reason: None,
+            });
         }
         self.init(None, None)?;
         let slot = self.db.lock().unwrap_or_else(|e| e.into_inner());
@@ -172,7 +241,7 @@ fn to_json<T: serde::Serialize>(value: &T) -> Reply {
 }
 
 fn memory_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
-    let limit_of = |p: &Agent| p.limit;
+    let limit_of = |p: &Agent| p.memory_limit;
     match op {
         "list" | "count" | "clear" | "listSelections" | "selectionState" => {
             let p: Agent = params(input)?;
@@ -196,10 +265,10 @@ fn memory_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
                 agent_id: String,
                 text: String,
                 #[serde(default)]
-                limit: Option<usize>,
+                memory_limit: Option<usize>,
             }
             let p: P = params(input)?;
-            to_json(&store(db, p.limit).create_manual(&p.agent_id, &p.text)?)
+            to_json(&store(db, p.memory_limit).create_manual(&p.agent_id, &p.text)?)
         }
         "updateManual" => {
             #[derive(Deserialize)]
@@ -209,10 +278,10 @@ fn memory_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
                 memory_id: String,
                 text: String,
                 #[serde(default)]
-                limit: Option<usize>,
+                memory_limit: Option<usize>,
             }
             let p: P = params(input)?;
-            to_json(&store(db, p.limit).update_manual(&p.agent_id, &p.memory_id, &p.text)?)
+            to_json(&store(db, p.memory_limit).update_manual(&p.agent_id, &p.memory_id, &p.text)?)
         }
         "saveAutomatic" => {
             #[derive(Deserialize)]
@@ -230,10 +299,10 @@ fn memory_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
                 #[serde(default, deserialize_with = "double_option")]
                 site: Option<Option<String>>,
                 #[serde(default)]
-                limit: Option<usize>,
+                memory_limit: Option<usize>,
             }
             let p: P = params(input)?;
-            let saved = store(db, p.limit).save_automatic(
+            let saved = store(db, p.memory_limit).save_automatic(
                 &p.agent_id,
                 p.memory_id.as_deref(),
                 &p.text,
@@ -315,6 +384,56 @@ fn memory_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             let p: P = params(input)?;
             to_json(&store(db, None).search(&p.agent_id, &p.query, p.limit)?)
         }
+        "getSelection" => {
+            let p: AgentMemory = params(input)?;
+            to_json(&store(db, None).get_selection(&p.agent_id, &p.memory_id)?)
+        }
+        "initializeSelection" => {
+            let p: Agent = params(input)?;
+            store(db, p.memory_limit).initialize_selection(&p.agent_id)?;
+            Ok(Value::Null)
+        }
+        "commitRemember" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Duplicate {
+                memory_id: String,
+                expected_revision: i64,
+            }
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct P {
+                agent_id: String,
+                #[serde(default)]
+                memory_id: Option<String>,
+                text: String,
+                source_turn_id: String,
+                #[serde(default)]
+                expected_selection_revision: Option<i64>,
+                #[serde(default)]
+                duplicate: Option<Duplicate>,
+                inclusion: String,
+                #[serde(default)]
+                site: Option<String>,
+                #[serde(default)]
+                created_memories: Vec<String>,
+                #[serde(default)]
+                memory_limit: Option<usize>,
+            }
+            let p: P = params(input)?;
+            let commit = crate::memory::RememberCommit {
+                agent_id: p.agent_id.clone(),
+                memory_id: p.memory_id,
+                text: p.text,
+                source_turn_id: p.source_turn_id,
+                expected_selection_revision: p.expected_selection_revision,
+                duplicate: p.duplicate.map(|d| (d.memory_id, d.expected_revision)),
+                inclusion: p.inclusion,
+                site: p.site,
+                created_memories: p.created_memories,
+            };
+            Ok(json!(store(db, p.memory_limit).commit_remember(&commit)?))
+        }
         "listPage" => {
             #[derive(Deserialize)]
             #[serde(rename_all = "camelCase")]
@@ -368,6 +487,20 @@ fn roster_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             }
             let p: P = params(input)?;
             roster.replace_agents(&p.command_id, &p.agents_json, &p.event_type, &p.payload_json)?;
+            Ok(Value::Null)
+        }
+        "hardDelete" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct P {
+                command_id: String,
+                agent_id: String,
+                #[serde(default)]
+                thread_id: Option<String>,
+                payload_json: String,
+            }
+            let p: P = params(input)?;
+            roster.hard_delete_agent(&p.command_id, &p.agent_id, p.thread_id.as_deref(), &p.payload_json)?;
             Ok(Value::Null)
         }
         _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:roster.{op}"), reason: None }),

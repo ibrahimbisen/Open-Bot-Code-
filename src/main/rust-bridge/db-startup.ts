@@ -1,0 +1,47 @@
+// Starts the Rust database helper when at least one CODEBOT_RUST_DB_<AREA> switch is on, BEFORE the TypeScript
+// `CodeBotDatabase` opens the file. Rust runs the pre-upgrade backup and the migrations first (one migrator); TS then
+// opens the same file and finds nothing to migrate. Returns null when every switch is off or the helper cannot start
+// (then TS owns everything, as without the switches).
+import { anyRustDbArea, type RustDbArea, rustDbAreaEnabled, rustDbAreaEnv } from "./db";
+import { useRustMemoryBackend } from "./db-memory";
+import { createSyncRustDb, resolveMainDbBinary, type SyncRustDb } from "./db-sync";
+
+export interface RustMainDbHandle {
+  db: SyncRustDb;
+  areas: RustDbArea[];
+  close(): void;
+}
+
+export interface RustMainDbLogger {
+  info(message: string): void;
+  warn(message: string): void;
+}
+
+export function startRustMainDb(options: {
+  userData: string;
+  appVersion: string;
+  logger?: RustMainDbLogger;
+  env?: NodeJS.ProcessEnv;
+}): RustMainDbHandle | null {
+  const env = options.env ?? process.env;
+  if (!anyRustDbArea(env)) return null;
+  let db: SyncRustDb | null = null;
+  try {
+    db = createSyncRustDb({
+      binary: resolveMainDbBinary(env),
+      env: { CODEBOT_USER_DATA: options.userData, ...rustDbAreaEnv(env) },
+    });
+    db.call("db:init", { userData: options.userData, appVersion: options.appVersion });
+  } catch (error) {
+    options.logger?.warn(
+      `A CODEBOT_RUST_DB_* switch is on, but the Rust database helper did not start (${error instanceof Error ? error.message : String(error)}). The database stays on TypeScript.`,
+    );
+    db?.close();
+    return null;
+  }
+  const started = db;
+  const areas = (["memory", "roster", "usage", "threads"] as const).filter((area) => rustDbAreaEnabled(area, env));
+  if (areas.includes("memory")) useRustMemoryBackend(started);
+  options.logger?.info(`Rust database areas on: ${areas.join(", ")}.`);
+  return { db: started, areas, close: () => started.close() };
+}

@@ -14,11 +14,11 @@ import { isString } from "@codebot/contracts/runtime-values";
 import { sourceText } from "@codebot/i18n/source";
 import { redactSecrets } from "@codebot/logging";
 import { z } from "zod";
+import { type AgentMemoryBackend, commitRemember, createAgentMemoryBackend } from "../agent-memory-backend";
 import {
   type AgentMemoryListPage,
   type AgentMemorySearchResult,
   AgentMemorySelectionError,
-  AgentMemoryStore,
 } from "../agent-memory-store";
 import type { AgentStore } from "../agent-store";
 import { normalizeMemorySite, normalizeMemoryText } from "../memory-store";
@@ -87,7 +87,7 @@ export class AgentMemories {
   readonly #conversation: ConversationRuntime;
   readonly #emit: (event: AgentEvent) => void;
   readonly #emitError: (code: string, error: unknown, agentId?: string) => void;
-  readonly #memories: AgentMemoryStore;
+  readonly #memories: AgentMemoryBackend;
   readonly #pending = new Map<string, PendingMemoryMutation[]>();
   readonly #epochs = new Map<string, number>();
 
@@ -95,7 +95,7 @@ export class AgentMemories {
     this.#conversation = options.conversation;
     this.#emit = options.emit;
     this.#emitError = options.emitError;
-    this.#memories = new AgentMemoryStore(options.store.database, options.limit);
+    this.#memories = createAgentMemoryBackend(options.store.database, options.limit);
   }
 
   limit(): number {
@@ -639,54 +639,18 @@ export class AgentMemories {
   }
 
   #commitRemember(mutation: Extract<PendingMemoryMutation, { type: "remember" }>, createdMemories: Set<string>): void {
-    this.#memories.withMemoryTransaction(() => {
-      const duplicate = this.#memories
-        .list(mutation.agentId)
-        .find((memory) => memory.id !== mutation.memoryId && memory.text === mutation.text);
-      const duplicateSelection = duplicate ? this.#memories.getSelection(mutation.agentId, duplicate.id) : null;
-      if (mutation.duplicate) {
-        if (
-          duplicate?.id !== mutation.duplicate.memoryId ||
-          duplicateSelection?.revision !== mutation.duplicate.expectedRevision
-        )
-          return;
-      } else if (duplicate && !createdMemories.has(duplicate.id)) return;
-      if (duplicateSelection?.userControlled && duplicateSelection.inclusion !== mutation.inclusion) return;
-      if (mutation.memoryId) {
-        const current = this.#memories.get(mutation.agentId, mutation.memoryId);
-        const selection = this.#memories.getSelection(mutation.agentId, mutation.memoryId);
-        if (
-          !current ||
-          !selection ||
-          selection.revision !== mutation.expectedSelectionRevision ||
-          (duplicate && selection.userControlled)
-        )
-          return;
-        if (mutation.inclusion === "searchable" && selection.inclusion === "essential") {
-          this.#memories.setInclusions(
-            mutation.agentId,
-            [{ memoryId: current.id, inclusion: "searchable", expectedRevision: selection.revision }],
-            "agent",
-          );
-        }
-      }
-      const memory = this.#memories.saveAutomatic({
-        agentId: mutation.agentId,
-        ...(mutation.memoryId ? { memoryId: mutation.memoryId } : {}),
-        text: mutation.text,
-        sourceTurnId: mutation.sourceTurnId,
-        ...(mutation.site ? { site: mutation.site } : {}),
-      });
-      if (!memory) return;
-      const selection = this.#memories.getSelection(mutation.agentId, memory.id);
-      if (!selection || selection.inclusion === mutation.inclusion || selection.userControlled) return;
-      const next = [...this.essentialFor(mutation.agentId), memory];
-      if (mutation.inclusion === "essential" && essentialMemoryBytes(next) > AGENT_MEMORY_CONTEXT_BUDGET_BYTES) return;
-      this.#memories.setInclusions(
-        mutation.agentId,
-        [{ memoryId: memory.id, inclusion: mutation.inclusion, expectedRevision: selection.revision }],
-        "agent",
-      );
+    commitRemember(this.#memories, {
+      agentId: mutation.agentId,
+      ...(mutation.memoryId ? { memoryId: mutation.memoryId } : {}),
+      text: mutation.text,
+      sourceTurnId: mutation.sourceTurnId,
+      ...(mutation.expectedSelectionRevision === undefined
+        ? {}
+        : { expectedSelectionRevision: mutation.expectedSelectionRevision }),
+      ...(mutation.duplicate ? { duplicate: mutation.duplicate } : {}),
+      inclusion: mutation.inclusion,
+      ...(mutation.site ? { site: mutation.site } : {}),
+      createdMemories: [...createdMemories],
     });
   }
 

@@ -857,3 +857,152 @@ pub fn unindexed_term_matches(term: &str, text: &str) -> bool {
         a || b
     })
 }
+
+// ---- selection initialisation and the atomic "remember" commit --------------------------------
+
+/// What `AgentMemories.#commitRemember` needs (a staged `remember` tool call).
+#[derive(Debug, Clone, Default)]
+pub struct RememberCommit {
+    pub agent_id: String,
+    pub memory_id: Option<String>,
+    pub text: String,
+    pub source_turn_id: String,
+    pub expected_selection_revision: Option<i64>,
+    /// `(memoryId, expectedRevision)` of the duplicate the model saw.
+    pub duplicate: Option<(String, i64)>,
+    /// `essential` or `searchable`.
+    pub inclusion: String,
+    pub site: Option<String>,
+    /// Ids created earlier in the same turn (a duplicate of those is allowed).
+    pub created_memories: Vec<String>,
+}
+
+impl AgentMemoryStore<'_> {
+    /// `initializeAgentMemorySelection` + `#assertBudget` (`AgentMemoryStore.initializeSelection`).
+    pub fn initialize_selection(&self, agent_id: &str) -> Result<()> {
+        self.with_memory_transaction(|| {
+            struct Row {
+                id: String,
+                text: String,
+                origin: String,
+                user_controlled: bool,
+                essential: bool,
+            }
+            let rows: Vec<Row> = {
+                let mut statement = self.db.connection().prepare(
+                    "SELECT m.memory_id, m.text, m.origin, s.inclusion, s.user_controlled FROM projection_agent_memories m
+     LEFT JOIN agent_memory_selections s USING(memory_id) WHERE m.agent_id = ?
+     ORDER BY CASE m.origin WHEN 'manual' THEN 0 ELSE 1 END, m.updated_at DESC, m.memory_id",
+                )?;
+                statement
+                    .query_map([agent_id], |r| {
+                        let inclusion: Option<String> = r.get(3)?;
+                        let controlled: Option<i64> = r.get(4)?;
+                        Ok(Row {
+                            id: r.get(0)?,
+                            text: r.get(1)?,
+                            origin: r.get(2)?,
+                            user_controlled: controlled == Some(1),
+                            essential: inclusion.as_deref() == Some("essential"),
+                        })
+                    })?
+                    .collect::<std::result::Result<_, _>>()?
+            };
+            let entry = |row: &Row| Memory {
+                id: row.id.clone(),
+                text: row.text.clone(),
+                origin: row.origin.clone(),
+                source_turn_id: None,
+                created_at: String::new(),
+                updated_at: String::new(),
+                site: None,
+                agent_id: None,
+            };
+            if let Some(bad) = rows.iter().find(|r| r.origin != "manual" && r.origin != "automatic") {
+                return Err(DbError::Message(format!("Invalid memory origin. ({})", bad.id)));
+            }
+            let mut selected: Vec<Memory> = rows.iter().filter(|r| r.user_controlled && r.essential).map(entry).collect();
+            for row in rows.iter().filter(|r| !r.user_controlled) {
+                let memory = entry(row);
+                let mut probe: Vec<&Memory> = selected.iter().collect();
+                probe.push(&memory);
+                let essential = essential_memory_bytes(&probe) <= AGENT_MEMORY_CONTEXT_BUDGET_BYTES;
+                if essential {
+                    selected.push(memory);
+                }
+                self.db.connection().execute(
+                    "INSERT INTO agent_memory_selections(memory_id, inclusion) VALUES (?, ?)
+      ON CONFLICT(memory_id) DO UPDATE SET inclusion = excluded.inclusion, revision = revision + 1
+      WHERE user_controlled = 0",
+                    params![row.id, if essential { "essential" } else { "searchable" }],
+                )?;
+            }
+            self.assert_budget(agent_id)
+        })
+    }
+
+    /// `AgentMemories.#commitRemember`: one transaction; a refused precondition returns `Ok(false)` and changes nothing.
+    pub fn commit_remember(&self, c: &RememberCommit) -> Result<bool> {
+        self.with_memory_transaction(|| {
+            let agent = c.agent_id.as_str();
+            let duplicate = self.list(agent)?.into_iter().find(|m| Some(&m.id) != c.memory_id.as_ref() && m.text == c.text);
+            let duplicate_selection = match &duplicate {
+                Some(d) => self.get_selection(agent, &d.id)?,
+                None => None,
+            };
+            if let Some((id, revision)) = &c.duplicate {
+                if duplicate.as_ref().map(|d| &d.id) != Some(id) || duplicate_selection.as_ref().map(|s| s.revision) != Some(*revision) {
+                    return Ok(false);
+                }
+            } else if duplicate.as_ref().is_some_and(|d| !c.created_memories.contains(&d.id)) {
+                return Ok(false);
+            }
+            if duplicate_selection.as_ref().is_some_and(|s| s.user_controlled && s.inclusion != c.inclusion) {
+                return Ok(false);
+            }
+            if let Some(memory_id) = &c.memory_id {
+                let current = self.get(agent, memory_id)?;
+                let selection = self.get_selection(agent, memory_id)?;
+                let (Some(current), Some(selection)) = (current, selection) else { return Ok(false) };
+                if Some(selection.revision) != c.expected_selection_revision || (duplicate.is_some() && selection.user_controlled) {
+                    return Ok(false);
+                }
+                if c.inclusion == "searchable" && selection.inclusion == "essential" {
+                    self.set_inclusions(
+                        agent,
+                        &[SelectionChange { memory_id: current.id.clone(), inclusion: "searchable".into(), expected_revision: selection.revision }],
+                        false,
+                    )?;
+                }
+            }
+            let saved = self.save_automatic(
+                agent,
+                c.memory_id.as_deref(),
+                &c.text,
+                &c.source_turn_id,
+                None,
+                None,
+                c.site.as_deref().filter(|s| !s.is_empty()).map(Some),
+            )?;
+            let Some(memory) = saved else { return Ok(false) };
+            let Some(selection) = self.get_selection(agent, &memory.id)? else { return Ok(false) };
+            if selection.inclusion == c.inclusion || selection.user_controlled {
+                return Ok(true);
+            }
+            let essential_ids: Vec<String> =
+                self.list_selections(agent)?.into_iter().filter(|s| s.inclusion == "essential").map(|s| s.memory_id).collect();
+            let mut next: Vec<Memory> = self.list(agent)?.into_iter().filter(|m| essential_ids.contains(&m.id)).collect();
+            next.push(memory.clone());
+            let refs: Vec<&Memory> = next.iter().collect();
+            if c.inclusion == "essential" && essential_memory_bytes(&refs) > AGENT_MEMORY_CONTEXT_BUDGET_BYTES {
+                return Ok(true);
+            }
+            self.set_inclusions(
+                agent,
+                &[SelectionChange { memory_id: memory.id.clone(), inclusion: c.inclusion.clone(), expected_revision: selection.revision }],
+                false,
+            )?;
+            Ok(true)
+        })
+    }
+}

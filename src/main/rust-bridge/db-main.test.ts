@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { AgentMemorySelectionError } from "../../backend/agent-memory-store";
 import { DatabaseCore, rustOwnsMainDatabase } from "../../backend/database/database-core";
 import { RustBridgeRpcError } from "./client";
-import { rustMainDatabaseEnabled } from "./db";
+import { anyRustDbArea, RUST_DB_AREAS, rustDbAreaEnabled, rustDbAreaEnv } from "./db";
 import { createRustMainDb } from "./db-main";
 
 function recorder(reply: (method: string, params: unknown) => unknown = () => null) {
@@ -76,15 +76,28 @@ describe("RustMainDb facade", () => {
   });
 });
 
-describe("CODEBOT_RUST_MAIN_DB", () => {
-  it("is off by default and reads the same everywhere", () => {
+describe("CODEBOT_RUST_DB_<AREA> switches", () => {
+  it("are all off by default, independent, and read the same everywhere", () => {
+    for (const area of RUST_DB_AREAS) expect(rustDbAreaEnabled(area, {})).toBe(false);
+    expect(anyRustDbArea({})).toBe(false);
+    expect(rustDbAreaEnabled("memory", { CODEBOT_RUST_DB_MEMORY: " ON " })).toBe(true);
+    expect(rustDbAreaEnabled("roster", { CODEBOT_RUST_DB_MEMORY: "1" })).toBe(false);
+    expect(rustDbAreaEnabled("usage", { CODEBOT_RUST_DB_USAGE: "0" })).toBe(false);
+    expect(rustDbAreaEnv({ CODEBOT_RUST_DB_ROSTER: "true", CODEBOT_RUST_DB_USAGE: "no" })).toEqual({
+      CODEBOT_RUST_DB_ROSTER: "1",
+    });
+  });
+
+  it("TS keeps the file unless every area is on and ported (threads are not ported yet)", () => {
     expect(rustOwnsMainDatabase({})).toBe(false);
-    expect(rustMainDatabaseEnabled({})).toBe(false);
-    for (const value of ["1", "true", "on", " ON "]) {
-      expect(rustOwnsMainDatabase({ CODEBOT_RUST_MAIN_DB: value })).toBe(true);
-      expect(rustMainDatabaseEnabled({ CODEBOT_RUST_MAIN_DB: value })).toBe(true);
-    }
-    expect(rustOwnsMainDatabase({ CODEBOT_RUST_MAIN_DB: "0" })).toBe(false);
+    expect(rustOwnsMainDatabase({ CODEBOT_RUST_DB_MEMORY: "1" })).toBe(false);
+    const all = {
+      CODEBOT_RUST_DB_MEMORY: "1",
+      CODEBOT_RUST_DB_ROSTER: "1",
+      CODEBOT_RUST_DB_USAGE: "1",
+      CODEBOT_RUST_DB_THREADS: "1",
+    };
+    expect(rustOwnsMainDatabase(all)).toBe(false);
   });
 
   it("DatabaseCore does not create or open codebot.db when Rust owns it", async () => {

@@ -80,7 +80,8 @@ import { ProviderAccountStore } from "../backend/agent/provider-account-store";
 import { AgentApiKeys } from "../backend/agent-api-keys";
 import { AgentDatabaseSupervisor } from "../backend/agent-data/agent-database-supervisor";
 import { AgentTables } from "../backend/agent-data/agent-tables";
-import { AgentMemoryStore } from "../backend/agent-memory-store";
+import { createAgentMemoryBackend } from "../backend/agent-memory-backend";
+import { startRustMainDb } from "./rust-bridge/db-startup";
 import { AgentRoutineStore } from "../backend/agent-routine-store";
 import { AgentLifecycleFailed, AgentService } from "../backend/agent-service";
 import { AgentStore } from "../backend/agent-store";
@@ -1330,6 +1331,8 @@ export async function createApplicationServices({
     join(app.getPath("userData"), AGENT_DEFAULTS_PREFERENCE_FILE),
   );
   await runCauseEffect(agentDefaults.load());
+  // CODEBOT_RUST_DB_<AREA> switches (all off by default): Rust migrates codebot.db first, then TS opens it.
+  const rustMainDb = startRustMainDb({ userData: app.getPath("userData"), appVersion: app.getVersion() });
   const store = new AgentStore(
     app.getPath("userData"),
     homedir(),
@@ -1341,6 +1344,7 @@ export async function createApplicationServices({
   await runCauseEffect(store.initialize());
   performance.mark("codebot:services.store");
   teardown.push(TEARDOWN_ORDER.database, "the database", () => store.database.close(), { afterAbandonedSteps: true });
+  if (rustMainDb) teardown.push(TEARDOWN_ORDER.database, "the Rust database helper", () => rustMainDb.close());
   const managedSkills = new ManagedSkillService(
     app.isPackaged
       ? join(process.resourcesPath, "managed-skills", "codebot-site-hosting", "SKILL.md")
@@ -1426,7 +1430,7 @@ export async function createApplicationServices({
   }
   const browserProfileStore = new BrowserProfileStore(store.database);
   const browserProxyStore = new BrowserProxyStore(store.database);
-  const siteMemoryStore = new AgentMemoryStore(store.database);
+  const siteMemoryStore = createAgentMemoryBackend(store.database);
   const browserProxyCipher = safeStorageCipher("error.app.secretStorageUnavailable");
   const browsingMemory = new BrowsingMemoryPreferenceStore(
     join(app.getPath("userData"), BROWSING_MEMORY_PREFERENCE_FILE),

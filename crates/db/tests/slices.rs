@@ -35,6 +35,9 @@ fn dump(db: &codebot_db::store::CodeBotDb, tables: &Map<String, Value>) -> Value
         // selects the columns that appear in the first recorded row (or all columns when the table is empty).
         let expected = tables[table].as_array().unwrap();
         let columns: Vec<String> = match expected.first() {
+            Some(_) if table.starts_with("memories:") => {
+                ["text", "origin", "site", "inclusion", "user_controlled", "revision"].iter().map(|c| c.to_string()).collect()
+            }
             Some(row) => row.as_object().unwrap().keys().cloned().collect(),
             None => Vec::new(),
         };
@@ -43,16 +46,26 @@ fn dump(db: &codebot_db::store::CodeBotDb, tables: &Map<String, Value>) -> Value
             out.insert(table.clone(), if count == 0 { json!([]) } else { json!(["unexpected rows"]) });
             continue;
         }
-        let order = match table.as_str() {
-            "projection_agents" => "agent_id",
-            "projection_threads" => "thread_id",
-            "orchestration_events" => "sequence",
-            "orchestration_command_receipts" => "command_id",
-            "agent_usage_activity" => "agent_id, activity_id",
-            "agent_usage_skill_loads" => "agent_id, load_id",
-            other => panic!("no order for {other}"),
+        let order: String = match table.as_str() {
+            "projection_agents" => "agent_id".into(),
+            "projection_threads" => "thread_id".into(),
+            "orchestration_events" => "sequence".into(),
+            "orchestration_command_receipts" => "command_id".into(),
+            "agent_usage_activity" => "agent_id, activity_id".into(),
+            "agent_usage_skill_loads" => "agent_id, load_id".into(),
+            "projection_agent_memories" | "agent_memory_selections" => "memory_id".into(),
+            "projection_agent_routines" | "projection_routine_webhooks" => "routine_id".into(),
+            "projection_webhook_route_revocations" => "route_id".into(),
+            "agent_usage_records" => "agent_id, record_id".into(),
+            t if t.starts_with("memories:") => "text".into(),
+            _ => columns.join(", "),
         };
-        let sql = format!("SELECT {} FROM {table} ORDER BY {order}", columns.join(", "));
+        let sql = match table.strip_prefix("memories:") {
+            Some(agent) => format!(
+                "SELECT m.text, m.origin, m.site, s.inclusion, s.user_controlled, s.revision FROM projection_agent_memories m JOIN agent_memory_selections s USING(memory_id) WHERE m.agent_id = '{agent}' ORDER BY {order}"
+            ),
+            None => format!("SELECT {} FROM {table} ORDER BY {order}", columns.join(", ")),
+        };
         let mut statement = db.connection().prepare(&sql).unwrap();
         let rows: Vec<Value> = statement
             .query_map([], |row| {
@@ -103,6 +116,10 @@ fn replay(scenario: &Value) {
                         Value::Object(map)
                     }
                 };
+                if step["result"] == "<ignore>" {
+                    assert!(!actual.get("error").is_some_and(Value::is_string), "{at} {method} failed: {actual}");
+                    continue;
+                }
                 assert!(same(&actual, &step["result"]), "{at} {method}\n rust: {actual}\n   ts: {}", step["result"]);
             }
             "dump" => {
@@ -133,6 +150,11 @@ fn memory_search_and_paging_match_typescript() {
 #[test]
 fn roster_matches_typescript() {
     run("roster");
+}
+
+#[test]
+fn memory_selection_and_remember_commits_match_typescript() {
+    run("memory-writes");
 }
 
 #[test]

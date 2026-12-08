@@ -9,8 +9,8 @@ async fn registry_has_every_group() {
     for prefix in ["explorer:", "catalog:", "os:", "runtime:", "workflows:"] {
         assert!(methods.iter().any(|m| m.starts_with(prefix)), "no {prefix} methods");
     }
-    // `db:*` stays unregistered while CODEBOT_RUST_MAIN_DB is off.
-    if std::env::var_os("CODEBOT_RUST_MAIN_DB").is_none() {
+    // `db:*` stays unregistered while every CODEBOT_RUST_DB_<AREA> switch is off.
+    if ["MEMORY", "ROSTER", "USAGE", "THREADS"].iter().all(|a| std::env::var_os(format!("CODEBOT_RUST_DB_{a}")).is_none()) {
         assert!(!methods.iter().any(|m| m.starts_with("db:")));
     }
     let visible: Vec<_> = methods.iter().filter(|m| renderer_may_call(m)).collect();

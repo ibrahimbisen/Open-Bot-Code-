@@ -2279,7 +2279,14 @@
        "last_sequence": 1,
        "result_json": "null"
       }
-     ]
+     ],
+     "projection_agent_memories": [],
+     "agent_memory_selections": [],
+     "projection_agent_routines": [],
+     "projection_routine_webhooks": [],
+     "projection_webhook_route_revocations": [],
+     "agent_usage_records": [],
+     "agent_usage_activity": []
     }
    },
    {
@@ -2386,7 +2393,14 @@
        "last_sequence": 2,
        "result_json": "null"
       }
-     ]
+     ],
+     "projection_agent_memories": [],
+     "agent_memory_selections": [],
+     "projection_agent_routines": [],
+     "projection_routine_webhooks": [],
+     "projection_webhook_route_revocations": [],
+     "agent_usage_records": [],
+     "agent_usage_activity": []
     }
    },
    {
@@ -2516,7 +2530,14 @@
        "last_sequence": 3,
        "result_json": "null"
       }
-     ]
+     ],
+     "projection_agent_memories": [],
+     "agent_memory_selections": [],
+     "projection_agent_routines": [],
+     "projection_routine_webhooks": [],
+     "projection_webhook_route_revocations": [],
+     "agent_usage_records": [],
+     "agent_usage_activity": []
     }
    },
    {
@@ -2625,7 +2646,14 @@
        "last_sequence": 4,
        "result_json": "null"
       }
-     ]
+     ],
+     "projection_agent_memories": [],
+     "agent_memory_selections": [],
+     "projection_agent_routines": [],
+     "projection_routine_webhooks": [],
+     "projection_webhook_route_revocations": [],
+     "agent_usage_records": [],
+     "agent_usage_activity": []
     }
    },
    {
@@ -2733,7 +2761,14 @@
        "last_sequence": 4,
        "result_json": "null"
       }
-     ]
+     ],
+     "projection_agent_memories": [],
+     "agent_memory_selections": [],
+     "projection_agent_routines": [],
+     "projection_routine_webhooks": [],
+     "projection_webhook_route_revocations": [],
+     "agent_usage_records": [],
+     "agent_usage_activity": []
     }
    },
    {
@@ -2850,7 +2885,14 @@
        "last_sequence": 5,
        "result_json": "null"
       }
-     ]
+     ],
+     "projection_agent_memories": [],
+     "agent_memory_selections": [],
+     "projection_agent_routines": [],
+     "projection_routine_webhooks": [],
+     "projection_webhook_route_revocations": [],
+     "agent_usage_records": [],
+     "agent_usage_activity": []
     }
    },
    {
@@ -2871,6 +2913,304 @@
     "result": {
      "agentsJson": [
       "{\"id\":\"a\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"thread-a\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+      "{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.unclaimedThreads",
+    "params": {},
+    "result": [
+     {
+      "threadId": "orphan-thread",
+      "agentId": "ghost"
+     },
+     {
+      "threadId": "thread-b",
+      "agentId": "b"
+     }
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "mem-a",
+     "a",
+     "remember me",
+     "remember me",
+     "manual",
+     null,
+     "2026-04-01T00:00:00.000Z",
+     "2026-04-01T00:00:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "mem-d",
+     "d",
+     "keep me",
+     "keep me",
+     "manual",
+     null,
+     "2026-04-01T00:00:00.000Z",
+     "2026-04-01T00:00:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO agent_usage_records (agent_id, record_id, session_id, turn_id, provider, model, occurred_at, tokens_json, estimated_cost_usd, rate_basis, recorded_at) VALUES (?, ?, 's', 't', 'p', 'm', ?, '{}', NULL, NULL, ?)",
+    "params": [
+     "a",
+     "rec-a",
+     "2026-04-01T00:00:00.000Z",
+     "2026-04-01T00:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO agent_usage_activity VALUES (?, ?, 's', 't', 'p', 'm', 'turn', ?)",
+    "params": [
+     "a",
+     "act-a",
+     "2026-04-01T00:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_routines (routine_id, agent_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence) VALUES (?, ?, 'r', 'i', 1, 'UTC', ?, ?, 0)",
+    "params": [
+     "routine-a",
+     "a",
+     "2026-04-01T00:00:00.000Z",
+     "2026-04-01T00:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_routine_webhooks (routine_id, route_id, event_type, filters_json, secret_ciphertext, url, created_at, updated_at, last_event_sequence) VALUES (?, ?, NULL, '{}', 'x', NULL, ?, ?, 0)",
+    "params": [
+     "routine-a",
+     "route-a",
+     "2026-04-01T00:00:00.000Z",
+     "2026-04-01T00:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "params": [
+     "ev-1",
+     "cmd-usage-a",
+     "agent-usage",
+     "a",
+     "usage.recorded",
+     "2026-04-01T00:00:00.000Z",
+     "{}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_command_receipts (command_id, accepted_at, first_sequence, last_sequence, result_json) VALUES (?, ?, 0, 0, 'null')",
+    "params": [
+     "cmd-usage-a",
+     "2026-04-01T00:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "params": [
+     "ev-2",
+     "cmd-site-a",
+     "hosted-site-terminal",
+     "site-1",
+     "hosted-site.terminal-pending",
+     "2026-04-01T00:00:00.000Z",
+     "{\"agentId\":\"a\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_command_receipts (command_id, accepted_at, first_sequence, last_sequence, result_json) VALUES (?, ?, 0, 0, 'null')",
+    "params": [
+     "cmd-site-a",
+     "2026-04-01T00:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "params": [
+     "ev-3",
+     "cmd-site-d",
+     "hosted-site-terminal",
+     "site-2",
+     "hosted-site.terminal-pending",
+     "2026-04-01T00:00:00.000Z",
+     "{\"botId\":\"d\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_command_receipts (command_id, accepted_at, first_sequence, last_sequence, result_json) VALUES (?, ?, 0, 0, 'null')",
+    "params": [
+     "cmd-site-d",
+     "2026-04-01T00:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "params": [
+     "ev-4",
+     "cmd-mem-a",
+     "agent-memory",
+     "mem-a",
+     "agent-memory.saved",
+     "2026-04-01T00:00:00.000Z",
+     "{}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_command_receipts (command_id, accepted_at, first_sequence, last_sequence, result_json) VALUES (?, ?, 0, 0, 'null')",
+    "params": [
+     "cmd-mem-a",
+     "2026-04-01T00:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.hardDelete",
+    "params": {
+     "commandId": "roster:del",
+     "agentId": "a",
+     "threadId": "thread-a",
+     "payloadJson": "{\"agents\":[{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+    },
+    "result": null
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agents": [
+      {
+       "agent_id": "d",
+       "thread_id": "thread-d",
+       "model": "gpt-5",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "sort_order": 1,
+       "agent_json": "{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+       "last_event_sequence": 4
+      }
+     ],
+     "projection_threads": [
+      {
+       "thread_id": "orphan-thread",
+       "agent_id": "ghost",
+       "title": "Orphan",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T00:00:00.000Z",
+       "updated_at": "2026-04-01T00:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "thread_id": "thread-b",
+       "agent_id": "b",
+       "title": "Beta renamed",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-03T08:00:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "thread_id": "thread-d",
+       "agent_id": "d",
+       "title": "Delta",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 8,
+       "command_id": "cmd-site-d",
+       "aggregate_type": "hosted-site-terminal",
+       "aggregate_id": "site-2",
+       "event_type": "hosted-site.terminal-pending",
+       "payload_json": "{\"botId\":\"d\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "roster:del",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.rebased-after-delete",
+       "payload_json": "{\"agents\":[{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "cmd-site-d",
+       "first_sequence": 0,
+       "last_sequence": 0,
+       "result_json": "null"
+      },
+      {
+       "command_id": "roster:del",
+       "first_sequence": 10,
+       "last_sequence": 10,
+       "result_json": "null"
+      }
+     ],
+     "projection_agent_memories": [
+      {
+       "memory_id": "mem-d",
+       "agent_id": "d",
+       "text": "keep me"
+      }
+     ],
+     "agent_memory_selections": [
+      {
+       "memory_id": "mem-d",
+       "inclusion": "searchable"
+      }
+     ],
+     "projection_agent_routines": [],
+     "projection_routine_webhooks": [],
+     "projection_webhook_route_revocations": [
+      {
+       "route_id": "route-a"
+      }
+     ],
+     "agent_usage_records": [],
+     "agent_usage_activity": []
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.list",
+    "params": {},
+    "result": {
+     "agentsJson": [
+      "{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:roster.latest",
+    "params": {},
+    "result": {
+     "agentsJson": [
       "{\"id\":\"d\",\"name\":\"Delta\",\"model\":\"gpt-5\",\"threadId\":\"thread-d\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
      ]
     }
@@ -3319,6 +3659,1053 @@
        "tokens": 50,
        "estimated_cost_usd": null,
        "occurred_at": "2026-05-01T12:30:00.000Z"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "memory-writes",
+  "steps": [
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "m1",
+     "b1",
+     "alpha",
+     "alpha",
+     "manual",
+     null,
+     "2026-06-01T10:00:00.000Z",
+     "2026-06-01T10:00:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "m2",
+     "b1",
+     "beta",
+     "beta",
+     "automatic",
+     null,
+     "2026-06-01T10:01:00.000Z",
+     "2026-06-01T10:01:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "m3",
+     "b1",
+     "gamma",
+     "gamma",
+     "manual",
+     null,
+     "2026-06-01T10:02:00.000Z",
+     "2026-06-01T10:02:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big0",
+     "b1",
+     "big 0 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 0 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "automatic",
+     null,
+     "2026-06-01T10:03:00.000Z",
+     "2026-06-01T10:03:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big1",
+     "b1",
+     "big 1 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 1 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "manual",
+     null,
+     "2026-06-01T10:04:00.000Z",
+     "2026-06-01T10:04:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big2",
+     "b1",
+     "big 2 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 2 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "automatic",
+     null,
+     "2026-06-01T10:05:00.000Z",
+     "2026-06-01T10:05:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big3",
+     "b1",
+     "big 3 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 3 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "manual",
+     null,
+     "2026-06-01T10:06:00.000Z",
+     "2026-06-01T10:06:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big4",
+     "b1",
+     "big 4 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 4 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "automatic",
+     null,
+     "2026-06-01T10:07:00.000Z",
+     "2026-06-01T10:07:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big5",
+     "b1",
+     "big 5 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 5 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "manual",
+     null,
+     "2026-06-01T10:08:00.000Z",
+     "2026-06-01T10:08:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big6",
+     "b1",
+     "big 6 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 6 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "automatic",
+     null,
+     "2026-06-01T10:09:00.000Z",
+     "2026-06-01T10:09:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big7",
+     "b1",
+     "big 7 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 7 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "manual",
+     null,
+     "2026-06-01T10:10:00.000Z",
+     "2026-06-01T10:10:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big8",
+     "b1",
+     "big 8 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 8 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "automatic",
+     null,
+     "2026-06-01T10:11:00.000Z",
+     "2026-06-01T10:11:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big9",
+     "b1",
+     "big 9 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 9 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "manual",
+     null,
+     "2026-06-01T10:12:00.000Z",
+     "2026-06-01T10:12:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big10",
+     "b1",
+     "big 10 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 10 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "automatic",
+     null,
+     "2026-06-01T10:13:00.000Z",
+     "2026-06-01T10:13:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big11",
+     "b1",
+     "big 11 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 11 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "manual",
+     null,
+     "2026-06-01T10:14:00.000Z",
+     "2026-06-01T10:14:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big12",
+     "b1",
+     "big 12 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 12 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "automatic",
+     null,
+     "2026-06-01T10:15:00.000Z",
+     "2026-06-01T10:15:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big13",
+     "b1",
+     "big 13 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 13 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "manual",
+     null,
+     "2026-06-01T10:16:00.000Z",
+     "2026-06-01T10:16:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big14",
+     "b1",
+     "big 14 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 14 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "automatic",
+     null,
+     "2026-06-01T10:17:00.000Z",
+     "2026-06-01T10:17:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big15",
+     "b1",
+     "big 15 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 15 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "manual",
+     null,
+     "2026-06-01T10:18:00.000Z",
+     "2026-06-01T10:18:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big16",
+     "b1",
+     "big 16 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 16 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "automatic",
+     null,
+     "2026-06-01T10:19:00.000Z",
+     "2026-06-01T10:19:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big17",
+     "b1",
+     "big 17 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 17 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "manual",
+     null,
+     "2026-06-01T10:20:00.000Z",
+     "2026-06-01T10:20:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big18",
+     "b1",
+     "big 18 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 18 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "automatic",
+     null,
+     "2026-06-01T10:21:00.000Z",
+     "2026-06-01T10:21:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big19",
+     "b1",
+     "big 19 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 19 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "manual",
+     null,
+     "2026-06-01T10:22:00.000Z",
+     "2026-06-01T10:22:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big20",
+     "b1",
+     "big 20 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 20 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "automatic",
+     null,
+     "2026-06-01T10:23:00.000Z",
+     "2026-06-01T10:23:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "big21",
+     "b1",
+     "big 21 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "big 21 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "manual",
+     null,
+     "2026-06-01T10:24:00.000Z",
+     "2026-06-01T10:24:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "UPDATE agent_memory_selections SET inclusion = 'essential', user_controlled = 1 WHERE memory_id = ?",
+    "params": [
+     "m3"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.initializeSelection",
+    "params": {
+     "agentId": "b1"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "memories:b1": [
+      {
+       "text": "alpha",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "beta",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 0 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "searchable",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 1 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 10 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 11 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 12 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 13 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 14 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 15 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 16 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 17 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 18 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 19 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 2 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "searchable",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 20 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 21 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 3 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 4 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "searchable",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 5 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 6 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "searchable",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 7 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 8 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "searchable",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "big 9 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "gamma",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 1,
+       "revision": 0
+      }
+     ]
+    }
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "n1",
+     "b2",
+     "alpha",
+     "alpha",
+     "manual",
+     null,
+     "2026-06-01T10:00:00.000Z",
+     "2026-06-01T10:00:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_memories\n  (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site)\n  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+    "params": [
+     "n2",
+     "b2",
+     "beta",
+     "beta",
+     "automatic",
+     null,
+     "2026-06-01T10:01:00.000Z",
+     "2026-06-01T10:01:00.000Z",
+     null
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.initializeSelection",
+    "params": {
+     "agentId": "b2"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.commitRemember",
+    "params": {
+     "agentId": "b2",
+     "text": "delta",
+     "sourceTurnId": "t1",
+     "inclusion": "searchable"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "memories:b2": [
+      {
+       "text": "alpha",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "beta",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "delta",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "searchable",
+       "user_controlled": 0,
+       "revision": 0
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.commitRemember",
+    "params": {
+     "agentId": "b2",
+     "text": "epsilon",
+     "sourceTurnId": "t1",
+     "inclusion": "essential",
+     "site": "example.com"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "memories:b2": [
+      {
+       "text": "alpha",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "beta",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "delta",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "searchable",
+       "user_controlled": 0,
+       "revision": 0
+      },
+      {
+       "text": "epsilon",
+       "origin": "automatic",
+       "site": "example.com",
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.commitRemember",
+    "params": {
+     "agentId": "b2",
+     "memoryId": "n2",
+     "text": "beta two",
+     "sourceTurnId": "t2",
+     "inclusion": "essential",
+     "expectedSelectionRevision": 1
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "memories:b2": [
+      {
+       "text": "alpha",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "beta two",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 2
+      },
+      {
+       "text": "delta",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "searchable",
+       "user_controlled": 0,
+       "revision": 0
+      },
+      {
+       "text": "epsilon",
+       "origin": "automatic",
+       "site": "example.com",
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.commitRemember",
+    "params": {
+     "agentId": "b2",
+     "memoryId": "n1",
+     "text": "alpha one",
+     "sourceTurnId": "t3",
+     "inclusion": "searchable",
+     "expectedSelectionRevision": 99
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "memories:b2": [
+      {
+       "text": "alpha",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "beta two",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 2
+      },
+      {
+       "text": "delta",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "searchable",
+       "user_controlled": 0,
+       "revision": 0
+      },
+      {
+       "text": "epsilon",
+       "origin": "automatic",
+       "site": "example.com",
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.commitRemember",
+    "params": {
+     "agentId": "b2",
+     "text": "delta",
+     "sourceTurnId": "t3",
+     "inclusion": "essential"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "memories:b2": [
+      {
+       "text": "alpha",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "beta two",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 2
+      },
+      {
+       "text": "delta",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "searchable",
+       "user_controlled": 0,
+       "revision": 0
+      },
+      {
+       "text": "epsilon",
+       "origin": "automatic",
+       "site": "example.com",
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.commitRemember",
+    "params": {
+     "agentId": "b2",
+     "memoryId": "gone",
+     "text": "nothing",
+     "sourceTurnId": "t3",
+     "inclusion": "searchable",
+     "expectedSelectionRevision": 0
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "memories:b2": [
+      {
+       "text": "alpha",
+       "origin": "manual",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      },
+      {
+       "text": "beta two",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 2
+      },
+      {
+       "text": "delta",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "searchable",
+       "user_controlled": 0,
+       "revision": 0
+      },
+      {
+       "text": "epsilon",
+       "origin": "automatic",
+       "site": "example.com",
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.commitRemember",
+    "params": {
+     "agentId": "b2",
+     "memoryId": "n1",
+     "text": "beta two",
+     "sourceTurnId": "t4",
+     "inclusion": "searchable",
+     "expectedSelectionRevision": 1,
+     "duplicate": {
+      "memoryId": "n2",
+      "expectedRevision": 2
+     }
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "memories:b2": [
+      {
+       "text": "beta two",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "searchable",
+       "user_controlled": 0,
+       "revision": 4
+      },
+      {
+       "text": "delta",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "searchable",
+       "user_controlled": 0,
+       "revision": 0
+      },
+      {
+       "text": "epsilon",
+       "origin": "automatic",
+       "site": "example.com",
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.setInclusions",
+    "params": {
+     "agentId": "b2",
+     "changes": [
+      {
+       "memoryId": "n2",
+       "inclusion": "searchable",
+       "expectedRevision": 4
+      }
+     ],
+     "actor": "user"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:memory.commitRemember",
+    "params": {
+     "agentId": "b2",
+     "memoryId": "n2",
+     "text": "beta three",
+     "sourceTurnId": "t5",
+     "inclusion": "essential",
+     "expectedSelectionRevision": 5
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "memories:b2": [
+      {
+       "text": "beta three",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "searchable",
+       "user_controlled": 1,
+       "revision": 6
+      },
+      {
+       "text": "delta",
+       "origin": "automatic",
+       "site": null,
+       "inclusion": "searchable",
+       "user_controlled": 0,
+       "revision": 0
+      },
+      {
+       "text": "epsilon",
+       "origin": "automatic",
+       "site": "example.com",
+       "inclusion": "essential",
+       "user_controlled": 0,
+       "revision": 1
       }
      ]
     }

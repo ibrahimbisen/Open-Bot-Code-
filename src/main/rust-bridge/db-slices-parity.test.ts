@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
+import { commitRemember } from "../../backend/agent-memory-backend";
 import { AgentMemoryStore } from "../../backend/agent-memory-store";
 import { CodeBotDatabase } from "../../backend/codebot-database";
 
@@ -60,6 +61,21 @@ class Recorder {
     }
     this.steps.push({ kind: "call", method, params, result });
     return result;
+  }
+  /** A call whose result is not compared (the TS function returns nothing; the effect shows in the next dump). */
+  callEffect(method: string, params: Record<string, unknown>, run: () => void): void {
+    try {
+      run();
+    } catch (error) {
+      this.steps.push({
+        kind: "call",
+        method,
+        params,
+        result: { error: error instanceof Error ? error.message : String(error) },
+      });
+      return;
+    }
+    this.steps.push({ kind: "call", method, params, result: "<ignore>" });
   }
   dump(tables: Record<string, string>): void {
     const out: Record<string, Record<string, unknown>[]> = {};
@@ -169,6 +185,110 @@ async function memoryScenario(): Promise<Scenario> {
   }
 }
 
+const memoryTables = (agentId: string) => ({
+  [`memories:${agentId}`]: `SELECT m.text, m.origin, m.site, s.inclusion, s.user_controlled, s.revision
+    FROM projection_agent_memories m JOIN agent_memory_selections s USING(memory_id) WHERE m.agent_id = '${agentId}' ORDER BY m.text`,
+});
+
+async function memoryWritesScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  try {
+    const recorder = new Recorder(database);
+    const store = new AgentMemoryStore(database);
+    const seed = (agentId: string, id: string, text: string, origin: string, index: number) => {
+      const at = `2026-06-01T10:${String(index).padStart(2, "0")}:00.000Z`;
+      recorder.sql(MEMORY_SQL, id, agentId, text, text.toLowerCase(), origin, null, at, at, null);
+    };
+    // Agent b1: more text than the essential budget holds; selections are initialised by the budget rule.
+    seed("b1", "m1", "alpha", "manual", 0);
+    seed("b1", "m2", "beta", "automatic", 1);
+    seed("b1", "m3", "gamma", "manual", 2);
+    for (let index = 0; index < 22; index++)
+      seed("b1", `big${index}`, `big ${index} ${"y".repeat(420)}`, index % 2 ? "manual" : "automatic", 3 + index);
+    recorder.sql(
+      "UPDATE agent_memory_selections SET inclusion = 'essential', user_controlled = 1 WHERE memory_id = ?",
+      "m3",
+    );
+    recorder.callEffect("db:memory.initializeSelection", { agentId: "b1" }, () => store.initializeSelection("b1"));
+    recorder.dump(memoryTables("b1"));
+    // Agent b2: staged `remember` commits.
+    seed("b2", "n1", "alpha", "manual", 0);
+    seed("b2", "n2", "beta", "automatic", 1);
+    recorder.callEffect("db:memory.initializeSelection", { agentId: "b2" }, () => store.initializeSelection("b2"));
+    const commit = (params: Record<string, unknown>) => {
+      recorder.callEffect("db:memory.commitRemember", params, () =>
+        commitRemember(store as never, { createdMemories: [], ...params } as never),
+      );
+      recorder.dump(memoryTables("b2"));
+    };
+    const revision = (id: string) => store.getSelection("b2", id)?.revision;
+    commit({ agentId: "b2", text: "delta", sourceTurnId: "t1", inclusion: "searchable" });
+    commit({ agentId: "b2", text: "epsilon", sourceTurnId: "t1", inclusion: "essential", site: "example.com" });
+    commit({
+      agentId: "b2",
+      memoryId: "n2",
+      text: "beta two",
+      sourceTurnId: "t2",
+      inclusion: "essential",
+      expectedSelectionRevision: revision("n2"),
+    });
+    // Wrong revision, a duplicate that was not announced, and a stale memory id change nothing.
+    commit({
+      agentId: "b2",
+      memoryId: "n1",
+      text: "alpha one",
+      sourceTurnId: "t3",
+      inclusion: "searchable",
+      expectedSelectionRevision: 99,
+    });
+    commit({ agentId: "b2", text: "delta", sourceTurnId: "t3", inclusion: "essential" });
+    commit({
+      agentId: "b2",
+      memoryId: "gone",
+      text: "nothing",
+      sourceTurnId: "t3",
+      inclusion: "searchable",
+      expectedSelectionRevision: 0,
+    });
+    // A duplicate the model saw (same text, matching revision) is accepted and merges.
+    commit({
+      agentId: "b2",
+      memoryId: "n1",
+      text: "beta two",
+      sourceTurnId: "t4",
+      inclusion: "searchable",
+      expectedSelectionRevision: revision("n1"),
+      duplicate: { memoryId: "n2", expectedRevision: revision("n2") },
+    });
+    // The user pins a memory; the agent may not change its inclusion.
+    recorder.callEffect(
+      "db:memory.setInclusions",
+      {
+        agentId: "b2",
+        changes: [{ memoryId: "n2", inclusion: "searchable", expectedRevision: revision("n2") }],
+        actor: "user",
+      },
+      () =>
+        void store.setInclusions(
+          "b2",
+          [{ memoryId: "n2", inclusion: "searchable", expectedRevision: revision("n2") ?? 0 }],
+          "user",
+        ),
+    );
+    commit({
+      agentId: "b2",
+      memoryId: "n2",
+      text: "beta three",
+      sourceTurnId: "t5",
+      inclusion: "essential",
+      expectedSelectionRevision: revision("n2"),
+    });
+    return { name: "memory-writes", steps: recorder.steps };
+  } finally {
+    close();
+  }
+}
+
 const AGENT_TABLES = {
   projection_agents:
     "SELECT agent_id, thread_id, model, updated_at, sort_order, agent_json, last_event_sequence FROM projection_agents ORDER BY agent_id",
@@ -177,6 +297,13 @@ const AGENT_TABLES = {
     "SELECT sequence, command_id, aggregate_type, aggregate_id, event_type, payload_json FROM orchestration_events ORDER BY sequence",
   orchestration_command_receipts:
     "SELECT command_id, first_sequence, last_sequence, result_json FROM orchestration_command_receipts ORDER BY command_id",
+  projection_agent_memories: "SELECT memory_id, agent_id, text FROM projection_agent_memories ORDER BY memory_id",
+  agent_memory_selections: "SELECT memory_id, inclusion FROM agent_memory_selections ORDER BY memory_id",
+  projection_agent_routines: "SELECT routine_id, agent_id, name FROM projection_agent_routines ORDER BY routine_id",
+  projection_routine_webhooks: "SELECT routine_id, route_id FROM projection_routine_webhooks ORDER BY routine_id",
+  projection_webhook_route_revocations: "SELECT route_id FROM projection_webhook_route_revocations ORDER BY route_id",
+  agent_usage_records: "SELECT agent_id, record_id FROM agent_usage_records ORDER BY agent_id, record_id",
+  agent_usage_activity: "SELECT agent_id, activity_id FROM agent_usage_activity ORDER BY agent_id, activity_id",
 };
 
 function agent(id: string, name: string, extra: Record<string, unknown> = {}): { id: string; [key: string]: unknown } {
@@ -259,6 +386,110 @@ async function rosterScenario(): Promise<Scenario> {
     // Same agents, thread title changed behind the roster's back: claim_thread_projection repairs it.
     recorder.sql("UPDATE projection_threads SET title = ? WHERE thread_id = ?", "stale", "thread-a");
     replace("roster:5", [a, agent("d", "Delta")], "agents.synced");
+    reads();
+    // hardDeleteAgent: agent "a" with a memory, usage, a routine with a webhook, and events to forget.
+    recorder.sql(
+      MEMORY_SQL,
+      "mem-a",
+      "a",
+      "remember me",
+      "remember me",
+      "manual",
+      null,
+      "2026-04-01T00:00:00.000Z",
+      "2026-04-01T00:00:00.000Z",
+      null,
+    );
+    recorder.sql(
+      MEMORY_SQL,
+      "mem-d",
+      "d",
+      "keep me",
+      "keep me",
+      "manual",
+      null,
+      "2026-04-01T00:00:00.000Z",
+      "2026-04-01T00:00:00.000Z",
+      null,
+    );
+    recorder.sql(
+      "INSERT INTO agent_usage_records (agent_id, record_id, session_id, turn_id, provider, model, occurred_at, tokens_json, estimated_cost_usd, rate_basis, recorded_at) VALUES (?, ?, 's', 't', 'p', 'm', ?, '{}', NULL, NULL, ?)",
+      "a",
+      "rec-a",
+      "2026-04-01T00:00:00.000Z",
+      "2026-04-01T00:00:00.000Z",
+    );
+    recorder.sql(
+      "INSERT INTO agent_usage_activity VALUES (?, ?, 's', 't', 'p', 'm', 'turn', ?)",
+      "a",
+      "act-a",
+      "2026-04-01T00:00:00.000Z",
+    );
+    recorder.sql(
+      "INSERT INTO projection_agent_routines (routine_id, agent_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence) VALUES (?, ?, 'r', 'i', 1, 'UTC', ?, ?, 0)",
+      "routine-a",
+      "a",
+      "2026-04-01T00:00:00.000Z",
+      "2026-04-01T00:00:00.000Z",
+    );
+    recorder.sql(
+      "INSERT INTO projection_routine_webhooks (routine_id, route_id, event_type, filters_json, secret_ciphertext, url, created_at, updated_at, last_event_sequence) VALUES (?, ?, NULL, '{}', 'x', NULL, ?, ?, 0)",
+      "routine-a",
+      "route-a",
+      "2026-04-01T00:00:00.000Z",
+      "2026-04-01T00:00:00.000Z",
+    );
+    const event =
+      "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)";
+    const receipt =
+      "INSERT INTO orchestration_command_receipts (command_id, accepted_at, first_sequence, last_sequence, result_json) VALUES (?, ?, 0, 0, 'null')";
+    recorder.sql(event, "ev-1", "cmd-usage-a", "agent-usage", "a", "usage.recorded", "2026-04-01T00:00:00.000Z", "{}");
+    recorder.sql(receipt, "cmd-usage-a", "2026-04-01T00:00:00.000Z");
+    recorder.sql(
+      event,
+      "ev-2",
+      "cmd-site-a",
+      "hosted-site-terminal",
+      "site-1",
+      "hosted-site.terminal-pending",
+      "2026-04-01T00:00:00.000Z",
+      '{"agentId":"a"}',
+    );
+    recorder.sql(receipt, "cmd-site-a", "2026-04-01T00:00:00.000Z");
+    recorder.sql(
+      event,
+      "ev-3",
+      "cmd-site-d",
+      "hosted-site-terminal",
+      "site-2",
+      "hosted-site.terminal-pending",
+      "2026-04-01T00:00:00.000Z",
+      '{"botId":"d"}',
+    );
+    recorder.sql(receipt, "cmd-site-d", "2026-04-01T00:00:00.000Z");
+    recorder.sql(
+      event,
+      "ev-4",
+      "cmd-mem-a",
+      "agent-memory",
+      "mem-a",
+      "agent-memory.saved",
+      "2026-04-01T00:00:00.000Z",
+      "{}",
+    );
+    recorder.sql(receipt, "cmd-mem-a", "2026-04-01T00:00:00.000Z");
+    const remaining = [agent("d", "Delta")];
+    recorder.call(
+      "db:roster.hardDelete",
+      {
+        commandId: "roster:del",
+        agentId: "a",
+        threadId: "thread-a",
+        payloadJson: JSON.stringify({ agents: remaining }),
+      },
+      () => database.hardDeleteAgent("roster:del", "a", "thread-a", remaining as never),
+    );
+    recorder.dump(AGENT_TABLES);
     reads();
     return { name: "roster", steps: recorder.steps };
   } finally {
@@ -387,7 +618,7 @@ async function usageScenario(): Promise<Scenario> {
 }
 
 async function build(): Promise<Scenario[]> {
-  return [await memoryScenario(), await rosterScenario(), await usageScenario()];
+  return [await memoryScenario(), await rosterScenario(), await usageScenario(), await memoryWritesScenario()];
 }
 
 describe("slice fixtures for the Rust database layer", () => {

@@ -34,18 +34,28 @@ export const COLLAPSE_WHITESPACE_FUNCTION = "codebot_collapse_whitespace";
 
 export const LOWERCASE_FUNCTION = "codebot_lowercase";
 
+/** Areas whose Rust port is complete. `threads` is not ported yet, so Rust can never own the whole file. */
+const THREADS_AREA_PORTED = false;
+
 /**
- * `CODEBOT_RUST_MAIN_DB=1`: the Rust core (`codebot-db`) is the only opener and writer of `codebot.db`
- * (docs/rust-migration/main-db-plan.md). Off by default.
+ * True when every area switch (`CODEBOT_RUST_DB_MEMORY|ROSTER|USAGE|THREADS`) is on and every area is ported:
+ * only then does TS stop opening `codebot.db`. With any area still on TS, TS keeps its connection (WAL, 5 s busy
+ * timeout) next to the Rust helper's; Rust has migrated the file first (see main-db-plan.md, "Sharing the file").
  */
 export function rustOwnsMainDatabase(env: NodeJS.ProcessEnv = process.env): boolean {
-  const value = env.CODEBOT_RUST_MAIN_DB?.trim().toLowerCase();
-  return value === "1" || value === "true" || value === "on";
+  const on = (name: string) => ["1", "true", "on"].includes(env[name]?.trim().toLowerCase() ?? "");
+  return (
+    THREADS_AREA_PORTED &&
+    on("CODEBOT_RUST_DB_MEMORY") &&
+    on("CODEBOT_RUST_DB_ROSTER") &&
+    on("CODEBOT_RUST_DB_USAGE") &&
+    on("CODEBOT_RUST_DB_THREADS")
+  );
 }
 
 export interface DatabaseCoreOptions {
   userDataPath: string;
-  /** Skip opening the file (Rust owns it). Defaults to `rustOwnsMainDatabase()`. */
+  /** Skip opening the file (Rust owns all of it). Defaults to `rustOwnsMainDatabase()`. */
   rustOwned?: boolean | undefined;
   checkIntegrity?: ((databasePath: string) => Effect.Effect<readonly unknown[] | null>) | undefined;
 }
@@ -121,7 +131,7 @@ export class DatabaseCore {
     if (!this.#db) {
       throw new Error(
         this.#rustOwned
-          ? "CodeBot database is owned by the Rust core (CODEBOT_RUST_MAIN_DB); this code path is not ported yet."
+          ? "CodeBot database is owned by the Rust core (CODEBOT_RUST_DB_*); this code path is not ported yet."
           : "CodeBot database is not initialized.",
       );
     }
