@@ -7,10 +7,12 @@ use codebot_team::wire::{route_codec, route_paths};
 use common::fixture;
 use serde_json::Value;
 
+/// The Rust result, written as JavaScript writes it (`stringify`), must equal the exact text the TypeScript
+/// encoder produced, byte for byte (key order, number format, escapes); errors compare the message.
 fn same(label: &str, recorded: &Value, actual: Result<Value, codebot_team::error::ProtocolError>) {
-    if let Some(ok) = recorded.get("ok") {
-        let value = actual.unwrap_or_else(|e| panic!("{label}: expected ok {ok}, got error {e}"));
-        assert_eq!(stringify(&value), stringify(ok), "{label}");
+    if let Some(expected) = recorded.get("text").and_then(Value::as_str) {
+        let value = actual.unwrap_or_else(|e| panic!("{label}: expected ok {expected}, got error {e}"));
+        assert_eq!(stringify(&value).as_bytes(), expected.as_bytes(), "{label}");
     } else {
         let message = recorded["err"].as_str().unwrap_or_default();
         match actual {

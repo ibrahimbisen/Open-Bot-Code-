@@ -271,10 +271,11 @@ function mutations(s: any, v: any, depth = 0): unknown[] {
   return out;
 }
 
-function run(fn: () => unknown): { ok: unknown } | { err: string } {
+function run(fn: () => unknown): { text: string } | { err: string } {
   try {
     const value = fn();
-    return { ok: value === undefined ? null : JSON.parse(JSON.stringify(value)) };
+    // The exact output text of the TypeScript encoder (`JSON.stringify`): the Rust test compares these bytes.
+    return { text: value === undefined ? "null" : JSON.stringify(value) };
   } catch (error) {
     return { err: error instanceof Error ? error.message : String(error) };
   }

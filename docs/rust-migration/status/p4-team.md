@@ -20,7 +20,11 @@ Crate `crates/team` (lib `codebot_team`, bin `team-probe`), adapter `src/main/ru
 - Step 2 done: the 9 hand-written codecs (agent-tasks/from-queued-message, agent-threads/{branch,send-reply,send-with-files,start-with-files}, workflows/github/run-last-event, host/update/{check,start,status}) are covered through the tables (response tree of the route they reuse; ops `truncList`, `blankText`, `withField`, `fieldEquals`). 589 of 594 routes, about 58.5k TS-recorded cases.
 - Left: 5 routes in `data/wire-pending.txt` (conversation snapshot projection codecs; routines-once/update needs the v1 adapter).
 
-## Not done The version adapters (v1..v10 HTTP shapes of core routes, ~12k TS lines) are not ported.
+## Done in step 4 (byte-level encode)
+- Wire fixtures now store the exact text `JSON.stringify` produced in TypeScript for every accepted case (`text`, instead of a parsed value); `tests/wire.rs` compares the Rust output bytes with it (58.5k cases). Frames already had byte comparisons (`frame_encoders_are_byte_identical`).
+
+## Not done
+- The version adapters (v1..v10 HTTP shapes of core routes, ~12k TS lines) are not ported.
 - All other route groups, the host loop (`team-api-server.ts`), WebSocket events, TeamStore persistence, WebRTC (peer, Signal client), team-client.
 - No wiring in `codebot-core` or `index.ts` (shared files untouched).
 
