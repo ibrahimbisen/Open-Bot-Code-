@@ -28,6 +28,15 @@
 - Logs of the budget rules (`logger.warn/info`) stay in TS in the TS mode; the Rust mode does not log them yet.
 - New deps: none.
 
+## Done in the fourth pass: queues, waits, usage read gate (library + `runtime:*` endpoints, nothing wired in TS)
+Fixture `tests/fixtures/parts.json` (0.65 MB), recorder `tools/record-parts.ts` (real TS code, bun), replay `tests/parts.rs` (6 tests).
+- **Queues** (`src/queues.rs`): `TurnSlots.mayStart` as a function of one snapshot (limit, lanes, running, waiting, head of each lane; JS string order via UTF-16), 200 scenarios x 9 lanes (1,800 answers, each also checked inside `round()` in the recorder); `steerNoteFor` (72 cases). Endpoints `runtime:queues.turnSlotsMayStart`, `runtime:queues.steerNoteFor`.
+- **Waits** (`src/waits.rs`): `wokenWaitsPromptText`; which waits a routine run wakes (`wakeForRun`: the caller passes what it read from store and mailbox per candidate, Rust picks the in-run waits and the request-chat groups, 150 cases through the real `AgentWaits` with fakes); the JSON text of the `await_event` (also near-limit and limit failure), `list_waits` and `close_wait` answers, key order kept (150 cases). Endpoints `runtime:waits.*`. Not ported: zod argument validation and its error texts, the store.
+- **Usage read gate** (`src/read_gate.rs`): `UsageReadGate` as a state machine with an injected clock in ms (tickets carry the generation, like TS, so a `reset` during a read voids the outcome); 120 recorded traces with a fake `Date.now`. Library only (stateful per gate: the owner will be the future Rust usage service; the lock around one read is that layer's job).
+- Adapter: `rust.queues.*`, `rust.waits.*` in `runtime.ts` (+ test). None of these is called from TS code (the call sites are sync or DB-bound; the Rust turn lifecycle will use them directly).
+- **Tasks: not ported.** The pure helpers of `agent-tasks.ts` (`branchTitle`, `taskReportText`, `cutAnswer`, `taskTitle`, `startedTaskResult`, `messagedTaskResult`, `publicHold`) are file-private, so a recorder cannot import the real functions. Needs export of those functions (agent-tasks.ts belongs to nobody in particular; one line each) or a recorder through `AgentTasks` with a real database. `usage-limit-gate.ts` (553 lines of timers + Date.now + store) is also not ported: it needs the fake-timer trace recorder first.
+- New deps: none.
+
 ## Not done (honest list)
 - Still to do outside this crate: `src/main/index.ts` (shared) must pass `rustRuntime: createRustRuntime(client)` in the AgentService options, and `crates/core` must register `runtime::rpc::register` (exact patch below; `crates/core` is p4-core's, AGENT-RULES forbids editing it from here). Until then the flag has no effect. Also: call `rust.budget.reset()` is done by `ContextCompaction.dispose()`; after a sidecar restart the budgets are empty (`plan.init(5)` and nothing else needs replay).
 - Not wired on purpose (patch items 8, 9, 10): `estimateUsageCost` (sync, DB hot loops), `collectProviderUsage` (sync notification path, order matters), stateless text builders (used in sync code or at module load; a process hop is slower than the string work). They are ported for the Rust turn lifecycle.
@@ -72,14 +81,14 @@ Remember: registering costs nothing while the TS side does not call. The state l
 ## Next steps (in order)
 1. p4-core applies the Rust wiring and item 1 above (`rustRuntime` option in main). ContextBudget (item 7) is done. Run the app with `CODEBOT_RUST_CORE=1 CODEBOT_RUST_RUNTIME=1`, send a plan turn, check logs.
 2. Port `displayMessageReferences` and `redact_text` (logging port) so that `resolved` and `env` can be filled in Rust.
-3. Compaction runner as a tokio service using `ContextBudget` and a provider-request trait (agent-runtime-plan section 4).
-4. usage-limit-gate decision logic with an injected clock.
+3. Compaction runner as a tokio service using `ContextBudget` and a provider-request trait (agent-runtime-plan section 4): the timers of `ContextCompaction` (`#armDeadline`, `#stop`, grace, refusals) are the next thing to leave TS.
+4. usage-limit-gate decision logic with an injected clock (needs a fake-timer recorder), agent-tasks pure helpers (need exports), drain-scheduler/mailbox-sync.
 5. Recorder for a whole turn (needed before turn lifecycle).
 
 ## Run
 - Rust: `export CARGO_TARGET_DIR=/Users/ibrahimbisen/CodeBot/cargo-target/shared CARGO_PROFILE_DEV_DEBUG=line-tables-only CARGO_PROFILE_TEST_DEBUG=line-tables-only; /Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh cargo test -p codebot-runtime --features rpc --offline`
-- Regenerate fixtures (repo root): `bun crates/runtime/tools/record-fixtures.ts`, `record-prompts.ts`, `record-delivery.ts`, `record-developer.ts`, `gen-static-text.ts`.
-- TS: `heavy-lock.sh node node_modules/vitest/vitest.mjs run src/main/rust-bridge/runtime.test.ts src/backend/agent/plan-continuation-port.test.ts`; types: `heavy-lock.sh node node_modules/typescript/bin/tsc --noEmit -p tsconfig.node.json`.
+- Regenerate fixtures (repo root): `bun crates/runtime/tools/record-fixtures.ts`, `record-prompts.ts`, `record-delivery.ts`, `record-developer.ts`, `record-parts.ts`, `gen-static-text.ts`. `biome` by hand: `node_modules/@biomejs/cli-darwin-arm64/biome check --write <files>`.
+- TS: `heavy-lock.sh node node_modules/vitest/vitest.mjs run src/main/rust-bridge/runtime.test.ts src/backend/agent/plan-continuation-port.test.ts src/backend/agent/context-budget-port.test.ts`; types: `heavy-lock.sh node node_modules/typescript/bin/tsc --noEmit -p tsconfig.node.json`.
 - Do not run `cargo fmt` on the whole crate: the earlier files are not rustfmt-formatted and it rewrites them.
 - Commits here use `--no-verify`: the pre-commit hook needs `biome` on PATH and the typecheck, neither works in this worktree. Run `node_modules/@biomejs/cli-darwin-arm64/biome check` by hand.
 - `Cargo.lock` is not committed by this agent (shared with other agents' uncommitted changes); cargo updates it on build (`sha2`, `codebot-bridge` entries for codebot-runtime).

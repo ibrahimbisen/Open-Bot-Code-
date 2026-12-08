@@ -94,6 +94,13 @@ pub const METHODS: &[&str] = &[
     "runtime:text.deliveryPromptInput",
     "runtime:text.developerInstructions",
     "runtime:text.toolCatalogNames",
+    "runtime:queues.turnSlotsMayStart",
+    "runtime:queues.steerNoteFor",
+    "runtime:waits.wokenPromptText",
+    "runtime:waits.wakeForRun",
+    "runtime:waits.awaitEventResult",
+    "runtime:waits.listResult",
+    "runtime:waits.closeResult",
 ];
 
 pub struct RuntimeService {
@@ -201,6 +208,8 @@ impl RuntimeService {
             "planContinuation" => plan_call(&mut state.plan, name, params),
             "contextBudget" => budget_call(&mut state.budget, name, params),
             "usage" => usage_call(name, params),
+            "queues" => crate::queues::call(name, params),
+            "waits" => crate::waits::call(name, params),
             "text" => prompts::call(name, params).or_else(|| crate::delivery::call(name, params)).or_else(|| crate::developer::call(name, params)),
             _ => None,
         };

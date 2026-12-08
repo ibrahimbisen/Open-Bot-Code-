@@ -224,6 +224,49 @@ export class RustRuntime {
     requested: (threadId: string) => this.#call<BudgetReply<boolean>>("contextBudget.requested", { threadId }),
   };
 
+  /** Pure queue helpers. `turnSlotsMayStart` takes one snapshot of the lanes; the caller reads the live state. */
+  readonly queues = {
+    turnSlotsMayStart: (snapshot: {
+      limit: number | null;
+      lanes: readonly string[];
+      running: readonly string[];
+      waiting: readonly string[];
+      heads: Readonly<Record<string, { user: boolean; createdAt: string } | null>>;
+      lane: string;
+    }): Promise<boolean> => this.#call("queues.turnSlotsMayStart", { ...snapshot }),
+    steerNoteFor: (provider: string, senderKind: "user" | "agent" | "routine", text: string): Promise<string | null> =>
+      this.#call("queues.steerNoteFor", { provider, senderKind, text }),
+  };
+
+  /** Pure parts of agent-waits; the store and the mailbox stay with the caller (see crates/runtime/src/waits.rs). */
+  readonly waits = {
+    wokenPromptText: (waits: readonly { id: string; createdAt: string; note: string; requestText: string }[]) =>
+      this.#call<string | null>("waits.wokenPromptText", { waits }),
+    wakeForRun: (input: {
+      waitId: string | null;
+      runTaskId: string | null;
+      candidates: readonly {
+        id: string;
+        wakePending: boolean;
+        requestKnown: boolean;
+        taskId: string | null;
+      }[];
+      taskIsSide: Readonly<Record<string, boolean>>;
+    }) =>
+      this.#call<{ inRun: string[]; inRequestChats: [string | null, string[]][] }>("waits.wakeForRun", { ...input }),
+    awaitEventResult: (input: {
+      wait: { id: string; routineId: string | null };
+      openWaits: number;
+      limit: number;
+      waits?: readonly unknown[];
+      limitError?: string | null;
+    }) => this.#call<{ success: boolean; text: string }>("waits.awaitEventResult", { ...input }),
+    listResult: (agentId: string, limit: number, waits: readonly unknown[]) =>
+      this.#call<{ success: boolean; text: string }>("waits.listResult", { agentId, limit, waits }),
+    closeResult: (waitId: string, closed: boolean) =>
+      this.#call<{ success: boolean; text: string }>("waits.closeResult", { waitId, closed }),
+  };
+
   readonly usage = {
     estimateCost: (args: {
       provider: string;

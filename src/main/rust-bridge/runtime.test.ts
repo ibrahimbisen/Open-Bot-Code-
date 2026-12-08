@@ -102,4 +102,14 @@ describe("RustRuntime requests", () => {
       { method: "runtime:text.liveVoicePrompt", params: { request: "r", heard: [] } },
     ]);
   });
+  it("sends the queue and wait calls", async () => {
+    const { rpc, calls } = fake(null);
+    const runtime = new RustRuntime(rpc);
+    await runtime.queues.steerNoteFor("codex", "user", "hi");
+    await runtime.waits.closeResult("w1", true);
+    expect(calls).toEqual([
+      { method: "runtime:queues.steerNoteFor", params: { provider: "codex", senderKind: "user", text: "hi" } },
+      { method: "runtime:waits.closeResult", params: { waitId: "w1", closed: true } },
+    ]);
+  });
 });
