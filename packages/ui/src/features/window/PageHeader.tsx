@@ -33,6 +33,9 @@ export function PageHeader(props: {
   const close = () => (inWindow() ? props.onBack : undefined);
   const hostName = () => (inWindow() ? undefined : props.hostName);
   const hasPath = () => (props.path?.length ? "" : undefined);
+  // The back button sits at the start edge with the page content just below it, so its label
+  // opens toward the title, inside the header row.
+  const backTooltipSide = () => (header && getComputedStyle(header).direction === "rtl" ? "left" : "right");
   const identity = () => (
     <>
       <Show when={back()}>
@@ -41,6 +44,7 @@ export function PageHeader(props: {
             class="page-header-back"
             variant="ghost"
             label={t("common.back")}
+            tooltipPlacement={backTooltipSide()}
             data-cuelume-tap="navigate"
             onClick={() => goBack()()}
           >

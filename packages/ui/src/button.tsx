@@ -6,7 +6,7 @@ import { createEffect, createSignal, For, merge, omit, onCleanup, Show, untrack 
 import { Check, Copy } from "./icons";
 import { Spinner } from "./surface";
 import { useText } from "./text";
-import { LabelTooltip, LabelTooltipTrigger } from "./tooltip";
+import { LabelTooltip, type LabelTooltipProps, LabelTooltipTrigger } from "./tooltip";
 import { cx } from "./utils";
 
 export const buttonVariants = cva("ui-button", {
@@ -149,13 +149,14 @@ export interface IconButtonProps
   label: string;
   children: JSX.Element;
   tooltip?: string;
+  tooltipPlacement?: LabelTooltipProps["placement"];
   size?: IconButtonSize;
 }
 
 export function IconButton(props: IconButtonProps): JSX.Element {
-  const others = omit(props, "label", "tooltip", "children", "class", "size");
+  const others = omit(props, "label", "tooltip", "tooltipPlacement", "children", "class", "size");
   return (
-    <LabelTooltip content={props.tooltip ?? props.label}>
+    <LabelTooltip content={props.tooltip ?? props.label} placement={props.tooltipPlacement}>
       <LabelTooltipTrigger
         as={Button}
         class={cx("ui-icon-button", props.class)}
