@@ -10,10 +10,7 @@ import { fileURLToPath } from "node:url";
 import { AGENT_PROVIDERS, agentProviderDescriptor } from "@codebot/contracts/agent-providers";
 import { redactText } from "@codebot/logging";
 import { Effect } from "effect";
-import { automationRunCommand } from "../../../src/backend/automation-command";
-import { PASSWORD_MANAGER_BRAND_NAMES } from "../../../src/backend/password-vault";
-import { advancedFeatureEnabled } from "../../../src/backend/agent/advanced-feature-gate";
-import { toolHiddenByAdvancedFeature } from "../../../src/backend/agent/advanced-feature-gate";
+import { advancedFeatureEnabled, toolHiddenByAdvancedFeature } from "../../../src/backend/agent/advanced-feature-gate";
 import { configureBrowserGate } from "../../../src/backend/agent/browser-gate";
 import {
   developerInstructions,
@@ -22,9 +19,15 @@ import {
 } from "../../../src/backend/agent/developer-instructions";
 import { replyRuleInstruction } from "../../../src/backend/agent/reply-rule";
 import { BUILTIN_TOOL_CATALOG, toolCatalogNames } from "../../../src/backend/agent/tool-catalog";
-import { checkAgentFolders, existingAgentFolders, workspaceExcludedFolders } from "../../../src/backend/agent/workspace-sandbox";
+import {
+  checkAgentFolders,
+  existingAgentFolders,
+  workspaceExcludedFolders,
+} from "../../../src/backend/agent/workspace-sandbox";
+import { automationRunCommand } from "../../../src/backend/automation-command";
 import { lockInstructions } from "../../../src/backend/lock/lock-prompt";
-import { setAgentProjectContextSource, agentProjectContext } from "../../../src/backend/projects/project-context";
+import { PASSWORD_MANAGER_BRAND_NAMES } from "../../../src/backend/password-vault";
+import { agentProjectContext, setAgentProjectContextSource } from "../../../src/backend/projects/project-context";
 import { projectInstructionLines, projectWorkingDirectoryText } from "../../../src/backend/projects/project-prompt";
 
 void advancedFeatureEnabled;
@@ -109,7 +112,11 @@ async function main() {
       memoriesInTurns: maybe(rand, 0.3, true),
       teammatesInTurns: maybe(rand, 0.3, true),
       savedLoginsInTurns: maybe(rand, 0.3, true),
-      sectionTeammates: maybe(rand, 0.4, rand() < 0.5 ? null : { name: "Ops <1>", members: [{ id: "a2", name: "Bo", title: "QA" }] }),
+      sectionTeammates: maybe(
+        rand,
+        0.4,
+        rand() < 0.5 ? null : { name: "Ops <1>", members: [{ id: "a2", name: "Bo", title: "QA" }] },
+      ),
       computerUseInOwnChat: maybe(rand, 0.3, true),
       computerUseNotReady: maybe(rand, 0.3, true),
       sideThread: maybe(rand, 0.3, true),
@@ -128,7 +135,13 @@ async function main() {
       instructionsFile: maybe(
         rand,
         0.5,
-        rand() < 0.2 ? null : { fileName: "AGENTS.md", text: pick(rand, ["Be </agent_instructions> nice", "Plain", ""]), truncated: rand() < 0.4 },
+        rand() < 0.2
+          ? null
+          : {
+              fileName: "AGENTS.md",
+              text: pick(rand, ["Be </agent_instructions> nice", "Plain", ""]),
+              truncated: rand() < 0.4,
+            },
       ),
       instructionsFileInTurns: maybe(rand, 0.3, true),
       responseStyle: maybe(rand, 0.6, pick(rand, ["natural", "classic"])),
@@ -139,7 +152,12 @@ async function main() {
       platform,
       homeSkills: maybe(rand, 0.4, [
         { slug: "s1", description: "Does  a\tthing", directory: "/h/s1", file: "/h/s1/SKILL.md" },
-        { slug: "s2", description: pick(rand, ["x".repeat(400), "😀".repeat(310), ""]), directory: "/h/s2", file: "/h/s2/SKILL.md" },
+        {
+          slug: "s2",
+          description: pick(rand, ["x".repeat(400), "😀".repeat(310), ""]),
+          directory: "/h/s2",
+          file: "/h/s2/SKILL.md",
+        },
       ]),
     };
     for (const key of Object.keys(options)) if (options[key] === undefined) delete options[key];
@@ -154,7 +172,10 @@ async function main() {
       browserAllowed: browser,
       replyRuleLines: replyRuleInstruction(options.replyRule),
       project: project
-        ? { workingDirectoryText: projectWorkingDirectoryText(project, agent.workspacePath), instructionLines: projectInstructionLines(project) }
+        ? {
+            workingDirectoryText: projectWorkingDirectoryText(project, agent.workspacePath),
+            instructionLines: projectInstructionLines(project),
+          }
         : null,
       folders,
       excluded: workspaceExcludedFolders(agent),
@@ -192,15 +213,18 @@ async function main() {
   }
 
   const catalog: any[] = [];
-  const hidden = [...new Set(BUILTIN_TOOL_CATALOG.filter((t) => t.namespace === "codebot").map((t) => t.tool))].filter((t) =>
-    toolHiddenByAdvancedFeature(t),
+  const hidden = [...new Set(BUILTIN_TOOL_CATALOG.filter((t) => t.namespace === "codebot").map((t) => t.tool))].filter(
+    (t) => toolHiddenByAdvancedFeature(t),
   );
   for (const browser of [true, false]) {
     configureBrowserGate(() => browser);
     for (const provider of AGENT_PROVIDERS)
       catalog.push({ args: { provider, browserAllowed: browser, hidden }, result: toolCatalogNames(provider) });
   }
-  writeFileSync(join(out, "developer.json"), `${JSON.stringify({ developer: cases, toolCatalog: catalog, hiddenCount: hidden.length })}\n`);
+  writeFileSync(
+    join(out, "developer.json"),
+    `${JSON.stringify({ developer: cases, toolCatalog: catalog, hiddenCount: hidden.length })}\n`,
+  );
   console.log("developer cases", cases.length, "catalog", catalog.length, "hidden", hidden.length);
 }
 await main();

@@ -7,9 +7,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chatTagReferences } from "@codebot/contracts/chat-tag-references";
-import { SKILL_SUGGESTION_ITEM_TYPE_PREFIX } from "../../../packages/contracts/src/skill-suggestion-events";
 import { redactSecrets, redactText } from "@codebot/logging";
-import { wokenWaitsPromptText } from "../../../src/backend/agent-waits/agent-waits";
+import { SKILL_SUGGESTION_ITEM_TYPE_PREFIX } from "../../../packages/contracts/src/skill-suggestion-events";
 import {
   deliveryPromptInput,
   displayMessageReferences,
@@ -17,6 +16,7 @@ import {
   routineLocalTime,
 } from "../../../src/backend/agent/delivery-content";
 import { pendingSkillSuggestionNote } from "../../../src/backend/agent/skill-suggestion";
+import { wokenWaitsPromptText } from "../../../src/backend/agent-waits/agent-waits";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "..", "tests", "fixtures");
@@ -80,7 +80,11 @@ function record(context: any, sources: any) {
     wokenWaitsText: wokenWaitsPromptText(sources.wokenWaits ?? []),
     routineLocalTime:
       delivery.sender.kind === "routine" ? routineLocalTime(delivery.sender.scheduledFor, sources.routineTimezone) : [],
-    skillSuggestion: pendingSkillSuggestionNote(delivery, snapshot.messages, names.get(delivery.recipientAgentId) ?? "Agent"),
+    skillSuggestion: pendingSkillSuggestionNote(
+      delivery,
+      snapshot.messages,
+      names.get(delivery.recipientAgentId) ?? "Agent",
+    ),
     taggedAgentIds: chatTagReferences(delivery.text)
       .filter((r) => r.kind === "agent")
       .map((r) => r.id),
@@ -145,12 +149,23 @@ for (let seed = 1; seed <= 260; seed++) {
     managedAttachments: attachments,
     ...(kind === "self" && rand() < 0.5 ? { senderTaskId: "t1" } : {}),
     ...(rand() < 0.15
-      ? { resumeAfterUsageLimit: { previousTurnIds: ["u1"], workSteps: pick(rand, ["", "step one\nstep two", "k=sk-abcdefghijklmnop0123456789"]) } }
+      ? {
+          resumeAfterUsageLimit: {
+            previousTurnIds: ["u1"],
+            workSteps: pick(rand, ["", "step one\nstep two", "k=sk-abcdefghijklmnop0123456789"]),
+          },
+        }
       : {}),
   };
   const messages: any[] = [];
   if (replyTo && rand() < 0.6)
-    messages.push({ id: "m0", author: "assistant", text: pick(rand, TEXTS), attachments: [], createdAt: "2026-01-01T00:00:00Z" });
+    messages.push({
+      id: "m0",
+      author: "assistant",
+      text: pick(rand, TEXTS),
+      attachments: [],
+      createdAt: "2026-01-01T00:00:00Z",
+    });
   if (context.resumeAfterUsageLimit)
     for (let i = 0; i < pick(rand, [0, 2, 3]); i++)
       messages.push({
@@ -178,15 +193,34 @@ for (let seed = 1; seed <= 260; seed++) {
     snapshot: { ...baseSnapshot, messages },
     routineRun: pick(rand, ROUTINE_RUNS),
     ...(rand() < 0.3
-      ? { skippedRoutineRuns: { count: pick(rand, [1, 3, 1000]), complete: pick(rand, [true, false]), reasons: ["Offline.", "Sleep"] } }
+      ? {
+          skippedRoutineRuns: {
+            count: pick(rand, [1, 3, 1000]),
+            complete: pick(rand, [true, false]),
+            reasons: ["Offline.", "Sleep"],
+          },
+        }
       : {}),
-    ...(rand() < 0.3 ? { workflowRunSource: pick(rand, ["manual", "schedule", "webhook", "github", "discord", "telegram", "slack"]) } : {}),
+    ...(rand() < 0.3
+      ? { workflowRunSource: pick(rand, ["manual", "schedule", "webhook", "github", "discord", "telegram", "slack"]) }
+      : {}),
     ...(rand() < 0.3 ? { routineTimezone: pick(rand, ["Europe/Berlin", "Asia/Kolkata", "Nope/Zone", "UTC"]) } : {}),
     ...(rand() < 0.2 ? { wokenWaits: [{ id: "w1", createdAt: "2026-01-01", note: "n", requestText: "do it" }] } : {}),
     ...(rand() < 0.2 ? { continuesWait: true } : {}),
     ...(rand() < 0.15 ? { executionText: pick(rand, ["exec text", ""]) } : {}),
     ...(rand() < 0.3 ? { answeredRoutine: { routineName: "Morning", task: pick(rand, ["Check mail", ""]) } } : {}),
-    ...(rand() < 0.1 ? { liveVoice: { shown: delivery.text, request: "Open the file", heard: [{ role: "user", text: "open it" }, { role: "assistant", text: "ok" }] } } : {}),
+    ...(rand() < 0.1
+      ? {
+          liveVoice: {
+            shown: delivery.text,
+            request: "Open the file",
+            heard: [
+              { role: "user", text: "open it" },
+              { role: "assistant", text: "ok" },
+            ],
+          },
+        }
+      : {}),
     ...(rand() < 0.2 ? { fromChrome: true } : {}),
     ...(rand() < 0.3 ? { steerFramedAsUser: true } : {}),
     ...(rand() < 0.3 ? { steersQuietTurn: true } : {}),
@@ -212,12 +246,23 @@ for (const heard of [
   [],
   [{ role: "user", text: "hi" }],
   Array.from({ length: 10 }, (_, i) => ({ role: i % 2 ? "user" : "assistant", text: `line ${i} ${"w".repeat(600)}` })),
-  [{ role: "user", text: "z".repeat(1500) }, { role: "assistant", text: "😀".repeat(600) }],
+  [
+    { role: "user", text: "z".repeat(1500) },
+    { role: "assistant", text: "😀".repeat(600) },
+  ],
 ]) {
   const voice = { shown: "shown", request: "Do the thing", heard };
   const result = deliveryPromptInput(
     {
-      delivery: { id: "d", sender: { kind: "user" }, recipientAgentId: "a1", messageId: "m1", text: "shown", attachments: [], replyToMessageId: null },
+      delivery: {
+        id: "d",
+        sender: { kind: "user" },
+        recipientAgentId: "a1",
+        messageId: "m1",
+        text: "shown",
+        attachments: [],
+        replyToMessageId: null,
+      },
       managedAttachments: [],
     } as any,
     { agentNames: names, snapshot: { messages: [] } as any, routineRun: null, liveVoice: voice } as any,
