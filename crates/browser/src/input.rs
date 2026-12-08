@@ -31,13 +31,16 @@ const MAX_KEYED_TEXT: usize = 128;
 pub struct Jitter(u64);
 impl Jitter {
     pub fn seeded() -> Self {
-        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1);
+        let t = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(1);
         Self(t | 1)
     }
     pub fn fixed(seed: u64) -> Self {
         Self(seed | 1)
     }
-    pub fn next(&mut self) -> f64 {
+    pub fn next_f64(&mut self) -> f64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
@@ -54,40 +57,56 @@ pub fn pointer_path(from: Option<Point>, to: Point, rng: &mut Jitter) -> Vec<Poi
     let (mut dx, mut dy) = from.map(|f| (f.x - to.x, f.y - to.y)).unwrap_or((0.0, 0.0));
     let distance = dx.hypot(dy);
     if distance < 2.0 {
-        let angle = rng.next() * 2.0 * std::f64::consts::PI;
-        let length = 24.0 + rng.next() * 24.0;
+        let angle = rng.next_f64() * 2.0 * std::f64::consts::PI;
+        let length = 24.0 + rng.next_f64() * 24.0;
         dx = angle.cos() * length;
         dy = angle.sin() * length;
     } else if distance > MAX_POINTER_PATH {
         dx *= MAX_POINTER_PATH / distance;
         dy *= MAX_POINTER_PATH / distance;
     }
-    let bend = (rng.next() - 0.5) * 0.2;
+    let bend = (rng.next_f64() - 0.5) * 0.2;
     let mut pts = vec![];
     for step in 0..POINTER_PATH_STEPS {
         let rest = 1.0 - step as f64 / POINTER_PATH_STEPS as f64;
         let along = rest * rest;
         let curve = (std::f64::consts::PI * rest).sin() * bend;
-        pts.push(Point { x: r2(to.x + dx * along - dy * curve).max(0.0), y: r2(to.y + dy * along + dx * curve).max(0.0) });
+        pts.push(Point {
+            x: r2(to.x + dx * along - dy * curve).max(0.0),
+            y: r2(to.y + dy * along + dx * curve).max(0.0),
+        });
     }
     pts.push(to);
     pts
 }
 
-pub async fn pointer_move(s: &Sess, from: Option<Point>, to: Point, modifiers: u32, rng: &mut Jitter) -> Res<()> {
+pub async fn pointer_move(
+    s: &Sess,
+    from: Option<Point>,
+    to: Point,
+    modifiers: u32,
+    rng: &mut Jitter,
+) -> Res<()> {
     let mut path = pointer_path(from, to, rng);
     let target = path.pop().unwrap_or(to);
     for p in path {
         let r = tokio::time::timeout(
             Duration::from_millis(100),
-            s.call("Input.dispatchMouseEvent", json!({"type":"mouseMoved","x":p.x,"y":p.y,"modifiers":modifiers})),
+            s.call(
+                "Input.dispatchMouseEvent",
+                json!({"type":"mouseMoved","x":p.x,"y":p.y,"modifiers":modifiers}),
+            ),
         )
         .await;
         if r.is_err() {
             break;
         }
     }
-    s.call("Input.dispatchMouseEvent", json!({"type":"mouseMoved","x":target.x,"y":target.y,"modifiers":modifiers})).await?;
+    s.call(
+        "Input.dispatchMouseEvent",
+        json!({"type":"mouseMoved","x":target.x,"y":target.y,"modifiers":modifiers}),
+    )
+    .await?;
     Ok(())
 }
 
@@ -115,21 +134,33 @@ impl Button {
 }
 
 /// Move along a path, then press and release `total_clicks` times. A press is always released.
-pub async fn mouse_click(s: &Sess, at: Point, button: Button, total_clicks: u32, modifiers: u32, from: Option<Point>, rng: &mut Jitter) -> Res<()> {
+pub async fn mouse_click(
+    s: &Sess,
+    at: Point,
+    button: Button,
+    total_clicks: u32,
+    modifiers: u32,
+    from: Option<Point>,
+    rng: &mut Jitter,
+) -> Res<()> {
     pointer_move(s, from, at, modifiers, rng).await?;
     for click_count in 1..=total_clicks {
         let ev = |t: &str| json!({"type":t,"x":at.x,"y":at.y,"button":button.name(),"clickCount":click_count,"modifiers":modifiers});
         let mut released = false;
         let res: Res<()> = async {
-            s.call("Input.dispatchMouseEvent", ev("mousePressed")).await?;
-            tokio::time::sleep(Duration::from_millis(30 + (rng.next() * 30.0) as u64)).await;
-            s.call("Input.dispatchMouseEvent", ev("mouseReleased")).await?;
+            s.call("Input.dispatchMouseEvent", ev("mousePressed"))
+                .await?;
+            tokio::time::sleep(Duration::from_millis(30 + (rng.next_f64() * 30.0) as u64)).await;
+            s.call("Input.dispatchMouseEvent", ev("mouseReleased"))
+                .await?;
             released = true;
             Ok(())
         }
         .await;
         if !released {
-            let _ = s.call("Input.dispatchMouseEvent", ev("mouseReleased")).await;
+            let _ = s
+                .call("Input.dispatchMouseEvent", ev("mouseReleased"))
+                .await;
         }
         res?;
     }
@@ -144,11 +175,27 @@ pub async fn wheel(s: &Sess, at: Point, dx: f64, dy: f64, modifiers: u32) -> Res
 // ---------- keys ----------
 
 pub const US_SYMBOLS: &[(char, char, &str, u32)] = &[
-    ('`', '~', "Backquote", 192), ('-', '_', "Minus", 189), ('=', '+', "Equal", 187), ('[', '{', "BracketLeft", 219),
-    (']', '}', "BracketRight", 221), ('\\', '|', "Backslash", 220), (';', ':', "Semicolon", 186), ('\'', '"', "Quote", 222),
-    (',', '<', "Comma", 188), ('.', '>', "Period", 190), ('/', '?', "Slash", 191), ('1', '!', "Digit1", 49),
-    ('2', '@', "Digit2", 50), ('3', '#', "Digit3", 51), ('4', '$', "Digit4", 52), ('5', '%', "Digit5", 53),
-    ('6', '^', "Digit6", 54), ('7', '&', "Digit7", 55), ('8', '*', "Digit8", 56), ('9', '(', "Digit9", 57), ('0', ')', "Digit0", 48),
+    ('`', '~', "Backquote", 192),
+    ('-', '_', "Minus", 189),
+    ('=', '+', "Equal", 187),
+    ('[', '{', "BracketLeft", 219),
+    (']', '}', "BracketRight", 221),
+    ('\\', '|', "Backslash", 220),
+    (';', ':', "Semicolon", 186),
+    ('\'', '"', "Quote", 222),
+    (',', '<', "Comma", 188),
+    ('.', '>', "Period", 190),
+    ('/', '?', "Slash", 191),
+    ('1', '!', "Digit1", 49),
+    ('2', '@', "Digit2", 50),
+    ('3', '#', "Digit3", 51),
+    ('4', '$', "Digit4", 52),
+    ('5', '%', "Digit5", 53),
+    ('6', '^', "Digit6", 54),
+    ('7', '&', "Digit7", 55),
+    ('8', '*', "Digit8", 56),
+    ('9', '(', "Digit9", 57),
+    ('0', ')', "Digit0", 48),
 ];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -160,17 +207,33 @@ pub struct UsKey {
 
 pub fn us_key(c: char) -> Option<UsKey> {
     if c == ' ' {
-        return Some(UsKey { code: "Space".into(), key_code: 32, shift: false });
+        return Some(UsKey {
+            code: "Space".into(),
+            key_code: 32,
+            shift: false,
+        });
     }
     if c.is_ascii_alphabetic() {
         let up = c.to_ascii_uppercase();
-        return Some(UsKey { code: format!("Key{up}"), key_code: up as u32, shift: c.is_ascii_uppercase() });
+        return Some(UsKey {
+            code: format!("Key{up}"),
+            key_code: up as u32,
+            shift: c.is_ascii_uppercase(),
+        });
     }
     US_SYMBOLS.iter().find_map(|&(p, sh, code, kc)| {
         if c == p {
-            Some(UsKey { code: code.into(), key_code: kc, shift: false })
+            Some(UsKey {
+                code: code.into(),
+                key_code: kc,
+                shift: false,
+            })
         } else if c == sh {
-            Some(UsKey { code: code.into(), key_code: kc, shift: true })
+            Some(UsKey {
+                code: code.into(),
+                key_code: kc,
+                shift: true,
+            })
         } else {
             None
         }
@@ -194,10 +257,11 @@ fn physical_key_code(code: &str) -> Option<u32> {
     if code == "Space" {
         return Some(32);
     }
-    if let Some(l) = code.strip_prefix("Key") {
-        if l.len() == 1 && l.as_bytes()[0].is_ascii_uppercase() {
-            return Some(l.as_bytes()[0] as u32);
-        }
+    if let Some(l) = code.strip_prefix("Key")
+        && l.len() == 1
+        && l.as_bytes()[0].is_ascii_uppercase()
+    {
+        return Some(l.as_bytes()[0] as u32);
     }
     US_SYMBOLS.iter().find(|s| s.2 == code).map(|s| s.3)
 }
@@ -215,7 +279,12 @@ pub fn printable_key_code(key: &str, code: &str) -> Option<u32> {
     physical_key_code(code).or_else(|| us.filter(|u| !u.shift).map(|u| u.key_code))
 }
 
-struct Alias(&'static str, &'static str, Option<u32>, Option<&'static str>);
+struct Alias(
+    &'static str,
+    &'static str,
+    Option<u32>,
+    Option<&'static str>,
+);
 fn alias(key: &str) -> Option<Alias> {
     Some(match key.to_lowercase().as_str() {
         "enter" => Alias("Enter", "Enter", Some(13), Some("\r")),
@@ -273,24 +342,41 @@ impl KeyInfo {
 
 fn key_charset_ok(key: &str) -> bool {
     let n = key.chars().count();
-    (1..=20).contains(&n) && key.chars().all(|c| c.is_alphanumeric() || c == '_' || "-.,/;='[]`".contains(c))
+    (1..=20).contains(&n)
+        && key
+            .chars()
+            .all(|c| c.is_alphanumeric() || c == '_' || "-.,/;='[]`".contains(c))
 }
 
 /// `normalizeKey` of the TS file.
 pub fn normalize_key(key: &str) -> Res<KeyInfo> {
     if let Some(a) = alias(key) {
-        return Ok(KeyInfo { key: a.0.into(), code: a.1.into(), vk: a.2, native: mac_native(a.0), text: a.3.map(Into::into) });
+        return Ok(KeyInfo {
+            key: a.0.into(),
+            code: a.1.into(),
+            vk: a.2,
+            native: mac_native(a.0),
+            text: a.3.map(Into::into),
+        });
     }
     if !key_charset_ok(key) {
         return err(format!("Unsupported browser key: {key}"));
     }
     let single = key.chars().count() == 1;
     let c = key.chars().next().unwrap_or(' ');
-    let upper = if single { key.to_uppercase() } else { key.to_string() };
+    let upper = if single {
+        key.to_uppercase()
+    } else {
+        key.to_string()
+    };
     let us = if single { us_key(c) } else { None };
     Ok(KeyInfo {
         key: key.into(),
-        code: if single && c.is_ascii_alphabetic() { format!("Key{upper}") } else { upper },
+        code: if single && c.is_ascii_alphabetic() {
+            format!("Key{upper}")
+        } else {
+            upper
+        },
         vk: us.map(|u| u.key_code),
         native: None,
         text: None,
@@ -323,7 +409,11 @@ pub fn modifier_mask<S: AsRef<str>>(values: &[S]) -> u32 {
 }
 
 pub async fn shortcut(s: &Sess, spec: &str) -> Res<()> {
-    let mut parts: Vec<&str> = spec.split('+').map(str::trim).filter(|p| !p.is_empty()).collect();
+    let mut parts: Vec<&str> = spec
+        .split('+')
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .collect();
     if parts.is_empty() || parts.len() > 5 {
         return err("Invalid browser shortcut.");
     }
@@ -341,14 +431,26 @@ pub async fn shortcut(s: &Sess, spec: &str) -> Res<()> {
     let single = key.chars().count() == 1;
     let shifted = |k: &str| -> Option<String> {
         let c = k.chars().next()?;
-        c.is_ascii_alphabetic().then(|| c.to_ascii_uppercase().to_string())
+        c.is_ascii_alphabetic()
+            .then(|| c.to_ascii_uppercase().to_string())
     };
-    let character: Option<String> = info.text.clone().or_else(|| if single { if shift_only { shifted(key) } else { Some(key.to_string()) } } else { None });
-    let mut key_info = info.clone();
-    if shift_only && info.text.is_none() {
-        if let Some(ch) = &character {
-            key_info.key = ch.clone();
+    let character: Option<String> = info.text.clone().or_else(|| {
+        if single {
+            if shift_only {
+                shifted(key)
+            } else {
+                Some(key.to_string())
+            }
+        } else {
+            None
         }
+    });
+    let mut key_info = info.clone();
+    if shift_only
+        && info.text.is_none()
+        && let Some(ch) = &character
+    {
+        key_info.key = ch.clone();
     }
     let ev = |kind: &str, mods_now: u32, extra: Option<&str>| {
         let mut m = serde_json::Map::new();
@@ -371,27 +473,35 @@ pub async fn shortcut(s: &Sess, spec: &str) -> Res<()> {
         }
         s.call("Input.dispatchKeyEvent", ev("rawKeyDown", modifiers, None)).await?;
         key_down = true;
-        if let Some(ch) = &character {
-            if modifiers == 0 || shift_only {
+        if let Some(ch) = &character
+            && (modifiers == 0 || shift_only) {
                 s.call("Input.dispatchKeyEvent", ev("char", modifiers, Some(ch))).await?;
             }
-        }
         s.call("Input.dispatchKeyEvent", ev("keyUp", modifiers, None)).await?;
         key_down = false;
         Ok(())
     }
     .await;
     if key_down {
-        let _ = s.call("Input.dispatchKeyEvent", ev("keyUp", modifiers, None)).await;
+        let _ = s
+            .call("Input.dispatchKeyEvent", ev("keyUp", modifiers, None))
+            .await;
     }
     for m in pressed.iter().rev() {
-        let _ = s.call("Input.dispatchKeyEvent", json!({"type":"keyUp","key":m,"code":format!("{m}Left"),"modifiers":0})).await;
+        let _ = s
+            .call(
+                "Input.dispatchKeyEvent",
+                json!({"type":"keyUp","key":m,"code":format!("{m}Left"),"modifiers":0}),
+            )
+            .await;
     }
     res
 }
 
 fn needs_insert(text: &str) -> bool {
-    text.is_empty() || text.chars().count() > MAX_KEYED_TEXT || text.chars().any(|c| "\n\r([{'\"`<".contains(c))
+    text.is_empty()
+        || text.chars().count() > MAX_KEYED_TEXT
+        || text.chars().any(|c| "\n\r([{'\"`<".contains(c))
 }
 
 /// One US-layout key as rawKeyDown, char, keyUp.
@@ -413,9 +523,11 @@ pub async fn text_key(s: &Sess, ch: char) -> Res<()> {
     };
     let mut released = false;
     let r: Res<()> = async {
-        s.call("Input.dispatchKeyEvent", with("rawKeyDown", true)).await?;
+        s.call("Input.dispatchKeyEvent", with("rawKeyDown", true))
+            .await?;
         s.call("Input.dispatchKeyEvent", with("char", true)).await?;
-        s.call("Input.dispatchKeyEvent", with("keyUp", false)).await?;
+        s.call("Input.dispatchKeyEvent", with("keyUp", false))
+            .await?;
         released = true;
         Ok(())
     }
@@ -439,7 +551,11 @@ pub async fn type_text(s: &Sess, text: &str) -> Res<()> {
             continue;
         }
         if !pending.is_empty() {
-            s.call("Input.insertText", json!({"text": std::mem::take(&mut pending)})).await?;
+            s.call(
+                "Input.insertText",
+                json!({"text": std::mem::take(&mut pending)}),
+            )
+            .await?;
         }
         text_key(s, ch).await?;
     }
@@ -458,23 +574,75 @@ pub async fn press(s: &Sess, spec: &str) -> Res<()> {
 
 /// Centre of the first content quad, after scrolling the node into view.
 pub async fn node_center(s: &Sess, backend_node_id: i64) -> Res<Point> {
-    let _ = s.call("DOM.scrollIntoViewIfNeeded", json!({"backendNodeId": backend_node_id})).await;
-    let q = s.call("DOM.getContentQuads", json!({"backendNodeId": backend_node_id})).await?;
-    let quad: Vec<f64> = q["quads"][0].as_array().map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default();
+    let _ = s
+        .call(
+            "DOM.scrollIntoViewIfNeeded",
+            json!({"backendNodeId": backend_node_id}),
+        )
+        .await;
+    let q = s
+        .call(
+            "DOM.getContentQuads",
+            json!({"backendNodeId": backend_node_id}),
+        )
+        .await?;
+    let quad: Vec<f64> = q["quads"][0]
+        .as_array()
+        .map(|a| a.iter().filter_map(Value::as_f64).collect())
+        .unwrap_or_default();
     if quad.len() < 8 {
         return err("The element has no visible box.");
     }
-    Ok(Point { x: (quad[0] + quad[2] + quad[4] + quad[6]) / 4.0, y: (quad[1] + quad[3] + quad[5] + quad[7]) / 4.0 })
+    Ok(Point {
+        x: (quad[0] + quad[2] + quad[4] + quad[6]) / 4.0,
+        y: (quad[1] + quad[3] + quad[5] + quad[7]) / 4.0,
+    })
 }
 
 pub async fn focus_node(s: &Sess, backend_node_id: i64) -> Res<()> {
-    s.call("DOM.focus", json!({"backendNodeId": backend_node_id})).await?;
+    s.call("DOM.focus", json!({"backendNodeId": backend_node_id}))
+        .await?;
+    Ok(())
+}
+
+/// Focus a text target and place the selection like TS: whole content (replace) or caret at the end.
+pub async fn prepare_text_target(s: &Sess, backend_node_id: i64, replace: bool) -> Res<()> {
+    focus_node(s, backend_node_id).await?;
+    let obj = s
+        .call("DOM.resolveNode", json!({"backendNodeId": backend_node_id}))
+        .await?;
+    let oid = obj["object"]["objectId"].as_str().unwrap_or("").to_string();
+    if oid.is_empty() {
+        return err("The element is gone.");
+    }
+    let r = s
+        .call(
+            "Runtime.callFunctionOn",
+            json!({"objectId": oid, "returnByValue": true, "arguments": [{"value": if replace { "replace" } else { "append" }}],
+              "functionDeclaration": "function(mode) { if (!('value' in this) && !this.isContentEditable) throw new Error('Target does not accept text.'); if (mode === 'replace') { if ('select' in this && typeof this.select === 'function') this.select(); else { const selection = this.ownerDocument.getSelection(); const range = this.ownerDocument.createRange(); range.selectNodeContents(this); selection.removeAllRanges(); selection.addRange(range); } } else if ('value' in this && typeof this.setSelectionRange === 'function') { const tag = this.localName; const selectable = tag === 'textarea' || (tag === 'input' && ['text', 'search', 'tel', 'url', 'password'].includes(this.type)); if (!selectable) return true; const end = String(this.value).length; this.setSelectionRange(end, end); } else if (this.isContentEditable) { const selection = this.ownerDocument.getSelection(); const range = this.ownerDocument.createRange(); range.selectNodeContents(this); range.collapse(false); selection.removeAllRanges(); selection.addRange(range); } return false; }"}),
+        )
+        .await;
+    let _ = s
+        .call("Runtime.releaseObject", json!({"objectId": oid}))
+        .await;
+    let r = r?;
+    if let Some(e) = r.get("exceptionDetails") {
+        return err(e["exception"]["description"]
+            .as_str()
+            .unwrap_or("The element does not accept text.")
+            .lines()
+            .next()
+            .unwrap_or("")
+            .replace("Error: ", ""));
+    }
     Ok(())
 }
 
 /// Choose options of a `<select>` by value or label; fires input and change. Returns chosen values.
 pub async fn select_options(s: &Sess, backend_node_id: i64, wanted: &[String]) -> Res<Vec<String>> {
-    let obj = s.call("DOM.resolveNode", json!({"backendNodeId": backend_node_id})).await?;
+    let obj = s
+        .call("DOM.resolveNode", json!({"backendNodeId": backend_node_id}))
+        .await?;
     let oid = obj["object"]["objectId"].as_str().unwrap_or("").to_string();
     if oid.is_empty() {
         return err("The element is gone.");
@@ -486,12 +654,27 @@ pub async fn select_options(s: &Sess, backend_node_id: i64, wanted: &[String]) -
               "functionDeclaration": "function(wanted) { if (this.localName !== 'select') throw new Error('Not a select element.'); const set = new Set(wanted); const opts = [...this.options]; let hit = 0; for (const o of opts) { const on = (set.has(o.value) || set.has(o.label) || set.has(o.text.trim())) && !o.disabled; if (on && (this.multiple || hit === 0)) { o.selected = true; hit++; } else if (this.multiple || hit > 0 || set.size > 0) { o.selected = false; } } if (hit === 0) throw new Error('No matching option.'); this.dispatchEvent(new Event('input', { bubbles: true })); this.dispatchEvent(new Event('change', { bubbles: true })); return [...this.selectedOptions].map(o => o.value); }"}),
         )
         .await;
-    let _ = s.call("Runtime.releaseObject", json!({"objectId": oid})).await;
+    let _ = s
+        .call("Runtime.releaseObject", json!({"objectId": oid}))
+        .await;
     let r = r?;
     if let Some(e) = r.get("exceptionDetails") {
-        return err(e["exception"]["description"].as_str().unwrap_or("select failed").lines().next().unwrap_or("select failed").to_string());
+        return err(e["exception"]["description"]
+            .as_str()
+            .unwrap_or("select failed")
+            .lines()
+            .next()
+            .unwrap_or("select failed")
+            .to_string());
     }
-    Ok(r["result"]["value"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default())
+    Ok(r["result"]["value"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default())
 }
 
 #[cfg(test)]
@@ -501,7 +684,10 @@ mod tests {
     #[test]
     fn keys_match_ts_tables() {
         let a = normalize_key("Enter").unwrap();
-        assert_eq!((a.key.as_str(), a.vk, a.text.as_deref()), ("Enter", Some(13), Some("\r")));
+        assert_eq!(
+            (a.key.as_str(), a.vk, a.text.as_deref()),
+            ("Enter", Some(13), Some("\r"))
+        );
         assert_eq!(normalize_key("esc").unwrap().code, "Escape");
         let k = normalize_key("a").unwrap();
         assert_eq!((k.code.as_str(), k.vk), ("KeyA", Some(65)));
@@ -509,7 +695,14 @@ mod tests {
         assert_eq!(printable_key_code("A", "KeyA"), Some(65));
         assert_eq!(printable_key_code("!", "Digit1"), Some(49));
         assert_eq!(printable_key_code("ab", ""), None);
-        assert_eq!(us_key('?').unwrap(), UsKey { code: "Slash".into(), key_code: 191, shift: true });
+        assert_eq!(
+            us_key('?').unwrap(),
+            UsKey {
+                code: "Slash".into(),
+                key_code: 191,
+                shift: true
+            }
+        );
     }
 
     #[test]
@@ -521,7 +714,11 @@ mod tests {
     #[test]
     fn pointer_path_ends_at_target_and_has_four_points() {
         let mut j = Jitter::fixed(7);
-        let p = pointer_path(Some(Point { x: 500.0, y: 500.0 }), Point { x: 100.0, y: 100.0 }, &mut j);
+        let p = pointer_path(
+            Some(Point { x: 500.0, y: 500.0 }),
+            Point { x: 100.0, y: 100.0 },
+            &mut j,
+        );
         assert_eq!(p.len(), 4);
         assert_eq!(*p.last().unwrap(), Point { x: 100.0, y: 100.0 });
         // first point is within MAX_POINTER_PATH of the target

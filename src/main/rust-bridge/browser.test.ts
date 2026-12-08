@@ -1,0 +1,45 @@
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { RustBrowserHost, resolveBrowserHostBinary, rustBrowserEnabled } from "./browser";
+
+const target = process.env.CARGO_TARGET_DIR ?? "";
+const binary = resolveBrowserHostBinary({ CARGO_TARGET_DIR: target });
+const chromeRoot = join(process.env.CB_BROWSER_ROOT ?? "/Users/ibrahimbisen/CodeBot/browser-spike", "chrome");
+const built = target !== "" && existsSync(join(target, "debug", "codebot-browser-host"));
+const hasChrome = existsSync(join(chromeRoot, "158.0.8127.107"));
+
+describe("rust browser host adapter", () => {
+  it("is off unless the flag is set", () => {
+    expect(rustBrowserEnabled({})).toBe(false);
+    expect(rustBrowserEnabled({ CODEBOT_RUST_BROWSER: "1" })).toBe(true);
+  });
+
+  it.skipIf(!built)("reports unknown methods and a missing browser", async () => {
+    const host = new RustBrowserHost(binary);
+    try {
+      await expect(host.call("nope")).rejects.toMatchObject({ code: "UNKNOWN_METHOD" });
+      await expect(host.snapshot("x")).rejects.toMatchObject({ code: "BROWSER" });
+    } finally {
+      host.close();
+    }
+  });
+
+  it.skipIf(!built || !hasChrome)("drives a page and returns the snapshot JSON shape", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "cb-browser-ts-"));
+    const host = new RustBrowserHost(binary);
+    try {
+      await host.launch({ profile: join(dir, "profile"), chromeRoot });
+      const { tabId } = await host.openTab("data:text/html,<button>Hi</button><p>hello</p>");
+      const snapshot = await host.snapshot(tabId);
+      expect(snapshot.elements.map((element) => element.name)).toEqual(["Hi"]);
+      expect(snapshot.elements[0]?.ref).toMatch(/^\d+:main:\d+$/);
+      expect(snapshot.text).toContain("hello");
+      await host.closeBrowser();
+    } finally {
+      host.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

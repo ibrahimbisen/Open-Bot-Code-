@@ -1,0 +1,15 @@
+{
+  "text": "SVG link",
+  "truncated": false,
+  "elements": [
+    {
+      "role": "link",
+      "name": "SVG link",
+      "description": "",
+      "tag": "a",
+      "value": null,
+      "disabled": false,
+      "states": []
+    }
+  ]
+}

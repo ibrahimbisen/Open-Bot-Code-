@@ -5,11 +5,20 @@ use codebot_browser::{
     launch::LaunchOpts,
     tab::{Browser, BrowserOpts, DialogPolicy},
 };
-use std::{path::PathBuf, sync::atomic::{AtomicU32, Ordering}};
-use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener, task::JoinHandle};
+use std::{
+    path::PathBuf,
+    sync::atomic::{AtomicU32, Ordering},
+};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpListener,
+    task::JoinHandle,
+};
 
 pub fn chrome_root() -> PathBuf {
-    let base: PathBuf = std::env::var("CB_BROWSER_ROOT").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("/Users/ibrahimbisen/CodeBot/browser-spike"));
+    let base: PathBuf = std::env::var("CB_BROWSER_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("/Users/ibrahimbisen/CodeBot/browser-spike"));
     base.join("chrome")
 }
 
@@ -31,18 +40,35 @@ pub async fn serve() -> (u16, JoinHandle<()>) {
     let port = l.local_addr().unwrap().port();
     let h = tokio::spawn(async move {
         loop {
-            let Ok((mut s, _)) = l.accept().await else { break };
+            let Ok((mut s, _)) = l.accept().await else {
+                break;
+            };
             tokio::spawn(async move {
                 let mut buf = vec![0u8; 4096];
                 let n = s.read(&mut buf).await.unwrap_or(0);
                 let req = String::from_utf8_lossy(&buf[..n]).to_string();
-                let path = req.split_whitespace().nth(1).unwrap_or("/").split(['?', '#']).next().unwrap_or("/").trim_start_matches('/').to_string();
-                let file = fixtures().join(if path.contains("..") { "none".into() } else { path });
+                let path = req
+                    .split_whitespace()
+                    .nth(1)
+                    .unwrap_or("/")
+                    .split(['?', '#'])
+                    .next()
+                    .unwrap_or("/")
+                    .trim_start_matches('/')
+                    .to_string();
+                let file = fixtures().join(if path.contains("..") {
+                    "none".into()
+                } else {
+                    path
+                });
                 let (status, body) = match tokio::fs::read(&file).await {
                     Ok(b) => ("200 OK", b),
                     Err(_) => ("404 Not Found", b"not found".to_vec()),
                 };
-                let head = format!("HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                let head = format!(
+                    "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
                 let _ = s.write_all(head.as_bytes()).await;
                 let _ = s.write_all(&body).await;
             });
@@ -54,7 +80,11 @@ pub async fn serve() -> (u16, JoinHandle<()>) {
 static N: AtomicU32 = AtomicU32::new(0);
 
 pub fn temp_dir(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("cb-browser-test-{}-{}-{tag}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+    let d = std::env::temp_dir().join(format!(
+        "cb-browser-test-{}-{}-{tag}",
+        std::process::id(),
+        N.fetch_add(1, Ordering::Relaxed)
+    ));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d

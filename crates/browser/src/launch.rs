@@ -21,7 +21,13 @@ pub struct LaunchOpts {
 
 impl Default for LaunchOpts {
     fn default() -> Self {
-        Self { proxy: None, proxy_loopback: false, headless: true, window: (1280, 800), extra: vec![] }
+        Self {
+            proxy: None,
+            proxy_loopback: false,
+            headless: true,
+            window: (1280, 800),
+            extra: vec![],
+        }
     }
 }
 
@@ -63,7 +69,11 @@ pub async fn launch(exe: &Path, profile: &Path, o: &LaunchOpts) -> Res<Launched>
     let _ = std::fs::remove_file(profile.join("DevToolsActivePort"));
     let t0 = Instant::now();
     let mut cmd = Command::new(exe);
-    cmd.args(chrome_args(profile, o)).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
+    cmd.args(chrome_args(profile, o))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
     #[cfg(unix)]
     cmd.process_group(0); // own group so the whole tree can be killed
     let mut child = cmd.spawn()?;
@@ -94,11 +104,21 @@ pub async fn kill_tree(child: &mut Child) {
     if let Some(pid) = child.id() {
         #[cfg(unix)]
         {
-            let _ = Command::new("kill").args(["-KILL", "--", &format!("-{pid}")]).stdout(Stdio::null()).stderr(Stdio::null()).status().await;
+            let _ = Command::new("kill")
+                .args(["-KILL", "--", &format!("-{pid}")])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .await;
         }
         #[cfg(windows)]
         {
-            let _ = Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).stdout(Stdio::null()).stderr(Stdio::null()).status().await;
+            let _ = Command::new("taskkill")
+                .args(["/PID", &pid.to_string(), "/T", "/F"])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .await;
         }
     }
     let _ = child.kill().await;
@@ -106,7 +126,12 @@ pub async fn kill_tree(child: &mut Child) {
 
 /// Number of live processes whose command line mentions the profile dir (leak check, unix only).
 pub async fn procs_for_profile(profile: &Path) -> usize {
-    let Ok(out) = Command::new("ps").args(["-axo", "command="]).output().await else { return 0 };
+    let Ok(out) = Command::new("ps").args(["-axo", "command="]).output().await else {
+        return 0;
+    };
     let needle = profile.display().to_string();
-    String::from_utf8_lossy(&out.stdout).lines().filter(|l| l.contains(&needle)).count()
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter(|l| l.contains(&needle))
+        .count()
 }

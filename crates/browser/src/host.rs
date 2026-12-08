@@ -2,14 +2,15 @@
 //! per line on stdout `{"id":1,"ok":true,"result":..}` or `{"id":1,"ok":false,"error":{"code","message"}}`, plus events
 //! `{"event":"browser","payload":{"kind":"tab.created",..}}`. Logs go to stderr. Method names are the same in the TS adapter.
 use crate::{
-    Res,
-    download,
-    err,
+    Res, download, err,
     input::{Button, Point},
     launch::LaunchOpts,
     screencast::{Screencast, ScreencastOpts},
     snapshot::{self, SemanticTarget},
-    tab::{ActionOutcome, Browser, BrowserEvent, BrowserOpts, DialogPolicy, ImageFormat, Tab, WaitUntil},
+    tab::{
+        ActionOutcome, Browser, BrowserEvent, BrowserOpts, DialogPolicy, ImageFormat, Tab,
+        WaitUntil,
+    },
 };
 use base64::Engine;
 use serde_json::{Value, json};
@@ -43,7 +44,9 @@ fn need<'a>(p: &'a Value, k: &str) -> Res<&'a str> {
 fn outcome(o: ActionOutcome) -> Value {
     match o {
         ActionOutcome::Done => json!({"ok": true}),
-        ActionOutcome::DialogOpened(d) => json!({"ok": true, "dialog": {"type": d.kind, "message": d.message, "defaultPrompt": d.default_prompt}}),
+        ActionOutcome::DialogOpened(d) => {
+            json!({"ok": true, "dialog": {"type": d.kind, "message": d.message, "defaultPrompt": d.default_prompt}})
+        }
     }
 }
 
@@ -57,7 +60,13 @@ fn button(p: &Value) -> Button {
 
 impl Host {
     pub fn new(out: mpsc::Sender<Value>) -> Arc<Host> {
-        Arc::new(Host { browser: Mutex::new(None), tabs: Mutex::default(), casts: Mutex::default(), out, forwarder: Mutex::new(None) })
+        Arc::new(Host {
+            browser: Mutex::new(None),
+            tabs: Mutex::default(),
+            casts: Mutex::default(),
+            out,
+            forwarder: Mutex::new(None),
+        })
     }
 
     async fn browser(&self) -> Res<Browser> {
@@ -78,8 +87,17 @@ impl Host {
     }
 
     pub async fn handle(self: &Arc<Self>, method: &str, p: Value) -> Res<Value> {
-        let wait = |p: &Value| WaitUntil::parse(p["waitUntil"].as_str().unwrap_or("load")).unwrap_or(WaitUntil::Load);
-        let timeout = |p: &Value| Duration::from_millis(p["timeoutMs"].as_u64().unwrap_or(30_000).clamp(100, 300_000));
+        let wait = |p: &Value| {
+            WaitUntil::parse(p["waitUntil"].as_str().unwrap_or("load")).unwrap_or(WaitUntil::Load)
+        };
+        let timeout = |p: &Value| {
+            Duration::from_millis(
+                p["timeoutMs"]
+                    .as_u64()
+                    .unwrap_or(30_000)
+                    .clamp(100, 300_000),
+            )
+        };
         match method {
             "launch" => {
                 if self.browser.lock().await.is_some() {

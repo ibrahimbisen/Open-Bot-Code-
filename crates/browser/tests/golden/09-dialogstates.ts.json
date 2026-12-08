@@ -1,0 +1,61 @@
+{
+  "text": "Menu Bold More details text Close dialog",
+  "truncated": false,
+  "elements": [
+    {
+      "role": "button",
+      "name": "Menu",
+      "description": "",
+      "tag": "button",
+      "value": null,
+      "disabled": false,
+      "states": [
+        "expanded:false"
+      ]
+    },
+    {
+      "role": "button",
+      "name": "Bold",
+      "description": "",
+      "tag": "button",
+      "value": null,
+      "disabled": false,
+      "states": [
+        "pressed:true"
+      ]
+    },
+    {
+      "role": "textbox",
+      "name": "Req",
+      "description": "",
+      "tag": "input",
+      "value": null,
+      "disabled": false,
+      "states": [
+        "readonly:false",
+        "required:true"
+      ]
+    },
+    {
+      "role": "textbox",
+      "name": "RO",
+      "description": "",
+      "tag": "input",
+      "value": "ro",
+      "disabled": false,
+      "states": [
+        "readonly:true",
+        "required:false"
+      ]
+    },
+    {
+      "role": "button",
+      "name": "Close dialog",
+      "description": "",
+      "tag": "button",
+      "value": null,
+      "disabled": false,
+      "states": []
+    }
+  ]
+}

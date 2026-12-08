@@ -31,8 +31,23 @@ const BROWSER_URL_LIMIT: usize = 8_192;
 const WORLD: &str = "codebot-browser-automation";
 
 pub const ACTIONABLE_ROLES: &[&str] = &[
-    "button", "checkbox", "combobox", "link", "listbox", "menuitem", "menuitemcheckbox", "menuitemradio", "option", "radio",
-    "searchbox", "slider", "spinbutton", "switch", "tab", "textbox", "treeitem",
+    "button",
+    "checkbox",
+    "combobox",
+    "link",
+    "listbox",
+    "menuitem",
+    "menuitemcheckbox",
+    "menuitemradio",
+    "option",
+    "radio",
+    "searchbox",
+    "slider",
+    "spinbutton",
+    "switch",
+    "tab",
+    "textbox",
+    "treeitem",
 ];
 const SVG_RESOURCE_TAGS: &str = r#"["clipPath","defs","filter","linearGradient","marker","mask","pattern","radialGradient","symbol"]"#;
 
@@ -203,14 +218,19 @@ fn s(v: &Value) -> String {
 pub fn ax_value(v: &Value) -> String {
     match v.get("value") {
         Some(Value::String(x)) => x.clone(),
-        Some(Value::Number(n)) => n.as_f64().filter(|f| f.fract() == 0.0 && f.abs() < 1e15).map(|f| format!("{}", f as i64)).unwrap_or_else(|| n.to_string()),
+        Some(Value::Number(n)) => n
+            .as_f64()
+            .filter(|f| f.fract() == 0.0 && f.abs() < 1e15)
+            .map(|f| format!("{}", f as i64))
+            .unwrap_or_else(|| n.to_string()),
         Some(Value::Bool(b)) => b.to_string(),
         _ => String::new(),
     }
 }
 
 fn is_gone(e: &str) -> bool {
-    e.contains("Session with given id not found") || e.contains("Frame with the given frameId is not found")
+    e.contains("Session with given id not found")
+        || e.contains("Frame with the given frameId is not found")
 }
 
 pub fn text_matches(actual: &str, expected: &str, exact: bool) -> bool {
@@ -219,18 +239,30 @@ pub fn text_matches(actual: &str, expected: &str, exact: bool) -> bool {
 }
 
 fn attrs(node: &Value) -> HashMap<String, String> {
-    let raw: Vec<&str> = node["attributes"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
-    raw.chunks_exact(2).map(|c| (c[0].to_lowercase(), c[1].to_string())).collect()
+    let raw: Vec<&str> = node["attributes"]
+        .as_array()
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    raw.chunks_exact(2)
+        .map(|c| (c[0].to_lowercase(), c[1].to_string()))
+        .collect()
 }
 
 pub fn fallback_role(node: &Value) -> String {
     let tag = {
         let t = s(&node["localName"]);
-        if t.is_empty() { s(&node["nodeName"]) } else { t }
+        if t.is_empty() {
+            s(&node["nodeName"])
+        } else {
+            t
+        }
     }
     .to_lowercase();
     let a = attrs(node);
-    let role = a.get("role").map(|r| r.split_whitespace().next().unwrap_or("").to_lowercase()).unwrap_or_default();
+    let role = a
+        .get("role")
+        .map(|r| r.split_whitespace().next().unwrap_or("").to_lowercase())
+        .unwrap_or_default();
     if !role.is_empty() && role != "none" && role != "presentation" {
         return role;
     }
@@ -238,7 +270,12 @@ pub fn fallback_role(node: &Value) -> String {
     match tag.as_str() {
         "button" | "summary" => "button".into(),
         "a" => "link".into(),
-        "select" => if a.contains_key("multiple") { "listbox" } else { "combobox" }.into(),
+        "select" => if a.contains_key("multiple") {
+            "listbox"
+        } else {
+            "combobox"
+        }
+        .into(),
         _ if tag == "textarea" || a.contains_key("contenteditable") => "textbox".into(),
         "input" => match ty {
             "checkbox" => "checkbox",
@@ -256,26 +293,45 @@ pub fn fallback_role(node: &Value) -> String {
 pub fn control_identity(node: &Value, ax: Option<&Value>, visible: &str) -> (String, String) {
     if let Some(ax) = ax.filter(|a| a["ignored"] != json!(true)) {
         let r = ax_value(&ax["role"]).to_lowercase();
-        return (if r.is_empty() { fallback_role(node) } else { r }, slice16(&ax_value(&ax["name"]), 500));
+        return (
+            if r.is_empty() { fallback_role(node) } else { r },
+            slice16(&ax_value(&ax["name"]), 500),
+        );
     }
     let a = attrs(node);
     let role = fallback_role(node);
     let value = if s(&node["localName"]) == "input" && role == "button" {
-        a.get("value").filter(|v| !v.is_empty()).or(a.get("alt")).cloned().unwrap_or_default()
+        a.get("value")
+            .filter(|v| !v.is_empty())
+            .or(a.get("alt"))
+            .cloned()
+            .unwrap_or_default()
     } else {
         String::new()
     };
-    let name = [a.get("aria-label").cloned().unwrap_or_default(), visible.to_string(), value, a.get("placeholder").cloned().unwrap_or_default(), a.get("title").cloned().unwrap_or_default()]
-        .into_iter()
-        .find(|x| !x.is_empty())
-        .unwrap_or_default();
+    let name = [
+        a.get("aria-label").cloned().unwrap_or_default(),
+        visible.to_string(),
+        value,
+        a.get("placeholder").cloned().unwrap_or_default(),
+        a.get("title").cloned().unwrap_or_default(),
+    ]
+    .into_iter()
+    .find(|x| !x.is_empty())
+    .unwrap_or_default();
     (role, slice16(&name, 500))
 }
 
 /// Same rules as `redactedMetadataUrl`: no credentials, query or hash; "" when not a URL.
 pub fn redacted_url(value: &str) -> String {
-    let Some((scheme, rest)) = value.split_once(':') else { return String::new() };
-    if scheme.is_empty() || !scheme.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)) {
+    let Some((scheme, rest)) = value.split_once(':') else {
+        return String::new();
+    };
+    if scheme.is_empty()
+        || !scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+    {
         return String::new();
     }
     let cut = rest.find(['?', '#']).unwrap_or(rest.len());
@@ -284,7 +340,11 @@ pub fn redacted_url(value: &str) -> String {
         let end = after.find('/').unwrap_or(after.len());
         let (auth, path) = after.split_at(end);
         let host = auth.rsplit_once('@').map(|x| x.1).unwrap_or(auth);
-        let path = if path.is_empty() && matches!(scheme, "http" | "https" | "ws" | "wss" | "ftp") { "/" } else { path };
+        let path = if path.is_empty() && matches!(scheme, "http" | "https" | "ws" | "wss" | "ftp") {
+            "/"
+        } else {
+            path
+        };
         body = format!("//{host}{path}");
     }
     let out = format!("{}:{body}", scheme.to_lowercase());
@@ -335,7 +395,13 @@ impl Snapshot {
 // ---------- CDP helpers ----------
 
 async fn frame_automation_context(cdp: &Cdp, frame_id: &str, sess: Option<&str>) -> Res<i64> {
-    let w = cdp.send("Page.createIsolatedWorld", json!({"frameId": frame_id, "worldName": WORLD, "grantUniveralAccess": false}), sess).await?;
+    let w = cdp
+        .send(
+            "Page.createIsolatedWorld",
+            json!({"frameId": frame_id, "worldName": WORLD, "grantUniveralAccess": false}),
+            sess,
+        )
+        .await?;
     match w["executionContextId"].as_i64() {
         Some(c) if c != 0 => Ok(c),
         _ => err("The browser automation world is unavailable."),
@@ -374,7 +440,12 @@ async fn frame_document_contexts(cdp: &Cdp, sess: Option<&str>, limit: usize) ->
     let tree = cdp.send("Page.getFrameTree", json!({}), sess).await?;
     let ft = &tree["frameTree"];
     let mut frames: Vec<String> = vec![];
-    let mut pending: std::collections::VecDeque<(Value, String)> = ft["childFrames"].as_array().into_iter().flatten().map(|c| (c.clone(), s(&ft["frame"]["securityOrigin"]))).collect();
+    let mut pending: std::collections::VecDeque<(Value, String)> = ft["childFrames"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|c| (c.clone(), s(&ft["frame"]["securityOrigin"])))
+        .collect();
     while let Some((child, parent_origin)) = pending.pop_front() {
         if frames.len() >= limit {
             break;
@@ -405,7 +476,13 @@ struct Summary {
     has_root: bool,
 }
 
-async fn page_summary(cdp: &Cdp, sess: Option<&str>, max_text: usize, drawn_only: bool, ctx: Option<i64>) -> Res<Summary> {
+async fn page_summary(
+    cdp: &Cdp,
+    sess: Option<&str>,
+    max_text: usize,
+    drawn_only: bool,
+    ctx: Option<i64>,
+) -> Res<Summary> {
     let ctx = match ctx {
         Some(c) => c,
         None => automation_context(cdp, sess).await?,
@@ -414,7 +491,13 @@ async fn page_summary(cdp: &Cdp, sess: Option<&str>, max_text: usize, drawn_only
         .send("Runtime.evaluate", json!({"expression": summary_expression(max_text, if drawn_only { Rule::Drawn } else { Rule::Strict }), "contextId": ctx, "returnByValue": true}), sess)
         .await?;
     let v = &r["result"]["value"];
-    Ok(Summary { text: s(&v["text"]), truncated: v["truncated"] == json!(true), has_visual_surface: v["hasVisualSurface"] == json!(true), has_frame: v["hasFrame"] == json!(true), has_root: v["hasRoot"] != json!(false) })
+    Ok(Summary {
+        text: s(&v["text"]),
+        truncated: v["truncated"] == json!(true),
+        has_visual_surface: v["hasVisualSurface"] == json!(true),
+        has_frame: v["hasFrame"] == json!(true),
+        has_root: v["hasRoot"] != json!(false),
+    })
 }
 
 struct Candidate {
@@ -427,8 +510,19 @@ struct Candidate {
 }
 
 /// Object ids of a returned array (`Runtime.getProperties`), in index order.
-async fn collection_ids(cdp: &Cdp, collection_id: &str, sess: Option<&str>, cap: usize) -> Res<Vec<String>> {
-    let props = cdp.send("Runtime.getProperties", json!({"objectId": collection_id, "ownProperties": true}), sess).await?;
+async fn collection_ids(
+    cdp: &Cdp,
+    collection_id: &str,
+    sess: Option<&str>,
+    cap: usize,
+) -> Res<Vec<String>> {
+    let props = cdp
+        .send(
+            "Runtime.getProperties",
+            json!({"objectId": collection_id, "ownProperties": true}),
+            sess,
+        )
+        .await?;
     let mut items: Vec<(u64, String)> = props["result"]
         .as_array()
         .into_iter()
@@ -441,11 +535,24 @@ async fn collection_ids(cdp: &Cdp, collection_id: &str, sess: Option<&str>, cap:
 }
 
 async fn release_all(cdp: &Cdp, sess: Option<&str>, ids: &[String]) {
-    join_all(ids.iter().map(|o| cdp.send("Runtime.releaseObject", json!({"objectId": o}), sess))).await;
+    join_all(
+        ids.iter()
+            .map(|o| cdp.send("Runtime.releaseObject", json!({"objectId": o}), sess)),
+    )
+    .await;
 }
 
-async fn collect_actionable(cdp: &Cdp, sess: Option<&str>, limit: usize, drawn_only: bool, ctx: Option<i64>) -> Res<Vec<Candidate>> {
-    let (a, b) = tokio::join!(cdp.send("DOM.enable", json!({}), sess), cdp.send("Accessibility.enable", json!({}), sess));
+async fn collect_actionable(
+    cdp: &Cdp,
+    sess: Option<&str>,
+    limit: usize,
+    drawn_only: bool,
+    ctx: Option<i64>,
+) -> Res<Vec<Candidate>> {
+    let (a, b) = tokio::join!(
+        cdp.send("DOM.enable", json!({}), sess),
+        cdp.send("Accessibility.enable", json!({}), sess)
+    );
     a?;
     b?;
     let ctx = match ctx {
@@ -488,14 +595,20 @@ async fn collect_actionable(cdp: &Cdp, sess: Option<&str>, limit: usize, drawn_o
         .await;
         let mut out = vec![];
         for (d, a, t) in resolved {
-            let (Ok(d), Ok(a), Ok(t)) = (d, a, t) else { continue };
+            let (Ok(d), Ok(a), Ok(t)) = (d, a, t) else {
+                continue;
+            };
             let node = d["node"].clone();
             let bid = node["backendNodeId"].as_i64().unwrap_or(0);
             if bid == 0 {
                 continue;
             }
             let ax_nodes = a["nodes"].as_array().cloned().unwrap_or_default();
-            let ax = ax_nodes.iter().find(|n| n["backendDOMNodeId"].as_i64() == Some(bid)).or(ax_nodes.first()).cloned();
+            let ax = ax_nodes
+                .iter()
+                .find(|n| n["backendDOMNodeId"].as_i64() == Some(bid))
+                .or(ax_nodes.first())
+                .cloned();
             if !drawn_only && ax.as_ref().is_none_or(|x| x["ignored"] == json!(true)) {
                 continue;
             }
@@ -504,7 +617,14 @@ async fn collect_actionable(cdp: &Cdp, sess: Option<&str>, limit: usize, drawn_o
             if !ACTIONABLE_ROLES.contains(&role.as_str()) {
                 continue;
             }
-            out.push(Candidate { backend_node_id: bid, node, ax: ax.unwrap_or_else(|| json!({})), role, name, visible_text: visible });
+            out.push(Candidate {
+                backend_node_id: bid,
+                node,
+                ax: ax.unwrap_or_else(|| json!({})),
+                role,
+                name,
+                visible_text: visible,
+            });
         }
         let room = limit.saturating_sub(results.len());
         results.extend(out.into_iter().take(room));
@@ -528,7 +648,13 @@ fn exception_text(ex: &Value) -> String {
 
 // ---------- snapshot ----------
 
-async fn collect_pass(cdp: &Cdp, captures: &[Capture], revision: u64, include_text: bool, drawn_only: bool) -> Res<Snapshot> {
+async fn collect_pass(
+    cdp: &Cdp,
+    captures: &[Capture],
+    revision: u64,
+    include_text: bool,
+    drawn_only: bool,
+) -> Res<Snapshot> {
     let mut targets = HashMap::new();
     let mut elements: Vec<Value> = vec![];
     let mut text_parts: Vec<String> = vec![];
@@ -541,7 +667,9 @@ async fn collect_pass(cdp: &Cdp, captures: &[Capture], revision: u64, include_te
     let mut budget = MAX_FRAME_DOCUMENTS;
     for c in captures {
         documents.push((c, None));
-        let frames = frame_document_contexts(cdp, c.session.as_deref(), budget).await.unwrap_or_default();
+        let frames = frame_document_contexts(cdp, c.session.as_deref(), budget)
+            .await
+            .unwrap_or_default();
         budget = budget.saturating_sub(frames.len());
         documents.extend(frames.into_iter().map(|x| (c, Some(x))));
     }
@@ -580,17 +708,35 @@ async fn collect_pass(cdp: &Cdp, captures: &[Capture], revision: u64, include_te
                 .as_array()
                 .into_iter()
                 .flatten()
-                .filter(|p| ["checked", "disabled", "expanded", "focused", "pressed", "readonly", "required", "selected"].contains(&s(&p["name"]).as_str()))
+                .filter(|p| {
+                    [
+                        "checked", "disabled", "expanded", "focused", "pressed", "readonly",
+                        "required", "selected",
+                    ]
+                    .contains(&s(&p["name"]).as_str())
+                })
                 .map(|p| format!("{}:{}", s(&p["name"]), ax_value(&p["value"])))
                 .collect();
             let frame_id = {
                 let f = s(&cand.node["frameId"]);
-                if f.is_empty() { cap.target_id.clone().unwrap_or_default() } else { f }
+                if f.is_empty() {
+                    cap.target_id.clone().unwrap_or_default()
+                } else {
+                    f
+                }
             };
-            let rf = format!("{revision}:{}:{}", cap.target_id.as_deref().unwrap_or("main"), cand.backend_node_id);
+            let rf = format!(
+                "{revision}:{}:{}",
+                cap.target_id.as_deref().unwrap_or("main"),
+                cand.backend_node_id
+            );
             let tag = {
                 let t = s(&cand.node["localName"]);
-                if t.is_empty() { s(&cand.node["nodeName"]) } else { t }
+                if t.is_empty() {
+                    s(&cand.node["nodeName"])
+                } else {
+                    t
+                }
             }
             .to_lowercase();
             let value = slice16(&ax_value(&cand.ax["value"]), MAX_VALUE);
@@ -604,7 +750,14 @@ async fn collect_pass(cdp: &Cdp, captures: &[Capture], revision: u64, include_te
             }));
             targets.insert(
                 rf,
-                TargetRecord { backend_node_id: cand.backend_node_id, target_id: cap.target_id.clone(), session: cap.session.clone(), visible_text: cand.visible_text, drawn_only, own_frame: ctx.is_some() },
+                TargetRecord {
+                    backend_node_id: cand.backend_node_id,
+                    target_id: cap.target_id.clone(),
+                    session: cap.session.clone(),
+                    visible_text: cand.visible_text,
+                    drawn_only,
+                    own_frame: ctx.is_some(),
+                },
             );
             if elements.len() >= MAX_ELEMENTS {
                 break;
@@ -626,7 +779,12 @@ async fn collect_pass(cdp: &Cdp, captures: &[Capture], revision: u64, include_te
 }
 
 /// `collectBoundedSnapshot`: strict pass, then the drawn-only pass when the page showed nothing.
-pub async fn collect(cdp: &Cdp, captures: &[Capture], revision: u64, include_text: bool) -> Res<Snapshot> {
+pub async fn collect(
+    cdp: &Cdp,
+    captures: &[Capture],
+    revision: u64,
+    include_text: bool,
+) -> Res<Snapshot> {
     let strict = collect_pass(cdp, captures, revision, include_text, false).await?;
     if !include_text || !strict.elements.is_empty() || !strict.text.is_empty() {
         return Ok(strict);
@@ -694,12 +852,19 @@ pub async fn collect_focus(cdp: &Cdp, sess: Option<&str>) -> Res<Option<Value>> 
     if !v.is_object() {
         return Ok(None);
     }
-    Ok(Some(json!({"tag": s(&v["tag"]), "role": v["role"].as_str().filter(|x| !x.is_empty()), "name": s(&v["name"]),
-        "editable": v["editable"] == json!(true), "inFrame": v["inFrame"] == json!(true)})))
+    Ok(Some(
+        json!({"tag": s(&v["tag"]), "role": v["role"].as_str().filter(|x| !x.is_empty()), "name": s(&v["name"]),
+        "editable": v["editable"] == json!(true), "inFrame": v["inFrame"] == json!(true)}),
+    ))
 }
 
 /// True when the visible page text contains `needle` (scan limited to `budget_ms`).
-pub async fn page_contains_text(cdp: &Cdp, sess: Option<&str>, needle: &str, budget_ms: u64) -> Res<bool> {
+pub async fn page_contains_text(
+    cdp: &Cdp,
+    sess: Option<&str>,
+    needle: &str,
+    budget_ms: u64,
+) -> Res<bool> {
     let ctx = match automation_context(cdp, sess).await {
         Ok(c) => c,
         Err(e) if is_gone(&e.to_string()) => return Ok(false),
@@ -755,7 +920,13 @@ pub async fn page_contains_text(cdp: &Cdp, sess: Option<&str>, needle: &str, bud
         budget = budget_ms.max(1),
         skip = skip_hidden(Rule::Strict),
     );
-    let r = cdp.send("Runtime.evaluate", json!({"expression": expr, "contextId": ctx, "returnByValue": true}), sess).await;
+    let r = cdp
+        .send(
+            "Runtime.evaluate",
+            json!({"expression": expr, "contextId": ctx, "returnByValue": true}),
+            sess,
+        )
+        .await;
     let Ok(r) = r else { return Ok(false) };
     let v = &r["result"]["value"];
     if v["expired"] == json!(true) {
@@ -765,7 +936,12 @@ pub async fn page_contains_text(cdp: &Cdp, sess: Option<&str>, needle: &str, bud
 }
 
 /// Elements matching a CSS selector across shadow roots and same-origin frames (object ids; release them).
-pub async fn css_matches(cdp: &Cdp, sess: Option<&str>, selector: &str, limit: usize) -> Res<Vec<String>> {
+pub async fn css_matches(
+    cdp: &Cdp,
+    sess: Option<&str>,
+    selector: &str,
+    limit: usize,
+) -> Res<Vec<String>> {
     let ctx = automation_context(cdp, sess).await?;
     let expr = format!(
         r#"(() => {{
@@ -803,7 +979,13 @@ pub async fn css_matches(cdp: &Cdp, sess: Option<&str>, selector: &str, limit: u
       }})()"#,
         sel = json!(selector),
     );
-    let c = cdp.send("Runtime.evaluate", json!({"expression": expr, "contextId": ctx, "returnByValue": false}), sess).await?;
+    let c = cdp
+        .send(
+            "Runtime.evaluate",
+            json!({"expression": expr, "contextId": ctx, "returnByValue": false}),
+            sess,
+        )
+        .await?;
     if let Some(ex) = c.get("exceptionDetails") {
         return err(exception_text(ex));
     }
@@ -824,19 +1006,39 @@ pub struct SemanticMatch {
 }
 
 pub enum SemanticTarget<'a> {
-    Role { role: &'a str, name: Option<&'a str>, exact: bool },
-    Text { text: &'a str, exact: bool },
+    Role {
+        role: &'a str,
+        name: Option<&'a str>,
+        exact: bool,
+    },
+    Text {
+        text: &'a str,
+        exact: bool,
+    },
 }
 
 /// AX-tree lookup by role+name or text, over every frame of the page.
-pub async fn semantic_ax_matches(cdp: &Cdp, sess: Option<&str>, target: &SemanticTarget<'_>, allow_non_actionable_role: bool, limit: usize) -> Res<Vec<SemanticMatch>> {
+pub async fn semantic_ax_matches(
+    cdp: &Cdp,
+    sess: Option<&str>,
+    target: &SemanticTarget<'_>,
+    allow_non_actionable_role: bool,
+    limit: usize,
+) -> Res<Vec<SemanticMatch>> {
     cdp.send("Accessibility.enable", json!({}), sess).await?;
     let mut matches = vec![];
     let mut seen = std::collections::HashSet::new();
     let tree = cdp.send("Page.getFrameTree", json!({}), sess).await?;
     let ids = frame_ids(&tree);
     for (i, frame_id) in ids.iter().enumerate() {
-        let t = match cdp.send("Accessibility.getFullAXTree", json!({"frameId": frame_id}), sess).await {
+        let t = match cdp
+            .send(
+                "Accessibility.getFullAXTree",
+                json!({"frameId": frame_id}),
+                sess,
+            )
+            .await
+        {
             Ok(t) => t,
             Err(e) if i > 0 && is_gone(&e.to_string()) => json!({"nodes": []}),
             Err(e) => return Err(e),
@@ -853,17 +1055,30 @@ pub async fn semantic_ax_matches(cdp: &Cdp, sess: Option<&str>, target: &Semanti
             let name = slice16(&ax_value(&node["name"]), 500);
             let description = slice16(&ax_value(&node["description"]), 500);
             let hit = match target {
-                SemanticTarget::Role { role: want, name: wn, exact } => {
+                SemanticTarget::Role {
+                    role: want,
+                    name: wn,
+                    exact,
+                } => {
                     (allow_non_actionable_role || ACTIONABLE_ROLES.contains(&role.as_str()))
                         && role == want.to_lowercase()
                         && wn.is_none_or(|n| n.is_empty() || text_matches(&name, n, *exact))
                 }
-                SemanticTarget::Text { text, exact } => ACTIONABLE_ROLES.contains(&role.as_str()) && [&name, &description].iter().any(|v| text_matches(v, text, *exact)),
+                SemanticTarget::Text { text, exact } => {
+                    ACTIONABLE_ROLES.contains(&role.as_str())
+                        && [&name, &description]
+                            .iter()
+                            .any(|v| text_matches(v, text, *exact))
+                }
             };
             if !hit {
                 continue;
             }
-            matches.push(SemanticMatch { backend_node_id: bid, role, name });
+            matches.push(SemanticMatch {
+                backend_node_id: bid,
+                role,
+                name,
+            });
             if matches.len() >= limit {
                 return Ok(matches);
             }
@@ -878,7 +1093,10 @@ mod tests {
 
     #[test]
     fn url_redaction() {
-        assert_eq!(redacted_url("https://u:p@Example.com/a/b?x=1#h"), "https://Example.com/a/b");
+        assert_eq!(
+            redacted_url("https://u:p@Example.com/a/b?x=1#h"),
+            "https://Example.com/a/b"
+        );
         assert_eq!(redacted_url("https://example.com"), "https://example.com/");
         assert_eq!(redacted_url("about:blank"), "about:blank");
         assert_eq!(redacted_url("not a url"), "");
@@ -892,9 +1110,15 @@ mod tests {
         let (r, n) = control_identity(&node, None, "");
         assert_eq!((r.as_str(), n.as_str()), ("button", "Go"));
         let ax = json!({"role": {"value": "Link"}, "name": {"value": "Home"}});
-        assert_eq!(control_identity(&node, Some(&ax), ""), ("link".into(), "Home".into()));
+        assert_eq!(
+            control_identity(&node, Some(&ax), ""),
+            ("link".into(), "Home".into())
+        );
         let ignored = json!({"ignored": true});
-        assert_eq!(control_identity(&json!({"localName":"a"}), Some(&ignored), "text").0, "link");
+        assert_eq!(
+            control_identity(&json!({"localName":"a"}), Some(&ignored), "text").0,
+            "link"
+        );
     }
 
     #[test]
@@ -907,11 +1131,15 @@ mod tests {
     #[test]
     fn hidden_rule_flags() {
         let strict = skip_hidden(Rule::Strict);
-        assert!(strict.contains("(true && Element.prototype.hasAttribute.call(node, 'inert')) || (true && String"));
+        assert!(strict.contains(
+            "(true && Element.prototype.hasAttribute.call(node, 'inert')) || (true && String"
+        ));
         let drawn = skip_hidden(Rule::Drawn);
         assert!(drawn.contains("(false && Element.prototype.hasAttribute.call(node, 'inert'))"));
         let usable = skip_hidden(Rule::DrawnUsable);
-        assert!(usable.contains("(true && Element.prototype.hasAttribute.call(node, 'inert')) || (false && String"));
+        assert!(usable.contains(
+            "(true && Element.prototype.hasAttribute.call(node, 'inert')) || (false && String"
+        ));
     }
 
     #[test]
@@ -922,7 +1150,16 @@ mod tests {
 
     #[test]
     fn bound_serialized_trims_text_then_elements() {
-        let mut sn = Snapshot { text: "x".repeat(200_000), truncated: false, elements: vec![], targets: HashMap::new(), has_visual_surface: false, has_frame: false, has_root: true, fallback: false };
+        let mut sn = Snapshot {
+            text: "x".repeat(200_000),
+            truncated: false,
+            elements: vec![],
+            targets: HashMap::new(),
+            has_visual_surface: false,
+            has_frame: false,
+            has_root: true,
+            fallback: false,
+        };
         bound_serialized(&mut sn).unwrap();
         assert!(sn.truncated && sn.to_json().to_string().len() <= MAX_SERIALIZED_BYTES);
     }

@@ -1,0 +1,36 @@
+{
+  "text": "Light button Shadow button shadow text",
+  "truncated": false,
+  "elements": [
+    {
+      "role": "button",
+      "name": "Light button",
+      "description": "",
+      "tag": "button",
+      "value": null,
+      "disabled": false,
+      "states": []
+    },
+    {
+      "role": "button",
+      "name": "Shadow button",
+      "description": "",
+      "tag": "button",
+      "value": null,
+      "disabled": false,
+      "states": []
+    },
+    {
+      "role": "textbox",
+      "name": "Shadow input",
+      "description": "",
+      "tag": "input",
+      "value": null,
+      "disabled": false,
+      "states": [
+        "readonly:false",
+        "required:false"
+      ]
+    }
+  ]
+}

@@ -34,7 +34,9 @@ async fn main() {
             l = lines.next_line() => match l { Ok(Some(l)) => l, _ => break },
         };
         while jobs.try_join_next().is_some() {}
-        let Ok(req) = serde_json::from_str::<Value>(&line) else { continue };
+        let Ok(req) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
         let id = req["id"].clone();
         if jobs.len() >= MAX_RUNNING {
             let _ = out_tx.send(json!({"id": id, "ok": false, "error": {"code": "BUSY", "message": "too many running requests"}})).await;
@@ -48,7 +50,11 @@ async fn main() {
                 Ok(v) => json!({"id": id, "ok": true, "result": v}),
                 Err(e) => {
                     let m = e.to_string();
-                    let code = if m.starts_with("unknown method") { "UNKNOWN_METHOD" } else { "BROWSER" };
+                    let code = if m.starts_with("unknown method") {
+                        "UNKNOWN_METHOD"
+                    } else {
+                        "BROWSER"
+                    };
                     json!({"id": id, "ok": false, "error": {"code": code, "message": m}})
                 }
             };

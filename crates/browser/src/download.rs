@@ -52,7 +52,10 @@ pub fn ensure_chrome(root: &Path, record: bool) -> Res<PathBuf> {
         return Ok(exe);
     }
     if pin.sha256 == "UNRECORDED" && !record {
-        return err(format!("no recorded SHA-256 for {}: run fetch --record on that platform first", pin.platform));
+        return err(format!(
+            "no recorded SHA-256 for {}: run fetch --record on that platform first",
+            pin.platform
+        ));
     }
     let zip_path = root.join(format!("{}-{}.zip.part", VERSION, pin.platform));
     fs::create_dir_all(root)?;
@@ -69,7 +72,11 @@ pub fn ensure_chrome(root: &Path, record: bool) -> Res<PathBuf> {
         hasher.update(&buf[..n]);
         file.write_all(&buf[..n])?;
     }
-    let got: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    let got: String = hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     if record {
         println!("sha256 {} {}", pin.platform, got);
     } else if got != pin.sha256 {

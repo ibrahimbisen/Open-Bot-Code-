@@ -1,0 +1,42 @@
+{
+  "text": "Home Pricing no href (not a link) D Welcome Some paragraph text with an external link .",
+  "truncated": false,
+  "elements": [
+    {
+      "role": "link",
+      "name": "Home",
+      "description": "",
+      "tag": "a",
+      "value": null,
+      "disabled": false,
+      "states": []
+    },
+    {
+      "role": "link",
+      "name": "Pricing",
+      "description": "",
+      "tag": "a",
+      "value": null,
+      "disabled": false,
+      "states": []
+    },
+    {
+      "role": "link",
+      "name": "Docs page",
+      "description": "",
+      "tag": "a",
+      "value": null,
+      "disabled": false,
+      "states": []
+    },
+    {
+      "role": "link",
+      "name": "an external link",
+      "description": "",
+      "tag": "a",
+      "value": null,
+      "disabled": false,
+      "states": []
+    }
+  ]
+}

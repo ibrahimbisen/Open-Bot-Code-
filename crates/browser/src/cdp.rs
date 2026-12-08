@@ -77,12 +77,18 @@ impl Cdp {
                     m = stream.next() => match m { Some(Ok(m)) => m, _ => break },
                 };
                 let Message::Text(text) = msg else { continue };
-                let Ok(v) = serde_json::from_str::<Value>(text.as_str()) else { continue };
+                let Ok(v) = serde_json::from_str::<Value>(text.as_str()) else {
+                    continue;
+                };
                 if let Some(id) = v.get("id").and_then(Value::as_u64) {
                     let tx = p2.lock().unwrap().remove(&id);
                     if let Some(tx) = tx {
                         let r = match v.get("error") {
-                            Some(e) => Err(e.get("message").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| e.to_string())),
+                            Some(e) => Err(e
+                                .get("message")
+                                .and_then(Value::as_str)
+                                .map(str::to_string)
+                                .unwrap_or_else(|| e.to_string())),
                             None => Ok(v.get("result").cloned().unwrap_or(Value::Null)),
                         };
                         let _ = tx.send(r);
@@ -101,7 +107,14 @@ impl Cdp {
                 let _ = tx.send(Err("connection closed".into()));
             }
         });
-        Ok(Cdp { out, pending, next: Arc::new(AtomicU64::new(1)), events, closed, inner: Arc::new(Inner { token }) })
+        Ok(Cdp {
+            out,
+            pending,
+            next: Arc::new(AtomicU64::new(1)),
+            events,
+            closed,
+            inner: Arc::new(Inner { token }),
+        })
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<Event> {
@@ -127,10 +140,17 @@ impl Cdp {
     }
 
     pub async fn send(&self, method: &str, params: Value, session: Option<&str>) -> Res<Value> {
-        self.send_timeout(method, params, session, DEFAULT_TIMEOUT).await
+        self.send_timeout(method, params, session, DEFAULT_TIMEOUT)
+            .await
     }
 
-    pub async fn send_timeout(&self, method: &str, params: Value, session: Option<&str>, timeout: Duration) -> Res<Value> {
+    pub async fn send_timeout(
+        &self,
+        method: &str,
+        params: Value,
+        session: Option<&str>,
+        timeout: Duration,
+    ) -> Res<Value> {
         if self.is_closed() {
             return err("connection closed");
         }

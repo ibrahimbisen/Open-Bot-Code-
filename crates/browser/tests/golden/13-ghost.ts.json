@@ -1,0 +1,15 @@
+{
+  "text": "Ghost",
+  "truncated": false,
+  "elements": [
+    {
+      "role": "button",
+      "name": "Ghost",
+      "description": "",
+      "tag": "button",
+      "value": null,
+      "disabled": false,
+      "states": []
+    }
+  ]
+}

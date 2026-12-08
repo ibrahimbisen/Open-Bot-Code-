@@ -1,0 +1,15 @@
+{
+  "text": "Visible shown text",
+  "truncated": false,
+  "elements": [
+    {
+      "role": "button",
+      "name": "Visible",
+      "description": "",
+      "tag": "button",
+      "value": null,
+      "disabled": false,
+      "states": []
+    }
+  ]
+}

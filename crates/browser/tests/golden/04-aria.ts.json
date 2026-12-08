@@ -1,0 +1,98 @@
+{
+  "text": "Div button Tab one Tab two Cut Span link draft",
+  "truncated": false,
+  "elements": [
+    {
+      "role": "button",
+      "name": "Div button",
+      "description": "",
+      "tag": "div",
+      "value": null,
+      "disabled": false,
+      "states": []
+    },
+    {
+      "role": "tab",
+      "name": "Tab one",
+      "description": "",
+      "tag": "div",
+      "value": null,
+      "disabled": false,
+      "states": [
+        "selected:true"
+      ]
+    },
+    {
+      "role": "tab",
+      "name": "Tab two",
+      "description": "",
+      "tag": "div",
+      "value": null,
+      "disabled": false,
+      "states": [
+        "selected:false"
+      ]
+    },
+    {
+      "role": "switch",
+      "name": "Dark mode",
+      "description": "",
+      "tag": "div",
+      "value": null,
+      "disabled": false,
+      "states": [
+        "checked:true"
+      ]
+    },
+    {
+      "role": "menuitem",
+      "name": "Cut",
+      "description": "",
+      "tag": "div",
+      "value": null,
+      "disabled": false,
+      "states": []
+    },
+    {
+      "role": "slider",
+      "name": "Volume",
+      "description": "",
+      "tag": "div",
+      "value": "5",
+      "disabled": false,
+      "states": []
+    },
+    {
+      "role": "link",
+      "name": "Span link",
+      "description": "",
+      "tag": "span",
+      "value": null,
+      "disabled": false,
+      "states": []
+    },
+    {
+      "role": "checkbox",
+      "name": "Mixed",
+      "description": "",
+      "tag": "div",
+      "value": null,
+      "disabled": false,
+      "states": [
+        "checked:mixed"
+      ]
+    },
+    {
+      "role": "textbox",
+      "name": "Editor",
+      "description": "",
+      "tag": "div",
+      "value": "draft",
+      "disabled": false,
+      "states": [
+        "readonly:false",
+        "required:false"
+      ]
+    }
+  ]
+}

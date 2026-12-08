@@ -24,7 +24,11 @@ pub struct FramePacer<T: Send + 'static> {
 impl<T: Send + 'static> FramePacer<T> {
     pub fn new(interval: Duration, emit: impl Fn(T) + Send + Sync + 'static) -> Self {
         Self {
-            state: Arc::new(Mutex::new(State { last: None, held: None, timer: false })),
+            state: Arc::new(Mutex::new(State {
+                last: None,
+                held: None,
+                timer: false,
+            })),
             emit: Arc::new(emit),
             interval,
             stopped: Arc::default(),
@@ -38,7 +42,10 @@ impl<T: Send + 'static> FramePacer<T> {
         }
         let now = Instant::now();
         let mut st = self.state.lock().unwrap();
-        let wait = st.last.map(|l| self.interval.saturating_sub(now - l)).unwrap_or(Duration::ZERO);
+        let wait = st
+            .last
+            .map(|l| self.interval.saturating_sub(now - l))
+            .unwrap_or(Duration::ZERO);
         if wait.is_zero() && !st.timer {
             st.last = Some(now);
             drop(st);
@@ -48,7 +55,8 @@ impl<T: Send + 'static> FramePacer<T> {
         st.held = Some(frame);
         if !st.timer {
             st.timer = true;
-            let (state, emit, stopped) = (self.state.clone(), self.emit.clone(), self.stopped.clone());
+            let (state, emit, stopped) =
+                (self.state.clone(), self.emit.clone(), self.stopped.clone());
             tokio::spawn(async move {
                 tokio::time::sleep(wait).await;
                 let frame = {
@@ -60,17 +68,18 @@ impl<T: Send + 'static> FramePacer<T> {
                     }
                     f
                 };
-                if let Some(f) = frame {
-                    if !stopped.load(std::sync::atomic::Ordering::Relaxed) {
-                        emit(f);
-                    }
+                if let Some(f) = frame
+                    && !stopped.load(std::sync::atomic::Ordering::Relaxed)
+                {
+                    emit(f);
                 }
             });
         }
     }
 
     pub fn stop(&self) {
-        self.stopped.store(true, std::sync::atomic::Ordering::Relaxed);
+        self.stopped
+            .store(true, std::sync::atomic::Ordering::Relaxed);
         let mut st = self.state.lock().unwrap();
         st.held = None;
     }

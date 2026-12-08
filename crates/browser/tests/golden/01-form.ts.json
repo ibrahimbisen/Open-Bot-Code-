@@ -1,0 +1,135 @@
+{
+  "text": "Sign up Email Password Remember me Yes No Create account Locked",
+  "truncated": false,
+  "elements": [
+    {
+      "role": "textbox",
+      "name": "Email",
+      "description": "",
+      "tag": "input",
+      "value": "a@b.c",
+      "disabled": false,
+      "states": [
+        "readonly:false",
+        "required:false"
+      ]
+    },
+    {
+      "role": "textbox",
+      "name": "Password",
+      "description": "",
+      "tag": "input",
+      "value": null,
+      "disabled": false,
+      "states": [
+        "readonly:false",
+        "required:false"
+      ]
+    },
+    {
+      "role": "checkbox",
+      "name": "Remember me",
+      "description": "",
+      "tag": "input",
+      "value": null,
+      "disabled": false,
+      "states": [
+        "checked:true"
+      ]
+    },
+    {
+      "role": "radio",
+      "name": "Yes",
+      "description": "",
+      "tag": "input",
+      "value": null,
+      "disabled": false,
+      "states": [
+        "checked:true"
+      ]
+    },
+    {
+      "role": "radio",
+      "name": "No",
+      "description": "",
+      "tag": "input",
+      "value": null,
+      "disabled": false,
+      "states": [
+        "checked:false"
+      ]
+    },
+    {
+      "role": "combobox",
+      "name": "Country",
+      "description": "",
+      "tag": "select",
+      "value": "Norway",
+      "disabled": false,
+      "states": [
+        "expanded:false"
+      ]
+    },
+    {
+      "role": "textbox",
+      "name": "Notes",
+      "description": "",
+      "tag": "textarea",
+      "value": "hello",
+      "disabled": false,
+      "states": [
+        "readonly:false",
+        "required:false"
+      ]
+    },
+    {
+      "role": "slider",
+      "name": "",
+      "description": "",
+      "tag": "input",
+      "value": "50",
+      "disabled": false,
+      "states": []
+    },
+    {
+      "role": "spinbutton",
+      "name": "",
+      "description": "",
+      "tag": "input",
+      "value": "3",
+      "disabled": false,
+      "states": [
+        "required:false"
+      ]
+    },
+    {
+      "role": "button",
+      "name": "Create account",
+      "description": "",
+      "tag": "button",
+      "value": null,
+      "disabled": false,
+      "states": []
+    },
+    {
+      "role": "button",
+      "name": "Send",
+      "description": "",
+      "tag": "input",
+      "value": null,
+      "disabled": false,
+      "states": []
+    },
+    {
+      "role": "button",
+      "name": "Locked",
+      "description": "",
+      "tag": "button",
+      "value": null,
+      "disabled": true,
+      "states": [
+        "disabled:true"
+      ]
+    }
+  ]
+}

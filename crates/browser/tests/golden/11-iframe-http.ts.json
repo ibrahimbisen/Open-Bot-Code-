@@ -1,0 +1,24 @@
+{
+  "text": "Http frames Outer Inner button inner text",
+  "truncated": false,
+  "elements": [
+    {
+      "role": "button",
+      "name": "Outer",
+      "description": "",
+      "tag": "button",
+      "value": null,
+      "disabled": false,
+      "states": []
+    },
+    {
+      "role": "button",
+      "name": "Inner button",
+      "description": "",
+      "tag": "button",
+      "value": null,
+      "disabled": false,
+      "states": []
+    }
+  ]
+}

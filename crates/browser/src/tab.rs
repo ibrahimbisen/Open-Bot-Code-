@@ -78,10 +78,20 @@ pub struct Download {
 pub enum BrowserEvent {
     TabCreated(TabInfo),
     TabUpdated(TabInfo),
-    TabClosed { target_id: String },
-    TabCrashed { target_id: String },
-    DialogOpened { target_id: String, dialog: DialogInfo },
-    DialogClosed { target_id: String, accepted: bool },
+    TabClosed {
+        target_id: String,
+    },
+    TabCrashed {
+        target_id: String,
+    },
+    DialogOpened {
+        target_id: String,
+        dialog: DialogInfo,
+    },
+    DialogClosed {
+        target_id: String,
+        accepted: bool,
+    },
     Download(Download),
     Exited,
 }
@@ -151,7 +161,10 @@ fn tab_info(v: &Value) -> TabInfo {
         target_id: v["targetId"].as_str().unwrap_or("").into(),
         url: v["url"].as_str().unwrap_or("").into(),
         title: v["title"].as_str().unwrap_or("").into(),
-        opener_id: v["openerId"].as_str().filter(|x| !x.is_empty()).map(Into::into),
+        opener_id: v["openerId"]
+            .as_str()
+            .filter(|x| !x.is_empty())
+            .map(Into::into),
     }
 }
 
@@ -186,10 +199,16 @@ impl Browser {
         let b = Browser { inner };
         let pump = tokio::spawn(pump(Arc::downgrade(&b.inner), rx, b.inner.token.clone()));
         *b.inner.pump.lock().unwrap() = Some(pump);
-        cdp.send("Target.setDiscoverTargets", json!({"discover": true}), None).await?;
+        cdp.send("Target.setDiscoverTargets", json!({"discover": true}), None)
+            .await?;
         if let Some(dir) = &o.download_dir {
             std::fs::create_dir_all(dir)?;
-            cdp.send("Browser.setDownloadBehavior", json!({"behavior": "allow", "downloadPath": dir, "eventsEnabled": true}), None).await?;
+            cdp.send(
+                "Browser.setDownloadBehavior",
+                json!({"behavior": "allow", "downloadPath": dir, "eventsEnabled": true}),
+                None,
+            )
+            .await?;
         }
         Ok(b)
     }
@@ -208,7 +227,10 @@ impl Browser {
     }
 
     pub async fn version(&self) -> Res<Value> {
-        self.inner.cdp.send("Browser.getVersion", json!({}), None).await
+        self.inner
+            .cdp
+            .send("Browser.getVersion", json!({}), None)
+            .await
     }
 
     /// Page targets the browser knows about (including popups and tabs not attached yet).
@@ -219,18 +241,32 @@ impl Browser {
     }
 
     pub fn downloads(&self) -> Vec<Download> {
-        self.inner.downloads.lock().unwrap().values().cloned().collect()
+        self.inner
+            .downloads
+            .lock()
+            .unwrap()
+            .values()
+            .cloned()
+            .collect()
     }
 
     pub async fn wait_download(&self, timeout: Duration) -> Res<Download> {
         let mut rx = self.events();
-        if let Some(d) = self.downloads().into_iter().find(|d| d.state == "completed") {
+        if let Some(d) = self
+            .downloads()
+            .into_iter()
+            .find(|d| d.state == "completed")
+        {
             return Ok(d);
         }
         let deadline = tokio::time::Instant::now() + timeout;
         loop {
             match tokio::time::timeout_at(deadline, rx.recv()).await {
-                Ok(Ok(BrowserEvent::Download(d))) if d.state == "completed" || d.state == "canceled" => return Ok(d),
+                Ok(Ok(BrowserEvent::Download(d)))
+                    if d.state == "completed" || d.state == "canceled" =>
+                {
+                    return Ok(d);
+                }
                 Ok(Ok(_)) | Ok(Err(broadcast::error::RecvError::Lagged(_))) => {}
                 Ok(Err(_)) => return err("browser closed"),
                 Err(_) => return err("download timeout"),
@@ -240,21 +276,45 @@ impl Browser {
 
     /// Open a new tab and wait for the page to load (about:blank returns at once).
     pub async fn open_tab(&self, url: &str) -> Res<Tab> {
-        let t = self.inner.cdp.send("Target.createTarget", json!({"url": "about:blank"}), None).await?;
+        let t = self
+            .inner
+            .cdp
+            .send("Target.createTarget", json!({"url": "about:blank"}), None)
+            .await?;
         let id = t["targetId"].as_str().unwrap_or("").to_string();
         let tab = self.attach(&id).await?;
         if url != "about:blank" && !url.is_empty() {
-            tab.navigate(url, WaitUntil::Load, Duration::from_secs(30)).await?;
+            tab.navigate(url, WaitUntil::Load, Duration::from_secs(30))
+                .await?;
         }
         Ok(tab)
     }
 
     /// Attach to an existing page target (for tabs opened by the page, or after a restart).
     pub async fn attach(&self, target_id: &str) -> Res<Tab> {
-        if let Some(st) = self.inner.by_session.lock().unwrap().values().find(|s| s.target_id == target_id).cloned() {
-            return Ok(Tab { b: self.clone(), st });
+        if let Some(st) = self
+            .inner
+            .by_session
+            .lock()
+            .unwrap()
+            .values()
+            .find(|s| s.target_id == target_id)
+            .cloned()
+        {
+            return Ok(Tab {
+                b: self.clone(),
+                st,
+            });
         }
-        let a = self.inner.cdp.send("Target.attachToTarget", json!({"targetId": target_id, "flatten": true}), None).await?;
+        let a = self
+            .inner
+            .cdp
+            .send(
+                "Target.attachToTarget",
+                json!({"targetId": target_id, "flatten": true}),
+                None,
+            )
+            .await?;
         let session = a["sessionId"].as_str().unwrap_or("").to_string();
         let (dialog, _) = watch::channel(None);
         let st = Arc::new(TabState {
@@ -267,13 +327,25 @@ impl Browser {
             revision: AtomicU64::new(0),
             pointer: Mutex::new(None),
         });
-        self.inner.by_session.lock().unwrap().insert(session.clone(), st.clone());
+        self.inner
+            .by_session
+            .lock()
+            .unwrap()
+            .insert(session.clone(), st.clone());
         let c = &self.inner.cdp;
         let s = Some(session.as_str());
         c.send("Page.enable", json!({}), s).await?;
         c.send("Runtime.enable", json!({}), s).await?;
-        c.send("Page.setLifecycleEventsEnabled", json!({"enabled": true}), s).await?;
-        Ok(Tab { b: self.clone(), st })
+        c.send(
+            "Page.setLifecycleEventsEnabled",
+            json!({"enabled": true}),
+            s,
+        )
+        .await?;
+        Ok(Tab {
+            b: self.clone(),
+            st,
+        })
     }
 
     /// Stop everything in order: pump, browser (polite), process tree.
@@ -284,10 +356,16 @@ impl Browser {
         if let Some(h) = h {
             h.abort();
         }
-        let _ = i.cdp.send_timeout("Browser.close", json!({}), None, Duration::from_secs(3)).await;
+        let _ = i
+            .cdp
+            .send_timeout("Browser.close", json!({}), None, Duration::from_secs(3))
+            .await;
         let mut guard = i.child.lock().await;
         if let Some(mut l) = guard.take() {
-            if tokio::time::timeout(Duration::from_secs(5), l.child.wait()).await.is_err() {
+            if tokio::time::timeout(Duration::from_secs(5), l.child.wait())
+                .await
+                .is_err()
+            {
                 launch::kill_tree(&mut l.child).await;
             } else {
                 // children of an exited parent: make sure none stay behind
@@ -299,7 +377,11 @@ impl Browser {
     }
 }
 
-async fn pump(inner: std::sync::Weak<Inner>, mut rx: broadcast::Receiver<Event>, token: CancellationToken) {
+async fn pump(
+    inner: std::sync::Weak<Inner>,
+    mut rx: broadcast::Receiver<Event>,
+    token: CancellationToken,
+) {
     let mut jobs: JoinSet<()> = JoinSet::new();
     loop {
         let ev = tokio::select! {
@@ -314,15 +396,33 @@ async fn pump(inner: std::sync::Weak<Inner>, mut rx: broadcast::Receiver<Event>,
         let Some(inner) = inner.upgrade() else { break };
         let p = &ev.params;
         match ev.method.as_str() {
-            "Target.targetCreated" | "Target.targetInfoChanged" if p["targetInfo"]["type"] == "page" => {
+            "Target.targetCreated" | "Target.targetInfoChanged"
+                if p["targetInfo"]["type"] == "page" =>
+            {
                 let info = tab_info(&p["targetInfo"]);
-                let created = inner.tabs.lock().unwrap().insert(info.target_id.clone(), info.clone()).is_none();
-                let _ = inner.events.send(if created { BrowserEvent::TabCreated(info) } else { BrowserEvent::TabUpdated(info) });
+                let created = inner
+                    .tabs
+                    .lock()
+                    .unwrap()
+                    .insert(info.target_id.clone(), info.clone())
+                    .is_none();
+                let _ = inner.events.send(if created {
+                    BrowserEvent::TabCreated(info)
+                } else {
+                    BrowserEvent::TabUpdated(info)
+                });
             }
             "Target.targetDestroyed" => {
                 let id = p["targetId"].as_str().unwrap_or("").to_string();
                 if inner.tabs.lock().unwrap().remove(&id).is_some() {
-                    let sts: Vec<_> = inner.by_session.lock().unwrap().values().filter(|s| s.target_id == id).cloned().collect();
+                    let sts: Vec<_> = inner
+                        .by_session
+                        .lock()
+                        .unwrap()
+                        .values()
+                        .filter(|s| s.target_id == id)
+                        .cloned()
+                        .collect();
                     for st in sts {
                         st.alive.store(false, Ordering::Relaxed);
                         st.token.cancel();
@@ -339,13 +439,23 @@ async fn pump(inner: std::sync::Weak<Inner>, mut rx: broadcast::Receiver<Event>,
                 }
             }
             "Inspector.targetCrashed" => {
-                if let Some(st) = ev.session_id.as_deref().and_then(|s| inner.by_session.lock().unwrap().get(s).cloned()) {
+                if let Some(st) = ev
+                    .session_id
+                    .as_deref()
+                    .and_then(|s| inner.by_session.lock().unwrap().get(s).cloned())
+                {
                     st.alive.store(false, Ordering::Relaxed);
-                    let _ = inner.events.send(BrowserEvent::TabCrashed { target_id: st.target_id.clone() });
+                    let _ = inner.events.send(BrowserEvent::TabCrashed {
+                        target_id: st.target_id.clone(),
+                    });
                 }
             }
             "Page.javascriptDialogOpening" => {
-                if let Some(st) = ev.session_id.as_deref().and_then(|s| inner.by_session.lock().unwrap().get(s).cloned()) {
+                if let Some(st) = ev
+                    .session_id
+                    .as_deref()
+                    .and_then(|s| inner.by_session.lock().unwrap().get(s).cloned())
+                {
                     let d = DialogInfo {
                         kind: p["type"].as_str().unwrap_or("alert").into(),
                         message: p["message"].as_str().unwrap_or("").into(),
@@ -354,19 +464,39 @@ async fn pump(inner: std::sync::Weak<Inner>, mut rx: broadcast::Receiver<Event>,
                         has_browser_handler: p["hasBrowserHandler"] == json!(true),
                     };
                     st.dialog.send_replace(Some(d.clone()));
-                    let _ = inner.events.send(BrowserEvent::DialogOpened { target_id: st.target_id.clone(), dialog: d });
+                    let _ = inner.events.send(BrowserEvent::DialogOpened {
+                        target_id: st.target_id.clone(),
+                        dialog: d,
+                    });
                     if inner.policy != DialogPolicy::Manual {
-                        let (cdp, accept, sess) = (inner.cdp.clone(), inner.policy == DialogPolicy::Accept, st.session.clone());
+                        let (cdp, accept, sess) = (
+                            inner.cdp.clone(),
+                            inner.policy == DialogPolicy::Accept,
+                            st.session.clone(),
+                        );
                         jobs.spawn(async move {
-                            let _ = cdp.send("Page.handleJavaScriptDialog", json!({"accept": accept}), Some(&sess)).await;
+                            let _ = cdp
+                                .send(
+                                    "Page.handleJavaScriptDialog",
+                                    json!({"accept": accept}),
+                                    Some(&sess),
+                                )
+                                .await;
                         });
                     }
                 }
             }
             "Page.javascriptDialogClosed" => {
-                if let Some(st) = ev.session_id.as_deref().and_then(|s| inner.by_session.lock().unwrap().get(s).cloned()) {
+                if let Some(st) = ev
+                    .session_id
+                    .as_deref()
+                    .and_then(|s| inner.by_session.lock().unwrap().get(s).cloned())
+                {
                     st.dialog.send_replace(None);
-                    let _ = inner.events.send(BrowserEvent::DialogClosed { target_id: st.target_id.clone(), accepted: p["result"] == json!(true) });
+                    let _ = inner.events.send(BrowserEvent::DialogClosed {
+                        target_id: st.target_id.clone(),
+                        accepted: p["result"] == json!(true),
+                    });
                 }
             }
             "Browser.downloadWillBegin" => {
@@ -392,7 +522,10 @@ async fn pump(inner: std::sync::Weak<Inner>, mut rx: broadcast::Receiver<Event>,
                         d.received = p["receivedBytes"].as_f64().unwrap_or(0.0);
                         d.total = p["totalBytes"].as_f64().unwrap_or(0.0);
                         if d.state == "completed" {
-                            d.path = inner.download_dir.as_ref().map(|dir| dir.join(&d.suggested_filename));
+                            d.path = inner
+                                .download_dir
+                                .as_ref()
+                                .map(|dir| dir.join(&d.suggested_filename));
                         }
                         d.clone()
                     })
@@ -449,17 +582,30 @@ impl Tab {
         &self.b.inner.cdp
     }
     pub fn sess(&self) -> Sess {
-        Sess { cdp: self.b.inner.cdp.clone(), session: Some(self.st.session.clone()) }
+        Sess {
+            cdp: self.b.inner.cdp.clone(),
+            session: Some(self.st.session.clone()),
+        }
     }
     pub fn info(&self) -> Option<TabInfo> {
-        self.b.inner.tabs.lock().unwrap().get(&self.st.target_id).cloned()
+        self.b
+            .inner
+            .tabs
+            .lock()
+            .unwrap()
+            .get(&self.st.target_id)
+            .cloned()
     }
     pub fn pending_dialog(&self) -> Option<DialogInfo> {
         self.st.dialog.borrow().clone()
     }
 
     fn live(&self) -> Res<()> {
-        if self.is_alive() { Ok(()) } else { err("The tab is closed or crashed.") }
+        if self.is_alive() {
+            Ok(())
+        } else {
+            err("The tab is closed or crashed.")
+        }
     }
 
     async fn call(&self, m: &str, p: Value) -> Res<Value> {
@@ -468,9 +614,20 @@ impl Tab {
     }
 
     pub async fn eval(&self, expression: &str) -> Res<Value> {
-        let r = self.call("Runtime.evaluate", json!({"expression": expression, "returnByValue": true, "awaitPromise": true})).await?;
+        let r = self
+            .call(
+                "Runtime.evaluate",
+                json!({"expression": expression, "returnByValue": true, "awaitPromise": true}),
+            )
+            .await?;
         if let Some(e) = r.get("exceptionDetails") {
-            return err(format!("eval: {}", e["exception"]["description"].as_str().or(e["text"].as_str()).unwrap_or("error")));
+            return err(format!(
+                "eval: {}",
+                e["exception"]["description"]
+                    .as_str()
+                    .or(e["text"].as_str())
+                    .unwrap_or("error")
+            ));
         }
         Ok(r["result"]["value"].clone())
     }
@@ -482,29 +639,60 @@ impl Tab {
     }
 
     pub async fn title(&self) -> Res<String> {
-        Ok(self.eval("document.title").await?.as_str().unwrap_or("").to_string())
+        Ok(self
+            .eval("document.title")
+            .await?
+            .as_str()
+            .unwrap_or("")
+            .to_string())
     }
 
     /// Navigate and wait. Same-document navigations (fragment, pushState) return at once.
-    pub async fn navigate(&self, url: &str, wait: WaitUntil, timeout: Duration) -> Res<NavigateResult> {
+    pub async fn navigate(
+        &self,
+        url: &str,
+        wait: WaitUntil,
+        timeout: Duration,
+    ) -> Res<NavigateResult> {
         self.live()?;
         let rx = self.b.inner.cdp.subscribe();
         let t0 = Instant::now();
         let r = self.call("Page.navigate", json!({"url": url})).await?;
         if let Some(e) = r["errorText"].as_str() {
             if e == "net::ERR_ABORTED" {
-                return Ok(NavigateResult { url: url.into(), same_document: false, aborted: true, elapsed_ms: t0.elapsed().as_millis() });
+                return Ok(NavigateResult {
+                    url: url.into(),
+                    same_document: false,
+                    aborted: true,
+                    elapsed_ms: t0.elapsed().as_millis(),
+                });
             }
             return err(format!("Navigation failed: {e}"));
         }
         let Some(loader) = r["loaderId"].as_str().map(str::to_string) else {
-            return Ok(NavigateResult { url: url.into(), same_document: true, aborted: false, elapsed_ms: t0.elapsed().as_millis() });
+            return Ok(NavigateResult {
+                url: url.into(),
+                same_document: true,
+                aborted: false,
+                elapsed_ms: t0.elapsed().as_millis(),
+            });
         };
         self.wait_lifecycle(rx, Some(loader), wait, timeout).await?;
-        Ok(NavigateResult { url: url.into(), same_document: false, aborted: false, elapsed_ms: t0.elapsed().as_millis() })
+        Ok(NavigateResult {
+            url: url.into(),
+            same_document: false,
+            aborted: false,
+            elapsed_ms: t0.elapsed().as_millis(),
+        })
     }
 
-    async fn wait_lifecycle(&self, rx: broadcast::Receiver<Event>, loader: Option<String>, wait: WaitUntil, timeout: Duration) -> Res<()> {
+    async fn wait_lifecycle(
+        &self,
+        rx: broadcast::Receiver<Event>,
+        loader: Option<String>,
+        wait: WaitUntil,
+        timeout: Duration,
+    ) -> Res<()> {
         let want = match wait {
             WaitUntil::Commit => return Ok(()),
             WaitUntil::DomContentLoaded => "DOMContentLoaded",
@@ -513,7 +701,9 @@ impl Tab {
         };
         let mut seen_load = false;
         Cdp::wait_event(rx, Some(&self.st.session), timeout, |e| {
-            if e.method == "Page.lifecycleEvent" && loader.as_deref().is_none_or(|l| e.params["loaderId"] == l) {
+            if e.method == "Page.lifecycleEvent"
+                && loader.as_deref().is_none_or(|l| e.params["loaderId"] == l)
+            {
                 let name = e.params["name"].as_str().unwrap_or("");
                 if name == "load" {
                     seen_load = true;
@@ -524,40 +714,114 @@ impl Tab {
         })
         .await
         .map(|_| ())
-        .map_err(|e| if e.to_string() == "wait timeout" { "Navigation timed out waiting for the page to load.".into() } else { e })
+        .map_err(|e| {
+            if e.to_string() == "wait timeout" {
+                "Navigation timed out waiting for the page to load.".into()
+            } else {
+                e
+            }
+        })
+    }
+
+    /// For reload and history moves: wait for the navigation to commit (a restored page from the
+    /// back/forward cache sends no lifecycle events), then poll `document.readyState`.
+    async fn wait_ready(
+        &self,
+        rx: broadcast::Receiver<Event>,
+        wait: WaitUntil,
+        timeout: Duration,
+    ) -> Res<()> {
+        let deadline = tokio::time::Instant::now() + timeout;
+        Cdp::wait_event(rx, Some(&self.st.session), timeout, |e| {
+            matches!(
+                e.method.as_str(),
+                "Page.frameNavigated" | "Page.navigatedWithinDocument"
+            ) && e.params["frame"]["parentId"].is_null()
+        })
+        .await
+        .map_err(|_| "Navigation timed out waiting for the page to commit.")?;
+        let want = if wait == WaitUntil::DomContentLoaded {
+            ["interactive", "complete"]
+        } else {
+            ["complete", "complete"]
+        };
+        if wait == WaitUntil::Commit {
+            return Ok(());
+        }
+        loop {
+            if let Ok(v) = self.eval("document.readyState").await
+                && want.contains(&v.as_str().unwrap_or(""))
+            {
+                return Ok(());
+            }
+            if tokio::time::Instant::now() >= deadline {
+                return err("Navigation timed out waiting for the page to load.");
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
     }
 
     pub async fn reload(&self, wait: WaitUntil, timeout: Duration) -> Res<()> {
         let rx = self.b.inner.cdp.subscribe();
         self.call("Page.reload", json!({})).await?;
-        self.wait_lifecycle(rx, None, wait, timeout).await
+        self.wait_ready(rx, wait, timeout).await
     }
 
     /// Go back (-1) or forward (+1) in history. Returns false when there is no such entry.
     pub async fn go_history(&self, delta: i32, wait: WaitUntil, timeout: Duration) -> Res<bool> {
         let h = self.call("Page.getNavigationHistory", json!({})).await?;
         let idx = h["currentIndex"].as_i64().unwrap_or(0) + delta as i64;
-        let Some(entry) = h["entries"].as_array().and_then(|a| usize::try_from(idx).ok().and_then(|i| a.get(i))) else { return Ok(false) };
+        let Some(entry) = h["entries"]
+            .as_array()
+            .and_then(|a| usize::try_from(idx).ok().and_then(|i| a.get(i)))
+        else {
+            return Ok(false);
+        };
         let rx = self.b.inner.cdp.subscribe();
-        self.call("Page.navigateToHistoryEntry", json!({"entryId": entry["id"]})).await?;
-        self.wait_lifecycle(rx, None, wait, timeout).await?;
+        self.call(
+            "Page.navigateToHistoryEntry",
+            json!({"entryId": entry["id"]}),
+        )
+        .await?;
+        self.wait_ready(rx, wait, timeout).await?;
         Ok(true)
     }
 
     pub async fn activate(&self) -> Res<()> {
-        self.b.inner.cdp.send("Target.activateTarget", json!({"targetId": self.st.target_id}), None).await?;
+        self.b
+            .inner
+            .cdp
+            .send(
+                "Target.activateTarget",
+                json!({"targetId": self.st.target_id}),
+                None,
+            )
+            .await?;
         Ok(())
     }
 
     pub async fn close(&self) -> Res<()> {
-        let r = self.b.inner.cdp.send("Target.closeTarget", json!({"targetId": self.st.target_id}), None).await;
+        let r = self
+            .b
+            .inner
+            .cdp
+            .send(
+                "Target.closeTarget",
+                json!({"targetId": self.st.target_id}),
+                None,
+            )
+            .await;
         self.st.alive.store(false, Ordering::Relaxed);
         self.st.token.cancel();
         r.map(|_| ())
     }
 
     pub async fn set_viewport(&self, width: u32, height: u32, scale: f64, mobile: bool) -> Res<()> {
-        self.call("Emulation.setDeviceMetricsOverride", json!({"width": width, "height": height, "deviceScaleFactor": scale, "mobile": mobile})).await?;
+        self.call(
+            "Emulation.setDeviceMetricsOverride",
+            json!({"width": width, "height": height, "deviceScaleFactor": scale, "mobile": mobile}),
+        )
+        .await?;
         Ok(())
     }
 
@@ -567,7 +831,12 @@ impl Tab {
         self.live()?;
         let revision = self.b.inner.revision.fetch_add(1, Ordering::Relaxed) + 1;
         let url = self.url().await.ok();
-        let cap = Capture { session: Some(self.st.session.clone()), target_id: None, url, child: false };
+        let cap = Capture {
+            session: Some(self.st.session.clone()),
+            target_id: None,
+            url,
+            child: false,
+        };
         let snap = snapshot::collect(&self.b.inner.cdp, &[cap], revision, include_text).await?;
         *self.st.targets.lock().unwrap() = snap.targets.clone();
         self.st.revision.store(revision, Ordering::Relaxed);
@@ -575,7 +844,11 @@ impl Tab {
     }
 
     fn record(&self, r: &str) -> Res<TargetRecord> {
-        let rev: u64 = r.split(':').next().and_then(|x| x.parse().ok()).unwrap_or(0);
+        let rev: u64 = r
+            .split(':')
+            .next()
+            .and_then(|x| x.parse().ok())
+            .unwrap_or(0);
         if rev != self.st.revision.load(Ordering::Relaxed) {
             return err("The page changed since that snapshot. Take a fresh snapshot.");
         }
@@ -610,46 +883,63 @@ impl Tab {
         }
     }
 
-    pub async fn click_at(&self, x: f64, y: f64, button: Button, clicks: u32, modifiers: u32) -> Res<ActionOutcome> {
+    pub async fn click_at(
+        &self,
+        x: f64,
+        y: f64,
+        button: Button,
+        clicks: u32,
+        modifiers: u32,
+    ) -> Res<ActionOutcome> {
         let (s, from) = (self.sess(), *self.st.pointer.lock().unwrap());
         *self.st.pointer.lock().unwrap() = Some(Point { x, y });
-        self.run_input(async move { input::mouse_click(&s, Point { x, y }, button, clicks, modifiers, from, &mut Jitter::seeded()).await }).await
+        self.run_input(async move {
+            input::mouse_click(
+                &s,
+                Point { x, y },
+                button,
+                clicks,
+                modifiers,
+                from,
+                &mut Jitter::seeded(),
+            )
+            .await
+        })
+        .await
     }
 
-    pub async fn click_node(&self, backend_node_id: i64, button: Button, clicks: u32, modifiers: u32) -> Res<ActionOutcome> {
+    pub async fn click_node(
+        &self,
+        backend_node_id: i64,
+        button: Button,
+        clicks: u32,
+        modifiers: u32,
+    ) -> Res<ActionOutcome> {
         let p = input::node_center(&self.sess(), backend_node_id).await?;
         self.click_at(p.x, p.y, button, clicks, modifiers).await
     }
 
     pub async fn click_ref(&self, r: &str) -> Res<ActionOutcome> {
         let rec = self.record(r)?;
-        self.click_node(rec.backend_node_id, Button::Left, 1, 0).await
+        self.click_node(rec.backend_node_id, Button::Left, 1, 0)
+            .await
     }
 
     /// Focus the element (when given) and type. Text goes through key events when short and plain.
     pub async fn type_text(&self, r: Option<&str>, text: &str, clear: bool) -> Res<ActionOutcome> {
         if let Some(r) = r {
             let rec = self.record(r)?;
-            let s = self.sess();
-            match input::focus_node(&s, rec.backend_node_id).await {
-                Ok(()) => {}
-                Err(_) => {
-                    self.click_node(rec.backend_node_id, Button::Left, 1, 0).await?;
-                }
-            }
-            if clear {
-                let modifier = if cfg!(target_os = "macos") { "Meta" } else { "Control" };
-                input::press(&s, &format!("{modifier}+a")).await?;
-                input::press(&s, "Delete").await?;
-            }
+            input::prepare_text_target(&self.sess(), rec.backend_node_id, clear).await?;
         }
         let (s, text) = (self.sess(), text.to_string());
-        self.run_input(async move { input::type_text(&s, &text).await }).await
+        self.run_input(async move { input::type_text(&s, &text).await })
+            .await
     }
 
     pub async fn press(&self, spec: &str) -> Res<ActionOutcome> {
         let (s, spec) = (self.sess(), spec.to_string());
-        self.run_input(async move { input::press(&s, &spec).await }).await
+        self.run_input(async move { input::press(&s, &spec).await })
+            .await
     }
 
     /// Wheel scroll at the viewport centre (or `at`).
@@ -658,7 +948,16 @@ impl Tab {
             Some(p) => p,
             None => {
                 let m = self.call("Page.getLayoutMetrics", json!({})).await?;
-                Point { x: m["cssVisualViewport"]["clientWidth"].as_f64().unwrap_or(800.0) / 2.0, y: m["cssVisualViewport"]["clientHeight"].as_f64().unwrap_or(600.0) / 2.0 }
+                Point {
+                    x: m["cssVisualViewport"]["clientWidth"]
+                        .as_f64()
+                        .unwrap_or(800.0)
+                        / 2.0,
+                    y: m["cssVisualViewport"]["clientHeight"]
+                        .as_f64()
+                        .unwrap_or(600.0)
+                        / 2.0,
+                }
             }
         };
         input::wheel(&self.sess(), p, dx, dy, 0).await
@@ -666,7 +965,11 @@ impl Tab {
 
     pub async fn scroll_into_view(&self, r: &str) -> Res<()> {
         let rec = self.record(r)?;
-        self.call("DOM.scrollIntoViewIfNeeded", json!({"backendNodeId": rec.backend_node_id})).await?;
+        self.call(
+            "DOM.scrollIntoViewIfNeeded",
+            json!({"backendNodeId": rec.backend_node_id}),
+        )
+        .await?;
         Ok(())
     }
 
@@ -693,7 +996,8 @@ impl Tab {
             p["captureBeyondViewport"] = json!(true);
             let m = self.call("Page.getLayoutMetrics", json!({})).await?;
             let c = &m["cssContentSize"];
-            p["clip"] = json!({"x": 0, "y": 0, "width": c["width"], "height": c["height"], "scale": 1});
+            p["clip"] =
+                json!({"x": 0, "y": 0, "width": c["width"], "height": c["height"], "scale": 1});
         }
         let r = self.call("Page.captureScreenshot", p).await?;
         Ok(base64::engine::general_purpose::STANDARD.decode(r["data"].as_str().unwrap_or(""))?)

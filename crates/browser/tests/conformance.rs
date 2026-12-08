@@ -6,7 +6,18 @@ use serde_json::{Value, json};
 use std::{path::PathBuf, time::Duration};
 
 const NAMES: &[&str] = &[
-    "01-form", "02-links", "03-hidden", "04-aria", "05-shadow", "06-iframe", "07-longlist", "08-offscreen", "09-dialogstates", "10-canvas", "11-iframe-http", "13-ghost",
+    "01-form",
+    "02-links",
+    "03-hidden",
+    "04-aria",
+    "05-shadow",
+    "06-iframe",
+    "07-longlist",
+    "08-offscreen",
+    "09-dialogstates",
+    "10-canvas",
+    "11-iframe-http",
+    "13-ghost",
 ];
 
 fn view(e: &Value) -> Value {
@@ -29,19 +40,38 @@ async fn snapshots_match_ts_goldens() {
             continue;
         };
         let ts: Value = serde_json::from_slice(&raw).unwrap();
-        let url = if name.starts_with("11-") { format!("http://127.0.0.1:{port}/{name}.html") } else { common::file_url(name) };
+        let url = if name.starts_with("11-") {
+            format!("http://127.0.0.1:{port}/{name}.html")
+        } else {
+            common::file_url(name)
+        };
         let tab = b.open_tab("about:blank").await.unwrap();
-        tab.navigate(&url, WaitUntil::Load, Duration::from_secs(20)).await.unwrap();
+        tab.navigate(&url, WaitUntil::Load, Duration::from_secs(20))
+            .await
+            .unwrap();
         let s = tab.snapshot(true).await.unwrap();
-        let (re, te) = (s.elements.iter().map(view).collect::<Vec<_>>(), ts["elements"].as_array().unwrap().clone());
+        let (re, te) = (
+            s.elements.iter().map(view).collect::<Vec<_>>(),
+            ts["elements"].as_array().unwrap().clone(),
+        );
         if s.text != ts["text"].as_str().unwrap_or("") {
-            problems.push(format!("{name}: text rust={:?} ts={:?}", s.text, ts["text"]));
+            problems.push(format!(
+                "{name}: text rust={:?} ts={:?}",
+                s.text, ts["text"]
+            ));
         }
         if json!(s.truncated) != ts["truncated"] {
-            problems.push(format!("{name}: truncated rust={} ts={}", s.truncated, ts["truncated"]));
+            problems.push(format!(
+                "{name}: truncated rust={} ts={}",
+                s.truncated, ts["truncated"]
+            ));
         }
         if re.len() != te.len() {
-            problems.push(format!("{name}: element count rust={} ts={}", re.len(), te.len()));
+            problems.push(format!(
+                "{name}: element count rust={} ts={}",
+                re.len(),
+                te.len()
+            ));
         }
         for (i, (x, y)) in re.iter().zip(&te).enumerate() {
             if x != y {
@@ -53,5 +83,9 @@ async fn snapshots_match_ts_goldens() {
     b.close().await;
     server.abort();
     let _ = std::fs::remove_dir_all(root);
-    assert!(problems.is_empty(), "differences from TS:\n{}", problems.join("\n"));
+    assert!(
+        problems.is_empty(),
+        "differences from TS:\n{}",
+        problems.join("\n")
+    );
 }
