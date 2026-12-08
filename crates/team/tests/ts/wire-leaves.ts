@@ -28,6 +28,31 @@ export const LEAVES: Record<string, object> = {
 
 // ---- leaves found by the text of their closure (the same closure source appears in many routes)
 const lastMessage = (src: string) => [...src.matchAll(/Error\("([^"]*)"\)/g)].pop()?.[1] ?? "";
+import { SAMPLES } from "./adapter-samples";
+const sampleOf = (path: string, kind: "res" | "req") => (SAMPLES.find((x) => x.path.endsWith(path) && x.kind === kind && x.method === "GET")?.value ?? null) as any;
+const snapshotBase = sampleOf("/conversation", "res");
+const searchBase = sampleOf("/messages/search", "res");
+const convVariants = (): unknown[] => {
+  const base = snapshotBase;
+  const first = base.messages[0];
+  const plan = { explanation: null, steps: [{ id: "1", text: "t", status: "pending" }, { id: "2", text: "u", activeText: "v", status: "inProgress" }] };
+  return [
+    base, { ...base, readState: undefined }, { ...base, messages: [] }, { ...base, extra: 1 }, { ...base, agentId: "" }, { ...base, revision: -1 }, { ...base, messages: [{ ...first, plan }] },
+    { ...base, messages: [{ ...first, plan: { explanation: 1, steps: [] } }] }, { ...base, messages: [{ ...first, plan: { ...plan, steps: [{ id: "", text: "t", status: "pending" }] } }] },
+    { ...base, messages: [{ ...first, senderMember: { id: "m1", name: "Ann" } }] }, { ...base, messages: [{ ...first, senderMember: { id: "", name: "Ann" } }] }, { ...base, messages: [{ ...first, senderMember: null }] },
+    { ...base, messages: [{ ...first, exchange: { ...first.exchange, expectsReply: true } }] }, { ...base, messages: [{ ...first, exchange: { ...first.exchange, expectsReply: "yes" } }] },
+    { ...base, references: { m9: first } }, null, [], "x",
+  ];
+};
+const searchVariants = (): unknown[] => {
+  const b = searchBase;
+  const row = b.results[0];
+  return [
+    { ...b, results: [{ ...row, taskId: null }] }, { ...b, results: [{ ...row, taskId: "t1" }] }, { ...b, results: [{ ...row }] }, { ...b, results: [{ ...row, taskId: 5 }] }, { ...b, results: [{ ...row, taskId: "" }] },
+    { ...b, results: [] }, { ...b, results: [1] }, { ...b, total: -1 }, { ...b, nextCursor: 5 }, { ...b, results: Array.from({ length: 101 }, () => ({ ...row, taskId: null })) },
+    { ...b, results: Array.from({ length: 100 }, () => ({ ...row, taskId: null })) }, null, [], "x",
+  ];
+};
 const native = (name: string, message: string, samples: unknown[] = [], extra: object = {}) => ({ op: "native", name, message, samples, ...extra });
 const check = (kind: "num" | "str", message: string, extra: object) => ({ op: "check", kind, message, ...extra });
 const idLike = ["id-1", "x".repeat(128), "x".repeat(129), "", 5, null, true, {}];
@@ -57,6 +82,9 @@ export function bySource(src: string): object | null {
   if (has("isWireTokens(value)")) return check("num", message, { numeric: "isSafeInteger", min: 100_000, max: 1_000_000 });
   if (has("isMediaApprovalCredits(value)")) return check("num", message, { numeric: "isSafeInteger", min: 0, max: 100_000 });
   if (has("/[\\p{Cc}\\p{Zl}\\p{Zp}]/u.test(trimmed)")) return native("threadTitle", message, ["Title", "  padded  ", "", "   ", lengthText(120), lengthText(121), " " + lengthText(120) + " ", "a\u0000b", "a\u007fb", "a\u0085b", "a\u2028b", "a\u2029b", "a\u00a0b", "\u00a0x\u00a0", "\ufeffx", "\u200bx", "e\u0301", 5, null]);
+  if (has("isProviderAwareConversationSnapshot(wire)") || has("read(200, input)")) return native("agentTaskConversation", "Invalid agent task conversation.", convVariants());
+  if (has("Invalid thread message search page.") && has("projectProviderAwareConversationSearch")) return native("threadSearchPage", "Invalid thread message search page.", searchVariants());
+  if (has('"/v1/agents/channel/routines"')) return native("releasedSchedule", "Invalid Team protocol v1 HTTP request.", [{ kind: "hourly", minute: 5 }, { kind: "daily", time: "09:30" }, { kind: "weekly", weekday: 7, time: "09:30" }, { kind: "custom", expression: "* * * * *" }, { kind: "custom", expression: "" }, { kind: "advanced", months: [1], days: { kind: "every-day" }, time: { kind: "at-time", time: "10:10" } }, { kind: "bogus" }, { kind: "hourly", minute: 5, extra: 1 }, null, "x", 5, [], {}]);
   if (has("Invalid server safe mode request")) return native("safeMode", message, [null, {}, { a: 1 }, [], "x", 0, false]);
   if (has("const pointer = string(2048)(value)")) return native("eventPointer", message, ["", "/a/b", "/a~0b", "/a~1b", "/a~2b", "/a~", "~0", "a", "/", lengthText(2048), "/" + lengthText(2047), "/" + lengthText(2048), 5]);
   if (has('value === null || typeof value === "string" || typeof value === "boolean"')) return native("eventValue", message, [null, "x", true, false, 0, -1.5, 1e300, {}, [], undefined]);

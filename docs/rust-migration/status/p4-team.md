@@ -18,7 +18,7 @@ Crate `crates/team` (lib `codebot_team`, bin `team-probe`), adapter `src/main/ru
 ## Done in the third round (step 1: the 72 pending routes)
 - 64 of the 72 now covered (577 of 594 route codecs, about 57k TS-recorded cases): see team-plan.md section 3. `jsdate.rs` (JS `Date.parse` validity), `wire_native.rs` (hand-ported leaves), ops `textPattern`, `kindSwitch`, `okSwitch`. Audit route counted as hand-ported (`audit.rs`).
 - Step 2 done: the 9 hand-written codecs (agent-tasks/from-queued-message, agent-threads/{branch,send-reply,send-with-files,start-with-files}, workflows/github/run-last-event, host/update/{check,start,status}) are covered through the tables (response tree of the route they reuse; ops `truncList`, `blankText`, `withField`, `fieldEquals`). 589 of 594 routes, about 58.5k TS-recorded cases.
-- Left: 5 routes in `data/wire-pending.txt` (conversation snapshot projection codecs; routines-once/update needs the v1 adapter).
+- Left: nothing (see step 2 below).
 
 ## Done in step 4 (byte-level encode)
 - Wire fixtures now store the exact text `JSON.stringify` produced in TypeScript for every accepted case (`text`, instead of a parsed value); `tests/wire.rs` compares the Rust output bytes with it (58.5k cases). Frames already had byte comparisons (`frame_encoders_are_byte_identical`).
@@ -26,6 +26,7 @@ Crate `crates/team` (lib `codebot_team`, bin `team-probe`), adapter `src/main/ru
 ## Step 3 progress (version adapters)
 - DONE `src/v1_http.rs` (v1.ts lines 1038-2827: route table, request/response key projections, validators, error envelope) and `src/v1_adapter.rs` (current-agent-keys.ts, chat-tag expansion, v1-adapter.ts HTTP functions). Fixtures: `tests/ts/adapter-samples.ts` (108 valid samples, current shape) + `adapter-lib.ts` (mutates every node, finds the length limits by probing TS) + `record-v1.ts` -> `tests/fixtures/adapter-v1.json` (16k cases, results stored as SHA-256 of the exact JSON text); `tests/adapter.rs` replays them (about 60k function calls). Not ported from v1.ts/v1-adapter.ts: the realtime event and client event codecs (decodeTeamProtocolV1Event etc., websocket only).
 - DONE provider-aware profiles: `v1_http.rs` is parametrised by `Profile` (providers list or open, auth kinds, model id characters, reasoning efforts, capability limit, v8 provider display names): `V1`, `V4_BASE`..`V8_BASE` (= `vN-base.ts` codecs, one `provider-aware-codec.ts` HTTP part for all) and `v1_adapter::*_with` / `*_current` (= `vN-base-adapter.ts` HTTP functions, identical for v4..v8 except v8 `displayName`). Fixtures `adapter-base.json` (7k cases, 5 versions, 6 functions) by `tests/ts/record-base.ts`. Event codecs of the base adapters (event conversion helpers: conversation-plan, sender, ui-blocks, subagents, ...) are NOT ported.
+- DONE step 2: `src/conversation.rs` (conversation snapshot codec + thread search page + released schedule natives); the 5 routes of `wire-pending.txt` are table driven now (file is empty, 593 table routes + audit = 594). Fixture `adapter-conversation.json` (6.4k cases, `record-conversation.ts`).
 - Known JS-vs-Rust gaps (not covered by fixtures): integer-like object keys (JS reorders them first), inherited keys such as `constructor` in the key maps.
 
 ## Step 3 original list (what was there before step 3 started)

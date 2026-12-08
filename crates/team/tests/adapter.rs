@@ -50,3 +50,17 @@ fn provider_aware_base_codecs_v4_to_v8() {
     });
     assert!(count > 40_000, "{count}");
 }
+
+#[test]
+fn conversation_codec_routes() {
+    let count = replay_adapter("adapter-conversation.json", |name, s: &AdapterSample, input: &Value| {
+        assert_eq!(name, "route");
+        let codec = codebot_team::wire::route_codec(&s.path).unwrap_or_else(|| panic!("{}: no codec", s.path));
+        if s.kind == "req" {
+            text(codec.decode_request(input))
+        } else {
+            text(codec.decode_response(s.status, input))
+        }
+    });
+    assert!(count > 6_000, "{count}");
+}

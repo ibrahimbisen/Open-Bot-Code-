@@ -73,7 +73,7 @@ function outcome(fn: () => unknown): { ok: true; text: string } | { ok: false; m
   }
 }
 
-export function record(fnTable: FnTable, maximumPerForm: number): { samples: unknown[]; cases: unknown[]; failedBases: string[] } {
+export function record(fnTable: FnTable, maximumPerForm: number, source: Sample[] = SAMPLES): { samples: unknown[]; cases: unknown[]; failedBases: string[] } {
   const samples: unknown[] = [];
   const cases: unknown[] = [];
   const failedBases: string[] = [];
@@ -87,13 +87,14 @@ export function record(fnTable: FnTable, maximumPerForm: number): { samples: unk
     }
     return out;
   };
-  SAMPLES.forEach((raw, index) => {
+  source.forEach((raw, index) => {
     const sample: Sample = { ...raw, value: clone(raw.value) };
     const wire = outcome(() => fnTable.toWire(sample, clone(sample.value)));
     if (!wire.ok) throw new Error(`${sample.id}: to-wire failed ${wire.message}`);
     const wireValue = JSON.parse(wire.text);
     samples.push({ id: sample.id, method: sample.method, path: sample.path, kind: sample.kind, status: sample.status, c: sample.value, w: wireValue });
     for (const form of ["c", "w"] as const) {
+      if (Object.keys(fnTable[form][sample.kind]).length === 0) continue;
       const base = form === "c" ? sample.value : wireValue;
       const baseResults = results(sample, form, base);
       for (const [name, r] of Object.entries(baseResults)) if ((r as any).e) failedBases.push(`${sample.id} [${name}] ${(r as any).e}`);

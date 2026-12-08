@@ -1,5 +1,0 @@
-/v1/agent-tasks/read
-/v1/agent-threads/read-older
-/v1/message-pins/read-thread
-/v1/messages/search-threads
-/v1/routines-once/update

@@ -34,6 +34,9 @@ pub fn lookup(name: &str) -> Option<NativeFn> {
         "signInStorage" => sign_in_storage,
         "clientPresence" => client_presence,
         "clientAnswer" => client_answer,
+        "agentTaskConversation" => |_, value| crate::conversation::agent_task_conversation(value),
+        "threadSearchPage" => |_, value| crate::conversation::thread_search_page(value),
+        "releasedSchedule" => |_, value| crate::conversation::released_schedule(value),
         _ => return None,
     })
 }

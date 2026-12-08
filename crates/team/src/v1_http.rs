@@ -136,11 +136,11 @@ fn limited(value: Option<&Value>, limit: usize) -> bool {
     matches!(value, Some(Value::String(s)) if !s.is_empty() && utf16_len(s) <= limit)
 }
 
-fn ident(value: Option<&Value>) -> bool {
+pub(crate) fn ident(value: Option<&Value>) -> bool {
     limited(value, 128)
 }
 
-fn bounded(value: Option<&Value>, limit: usize) -> bool {
+pub(crate) fn bounded(value: Option<&Value>, limit: usize) -> bool {
     matches!(value, Some(Value::String(s)) if utf16_len(s) <= limit)
 }
 
@@ -334,7 +334,7 @@ pub fn project_conversation_message(value: &Value) -> Value {
     Value::Object(projected)
 }
 
-fn project_conversation(value: &Value, page: bool, include_read_state: bool) -> Value {
+pub(crate) fn project_conversation(value: &Value, page: bool, include_read_state: bool) -> Value {
     let mut projected = project(value, if page { PAGE_KEYS } else { CONVERSATION_KEYS });
     each(&mut projected, "messages", project_conversation_message);
     if !include_read_state {
@@ -800,16 +800,7 @@ fn project_response(profile: &Profile, route: &str, value: &Value) -> Res<Value>
         "POST routines" | "PATCH routine" | "POST routine-test" => return Ok(project_routine_value(&projected)),
         "GET conversation" => return Ok(project_conversation(&Value::Object(projected), false, true)),
         "GET conversation-page" => return Ok(project_conversation(&Value::Object(projected), true, true)),
-        "GET message-search" => {
-            each(&mut projected, "results", |result| {
-                let mut item = project(result, &["botId", "message"]);
-                if item.get("message").is_some_and(Value::is_object) {
-                    let message = project_conversation_message(&item["message"]);
-                    item.insert("message".into(), message);
-                }
-                Value::Object(item)
-            });
-        }
+        "GET message-search" => return Ok(project_conversation_search(&Value::Object(projected))),
         "GET queue" => each(&mut projected, "deliveries", project_queue_delivery),
         "POST messages" => each_project(&mut projected, "deliveries", &["id", "recipientBotId", "status", "position"]),
         _ => {}
@@ -1463,7 +1454,7 @@ fn conversation_read_state(value: Option<&Value>) -> bool {
     revision(f("unreadCount")) && nullable_ident(f("firstUnreadMessageId")) && nullable_ident(f("throughMessageId"))
 }
 
-fn conversation_snapshot(value: Option<&Value>) -> bool {
+pub(crate) fn conversation_snapshot(value: Option<&Value>) -> bool {
     let Some(v) = value.filter(|v| v.is_object()) else { return false };
     let f = |k: &str| field(v, k);
     ident(f("botId"))
@@ -1618,7 +1609,7 @@ fn attachment(value: Option<&Value>) -> bool {
         && (is_null(f("previewUrl")) || bounded(f("previewUrl"), 2_048))
 }
 
-fn conversation_search(value: Option<&Value>) -> bool {
+pub(crate) fn conversation_search(value: Option<&Value>) -> bool {
     let Some(v) = value.filter(|v| v.is_object()) else { return false };
     let f = |k: &str| field(v, k);
     list_all(f("results"), |r| r.is_object() && ident(field(r, "botId")) && conversation_message(field(r, "message")))
@@ -1667,4 +1658,18 @@ fn queue_sender(value: Option<&Value>) -> bool {
         Some("routine") => ident(f("routineId")) && ident(f("runId")) && bounded(f("routineName"), 80) && bounded(f("scheduledFor"), 160),
         _ => false,
     }
+}
+
+/// `projectProviderAwareConversationSearch` (same as the v1 one).
+pub(crate) fn project_conversation_search(value: &Value) -> Value {
+    let mut projected = project(value, &["results", "total", "nextCursor"]);
+    each(&mut projected, "results", |result| {
+        let mut item = project(result, &["botId", "message"]);
+        if item.get("message").is_some_and(Value::is_object) {
+            let message = project_conversation_message(&item["message"]);
+            item.insert("message".into(), message);
+        }
+        Value::Object(item)
+    });
+    Value::Object(projected)
 }
