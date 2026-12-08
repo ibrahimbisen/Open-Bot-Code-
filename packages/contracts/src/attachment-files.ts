@@ -157,6 +157,11 @@ export function isOpenableAttachmentName(name: string): boolean {
   return extension !== null && OPENABLE_EXTENSIONS.has(extension);
 }
 
+export function isHtmlFileName(name: string): boolean {
+  const extension = attachmentFileExtension(name);
+  return extension === "html" || extension === "htm";
+}
+
 export function rasterImageMimeType(name: string): string | null {
   const extension = attachmentFileExtension(name);
   return IMAGE_ATTACHMENT_EXTENSIONS.some((image) => image === extension) ? attachmentMimeTypeForName(name) : null;

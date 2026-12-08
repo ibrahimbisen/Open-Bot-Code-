@@ -30,6 +30,7 @@ import type {
   SidebarFilePreview,
   SidePanelPane,
 } from "../conversation-types";
+import { type FileLinkTarget, routeFileLink } from "../html-file-links";
 import { agentSkillsMode } from "../installed-skills-source";
 import { decodedPath, SHARED_FOLDER_PATH } from "../message-image-files";
 import { filePreviewQuoteId } from "../quoted-text";
@@ -625,6 +626,21 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     );
   }
 
+  function openFileLink(target: FileLinkTarget, openInApp: () => void) {
+    routeFileLink({
+      target,
+      serverId: deps.props.server?.id ?? "local",
+      hostedRuntime: Boolean(deps.props.runtime),
+      openInBrowser: (link) => {
+        const agent = conversationRuntime(deps.props).agent;
+        return link.kind === "shared"
+          ? agent.openSharedFile({ path: link.path, action: "open" })
+          : agent.openWorkspaceFile({ agentId: link.agentId, path: link.path, action: "open" });
+      },
+      openInApp,
+    });
+  }
+
   function openThreadFile(kind: "shared" | "workspace", agentId: string | undefined, path: string, asWritten?: string) {
     const written = asWritten && agentId ? () => openWorkspaceFile(asWritten, undefined, agentId) : undefined;
     if (kind === "shared") openSharedFile(path, "tab", written);
@@ -927,6 +943,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     attachmentDownloads,
     imageCopies,
     openSharedFile,
+    openFileLink,
     openThreadFile,
     openWorkspaceFile,
     openWorkspaceFolder,

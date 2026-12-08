@@ -179,6 +179,7 @@ export function ConversationTimeline() {
     changeMarkerActions,
     openAgentSettingRow,
     openSharedFile,
+    openFileLink,
     openWorkspaceFile,
     openQuote,
     openTaggedReference,
@@ -489,8 +490,13 @@ export function ConversationTimeline() {
               onOpenLink={(url) => void openExternalMessageUrl(url)}
               onPreview={(attachment) => void previewAttachment(attachment)}
               onAttachmentAction={attachmentAction}
-              onOpenSharedFile={(path) => openSharedFile(path)}
-              onOpenWorkspaceFile={(path) => openWorkspaceFile(path, undefined, current().exchange?.senderAgentId)}
+              onOpenSharedFile={(path) => openFileLink({ kind: "shared", path }, () => openSharedFile(path))}
+              onOpenWorkspaceFile={(path) => {
+                const agentId = current().exchange?.senderAgentId;
+                const openInApp = () => openWorkspaceFile(path, undefined, agentId);
+                if (agentId) openFileLink({ kind: "workspace", agentId, path }, openInApp);
+                else openInApp();
+              }}
               onOpenQuote={openQuote}
               onOpenTag={openTaggedReference}
               macWindowControls={props.platform === "darwin"}
@@ -509,7 +515,12 @@ export function ConversationTimeline() {
               onOpenLink={(url) => void openExternalMessageUrl(url)}
               onPreview={(attachment) => void previewAttachment(attachment)}
               onAttachmentAction={attachmentAction}
-              onOpenWorkspaceFile={(path) => openWorkspaceFile(path, undefined, props.agent?.id)}
+              onOpenWorkspaceFile={(path) => {
+                const agentId = props.agent?.id;
+                const openInApp = () => openWorkspaceFile(path, undefined, agentId);
+                if (agentId) openFileLink({ kind: "workspace", agentId, path }, openInApp);
+                else openInApp();
+              }}
               onOpenQuote={openQuote}
               onOpenTag={openTaggedReference}
               macWindowControls={props.platform === "darwin"}
@@ -1530,18 +1541,27 @@ export function ConversationTimeline() {
                             onOpenLink={(url) => void openExternalMessageUrl(url)}
                             onPreview={(attachment) => void previewAttachment(attachment)}
                             onAttachmentAction={attachmentAction}
-                            onOpenSharedFile={(path, asWritten) => openSharedFile(path, "tab", writtenFile(asWritten))}
+                            onOpenSharedFile={(path, asWritten) =>
+                              openFileLink({ kind: "shared", path }, () =>
+                                openSharedFile(path, "tab", writtenFile(asWritten)),
+                              )
+                            }
                             onOpenWorkspaceFile={
                               workspaceAgentId()
-                                ? (path, asWritten) =>
-                                    openWorkspaceFile(
-                                      path,
-                                      undefined,
-                                      workspaceAgentId(),
-                                      "tab",
-                                      turnAttachment(path),
-                                      writtenFile(asWritten),
-                                    )
+                                ? (path, asWritten) => {
+                                    const agentId = workspaceAgentId();
+                                    const openInApp = () =>
+                                      openWorkspaceFile(
+                                        path,
+                                        undefined,
+                                        agentId,
+                                        "tab",
+                                        turnAttachment(path),
+                                        writtenFile(asWritten),
+                                      );
+                                    if (agentId) openFileLink({ kind: "workspace", agentId, path }, openInApp);
+                                    else openInApp();
+                                  }
                                 : undefined
                             }
                             onOpenQuote={openQuote}

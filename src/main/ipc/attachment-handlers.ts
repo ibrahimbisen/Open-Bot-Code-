@@ -7,6 +7,7 @@ import {
   assertSupportedAttachmentName,
   attachmentFileExtension,
   IMAGE_ATTACHMENT_EXTENSIONS,
+  isHtmlFileName,
   isOpenableAttachmentName,
   MEDIA_ATTACHMENT_EXTENSIONS,
   MP4_ATTACHMENT_EXTENSIONS,
@@ -246,7 +247,7 @@ export function attachmentIpcHandlers({
             service.resolveSharedFile(parsed.path, { allowDirectory: parsed.action === "reveal", followLinks: true }),
           );
           await deliverLocalFile(sharedFile.path, sharedFile.name, parsed.action, () =>
-            openOrRevealPath(sharedFile.path),
+            isHtmlFileName(sharedFile.path) ? openPath(sharedFile.path) : openOrRevealPath(sharedFile.path),
           );
         },
         remote: async (parsed, serverId) => {
@@ -258,7 +259,7 @@ export function attachmentIpcHandlers({
         local: async (parsed) => {
           const workspaceFile = await runCauseEffect(service.resolveLocalWorkspaceFile(parsed.agentId, parsed.path));
           await deliverLocalFile(workspaceFile.path, workspaceFile.name, parsed.action, async () => {
-            if (workspaceFile.insideWorkspace) await openPath(workspaceFile.path);
+            if (workspaceFile.insideWorkspace || isHtmlFileName(workspaceFile.path)) await openPath(workspaceFile.path);
             else shell.showItemInFolder(workspaceFile.path);
           });
         },
