@@ -32,6 +32,7 @@ pub const METHODS: &[&str] = &[
     "workflows:walk.endedWithoutAnswer",
     "workflows:walk.unsupportedNode",
     "workflows:walk.text",
+    "workflows:runstore.scenario",
     "workflows:routine.skipMissed",
     "workflows:routine.missedOccurrences",
     "workflows:routine.timerDelay",
@@ -227,6 +228,7 @@ pub fn call(method: &str, params: &Value) -> Result<Value, WorkflowError> {
             crate::receipts::receipt_cutoff(at).map(Value::from).map_err(WorkflowError::failed)
         }
         m if m.starts_with("workflows:walk.") => walk(&m["workflows:walk.".len()..], params),
+        "workflows:runstore.scenario" => Ok(crate::runstore::run_scenario(params)),
         "workflows:routine.skipMissed" => sched(crate::routines::run_scenario(params)),
         "workflows:routine.missedOccurrences" => {
             let p: ScheduleParams = decode(params)?;
