@@ -292,6 +292,7 @@ const DESKTOP = [
     "live-page-host-smoke",
     "live-page-previews-smoke",
     "claude-chrome-e2e",
+    "project-scaffold-e2e",
   ].map((script) => ({ name: script, command: [`scripts/${script}.ts`] })),
 ];
 

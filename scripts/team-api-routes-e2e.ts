@@ -413,6 +413,10 @@ import {
 } from "@codebot/contracts/team-protocol/pending-prompts-v1";
 import { PHONE_FEEDBACK_CAPABILITY, PHONE_FEEDBACK_ROUTES } from "@codebot/contracts/team-protocol/phone-feedback-v1";
 import {
+  PROJECT_SCAFFOLD_CAPABILITY,
+  PROJECT_SCAFFOLD_ROUTES,
+} from "@codebot/contracts/team-protocol/project-scaffold-v1";
+import {
   PROMPT_CACHE_TTL_CAPABILITY,
   PROMPT_CACHE_TTL_PI_CAPABILITY,
 } from "@codebot/contracts/team-protocol/prompt-cache-ttl-v1";
@@ -644,6 +648,10 @@ import { ModelNames } from "../src/main/model-names";
 import { ModelReleaseCatalog, ModelVisibility } from "../src/main/model-visibility";
 import type { PasswordManagerDriver } from "../src/main/password-managers/driver";
 import { PasswordManagersService } from "../src/main/password-managers/password-managers-service";
+import {
+  createProjectScaffoldPreferenceStore,
+  projectScaffoldControl,
+} from "../src/main/project-scaffold-preference-store";
 import { ProviderAccountsHost } from "../src/main/provider-accounts-host";
 import { ProviderCredentialStore } from "../src/main/provider-credential-store";
 import {
@@ -3043,6 +3051,9 @@ try {
       ),
       cacheExpiryCompaction: cacheExpiryCompactionControl(
         createCacheExpiryCompactionPreferenceStore(join(root, "cache-expiry-compaction.json")),
+      ),
+      projectScaffold: projectScaffoldControl(
+        createProjectScaffoldPreferenceStore(join(root, "project-scaffold.json")),
       ),
       claudeCompactWindow: claudeCompactWindowControl(
         createClaudeCompactWindowPreferenceStore(join(root, "claude-compact-window.json")),
@@ -10036,6 +10047,88 @@ try {
         isDeepStrictEqual(on.body, { enabled: true }),
       [summary(member), summary(memberRead), summary(noCapability), summary(on)],
     );
+  }
+
+  {
+    const capabilities = [PROJECT_SCAFFOLD_CAPABILITY];
+    const scaffoldFile = join(root, "project-scaffold.json");
+    const read = (token: string) =>
+      call("POST", PROJECT_SCAFFOLD_ROUTES.settings, { token, protocol: TEAM_PROTOCOL_V10, json: {}, capabilities });
+    const update = (token: string, json: Json, withCapability = true) =>
+      call("POST", PROJECT_SCAFFOLD_ROUTES.update, {
+        token,
+        protocol: TEAM_PROTOCOL_V10,
+        json,
+        ...(withCapability ? { capabilities } : {}),
+      });
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
+      protocol: TEAM_PROTOCOL_V10,
+      headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES),
+    });
+    const defaults = await read(adaToken);
+    check(
+      "the host advertises project-scaffold-v1, and an admin reads the default: the built-in template and the file map are on",
+      decodeTeamProtocolSupportExpanded(compatibility.body).capabilities.includes(PROJECT_SCAFFOLD_CAPABILITY) &&
+        defaults.status === 200 &&
+        isDeepStrictEqual(defaults.body, { templateCopy: true, templateFolder: "", fileMap: true }),
+      [summary(compatibility), summary(defaults)],
+    );
+    const unsupported = await update(adaToken, { templateCopy: false, templateFolder: "", fileMap: true }, false);
+    const memberRead = await read(bobToken);
+    const memberSet = await update(bobToken, { templateCopy: false, templateFolder: "", fileMap: true });
+    const invalid = await update(adaToken, { templateCopy: "yes", templateFolder: "", fileMap: true });
+    check(
+      "the project files refuse a client without the capability, a member, and a wrong value, and nothing is saved",
+      errorIs(unsupported, 400, sourceText("error.team.projectScaffoldUnsupported")) &&
+        errorIs(memberRead, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
+        invalid.status === 400 &&
+        !existsSync(scaffoldFile),
+      [summary(unsupported), summary(memberRead), summary(memberSet), summary(invalid)],
+    );
+    const switches = await update(adaToken, { templateCopy: false, templateFolder: "", fileMap: false });
+    const template = join(root, "templates", "web");
+    mkdirSync(join(template, ".claude"), { recursive: true });
+    writeFileSync(join(template, "CLAUDE.md"), "# Web template\n");
+    const empty = join(root, "templates", "empty");
+    mkdirSync(empty, { recursive: true });
+    const adminFolder = await update(adaToken, { templateCopy: true, templateFolder: template, fileMap: true });
+    const ownerEmpty = await update(owner.sessionToken, { templateCopy: true, templateFolder: empty, fileMap: true });
+    const ownerHome = await update(owner.sessionToken, {
+      templateCopy: true,
+      templateFolder: homedir(),
+      fileMap: true,
+    });
+    const ownerRelative = await update(owner.sessionToken, {
+      templateCopy: true,
+      templateFolder: "templates/web",
+      fileMap: true,
+    });
+    check(
+      "an admin turns both switches off; only the owner can change the template folder, and the host refuses a folder with no template, the home folder and a relative path",
+      switches.status === 200 &&
+        isDeepStrictEqual(switches.body, { templateCopy: false, templateFolder: "", fileMap: false }) &&
+        errorIs(adminFolder, 403, sourceText("error.team.ownerRequired")) &&
+        errorIs(ownerEmpty, 400, sourceText("error.team.projectTemplateFolderInvalid")) &&
+        errorIs(ownerHome, 400, sourceText("error.team.projectTemplateFolderInvalid")) &&
+        errorIs(ownerRelative, 400, sourceText("error.team.projectTemplateFolderInvalid")),
+      [summary(switches), summary(adminFolder), summary(ownerEmpty), summary(ownerHome), summary(ownerRelative)],
+    );
+    const wanted = { templateCopy: true, templateFolder: template, fileMap: true };
+    const saved = await update(owner.sessionToken, wanted);
+    const reloaded = createProjectScaffoldPreferenceStore(scaffoldFile);
+    await runCauseEffect(reloaded.load());
+    const adminToggle = await update(adaToken, { ...wanted, fileMap: false });
+    check(
+      "the owner sets a template folder, the host saves it and a restart reads it, and an admin can still turn a switch with that folder",
+      saved.status === 200 &&
+        isDeepStrictEqual(saved.body, wanted) &&
+        isDeepStrictEqual(reloaded.get(), wanted) &&
+        adminToggle.status === 200 &&
+        isDeepStrictEqual(adminToggle.body, { ...wanted, fileMap: false }),
+      [summary(saved), summary(adminToggle)],
+    );
+    await update(owner.sessionToken, { templateCopy: true, templateFolder: "", fileMap: true });
   }
 
   {

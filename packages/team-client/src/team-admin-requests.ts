@@ -114,6 +114,7 @@ import {
   decodeMcpSignInStates,
   decodeMcpSignInStatus,
   decodeMcpTestResult,
+  decodeProjectScaffoldSetting,
   decodePromptCacheTtlSetting,
   decodeProviderAccountCodeLoginStart,
   decodeProviderAccountCodeLoginStatus,
@@ -195,6 +196,7 @@ import {
   type PasswordManagerConnectInput,
   type PasswordManagerId,
   type PasswordManagerStatus,
+  type ProjectScaffoldSetting,
   type PromptCacheTtl,
   type PromptCacheTtlSetting,
   type ProviderAccountCodeLoginStart,
@@ -379,6 +381,7 @@ import { MODEL_NAMES_ROUTES } from "@codebot/contracts/team-protocol/model-names
 import { MODEL_VISIBILITY_ROUTES } from "@codebot/contracts/team-protocol/model-visibility-v1";
 import { ONEPASSWORD_CONNECTOR_ROUTES } from "@codebot/contracts/team-protocol/onepassword-connector-v1";
 import { PASSWORD_MANAGERS_ROUTES } from "@codebot/contracts/team-protocol/password-managers-v1";
+import { PROJECT_SCAFFOLD_ROUTES } from "@codebot/contracts/team-protocol/project-scaffold-v1";
 import { PROMPT_CACHE_TTL_ROUTES } from "@codebot/contracts/team-protocol/prompt-cache-ttl-v1";
 import { PROVIDER_ACCOUNT_CODE_ROUTES } from "@codebot/contracts/team-protocol/provider-account-code-v1";
 import { PROVIDER_ACCOUNT_KEYS_ROUTES } from "@codebot/contracts/team-protocol/provider-account-keys-v1";
@@ -1071,6 +1074,19 @@ export function setHostPromptCacheTtl(
   ttl: PromptCacheTtl,
 ): Effect.Effect<PromptCacheTtlSetting, TeamAdminRequestError> {
   return adminCall(() => request("POST", PROMPT_CACHE_TTL_ROUTES.update, decodePromptCacheTtlSetting, { ttl }));
+}
+
+export function getHostProjectScaffold(
+  request: TeamApiRequest,
+): Effect.Effect<ProjectScaffoldSetting, TeamAdminRequestError> {
+  return adminCall(() => request("POST", PROJECT_SCAFFOLD_ROUTES.settings, decodeProjectScaffoldSetting, {}));
+}
+
+export function setHostProjectScaffold(
+  request: TeamApiRequest,
+  setting: ProjectScaffoldSetting,
+): Effect.Effect<ProjectScaffoldSetting, TeamAdminRequestError> {
+  return adminCall(() => request("POST", PROJECT_SCAFFOLD_ROUTES.update, decodeProjectScaffoldSetting, { ...setting }));
 }
 
 export function getHostCacheExpiryCompaction(

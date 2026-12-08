@@ -738,6 +738,7 @@ function ServerSettings() {
           memoryReview={{}}
           skillLearning={{}}
           browsingMemory={{}}
+          projectScaffold={{}}
           hostPromptCacheTtl={{}}
           claudeUserSetup={{}}
           claudeChrome={{}}

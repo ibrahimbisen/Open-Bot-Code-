@@ -268,6 +268,7 @@ import { MODEL_STEERING_CAPABILITY } from "@codebot/contracts/team-protocol/mode
 import { MODEL_VISIBILITY_KEPT_CAPABILITY } from "@codebot/contracts/team-protocol/model-visibility-kept-v1";
 import { type OptionalTeamEvent, optionalTeamEvent } from "@codebot/contracts/team-protocol/optional-events";
 import { OWNER_TRANSFER_CAPABILITY } from "@codebot/contracts/team-protocol/owner-transfer-v1";
+import { PROJECT_SCAFFOLD_CAPABILITY } from "@codebot/contracts/team-protocol/project-scaffold-v1";
 import {
   PROJECT_AGENT_PLACEMENT_CAPABILITY,
   PROJECT_PROVIDER_USE_CAPABILITY,
@@ -508,6 +509,7 @@ import { routePasswordManagers } from "./team-api/route-password-managers";
 import { routePendingApproval } from "./team-api/route-pending-approval";
 import { routePendingPrompts } from "./team-api/route-pending-prompts";
 import { routePhoneFeedback } from "./team-api/route-phone-feedback";
+import { routeProjectScaffold } from "./team-api/route-project-scaffold";
 import { routeProjects } from "./team-api/route-projects";
 import { routePromptCacheTtl } from "./team-api/route-prompt-cache-ttl";
 import {
@@ -1432,6 +1434,7 @@ export class TeamApiServer {
       if ((await routeClaudeChrome(context, this.#options.admin)) === "handled") return;
       if ((await routeClaudeCompactWindow(context, this.#options.admin)) === "handled") return;
       if ((await routeCacheExpiryCompaction(context, this.#options.admin)) === "handled") return;
+      if ((await routeProjectScaffold(context, this.#options.admin)) === "handled") return;
       if ((await routeAdvancedFeatures(context, this.#options.admin)) === "handled") return;
       if ((await routeBrowserSwitch(context, this.#options.admin)) === "handled") return;
       if ((await routeBrowserTabLimit(context, this.#options.admin)) === "handled") return;
@@ -3031,6 +3034,7 @@ export class TeamApiServer {
         if (capability === ADVANCED_FEATURES_CAPABILITY) return this.#options.admin?.advancedFeatures !== undefined;
         if (capability === CACHE_EXPIRY_COMPACTION_CAPABILITY)
           return this.#options.admin?.cacheExpiryCompaction !== undefined;
+        if (capability === PROJECT_SCAFFOLD_CAPABILITY) return this.#options.admin?.projectScaffold !== undefined;
         if (capability === PROVIDER_ENVIRONMENT_CAPABILITY)
           return this.#options.admin?.providerEnvironment !== undefined;
         if (capability === PROVIDER_INSTANCES_CAPABILITY) return this.#options.admin?.providerInstances !== undefined;

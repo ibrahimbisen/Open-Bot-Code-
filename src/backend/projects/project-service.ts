@@ -65,6 +65,7 @@ import {
   toProjectFailed,
 } from "./project-operations";
 import type { ProjectProviderUseStore } from "./project-provider-use";
+import { copyProjectTemplate } from "./project-scaffold";
 import { ProjectStore } from "./project-store";
 
 type ProjectAgentHost = Pick<
@@ -129,6 +130,10 @@ function accessFor(level: ProjectSummary["accessLevel"]): "full" | "workspace" {
 
 function withoutWorkspace(project: ProjectSummary, agentId: string): Record<string, string> {
   return Object.fromEntries(Object.entries(project.agentWorkspaces ?? {}).filter(([id]) => id !== agentId));
+}
+
+function scaffoldFolders(folders: readonly string[]): void {
+  for (const folder of folders) Effect.runFork(copyProjectTemplate(folder, "project"));
 }
 
 function runtimeOf(agent: AgentSummary): ProjectRuntime {
@@ -510,6 +515,7 @@ export class ProjectService implements ProjectOperations {
         throw error;
       }
       this.#changed(project);
+      scaffoldFolders(projectFolders(project));
       return this.#detail(project);
     });
   }
@@ -597,6 +603,7 @@ export class ProjectService implements ProjectOperations {
         for (const agentId of next.agentIds)
           await runCauseEffect(this.#options.agents.updateAgent({ agentId, access: accessFor(next.accessLevel) }));
       this.#changed(next);
+      if (change.mainFolder !== undefined) scaffoldFolders([change.mainFolder]);
       return this.#detail(next);
     });
   }
@@ -668,6 +675,7 @@ export class ProjectService implements ProjectOperations {
       const replaced = project.additionalFolders.filter((folder) => !kept.includes(folder));
       const next = this.#update(project.id, { additionalFolders: [...kept, path] });
       this.#changed(next);
+      scaffoldFolders([path]);
       return { outcome: "added", path, replaced, detail: await this.#detail(next) };
     });
   }

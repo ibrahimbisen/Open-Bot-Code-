@@ -124,6 +124,7 @@ import {
   getHostModelNames,
   getHostModelVisibility,
   getHostPersonality,
+  getHostProjectScaffold,
   getHostPromptCacheTtl,
   getHostProviderEnvironment,
   getHostProviderInstance,
@@ -143,6 +144,7 @@ import {
   setHostModelName,
   setHostModelVisibility,
   setHostPersonality,
+  setHostProjectScaffold,
   setHostPromptCacheTtl,
   setHostProviderEnvironment,
   setHostProviderInstance,
@@ -288,6 +290,7 @@ import type { HostBrowsingMemoryCalls } from "../servers/ServerBrowsingMemorySet
 import type { HostMemoryLimitCalls } from "../servers/ServerMemoryLimitSetting";
 import type { HostMemoryReviewCalls } from "../servers/ServerMemoryReviewSetting";
 import type { OwnerTransferCalls } from "../servers/ServerOwnerTransferSection";
+import type { HostProjectScaffoldCalls } from "../servers/ServerProjectScaffoldSetting";
 import type { HostAgentAccessCalls } from "../servers/ServerRolesSection";
 import type { ServerSettingsSection } from "../servers/ServerSettingsModal";
 import type { HostSignalHomeCalls } from "../servers/ServerSignalHomeSetting";
@@ -1623,6 +1626,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     setBrowsingMemory: async (enabled, serverId) =>
       runTeamEffect(
         setHostBrowsingMemory(hostRequest(serverId), enabled).pipe(Effect.mapError((error) => error.cause)),
+      ),
+  };
+  const hostProjectScaffoldCalls: HostProjectScaffoldCalls = {
+    getProjectScaffold: async (serverId) =>
+      runTeamEffect(getHostProjectScaffold(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setProjectScaffold: async (setting, serverId) =>
+      runTeamEffect(
+        setHostProjectScaffold(hostRequest(serverId), setting).pipe(Effect.mapError((error) => error.cause)),
       ),
   };
   const hostPromptCacheTtlCalls: HostPromptCacheTtlCalls = {
@@ -3382,6 +3393,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         memoryReview={{ calls: hostMemoryReviewCalls }}
                         skillLearning={{ calls: hostSkillLearningCalls }}
                         browsingMemory={{ calls: hostBrowsingMemoryCalls }}
+                        projectScaffold={{ calls: hostProjectScaffoldCalls }}
                         hostPromptCacheTtl={{ calls: hostPromptCacheTtlCalls }}
                         claudeUserSetup={{ calls: hostClaudeUserSetupCalls }}
                         claudeChrome={{ calls: hostClaudeChromeCalls }}

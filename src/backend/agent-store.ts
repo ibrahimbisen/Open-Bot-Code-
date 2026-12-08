@@ -81,6 +81,7 @@ import { automationRoot } from "./automation-command";
 import { type CodeBotDatabase, type ProviderSession, stableThreadId } from "./codebot-database";
 import type { AgentModelChange } from "./database/agent-roster";
 import { isPathInside } from "./path-containment";
+import { copyProjectTemplate } from "./projects/project-scaffold";
 import { isRecord } from "./protocol";
 import { StoredStateFailure, storedIO, storedSync } from "./stored-state-effects";
 
@@ -343,6 +344,8 @@ export class AgentStore {
         yield* storedIO(() => rm(record.workspacePath, { recursive: true, force: true }));
         throw error;
       }
+      if (record.projectId === undefined)
+        yield* Effect.forkDetach(copyProjectTemplate(record.workspacePath, "agent-folder"));
       return { ...record };
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });

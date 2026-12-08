@@ -994,6 +994,7 @@ function withoutTurnContextParams(params: unknown): DynamicRecord {
     sectionTeammates: _section,
     savedLogins: _logins,
     turnStyleReminder: _style,
+    fileMapNote: _fileMap,
     ...rest
   } = params;
   return rest;

@@ -148,6 +148,7 @@
 ### additionalDirectories and folders
 
 - `readThreadConfig` (claude-client.ts ~3581) sets `additionalDirectories = [...new Set([cwd, ...runtimeWorkspaceRoots])]`.
+- `claudeSdkDirectories` removes the `configIsolatedRoots` folders (a project agent's own folder) from the SDK `additionalDirectories` when the setting sources include `project`, so that folder's `.claude/` does not load in the project. `ThreadLifecycle` sends `configIsolatedRoots` and the `fileMapNote` (see docs/architecture/agents.md, "Project template and file map").
 - Claude passes `additionalDirectories` to the SDK options (~1697). In Workspace only mode they also become writable roots in the sandbox (`claudeWorkspaceSandbox(config.additionalDirectories, ...)`, ~1640).
 - ACP sends `additionalDirectories` in `session/new`, `session/resume` and `session/load` only when the agent reports `sessionCapabilities.additionalDirectories` (acp-client.ts ~1731-1734). A flavor with `workspaceAsAdditionalDirectory` puts `cwd` first (~1930).
 - Folder list for the agent: `workspaceWritableRoots(agent, sharedRoot)` (agent/workspace-sandbox.ts ~54) gives `[workspacePath, sharedRoot, ...existingAgentFolders]`.

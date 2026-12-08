@@ -362,6 +362,18 @@ export const messages = defineMessages("server", {
   "server.settings.browsingMemoryDescription":
     "When you control an agent's browser, the agent learns how sites work from the pages and buttons you use. Typed text is not kept.",
   "server.settings.browsingMemoryLoadFailed": "Could not load the browsing setting.",
+  "server.settings.projectFilesCard": "Project files",
+  "server.settings.projectTemplate": "Project template",
+  "server.settings.projectTemplateDescription":
+    "Copy CLAUDE.md and the .claude folder into a project folder that has neither. A new agent gets only the .claude folder in its own folder. Files that exist are never changed.",
+  "server.settings.projectTemplateFolder": "Template folder",
+  "server.settings.projectTemplateFolderDescription":
+    "A folder on the server with CLAUDE.md or a .claude folder. Leave it empty to use the built-in template. Only the server owner can change it.",
+  "server.settings.projectTemplateFolderPlaceholder": "Built-in template",
+  "server.settings.fileMap": "File map",
+  "server.settings.fileMapDescription":
+    "Keep a short list of the files of each project in {path}, so agents find files faster. A file that you wrote there is never replaced.",
+  "server.settings.projectFilesLoadFailed": "Could not load the project file settings.",
   "server.settings.rolesTitle": "Permissions",
   "server.settings.rolesDescription":
     "Choose the agents that members can use. A member gets the highest access of Everyone and of their roles. Owners and admins can use all agents. With no access set, members use only the agents that they created.",

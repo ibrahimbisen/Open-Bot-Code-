@@ -80,6 +80,7 @@ import { ONEPASSWORD_CONNECTOR_ROUTES } from "@codebot/contracts/team-protocol/o
 import { PASSWORD_MANAGERS_ROUTES } from "@codebot/contracts/team-protocol/password-managers-v1";
 import { PENDING_APPROVAL_ROUTES } from "@codebot/contracts/team-protocol/pending-approval-v1";
 import { PENDING_PROMPTS_ROUTES } from "@codebot/contracts/team-protocol/pending-prompts-v1";
+import { PROJECT_SCAFFOLD_ROUTES } from "@codebot/contracts/team-protocol/project-scaffold-v1";
 import { PROMPT_CACHE_TTL_ROUTES } from "@codebot/contracts/team-protocol/prompt-cache-ttl-v1";
 import { PROVIDER_ACCOUNT_MODELS_ROUTES } from "@codebot/contracts/team-protocol/provider-account-models-v1";
 import { PROVIDER_ACCOUNT_POOL_ROUTES } from "@codebot/contracts/team-protocol/provider-account-pool-v1";
@@ -163,6 +164,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   PROMPT_CACHE_TTL_ROUTES.settings,
   CLAUDE_COMPACT_WINDOW_ROUTES.settings,
   CACHE_EXPIRY_COMPACTION_ROUTES.settings,
+  PROJECT_SCAFFOLD_ROUTES.settings,
   PROVIDER_ENVIRONMENT_ROUTES.settings,
   PROVIDER_INSTANCES_ROUTES.settings,
   MODEL_VISIBILITY_ROUTES.settings,
