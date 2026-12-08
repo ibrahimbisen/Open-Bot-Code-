@@ -1,0 +1,95 @@
+[
+ {
+  "event": "notification",
+  "method": "turn/started",
+  "params": {
+   "threadId": "p0-thread-1",
+   "turn": {
+    "id": "p0-turn-1"
+   }
+  }
+ },
+ {
+  "event": "request",
+  "id": "<id>",
+  "method": "item/commandExecution/requestApproval",
+  "params": {
+   "threadId": "p0-thread-1",
+   "turnId": "p0-turn-1",
+   "itemId": "approval-p0-turn-1",
+   "command": "git push origin v1.0.0",
+   "cwd": "/tmp",
+   "reason": "Push the release tag so the build can start."
+  },
+  "aborted": false
+ },
+ {
+  "event": "notification",
+  "method": "item/started",
+  "params": {
+   "threadId": "p0-thread-1",
+   "turnId": "p0-turn-1",
+   "item": {
+    "type": "agentMessage",
+    "id": "message-p0-turn-1",
+    "text": "",
+    "phase": "final_answer"
+   }
+  }
+ },
+ {
+  "event": "notification",
+  "method": "item/agentMessage/delta",
+  "params": {
+   "threadId": "p0-thread-1",
+   "turnId": "p0-turn-1",
+   "itemId": "message-p0-turn-1",
+   "delta": "The each "
+  }
+ },
+ {
+  "event": "notification",
+  "method": "item/agentMessage/delta",
+  "params": {
+   "threadId": "p0-thread-1",
+   "turnId": "p0-turn-1",
+   "itemId": "message-p0-turn-1",
+   "delta": "server - "
+  }
+ },
+ {
+  "event": "notification",
+  "method": "item/agentMessage/delta",
+  "params": {
+   "threadId": "p0-thread-1",
+   "turnId": "p0-turn-1",
+   "itemId": "message-p0-turn-1",
+   "delta": "reads Then "
+  }
+ },
+ {
+  "event": "notification",
+  "method": "item/completed",
+  "params": {
+   "threadId": "p0-thread-1",
+   "turnId": "p0-turn-1",
+   "item": {
+    "type": "agentMessage",
+    "id": "message-p0-turn-1",
+    "text": "The each server - reads Then ",
+    "phase": "final_answer"
+   }
+  }
+ },
+ {
+  "event": "notification",
+  "method": "turn/completed",
+  "params": {
+   "threadId": "p0-thread-1",
+   "turn": {
+    "id": "p0-turn-1",
+    "status": "completed"
+   }
+  }
+ }
+]

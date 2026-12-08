@@ -68,3 +68,18 @@ async fn replay(trace: &str, expected: &str) {
 async fn codex_basic_trace() {
     replay(include_str!("fixtures/codex-basic.jsonl"), include_str!("fixtures/codex-basic.events.json")).await;
 }
+
+#[tokio::test]
+async fn ts_prompt_trace() {
+    replay(include_str!("fixtures/ts-prompt.jsonl"), include_str!("fixtures/ts-prompt.events.json")).await;
+}
+
+#[tokio::test]
+async fn ts_interrupt_trace() {
+    replay(include_str!("fixtures/ts-interrupt.jsonl"), include_str!("fixtures/ts-interrupt.events.json")).await;
+}
+
+#[tokio::test]
+async fn ts_resume_trace() {
+    replay(include_str!("fixtures/ts-resume.jsonl"), include_str!("fixtures/ts-resume.events.json")).await;
+}

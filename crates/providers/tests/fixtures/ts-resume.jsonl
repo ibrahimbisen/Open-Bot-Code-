@@ -1,0 +1,21 @@
+{"dir":"out","msg":{"method":"initialize","id":1,"params":{"clientInfo":{"name":"codebot","title":"CodeBot","version":"0.1.0"},"capabilities":{"experimentalApi":true}}}}
+{"dir":"in","msg":{"id":1,"result":{}}}
+{"dir":"out","msg":{"method":"initialized","params":{}}}
+{"dir":"out","msg":{"method":"thread/start","id":2,"params":{"cwd":"/w"}}}
+{"dir":"in","msg":{"id":2,"result":{"thread":{"id":"p0-thread-1","turns":[]}}}}
+{"dir":"out","msg":{"method":"thread/unsubscribe","id":3,"params":{"threadId":"p0-thread-1"}}}
+{"dir":"in","msg":{"id":3,"result":{"status":"Unsubscribed"}}}
+{"dir":"out","msg":{"method":"thread/resume","id":4,"params":{"threadId":"p0-thread-1","cwd":"/w","model":"gpt-5.5","excludeTurns":true}}}
+{"dir":"in","msg":{"id":4,"result":{"thread":{"id":"p0-thread-1","turns":[]}}}}
+{"dir":"out","msg":{"method":"thread/read","id":5,"params":{"threadId":"p0-thread-1","includeTurns":false}}}
+{"dir":"in","msg":{"id":5,"result":{"thread":{"id":"p0-thread-1","turns":[]}}}}
+{"dir":"out","msg":{"method":"thread/turns/list","id":6,"params":{"threadId":"p0-thread-1","limit":10,"sortDirection":"desc","itemsView":"notLoaded"}}}
+{"dir":"in","msg":{"id":6,"result":{"data":[],"nextCursor":null}}}
+{"dir":"out","msg":{"method":"turn/start","id":7,"params":{"threadId":"p0-thread-1","input":[{"type":"text","text":"again"}]}}}
+{"dir":"in","msg":{"id":7,"result":{"turn":{"id":"p0-turn-1","status":"inProgress","items":[]}}}}
+{"dir":"in","msg":{"method":"turn/started","params":{"threadId":"p0-thread-1","turn":{"id":"p0-turn-1"}}}}
+{"dir":"in","msg":{"method":"item/started","params":{"threadId":"p0-thread-1","turnId":"p0-turn-1","item":{"type":"agentMessage","id":"message-p0-turn-1","text":"","phase":"final_answer"}}}}
+{"dir":"in","msg":{"method":"item/agentMessage/delta","params":{"threadId":"p0-thread-1","turnId":"p0-turn-1","itemId":"message-p0-turn-1","delta":"The each "}}}
+{"dir":"in","msg":{"method":"item/agentMessage/delta","params":{"threadId":"p0-thread-1","turnId":"p0-turn-1","itemId":"message-p0-turn-1","delta":"server - "}}}
+{"dir":"in","msg":{"method":"item/completed","params":{"threadId":"p0-thread-1","turnId":"p0-turn-1","item":{"type":"agentMessage","id":"message-p0-turn-1","text":"The each server - ","phase":"final_answer"}}}}
+{"dir":"in","msg":{"method":"turn/completed","params":{"threadId":"p0-thread-1","turn":{"id":"p0-turn-1","status":"completed"}}}}

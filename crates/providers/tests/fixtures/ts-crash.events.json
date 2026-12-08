@@ -1,0 +1,11 @@
+[
+ {
+  "event": "diagnostic",
+  "message": "thread 'main' panicked at src/server.rs:10:5: simulated crash"
+ },
+ {
+  "event": "exit",
+  "message": "Codex App Server exited with code 101.",
+  "detail": "thread 'main' panicked at src/server.rs:10:5: simulated crash"
+ }
+]

@@ -1,0 +1,4 @@
+{"dir":"out","msg":{"method":"initialize","id":1,"params":{"clientInfo":{"name":"codebot","title":"CodeBot","version":"0.1.0"},"capabilities":{"experimentalApi":true}}}}
+{"dir":"in","msg":{"id":1,"result":{}}}
+{"dir":"out","msg":{"method":"initialized","params":{}}}
+{"dir":"out","msg":{"method":"debug/crash","id":2,"params":{}}}

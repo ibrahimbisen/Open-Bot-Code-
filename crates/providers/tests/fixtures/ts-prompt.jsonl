@@ -1,0 +1,20 @@
+{"dir":"out","msg":{"method":"initialize","id":1,"params":{"clientInfo":{"name":"codebot","title":"CodeBot","version":"0.1.0"},"capabilities":{"experimentalApi":true}}}}
+{"dir":"in","msg":{"id":1,"result":{}}}
+{"dir":"out","msg":{"method":"initialized","params":{}}}
+{"dir":"out","msg":{"method":"account/read","id":2,"params":{"refreshToken":false}}}
+{"dir":"in","msg":{"id":2,"result":{"account":{"type":"chatgpt","email":"codex@example.com"}}}}
+{"dir":"out","msg":{"method":"model/list","id":3,"params":{"includeHidden":false}}}
+{"dir":"in","msg":{"id":3,"result":{"data":[{"model":"gpt-5.5","displayName":"GPT-5.5","supportedReasoningEfforts":[{"reasoningEffort":"low"}],"defaultReasoningEffort":"low"}]}}}
+{"dir":"out","msg":{"method":"thread/start","id":4,"params":{"cwd":"/w","model":"gpt-5.5"}}}
+{"dir":"in","msg":{"id":4,"result":{"thread":{"id":"p0-thread-1","turns":[]}}}}
+{"dir":"out","msg":{"method":"turn/start","id":5,"params":{"threadId":"p0-thread-1","input":[{"type":"text","text":"run it [approval]"}]}}}
+{"dir":"in","msg":{"id":5,"result":{"turn":{"id":"p0-turn-1","status":"inProgress","items":[]}}}}
+{"dir":"in","msg":{"method":"turn/started","params":{"threadId":"p0-thread-1","turn":{"id":"p0-turn-1"}}}}
+{"dir":"in","msg":{"id":"fake-request-1","method":"item/commandExecution/requestApproval","params":{"threadId":"p0-thread-1","turnId":"p0-turn-1","itemId":"approval-p0-turn-1","command":"git push origin v1.0.0","cwd":"/tmp","reason":"Push the release tag so the build can start."}}}
+{"dir":"respond","result":{"decision":"accept"},"msg":{"id":"fake-request-1","result":{"decision":"accept"}}}
+{"dir":"in","msg":{"method":"item/started","params":{"threadId":"p0-thread-1","turnId":"p0-turn-1","item":{"type":"agentMessage","id":"message-p0-turn-1","text":"","phase":"final_answer"}}}}
+{"dir":"in","msg":{"method":"item/agentMessage/delta","params":{"threadId":"p0-thread-1","turnId":"p0-turn-1","itemId":"message-p0-turn-1","delta":"The each "}}}
+{"dir":"in","msg":{"method":"item/agentMessage/delta","params":{"threadId":"p0-thread-1","turnId":"p0-turn-1","itemId":"message-p0-turn-1","delta":"server - "}}}
+{"dir":"in","msg":{"method":"item/agentMessage/delta","params":{"threadId":"p0-thread-1","turnId":"p0-turn-1","itemId":"message-p0-turn-1","delta":"reads Then "}}}
+{"dir":"in","msg":{"method":"item/completed","params":{"threadId":"p0-thread-1","turnId":"p0-turn-1","item":{"type":"agentMessage","id":"message-p0-turn-1","text":"The each server - reads Then ","phase":"final_answer"}}}}
+{"dir":"in","msg":{"method":"turn/completed","params":{"threadId":"p0-thread-1","turn":{"id":"p0-turn-1","status":"completed"}}}}

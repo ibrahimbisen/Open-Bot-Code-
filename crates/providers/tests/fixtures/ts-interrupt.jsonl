@@ -1,0 +1,14 @@
+{"dir":"out","msg":{"method":"initialize","id":1,"params":{"clientInfo":{"name":"codebot","title":"CodeBot","version":"0.1.0"},"capabilities":{"experimentalApi":true}}}}
+{"dir":"in","msg":{"id":1,"result":{}}}
+{"dir":"out","msg":{"method":"initialized","params":{}}}
+{"dir":"out","msg":{"method":"thread/start","id":2,"params":{"cwd":"/w"}}}
+{"dir":"in","msg":{"id":2,"result":{"thread":{"id":"p0-thread-1","turns":[]}}}}
+{"dir":"out","msg":{"method":"turn/start","id":3,"params":{"threadId":"p0-thread-1","input":[{"type":"text","text":"go"}]}}}
+{"dir":"in","msg":{"id":3,"result":{"turn":{"id":"p0-turn-1","status":"inProgress","items":[]}}}}
+{"dir":"in","msg":{"method":"turn/started","params":{"threadId":"p0-thread-1","turn":{"id":"p0-turn-1"}}}}
+{"dir":"in","msg":{"method":"item/started","params":{"threadId":"p0-thread-1","turnId":"p0-turn-1","item":{"type":"agentMessage","id":"message-p0-turn-1","text":"","phase":"final_answer"}}}}
+{"dir":"in","msg":{"method":"item/agentMessage/delta","params":{"threadId":"p0-thread-1","turnId":"p0-turn-1","itemId":"message-p0-turn-1","delta":"The each "}}}
+{"dir":"out","msg":{"method":"turn/interrupt","id":4,"params":{"threadId":"p0-thread-1","turnId":"p0-turn-1"}}}
+{"dir":"in","msg":{"id":4,"result":{}}}
+{"dir":"in","msg":{"method":"item/completed","params":{"threadId":"p0-thread-1","turnId":"p0-turn-1","item":{"type":"agentMessage","id":"message-p0-turn-1","text":"The each ","phase":"final_answer"}}}}
+{"dir":"in","msg":{"method":"turn/completed","params":{"threadId":"p0-thread-1","turn":{"id":"p0-turn-1","status":"interrupted"}}}}

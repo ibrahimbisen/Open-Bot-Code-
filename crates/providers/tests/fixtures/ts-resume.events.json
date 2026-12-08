@@ -1,0 +1,71 @@
+[
+ {
+  "event": "notification",
+  "method": "turn/started",
+  "params": {
+   "threadId": "p0-thread-1",
+   "turn": {
+    "id": "p0-turn-1"
+   }
+  }
+ },
+ {
+  "event": "notification",
+  "method": "item/started",
+  "params": {
+   "threadId": "p0-thread-1",
+   "turnId": "p0-turn-1",
+   "item": {
+    "type": "agentMessage",
+    "id": "message-p0-turn-1",
+    "text": "",
+    "phase": "final_answer"
+   }
+  }
+ },
+ {
+  "event": "notification",
+  "method": "item/agentMessage/delta",
+  "params": {
+   "threadId": "p0-thread-1",
+   "turnId": "p0-turn-1",
+   "itemId": "message-p0-turn-1",
+   "delta": "The each "
+  }
+ },
+ {
+  "event": "notification",
+  "method": "item/agentMessage/delta",
+  "params": {
+   "threadId": "p0-thread-1",
+   "turnId": "p0-turn-1",
+   "itemId": "message-p0-turn-1",
+   "delta": "server - "
+  }
+ },
+ {
+  "event": "notification",
+  "method": "item/completed",
+  "params": {
+   "threadId": "p0-thread-1",
+   "turnId": "p0-turn-1",
+   "item": {
+    "type": "agentMessage",
+    "id": "message-p0-turn-1",
+    "text": "The each server - ",
+    "phase": "final_answer"
+   }
+  }
+ },
+ {
+  "event": "notification",
+  "method": "turn/completed",
+  "params": {
+   "threadId": "p0-thread-1",
+   "turn": {
+    "id": "p0-turn-1",
+    "status": "completed"
+   }
+  }
+ }
+]
