@@ -1,0 +1,13 @@
+<!doctype html><meta charset=utf-8><title>12-actions</title><body style="margin:0">
+<button id=b onclick="document.getElementById('n').textContent=String(+document.getElementById('n').textContent+1)">Count</button> <span id=n>0</span>
+<input id=t aria-label=Name oninput="document.getElementById('v').textContent=this.value">
+<div id=v></div>
+<input id=k aria-label=Keys onkeydown="document.getElementById('kl').textContent+=event.key+';'">
+<div id=kl></div>
+<select id=s aria-label=Pick onchange="document.getElementById('sv').textContent=this.value"><option value=a>Alpha<option value=b>Beta<option value=c>Gamma</select>
+<div id=sv></div>
+<button id=al onclick="alert('hi there');document.getElementById('after').textContent='after-alert'">Alert</button>
+<button id=cf onclick="document.getElementById('cfv').textContent=String(confirm('sure?'))">Confirm</button><div id=cfv></div><div id=after></div>
+<a id=dl download="note.txt" href="data:text/plain;base64,aGVsbG8gZG93bmxvYWQ=">Get file</a>
+<div style="height:3000px"></div><button id=far>Far button</button>
+<script>window.addEventListener('scroll',()=>{document.title='scrolled:'+Math.round(scrollY)})</script>

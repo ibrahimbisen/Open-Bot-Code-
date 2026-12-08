@@ -1,0 +1,541 @@
+//! Port of src/backend/browser-cdp-input.ts (keys, shortcuts, typing, pointer path, clicks) plus
+//! scroll and select helpers. All functions talk to one session through `Sess`.
+use crate::{Res, cdp::Cdp, err};
+use serde_json::{Value, json};
+use std::time::Duration;
+
+#[derive(Clone)]
+pub struct Sess {
+    pub cdp: Cdp,
+    pub session: Option<String>,
+}
+
+impl Sess {
+    pub async fn call(&self, method: &str, params: Value) -> Res<Value> {
+        self.cdp.send(method, params, self.session.as_deref()).await
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+}
+
+pub const SHIFT: u32 = 8;
+const MAX_POINTER_PATH: f64 = 160.0;
+const POINTER_PATH_STEPS: usize = 3;
+const MAX_KEYED_TEXT: usize = 128;
+
+/// Tiny xorshift so the crate needs no rand dependency. Humanised timing only, not security.
+pub struct Jitter(u64);
+impl Jitter {
+    pub fn seeded() -> Self {
+        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1);
+        Self(t | 1)
+    }
+    pub fn fixed(seed: u64) -> Self {
+        Self(seed | 1)
+    }
+    pub fn next(&mut self) -> f64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 11) as f64 / (1u64 << 53) as f64
+    }
+}
+
+fn r2(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}
+
+/// `pointerPath` of the TS file: three bent steps ending at `to`.
+pub fn pointer_path(from: Option<Point>, to: Point, rng: &mut Jitter) -> Vec<Point> {
+    let (mut dx, mut dy) = from.map(|f| (f.x - to.x, f.y - to.y)).unwrap_or((0.0, 0.0));
+    let distance = dx.hypot(dy);
+    if distance < 2.0 {
+        let angle = rng.next() * 2.0 * std::f64::consts::PI;
+        let length = 24.0 + rng.next() * 24.0;
+        dx = angle.cos() * length;
+        dy = angle.sin() * length;
+    } else if distance > MAX_POINTER_PATH {
+        dx *= MAX_POINTER_PATH / distance;
+        dy *= MAX_POINTER_PATH / distance;
+    }
+    let bend = (rng.next() - 0.5) * 0.2;
+    let mut pts = vec![];
+    for step in 0..POINTER_PATH_STEPS {
+        let rest = 1.0 - step as f64 / POINTER_PATH_STEPS as f64;
+        let along = rest * rest;
+        let curve = (std::f64::consts::PI * rest).sin() * bend;
+        pts.push(Point { x: r2(to.x + dx * along - dy * curve).max(0.0), y: r2(to.y + dy * along + dx * curve).max(0.0) });
+    }
+    pts.push(to);
+    pts
+}
+
+pub async fn pointer_move(s: &Sess, from: Option<Point>, to: Point, modifiers: u32, rng: &mut Jitter) -> Res<()> {
+    let mut path = pointer_path(from, to, rng);
+    let target = path.pop().unwrap_or(to);
+    for p in path {
+        let r = tokio::time::timeout(
+            Duration::from_millis(100),
+            s.call("Input.dispatchMouseEvent", json!({"type":"mouseMoved","x":p.x,"y":p.y,"modifiers":modifiers})),
+        )
+        .await;
+        if r.is_err() {
+            break;
+        }
+    }
+    s.call("Input.dispatchMouseEvent", json!({"type":"mouseMoved","x":target.x,"y":target.y,"modifiers":modifiers})).await?;
+    Ok(())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Button {
+    Left,
+    Middle,
+    Right,
+}
+impl Button {
+    pub fn name(self) -> &'static str {
+        match self {
+            Button::Left => "left",
+            Button::Middle => "middle",
+            Button::Right => "right",
+        }
+    }
+    pub fn mask(self) -> u32 {
+        match self {
+            Button::Left => 1,
+            Button::Right => 2,
+            Button::Middle => 4,
+        }
+    }
+}
+
+/// Move along a path, then press and release `total_clicks` times. A press is always released.
+pub async fn mouse_click(s: &Sess, at: Point, button: Button, total_clicks: u32, modifiers: u32, from: Option<Point>, rng: &mut Jitter) -> Res<()> {
+    pointer_move(s, from, at, modifiers, rng).await?;
+    for click_count in 1..=total_clicks {
+        let ev = |t: &str| json!({"type":t,"x":at.x,"y":at.y,"button":button.name(),"clickCount":click_count,"modifiers":modifiers});
+        let mut released = false;
+        let res: Res<()> = async {
+            s.call("Input.dispatchMouseEvent", ev("mousePressed")).await?;
+            tokio::time::sleep(Duration::from_millis(30 + (rng.next() * 30.0) as u64)).await;
+            s.call("Input.dispatchMouseEvent", ev("mouseReleased")).await?;
+            released = true;
+            Ok(())
+        }
+        .await;
+        if !released {
+            let _ = s.call("Input.dispatchMouseEvent", ev("mouseReleased")).await;
+        }
+        res?;
+    }
+    Ok(())
+}
+
+pub async fn wheel(s: &Sess, at: Point, dx: f64, dy: f64, modifiers: u32) -> Res<()> {
+    s.call("Input.dispatchMouseEvent", json!({"type":"mouseWheel","x":at.x,"y":at.y,"deltaX":dx,"deltaY":dy,"modifiers":modifiers})).await?;
+    Ok(())
+}
+
+// ---------- keys ----------
+
+pub const US_SYMBOLS: &[(char, char, &str, u32)] = &[
+    ('`', '~', "Backquote", 192), ('-', '_', "Minus", 189), ('=', '+', "Equal", 187), ('[', '{', "BracketLeft", 219),
+    (']', '}', "BracketRight", 221), ('\\', '|', "Backslash", 220), (';', ':', "Semicolon", 186), ('\'', '"', "Quote", 222),
+    (',', '<', "Comma", 188), ('.', '>', "Period", 190), ('/', '?', "Slash", 191), ('1', '!', "Digit1", 49),
+    ('2', '@', "Digit2", 50), ('3', '#', "Digit3", 51), ('4', '$', "Digit4", 52), ('5', '%', "Digit5", 53),
+    ('6', '^', "Digit6", 54), ('7', '&', "Digit7", 55), ('8', '*', "Digit8", 56), ('9', '(', "Digit9", 57), ('0', ')', "Digit0", 48),
+];
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct UsKey {
+    pub code: String,
+    pub key_code: u32,
+    pub shift: bool,
+}
+
+pub fn us_key(c: char) -> Option<UsKey> {
+    if c == ' ' {
+        return Some(UsKey { code: "Space".into(), key_code: 32, shift: false });
+    }
+    if c.is_ascii_alphabetic() {
+        let up = c.to_ascii_uppercase();
+        return Some(UsKey { code: format!("Key{up}"), key_code: up as u32, shift: c.is_ascii_uppercase() });
+    }
+    US_SYMBOLS.iter().find_map(|&(p, sh, code, kc)| {
+        if c == p {
+            Some(UsKey { code: code.into(), key_code: kc, shift: false })
+        } else if c == sh {
+            Some(UsKey { code: code.into(), key_code: kc, shift: true })
+        } else {
+            None
+        }
+    })
+}
+
+fn physical_key_code(code: &str) -> Option<u32> {
+    if let Some(d) = code.strip_prefix("Numpad") {
+        if d.len() == 1 && d.as_bytes()[0].is_ascii_digit() {
+            return Some(96 + (d.as_bytes()[0] - b'0') as u32);
+        }
+        return match d {
+            "Multiply" => Some(106),
+            "Add" => Some(107),
+            "Subtract" => Some(109),
+            "Decimal" => Some(110),
+            "Divide" => Some(111),
+            _ => None,
+        };
+    }
+    if code == "Space" {
+        return Some(32);
+    }
+    if let Some(l) = code.strip_prefix("Key") {
+        if l.len() == 1 && l.as_bytes()[0].is_ascii_uppercase() {
+            return Some(l.as_bytes()[0] as u32);
+        }
+    }
+    US_SYMBOLS.iter().find(|s| s.2 == code).map(|s| s.3)
+}
+
+pub fn printable_key_code(key: &str, code: &str) -> Option<u32> {
+    let mut it = key.chars();
+    let c = it.next()?;
+    if it.next().is_some() {
+        return None;
+    }
+    let us = us_key(c);
+    if c.is_ascii_alphabetic() {
+        return us.map(|u| u.key_code);
+    }
+    physical_key_code(code).or_else(|| us.filter(|u| !u.shift).map(|u| u.key_code))
+}
+
+struct Alias(&'static str, &'static str, Option<u32>, Option<&'static str>);
+fn alias(key: &str) -> Option<Alias> {
+    Some(match key.to_lowercase().as_str() {
+        "enter" => Alias("Enter", "Enter", Some(13), Some("\r")),
+        "tab" => Alias("Tab", "Tab", Some(9), None),
+        "escape" | "esc" => Alias("Escape", "Escape", Some(27), None),
+        "backspace" => Alias("Backspace", "Backspace", Some(8), None),
+        "delete" => Alias("Delete", "Delete", Some(46), None),
+        "space" => Alias(" ", "Space", Some(32), Some(" ")),
+        "arrowup" => Alias("ArrowUp", "ArrowUp", Some(38), None),
+        "arrowdown" => Alias("ArrowDown", "ArrowDown", Some(40), None),
+        "arrowleft" => Alias("ArrowLeft", "ArrowLeft", Some(37), None),
+        "arrowright" => Alias("ArrowRight", "ArrowRight", Some(39), None),
+        "home" => Alias("Home", "Home", Some(36), None),
+        "end" => Alias("End", "End", Some(35), None),
+        "pageup" => Alias("PageUp", "PageUp", Some(33), None),
+        "pagedown" => Alias("PageDown", "PageDown", Some(34), None),
+        _ => return None,
+    })
+}
+
+fn mac_native(key: &str) -> Option<u32> {
+    if cfg!(target_os = "macos") {
+        match key {
+            "ArrowUp" => Some(126),
+            "ArrowDown" => Some(125),
+            "Home" => Some(115),
+            _ => None,
+        }
+    } else {
+        None
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct KeyInfo {
+    pub key: String,
+    pub code: String,
+    pub vk: Option<u32>,
+    pub native: Option<u32>,
+    pub text: Option<String>,
+}
+
+impl KeyInfo {
+    fn merge_into(&self, m: &mut serde_json::Map<String, Value>) {
+        m.insert("key".into(), json!(self.key));
+        m.insert("code".into(), json!(self.code));
+        if let Some(v) = self.vk {
+            m.insert("windowsVirtualKeyCode".into(), json!(v));
+        }
+        if let Some(v) = self.native {
+            m.insert("nativeVirtualKeyCode".into(), json!(v));
+        }
+    }
+}
+
+fn key_charset_ok(key: &str) -> bool {
+    let n = key.chars().count();
+    (1..=20).contains(&n) && key.chars().all(|c| c.is_alphanumeric() || c == '_' || "-.,/;='[]`".contains(c))
+}
+
+/// `normalizeKey` of the TS file.
+pub fn normalize_key(key: &str) -> Res<KeyInfo> {
+    if let Some(a) = alias(key) {
+        return Ok(KeyInfo { key: a.0.into(), code: a.1.into(), vk: a.2, native: mac_native(a.0), text: a.3.map(Into::into) });
+    }
+    if !key_charset_ok(key) {
+        return err(format!("Unsupported browser key: {key}"));
+    }
+    let single = key.chars().count() == 1;
+    let c = key.chars().next().unwrap_or(' ');
+    let upper = if single { key.to_uppercase() } else { key.to_string() };
+    let us = if single { us_key(c) } else { None };
+    Ok(KeyInfo {
+        key: key.into(),
+        code: if single && c.is_ascii_alphabetic() { format!("Key{upper}") } else { upper },
+        vk: us.map(|u| u.key_code),
+        native: None,
+        text: None,
+    })
+}
+
+pub fn modifier_name(v: &str) -> Option<&'static str> {
+    match v.to_lowercase().as_str() {
+        "cmd" | "command" | "meta" => Some("Meta"),
+        "ctrl" | "control" => Some("Control"),
+        "alt" | "option" => Some("Alt"),
+        "shift" => Some("Shift"),
+        _ => None,
+    }
+}
+
+pub fn modifier_mask<S: AsRef<str>>(values: &[S]) -> u32 {
+    let mut r = 0;
+    for v in values {
+        let n = modifier_name(v.as_ref()).unwrap_or(v.as_ref());
+        r |= match n {
+            "Alt" => 1,
+            "Control" => 2,
+            "Meta" => 4,
+            "Shift" => SHIFT,
+            _ => 0,
+        };
+    }
+    r
+}
+
+pub async fn shortcut(s: &Sess, spec: &str) -> Res<()> {
+    let mut parts: Vec<&str> = spec.split('+').map(str::trim).filter(|p| !p.is_empty()).collect();
+    if parts.is_empty() || parts.len() > 5 {
+        return err("Invalid browser shortcut.");
+    }
+    let key = parts.pop().unwrap_or("");
+    let mut mods: Vec<&'static str> = vec![];
+    for p in parts {
+        match modifier_name(p) {
+            Some(m) => mods.push(m),
+            None => return err(format!("Invalid browser shortcut: {spec}")),
+        }
+    }
+    let info = normalize_key(key)?;
+    let modifiers = modifier_mask(&mods);
+    let shift_only = modifiers == SHIFT;
+    let single = key.chars().count() == 1;
+    let shifted = |k: &str| -> Option<String> {
+        let c = k.chars().next()?;
+        c.is_ascii_alphabetic().then(|| c.to_ascii_uppercase().to_string())
+    };
+    let character: Option<String> = info.text.clone().or_else(|| if single { if shift_only { shifted(key) } else { Some(key.to_string()) } } else { None });
+    let mut key_info = info.clone();
+    if shift_only && info.text.is_none() {
+        if let Some(ch) = &character {
+            key_info.key = ch.clone();
+        }
+    }
+    let ev = |kind: &str, mods_now: u32, extra: Option<&str>| {
+        let mut m = serde_json::Map::new();
+        m.insert("type".into(), json!(kind));
+        key_info.merge_into(&mut m);
+        m.insert("modifiers".into(), json!(mods_now));
+        if let Some(t) = extra {
+            m.insert("text".into(), json!(t));
+        }
+        Value::Object(m)
+    };
+    let mut pressed: Vec<&str> = vec![];
+    let mut key_down = false;
+    let res: Res<()> = async {
+        for m in &mods {
+            let mut with: Vec<&str> = pressed.clone();
+            with.push(m);
+            s.call("Input.dispatchKeyEvent", json!({"type":"rawKeyDown","key":m,"code":format!("{m}Left"),"modifiers":modifier_mask(&with)})).await?;
+            pressed.push(m);
+        }
+        s.call("Input.dispatchKeyEvent", ev("rawKeyDown", modifiers, None)).await?;
+        key_down = true;
+        if let Some(ch) = &character {
+            if modifiers == 0 || shift_only {
+                s.call("Input.dispatchKeyEvent", ev("char", modifiers, Some(ch))).await?;
+            }
+        }
+        s.call("Input.dispatchKeyEvent", ev("keyUp", modifiers, None)).await?;
+        key_down = false;
+        Ok(())
+    }
+    .await;
+    if key_down {
+        let _ = s.call("Input.dispatchKeyEvent", ev("keyUp", modifiers, None)).await;
+    }
+    for m in pressed.iter().rev() {
+        let _ = s.call("Input.dispatchKeyEvent", json!({"type":"keyUp","key":m,"code":format!("{m}Left"),"modifiers":0})).await;
+    }
+    res
+}
+
+fn needs_insert(text: &str) -> bool {
+    text.is_empty() || text.chars().count() > MAX_KEYED_TEXT || text.chars().any(|c| "\n\r([{'\"`<".contains(c))
+}
+
+/// One US-layout key as rawKeyDown, char, keyUp.
+pub async fn text_key(s: &Sess, ch: char) -> Res<()> {
+    let us = us_key(ch);
+    let mut base = json!({"key": ch.to_string(), "code": us.as_ref().map(|u| u.code.clone()).unwrap_or_else(|| "Unidentified".into())});
+    if let Some(u) = &us {
+        base["windowsVirtualKeyCode"] = json!(u.key_code);
+        base["modifiers"] = json!(if u.shift { SHIFT } else { 0 });
+    }
+    let with = |t: &str, text: bool| {
+        let mut v = base.clone();
+        v["type"] = json!(t);
+        if text {
+            v["text"] = json!(ch.to_string());
+            v["unmodifiedText"] = json!(ch.to_string());
+        }
+        v
+    };
+    let mut released = false;
+    let r: Res<()> = async {
+        s.call("Input.dispatchKeyEvent", with("rawKeyDown", true)).await?;
+        s.call("Input.dispatchKeyEvent", with("char", true)).await?;
+        s.call("Input.dispatchKeyEvent", with("keyUp", false)).await?;
+        released = true;
+        Ok(())
+    }
+    .await;
+    if !released {
+        let _ = s.call("Input.dispatchKeyEvent", with("keyUp", false)).await;
+    }
+    r
+}
+
+/// Short plain text goes in as keys (so pages see key events); anything else uses insertText.
+pub async fn type_text(s: &Sess, text: &str) -> Res<()> {
+    if needs_insert(text) {
+        s.call("Input.insertText", json!({"text": text})).await?;
+        return Ok(());
+    }
+    let mut pending = String::new();
+    for ch in text.chars() {
+        if us_key(ch).is_none() {
+            pending.push(ch);
+            continue;
+        }
+        if !pending.is_empty() {
+            s.call("Input.insertText", json!({"text": std::mem::take(&mut pending)})).await?;
+        }
+        text_key(s, ch).await?;
+    }
+    if !pending.is_empty() {
+        s.call("Input.insertText", json!({"text": pending})).await?;
+    }
+    Ok(())
+}
+
+/// Press a named key or shortcut ("Enter", "Control+a").
+pub async fn press(s: &Sess, spec: &str) -> Res<()> {
+    shortcut(s, spec).await
+}
+
+// ---------- node actions ----------
+
+/// Centre of the first content quad, after scrolling the node into view.
+pub async fn node_center(s: &Sess, backend_node_id: i64) -> Res<Point> {
+    let _ = s.call("DOM.scrollIntoViewIfNeeded", json!({"backendNodeId": backend_node_id})).await;
+    let q = s.call("DOM.getContentQuads", json!({"backendNodeId": backend_node_id})).await?;
+    let quad: Vec<f64> = q["quads"][0].as_array().map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default();
+    if quad.len() < 8 {
+        return err("The element has no visible box.");
+    }
+    Ok(Point { x: (quad[0] + quad[2] + quad[4] + quad[6]) / 4.0, y: (quad[1] + quad[3] + quad[5] + quad[7]) / 4.0 })
+}
+
+pub async fn focus_node(s: &Sess, backend_node_id: i64) -> Res<()> {
+    s.call("DOM.focus", json!({"backendNodeId": backend_node_id})).await?;
+    Ok(())
+}
+
+/// Choose options of a `<select>` by value or label; fires input and change. Returns chosen values.
+pub async fn select_options(s: &Sess, backend_node_id: i64, wanted: &[String]) -> Res<Vec<String>> {
+    let obj = s.call("DOM.resolveNode", json!({"backendNodeId": backend_node_id})).await?;
+    let oid = obj["object"]["objectId"].as_str().unwrap_or("").to_string();
+    if oid.is_empty() {
+        return err("The element is gone.");
+    }
+    let r = s
+        .call(
+            "Runtime.callFunctionOn",
+            json!({"objectId": oid, "returnByValue": true, "arguments": [{"value": wanted}],
+              "functionDeclaration": "function(wanted) { if (this.localName !== 'select') throw new Error('Not a select element.'); const set = new Set(wanted); const opts = [...this.options]; let hit = 0; for (const o of opts) { const on = (set.has(o.value) || set.has(o.label) || set.has(o.text.trim())) && !o.disabled; if (on && (this.multiple || hit === 0)) { o.selected = true; hit++; } else if (this.multiple || hit > 0 || set.size > 0) { o.selected = false; } } if (hit === 0) throw new Error('No matching option.'); this.dispatchEvent(new Event('input', { bubbles: true })); this.dispatchEvent(new Event('change', { bubbles: true })); return [...this.selectedOptions].map(o => o.value); }"}),
+        )
+        .await;
+    let _ = s.call("Runtime.releaseObject", json!({"objectId": oid})).await;
+    let r = r?;
+    if let Some(e) = r.get("exceptionDetails") {
+        return err(e["exception"]["description"].as_str().unwrap_or("select failed").lines().next().unwrap_or("select failed").to_string());
+    }
+    Ok(r["result"]["value"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_match_ts_tables() {
+        let a = normalize_key("Enter").unwrap();
+        assert_eq!((a.key.as_str(), a.vk, a.text.as_deref()), ("Enter", Some(13), Some("\r")));
+        assert_eq!(normalize_key("esc").unwrap().code, "Escape");
+        let k = normalize_key("a").unwrap();
+        assert_eq!((k.code.as_str(), k.vk), ("KeyA", Some(65)));
+        assert!(normalize_key("bad key!").is_err());
+        assert_eq!(printable_key_code("A", "KeyA"), Some(65));
+        assert_eq!(printable_key_code("!", "Digit1"), Some(49));
+        assert_eq!(printable_key_code("ab", ""), None);
+        assert_eq!(us_key('?').unwrap(), UsKey { code: "Slash".into(), key_code: 191, shift: true });
+    }
+
+    #[test]
+    fn modifier_masks() {
+        assert_eq!(modifier_mask(&["ctrl", "Shift"]), 2 | 8);
+        assert_eq!(modifier_mask(&["cmd", "option"]), 4 | 1);
+    }
+
+    #[test]
+    fn pointer_path_ends_at_target_and_has_four_points() {
+        let mut j = Jitter::fixed(7);
+        let p = pointer_path(Some(Point { x: 500.0, y: 500.0 }), Point { x: 100.0, y: 100.0 }, &mut j);
+        assert_eq!(p.len(), 4);
+        assert_eq!(*p.last().unwrap(), Point { x: 100.0, y: 100.0 });
+        // first point is within MAX_POINTER_PATH of the target
+        assert!((p[0].x - 100.0).hypot(p[0].y - 100.0) <= 160.0 + 20.0);
+        let q = pointer_path(None, Point { x: 10.0, y: 10.0 }, &mut j);
+        assert!(q.iter().all(|p| p.x >= 0.0 && p.y >= 0.0));
+    }
+
+    #[test]
+    fn insert_rules() {
+        assert!(needs_insert(""));
+        assert!(needs_insert("a\nb"));
+        assert!(needs_insert("f(x)"));
+        assert!(!needs_insert("hello world"));
+        assert!(needs_insert(&"a".repeat(129)));
+    }
+}

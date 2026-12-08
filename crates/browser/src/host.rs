@@ -1,0 +1,274 @@
+//! Line-JSON host: one request per line on stdin `{"id":1,"method":"launch","params":{}}`, one reply
+//! per line on stdout `{"id":1,"ok":true,"result":..}` or `{"id":1,"ok":false,"error":{"code","message"}}`, plus events
+//! `{"event":"browser","payload":{"kind":"tab.created",..}}`. Logs go to stderr. Method names are the same in the TS adapter.
+use crate::{
+    Res,
+    download,
+    err,
+    input::{Button, Point},
+    launch::LaunchOpts,
+    screencast::{Screencast, ScreencastOpts},
+    snapshot::{self, SemanticTarget},
+    tab::{ActionOutcome, Browser, BrowserEvent, BrowserOpts, DialogPolicy, ImageFormat, Tab, WaitUntil},
+};
+use base64::Engine;
+use serde_json::{Value, json};
+use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Duration};
+use tokio::sync::{Mutex, mpsc};
+
+pub struct Host {
+    browser: Mutex<Option<Browser>>,
+    tabs: Mutex<HashMap<String, Tab>>,
+    casts: Mutex<HashMap<String, Screencast>>,
+    out: mpsc::Sender<Value>,
+    forwarder: Mutex<Option<tokio::task::JoinHandle<()>>>,
+}
+
+/// Event line: `{"event":"browser","payload":{"kind":"tab.created",...}}` (same shape as the remote host).
+pub fn event(kind: &str, mut params: Value) -> Value {
+    params["kind"] = json!(kind);
+    json!({"event": "browser", "payload": params})
+}
+
+fn s(p: &Value, k: &str) -> String {
+    p[k].as_str().unwrap_or("").to_string()
+}
+fn need<'a>(p: &'a Value, k: &str) -> Res<&'a str> {
+    match p[k].as_str() {
+        Some(v) if !v.is_empty() => Ok(v),
+        _ => err(format!("missing parameter: {k}")),
+    }
+}
+
+fn outcome(o: ActionOutcome) -> Value {
+    match o {
+        ActionOutcome::Done => json!({"ok": true}),
+        ActionOutcome::DialogOpened(d) => json!({"ok": true, "dialog": {"type": d.kind, "message": d.message, "defaultPrompt": d.default_prompt}}),
+    }
+}
+
+fn button(p: &Value) -> Button {
+    match p["button"].as_str() {
+        Some("right") => Button::Right,
+        Some("middle") => Button::Middle,
+        _ => Button::Left,
+    }
+}
+
+impl Host {
+    pub fn new(out: mpsc::Sender<Value>) -> Arc<Host> {
+        Arc::new(Host { browser: Mutex::new(None), tabs: Mutex::default(), casts: Mutex::default(), out, forwarder: Mutex::new(None) })
+    }
+
+    async fn browser(&self) -> Res<Browser> {
+        match self.browser.lock().await.clone() {
+            Some(b) => Ok(b),
+            None => err("The browser is not launched."),
+        }
+    }
+
+    async fn tab(&self, p: &Value) -> Res<Tab> {
+        let id = need(p, "tabId")?;
+        if let Some(t) = self.tabs.lock().await.get(id) {
+            return Ok(t.clone());
+        }
+        let t = self.browser().await?.attach(id).await?;
+        self.tabs.lock().await.insert(id.into(), t.clone());
+        Ok(t)
+    }
+
+    pub async fn handle(self: &Arc<Self>, method: &str, p: Value) -> Res<Value> {
+        let wait = |p: &Value| WaitUntil::parse(p["waitUntil"].as_str().unwrap_or("load")).unwrap_or(WaitUntil::Load);
+        let timeout = |p: &Value| Duration::from_millis(p["timeoutMs"].as_u64().unwrap_or(30_000).clamp(100, 300_000));
+        match method {
+            "launch" => {
+                if self.browser.lock().await.is_some() {
+                    return err("The browser is already launched.");
+                }
+                let root: PathBuf = p["chromeRoot"].as_str().map(Into::into).unwrap_or_else(|| "/Users/ibrahimbisen/CodeBot/browser-spike/chrome".into());
+                let exe = match p["download"] == json!(true) {
+                    true => {
+                        let r = root.clone();
+                        tokio::task::spawn_blocking(move || download::ensure_chrome(&r, false)).await??
+                    }
+                    false => download::find_chrome(&root).ok_or("Chrome is not installed (pass download:true to fetch it).")?,
+                };
+                let profile = PathBuf::from(need(&p, "profile")?);
+                let launch = LaunchOpts {
+                    proxy: p["proxy"].as_str().map(Into::into),
+                    headless: p["headless"] != json!(false),
+                    window: (p["width"].as_u64().unwrap_or(1280) as u32, p["height"].as_u64().unwrap_or(800) as u32),
+                    ..LaunchOpts::default()
+                };
+                let policy = match p["dialogPolicy"].as_str() {
+                    Some("accept") => DialogPolicy::Accept,
+                    Some("dismiss") => DialogPolicy::Dismiss,
+                    _ => DialogPolicy::Manual,
+                };
+                let b = Browser::launch(BrowserOpts { exe, profile, launch, download_dir: p["downloadDir"].as_str().map(Into::into), dialog_policy: policy }).await?;
+                let (mut rx, out) = (b.events(), self.out.clone());
+                let fwd = tokio::spawn(async move {
+                    while let Ok(e) = rx.recv().await {
+                        let ev = match e {
+                            BrowserEvent::TabCreated(t) => ("tab.created", json!({"tabId": t.target_id, "url": t.url, "title": t.title, "openerId": t.opener_id})),
+                            BrowserEvent::TabUpdated(t) => ("tab.updated", json!({"tabId": t.target_id, "url": t.url, "title": t.title})),
+                            BrowserEvent::TabClosed { target_id } => ("tab.closed", json!({"tabId": target_id})),
+                            BrowserEvent::TabCrashed { target_id } => ("tab.crashed", json!({"tabId": target_id})),
+                            BrowserEvent::DialogOpened { target_id, dialog } => ("dialog.opened", json!({"tabId": target_id, "type": dialog.kind, "message": dialog.message, "defaultPrompt": dialog.default_prompt})),
+                            BrowserEvent::DialogClosed { target_id, accepted } => ("dialog.closed", json!({"tabId": target_id, "accepted": accepted})),
+                            BrowserEvent::Download(d) => ("download", json!({"guid": d.guid, "url": d.url, "filename": d.suggested_filename, "state": d.state, "received": d.received, "total": d.total, "path": d.path})),
+                            BrowserEvent::Exited => ("exited", json!({})),
+                        };
+                        if out.send(event(ev.0, ev.1)).await.is_err() {
+                            break;
+                        }
+                    }
+                });
+                *self.forwarder.lock().await = Some(fwd);
+                let v = b.version().await.unwrap_or_default();
+                *self.browser.lock().await = Some(b);
+                Ok(json!({"product": v["product"], "protocolVersion": v["protocolVersion"]}))
+            }
+            "tabs" => Ok(json!(self.browser().await?.tabs().iter().map(|t| json!({"tabId": t.target_id, "url": t.url, "title": t.title, "openerId": t.opener_id})).collect::<Vec<_>>())),
+            "openTab" => {
+                let t = self.browser().await?.open_tab(p["url"].as_str().unwrap_or("about:blank")).await?;
+                let id = t.target_id().to_string();
+                self.tabs.lock().await.insert(id.clone(), t);
+                Ok(json!({"tabId": id}))
+            }
+            "closeTab" => {
+                let t = self.tab(&p).await?;
+                let id = t.target_id().to_string();
+                if let Some(c) = self.casts.lock().await.remove(&id) {
+                    c.stop().await;
+                }
+                self.tabs.lock().await.remove(&id);
+                t.close().await?;
+                Ok(json!({"ok": true}))
+            }
+            "activateTab" => {
+                self.tab(&p).await?.activate().await?;
+                Ok(json!({"ok": true}))
+            }
+            "navigate" => {
+                let r = self.tab(&p).await?.navigate(need(&p, "url")?, wait(&p), timeout(&p)).await?;
+                Ok(json!({"url": r.url, "sameDocument": r.same_document, "aborted": r.aborted, "elapsedMs": r.elapsed_ms as u64}))
+            }
+            "reload" => {
+                self.tab(&p).await?.reload(wait(&p), timeout(&p)).await?;
+                Ok(json!({"ok": true}))
+            }
+            "back" | "forward" => {
+                let moved = self.tab(&p).await?.go_history(if method == "back" { -1 } else { 1 }, wait(&p), timeout(&p)).await?;
+                Ok(json!({"moved": moved}))
+            }
+            "url" => {
+                let t = self.tab(&p).await?;
+                Ok(json!({"url": t.url().await?, "title": t.title().await?}))
+            }
+            "eval" => Ok(json!({"value": self.tab(&p).await?.eval(need(&p, "expression")?).await?})),
+            "snapshot" => {
+                let t = self.tab(&p).await?;
+                let mut sn = t.snapshot(p["includeText"] != json!(false)).await?;
+                snapshot::bound_serialized(&mut sn)?;
+                Ok(sn.to_json())
+            }
+            "focus" => Ok(json!({"focus": snapshot::collect_focus(self.tab(&p).await?.cdp(), Some(self.tab(&p).await?.session())).await?})),
+            "click" => {
+                let t = self.tab(&p).await?;
+                let (clicks, mods) = (p["clickCount"].as_u64().unwrap_or(1).clamp(1, 3) as u32, p["modifiers"].as_u64().unwrap_or(0) as u32);
+                let o = if let Some(r) = p["ref"].as_str() {
+                    if button(&p) == Button::Left && clicks == 1 && mods == 0 { t.click_ref(r).await? } else { return err("click with options needs coordinates") }
+                } else {
+                    t.click_at(p["x"].as_f64().ok_or("missing x")?, p["y"].as_f64().ok_or("missing y")?, button(&p), clicks, mods).await?
+                };
+                Ok(outcome(o))
+            }
+            "type" => Ok(outcome(self.tab(&p).await?.type_text(p["ref"].as_str(), need(&p, "text")?, p["clear"] == json!(true)).await?)),
+            "press" => Ok(outcome(self.tab(&p).await?.press(need(&p, "key")?).await?)),
+            "scroll" => {
+                let t = self.tab(&p).await?;
+                if let Some(r) = p["ref"].as_str() {
+                    t.scroll_into_view(r).await?;
+                } else {
+                    let at = p["x"].as_f64().zip(p["y"].as_f64()).map(|(x, y)| Point { x, y });
+                    t.scroll_by(p["dx"].as_f64().unwrap_or(0.0), p["dy"].as_f64().unwrap_or(0.0), at).await?;
+                }
+                Ok(json!({"ok": true}))
+            }
+            "select" => {
+                let values: Vec<String> = p["values"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
+                Ok(json!({"selected": self.tab(&p).await?.select(need(&p, "ref")?, &values).await?}))
+            }
+            "findText" => {
+                let t = self.tab(&p).await?;
+                let target = SemanticTarget::Text { text: need(&p, "text")?, exact: p["exact"] == json!(true) };
+                let m = snapshot::semantic_ax_matches(t.cdp(), Some(t.session()), &target, false, snapshot::MAX_TARGET_CANDIDATES).await?;
+                Ok(json!(m.iter().map(|x| json!({"backendNodeId": x.backend_node_id, "role": x.role, "name": x.name})).collect::<Vec<_>>()))
+            }
+            "pageContains" => {
+                let t = self.tab(&p).await?;
+                Ok(json!({"matched": snapshot::page_contains_text(t.cdp(), Some(t.session()), need(&p, "text")?, timeout(&p).as_millis() as u64).await?}))
+            }
+            "handleDialog" => {
+                self.tab(&p).await?.handle_dialog(p["accept"] != json!(false), p["promptText"].as_str()).await?;
+                Ok(json!({"ok": true}))
+            }
+            "screenshot" => {
+                let fmt = if p["format"] == "png" { ImageFormat::Png } else { ImageFormat::Jpeg(p["quality"].as_u64().unwrap_or(70).clamp(1, 100) as u8) };
+                let bytes = self.tab(&p).await?.screenshot(fmt, p["fullPage"] == json!(true)).await?;
+                Ok(json!({"data": base64::engine::general_purpose::STANDARD.encode(bytes)}))
+            }
+            "viewport" => {
+                self.tab(&p).await?.set_viewport(p["width"].as_u64().unwrap_or(1280) as u32, p["height"].as_u64().unwrap_or(800) as u32, p["scale"].as_f64().unwrap_or(1.0), false).await?;
+                Ok(json!({"ok": true}))
+            }
+            "screencastStart" => {
+                let t = self.tab(&p).await?;
+                let id = t.target_id().to_string();
+                if self.casts.lock().await.contains_key(&id) {
+                    return err("A screencast is already running for this tab.");
+                }
+                let (out, tid) = (self.out.clone(), id.clone());
+                let o = ScreencastOpts { quality: p["quality"].as_u64().unwrap_or(60).clamp(1, 100) as u8, max_width: p["maxWidth"].as_u64().unwrap_or(1280) as u32, max_height: p["maxHeight"].as_u64().unwrap_or(800) as u32, ..Default::default() };
+                let c = Screencast::start(&t, o, move |f| {
+                    // Never block the CDP reader: a full queue drops the frame (newer ones follow).
+                    let _ = out.try_send(event("screencast.frame", json!({"tabId": tid, "sequence": f.sequence, "width": f.width, "height": f.height,
+                        "data": base64::engine::general_purpose::STANDARD.encode(&f.jpeg)})));
+                })
+                .await?;
+                self.casts.lock().await.insert(id, c);
+                Ok(json!({"ok": true}))
+            }
+            "screencastStop" => {
+                let id = s(&p, "tabId");
+                if let Some(c) = self.casts.lock().await.remove(&id) {
+                    c.stop().await;
+                }
+                Ok(json!({"ok": true}))
+            }
+            "downloads" => Ok(json!(self.browser().await?.downloads().iter().map(|d| json!({"guid": d.guid, "url": d.url, "filename": d.suggested_filename, "state": d.state, "path": d.path})).collect::<Vec<_>>())),
+            "close" => {
+                self.shutdown().await;
+                Ok(json!({"ok": true}))
+            }
+            other => err(format!("unknown method: {other}")),
+        }
+    }
+
+    /// Stop screencasts, the event forwarder, then the browser (process tree included).
+    pub async fn shutdown(&self) {
+        let casts: Vec<_> = self.casts.lock().await.drain().map(|x| x.1).collect();
+        for c in casts {
+            c.stop().await;
+        }
+        self.tabs.lock().await.clear();
+        let b = self.browser.lock().await.take();
+        if let Some(b) = b {
+            b.close().await;
+        }
+        if let Some(f) = self.forwarder.lock().await.take() {
+            f.abort();
+        }
+    }
+}

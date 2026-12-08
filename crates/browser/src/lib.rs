@@ -1,0 +1,23 @@
+//! Browser automation for CodeBot over the Chrome DevTools Protocol (plan row S3, decision D1).
+//!
+//! Layers: `download` (pinned Chrome for Testing) -> `launch` (process + profile + proxy) -> `cdp`
+//! (one WebSocket, flattened sessions) -> `tab` (browser/tab lifecycle, waits, dialogs, downloads)
+//! -> `snapshot` / `input` / `screencast`. `host` is the line-JSON front end used by the TS adapter.
+//! Everything is off by default; nothing here is wired into the Electron app.
+
+pub mod cdp;
+pub mod download;
+pub mod host;
+pub mod input;
+pub mod launch;
+pub mod pacing;
+pub mod screencast;
+pub mod snapshot;
+pub mod tab;
+pub mod text;
+
+pub type Res<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
+
+pub fn err<T>(msg: impl Into<String>) -> Res<T> {
+    Err(msg.into().into())
+}
