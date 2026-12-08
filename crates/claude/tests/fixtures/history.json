@@ -1,0 +1,1090 @@
+{
+ "fragments": [
+  {
+   "name": "empty",
+   "messages": [],
+   "results": [
+    {
+     "items": "full",
+     "output": []
+    },
+    {
+     "items": "none",
+     "output": []
+    }
+   ]
+  },
+  {
+   "name": "simple",
+   "messages": [
+    {
+     "type": "user",
+     "uuid": "u1",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "user",
+      "content": "hello"
+     },
+     "timestamp": "2026-01-02T03:04:05.678Z"
+    },
+    {
+     "type": "assistant",
+     "uuid": "a1",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "hi there"
+       }
+      ]
+     },
+     "timestamp": "2026-01-02T03:04:06.000Z"
+    },
+    {
+     "type": "user",
+     "uuid": "u2",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "second"
+       }
+      ]
+     }
+    },
+    {
+     "type": "assistant",
+     "uuid": "a2",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "answer two"
+       }
+      ]
+     }
+    }
+   ],
+   "results": [
+    {
+     "items": "full",
+     "output": [
+      {
+       "turnId": "u2",
+       "status": "completed",
+       "startedAt": 2,
+       "items": [
+        {
+         "id": "u2",
+         "type": "userMessage",
+         "clientId": "u2",
+         "content": [
+          {
+           "type": "text",
+           "text": "second"
+          }
+         ]
+        },
+        {
+         "id": "a2",
+         "type": "agentMessage",
+         "text": "answer two"
+        }
+       ],
+       "complete": true
+      },
+      {
+       "turnId": "u1",
+       "status": "completed",
+       "startedAt": 1767323045.678,
+       "items": [
+        {
+         "id": "u1",
+         "type": "userMessage",
+         "clientId": "u1",
+         "content": [
+          {
+           "type": "text",
+           "text": "hello"
+          }
+         ]
+        },
+        {
+         "id": "a1",
+         "type": "agentMessage",
+         "text": "hi there"
+        }
+       ],
+       "complete": true
+      }
+     ]
+    },
+    {
+     "items": "none",
+     "output": [
+      {
+       "turnId": "u2",
+       "status": "completed",
+       "startedAt": 2,
+       "items": [],
+       "complete": true
+      },
+      {
+       "turnId": "u1",
+       "status": "completed",
+       "startedAt": 1767323045.678,
+       "items": [],
+       "complete": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "thinking and tools",
+   "messages": [
+    {
+     "type": "user",
+     "uuid": "u1",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "user",
+      "content": "do it"
+     }
+    },
+    {
+     "type": "assistant",
+     "uuid": "a1",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "before"
+       },
+       {
+        "type": "thinking",
+        "thinking": "t1"
+       },
+       {
+        "type": "text",
+        "text": "after"
+       }
+      ]
+     }
+    },
+    {
+     "type": "assistant",
+     "uuid": "a2",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "t2"
+       },
+       {
+        "type": "tool_use",
+        "id": "tool1",
+        "name": "Bash",
+        "input": {}
+       }
+      ]
+     }
+    },
+    {
+     "type": "assistant",
+     "uuid": "a3",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "mid answer"
+       },
+       {
+        "type": "tool_use",
+        "id": "tool2",
+        "name": "Read",
+        "input": {}
+       }
+      ]
+     }
+    },
+    {
+     "type": "user",
+     "uuid": "u1b",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "tool1",
+        "content": "x"
+       }
+      ]
+     }
+    },
+    {
+     "type": "assistant",
+     "uuid": "a4",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "final answer"
+       }
+      ]
+     }
+    },
+    {
+     "type": "assistant",
+     "uuid": "a5",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "t3"
+       },
+       {
+        "type": "text",
+        "text": "last"
+       }
+      ]
+     }
+    }
+   ],
+   "results": [
+    {
+     "items": "full",
+     "output": [
+      {
+       "turnId": "u1",
+       "status": "completed",
+       "startedAt": 0,
+       "items": [
+        {
+         "id": "u1",
+         "type": "userMessage",
+         "clientId": "u1",
+         "content": [
+          {
+           "type": "text",
+           "text": "do it"
+          }
+         ]
+        },
+        {
+         "id": "a1:narration",
+         "type": "agentMessage",
+         "phase": "commentary",
+         "text": "before\n"
+        },
+        {
+         "id": "u1:reasoning",
+         "type": "agentMessage",
+         "phase": "commentary",
+         "text": "t1\nt2\nt3"
+        },
+        {
+         "id": "a1",
+         "type": "agentMessage",
+         "text": "after",
+         "phase": "commentary"
+        },
+        {
+         "id": "a3",
+         "type": "agentMessage",
+         "text": "mid answer",
+         "phase": "commentary"
+        },
+        {
+         "id": "a4",
+         "type": "agentMessage",
+         "text": "final answer",
+         "phase": "commentary"
+        },
+        {
+         "id": "a5",
+         "type": "agentMessage",
+         "text": "last"
+        }
+       ],
+       "complete": true
+      }
+     ]
+    },
+    {
+     "items": "none",
+     "output": [
+      {
+       "turnId": "u1",
+       "status": "completed",
+       "startedAt": 0,
+       "items": [],
+       "complete": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "assistant first and placeholders",
+   "messages": [
+    {
+     "type": "assistant",
+     "uuid": "a0",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "orphan"
+       }
+      ]
+     },
+     "timestamp": "bad-time"
+    },
+    {
+     "type": "assistant",
+     "uuid": "a1",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "No response requested."
+       }
+      ],
+      "model": "<synthetic>"
+     }
+    },
+    {
+     "type": "assistant",
+     "uuid": "a2",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "No response requested."
+       }
+      ],
+      "model": "claude"
+     }
+    },
+    {
+     "type": "user",
+     "uuid": "u1",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "user",
+      "content": "[Request interrupted by user]"
+     }
+    },
+    {
+     "type": "user",
+     "uuid": "u2",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "user",
+      "content": "[Request interrupted by user for tool use]"
+     }
+    },
+    {
+     "type": "user",
+     "uuid": "u3",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "user",
+      "content": ""
+     }
+    },
+    {
+     "type": "user",
+     "uuid": "u4",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "user",
+      "content": "<command-name>/x</command-name>"
+     }
+    },
+    {
+     "type": "user",
+     "uuid": "u5",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "user",
+      "content": "<task-notification><task-id>abc</task-id></task-notification>"
+     }
+    },
+    {
+     "type": "assistant",
+     "uuid": "a3",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "reply"
+       }
+      ]
+     }
+    },
+    {
+     "type": "assistant",
+     "uuid": "a4",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": []
+     }
+    },
+    {
+     "type": "assistant",
+     "uuid": "a5",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": "plain string content"
+     }
+    }
+   ],
+   "results": [
+    {
+     "items": "full",
+     "output": [
+      {
+       "turnId": "u5",
+       "status": "completed",
+       "startedAt": 7,
+       "items": [
+        {
+         "id": "a3",
+         "type": "agentMessage",
+         "text": "reply",
+         "phase": "commentary"
+        },
+        {
+         "id": "a5",
+         "type": "agentMessage",
+         "text": "plain string content"
+        }
+       ],
+       "complete": true
+      },
+      {
+       "turnId": "u4",
+       "status": "completed",
+       "startedAt": 6,
+       "items": [],
+       "complete": true
+      },
+      {
+       "turnId": "a0",
+       "status": "completed",
+       "startedAt": 0,
+       "items": [
+        {
+         "id": "a0",
+         "type": "agentMessage",
+         "text": "orphan",
+         "phase": "commentary"
+        },
+        {
+         "id": "a2",
+         "type": "agentMessage",
+         "text": "No response requested."
+        }
+       ],
+       "complete": true
+      }
+     ]
+    },
+    {
+     "items": "none",
+     "output": [
+      {
+       "turnId": "u5",
+       "status": "completed",
+       "startedAt": 7,
+       "items": [],
+       "complete": true
+      },
+      {
+       "turnId": "u4",
+       "status": "completed",
+       "startedAt": 6,
+       "items": [],
+       "complete": true
+      },
+      {
+       "turnId": "a0",
+       "status": "completed",
+       "startedAt": 0,
+       "items": [],
+       "complete": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "compaction",
+   "messages": [
+    {
+     "type": "user",
+     "uuid": "u1",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "user",
+      "content": "first"
+     }
+    },
+    {
+     "type": "assistant",
+     "uuid": "a1",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "one"
+       }
+      ]
+     }
+    },
+    {
+     "type": "user",
+     "uuid": "u2",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "user",
+      "content": "This session is being continued from a previous conversation that ran out of context. Summary..."
+     }
+    },
+    {
+     "type": "assistant",
+     "uuid": "a2",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "skipped summary reply"
+       }
+      ]
+     }
+    },
+    {
+     "type": "user",
+     "uuid": "u3",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "user",
+      "content": "after compaction"
+     }
+    },
+    {
+     "type": "assistant",
+     "uuid": "a3",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "kept"
+       }
+      ]
+     }
+    }
+   ],
+   "results": [
+    {
+     "items": "full",
+     "output": [
+      {
+       "turnId": "u3",
+       "status": "completed",
+       "startedAt": 4,
+       "items": [
+        {
+         "id": "u3",
+         "type": "userMessage",
+         "clientId": "u3",
+         "content": [
+          {
+           "type": "text",
+           "text": "after compaction"
+          }
+         ]
+        },
+        {
+         "id": "a3",
+         "type": "agentMessage",
+         "text": "kept"
+        }
+       ],
+       "complete": true
+      },
+      {
+       "turnId": "u1",
+       "status": "completed",
+       "startedAt": 0,
+       "items": [
+        {
+         "id": "u1",
+         "type": "userMessage",
+         "clientId": "u1",
+         "content": [
+          {
+           "type": "text",
+           "text": "first"
+          }
+         ]
+        },
+        {
+         "id": "a1",
+         "type": "agentMessage",
+         "text": "one"
+        }
+       ],
+       "complete": true
+      }
+     ]
+    },
+    {
+     "items": "none",
+     "output": [
+      {
+       "turnId": "u3",
+       "status": "completed",
+       "startedAt": 4,
+       "items": [],
+       "complete": true
+      },
+      {
+       "turnId": "u1",
+       "status": "completed",
+       "startedAt": 0,
+       "items": [],
+       "complete": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn context blocks and emoji",
+   "messages": [
+    {
+     "type": "user",
+     "uuid": "u1",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "<codebot_saved_memories>\nm"
+       },
+       {
+        "type": "text",
+        "text": "real question 😀"
+       }
+      ]
+     }
+    },
+    {
+     "type": "user",
+     "uuid": "u2",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "<codebot_turn_style>x"
+       }
+      ]
+     }
+    },
+    {
+     "type": "assistant",
+     "uuid": "a1",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "pre 😀"
+       },
+       {
+        "type": "thinking",
+        "thinking": "think"
+       },
+       {
+        "type": "text",
+        "text": "post 😀"
+       }
+      ]
+     }
+    },
+    {
+     "type": "assistant",
+     "uuid": "a2",
+     "session_id": "s",
+     "parent_tool_use_id": null,
+     "parent_agent_id": null,
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": ""
+       },
+       {
+        "type": "tool_use",
+        "id": "",
+        "name": "x",
+        "input": {}
+       },
+       {
+        "type": "tool_use",
+        "id": "t",
+        "name": "",
+        "input": {}
+       }
+      ]
+     }
+    }
+   ],
+   "results": [
+    {
+     "items": "full",
+     "output": [
+      {
+       "turnId": "u2",
+       "status": "completed",
+       "startedAt": 1,
+       "items": [
+        {
+         "id": "u2",
+         "type": "userMessage",
+         "clientId": "u2",
+         "content": [
+          {
+           "type": "text",
+           "text": "<codebot_turn_style>x"
+          }
+         ]
+        },
+        {
+         "id": "a1:narration",
+         "type": "agentMessage",
+         "phase": "commentary",
+         "text": "pre 😀\n"
+        },
+        {
+         "id": "u2:reasoning",
+         "type": "agentMessage",
+         "phase": "commentary",
+         "text": "think"
+        },
+        {
+         "id": "a1",
+         "type": "agentMessage",
+         "text": "post 😀"
+        }
+       ],
+       "complete": true
+      },
+      {
+       "turnId": "u1",
+       "status": "completed",
+       "startedAt": 0,
+       "items": [
+        {
+         "id": "u1",
+         "type": "userMessage",
+         "clientId": "u1",
+         "content": [
+          {
+           "type": "text",
+           "text": "real question 😀"
+          }
+         ]
+        }
+       ],
+       "complete": true
+      }
+     ]
+    },
+    {
+     "items": "none",
+     "output": [
+      {
+       "turnId": "u2",
+       "status": "completed",
+       "startedAt": 1,
+       "items": [],
+       "complete": true
+      },
+      {
+       "turnId": "u1",
+       "status": "completed",
+       "startedAt": 0,
+       "items": [],
+       "complete": true
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "predicates": [
+  {
+   "text": "",
+   "interrupt": false,
+   "compaction": false,
+   "local": false,
+   "task": false
+  },
+  {
+   "text": "  <command-name>x",
+   "interrupt": false,
+   "compaction": false,
+   "local": true,
+   "task": false
+  },
+  {
+   "text": "<local-command-stdout>a",
+   "interrupt": false,
+   "compaction": false,
+   "local": true,
+   "task": false
+  },
+  {
+   "text": "<local-command-stderr>",
+   "interrupt": false,
+   "compaction": false,
+   "local": true,
+   "task": false
+  },
+  {
+   "text": "<task-notification>",
+   "interrupt": false,
+   "compaction": false,
+   "local": false,
+   "task": true
+  },
+  {
+   "text": "<codebot_lost_background_work>",
+   "interrupt": false,
+   "compaction": false,
+   "local": false,
+   "task": true
+  },
+  {
+   "text": "[Request interrupted by user]",
+   "interrupt": true,
+   "compaction": false,
+   "local": false,
+   "task": false
+  },
+  {
+   "text": " [Request interrupted by user for tool use] ",
+   "interrupt": true,
+   "compaction": false,
+   "local": false,
+   "task": false
+  },
+  {
+   "text": "[Request interrupted by user]x",
+   "interrupt": false,
+   "compaction": false,
+   "local": false,
+   "task": false
+  },
+  {
+   "text": "[Request interrupted by user [a]]",
+   "interrupt": false,
+   "compaction": false,
+   "local": false,
+   "task": false
+  },
+  {
+   "text": "This session is being continued from a previous conversation that ran out of context. Summary...",
+   "interrupt": false,
+   "compaction": true,
+   "local": false,
+   "task": false
+  },
+  {
+   "text": "This session is being continued",
+   "interrupt": false,
+   "compaction": false,
+   "local": false,
+   "task": false
+  }
+ ],
+ "placeholders": [
+  {
+   "message": {
+    "model": "<synthetic>",
+    "content": [
+     {
+      "type": "text",
+      "text": "No response requested."
+     }
+    ]
+   },
+   "output": true
+  },
+  {
+   "message": {
+    "model": "<synthetic>",
+    "content": [
+     {
+      "type": "text",
+      "text": "No response requested."
+     },
+     {
+      "type": "text",
+      "text": "x"
+     }
+    ]
+   },
+   "output": false
+  },
+  {
+   "message": {
+    "model": "x",
+    "content": [
+     {
+      "type": "text",
+      "text": "No response requested."
+     }
+    ]
+   },
+   "output": false
+  },
+  {
+   "message": {
+    "model": "<synthetic>",
+    "content": "No response requested."
+   },
+   "output": false
+  }
+ ],
+ "turnIds": [
+  {
+   "args": [
+    "s",
+    "task",
+    "run"
+   ],
+   "output": "fb4aa04c-464e-8d70-9297-8fa4e2c036e5"
+  },
+  {
+   "args": [
+    "session-2",
+    "bg1",
+    "r9"
+   ],
+   "output": "b666df56-38c2-889f-87c3-18c91e8b2e95"
+  },
+  {
+   "args": [
+    "",
+    "",
+    ""
+   ],
+   "output": "dde91062-723e-8bb8-ad58-4f78be0275f2"
+  }
+ ]
+}

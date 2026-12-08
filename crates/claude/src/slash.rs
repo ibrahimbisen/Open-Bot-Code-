@@ -449,6 +449,10 @@ fn first_body_line(body: &str) -> String {
     String::new()
 }
 
+pub fn js_trim_start_pub(s: &str) -> &str {
+    js_trim_start(s)
+}
+
 fn js_trim_start(s: &str) -> &str {
     s.trim_start_matches(is_js_space)
 }
@@ -577,7 +581,7 @@ fn count(v: Option<&Value>) -> Option<f64> {
     v?.as_f64().filter(|n| n.is_finite() && *n >= 0.0)
 }
 
-fn num(n: f64) -> Value {
+pub(crate) fn num(n: f64) -> Value {
     if n.fract() == 0.0 && n.abs() < 9e15 {
         json!(n as i64)
     } else {

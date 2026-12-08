@@ -2,6 +2,7 @@
 //! See docs/rust-migration/claude-control-protocol.md.
 pub mod agent_env;
 pub mod client;
+pub mod history;
 pub mod host;
 pub mod lock;
 pub mod mcp;
