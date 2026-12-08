@@ -519,7 +519,7 @@ impl AcpFacade {
         if deletes {
             if let Ok(reply) = client.send_request("session/delete", params.clone()) {
                 tokio::spawn(async move {
-                    if !matches!(await_reply(reply, "", "session/delete", Duration::from_secs(30)).await, Ok(_)) {
+                    if await_reply(reply, "", "session/delete", Duration::from_secs(30)).await.is_err() {
                         let _ = client.send_request("session/close", params);
                     }
                 });
@@ -527,6 +527,14 @@ impl AcpFacade {
         } else {
             let _ = client.send_request("session/close", params);
         }
+    }
+
+    /// End the agent process and forget the threads.
+    pub async fn stop(&self) {
+        self.inner.client.stop().await;
+        self.inner.threads.lock().unwrap().clear();
+        self.inner.pending.lock().unwrap().clear();
+        *self.inner.initialization.lock().unwrap() = None;
     }
 
     /// `model/list`: a fresh discovery, then the app's model list.

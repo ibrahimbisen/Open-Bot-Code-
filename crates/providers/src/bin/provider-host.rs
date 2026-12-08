@@ -8,6 +8,10 @@
 //!      replaceForNextTurn{threadIds}, models{provider} (paged model/list through models.rs),
 //!      cancel{sessionId} (acp), readHistory{threadId,items,historyId} (codex; streams `history`
 //!      events {historyId,fragment}, resolves when done), historyStop{historyId}, shutdown.
+//!      kind "acp-facade": the whole ACP facade in Rust (`AcpFacade`): open takes `flavor` (key), `label`,
+//!      `discoveryCwd`, `turnStallMs`, `mcpServers` (ACP form), `steerExtension`; `request{method,params}` serves
+//!      initialize, model/list, thread/start|resume|read, turn/start|steer|interrupt (Codex-shaped);
+//!      `respond{requestId,result}` answers `request` events; events `notification|request|diagnostic|exit`.
 //!      kind "pipe" (optional `prepared: bool` = executable/args are the final command, value is the Windows verbatim flag): raw CLI process for the TS ACP facade. `write{line}` (no reply when `id` is
 //!      absent) queues a stdin line; events `line{line}`, `diagnostic`, `exit{message,detail,code,signal}`.
 //! Out: `{"id":1,"result":..}` or `{"id":1,"error":{"message":..,"timeout":bool}}`, and events
@@ -18,6 +22,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use codebot_providers::acp::{AcpClient, AcpConfig, AcpEvent};
+use codebot_providers::acp_facade::{AcpFacade, FacadeEvent, FacadeOptions};
+use codebot_providers::acp_flavor::flavor_from_key;
 use codebot_providers::codex::{ClientError, CodexClient, CodexConfig, Event, is_turn_context_block};
 use codebot_providers::pipe::{PipeClient, PipeEvent};
 use codebot_providers::models::{ReadError, read_models};
@@ -30,6 +36,7 @@ use tokio::sync::mpsc;
 enum Handle {
     Codex(CodexClient),
     Acp(AcpClient),
+    Facade(AcpFacade),
     Pipe(PipeClient),
 }
 
@@ -59,6 +66,10 @@ fn error_json(error: &ClientError) -> Value {
 
 fn text<'a>(params: &'a Value, key: &str) -> &'a str {
     params.get(key).and_then(Value::as_str).unwrap_or_default()
+}
+
+fn name_key_of(params: &Value) -> String {
+    text(params, "client").to_owned()
 }
 
 fn timeout_of(params: &Value, default: Duration) -> Duration {
@@ -152,6 +163,49 @@ fn open(params: &Value, clients: &Clients, out: &Out) -> Result<Value, Value> {
             });
             Handle::Acp(client)
         }
+        "acp-facade" => {
+            let args = params
+                .get("args")
+                .and_then(Value::as_array)
+                .map(|list| list.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
+                .unwrap_or_default();
+            let label = text(params, "label").to_owned();
+            let config = AcpConfig { executable, args, extra_env: env, label: label.clone(), request_timeout: timeout };
+            let (client, events) = AcpClient::new(config);
+            let options = FacadeOptions {
+                discovery_cwd: text(params, "discoveryCwd").to_owned(),
+                turn_stall: params.get("turnStallMs").and_then(Value::as_u64).map(Duration::from_millis),
+                mcp_servers: params.get("mcpServers").and_then(Value::as_array).cloned().unwrap_or_default(),
+                steer_extension: params.get("steerExtension").and_then(Value::as_bool).unwrap_or(true),
+                discovery_timeout: timeout,
+                label,
+                ..FacadeOptions::default()
+            };
+            let (facade, mut facade_events) = AcpFacade::with_options(client.clone(), events, flavor_from_key(text(params, "flavor")), options);
+            let (out, name) = (out.clone(), name.clone());
+            tokio::spawn(async move {
+                while let Some(event) = facade_events.recv().await {
+                    let line = match event {
+                        FacadeEvent::Notification(note) => {
+                            json!({ "event": "notification", "client": name, "method": note.method, "params": note.params })
+                        }
+                        FacadeEvent::Request { id, method, params } => {
+                            json!({ "event": "request", "client": name, "id": id, "method": method, "params": params })
+                        }
+                        FacadeEvent::Diagnostic(message) => json!({ "event": "diagnostic", "client": name, "message": message }),
+                        FacadeEvent::Exit { message, detail } => {
+                            json!({ "event": "exit", "client": name, "message": message, "detail": detail })
+                        }
+                    };
+                    if out.send(line).is_err() {
+                        break;
+                    }
+                }
+            });
+            client.start().map_err(|e| error_json(&e))?;
+            clients.lock().unwrap().insert(name_key_of(params), Handle::Facade(facade));
+            return Ok(Value::Null);
+        }
         "pipe" => {
             let args = params
                 .get("args")
@@ -188,7 +242,7 @@ fn open(params: &Value, clients: &Clients, out: &Out) -> Result<Value, Value> {
     let started = match &handle {
         Handle::Codex(c) => c.start(),
         Handle::Acp(c) => c.start(),
-        Handle::Pipe(_) => unreachable!("pipe clients return before this point"),
+        Handle::Pipe(_) | Handle::Facade(_) => unreachable!("these clients return before this point"),
     };
     started.map_err(|e| error_json(&e))?;
     clients.lock().unwrap().insert(name, handle);
@@ -209,6 +263,7 @@ async fn handle(op: &str, params: Value, clients: Clients, out: Out) -> Result<V
             match &client {
                 Handle::Codex(c) => c.stop().await,
                 Handle::Acp(c) => c.stop().await,
+                Handle::Facade(c) => c.stop().await,
                 Handle::Pipe(c) => c.stop().await,
             }
             if op == "close" {
@@ -224,6 +279,9 @@ async fn handle(op: &str, params: Value, clients: Clients, out: Out) -> Result<V
             let timeout = timeout_of(&params, Duration::from_secs(30));
             c.request_with_timeout(text(&params, "method"), params["params"].clone(), timeout).await.map_err(e)
         }
+        ("request", Handle::Facade(f)) => f.request(text(&params, "method"), &params["params"]).await.map_err(e),
+        ("respond", Handle::Facade(f)) => f.respond(text(&params, "requestId"), &params["result"]).map(|()| Value::Null).map_err(e),
+        ("cancel", Handle::Facade(f)) => f.turn_interrupt(text(&params, "sessionId")).map(|()| Value::Null).map_err(e),
         ("notify", Handle::Codex(c)) => c.notify(text(&params, "method"), params["params"].clone()).map(|()| Value::Null).map_err(e),
         ("notify", Handle::Acp(c)) => c.notify(text(&params, "method"), params["params"].clone()).map(|()| Value::Null).map_err(e),
         ("respond", Handle::Codex(c)) => c.respond(text(&params, "requestId"), params["result"].clone()).map(|()| Value::Null).map_err(e),
@@ -364,6 +422,7 @@ async fn main() {
         match client {
             Handle::Codex(c) => c.stop().await,
             Handle::Acp(c) => c.stop().await,
+            Handle::Facade(c) => c.stop().await,
             Handle::Pipe(c) => c.stop().await,
         }
     }

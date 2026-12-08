@@ -47,7 +47,9 @@ import { readAntigravityEmail, readAntigravityQuota, readAntigravityValidationLi
 import { CodexAppServerClient } from "./app-server-client";
 import {
   createRustAcpClient,
+  createRustAcpFacadeClient,
   RustCodexClient,
+  rustAcpFacadeEnabled,
   rustProvidersEnabled,
   sharedProviderHost,
 } from "../main/rust-bridge/providers";
@@ -695,6 +697,11 @@ function piProfileClient(
 
 /** Builds an ACP client. With CODEBOT_RUST_PROVIDERS the agent process runs in the Rust provider host. */
 function acpClient(cli: AgentCliInfo, timeout: number, options: AcpProviderOptions): AcpAgentClient {
+  if (rustAcpFacadeEnabled() && options.provider === "acp") {
+    const facade = createRustAcpFacadeClient(sharedProviderHost(), cli, timeout, options);
+    // The facade serves the turn path only (see RustAcpFacadeClient); it has the same call surface.
+    if (facade) return facade as unknown as AcpAgentClient;
+  }
   if (rustProvidersEnabled()) {
     const rust = createRustAcpClient(sharedProviderHost(), cli, timeout, options);
     if (rust) return rust;

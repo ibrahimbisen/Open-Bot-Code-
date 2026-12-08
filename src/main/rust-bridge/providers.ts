@@ -4,9 +4,12 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { type AcpProviderOptions, AcpAgentClient } from "../../backend/acp-client";
+import { DEVIN_ACP_FLAVOR, customAgentFlavor } from "../../backend/acp-flavor";
 import type { InProcessAgent, InProcessHooks } from "../../backend/acp-connection";
 import type { TurnContext } from "../../backend/agent/turn-context";
-import type { AgentClient, DiagnosticOrigin } from "../../backend/agent-client";
+import type { AgentClient, AgentProvider, DiagnosticOrigin } from "../../backend/agent-client";
+import { runCauseEffect } from "../../backend/effect-boundary";
+import { acpMcpServers, agentMcpServers, usableMcpServers } from "../../backend/mcp-provider-shapes";
 import { type AgentCliInfo, cliPathEnvironment, cliSpawnTarget } from "../../backend/cli";
 import { createProviderTemp } from "../../backend/provider-temp";
 import type { ProviderHistoryConsumer, ProviderHistoryFragment, ProviderHistoryRequest } from "../../backend/provider-history";
@@ -672,6 +675,197 @@ export function createRustAcpClient(
 ): AcpAgentClient | null {
   if (options.inProcessAgent) return null;
   return new AcpAgentClient(cli, requestTimeoutMs, { ...options, inProcessAgent: rustAcpAgent(host, cli, options) });
+}
+
+/** Second switch, on top of CODEBOT_RUST_PROVIDERS: use the Rust ACP facade (off by default). */
+export function rustAcpFacadeEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  const value = env.CODEBOT_RUST_ACP_FACADE?.trim().toLowerCase();
+  return rustProvidersEnabled(env) && (value === "1" || value === "true" || value === "on");
+}
+
+/** The key the host uses to pick the Rust flavor for `flavor` (a custom agent's command decides it). */
+function facadeFlavorKey(flavor: AcpProviderOptions["flavor"]): string {
+  if (flavor === DEVIN_ACP_FLAVOR) return "devin";
+  for (const command of ["omp", "hermes", "kimi", "kiro-cli"]) if (flavor === customAgentFlavor(command)) return command;
+  return "custom";
+}
+
+export interface RustAcpFacadeOptions {
+  executable: string;
+  args: readonly string[];
+  env: Record<string, string>;
+  label: string;
+  provider: string;
+  flavor: string;
+  discoveryCwd: string;
+  requestTimeoutMs: number;
+  /** The agent's MCP servers in ACP form, resolved when the client starts. */
+  mcpServers?: () => Promise<readonly unknown[]>;
+  turnStallMs?: number;
+}
+
+/**
+ * ACP client whose whole facade runs in Rust (`AcpFacade` in the host, kind `acp-facade`): the TS side only
+ * forwards `request`/`respond` and re-emits the events. Served requests: initialize, model/list,
+ * thread/start|resume|read, turn/start|steer|interrupt (text input). Everything else fails with a clear
+ * error: account and rate limit reads, config writes, slash commands, sign-in, background turns, images.
+ */
+export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implements Partial<AgentClient> {
+  readonly contextCompaction = "unsupported" as const;
+  readonly provider: AgentProvider;
+  readonly #host: RustProviderHost;
+  readonly #options: RustAcpFacadeOptions;
+  readonly #name = `acp-facade-${++clientCounter}`;
+  readonly #aborts = new Map<string, AbortController>();
+  #running = false;
+  #opened: Promise<unknown> | null = null;
+
+  constructor(host: RustProviderHost, options: RustAcpFacadeOptions) {
+    super();
+    this.#host = host;
+    this.#options = options;
+    this.provider = options.provider as AgentProvider;
+  }
+
+  get running(): boolean {
+    return this.#running;
+  }
+
+  start(): void {
+    if (this.#running) return;
+    this.#running = true;
+    this.#host.subscribe(this.#name, (event) => this.#onEvent(event));
+    this.#opened = (this.#options.mcpServers?.() ?? Promise.resolve([]))
+      .catch(() => [] as readonly unknown[])
+      .then((mcpServers) =>
+        this.#host.call("open", {
+        client: this.#name,
+        kind: "acp-facade",
+        executable: this.#options.executable,
+        args: this.#options.args,
+        env: this.#options.env,
+        label: this.#options.label,
+        flavor: this.#options.flavor,
+        discoveryCwd: this.#options.discoveryCwd,
+        mcpServers,
+        ...(this.#options.turnStallMs === undefined ? {} : { turnStallMs: this.#options.turnStallMs }),
+        timeoutMs: this.#options.requestTimeoutMs,
+        }),
+      )
+      .catch((error: HostError) => {
+        this.#running = false;
+        this.emit("exit", new AgentProcessExitError(error.message));
+      });
+  }
+
+  readonly stop = (): Effect.Effect<void, ProviderClientOperationError> =>
+    Effect.tryPromise({
+      try: async () => {
+        if (!this.#running) return;
+        this.#running = false;
+        await this.#opened;
+        await this.#host.call("close", { client: this.#name });
+        this.#host.unsubscribe(this.#name);
+      },
+      catch: (cause) => new ProviderClientOperationError({ cause }),
+    });
+
+  readonly request = <T>(
+    method: string,
+    params: unknown,
+    decoder: ResponseDecoder<T>,
+    timeoutMs?: number,
+  ): Effect.Effect<T, ProviderClientOperationError> =>
+    Effect.tryPromise({
+      try: async () => {
+        await this.#opened;
+        const result = await this.#host.call("request", {
+          client: this.#name,
+          method,
+          params,
+          ...(timeoutMs === undefined ? {} : { timeoutMs }),
+        });
+        return decoder(result);
+      },
+      catch: (cause) =>
+        isHostError(cause)
+          ? hostFailure(cause, method, this.#options.label)
+          : new ProviderClientOperationError({ cause }),
+    });
+
+  notify(): void {
+    // ACP agents get their notifications from the facade (cancel on turn/interrupt).
+  }
+
+  respond(id: RequestId, result: unknown): void {
+    this.#aborts.delete(String(id));
+    void this.#host.call("respond", { client: this.#name, requestId: id, result }).catch(() => undefined);
+  }
+
+  respondError(id: RequestId): void {
+    this.#aborts.delete(String(id));
+    // A question the app cannot answer is declined.
+    void this.#host.call("respond", { client: this.#name, requestId: id, result: {} }).catch(() => undefined);
+  }
+
+  #onEvent(event: HostEvent): void {
+    switch (event.event) {
+      case "notification":
+        this.emit("notification", { method: String(event.method), params: event.params });
+        return;
+      case "request": {
+        const id = String(event.id);
+        const controller = new AbortController();
+        this.#aborts.set(id, controller);
+        this.emit("request", { method: String(event.method), id, params: event.params, signal: controller.signal });
+        return;
+      }
+      case "diagnostic":
+        this.emit("diagnostic", String(event.message), { duringStop: false });
+        return;
+      case "exit":
+        this.#running = false;
+        this.emit(
+          "exit",
+          new AgentProcessExitError(String(event.message), typeof event.detail === "string" ? event.detail : null),
+        );
+        return;
+      default:
+    }
+  }
+}
+
+/**
+ * The Rust-facade client for an ACP agent, or null when the options need something the facade does not
+ * serve (confinement, a private temp folder, an in-process agent): the caller then uses the pipe client.
+ */
+export function createRustAcpFacadeClient(
+  host: RustProviderHost,
+  cli: AgentCliInfo,
+  requestTimeoutMs: number,
+  options: AcpProviderOptions,
+): RustAcpFacadeClient | null {
+  if (options.inProcessAgent || options.confine || options.privateTemp || options.profileGeneration) return null;
+  return new RustAcpFacadeClient(host, {
+    executable: cli.executable,
+    args: options.argv,
+    env: { ...cliPathEnvironment(cli), ...options.env, ...options.extraEnv?.() },
+    label: options.label ?? options.provider,
+    provider: options.provider,
+    flavor: facadeFlavorKey(options.flavor),
+    discoveryCwd: options.discoveryCwd?.() ?? process.cwd(),
+    requestTimeoutMs,
+    mcpServers: async () => {
+      const configs = options.mcpServers?.(null) ?? [];
+      if (configs.length === 0) return [];
+      const usable = await runCauseEffect(
+        usableMcpServers(agentMcpServers(configs, true), options.mcpToolRuntimes?.(), options.mcpEndpoint, null),
+      );
+      const handoff = acpMcpServers(usable, [], options.flavor.mcpServerName, options.flavor.relayStdioMcpServers === true, options.flavor.mcpServerLimit);
+      options.reportMcpDrops?.(options.provider, handoff.dropped);
+      return handoff.servers;
+    },
+  });
 }
 
 let sharedHost: RustProviderHost | null = null;

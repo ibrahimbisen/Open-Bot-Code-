@@ -96,6 +96,23 @@ pub fn custom_agent_flavor(command: &str) -> Flavor {
     }
 }
 
+/// A flavor by the key the app sends: a built-in agent name, or the command of a custom agent.
+pub fn flavor_from_key(key: &str) -> Flavor {
+    match key {
+        "default" => Flavor::Default,
+        "cline" => Flavor::Cline,
+        "copilot" => Flavor::Copilot,
+        "grok" => Flavor::Grok,
+        "hermes" => Flavor::Hermes,
+        "cursor" => Flavor::Cursor,
+        "kimi" => Flavor::Kimi,
+        "devin" => Flavor::Devin,
+        "mistral" => Flavor::Mistral,
+        "opencode" => Flavor::OpenCode,
+        command => custom_agent_flavor(command),
+    }
+}
+
 fn re(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
     cell.get_or_init(|| Regex::new(pattern).expect("flavor regex"))
 }

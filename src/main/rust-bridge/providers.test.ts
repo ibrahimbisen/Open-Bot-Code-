@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { TurnContext } from "../../backend/agent/turn-context";
 import {
   resolveProviderHostBinary,
+  RustAcpFacadeClient,
+  rustAcpFacadeEnabled,
   rustAcpAgent,
   RustCodexClient,
   RustProviderHost,
@@ -175,6 +177,57 @@ describe("rust providers adapter", () => {
       await Effect.runPromise(client.stop());
     } finally {
       await host.shutdown();
+    }
+  });
+
+  it("keeps the Rust ACP facade off unless both flags are set", () => {
+    expect(rustAcpFacadeEnabled({})).toBe(false);
+    expect(rustAcpFacadeEnabled({ CODEBOT_RUST_PROVIDERS: "1" })).toBe(false);
+    expect(rustAcpFacadeEnabled({ CODEBOT_RUST_ACP_FACADE: "1" })).toBe(false);
+    expect(rustAcpFacadeEnabled({ CODEBOT_RUST_PROVIDERS: "1", CODEBOT_RUST_ACP_FACADE: "1" })).toBe(true);
+  });
+
+  const agentScript = join(process.cwd(), "crates", "providers", "tests", "ts", "session-acp-agent.cjs");
+  it.skipIf(!existsSync(binary) || !existsSync(agentScript))("serves a model list and a turn through the Rust ACP facade", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rust-acp-facade-"));
+    const config = join(dir, "agent.json");
+    writeFileSync(
+      config,
+      JSON.stringify({
+        newResult: { models: { availableModels: [{ modelId: "m1", name: "M1" }], currentModelId: "m1" } },
+        prompts: { hello: { updates: [{ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "hi there" } }] } },
+      }),
+    );
+    const host = new RustProviderHost(process.env, binary);
+    const client = new RustAcpFacadeClient(host, {
+      executable: process.execPath,
+      args: [agentScript],
+      env: { AGENT_CONFIG: config },
+      label: "Fake",
+      provider: "acp",
+      flavor: "custom",
+      discoveryCwd: dir,
+      requestTimeoutMs: 10_000,
+    });
+    const events: string[] = [];
+    client.on("notification", (n) => events.push(n.method));
+    try {
+      client.start();
+      const decode = (value: unknown) => value as Record<string, any>;
+      await Effect.runPromise(client.request("initialize", { clientInfo: { name: "t", version: "0" } }, decode));
+      const listed = await Effect.runPromise(client.request("model/list", {}, decode));
+      expect(listed.data.map((m: { model: string }) => m.model)).toEqual(["m1"]);
+      const thread = await Effect.runPromise(client.request("thread/start", { cwd: dir }, decode));
+      await Effect.runPromise(
+        client.request("turn/start", { threadId: thread.thread.id, input: [{ type: "text", text: "hello" }] }, decode),
+      );
+      for (let i = 0; i < 100 && !events.includes("turn/completed"); i++) await new Promise((r) => setTimeout(r, 50));
+      expect(events).toContain("turn/completed");
+      expect(events).toContain("item/completed");
+      await Effect.runPromise(client.stop());
+    } finally {
+      await host.shutdown();
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });
