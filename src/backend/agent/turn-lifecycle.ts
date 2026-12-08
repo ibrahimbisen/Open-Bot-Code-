@@ -684,7 +684,7 @@ export class TurnLifecycle {
         this.#observedCompactions.delete(turn.threadId);
         this.#clearCompactionDeadline(turn.threadId);
       }
-      this.#compaction.abandonCompaction(turn.threadId);
+      yield* this.#compaction.abandonCompaction(turn.threadId);
       this.#keepTurnTiming(turnId, turn);
       yield* this.#completeTurn(turn.agentId, turn.threadId, turnId, quietStop ? "completed" : "interrupted").pipe(
         Effect.catchCause((cause) =>
@@ -1371,8 +1371,8 @@ export class TurnLifecycle {
         const turn = getRecord(params, "turn");
         const turnId = getString(turn, "id");
         if (!turnId) return;
-        if (this.#compaction.claimTurn(agentId, threadId, turnId)) return;
-        this.#compaction.beginTurn(threadId);
+        if (yield* this.#compaction.claimTurn(agentId, threadId, turnId)) return;
+        yield* this.#compaction.beginTurn(threadId);
         const unprompted = isRecord(params) && params.unprompted === true;
         const laneId = this.#laneForThread(agentId, threadId);
         const starting = unprompted
@@ -1513,17 +1513,17 @@ export class TurnLifecycle {
             this.#runningTurns.has(turnId) &&
             !this.#compaction.isCompactionTurn(threadId, turnId)
           ) {
-            if (this.#compaction.repeatsCompaction(threadId))
+            if (yield* this.#compaction.repeatsCompaction(threadId))
               this.#stopCompactionLoop(agentId, threadId, turnId, source);
             else this.#armCompactionDeadline(agentId, threadId, turnId, source);
           } else this.#clearCompactionDeadline(threadId);
           if (!this.#compaction.isCompactionTurn(threadId, turnId))
-            this.#compaction.observeCompaction(
+            yield* this.#compaction.observeCompaction(
               threadId,
               notification.method === "item/completed" ? "completed" : "running",
             );
           if (notification.method === "item/completed") {
-            this.#compaction.markCompacted(threadId);
+            yield* this.#compaction.markCompacted(threadId);
           }
           return;
         }
@@ -1616,11 +1616,11 @@ export class TurnLifecycle {
         if (this.#observedCompactions.get(threadId) === turnId) {
           this.#observedCompactions.delete(threadId);
           this.#clearCompactionDeadline(threadId);
-          this.#compaction.observeCompaction(threadId, status === "completed" ? "completed" : "failed");
+          yield* this.#compaction.observeCompaction(threadId, status === "completed" ? "completed" : "failed");
         }
         this.#compaction.threadTurnEnded(threadId);
         if (this.#compaction.isCompactionTurn(threadId, turnId)) {
-          this.#compaction.finish(agentId, threadId, status);
+          yield* this.#compaction.finish(agentId, threadId, status);
           return;
         }
         this.#compaction.threadIdle(agentId, threadId, source);
@@ -1637,11 +1637,11 @@ export class TurnLifecycle {
       case "thread/tokenUsage/updated": {
         if (!threadId || !agentId) return;
         if (this.#conversation.openClientFor(threadId) !== source) return;
-        this.#compaction.updateBudget(threadId, params, agentId);
+        yield* this.#compaction.updateBudget(threadId, params, agentId);
         const usage = getRecord(params, "tokenUsage");
         const last = getRecord(usage, "last");
         if (typeof last?.totalTokens === "number" && typeof usage?.modelContextWindow === "number")
-          this.#compaction.observeUsage(
+          yield* this.#compaction.observeUsage(
             threadId,
             last.totalTokens,
             usage.modelContextWindow,
@@ -1696,7 +1696,7 @@ export class TurnLifecycle {
         const status = getString(params, "status");
         if (status !== "running" && status !== "completed" && status !== "failed") return;
         if (source.compactsOnDemand === true && this.#compaction.requested(threadId)) return;
-        this.#compaction.observeCompaction(threadId, status, "none");
+        yield* this.#compaction.observeCompaction(threadId, status, "none");
         return;
       }
       case "codebot/turn-progress": {
@@ -1745,7 +1745,7 @@ export class TurnLifecycle {
           )
             return;
           const details = getString(error, "additionalDetails");
-          this.#providerRetried(
+          yield* this.#providerRetried(
             agentId,
             threadId,
             getString(params, "turnId"),
@@ -1968,48 +1968,50 @@ export class TurnLifecycle {
     turnId: string | null,
     provider: AgentClient["provider"],
     capacityMessage: string | null,
-  ): void {
-    if (!agentId || !threadId || !turnId || !this.#runningTurns.has(turnId)) return;
-    if (this.#failoverTurns.get(turnId)?.movesToBackup) return;
-    const atCapacity = capacityMessage !== null;
-    const attempts = (this.#turnRetries.get(turnId) ?? 0) + 1;
-    this.#turnRetries.set(turnId, attempts);
-    logger.info("A provider retries a request.", {
-      provider,
-      attempts,
-      atCapacity,
-      usedPercent: this.#compaction.usedPercent(threadId),
-    });
-    if (atCapacity) {
-      if (this.#capacityNotices.has(turnId)) return;
-      this.#capacityNotices.add(turnId);
-      if (this.#movesToBackupAtCapacity(agentId, threadId, turnId, provider, capacityMessage)) return;
-    } else {
-      if (attempts < RETRY_NOTICE_ATTEMPTS || this.#retryNotices.has(turnId)) return;
-      this.#retryNotices.add(turnId);
-    }
-    this.#deltas.flushTurn(turnId);
-    const compacts = !atCapacity && this.#compaction.retrying(threadId);
-    const percent = this.#compaction.usedPercent(threadId);
-    this.#hooks.emitError(
-      "agent_warning",
-      atCapacity
-        ? sourceText("error.backend.providerModelAtCapacity")
-        : compacts && percent !== null
-          ? sourceText("error.backend.providerRetryingLargeContext", {
-              attempts: String(attempts),
-              percent: String(percent),
-            })
-          : sourceText("error.backend.providerRetrying", { attempts: String(attempts) }),
-      agentId,
-      {
+  ): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      if (!agentId || !threadId || !turnId || !this.#runningTurns.has(turnId)) return;
+      if (this.#failoverTurns.get(turnId)?.movesToBackup) return;
+      const atCapacity = capacityMessage !== null;
+      const attempts = (this.#turnRetries.get(turnId) ?? 0) + 1;
+      this.#turnRetries.set(turnId, attempts);
+      logger.info("A provider retries a request.", {
         provider,
-        model: this.#hooks.turnModel(agentId, turnId),
-        turnId,
-        severity: "warning",
-        ...(atCapacity ? { causeCode: CAPACITY_CAUSE } : {}),
-      },
-    );
+        attempts,
+        atCapacity,
+        usedPercent: this.#compaction.usedPercent(threadId),
+      });
+      if (atCapacity) {
+        if (this.#capacityNotices.has(turnId)) return;
+        this.#capacityNotices.add(turnId);
+        if (this.#movesToBackupAtCapacity(agentId, threadId, turnId, provider, capacityMessage)) return;
+      } else {
+        if (attempts < RETRY_NOTICE_ATTEMPTS || this.#retryNotices.has(turnId)) return;
+        this.#retryNotices.add(turnId);
+      }
+      this.#deltas.flushTurn(turnId);
+      const compacts = !atCapacity && (yield* this.#compaction.retrying(threadId));
+      const percent = this.#compaction.usedPercent(threadId);
+      this.#hooks.emitError(
+        "agent_warning",
+        atCapacity
+          ? sourceText("error.backend.providerModelAtCapacity")
+          : compacts && percent !== null
+            ? sourceText("error.backend.providerRetryingLargeContext", {
+                attempts: String(attempts),
+                percent: String(percent),
+              })
+            : sourceText("error.backend.providerRetrying", { attempts: String(attempts) }),
+        agentId,
+        {
+          provider,
+          model: this.#hooks.turnModel(agentId, turnId),
+          turnId,
+          severity: "warning",
+          ...(atCapacity ? { causeCode: CAPACITY_CAUSE } : {}),
+        },
+      );
+    });
   }
 
   #movesToBackupAtCapacity(
@@ -2357,7 +2359,7 @@ export class TurnLifecycle {
         !mayRunAgain &&
         !mayContinue &&
         !routineSession &&
-        this.#compaction.reserve(agentId, threadId, false, turnId);
+        (yield* this.#compaction.reserve(agentId, threadId, false, turnId));
       const publicThreadId = this.#conversation.publicThreadId(agentId, threadId);
       this.#browser.endControl(publicThreadId, turnId);
       const snapshot = this.#conversation.ensureSnapshot(agentId, publicThreadId);
@@ -2906,7 +2908,7 @@ export class TurnLifecycle {
       completion.pipe(
         Effect.onError((cause) =>
           Effect.andThen(
-            Effect.sync(() => this.#compaction.dropReservation(agentId, threadId, turnId)),
+            this.#compaction.dropReservation(agentId, threadId, turnId),
             Cause.hasInterruptsOnly(cause)
               ? Effect.void
               : this.settleOrphanedTurn(agentId, threadId, turnId, status === "failed" ? "failed" : "interrupted"),

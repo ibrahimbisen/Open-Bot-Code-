@@ -304,11 +304,13 @@ export class AgentRemoval {
         for (const session of providerSessions) {
           this.#conversation.unbindThread(session.externalSessionId);
           this.#conversation.unloadThread(session.externalSessionId);
-          this.#compaction.forgetThread(session.externalSessionId);
         }
       }
-      this.#compaction.forgetAgent(agent.id);
     });
+    if (agent.threadId) {
+      for (const session of providerSessions) yield* this.#compaction.forgetThread(session.externalSessionId);
+    }
+    yield* this.#compaction.forgetAgent(agent.id);
   });
 
   readonly closeBrowserTabs = Effect.fn("AgentRemoval.closeBrowserTabs")(function* (

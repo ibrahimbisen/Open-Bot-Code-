@@ -599,7 +599,7 @@ export class ThreadLifecycle {
     this.#conversation.unbindThread(externalThreadId);
     this.#conversation.unloadThread(externalThreadId);
     this.#givenTurnContext.delete(externalThreadId);
-    this.#compaction.forgetThread(externalThreadId);
+    yield* this.#compaction.forgetThread(externalThreadId);
     this.#pendingHandoffs.delete(externalThreadId);
   }, Effect.uninterruptible).bind(this);
 
@@ -1504,7 +1504,8 @@ export class ThreadLifecycle {
     this.#conversation.unloadThread(externalThreadId);
     this.#givenTurnContext.delete(externalThreadId);
     this.#givenRules.delete(externalThreadId);
-    this.#compaction.forgetThread(externalThreadId);
+    // Not awaited: this method is synchronous. The calls reach the budget in order.
+    Effect.runFork(this.#compaction.forgetThread(externalThreadId));
     this.#pendingHandoffs.delete(externalThreadId);
   }
 
@@ -1630,7 +1631,7 @@ export class ThreadLifecycle {
       yield* this.#releaseProviderSession(session.externalSessionId);
       this.#conversation.unbindThread(session.externalSessionId);
       this.#conversation.unloadThread(session.externalSessionId);
-      this.#compaction.forgetThread(session.externalSessionId);
+      yield* this.#compaction.forgetThread(session.externalSessionId);
       this.#pendingHandoffs.delete(session.externalSessionId);
     }
   }, Effect.uninterruptible);

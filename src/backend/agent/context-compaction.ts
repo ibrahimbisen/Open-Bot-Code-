@@ -6,7 +6,6 @@ import type {
   AgentContextState,
 } from "@codebot/contracts/ipc";
 import { sourceText } from "@codebot/i18n/source";
-import { createCodeBotLogger } from "@codebot/logging";
 import { Effect, Schema } from "effect";
 import type { AgentClient } from "../agent-client";
 import type { AgentStore } from "../agent-store";
@@ -14,60 +13,15 @@ import { causeHelpers } from "../effect-boundary";
 import { decodeRecordResponse, getRecord } from "../protocol";
 import { finiteNumberOrNull } from "./account-usage";
 import { CacheExpiryCompaction } from "./cache-expiry-compaction";
+import { type ClientCaps, ContextBudgetState } from "./context-budget";
+import { type BudgetPort, type BudgetResult, typeScriptBudget } from "./context-budget-port";
 import type { FailureContext } from "./failure-signal";
 import type { ProviderPort } from "./provider-runtime";
 import type { ThreadOperationFailed } from "./thread-lifecycle";
 import { agentWorkingDirectory } from "./workspace-sandbox";
 
-interface ThreadContextBudget {
-  usedTokens: number;
-  contextWindow: number;
-  pending: boolean;
-  phase: "idle" | "requested" | "running" | "stopping";
-  compactionTurnId: string | null;
-  lastCompactedTokens: number | null;
-  ineffectiveCompactions: number;
-  failedCompactions: number;
-  awaitingUsage: boolean;
-  compactionResultTokens: number | null;
-  repeatedCompactions: number;
-}
+export { CONTEXT_COMPACTION_THRESHOLD } from "./context-budget";
 
-const logger = createCodeBotLogger("context-compaction");
-
-export const CONTEXT_COMPACTION_THRESHOLD = 0.65;
-const INEFFECTIVE_COMPACTION_SHARE = CONTEXT_COMPACTION_THRESHOLD - 0.1;
-const INEFFECTIVE_COMPACTION_LIMIT = 2;
-const FAILED_COMPACTION_LIMIT = 2;
-const REPEATED_COMPACTION_LIMIT = 2;
-
-function minimumGrowth(contextWindow: number): number {
-  return Math.max(1_024, Math.floor(contextWindow * 0.05));
-}
-
-function unknownBudget(): ThreadContextBudget {
-  return {
-    usedTokens: 0,
-    contextWindow: 1,
-    pending: false,
-    phase: "idle",
-    compactionTurnId: null,
-    lastCompactedTokens: null,
-    ineffectiveCompactions: 0,
-    failedCompactions: 0,
-    awaitingUsage: false,
-    compactionResultTokens: null,
-    repeatedCompactions: 0,
-  };
-}
-
-function stopped(budget: ThreadContextBudget): boolean {
-  return (
-    budget.ineffectiveCompactions >= INEFFECTIVE_COMPACTION_LIMIT || budget.failedCompactions >= FAILED_COMPACTION_LIMIT
-  );
-}
-const RETRY_COMPACTION_SHARE = 0.5;
-const CHARACTERS_PER_TOKEN = 4;
 const CONTEXT_COMPACTION_TIMEOUT_MS = 120_000;
 const CONTEXT_COMPACTION_RUN_FACTOR = 10;
 const CONTEXT_COMPACTION_RETRY_FACTOR = 5;
@@ -79,6 +33,11 @@ export interface ContextCompactionOptions {
   cacheExpiryEnabled?: (() => boolean) | undefined;
   store: AgentStore;
   providers: ProviderPort;
+  /**
+   * Owner of the budget decisions. Default: the TypeScript `ContextBudgetState`. With the Rust runtime (flag
+   * CODEBOT_RUST_RUNTIME) pass `rustBudget(rust)`; the timers, provider requests and UI display stay here.
+   */
+  budget?: BudgetPort | undefined;
   emitError(code: string, error: unknown, agentId?: string, context?: FailureContext): void;
   scheduleDrain(agentId: string): void;
   rotateSession(
@@ -110,6 +69,10 @@ function compactsWhenAsked(client: AgentClient, reason: AgentContextCompactionRe
   return compactsOnRequest(client.contextCompaction) || (reason !== undefined && client.compactsOnDemand === true);
 }
 
+function capsOf(client: AgentClient): ClientCaps {
+  return { mode: client.contextCompaction, compactsOnDemand: client.compactsOnDemand === true };
+}
+
 interface CompactionHold {
   agentId: string;
   client: AgentClient | null;
@@ -122,6 +85,10 @@ interface RefusalHold {
   timer: NodeJS.Timeout;
 }
 
+// What stays here: the display for the UI, the timers, the provider requests and the holds that name a client.
+// What the `BudgetPort` owns: budgets, who holds a compaction, the flags that decide when to compact.
+// Every call that changes the budget is an Effect; reads that are used synchronously (`isCompactionTurn`, `heldThreads`,
+// `usedPercent`) stay synchronous.
 export class ContextCompaction {
   readonly #store: AgentStore;
   readonly #providers: ProviderPort;
@@ -131,8 +98,8 @@ export class ContextCompaction {
   readonly #loadSession: ContextCompactionOptions["loadSession"];
   readonly #rotatesSession: ContextCompactionOptions["rotatesSession"];
   readonly #isStopping: () => boolean;
-  readonly #budgets = new Map<string, ThreadContextBudget>();
-  readonly #compacting = new Map<string, CompactionHold>();
+  readonly #budget: BudgetPort;
+  readonly #holds = new Map<string, CompactionHold>();
   readonly #refusals = new Map<string, RefusalHold>();
   readonly #timeoutMs: number;
   readonly #runTimeoutMs: number;
@@ -141,7 +108,6 @@ export class ContextCompaction {
   readonly #display = new Map<string, Omit<AgentContextState, "agentId" | "threadId">>();
   readonly #awaitingPostCompaction = new Set<string>();
   readonly #usageWhileCompacting = new Map<string, NonNullable<AgentContextState["usage"]>>();
-  readonly #estimating = new Set<string>();
   readonly #durations = new Map<string, number>();
   readonly #changed: () => void;
   readonly #compacted: (threadId: string) => void;
@@ -161,6 +127,7 @@ export class ContextCompaction {
     this.#graceMs = Math.ceil(this.#timeoutMs / 4);
     this.#store = options.store;
     this.#providers = options.providers;
+    this.#budget = options.budget ?? typeScriptBudget(new ContextBudgetState());
     this.#emitError = options.emitError;
     this.#scheduleDrain = options.scheduleDrain;
     this.#rotateSession = options.rotateSession;
@@ -205,6 +172,43 @@ export class ContextCompaction {
       .slice(0, INPUT_LIMITS.agents * INPUT_LIMITS.agentTasks);
   }
 
+  /** Runs a budget call and emits the error codes it reports, in order. */
+  #budgeted<Result>(
+    call: Effect.Effect<BudgetResult<Result>>,
+    agentId: string | undefined,
+    threadId: string,
+  ): Effect.Effect<Result> {
+    return call.pipe(
+      Effect.map(({ result, errors }) => {
+        for (const code of errors) this.#emitCode(code, agentId, threadId);
+        return result;
+      }),
+    );
+  }
+
+  #emitCode(code: string, agentId: string | undefined, threadId: string): void {
+    switch (code) {
+      case "context_compaction_ineffective":
+        this.#emitError(
+          code,
+          sourceText("error.backend.contextCompactionIneffective", {
+            percent: String(this.#budget.usedPercent(threadId) ?? 0),
+          }),
+          agentId,
+        );
+        return;
+      case "context_compaction_stopped":
+        this.#emitError(code, sourceText("error.backend.contextCompactionStopped"), agentId);
+        return;
+      case "context_compaction_failed":
+        this.#emitError(code, sourceText("error.backend.contextCompactionFailed"), agentId);
+        return;
+      case "context_compaction_timeout":
+        this.#emitError(code, sourceText("error.backend.contextCompactionTimedOut"), agentId);
+        return;
+    }
+  }
+
   observeUsage(
     threadId: string,
     usedTokens: number,
@@ -213,8 +217,29 @@ export class ContextCompaction {
     autoCompactAt: number | null,
     estimated = false,
     categories?: AgentContextCategoryUsage[],
-  ): void {
-    if (!Number.isFinite(usedTokens) || usedTokens < 0 || !Number.isFinite(windowTokens) || windowTokens <= 0) return;
+  ): Effect.Effect<void> {
+    return Effect.suspend(() =>
+      this.#showUsage(threadId, usedTokens, windowTokens, nativeManaged, autoCompactAt, estimated, categories)
+        ? this.#budgeted(
+            this.#budget.observeUsage(threadId, { usedTokens, windowTokens, nativeManaged, autoCompactAt, estimated }),
+            undefined,
+            threadId,
+          )
+        : Effect.void,
+    );
+  }
+
+  #showUsage(
+    threadId: string,
+    usedTokens: number,
+    windowTokens: number,
+    nativeManaged: boolean,
+    autoCompactAt: number | null,
+    estimated: boolean,
+    categories: AgentContextCategoryUsage[] | undefined,
+  ): boolean {
+    if (!Number.isFinite(usedTokens) || usedTokens < 0 || !Number.isFinite(windowTokens) || windowTokens <= 0)
+      return false;
     const display = this.#display.get(threadId) ?? { usage: null, compaction: null };
     const previous = display.usage;
     display.usage = {
@@ -230,6 +255,7 @@ export class ContextCompaction {
     if (after && display.compaction) display.compaction.afterTokens = usedTokens;
     this.#display.set(threadId, display);
     if (after || JSON.stringify(previous) !== JSON.stringify(display.usage)) this.#scheduleUsageChange();
+    return true;
   }
 
   #scheduleUsageChange(): void {
@@ -247,6 +273,18 @@ export class ContextCompaction {
   }
 
   observeCompaction(
+    threadId: string,
+    status: "running" | "completed" | "failed",
+    tokenComparison: "context" | "none" = "context",
+  ): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      this.#showCompaction(threadId, status, tokenComparison);
+      return this.#budgeted(this.#budget.observeCompaction(threadId, status, tokenComparison), undefined, threadId);
+    });
+  }
+
+  /** The display part of `observeCompaction`: what the UI shows. The flags it changes live in the budget. */
+  #showCompaction(
     threadId: string,
     status: "running" | "completed" | "failed",
     tokenComparison: "context" | "none" = "context",
@@ -279,8 +317,6 @@ export class ContextCompaction {
       delete compaction.afterTokens;
     } else if (before !== undefined) compaction.beforeTokens = before;
     this.#awaitingPostCompaction.delete(threadId);
-    if (tokenComparison === "context" && status === "running") this.#estimating.add(threadId);
-    else this.#estimating.delete(threadId);
     if (tokenComparison === "context" && status === "completed" && compaction.afterTokens === undefined)
       this.#awaitingPostCompaction.add(threadId);
     if (status === "completed" && previous?.status === "running")
@@ -290,22 +326,29 @@ export class ContextCompaction {
     if (status === "completed") this.#compacted(threadId);
   }
 
-  abandonCompaction(threadId: string): void {
-    if (this.#display.get(threadId)?.compaction?.status === "running") this.observeCompaction(threadId, "failed");
+  abandonCompaction(threadId: string): Effect.Effect<void> {
+    return Effect.suspend(() =>
+      this.#display.get(threadId)?.compaction?.status === "running"
+        ? this.observeCompaction(threadId, "failed")
+        : Effect.void,
+    );
   }
 
-  beginTurn(threadId: string): void {
-    this.#awaitingPostCompaction.delete(threadId);
-    this.#cacheExpiry.cancel(threadId);
+  beginTurn(threadId: string): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      this.#awaitingPostCompaction.delete(threadId);
+      this.#cacheExpiry.cancel(threadId);
+      return this.#budgeted(this.#budget.beginTurn(threadId), undefined, threadId);
+    });
   }
 
   threadIdle(agentId: string, threadId: string, client: AgentClient): void {
-    if (!compactsInSession(client) || this.#compacting.has(threadId)) return;
+    if (!compactsInSession(client) || this.#budget.requested(threadId)) return;
     this.#cacheExpiry.idle(agentId, threadId, client.promptCacheTtlMs?.(threadId) ?? null);
   }
 
   requested(threadId: string): boolean {
-    return this.#compacting.has(threadId);
+    return this.#budget.requested(threadId);
   }
 
   mayDrain(agentId: string): boolean {
@@ -313,150 +356,42 @@ export class ContextCompaction {
   }
 
   heldThreads(agentId: string): string[] {
-    const held = new Set<string>();
-    for (const [threadId, compaction] of this.#compacting) if (compaction.agentId === agentId) held.add(threadId);
+    const held = new Set<string>(this.#budget.heldThreads(agentId));
     for (const [threadId, hold] of this.#refusals) if (hold.agentId === agentId) held.add(threadId);
     return [...held];
   }
 
-  updateBudget(threadId: string, params: unknown, agentId?: string): void {
+  isCompactionTurn(threadId: string, turnId: string): boolean {
+    return this.#budget.isCompactionTurn(threadId, turnId);
+  }
+
+  updateBudget(threadId: string, params: unknown, agentId?: string): Effect.Effect<void> {
     const usage = getRecord(params, "tokenUsage");
     const last = getRecord(usage, "last");
     const usedTokens = finiteNumberOrNull(last?.totalTokens);
     const contextWindow = finiteNumberOrNull(usage?.modelContextWindow);
-    if (usedTokens === null || usedTokens < 0 || contextWindow === null || contextWindow <= 0) return;
-
-    if (this.#estimating.has(threadId)) return;
-
-    const budget = this.#budgets.get(threadId) ?? {
-      usedTokens,
-      contextWindow,
-      pending: false,
-      phase: "idle" as const,
-      compactionTurnId: null,
-      lastCompactedTokens: null,
-      ineffectiveCompactions: 0,
-      failedCompactions: 0,
-      awaitingUsage: false,
-      compactionResultTokens: null,
-      repeatedCompactions: 0,
-    };
-    budget.usedTokens = usedTokens;
-    budget.contextWindow = contextWindow;
-    this.#budgets.set(threadId, budget);
-    const afterCompaction = budget.awaitingUsage || this.#awaitingPostCompaction.has(threadId);
-    budget.awaitingUsage = false;
-    if (afterCompaction) {
-      budget.compactionResultTokens = usedTokens;
-      this.#checkCompaction(budget, agentId);
-    }
-
-    const pressured = usedTokens / contextWindow >= CONTEXT_COMPACTION_THRESHOLD;
-    if (!pressured) {
-      budget.pending = false;
-      budget.lastCompactedTokens = null;
-      budget.failedCompactions = 0;
-      if (usedTokens / contextWindow < INEFFECTIVE_COMPACTION_SHARE) budget.ineffectiveCompactions = 0;
-      return;
-    }
-    if (budget.phase !== "idle") return;
-    if (stopped(budget)) {
-      budget.pending = false;
-      return;
-    }
-
-    if (budget.lastCompactedTokens !== null && usedTokens < budget.lastCompactedTokens + minimumGrowth(contextWindow)) {
-      return;
-    }
-    budget.pending = true;
+    if (usedTokens === null || usedTokens < 0 || contextWindow === null || contextWindow <= 0) return Effect.void;
+    return this.#budgeted(this.#budget.updateBudget(threadId, usedTokens, contextWindow), agentId, threadId);
   }
 
-  retrying(threadId: string): boolean {
-    const budget = this.#budgets.get(threadId);
-    if (
-      !budget ||
-      budget.contextWindow <= 1 ||
-      budget.usedTokens / budget.contextWindow < RETRY_COMPACTION_SHARE ||
-      stopped(budget) ||
-      budget.awaitingUsage
-    )
-      return false;
-    if (budget.phase === "idle") budget.pending = true;
-    return true;
+  retrying(threadId: string): Effect.Effect<boolean> {
+    return this.#budgeted(this.#budget.retrying(threadId), undefined, threadId);
   }
 
-  expectInput(threadId: string, characters: number): void {
-    const budget = this.#budgets.get(threadId);
-    if (
-      !budget ||
-      budget.pending ||
-      budget.phase !== "idle" ||
-      budget.contextWindow <= 1 ||
-      stopped(budget) ||
-      (budget.lastCompactedTokens !== null && budget.usedTokens <= budget.lastCompactedTokens)
-    )
-      return;
-    const estimated = budget.usedTokens + Math.ceil(characters / CHARACTERS_PER_TOKEN);
-    if (estimated / budget.contextWindow < CONTEXT_COMPACTION_THRESHOLD) return;
-    budget.pending = true;
-    logger.info("The next input fills the session, so it compacts first.", {
-      usedPercent: Math.round((budget.usedTokens / budget.contextWindow) * 100),
-      estimatedPercent: Math.round((estimated / budget.contextWindow) * 100),
-    });
+  expectInput(threadId: string, characters: number): Effect.Effect<void> {
+    return this.#budgeted(this.#budget.expectInput(threadId, characters), undefined, threadId);
   }
 
-  repeatsCompaction(threadId: string): boolean {
-    const budget = this.#budgets.get(threadId);
-    if (!budget || budget.compactionResultTokens === null || budget.contextWindow <= 1) return false;
-    const grown = budget.usedTokens - budget.compactionResultTokens >= minimumGrowth(budget.contextWindow);
-    budget.compactionResultTokens = null;
-    budget.repeatedCompactions = grown ? 0 : budget.repeatedCompactions + 1;
-    if (!grown)
-      logger.warn("The provider compacted again with no growth since the last compaction.", {
-        usedPercent: Math.round((budget.usedTokens / budget.contextWindow) * 100),
-        repeatedCompactions: budget.repeatedCompactions,
-      });
-    return budget.repeatedCompactions >= REPEATED_COMPACTION_LIMIT;
+  repeatsCompaction(threadId: string): Effect.Effect<boolean> {
+    return this.#budgeted(this.#budget.repeatsCompaction(threadId), undefined, threadId);
   }
 
   usedPercent(threadId: string): number | null {
-    const budget = this.#budgets.get(threadId);
-    return budget && budget.contextWindow > 1 ? Math.round((budget.usedTokens / budget.contextWindow) * 100) : null;
-  }
-
-  #checkCompaction(budget: ThreadContextBudget, agentId: string | undefined): void {
-    const share = budget.usedTokens / budget.contextWindow;
-    if (share < INEFFECTIVE_COMPACTION_SHARE) {
-      budget.ineffectiveCompactions = 0;
-      return;
-    }
-    budget.ineffectiveCompactions += 1;
-    const percent = Math.round(share * 100);
-    logger.warn("A compaction left the session almost full.", {
-      usedPercent: percent,
-      contextWindow: budget.contextWindow,
-      ineffectiveCompactions: budget.ineffectiveCompactions,
-    });
-    if (budget.ineffectiveCompactions === INEFFECTIVE_COMPACTION_LIMIT)
-      this.#emitError(
-        "context_compaction_ineffective",
-        sourceText("error.backend.contextCompactionIneffective", { percent: String(percent) }),
-        agentId,
-      );
-  }
-
-  #countFailure(threadId: string, agentId: string): void {
-    const budget = this.#budgets.get(threadId);
-    if (!budget) return;
-    budget.failedCompactions += 1;
-    logger.warn("A compaction failed.", { failedCompactions: budget.failedCompactions });
-    if (budget.failedCompactions === FAILED_COMPACTION_LIMIT)
-      this.#emitError("context_compaction_stopped", sourceText("error.backend.contextCompactionStopped"), agentId);
+    return this.#budget.usedPercent(threadId);
   }
 
   contextInputCharacters(threadId: string): number {
-    const budget = this.#budgets.get(threadId);
-    return budget && budget.contextWindow > 1 ? Math.min(120_000, Math.floor(budget.contextWindow * 2)) : 120_000;
+    return this.#budget.contextInputCharacters(threadId);
   }
 
   reserve(
@@ -465,26 +400,38 @@ export class ContextCompaction {
     manual = false,
     turnId: string | null = null,
     reason?: AgentContextCompactionReason,
-  ): boolean {
-    const agent = this.#store.list().find((candidate) => candidate.id === agentId);
-    const client = agent ? this.#providers.clientForAgent(agent) : null;
-    if (!agent || !client || !compactsWhenAsked(client, reason)) return false;
-    if (client.contextCompaction === "handoff" && !this.#rotatesSession(agentId, threadId)) return false;
-    const budget = this.#budgets.get(threadId) ?? (manual ? unknownBudget() : undefined);
-    if (!(budget?.pending || (manual && budget)) || budget.phase !== "idle" || this.#compacting.has(threadId)) {
-      return false;
-    }
-    this.#budgets.set(threadId, budget);
-    budget.phase = "requested";
-    this.#compacting.set(threadId, { agentId, client: null, turnId });
-    if (reason) this.#reasons.set(threadId, reason);
-    this.observeCompaction(threadId, "running");
-    return true;
+  ): Effect.Effect<boolean> {
+    return Effect.gen({ self: this }, function* () {
+      const agent = this.#store.list().find((candidate) => candidate.id === agentId);
+      const client = agent ? this.#providers.clientForAgent(agent) : null;
+      const reserved = yield* this.#budgeted(
+        this.#budget.reserve({
+          agentId,
+          threadId,
+          manual,
+          turnId,
+          hasReason: reason !== undefined,
+          client: agent && client ? capsOf(client) : null,
+          rotatesSession: client?.contextCompaction === "handoff" ? this.#rotatesSession(agentId, threadId) : false,
+        }),
+        agentId,
+        threadId,
+      );
+      if (!reserved) return false;
+      this.#holds.set(threadId, { agentId, client: null, turnId });
+      if (reason) this.#reasons.set(threadId, reason);
+      this.#showCompaction(threadId, "running");
+      return true;
+    });
   }
 
-  dropReservation(agentId: string, threadId: string, turnId: string): void {
-    const compaction = this.#compacting.get(threadId);
-    if (compaction?.turnId === turnId && compaction.agentId === agentId) this.#abandon(agentId, threadId);
+  dropReservation(agentId: string, threadId: string, turnId: string): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      const compaction = this.#holds.get(threadId);
+      return compaction?.turnId === turnId && compaction.agentId === agentId
+        ? this.#abandon(agentId, threadId)
+        : Effect.void;
+    });
   }
 
   readonly request = Effect.fn("ContextCompaction.request")(function* (
@@ -492,20 +439,22 @@ export class ContextCompaction {
     agentId: string,
     threadId: string,
   ) {
-    const reservation = this.#compacting.get(threadId);
+    const phase = this.#budget.phase(threadId);
+    const generation = this.#budget.generation(threadId);
+    const reservation = this.#holds.get(threadId);
     if (reservation) reservation.turnId = null;
-    const budget = this.#budgets.get(threadId);
+    yield* this.#budgeted(this.#budget.clearHoldTurn(threadId), agentId, threadId);
     const agent = this.#store.list().find((candidate) => candidate.id === agentId);
     const client = agent ? this.#providers.clientForAgent(agent) : null;
     if (
-      budget?.phase !== "requested" ||
+      phase !== "requested" ||
       !agent ||
       !client ||
       !compactsWhenAsked(client, this.#reasons.get(threadId)) ||
       !this.#providers.isReady()
     ) {
-      if (budget?.phase === "requested") this.observeCompaction(threadId, "failed");
-      this.#release(agentId, threadId);
+      if (phase === "requested") yield* this.observeCompaction(threadId, "failed");
+      yield* this.#release(agentId, threadId);
       return;
     }
     if (client.contextCompaction === "handoff") {
@@ -514,71 +463,77 @@ export class ContextCompaction {
     }
 
     const hold: CompactionHold = { agentId, client, turnId: null };
-    this.#compacting.set(threadId, hold);
+    this.#holds.set(threadId, hold);
     const runsInRequest = client.contextCompaction === "request";
+    const replaced = () => this.#holds.get(threadId) !== hold || this.#budget.generation(threadId) !== generation;
 
     yield* this.#loadSession(agentId, client, threadId)
       .pipe(
-        Effect.flatMap((loaded) => {
-          if (this.#compacting.get(threadId) !== hold || this.#budgets.get(threadId) !== budget)
-            return Effect.succeed(false);
-          if (!loaded) {
-            budget.lastCompactedTokens = budget.usedTokens;
-            this.observeCompaction(threadId, "failed");
-            this.#release(agentId, threadId);
-            this.#scheduleDrain(agentId);
-            return Effect.succeed(false);
-          }
-          this.#armDeadline(agentId, threadId, client, runsInRequest ? this.#runTimeoutMs : this.#timeoutMs);
-          return client
-            .request(
+        Effect.flatMap((loaded) =>
+          Effect.gen({ self: this }, function* () {
+            if (replaced()) return false;
+            if (!loaded) {
+              yield* this.#budgeted(this.#budget.rememberUsed(threadId), agentId, threadId);
+              yield* this.observeCompaction(threadId, "failed");
+              yield* this.#release(agentId, threadId);
+              this.#scheduleDrain(agentId);
+              return false;
+            }
+            this.#armDeadline(agentId, threadId, client, runsInRequest ? this.#runTimeoutMs : this.#timeoutMs);
+            yield* client.request(
               "thread/compact/start",
               runsInRequest ? { threadId, cwd: agentWorkingDirectory(agent) } : { threadId },
               decodeRecordResponse,
               runsInRequest ? this.#runTimeoutMs : undefined,
-            )
-            .pipe(Effect.as(true));
-        }),
+            );
+            return true;
+          }),
+        ),
       )
       .pipe(toContextCompactionFailed)
       .pipe(
         Effect.tap((started) =>
-          Effect.sync(() => {
-            if (started && client.contextCompaction === "request" && budget.phase === "requested") {
-              this.markCompacted(threadId);
-              this.finish(agentId, threadId, "completed");
-              this.#replayUsageWhileCompacting(threadId);
+          Effect.gen({ self: this }, function* () {
+            if (started && client.contextCompaction === "request" && this.#budget.phase(threadId) === "requested") {
+              yield* this.markCompacted(threadId);
+              yield* this.finish(agentId, threadId, "completed");
+              yield* this.#replayUsageWhileCompacting(threadId);
             }
           }),
         ),
         Effect.catch((failure) =>
-          Effect.sync(() => {
-            if (budget.phase === "running" || budget.phase === "stopping") return;
-            const current = this.#compacting.get(threadId);
+          Effect.gen({ self: this }, function* () {
+            const phaseNow = this.#budget.phase(threadId);
+            if (phaseNow === "running" || phaseNow === "stopping") return;
+            const current = this.#holds.get(threadId);
             if (current && current !== hold) return;
-            budget.lastCompactedTokens = budget.usedTokens;
+            yield* this.#budgeted(this.#budget.rememberUsed(threadId), agentId, threadId);
             this.#emitError("context_compaction_failed", failure.cause, agentId);
-            if (budget.phase === "requested") this.#countFailure(threadId, agentId);
-            this.observeCompaction(threadId, "failed");
-            this.#release(agentId, threadId);
+            if (phaseNow === "requested") yield* this.#countFailure(threadId, agentId);
+            yield* this.observeCompaction(threadId, "failed");
+            yield* this.#release(agentId, threadId);
             this.#scheduleDrain(agentId);
           }),
         ),
         Effect.onInterrupt(() =>
-          Effect.sync(() => {
-            this.observeCompaction(threadId, "failed");
-            this.#release(agentId, threadId);
+          Effect.gen({ self: this }, function* () {
+            yield* this.observeCompaction(threadId, "failed");
+            yield* this.#release(agentId, threadId);
             this.#scheduleDrain(agentId);
           }),
         ),
       );
   });
 
-  #replayUsageWhileCompacting(threadId: string): void {
+  #countFailure(threadId: string, agentId: string): Effect.Effect<void> {
+    return this.#budgeted(this.#budget.countFailure(threadId), agentId, threadId);
+  }
+
+  #replayUsageWhileCompacting(threadId: string): Effect.Effect<void> {
     const usage = this.#usageWhileCompacting.get(threadId);
     this.#usageWhileCompacting.delete(threadId);
-    if (!usage) return;
-    this.observeUsage(
+    if (!usage) return Effect.void;
+    return this.observeUsage(
       threadId,
       usage.usedTokens,
       usage.windowTokens,
@@ -589,25 +544,21 @@ export class ContextCompaction {
     );
   }
 
-  claimTurn(agentId: string, threadId: string, turnId: string): boolean {
-    const budget = this.#budgets.get(threadId);
-    if (budget?.phase !== "requested" || this.#compacting.get(threadId)?.agentId !== agentId) return false;
-    budget.phase = "running";
-    budget.compactionTurnId = turnId;
-    const client = this.#compacting.get(threadId)?.client;
-    if (client) this.#armDeadline(agentId, threadId, client, this.#runTimeoutMs);
-    return true;
-  }
-
-  isCompactionTurn(threadId: string, turnId: string): boolean {
-    return this.#budgets.get(threadId)?.compactionTurnId === turnId;
+  claimTurn(agentId: string, threadId: string, turnId: string): Effect.Effect<boolean> {
+    return Effect.gen({ self: this }, function* () {
+      const claimed = yield* this.#budgeted(this.#budget.claimTurn(agentId, threadId, turnId), agentId, threadId);
+      if (!claimed) return false;
+      const client = this.#holds.get(threadId)?.client;
+      if (client) this.#armDeadline(agentId, threadId, client, this.#runTimeoutMs);
+      return true;
+    });
   }
 
   providerRetried(agentId: string, threadId: string, turnId: string): boolean {
     if (!this.isCompactionTurn(threadId, turnId)) return false;
-    const hold = this.#compacting.get(threadId);
+    const hold = this.#holds.get(threadId);
     if (
-      this.#budgets.get(threadId)?.phase !== "running" ||
+      this.#budget.phase(threadId) !== "running" ||
       hold?.agentId !== agentId ||
       !hold.client ||
       this.#retriedThreads.has(threadId)
@@ -625,56 +576,57 @@ export class ContextCompaction {
     return true;
   }
 
-  markCompacted(threadId: string): void {
-    const budget = this.#budgets.get(threadId);
-    if (!budget) return;
-    budget.pending = false;
-    budget.lastCompactedTokens = budget.usedTokens;
-    budget.awaitingUsage = true;
+  markCompacted(threadId: string): Effect.Effect<void> {
+    return this.#budgeted(this.#budget.markCompacted(threadId), undefined, threadId);
   }
 
-  finish(agentId: string, threadId: string, status: string): void {
-    const budget = this.#budgets.get(threadId);
-    if (budget && status === "completed") budget.failedCompactions = 0;
-    if (budget && status !== "completed") {
-      budget.lastCompactedTokens = budget.usedTokens;
-      if (budget.phase !== "stopping") {
-        logger.warn("A compaction turn did not complete.", { status });
-        this.#emitError("context_compaction_failed", sourceText("error.backend.contextCompactionFailed"), agentId);
-        this.#countFailure(threadId, agentId);
-      }
-    }
-    this.observeCompaction(threadId, status === "completed" ? "completed" : "failed");
-    this.#release(agentId, threadId);
-    this.#scheduleDrain(agentId);
+  finish(agentId: string, threadId: string, status: string): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      const completed = status === "completed";
+      yield* this.#budgeted(this.#budget.finish(agentId, threadId, completed), agentId, threadId);
+      this.#showCompaction(threadId, completed ? "completed" : "failed");
+      this.#releaseLocal(agentId, threadId);
+      this.#scheduleDrain(agentId);
+    });
   }
 
-  forgetThread(threadId: string): void {
-    this.#budgets.delete(threadId);
+  forgetThread(threadId: string): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      this.#forgetThreadLocal(threadId);
+      return this.#budgeted(this.#budget.forgetThread(threadId), undefined, threadId);
+    });
+  }
+
+  #forgetThreadLocal(threadId: string): void {
     const displayed = this.#display.delete(threadId);
     this.#durations.delete(threadId);
     this.#awaitingPostCompaction.delete(threadId);
     this.#usageWhileCompacting.delete(threadId);
-    this.#estimating.delete(threadId);
     this.#retriedThreads.delete(threadId);
     this.#cacheExpiry.cancel(threadId);
     if (displayed) this.#emitChanged();
     this.#clearTimer(threadId);
   }
 
-  endThread(threadId: string): void {
-    const compaction = this.#compacting.get(threadId);
-    this.#compacting.delete(threadId);
-    this.forgetThread(threadId);
-    this.#endRefusal(threadId);
-    if (compaction) this.#scheduleDrain(compaction.agentId);
+  endThread(threadId: string): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      const compaction = this.#holds.get(threadId);
+      this.#holds.delete(threadId);
+      this.#forgetThreadLocal(threadId);
+      this.#endRefusal(threadId);
+      if (compaction) this.#scheduleDrain(compaction.agentId);
+      return this.#budgeted(this.#budget.endThread(threadId), undefined, threadId);
+    });
   }
 
-  forgetAgent(agentId: string): void {
-    this.#cacheExpiry.forgetAgent(agentId);
-    for (const [threadId, compaction] of this.#compacting)
-      if (compaction.agentId === agentId) this.#compacting.delete(threadId);
-    for (const [threadId, hold] of this.#refusals) if (hold.agentId === agentId) this.#endRefusal(threadId, false);
+  forgetAgent(agentId: string): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      this.#cacheExpiry.forgetAgent(agentId);
+      for (const [threadId, compaction] of this.#holds)
+        if (compaction.agentId === agentId) this.#holds.delete(threadId);
+      for (const [threadId, hold] of this.#refusals) if (hold.agentId === agentId) this.#endRefusal(threadId, false);
+      return this.#budget.forgetAgent(agentId).pipe(Effect.asVoid);
+    });
   }
 
   holdForRefusal(agentId: string, threadId: string, client: AgentClient): void {
@@ -688,54 +640,55 @@ export class ContextCompaction {
     this.#endRefusal(threadId);
   }
 
-  clientEnded(client: AgentClient): void {
-    for (const [threadId, compaction] of this.#compacting) {
-      if (compaction.client !== client) continue;
-      this.observeCompaction(threadId, "failed");
-      this.#release(compaction.agentId, threadId);
-      this.#scheduleDrain(compaction.agentId);
-    }
-    for (const [threadId, hold] of this.#refusals) if (hold.client === client) this.#endRefusal(threadId);
+  clientEnded(client: AgentClient): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      const ended = [...this.#holds].filter(([, compaction]) => compaction.client === client);
+      for (const [threadId, compaction] of ended) yield* this.#abandon(compaction.agentId, threadId);
+      for (const [threadId, hold] of this.#refusals) if (hold.client === client) this.#endRefusal(threadId);
+    });
   }
 
-  dispose(): void {
-    this.#cacheExpiry.dispose();
-    this.#reasons.clear();
-    if (this.#usageTimer) clearTimeout(this.#usageTimer);
-    this.#usageTimer = null;
-    for (const timer of this.#timers.values()) clearTimeout(timer);
-    this.#timers.clear();
-    this.#deadlines.clear();
-    this.#retriedThreads.clear();
-    this.#compacting.clear();
-    for (const hold of this.#refusals.values()) clearTimeout(hold.timer);
-    this.#refusals.clear();
-    this.#budgets.clear();
-    this.#display.clear();
-    this.#durations.clear();
-    this.#awaitingPostCompaction.clear();
-    this.#usageWhileCompacting.clear();
-    this.#estimating.clear();
+  dispose(): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      this.#cacheExpiry.dispose();
+      this.#reasons.clear();
+      if (this.#usageTimer) clearTimeout(this.#usageTimer);
+      this.#usageTimer = null;
+      for (const timer of this.#timers.values()) clearTimeout(timer);
+      this.#timers.clear();
+      this.#deadlines.clear();
+      this.#retriedThreads.clear();
+      this.#holds.clear();
+      for (const hold of this.#refusals.values()) clearTimeout(hold.timer);
+      this.#refusals.clear();
+      this.#display.clear();
+      this.#durations.clear();
+      this.#awaitingPostCompaction.clear();
+      this.#usageWhileCompacting.clear();
+      return this.#budget.reset().pipe(Effect.asVoid);
+    });
   }
 
   #stop(agentId: string, threadId: string, client: AgentClient, turnId: string): void {
-    const budget = this.#budgets.get(threadId);
-    if (!budget) return;
-    budget.phase = "stopping";
-    const timer = setTimeout(() => this.#abandon(agentId, threadId), this.#graceMs);
+    const generation = this.#budget.generation(threadId);
+    if (generation === 0) return;
+    const timer = setTimeout(() => Effect.runFork(this.#abandon(agentId, threadId)), this.#graceMs);
     timer.unref?.();
     this.#timers.set(threadId, timer);
     Effect.runFork(
-      client.request("turn/interrupt", { threadId, turnId }, decodeRecordResponse).pipe(
-        Effect.catch(() =>
-          Effect.sync(() => {
-            const current = this.#budgets.get(threadId) === budget;
-            if (current && budget.phase === "stopping" && budget.compactionTurnId === turnId) {
-              this.#abandon(agentId, threadId);
-            }
-          }),
+      client
+        .request("turn/interrupt", { threadId, turnId }, decodeRecordResponse)
+        .pipe(
+          Effect.catch(() =>
+            Effect.suspend(() =>
+              this.#budget.generation(threadId) === generation &&
+              this.#budget.phase(threadId) === "stopping" &&
+              this.#budget.isCompactionTurn(threadId, turnId)
+                ? this.#abandon(agentId, threadId)
+                : Effect.void,
+            ),
+          ),
         ),
-      ),
     );
   }
 
@@ -746,12 +699,12 @@ export class ContextCompaction {
     client: AgentClient,
   ) {
     const compaction = this.#display.get(threadId)?.compaction;
-    const compactedTokens = this.#budgets.get(threadId)?.usedTokens ?? null;
+    const compactedTokens = this.#budget.usedTokens(threadId);
     const next = yield* this.#rotateSession(agentId, client, threadId).pipe(
       Effect.catch((failure) =>
-        Effect.sync(() => {
+        Effect.gen({ self: this }, function* () {
           this.#emitError("context_compaction_failed", failure.cause, agentId);
-          this.#countFailure(threadId, agentId);
+          yield* this.#countFailure(threadId, agentId);
           return undefined;
         }),
       ),
@@ -763,43 +716,39 @@ export class ContextCompaction {
         compaction: { id, startedAt, status: "completed", ...(expectedMs === undefined ? {} : { expectedMs }) },
       });
     }
-    if (next)
-      this.#budgets.set(next, {
-        ...unknownBudget(),
-        lastCompactedTokens: compactedTokens,
-        ineffectiveCompactions: this.#budgets.get(threadId)?.ineffectiveCompactions ?? 0,
-        awaitingUsage: true,
-      });
-    const budget = this.#budgets.get(threadId);
-    if (budget) {
-      budget.lastCompactedTokens = budget.usedTokens;
-      this.observeCompaction(threadId, "failed");
+    if (next) yield* this.#budgeted(this.#budget.rotated(threadId, next, compactedTokens), agentId, next);
+    if (this.#budget.phase(threadId) !== null) {
+      yield* this.#budgeted(this.#budget.rememberUsed(threadId), agentId, threadId);
+      yield* this.observeCompaction(threadId, "failed");
     }
-    this.#release(agentId, threadId);
+    yield* this.#release(agentId, threadId);
     this.#emitChanged();
     this.#scheduleDrain(agentId);
   });
 
   #armDeadline(agentId: string, threadId: string, client: AgentClient, ms: number): void {
     this.#clearTimer(threadId);
-    const timer = setTimeout(() => {
-      this.#emitError("context_compaction_timeout", sourceText("error.backend.contextCompactionTimedOut"), agentId);
-      this.#countFailure(threadId, agentId);
-      const budget = this.#budgets.get(threadId);
-      if (budget) budget.lastCompactedTokens = budget.usedTokens;
-      const turnId = budget?.compactionTurnId;
-      if (budget?.phase === "running" && turnId) this.#stop(agentId, threadId, client, turnId);
-      else this.#abandon(agentId, threadId);
-    }, ms);
+    const timer = setTimeout(() => Effect.runFork(this.#deadlineExpired(agentId, threadId, client)), ms);
     timer.unref?.();
     this.#timers.set(threadId, timer);
     this.#deadlines.set(threadId, Date.now() + ms);
   }
 
-  #abandon(agentId: string, threadId: string): void {
-    this.observeCompaction(threadId, "failed");
-    this.#release(agentId, threadId);
-    this.#scheduleDrain(agentId);
+  #deadlineExpired(agentId: string, threadId: string, client: AgentClient): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      const action = yield* this.#budgeted(this.#budget.deadlineExpired(agentId, threadId), agentId, threadId);
+      if (action.action === "stop") this.#stop(agentId, threadId, client, action.turnId);
+      else yield* this.#abandon(agentId, threadId);
+    });
+  }
+
+  #abandon(agentId: string, threadId: string): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      this.#showCompaction(threadId, "failed");
+      yield* this.#budgeted(this.#budget.abandon(agentId, threadId), agentId, threadId);
+      this.#releaseLocal(agentId, threadId);
+      this.#scheduleDrain(agentId);
+    });
   }
 
   #endRefusal(threadId: string, drain = true): void {
@@ -810,17 +759,19 @@ export class ContextCompaction {
     if (drain) this.#scheduleDrain(hold.agentId);
   }
 
-  #release(agentId: string, threadId: string): void {
+  #release(agentId: string, threadId: string): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      yield* this.#budgeted(this.#budget.release(agentId, threadId), agentId, threadId);
+      this.#releaseLocal(agentId, threadId);
+    });
+  }
+
+  /** What `release` does outside the budget: timers, retry mark, reason, the hold that names the client. */
+  #releaseLocal(agentId: string, threadId: string): void {
     this.#clearTimer(threadId);
     this.#retriedThreads.delete(threadId);
     this.#reasons.delete(threadId);
-    const budget = this.#budgets.get(threadId);
-    if (budget) {
-      budget.pending = false;
-      budget.phase = "idle";
-      budget.compactionTurnId = null;
-    }
-    if (this.#compacting.get(threadId)?.agentId === agentId) this.#compacting.delete(threadId);
+    if (this.#holds.get(threadId)?.agentId === agentId) this.#holds.delete(threadId);
   }
 
   #clearTimer(threadId: string): void {

@@ -5,6 +5,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Effect } from "effect";
 import { ContextCompaction } from "../../../src/backend/agent/context-compaction";
 import { PlanContinuation, promisesWork, waitsForUser } from "../../../src/backend/agent/plan-continuation";
 import { estimateUsageCost, inputPrice } from "../../../src/backend/agent/usage-pricing";
@@ -179,40 +180,47 @@ for (let seed = 1; seed <= 150; seed++) {
         pick(rand, [0, 0, 0, 1, 2]) === 1
           ? { tokenUsage: { last: { totalTokens: -5 }, modelContextWindow: windowSize } }
           : { tokenUsage: { last: { totalTokens: used }, modelContextWindow: windowSize } };
-      cc.updateBudget(thread, params, "a1");
+      Effect.runSync(cc.updateBudget(thread, params, "a1"));
       op = { op: "updateBudget", thread, used: params.tokenUsage.last.totalTokens, window: windowSize };
-    } else if (r < 0.42) op = { op: "retrying", thread, result: cc.retrying(thread) };
+    } else if (r < 0.42) op = { op: "retrying", thread, result: Effect.runSync(cc.retrying(thread)) };
     else if (r < 0.5) {
       const characters = Math.floor(rand() * windowSize * 4);
-      cc.expectInput(thread, characters);
+      Effect.runSync(cc.expectInput(thread, characters));
       op = { op: "expectInput", thread, characters };
-    } else if (r < 0.56) op = { op: "repeatsCompaction", thread, result: cc.repeatsCompaction(thread) };
+    } else if (r < 0.56) op = { op: "repeatsCompaction", thread, result: Effect.runSync(cc.repeatsCompaction(thread)) };
     else if (r < 0.6) op = { op: "usedPercent", thread, result: cc.usedPercent(thread) };
     else if (r < 0.63) op = { op: "contextInputCharacters", thread, result: cc.contextInputCharacters(thread) };
     else if (r < 0.75) {
       const manual = rand() < 0.3;
       const turnId = pick(rand, [null, "turn1"]);
-      op = { op: "reserve", thread, manual, turnId, result: cc.reserve("a1", thread, manual, turnId) };
-    } else if (r < 0.8) op = { op: "claimTurn", thread, result: cc.claimTurn("a1", thread, "turn1") };
+      op = { op: "reserve", thread, manual, turnId, result: Effect.runSync(cc.reserve("a1", thread, manual, turnId)) };
+    } else if (r < 0.8) op = { op: "claimTurn", thread, result: Effect.runSync(cc.claimTurn("a1", thread, "turn1")) };
     else if (r < 0.85) {
-      cc.markCompacted(thread);
+      Effect.runSync(cc.markCompacted(thread));
       op = { op: "markCompacted", thread };
     } else if (r < 0.92) {
       const status = pick(rand, ["completed", "failed"]);
-      cc.finish("a1", thread, status);
+      Effect.runSync(cc.finish("a1", thread, status));
       op = { op: "finish", thread, status };
     } else if (r < 0.95) {
-      cc.dropReservation("a1", thread, "turn1");
+      Effect.runSync(cc.dropReservation("a1", thread, "turn1"));
       op = { op: "dropReservation", thread };
     } else if (r < 0.98) {
       const used = Math.floor(rand() * windowSize);
-      cc.observeUsage(thread, used, windowSize, false, null);
+      Effect.runSync(cc.observeUsage(thread, used, windowSize, false, null));
       op = { op: "observeUsage", thread, used, window: windowSize };
     } else {
-      cc.beginTurn(thread);
+      Effect.runSync(cc.beginTurn(thread));
       op = { op: "beginTurn", thread };
     }
     op.errors = errors.slice(before);
+    // What the callers read synchronously after the call (the Rust side sends it back as `views`).
+    op.view = {
+      usedPercent: cc.usedPercent(thread),
+      inputCharacters: cc.contextInputCharacters(thread),
+      held: cc.heldThreads("a1").includes(thread),
+      compactionTurn: cc.isCompactionTurn(thread, "turn1"),
+    };
     ops.push(op);
   }
   budgetTraces.push({ ops });

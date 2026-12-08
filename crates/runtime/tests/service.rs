@@ -57,6 +57,18 @@ fn budget_traces_through_service() {
                     _ => assert_eq!(&got["result"], want, "trace {t} op {i} {name}"),
                 }
             }
+            // The state TypeScript reads without a call comes back with every reply.
+            let thread_id = thread.as_str().unwrap();
+            let view = &got["views"][thread_id];
+            let want = &op["view"];
+            let held = !view.is_null() && !view["heldBy"].is_null();
+            let compaction_turn = view["turnId"] == "turn1";
+            assert_eq!(held, want["held"], "held: trace {t} op {i} {name}");
+            assert_eq!(compaction_turn, want["compactionTurn"], "compaction turn: trace {t} op {i} {name}");
+            let percent = if view.is_null() { Value::Null } else { view["usedPercent"].clone() };
+            assert_eq!(percent, want["usedPercent"], "percent: trace {t} op {i} {name}");
+            let chars = if view.is_null() { 120000.0 } else { view["inputCharacters"].as_f64().unwrap() };
+            assert_eq!(chars, want["inputCharacters"].as_f64().unwrap(), "chars: trace {t} op {i} {name}");
             checked += 1;
         }
     }
@@ -73,4 +85,39 @@ fn state_lives_in_the_service() {
     // The claim does not consume the chain: another service instance knows nothing about it.
     let other = RuntimeService::new();
     assert_eq!(other.call("runtime:planContinuation.claim", &json!({ "agentId": "a", "taskId": null, "deliveryId": "d", "othersQueued": false })).unwrap(), Value::Null);
+}
+
+#[test]
+fn request_flow_ops_and_views() {
+    let service = RuntimeService::new();
+    let call = |name: &str, p: Value| service.call(&format!("runtime:contextBudget.{name}"), &p).unwrap();
+    let client = json!({ "mode": "handoff", "compactsOnDemand": false });
+    call("updateBudget", json!({ "threadId": "t1", "usedTokens": 700.0, "contextWindow": 1000.0 }));
+    let reserved = call("reserve", json!({ "agentId": "a1", "threadId": "t1", "manual": false, "turnId": "turn9", "client": client, "rotatesSession": true }));
+    assert_eq!(reserved["result"], true);
+    assert_eq!(reserved["views"]["t1"]["phase"], "requested");
+    assert_eq!(reserved["views"]["t1"]["heldBy"], "a1");
+    let generation = reserved["views"]["t1"]["generation"].clone();
+    assert!(generation.as_u64().unwrap() > 0);
+    // A hold that lost its turn is not dropped by that turn any more.
+    call("clearHoldTurn", json!({ "threadId": "t1" }));
+    call("dropReservation", json!({ "agentId": "a1", "threadId": "t1", "turnId": "turn9" }));
+    assert_eq!(call("requested", json!({ "threadId": "t1" }))["result"], true);
+    // Rotation: the new thread waits for usage and remembers the compacted size.
+    let rotated = call("rotated", json!({ "threadId": "t1", "next": "t2", "compactedTokens": 700.0 }));
+    assert_eq!(rotated["views"]["t2"]["phase"], "idle");
+    assert_ne!(rotated["views"]["t2"]["generation"], generation);
+    assert_eq!(rotated["views"]["t2"]["usedTokens"], 0.0);
+    // Two counted failures stop the thread and report the code once.
+    assert_eq!(call("countFailure", json!({ "threadId": "t1" }))["errors"], json!([]));
+    assert_eq!(call("countFailure", json!({ "threadId": "t1" }))["errors"], json!(["context_compaction_stopped"]));
+    // `release` frees the hold and the phase; `forgetAgent` lists what it dropped.
+    let released = call("release", json!({ "agentId": "a1", "threadId": "t1" }));
+    assert_eq!(released["views"]["t1"]["heldBy"], Value::Null);
+    assert_eq!(released["views"]["t1"]["phase"], "idle");
+    call("reserve", json!({ "agentId": "a1", "threadId": "t1", "manual": true, "turnId": null, "client": { "mode": "request" }, "rotatesSession": false }));
+    assert_eq!(call("forgetAgent", json!({ "agentId": "a1" }))["result"], json!(["t1"]));
+    assert_eq!(call("heldThreads", json!({ "agentId": "a1" }))["result"], json!([]));
+    assert_eq!(call("reset", json!({}))["errors"], json!([]));
+    assert_eq!(call("usedPercent", json!({ "threadId": "t1" }))["result"], Value::Null);
 }

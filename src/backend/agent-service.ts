@@ -230,6 +230,7 @@ import {
 } from "./agent/codebot-tool-router";
 import { CodexIdleSessions } from "./agent/codex-idle-sessions";
 import type { SetCommitCoAuthor } from "./agent/commit-co-author-tool";
+import { rustBudget } from "./agent/context-budget-port";
 import { ContextCompaction, compactsOnRequest } from "./agent/context-compaction";
 import { ConversationReader } from "./agent/conversation-reader";
 import { ConversationRuntime } from "./agent/conversation-runtime";
@@ -1040,7 +1041,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           ),
         onProviderLost: (client) => {
           this.#boot.orphanDeliveriesOf(client.provider, (agentId) => this.#providers.runsOnOwnProcess(agentId));
-          this.#compaction.clientEnded(client);
+          Effect.runFork(this.#compaction.clientEnded(client));
           this.#codexIdleSessions.clientStopped(client);
           this.#attention.clearPrompts(client);
           this.#attention.clearBrowserTakeovers(client);
@@ -1056,7 +1057,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             this.#attention.clearPrompts(client);
             this.#attention.clearBrowserTakeovers(client);
             this.#attention.clearApprovals(client);
-            this.#compaction.clientEnded(client);
+            yield* this.#compaction.clientEnded(client);
             this.#codexIdleSessions.clientStopped(client);
             yield* this.#warmGenerations.ownerStopped(client);
             yield* this.#turn.interruptTurnsOf(client);
@@ -1067,7 +1068,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             this.#attention.clearBrowserTakeovers(client);
             this.#attention.clearApprovals(client);
             this.#boot.orphanDeliveriesOfAgent(agentId);
-            this.#compaction.clientEnded(client);
+            yield* this.#compaction.clientEnded(client);
             yield* this.#turn.interruptTurnsOf(client, { keepRecoverable: true });
             const requesters = this.#mailbox
               .unresolvedDeliveries()
@@ -1253,6 +1254,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       timeoutMs: options.contextCompactionTimeoutMs,
       cacheExpiryDelayMs: options.cacheExpiryCompactionDelayMs,
       cacheExpiryEnabled: options.cacheExpiryCompaction,
+      budget: this.#rustRuntime ? rustBudget(this.#rustRuntime) : undefined,
       changed: () => this.#emitRuntimeSnapshot(),
       store,
       providers: this.#providers,
@@ -5089,10 +5091,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const session = agent.threadId
         ? this.#store.database.activeProviderSession(agent.threadId, agent.provider)
         : null;
-      if (!session || !this.#compaction.reserve(agentId, session.externalSessionId, true))
-        throw new ContextCompactRefusedError(sourceText("error.agent.compactContextUnavailable"));
-      return session.externalSessionId;
+      return session?.externalSessionId ?? null;
     });
+    if (externalThreadId === null || !(yield* this.#compaction.reserve(agentId, externalThreadId, true))) {
+      yield* refuseCompaction("compact agent context", sourceText("error.agent.compactContextUnavailable"));
+      return;
+    }
     yield* this.#compaction.request(agentId, externalThreadId);
   }, Effect.uninterruptible).bind(this);
 
@@ -5111,11 +5115,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         (session && this.#compaction.heldThreads(agent.id).includes(session.externalSessionId))
       )
         throw new ContextCompactRefusedError(sourceText("error.agent.waitBeforeCompactContext"));
-      if (!session || !this.#compaction.reserve(agent.id, session.externalSessionId, true))
-        throw new ContextCompactRefusedError(sourceText("error.agent.compactContextUnavailable"));
-      return session.externalSessionId;
+      return { agentId: agent.id, externalThreadId: session?.externalSessionId ?? null };
     });
-    yield* this.#compaction.request(input.agentId, externalThreadId);
+    if (
+      externalThreadId.externalThreadId === null ||
+      !(yield* this.#compaction.reserve(externalThreadId.agentId, externalThreadId.externalThreadId, true))
+    ) {
+      yield* refuseCompaction("compact task context", sourceText("error.agent.compactContextUnavailable"));
+      return;
+    }
+    yield* this.#compaction.request(input.agentId, externalThreadId.externalThreadId);
   }, Effect.uninterruptible).bind(this);
 
   readonly #compactBeforeCacheExpiry = Effect.fn("AgentService.compactBeforeCacheExpiry")(function* (
@@ -5125,8 +5134,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   ) {
     if (yield* this.#holdsBackgroundWork(externalThreadId)) return;
     const reserved = yield* lifecycleStep("compact before cache expiry", () =>
-      this.#reserveCacheExpiryCompaction(agentId, externalThreadId),
+      this.#mayReserveCacheExpiryCompaction(agentId, externalThreadId),
     ).pipe(
+      Effect.flatMap((mayReserve) =>
+        mayReserve
+          ? this.#compaction.reserve(agentId, externalThreadId, true, null, "cacheExpiry")
+          : Effect.succeed(false),
+      ),
       Effect.catch((failure) =>
         Effect.sync(() => {
           logger.warn("The compaction before the prompt cache expires did not start.", { error: failure.cause });
@@ -5147,7 +5161,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return Result.isFailure(background) || background.success;
   }).bind(this);
 
-  #reserveCacheExpiryCompaction(agentId: string, externalThreadId: string): boolean {
+  #mayReserveCacheExpiryCompaction(agentId: string, externalThreadId: string): boolean {
     const agent = this.#store.get(agentId);
     const client = agent ? this.#providers.clientForAgent(agent) : null;
     if (
@@ -5177,7 +5191,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       (task && taskId !== null && this.#mailbox.taskBusy(agentId, taskId))
     )
       return false;
-    return this.#compaction.reserve(agentId, externalThreadId, true, null, "cacheExpiry");
+    return true;
   }
 
   readonly clearChannelContext = Effect.fn("AgentService.clearChannelContext")(function* (
@@ -5268,14 +5282,20 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ),
       { discard: true },
     );
-    const sessions = yield* lifecycleStep("compact channel context", () => {
-      const { agents, candidates } = this.#channelCompactCandidates(channelId, contexts);
-      const reserved = candidates.filter(({ agentId, externalSessionId }) =>
-        this.#compaction.reserve(agentId, externalSessionId, true),
+    const compactable = yield* lifecycleStep("compact channel context", () =>
+      this.#channelCompactCandidates(channelId, contexts),
+    );
+    const sessions: typeof compactable.candidates = [];
+    for (const candidate of compactable.candidates)
+      if (yield* this.#compaction.reserve(candidate.agentId, candidate.externalSessionId, true))
+        sessions.push(candidate);
+    if (!sessions.length) {
+      yield* refuseCompaction(
+        "compact channel context",
+        this.#channelCompactRefusal(compactable.candidates, compactable.agents),
       );
-      if (!reserved.length) throw new ContextCompactRefusedError(this.#channelCompactRefusal(candidates, agents));
-      return reserved;
-    });
+      return;
+    }
     yield* Effect.forEach(
       sessions,
       ({ agentId, externalSessionId }) => this.#compaction.request(agentId, externalSessionId),
@@ -6233,7 +6253,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     yield* this.#liveVoice.dispose();
     this.#routineTimer.dispose();
     yield* this.#memoryHold.dispose();
-    this.#compaction.dispose();
+    yield* this.#compaction.dispose();
     this.#deltas.dispose();
     this.#conversation.dispose();
     this.#threads.dispose();
@@ -7980,7 +8000,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     for (const session of sessions) {
       this.#conversation.unbindThread(session.externalSessionId);
       this.#conversation.unloadThread(session.externalSessionId);
-      this.#compaction.endThread(session.externalSessionId);
+      yield* this.#compaction.endThread(session.externalSessionId);
     }
     this.#conversation.forgetExecutionThread(threadId);
     this.#turn.fileHistory.forgetThread(threadId);
@@ -8059,6 +8079,12 @@ function usageLimitOf(choice: AgentModelChoice): UsageLimitKey {
 
 function stopKey(agentId: string, taskId: string | null): string {
   return taskId === null ? agentId : `${agentId}\u0000${taskId}`;
+}
+
+function refuseCompaction(operation: string, message: string): Effect.Effect<never, AgentLifecycleFailed> {
+  return lifecycleStep(operation, () => {
+    throw new ContextCompactRefusedError(message);
+  });
 }
 
 function lifecycleStep<A>(operation: string, run: () => A): Effect.Effect<A, AgentLifecycleFailed> {

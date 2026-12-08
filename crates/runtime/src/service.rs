@@ -63,6 +63,12 @@ pub const METHODS: &[&str] = &[
     "runtime:contextBudget.forgetAgent",
     "runtime:contextBudget.heldThreads",
     "runtime:contextBudget.requested",
+    "runtime:contextBudget.release",
+    "runtime:contextBudget.countFailure",
+    "runtime:contextBudget.rememberUsed",
+    "runtime:contextBudget.clearHoldTurn",
+    "runtime:contextBudget.rotated",
+    "runtime:contextBudget.reset",
     "runtime:usage.estimateCost",
     "runtime:usage.inputPrice",
     "runtime:usage.collect",
@@ -338,8 +344,29 @@ fn budget_call(cb: &mut ContextBudget, name: &str, p: &Value) -> Option<Reply> {
             cb.end_thread(thread);
             Ok(Value::Null)
         }
-        "forgetAgent" => {
-            cb.forget_agent(agent);
+        "forgetAgent" => Ok(json!(cb.forget_agent(agent))),
+        "reset" => {
+            *cb = ContextBudget::new();
+            Ok(Value::Null)
+        }
+        "release" => {
+            cb.release(agent, thread);
+            Ok(Value::Null)
+        }
+        "countFailure" => {
+            cb.count_failure(thread);
+            Ok(Value::Null)
+        }
+        "rememberUsed" => {
+            cb.remember_used(thread);
+            Ok(Value::Null)
+        }
+        "clearHoldTurn" => {
+            cb.clear_hold_turn(thread);
+            Ok(Value::Null)
+        }
+        "rotated" => {
+            cb.rotated(thread, req(p, "next")?, num(p, "compactedTokens"));
             Ok(Value::Null)
         }
         "heldThreads" => {
@@ -360,9 +387,34 @@ fn budget_call(cb: &mut ContextBudget, name: &str, p: &Value) -> Option<Reply> {
                 reply["phase"] = json!(phase_name(b.phase));
                 reply["pending"] = json!(b.pending);
             }
+            // The state the TypeScript side reads synchronously (`isCompactionTurn`, `heldThreads`, `usedPercent`, ...).
+            // `rotated` also changes the next thread, so it is sent too.
+            let mut views = serde_json::Map::new();
+            for id in [Some(thread), str_of(p, "next")].into_iter().flatten().filter(|id| !id.is_empty()) {
+                views.insert(id.to_string(), view_of(cb, id));
+            }
+            reply["views"] = Value::Object(views);
             Some(Ok(reply))
         }
     }
+}
+
+/// A thread as the TypeScript side caches it. `null` when Rust knows neither a budget nor a hold.
+fn view_of(cb: &ContextBudget, thread: &str) -> Value {
+    let budget = cb.budget(thread);
+    let hold = cb.hold_agent(thread);
+    if budget.is_none() && hold.is_none() {
+        return Value::Null;
+    }
+    json!({
+        "phase": budget.map(|b| phase_name(b.phase)),
+        "turnId": budget.and_then(|b| b.compaction_turn_id.clone()),
+        "heldBy": hold,
+        "usedTokens": budget.map(|b| b.used_tokens),
+        "usedPercent": cb.used_percent(thread),
+        "inputCharacters": cb.context_input_characters(thread),
+        "generation": budget.map_or(0, |b| b.generation),
+    })
 }
 
 fn usage_call(name: &str, p: &Value) -> Option<Reply> {

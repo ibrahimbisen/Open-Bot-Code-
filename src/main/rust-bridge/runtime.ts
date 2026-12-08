@@ -72,6 +72,20 @@ export interface ClientCaps {
 export interface BudgetReply<Result> {
   result: Result;
   errors: string[];
+  /** The state of the thread the call named (and of `next` after `rotated`) that TypeScript reads synchronously. `null`: Rust knows nothing of it. */
+  views?: Record<string, BudgetView | null>;
+}
+
+export interface BudgetView {
+  phase: "idle" | "requested" | "running" | "stopping" | null;
+  turnId: string | null;
+  /** The agent that holds a compaction of this thread. */
+  heldBy: string | null;
+  usedTokens: number | null;
+  usedPercent: number | null;
+  inputCharacters: number;
+  /** Identity of the budget object: changes when the budget is created again. */
+  generation: number;
 }
 
 export interface UsageTokens {
@@ -193,7 +207,19 @@ export class RustRuntime {
       this.#call<BudgetReply<null>>("contextBudget.replayUsageWhileCompacting", { threadId }),
     forgetThread: (threadId: string) => this.#call<BudgetReply<null>>("contextBudget.forgetThread", { threadId }),
     endThread: (threadId: string) => this.#call<BudgetReply<null>>("contextBudget.endThread", { threadId }),
-    forgetAgent: (agentId: string) => this.#call<BudgetReply<null>>("contextBudget.forgetAgent", { agentId }),
+    /** The result lists the threads whose compaction hold was dropped. */
+    forgetAgent: (agentId: string) => this.#call<BudgetReply<string[]>>("contextBudget.forgetAgent", { agentId }),
+    release: (agentId: string, threadId: string) =>
+      this.#call<BudgetReply<null>>("contextBudget.release", { agentId, threadId }),
+    countFailure: (threadId: string) => this.#call<BudgetReply<null>>("contextBudget.countFailure", { threadId }),
+    /** `budget.lastCompactedTokens = budget.usedTokens`. */
+    rememberUsed: (threadId: string) => this.#call<BudgetReply<null>>("contextBudget.rememberUsed", { threadId }),
+    clearHoldTurn: (threadId: string) => this.#call<BudgetReply<null>>("contextBudget.clearHoldTurn", { threadId }),
+    /** Handoff: the session moved from `threadId` to `next`. */
+    rotated: (threadId: string, next: string, compactedTokens: number | null) =>
+      this.#call<BudgetReply<null>>("contextBudget.rotated", { threadId, next, compactedTokens }),
+    /** Forget every thread (the service is disposed). */
+    reset: () => this.#call<BudgetReply<null>>("contextBudget.reset", {}),
     heldThreads: (agentId: string) => this.#call<BudgetReply<string[]>>("contextBudget.heldThreads", { agentId }),
     requested: (threadId: string) => this.#call<BudgetReply<boolean>>("contextBudget.requested", { threadId }),
   };

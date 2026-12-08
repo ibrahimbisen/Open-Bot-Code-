@@ -73,6 +73,8 @@ pub struct ThreadBudget {
     pub awaiting_usage: bool,
     pub compaction_result_tokens: Option<f64>,
     pub repeated_compactions: u32,
+    /// Identity of this budget object (the TS code compares object identity after an `await`).
+    pub generation: u64,
 }
 
 impl ThreadBudget {
@@ -89,6 +91,7 @@ impl ThreadBudget {
             awaiting_usage: false,
             compaction_result_tokens: None,
             repeated_compactions: 0,
+            generation: 0,
         }
     }
 
@@ -161,6 +164,7 @@ pub struct ContextBudget {
     estimating: HashSet<String>,
     retried_threads: HashSet<String>,
     errors: Vec<String>,
+    generations: u64,
 }
 
 impl ContextBudget {
@@ -265,7 +269,12 @@ impl ContextBudget {
             return;
         }
         let after_post = self.awaiting_post_compaction.contains(thread_id);
+        let next = self.generations + 1;
         let budget = self.budgets.entry(thread_id.to_string()).or_insert_with(|| ThreadBudget::new(used_tokens, context_window));
+        if budget.generation == 0 {
+            budget.generation = next;
+            self.generations = next;
+        }
         budget.used_tokens = used_tokens;
         budget.context_window = context_window;
         let after_compaction = budget.awaiting_usage || after_post;
@@ -368,7 +377,7 @@ impl ContextBudget {
         }
     }
 
-    fn count_failure(&mut self, thread_id: &str) {
+    pub fn count_failure(&mut self, thread_id: &str) {
         let Some(budget) = self.budgets.get_mut(thread_id) else { return };
         budget.failed_compactions += 1;
         if budget.failed_compactions == FAILED_COMPACTION_LIMIT {
@@ -404,7 +413,12 @@ impl ContextBudget {
         if !(pending || manual) || !phase_idle || self.compacting.contains_key(thread_id) {
             return false;
         }
+        let next = self.generations + 1;
         let budget = self.budgets.entry(thread_id.to_string()).or_insert_with(ThreadBudget::unknown);
+        if budget.generation == 0 {
+            budget.generation = next;
+            self.generations = next;
+        }
         budget.phase = Phase::Requested;
         self.compacting.insert(thread_id.to_string(), Hold { agent_id: agent_id.to_string(), turn_id: turn_id.map(str::to_string) });
         if has_reason {
@@ -501,7 +515,7 @@ impl ContextBudget {
         }
     }
 
-    fn release(&mut self, agent_id: &str, thread_id: &str) {
+    pub fn release(&mut self, agent_id: &str, thread_id: &str) {
         self.retried_threads.remove(thread_id);
         self.reasons.remove(thread_id);
         if let Some(budget) = self.budgets.get_mut(thread_id) {
@@ -512,6 +526,43 @@ impl ContextBudget {
         if self.compacting.get(thread_id).is_some_and(|c| c.agent_id == agent_id) {
             self.compacting.remove(thread_id);
         }
+    }
+
+
+    /// `budget.lastCompactedTokens = budget.usedTokens` (the failure paths of `request`).
+    pub fn remember_used(&mut self, thread_id: &str) {
+        if let Some(budget) = self.budgets.get_mut(thread_id) {
+            budget.last_compacted_tokens = Some(budget.used_tokens);
+        }
+    }
+
+    /// `reservation.turnId = null` at the start of `request`.
+    pub fn clear_hold_turn(&mut self, thread_id: &str) {
+        if let Some(hold) = self.compacting.get_mut(thread_id) {
+            hold.turn_id = None;
+        }
+    }
+
+    /// Handoff: the session rotated to `next`. The new thread starts unknown, keeps the old used tokens as the last
+    /// compacted size and the ineffective count, and waits for its first usage.
+    pub fn rotated(&mut self, thread_id: &str, next: &str, compacted: Option<f64>) {
+        let ineffective = self.budgets.get(thread_id).map_or(0, |b| b.ineffective_compactions);
+        let mut budget = ThreadBudget::unknown();
+        budget.last_compacted_tokens = compacted;
+        budget.ineffective_compactions = ineffective;
+        budget.awaiting_usage = true;
+        self.generations += 1;
+        budget.generation = self.generations;
+        self.budgets.insert(next.to_string(), budget);
+    }
+
+    /// The agent that holds a compaction of this thread, if any.
+    pub fn hold_agent(&self, thread_id: &str) -> Option<&str> {
+        self.compacting.get(thread_id).map(|hold| hold.agent_id.as_str())
+    }
+
+    pub fn phase(&self, thread_id: &str) -> Option<Phase> {
+        self.budgets.get(thread_id).map(|b| b.phase)
     }
 
     pub fn forget_thread(&mut self, thread_id: &str) {
@@ -528,8 +579,12 @@ impl ContextBudget {
         self.forget_thread(thread_id);
     }
 
-    pub fn forget_agent(&mut self, agent_id: &str) {
+    /// Returns the threads whose hold was dropped.
+    pub fn forget_agent(&mut self, agent_id: &str) -> Vec<String> {
+        let mut released: Vec<String> = self.compacting.iter().filter(|(_, h)| h.agent_id == agent_id).map(|(t, _)| t.clone()).collect();
+        released.sort();
         self.compacting.retain(|_, hold| hold.agent_id != agent_id);
+        released
     }
 
     /// Threads of the agent that block draining the queue (`heldThreads`, without refusal holds).
