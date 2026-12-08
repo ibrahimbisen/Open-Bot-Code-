@@ -136,7 +136,7 @@ fn flavor_tables_and_predicates_match_ts() {
             assert_eq!(model_set_unsaved(flavor, &err), b("modelSetUnsaved"), "{label} modelSetUnsaved");
             assert_eq!(config_set_unsaved(flavor, &err), b("configSetUnsaved"), "{label} configSetUnsaved");
             assert_eq!(json!(sign_in_unusable(flavor, &err)), row["signInUnusable"], "{label} signInUnusable");
-            assert_eq!(json!(failure_cause(flavor, &fe)), row["failureCause"], "{label} failureCause");
+            assert_eq!(json!(failure_cause(flavor, &fe, "")), row["failureCause"], "{label} failureCause");
         }
         if !case["lostTurns"].is_null() {
             let rows: Vec<Value> = samples.iter().map(|s| { let (a, b) = hermes_lost_turns(s); json!([a, b]) }).collect();
@@ -234,9 +234,9 @@ fn flavor_messages_match_ts() {
         }
         assert_eq!(json!(no_models_after_retry(flavor)), case["noModelsAfterRetry"], "{name} noModels");
         if let Some(rows) = case["failureCause"].as_array() {
-            let mut got = vec![json!(failure_cause(flavor, &FlavorError::Other("x"))), json!(failure_cause(flavor, &FlavorError::Refusal))];
+            let mut got = vec![json!(failure_cause(flavor, &FlavorError::Other("x"), "")), json!(failure_cause(flavor, &FlavorError::Refusal, ""))];
             for e in &cause_errors {
-                got.push(json!(failure_cause(flavor, &FlavorError::Request(e))));
+                got.push(json!(failure_cause(flavor, &FlavorError::Request(e), "")));
             }
             assert_eq!(&got, rows, "{name} failureCause list");
         }

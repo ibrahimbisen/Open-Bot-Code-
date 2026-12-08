@@ -1,0 +1,4882 @@
+[
+ {
+  "name": "plain text",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Hello "
+    }
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "world"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "Hello world"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "empty answer",
+  "command": "fake",
+  "label": "fake",
+  "updates": [],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "fake ended the turn with no answer. Send the message again, or start a new chat.",
+     "causeCode": "empty_answer"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "thought then answer",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "thinking "
+    }
+   },
+   {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "more"
+    }
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "done"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/started",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:thought",
+      "type": "agentMessage",
+      "phase": "commentary"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/agentMessage/delta",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "itemId": "<turn>:thought",
+     "delta": "thinking "
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/agentMessage/delta",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "itemId": "<turn>:thought",
+     "delta": "more"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:thought",
+      "type": "agentMessage",
+      "phase": "commentary",
+      "text": "thinking more"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "done"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "answer then thought then answer",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "first"
+    }
+   },
+   {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "hm"
+    }
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "second"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "commentary",
+      "text": "first"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/started",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:thought",
+      "type": "agentMessage",
+      "phase": "commentary"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/agentMessage/delta",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "itemId": "<turn>:thought",
+     "delta": "hm"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:thought",
+      "type": "agentMessage",
+      "phase": "commentary",
+      "text": "hm"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant:1",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "second"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "tool lifecycle",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "t1",
+    "title": "run t1",
+    "kind": "execute",
+    "status": "in_progress",
+    "rawInput": {
+     "cmd": "ls"
+    },
+    "locations": [
+     {
+      "path": "/w/a.txt"
+     }
+    ]
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "t1",
+    "status": "completed",
+    "rawOutput": "a.txt"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "listed"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/started",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "filePaths": [
+      "/w/a.txt"
+     ],
+     "item": {
+      "id": "t1",
+      "type": "toolCall",
+      "name": "run t1",
+      "toolKind": "execute",
+      "status": "in_progress",
+      "arguments": {
+       "cmd": "ls"
+      }
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "t1",
+      "type": "toolCall",
+      "name": "run t1",
+      "toolKind": "execute",
+      "status": "completed",
+      "arguments": {
+       "cmd": "ls"
+      },
+      "result": "a.txt"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "listed"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "tool failed with content",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "t1",
+    "title": "run t1",
+    "kind": "execute",
+    "status": "in_progress",
+    "rawInput": {
+     "cmd": "x"
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "t1",
+    "status": "failed",
+    "content": [
+     {
+      "type": "content",
+      "content": {
+       "type": "text",
+       "text": "boom"
+      }
+     }
+    ]
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "sorry"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/started",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "t1",
+      "type": "toolCall",
+      "name": "run t1",
+      "toolKind": "execute",
+      "status": "in_progress",
+      "arguments": {
+       "cmd": "x"
+      }
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "t1",
+      "type": "toolCall",
+      "name": "run t1",
+      "toolKind": "execute",
+      "status": "failed",
+      "arguments": {
+       "cmd": "x"
+      },
+      "error": [
+       {
+        "content": {
+         "text": "boom",
+         "type": "text"
+        },
+        "type": "content"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "sorry"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "tool update without call",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "t9",
+    "status": "in_progress",
+    "title": "late",
+    "kind": "read"
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "t9",
+    "status": "completed",
+    "rawOutput": {
+     "ok": true
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/started",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "t9",
+      "type": "toolCall",
+      "name": "late",
+      "toolKind": "read",
+      "status": "in_progress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "t9",
+      "type": "toolCall",
+      "name": "late",
+      "toolKind": "read",
+      "status": "completed",
+      "result": {
+       "ok": true
+      }
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "tool with diff",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "t2",
+    "title": "run t2",
+    "kind": "edit",
+    "status": "in_progress",
+    "content": [
+     {
+      "type": "diff",
+      "path": "/w/a.txt",
+      "oldText": "a",
+      "newText": "b"
+     }
+    ]
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "t2",
+    "status": "completed"
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/started",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "t2",
+      "type": "toolCall",
+      "name": "run t2",
+      "toolKind": "edit",
+      "status": "in_progress",
+      "detailContent": [
+       {
+        "path": "/w/a.txt",
+        "oldText": "a",
+        "newText": "b",
+        "type": "diff"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "t2",
+      "type": "toolCall",
+      "name": "run t2",
+      "toolKind": "edit",
+      "status": "completed"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "tool left running",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "t3",
+    "title": "run t3",
+    "kind": "execute",
+    "status": "in_progress"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "later"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/started",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "t3",
+      "type": "toolCall",
+      "name": "run t3",
+      "toolKind": "execute",
+      "status": "in_progress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "later"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "two tools interleaved",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "a",
+    "title": "run a",
+    "kind": "execute",
+    "status": "in_progress"
+   },
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "b",
+    "title": "run b",
+    "kind": "read",
+    "status": "in_progress"
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "b",
+    "status": "completed",
+    "rawOutput": "B"
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "a",
+    "status": "completed",
+    "rawOutput": "A"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "end"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/started",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "a",
+      "type": "toolCall",
+      "name": "run a",
+      "toolKind": "execute",
+      "status": "in_progress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/started",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "b",
+      "type": "toolCall",
+      "name": "run b",
+      "toolKind": "read",
+      "status": "in_progress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "b",
+      "type": "toolCall",
+      "name": "run b",
+      "toolKind": "read",
+      "status": "completed",
+      "result": "B"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "a",
+      "type": "toolCall",
+      "name": "run a",
+      "toolKind": "execute",
+      "status": "completed",
+      "result": "A"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "end"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "message before tool becomes commentary",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "let me look"
+    }
+   },
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "t1",
+    "title": "run t1",
+    "kind": "execute",
+    "status": "in_progress"
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "t1",
+    "status": "completed",
+    "rawOutput": 1
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "found it"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "commentary",
+      "text": "let me look"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/started",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "t1",
+      "type": "toolCall",
+      "name": "run t1",
+      "toolKind": "execute",
+      "status": "in_progress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "t1",
+      "type": "toolCall",
+      "name": "run t1",
+      "toolKind": "execute",
+      "status": "completed",
+      "result": 1
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant:1",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "found it"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "plan update",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "plan",
+    "entries": [
+     {
+      "content": "one",
+      "priority": "high",
+      "status": "completed"
+     },
+     {
+      "content": "two",
+      "priority": "low",
+      "status": "in_progress"
+     },
+     {
+      "content": "three",
+      "priority": "low",
+      "status": "pending"
+     },
+     {
+      "bogus": 1
+     }
+    ]
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "go"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/plan/updated",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "explanation": null,
+     "plan": [
+      {
+       "step": "one",
+       "status": "completed"
+      },
+      {
+       "step": "two",
+       "status": "inProgress"
+      },
+      {
+       "step": "three",
+       "status": "pending"
+      }
+     ]
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "go"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "usage update",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "usage_update",
+    "used": 500,
+    "size": 8000,
+    "cost": {
+     "amount": 0.25,
+     "currency": "USD"
+    }
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "hi"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "thread/tokenUsage/updated",
+    "params": {
+     "threadId": "<thread>",
+     "tokenUsage": {
+      "last": {
+       "totalTokens": 500
+      },
+      "modelContextWindow": 8000
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     },
+     "cost": 0.25
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "hi"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "usage update invalid",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "usage_update",
+    "used": -1,
+    "size": 0
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "hi"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "hi"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "config option update",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "config_option_update",
+    "configOptions": [
+     {
+      "id": "verbose",
+      "name": "Verbose",
+      "type": "boolean",
+      "currentValue": true
+     }
+    ]
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "hi"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": [
+      {
+       "id": "verbose",
+       "name": "Verbose",
+       "type": "boolean",
+       "currentValue": true
+      }
+     ]
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "hi"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "state updates ignored",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "current_mode_update",
+    "currentModeId": "x"
+   },
+   {
+    "sessionUpdate": "session_info_update",
+    "title": "t"
+   },
+   {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "echo"
+    }
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "hi"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "hi"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "available commands",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "available_commands_update",
+    "availableCommands": [
+     {
+      "name": "/review",
+      "description": "Review",
+      "input": {
+       "hint": "<f>"
+      }
+     }
+    ]
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "hi"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/slashCommands/updated",
+    "params": {
+     "threadId": "<thread>",
+     "engineVersion": null,
+     "commands": [
+      {
+       "name": "review",
+       "description": "Review",
+       "argumentHint": "<f>",
+       "aliases": [],
+       "builtin": false,
+       "terminalOnly": false,
+       "skill": false
+      }
+     ],
+     "flags": false,
+     "plugins": [],
+     "hostPlugins": {
+      "project": false,
+      "user": false
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "hi"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "stop reason cancelled",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "part"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "cancelled"
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "part"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "interrupted"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "stop reason refusal",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "part"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "refusal"
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "part"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "fake stopped without an answer. Send the message again.",
+     "causeCode": "unknown"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "stop reason max tokens",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "part"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "max_tokens"
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "part"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "max_tokens",
+     "causeCode": "turn_limit"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "request error",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "part"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": {
+   "code": -32603,
+   "message": "Internal error",
+   "data": {
+    "details": "bad thing"
+   }
+  },
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "part"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "RequestError: Internal error: bad thing",
+     "causeCode": "provider_internal_error"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "request error with tool running",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "t1",
+    "title": "run t1",
+    "kind": "execute",
+    "status": "in_progress"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "part"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": {
+   "code": -32603,
+   "message": "kaput"
+  },
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/started",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "t1",
+      "type": "toolCall",
+      "name": "run t1",
+      "toolKind": "execute",
+      "status": "in_progress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "part"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "RequestError: kaput",
+     "causeCode": "provider_internal_error"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "no usage",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "x"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn"
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "x"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "whitespace answer",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "   "
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "   "
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "tool then empty",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "t1",
+    "title": "run t1",
+    "kind": "execute",
+    "status": "in_progress"
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "t1",
+    "status": "completed",
+    "rawOutput": "x"
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/started",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "t1",
+      "type": "toolCall",
+      "name": "run t1",
+      "toolKind": "execute",
+      "status": "in_progress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "t1",
+      "type": "toolCall",
+      "name": "run t1",
+      "toolKind": "execute",
+      "status": "completed",
+      "result": "x"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "thought only",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "pondering"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/started",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:thought",
+      "type": "agentMessage",
+      "phase": "commentary"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/agentMessage/delta",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "itemId": "<turn>:thought",
+     "delta": "pondering"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:thought",
+      "type": "agentMessage",
+      "phase": "commentary",
+      "text": "pondering"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "tool pending then in progress",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "p",
+    "title": "run p",
+    "kind": "execute",
+    "status": "pending"
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "p",
+    "status": "in_progress",
+    "rawInput": {
+     "a": 1
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "p",
+    "status": "completed",
+    "rawOutput": "done"
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/started",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "p",
+      "type": "toolCall",
+      "name": "run p",
+      "toolKind": "execute",
+      "status": "pending"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/started",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "p",
+      "type": "toolCall",
+      "name": "run p",
+      "toolKind": "execute",
+      "status": "in_progress",
+      "arguments": {
+       "a": 1
+      }
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "p",
+      "type": "toolCall",
+      "name": "run p",
+      "toolKind": "execute",
+      "status": "completed",
+      "arguments": {
+       "a": 1
+      },
+      "result": "done"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "usage drop compaction",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "usage_update",
+    "used": 1000,
+    "size": 8000
+   },
+   {
+    "sessionUpdate": "usage_update",
+    "used": 100,
+    "size": 8000
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "after"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "thread/tokenUsage/updated",
+    "params": {
+     "threadId": "<thread>",
+     "tokenUsage": {
+      "last": {
+       "totalTokens": 1000
+      },
+      "modelContextWindow": 8000
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/context-compaction",
+    "params": {
+     "threadId": "<thread>",
+     "status": "completed"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "thread/tokenUsage/updated",
+    "params": {
+     "threadId": "<thread>",
+     "tokenUsage": {
+      "last": {
+       "totalTokens": 100
+      },
+      "modelContextWindow": 8000
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "after"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "compaction update",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "compaction_update",
+    "compactionId": "c1",
+    "status": "completed"
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/context-compaction",
+    "params": {
+     "threadId": "<thread>",
+     "status": "completed"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "compaction update pending",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "compaction_update",
+    "compactionId": "c1",
+    "status": "started"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "x"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "x"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "error auth code",
+  "command": "fake",
+  "label": "fake",
+  "updates": [],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": {
+   "code": -32000,
+   "message": "Authentication required"
+  },
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "RequestError: Authentication required",
+     "causeCode": "authentication"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "error invalid params",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "a"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": {
+   "code": -32602,
+   "message": "Invalid params"
+  },
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "a"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "RequestError: Invalid params",
+     "causeCode": "invalid_request"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "error http status",
+  "command": "fake",
+  "label": "fake",
+  "updates": [],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": {
+   "code": -32603,
+   "message": "Internal error",
+   "data": {
+    "status": 429
+   }
+  },
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "RequestError: Internal error",
+     "causeCode": "rate_limit"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "error data string",
+  "command": "fake",
+  "label": "fake",
+  "updates": [],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": {
+   "code": -32603,
+   "message": "Internal error",
+   "data": "upstream connect error"
+  },
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "RequestError: Internal error: upstream connect error",
+     "causeCode": "provider_unavailable"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "error rate limit text",
+  "command": "fake",
+  "label": "fake",
+  "updates": [],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": {
+   "code": -32603,
+   "message": "Rate limit reached, slow down"
+  },
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "RequestError: Rate limit reached, slow down",
+     "causeCode": "rate_limit"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "error not found code",
+  "command": "fake",
+  "label": "fake",
+  "updates": [],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": {
+   "code": -32002,
+   "message": "Resource not found"
+  },
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "RequestError: Resource not found",
+     "causeCode": "not_found"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "error unknown code",
+  "command": "fake",
+  "label": "fake",
+  "updates": [],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": {
+   "code": -32099,
+   "message": "weird"
+  },
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "RequestError: weird",
+     "causeCode": "unknown"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "stop reason max turn requests",
+  "command": "fake",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "a"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "max_turn_requests"
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "a"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "max_turn_requests",
+     "causeCode": "turn_limit"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "empty answer omp",
+  "command": "omp",
+  "label": "fake",
+  "updates": [],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "fake ended the turn with no answer. Send the message again, or start a new chat.",
+     "causeCode": "empty_answer"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "plan only",
+  "command": "omp",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "plan",
+    "entries": [
+     {
+      "content": "x",
+      "priority": "high",
+      "status": "pending"
+     }
+    ]
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/plan/updated",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "explanation": null,
+     "plan": [
+      {
+       "step": "x",
+       "status": "pending"
+      }
+     ]
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "stop reason refusal omp",
+  "command": "omp",
+  "label": "fake",
+  "updates": [],
+  "result": {
+   "stopReason": "refusal"
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "fake stopped without an answer. Send the message again.",
+     "causeCode": "unknown"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "message per id kimi",
+  "command": "kimi",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "one"
+    },
+    "messageId": "m1"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "two"
+    },
+    "messageId": "m2"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "more"
+    },
+    "messageId": "m2"
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "one\n\ntwomore"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "message per id kimi text with newline",
+  "command": "kimi",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "one\n"
+    },
+    "messageId": "m1"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "two"
+    },
+    "messageId": "m2"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "x\n\n"
+    },
+    "messageId": "m3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "y"
+    },
+    "messageId": "m4"
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "one\n\ntwo\n\nx\n\ny"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "empty answer kimi",
+  "command": "kimi",
+  "label": "fake",
+  "updates": [],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "fake ended the turn with no answer. Send the message again, or start a new chat.",
+     "causeCode": "empty_answer"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "kimi compaction no error",
+  "command": "kimi",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "compaction_update",
+    "compactionId": "c1",
+    "status": "completed"
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/context-compaction",
+    "params": {
+     "threadId": "<thread>",
+     "status": "completed"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "kimi task tool",
+  "command": "kimi",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "1:abc",
+    "title": "run 1:abc",
+    "kind": "execute",
+    "status": "in_progress",
+    "rawInput": {
+     "run_in_background": true
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "1:abc",
+    "status": "completed",
+    "rawOutput": "started"
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/started",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "1:abc",
+      "type": "toolCall",
+      "name": "run 1:abc",
+      "toolKind": "execute",
+      "status": "in_progress",
+      "arguments": {
+       "run_in_background": true
+      }
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "1:abc",
+      "type": "toolCall",
+      "name": "run 1:abc",
+      "toolKind": "execute",
+      "status": "completed",
+      "arguments": {
+       "run_in_background": true
+      },
+      "result": "started"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "hermes resends answer",
+  "command": "hermes",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "a"
+    },
+    "messageId": "m1"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "b"
+    },
+    "messageId": "m1"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "c"
+    },
+    "messageId": "m1"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "abc"
+    },
+    "messageId": "m1"
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "abc"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "hermes no resend",
+  "command": "hermes",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "a"
+    },
+    "messageId": "m1"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "b"
+    },
+    "messageId": "m1"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "c"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": null,
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "codebot/usage",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "promptId": "<id>",
+     "usage": {
+      "inputTokens": 10,
+      "outputTokens": 2,
+      "totalTokens": 12
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "abc"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "completed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "request error hermes admitted",
+  "command": "hermes",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Oops\n\nProvider said: rate limited"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": {
+   "code": -32603,
+   "message": "x",
+   "data": {
+    "details": "admitted_turn_failed",
+    "failure_reason": "rate_limit"
+   }
+  },
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "Oops\n\nProvider said: rate limited",
+      "failureReport": true
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "Hermes could not finish this turn. If its reply gives a reason, do what it says. If not, an MCP server of this agent can be unavailable: check it in Marketplace, Apps, then send your message again.",
+     "causeCode": "rate_limit"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "request error hermes gateway",
+  "command": "hermes",
+  "label": "fake",
+  "updates": [],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": {
+   "code": -32603,
+   "message": "x",
+   "data": {
+    "details": "Gateway disconnected (1)"
+   }
+  },
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "Hermes lost its connection during this message, so it does not know if the work finished. Check what the agent did before you send the message again.",
+     "causeCode": "provider_internal_error"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "error hermes classify answer",
+  "command": "hermes",
+  "label": "fake",
+  "updates": [
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Oops\n\nProvider said: too many requests"
+    }
+   }
+  ],
+  "result": {
+   "stopReason": "end_turn",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "totalTokens": 12
+   }
+  },
+  "error": {
+   "code": -32603,
+   "message": "x",
+   "data": {
+    "details": "admitted_turn_failed"
+   }
+  },
+  "events": [
+   {
+    "event": "notification",
+    "method": "codebot/sessionSettings/updated",
+    "params": {
+     "threadId": "<thread>",
+     "options": []
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/started",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "inProgress"
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "item/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "item": {
+      "id": "<turn>:assistant",
+      "type": "agentMessage",
+      "phase": "final_answer",
+      "text": "Oops\n\nProvider said: too many requests",
+      "failureReport": true
+     }
+    }
+   },
+   {
+    "event": "notification",
+    "method": "error",
+    "params": {
+     "threadId": "<thread>",
+     "turnId": "<turn>",
+     "message": "Hermes could not finish this turn. If its reply gives a reason, do what it says. If not, an MCP server of this agent can be unavailable: check it in Marketplace, Apps, then send your message again.",
+     "causeCode": "rate_limit"
+    }
+   },
+   {
+    "event": "notification",
+    "method": "turn/completed",
+    "params": {
+     "threadId": "<thread>",
+     "turn": {
+      "id": "<turn>",
+      "status": "failed"
+     }
+    }
+   }
+  ]
+ }
+]

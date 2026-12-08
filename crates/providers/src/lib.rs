@@ -9,8 +9,10 @@
 
 pub mod acp;
 pub mod acp_config;
+pub mod acp_failure;
 pub mod acp_flavor;
 pub mod acp_slash;
+pub mod acp_turn;
 pub mod codex;
 pub mod models;
 pub mod pipe;

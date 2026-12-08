@@ -341,6 +341,9 @@ pub mod text {
     pub const ACP_REFUSED_NO_REASON: &str = "{provider} stopped without an answer. Send the message again.";
     pub const OPENCODE_NO_ANSWER: &str = "The OpenCode model ended the turn with no answer. Try again, or choose another model.";
     pub const OPENCODE_REASONING_WITHOUT_ANSWER: &str = "The OpenCode model ended the turn after its reasoning, with no answer. Try again, or choose another model.";
+    pub const GROK_CONNECTION_FAILED: &str = "Grok cannot connect to its service. Check your internet connection, then send the message again.";
+    pub const GROK_SERVICE_FAILURE: &str = "The Grok service is busy or has an error. Try again in a few minutes, or choose another model.";
+    pub const ACP_SIGN_IN_LOST: &str = "{provider} lost its sign-in, so OpenBot Code ended its process. Send your message again.";
     pub const STEER_TURN_CHANGED: &str = "The active turn changed before this message could be steered.";
     pub const PLAN_UNANSWERED: &str = "The user did not answer the plan approval, so plan mode is off. Do not edit files yet. Show the plan to the user and wait for their reply.";
     pub const PLAN_APPROVE: &str = "Approve";
@@ -411,8 +414,15 @@ pub fn turn_failure(flavor: Flavor, error: &FlavorError, detail: &str, label: &s
         } else {
             detail.into()
         }),
-        // Needs classifyFailure on the detail; the TS client keeps this one.
-        Grok => Some(detail.into()),
+        Grok => Some(if error.request().is_none() {
+            detail.into()
+        } else {
+            match crate::acp_failure::classify_failure(detail) {
+                "network" => text::GROK_CONNECTION_FAILED.into(),
+                "provider_unavailable" | "timeout" => text::GROK_SERVICE_FAILURE.into(),
+                _ => detail.into(),
+            }
+        }),
         CustomOmp | Custom | CustomKimi | CustomKiro => Some(refusal(detail.into())),
         CustomHermes => Some(refusal(hermes_turn_failure(error, detail))),
         _ => None,
@@ -465,31 +475,37 @@ const OPEN_CODE_CAUSES: &[(&str, &str)] = &[
     ("ServiceUnavailableError", "provider_unavailable"),
 ];
 
-fn hermes_failure_cause(error: &FlavorError) -> Option<&'static str> {
+fn hermes_failure_cause(error: &FlavorError, answer: &str) -> Option<&'static str> {
     let e = error.request()?;
     if e.data_str("details") != Some("admitted_turn_failed") {
         return None;
     }
-    match e.data_str("failure_reason")? {
+    match e.data_str("failure_reason").unwrap_or("") {
         "auth" | "auth_permanent" => Some("authentication"),
         "billing" => Some("billing"),
         "rate_limit" | "upstream_rate_limit" => Some("rate_limit"),
         "overloaded" | "server_error" => Some("provider_unavailable"),
         "timeout" => Some("timeout"),
-        // Unlisted reasons use classifyFailure on the provider's text (TS only for now).
-        _ => None,
+        // Unlisted reasons: classify the provider's own words from the message or the answer.
+        _ => {
+            let message = e.data.as_ref().and_then(|d| d.get("message")).and_then(Value::as_str).filter(|m| !m.is_empty());
+            let source = message.unwrap_or(answer);
+            let said = hermes_failure_report().captures(source)?.get(1)?.as_str();
+            let cause = crate::acp_failure::classify_failure(said);
+            (cause != "unknown").then_some(cause)
+        }
     }
 }
 
 /// `failureCause` (a telemetry cause code), for the flavors that tell it from the error alone.
-pub fn failure_cause(flavor: Flavor, error: &FlavorError) -> Option<&'static str> {
+pub fn failure_cause(flavor: Flavor, error: &FlavorError, answer: &str) -> Option<&'static str> {
     use Flavor::*;
     let custom_refusal = || (*error == FlavorError::Refusal).then_some("unknown");
     match flavor {
         Copilot => copilot_plan_used_up_text().is_match(&error.text()).then_some("usage_limit"),
         Cursor => cursor_stream_failure().is_match(&error.text()).then_some("network"),
-        Hermes => hermes_failure_cause(error),
-        CustomHermes => custom_refusal().or_else(|| hermes_failure_cause(error)),
+        Hermes => hermes_failure_cause(error, answer),
+        CustomHermes => custom_refusal().or_else(|| hermes_failure_cause(error, answer)),
         CustomOmp | Custom | CustomKimi | CustomKiro => custom_refusal(),
         OpenCode => {
             let e = error.request()?;
