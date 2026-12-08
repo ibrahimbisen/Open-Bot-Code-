@@ -3,7 +3,13 @@ import { EventEmitter } from "node:events";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Effect } from "effect";
+import { type AcpProviderOptions, AcpAgentClient } from "../../backend/acp-client";
+import type { InProcessAgent, InProcessHooks } from "../../backend/acp-connection";
+import type { TurnContext } from "../../backend/agent/turn-context";
 import type { AgentClient, DiagnosticOrigin } from "../../backend/agent-client";
+import { type AgentCliInfo, cliPathEnvironment } from "../../backend/cli";
+import type { ProviderHistoryConsumer, ProviderHistoryFragment, ProviderHistoryRequest } from "../../backend/provider-history";
+import type { ThreadItem } from "../../backend/protocol";
 import {
   AgentProcessExitError,
   ProviderSessionBusyError,
@@ -141,6 +147,12 @@ export class RustProviderHost {
     });
   }
 
+  /** Sends an op without waiting for an answer. Posts and calls reach the host in the order made. */
+  post(op: string, params: Record<string, unknown> = {}): void {
+    const child = this.#ensure();
+    child.stdin.write(`${JSON.stringify({ ...params, op })}\n`);
+  }
+
   /** Ends the host. The host stops every CLI it runs before it exits. */
   async shutdown(): Promise<void> {
     const child = this.#child;
@@ -214,6 +226,10 @@ export interface RustCodexOptions {
   env?: Record<string, string>;
   requestTimeoutMs?: number;
   configOverrides?: readonly string[];
+  /** Arguments placed right after `app-server` (TS `launchArguments`). */
+  launchArguments?: readonly string[];
+  /** The app's per-thread context (memories, teammates, ...). Blocks are put in front of each turn. */
+  turnContext?: TurnContext;
 }
 
 function hostFailure(error: HostError, method: string, provider: string): ProviderClientOperationError {
@@ -227,14 +243,18 @@ let clientCounter = 0;
 
 /**
  * Drop-in for `CodexAppServerClient` (the parts of `AgentClient` the app uses) backed by the Rust
- * `provider-host`. Not yet ported: turn-context block injection (`turnContext` stays unset, so the
- * app layer must not rely on it), `readHistory`, the 15/60 minute stall clock.
+ * `provider-host`. Turn-context blocks are injected here (same `TurnContext` class and rules as the
+ * TS client); history is read by the Rust client. Not ported: the 15/60 minute stall clock.
  */
 export class RustCodexClient extends EventEmitter<RustClientEvents> implements Partial<AgentClient> {
   readonly provider = "codex" as const;
   readonly contextCompaction = "events" as const;
+  readonly turnContext = true;
   readonly imageInput = (): boolean => true;
   readonly #host: RustProviderHost;
+  readonly #context: TurnContext | undefined;
+  readonly #openTurns = new Set<string>();
+  readonly #histories = new Map<string, (fragment: HostFragment) => void>();
   readonly #options: RustCodexOptions;
   readonly #name = `codex-${++clientCounter}`;
   readonly #aborts = new Map<string, AbortController>();
@@ -245,6 +265,7 @@ export class RustCodexClient extends EventEmitter<RustClientEvents> implements P
     super();
     this.#host = host;
     this.#options = options;
+    this.#context = options.turnContext;
   }
 
   get running(): boolean {
@@ -262,6 +283,7 @@ export class RustCodexClient extends EventEmitter<RustClientEvents> implements P
         executable: this.#options.executable,
         env: this.#options.env ?? {},
         configOverrides: this.#options.configOverrides ?? [],
+        launchArguments: this.#options.launchArguments ?? [],
         timeoutMs: this.#options.requestTimeoutMs ?? 30_000,
       })
       .catch((error: HostError) => {
@@ -291,13 +313,21 @@ export class RustCodexClient extends EventEmitter<RustClientEvents> implements P
     Effect.tryPromise({
       try: async () => {
         await this.#opened;
-        const result = await this.#host.call("request", {
-          client: this.#name,
-          method,
-          params,
-          ...(timeoutMs === undefined ? {} : { timeoutMs }),
-        });
-        return decoder(result);
+        let answered = false;
+        try {
+          const result = await this.#host.call("request", {
+            client: this.#name,
+            method,
+            params: this.#withContextBlocks(method, params),
+            ...(timeoutMs === undefined ? {} : { timeoutMs }),
+          });
+          answered = true;
+          this.#trackContext(method, params, result);
+          return decoder(result);
+        } finally {
+          if (method === "turn/start" && !answered && isRecord(params) && typeof params.threadId === "string")
+            this.#context?.resend(params.threadId);
+        }
       },
       catch: (cause) =>
         isHostError(cause) ? hostFailure(cause, method, "Codex") : new ProviderClientOperationError({ cause }),
@@ -319,8 +349,83 @@ export class RustCodexClient extends EventEmitter<RustClientEvents> implements P
       .catch(() => undefined);
   }
 
-  readonly releaseThread = (threadId: string): Effect.Effect<void, ProviderClientOperationError> =>
-    this.#simple("releaseThread", { threadId }).pipe(Effect.asVoid);
+  readonly releaseThread = (threadId: string, resumes = false): Effect.Effect<void, ProviderClientOperationError> => {
+    if (!resumes) this.#context?.forget(threadId);
+    return this.#simple("releaseThread", { threadId }).pipe(Effect.asVoid);
+  };
+
+  readonly nameThread = (threadId: string, name: string): Effect.Effect<void, ProviderClientOperationError> =>
+    this.#running
+      ? this.request("thread/name/set", { threadId, name }, (value) => value).pipe(Effect.asVoid)
+      : Effect.void;
+
+  readonly newestTurnId = (threadId: string): Effect.Effect<string | null, ProviderClientOperationError> =>
+    this.request(
+      "thread/turns/list",
+      { threadId, limit: 1, sortDirection: "desc", itemsView: "notLoaded" },
+      (value) => {
+        const data = isRecord(value) && Array.isArray(value.data) ? value.data : null;
+        if (data === null) throw new Error("Invalid Codex turn history page.");
+        const first = data[0];
+        return isRecord(first) && typeof first.id === "string" ? first.id : null;
+      },
+    );
+
+  /** Reads thread history page by page in the Rust client; `consume` returns false to stop early. */
+  readonly readHistory = (
+    request: ProviderHistoryRequest,
+    consume: ProviderHistoryConsumer,
+  ): Effect.Effect<void, ProviderClientOperationError> => {
+    const self = this;
+    return Effect.gen(function* () {
+      const historyId = `history-${++historyCounter}`;
+      const queue: HostFragment[] = [];
+      let finished = false;
+      let failure: HostError | null = null;
+      let wake: (() => void) | null = null;
+      self.#histories.set(historyId, (fragment) => {
+        queue.push(fragment);
+        wake?.();
+      });
+      yield* Effect.promise(() => self.#opened ?? Promise.resolve());
+      const done = self.#host
+        .call("readHistory", { client: self.#name, historyId, threadId: request.threadId, items: request.items })
+        .then(
+          () => undefined,
+          (error: HostError) => {
+            failure = error;
+          },
+        )
+        .finally(() => {
+          finished = true;
+          wake?.();
+        });
+      try {
+        while (true) {
+          while (queue.length === 0 && !finished) {
+            yield* Effect.promise(
+              () =>
+                new Promise<void>((resolve) => {
+                  if (queue.length > 0 || finished) resolve();
+                  else wake = resolve;
+                }),
+            );
+          }
+          const next = queue.shift();
+          if (next === undefined) break;
+          if (!(yield* consume(historyFragment(next)))) {
+            self.#host.post("historyStop", { client: self.#name, historyId });
+            break;
+          }
+        }
+        yield* Effect.promise(() => done);
+      } finally {
+        self.#histories.delete(historyId);
+      }
+      const error: HostError | null = failure;
+      if (error !== null) return yield* hostFailure(error, "thread/turns/list", "Codex");
+    });
+  };
 
   readonly archiveThread = (threadId: string): Effect.Effect<void, ProviderClientOperationError> =>
     this.#simple("archiveThread", { threadId }).pipe(Effect.asVoid);
@@ -348,9 +453,46 @@ export class RustCodexClient extends EventEmitter<RustClientEvents> implements P
     });
   }
 
+  /** Puts the app's per-thread context blocks in front of a turn, as the TS client does. */
+  #withContextBlocks(method: string, params: unknown): unknown {
+    if (method !== "turn/start" || !this.#context || !isRecord(params)) return params;
+    if (typeof params.threadId !== "string" || !Array.isArray(params.input)) return params;
+    const blocks = this.#context.take(params.threadId);
+    if (blocks.length === 0) return params;
+    return { ...params, input: [...blocks.map((text) => ({ type: "text", text })), ...params.input] };
+  }
+
+  #trackContext(method: string, params: unknown, result: unknown): void {
+    const context = this.#context;
+    if (method === "thread/start") {
+      const thread = isRecord(result) ? result.thread : undefined;
+      if (context && isRecord(thread) && typeof thread.id === "string") context.set(thread.id, params, false);
+      return;
+    }
+    if (!isRecord(params) || typeof params.threadId !== "string") return;
+    if (method === "turn/start") this.#openTurns.add(params.threadId);
+    else if (method === "thread/resume") context?.set(params.threadId, params, true);
+    else if (method === "thread/archive" || method === "thread/delete") context?.forget(params.threadId);
+    else if (method === "thread/revert") context?.resend(params.threadId);
+  }
+
+  #observeContext(method: string, params: unknown): void {
+    if (!isRecord(params) || typeof params.threadId !== "string") return;
+    if (method === "turn/completed") this.#openTurns.delete(params.threadId);
+    const failed = method === "turn/completed" && isRecord(params.turn) && params.turn.status === "failed";
+    const compacted =
+      method === "thread/compacted" ||
+      (method === "item/completed" && isRecord(params.item) && params.item.type === "contextCompaction");
+    if (failed || compacted) this.#context?.resend(params.threadId);
+  }
+
   #onEvent(event: HostEvent): void {
     switch (event.event) {
+      case "history":
+        this.#histories.get(String(event.historyId))?.(event.fragment as HostFragment);
+        return;
       case "notification":
+        this.#observeContext(String(event.method), event.params);
         this.emit("notification", { method: String(event.method), params: event.params });
         return;
       case "request": {
@@ -368,6 +510,8 @@ export class RustCodexClient extends EventEmitter<RustClientEvents> implements P
         return;
       case "exit":
         this.#running = false;
+        for (const threadId of this.#openTurns) this.#context?.resend(threadId);
+        this.#openTurns.clear();
         this.emit(
           "exit",
           new AgentProcessExitError(String(event.message), typeof event.detail === "string" ? event.detail : null),
@@ -378,8 +522,139 @@ export class RustCodexClient extends EventEmitter<RustClientEvents> implements P
   }
 }
 
+interface HostFragment {
+  turnId: string;
+  status: string | null;
+  startedAt: number | null;
+  itemOffset: number | null;
+  items: ThreadItem[];
+  complete: boolean;
+}
+
+let historyCounter = 0;
+
+function historyFragment(fragment: HostFragment): ProviderHistoryFragment {
+  return {
+    turnId: fragment.turnId,
+    ...(fragment.status === null ? {} : { status: fragment.status }),
+    ...(fragment.startedAt === null ? {} : { startedAt: fragment.startedAt }),
+    ...(fragment.itemOffset === null ? {} : { itemOffset: fragment.itemOffset }),
+    items: fragment.items,
+    complete: fragment.complete,
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function isHostError(value: unknown): value is HostError {
   return typeof value === "object" && value !== null && "message" in value && !(value instanceof Error);
 }
 
 void ProviderStoppedError;
+
+// ---------------------------------------------------------------------------------------------
+// ACP: the TS facade (`AcpAgentClient`: flavors, sign-in, steering, slash commands, Codex-style
+// events) keeps running in the app. Only the agent process moves to the Rust host, as a raw line
+// pipe (supervision, process-group kill, redacted stderr, crash explanation).
+// ---------------------------------------------------------------------------------------------
+
+const SIGNAL_NAMES: Record<number, string> = { 1: "SIGHUP", 2: "SIGINT", 6: "SIGABRT", 9: "SIGKILL", 11: "SIGSEGV", 15: "SIGTERM" };
+
+let pipeCounter = 0;
+
+function pipeEnding(event: HostEvent): string {
+  if (typeof event.signal === "number") return `signal ${SIGNAL_NAMES[event.signal] ?? event.signal}`;
+  if ("code" in event) return `exit code ${typeof event.code === "number" ? event.code : "unknown"}`;
+  return "it stopped";
+}
+
+/**
+ * The `inProcessAgent` opener that runs the ACP agent in the Rust host. Messages cross as parsed
+ * ACP messages (the SDK's `ndJsonStream` shape), one JSON line each way.
+ */
+export function rustAcpAgent(
+  host: RustProviderHost,
+  cli: AgentCliInfo,
+  options: Pick<AcpProviderOptions, "argv" | "env" | "extraEnv" | "provider">,
+): (stream: Parameters<NonNullable<AcpProviderOptions["inProcessAgent"]>>[0], hooks: InProcessHooks) => InProcessAgent {
+  return (stream, hooks) => {
+    const name = `acp-${++pipeCounter}`;
+    const writer = stream.writable.getWriter();
+    const reader = stream.readable.getReader();
+    let closed = false;
+    host.subscribe(name, (event) => {
+      if (event.event === "line") {
+        try {
+          void writer.write(JSON.parse(String(event.line))).catch(() => undefined);
+        } catch {
+          hooks.diagnostic(`Ignored an ACP output line that is not JSON.`);
+        }
+      } else if (event.event === "diagnostic") hooks.diagnostic(String(event.message));
+      else if (event.event === "exit") {
+        host.unsubscribe(name);
+        hooks.exit(pipeEnding(event), typeof event.detail === "string" ? event.detail : null);
+        void writer.close().catch(() => undefined);
+      }
+    });
+    host
+      .call("open", {
+        client: name,
+        kind: "pipe",
+        executable: cli.executable,
+        args: options.argv,
+        env: { ...cliPathEnvironment(cli), ...options.env, ...options.extraEnv?.() },
+        label: options.provider,
+      })
+      .catch((error: HostError) => {
+        host.unsubscribe(name);
+        hooks.exit("it could not start", error.message);
+      });
+    void (async () => {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done || closed) return;
+        host.post("write", { client: name, line: JSON.stringify(value) });
+      }
+    })().catch(() => undefined);
+    return {
+      close: () => {
+        closed = true;
+        host.unsubscribe(name);
+        void host.call("close", { client: name }).catch(() => undefined);
+        void reader.cancel().catch(() => undefined);
+        void writer.close().catch(() => undefined);
+      },
+    };
+  };
+}
+
+/**
+ * ACP client whose agent process runs in the Rust host. Returns null when the options need a
+ * process feature the host does not have yet (confinement, private temp folder, own in-process
+ * agent); the caller then builds the normal TS client.
+ */
+export function createRustAcpClient(
+  host: RustProviderHost,
+  cli: AgentCliInfo,
+  requestTimeoutMs: number,
+  options: AcpProviderOptions,
+): AcpAgentClient | null {
+  if (options.confine || options.privateTemp || options.inProcessAgent) return null;
+  return new AcpAgentClient(cli, requestTimeoutMs, { ...options, inProcessAgent: rustAcpAgent(host, cli, options) });
+}
+
+let sharedHost: RustProviderHost | null = null;
+
+/** One host for the whole app. It stops its CLIs when the app's stdin pipe closes (app exit). */
+export function sharedProviderHost(): RustProviderHost {
+  sharedHost ??= new RustProviderHost();
+  return sharedHost;
+}
+
+export async function shutdownSharedProviderHost(): Promise<void> {
+  const host = sharedHost;
+  sharedHost = null;
+  await host?.shutdown();
+}

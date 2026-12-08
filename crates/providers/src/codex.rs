@@ -3,8 +3,9 @@
 //! tracking, interrupt stop-watch with abandoned turns, subagent stopping, tool-call
 //! cancellation, crash explanation and restart, and paged history reads.
 //!
-//! Left to the app layer (not ported here): `TurnContext` block injection, the Linux
-//! sandbox probe process, and the 15/60 minute stall clock.
+//! Left to the app layer (not ported here): the Linux sandbox probe process and the 15/60
+//! minute stall clock. `TurnContext` block injection runs in the TS adapter (`RustCodexClient`),
+//! which reuses the app's `TurnContext` class; history stripping uses [`is_turn_context_block`].
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -73,6 +74,8 @@ pub struct CodexConfig {
     /// `-c key=value` overrides placed after `app-server`.
     pub config_overrides: Vec<String>,
     pub stop_grace: Duration,
+    /// Arguments placed right after `app-server` (the TS `launchArguments`).
+    pub launch_args: Vec<String>,
 }
 
 impl CodexConfig {
@@ -83,11 +86,13 @@ impl CodexConfig {
             extra_env: Vec::new(),
             config_overrides: Vec::new(),
             stop_grace: STOP_GRACE,
+            launch_args: Vec::new(),
         }
     }
 
     pub fn app_server_args(&self) -> Vec<String> {
         let mut args = vec!["app-server".to_string()];
+        args.extend(self.launch_args.iter().cloned());
         for item in &self.config_overrides {
             args.push("-c".into());
             args.push(item.clone());
@@ -533,8 +538,8 @@ impl CodexClient {
         &self,
         thread_id: &str,
         with_items: bool,
-        is_turn_context_block: &dyn Fn(&str) -> bool,
-        consume: &mut dyn FnMut(HistoryFragment) -> bool,
+        is_turn_context_block: &(dyn Fn(&str) -> bool + Sync),
+        consume: &mut (dyn FnMut(HistoryFragment) -> bool + Send),
     ) -> Result<(), ClientError> {
         let mut cursor: Option<String> = None;
         let mut seen_turn_cursors = HashSet::new();
@@ -909,6 +914,22 @@ pub struct HistoryFragment {
     pub item_offset: Option<usize>,
     pub items: Vec<Value>,
     pub complete: bool,
+}
+
+/// Port of `isTurnContextBlock`: text that starts with one of the blocks CodeBot injects before a turn.
+pub fn is_turn_context_block(text: &str) -> bool {
+    const STARTS: [&str; 9] = [
+        "<codebot_saved_memories>",
+        "<codebot_saved_memories_update>",
+        "<codebot_section_teammates>",
+        "<codebot_agent_instructions>",
+        "<codebot_saved_logins>",
+        "<codebot_turn_style>",
+        "<codebot_steer>",
+        "<codebot_background_wake>",
+        "<codebot_session_reload>",
+    ];
+    STARTS.iter().any(|start| text.strip_prefix(start).is_some_and(|rest| rest.starts_with('\n')))
 }
 
 /// Removes injected turn-context blocks from a user message, keeping the last part.

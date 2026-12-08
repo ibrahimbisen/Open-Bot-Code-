@@ -16,7 +16,7 @@ import {
 } from "@codebot/contracts/ipc";
 import { sourceText } from "@codebot/i18n/source";
 import { Effect } from "effect";
-import { AcpAgentClient, type AcpHistoryPersistence } from "./acp-client";
+import { AcpAgentClient, type AcpHistoryPersistence, type AcpProviderOptions } from "./acp-client";
 import {
   CLINE_ACP_FLAVOR,
   COPILOT_ACP_FLAVOR,
@@ -45,6 +45,12 @@ import type { AgentClient } from "./agent-client";
 import { ANTIGRAVITY_TOKEN_FILE, importAntigravityToken } from "./antigravity-token-import";
 import { readAntigravityEmail, readAntigravityQuota, readAntigravityValidationLink } from "./antigravity-usage";
 import { CodexAppServerClient } from "./app-server-client";
+import {
+  createRustAcpClient,
+  RustCodexClient,
+  rustProvidersEnabled,
+  sharedProviderHost,
+} from "../main/rust-bridge/providers";
 import { ClaudeAgentClient } from "./claude-client";
 import {
   type AgentCliInfo,
@@ -647,7 +653,7 @@ function openCodeRemoteClient(
   profileGeneration = false,
 ): AgentClient {
   const http = new OpenCodeRemoteHttp(server);
-  return new AcpAgentClient(cli, timeout, {
+  return acpClient(cli, timeout, {
     provider: "opencode",
     flavor: OPENCODE_REMOTE_ACP_FLAVOR,
     argv: [],
@@ -683,6 +689,15 @@ function piProfileClient(
     ...piKeyProvider(provider, context),
     ...(context.providerStateDirectory ? { providerStateDirectory: context.providerStateDirectory } : {}),
   });
+}
+
+/** Builds an ACP client. With CODEBOT_RUST_PROVIDERS the agent process runs in the Rust provider host. */
+function acpClient(cli: AgentCliInfo, timeout: number, options: AcpProviderOptions): AcpAgentClient {
+  if (rustProvidersEnabled()) {
+    const rust = createRustAcpClient(sharedProviderHost(), cli, timeout, options);
+    if (rust) return rust;
+  }
+  return new AcpAgentClient(cli, timeout, options);
 }
 
 export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
@@ -787,6 +802,16 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       const { SSL_CERT_FILE: _codeBotRoots, ...serverEnvironment } = context.serverEnvironment ?? {};
       const variables = context.providerEnvironment?.("codex") ?? {};
       const overrides = codexVariableOverrides(variables);
+      if (rustProvidersEnabled() && overrides.length === 0) {
+        return new RustCodexClient(sharedProviderHost(), {
+          executable: cli.executable,
+          env: { ...cliPathEnvironment(cli), ...serverEnvironment, ...context.accountEnvironment, ...variables },
+          requestTimeoutMs,
+          configOverrides: overrides,
+          launchArguments: cli.launchArguments ?? [],
+          ...(context.codexTurnContext ? { turnContext: context.codexTurnContext } : {}),
+        }) as unknown as AgentClient;
+      }
       return new CodexAppServerClient(
         cli.executable,
         requestTimeoutMs,
@@ -928,7 +953,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createClient: (cli, timeout, context, confinement) => {
       const server = context.openCodeServer?.() ?? null;
       if (server) return openCodeRemoteClient(cli, timeout, context, server, confinement !== undefined);
-      return new AcpAgentClient(cli, timeout, {
+      return acpClient(cli, timeout, {
         provider: "opencode",
         flavor: OPENCODE_ACP_FLAVOR,
         argv: ["acp"],
@@ -997,7 +1022,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createProfileClient: (cli, timeout, context) => {
       const server = context.openCodeServer?.() ?? null;
       if (server) return openCodeRemoteClient(cli, timeout, context, server, false, true);
-      return new AcpAgentClient(cli, timeout, {
+      return acpClient(cli, timeout, {
         provider: "opencode",
         flavor: OPENCODE_ACP_FLAVOR,
         argv: ["acp"],
@@ -1037,7 +1062,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     catalog: { slowList: true, ownOrder: true, relistWhileRunning: true },
     resolveCli: resolveAntigravityCli,
     createClient: (cli, timeout, context, confinement) =>
-      new AcpAgentClient(cli, timeout, {
+      acpClient(cli, timeout, {
         provider: "antigravity",
         flavor: ANTIGRAVITY_ACP_FLAVOR,
         argv: antigravityArgv({ ...process.env, ...context.accountEnvironment }),
@@ -1077,7 +1102,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
               }),
       }),
     createProfileClient: (cli, timeout, context) =>
-      new AcpAgentClient(cli, timeout, {
+      acpClient(cli, timeout, {
         provider: "antigravity",
         flavor: ANTIGRAVITY_ACP_FLAVOR,
         argv: antigravityArgv({ ...process.env, ...context.accountEnvironment }),
@@ -1108,7 +1133,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     },
     resolveCli: resolveCursorCli,
     createClient: (cli, timeout, context, confinement) =>
-      new AcpAgentClient(cli, timeout, {
+      acpClient(cli, timeout, {
         provider: "cursor",
         flavor: CURSOR_ACP_FLAVOR,
         argv: ["acp"],
@@ -1135,7 +1160,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         history: context.history?.("cursor"),
       }),
     createProfileClient: (cli, timeout, context) =>
-      new AcpAgentClient(cli, timeout, {
+      acpClient(cli, timeout, {
         provider: "cursor",
         flavor: CURSOR_ACP_FLAVOR,
         argv: ["acp"],
@@ -1164,7 +1189,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     },
     resolveCli: resolveClineCli,
     createClient: (cli, timeout, context, confinement) =>
-      new AcpAgentClient(cli, timeout, {
+      acpClient(cli, timeout, {
         provider: "cline",
         flavor: CLINE_ACP_FLAVOR,
         argv: CLINE_ARGV,
@@ -1183,7 +1208,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         history: context.history?.("cline"),
       }),
     createProfileClient: (cli, timeout, context) =>
-      new AcpAgentClient(cli, timeout, {
+      acpClient(cli, timeout, {
         provider: "cline",
         flavor: CLINE_ACP_FLAVOR,
         argv: CLINE_ARGV,
@@ -1222,7 +1247,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     signOut: { argv: ["logout"], env: () => ({ ...KIMI_ENV }), timeoutMs: 30_000 },
     resolveCli: resolveKimiCli,
     createClient: (cli, timeout, context, confinement) =>
-      new AcpAgentClient(cli, timeout, {
+      acpClient(cli, timeout, {
         provider: "kimi",
         flavor: KIMI_ACP_FLAVOR,
         argv: ["acp"],
@@ -1256,7 +1281,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           : {}),
       }),
     createProfileClient: (cli, timeout, context) =>
-      new AcpAgentClient(cli, timeout, {
+      acpClient(cli, timeout, {
         provider: "kimi",
         flavor: KIMI_ACP_FLAVOR,
         argv: ["acp"],
@@ -1276,7 +1301,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     signOut: { argv: ["auth", "logout"], env: () => ({}), timeoutMs: 30_000 },
     resolveCli: resolveDevinCli,
     createClient: (cli, timeout, context, confinement) =>
-      new AcpAgentClient(cli, timeout, {
+      acpClient(cli, timeout, {
         provider: "devin",
         flavor: DEVIN_ACP_FLAVOR,
         argv: DEVIN_ARGV,
@@ -1298,7 +1323,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         history: context.history?.("devin"),
       }),
     createProfileClient: (cli, timeout, context) =>
-      new AcpAgentClient(cli, timeout, {
+      acpClient(cli, timeout, {
         provider: "devin",
         flavor: DEVIN_ACP_FLAVOR,
         argv: DEVIN_ARGV,
@@ -1332,7 +1357,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     catalog: { relistWhileRunning: true },
     resolveCli: resolveCopilotCli,
     createClient: (cli, timeout, context, confinement) =>
-      new AcpAgentClient(cli, timeout, {
+      acpClient(cli, timeout, {
         provider: "copilot",
         flavor: COPILOT_ACP_FLAVOR,
         argv: COPILOT_ARGV,
@@ -1355,7 +1380,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         history: context.history?.("copilot"),
       }),
     createProfileClient: (cli, timeout, context) =>
-      new AcpAgentClient(cli, timeout, {
+      acpClient(cli, timeout, {
         provider: "copilot",
         flavor: COPILOT_ACP_FLAVOR,
         argv: COPILOT_ARGV,
@@ -1388,7 +1413,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     signInFiles: () => [join(mistralHomeDirectory(), ".env"), join(mistralHomeDirectory(), "config.toml")],
     resolveCli: resolveMistralCli,
     createClient: (cli, timeout, context, confinement) =>
-      new AcpAgentClient(cli, timeout, {
+      acpClient(cli, timeout, {
         provider: "mistral",
         flavor: MISTRAL_ACP_FLAVOR,
         argv: MISTRAL_ARGV,
@@ -1410,7 +1435,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         history: context.history?.("mistral"),
       }),
     createProfileClient: (cli, timeout, context) =>
-      new AcpAgentClient(cli, timeout, {
+      acpClient(cli, timeout, {
         provider: "mistral",
         flavor: MISTRAL_ACP_FLAVOR,
         argv: MISTRAL_ARGV,
@@ -1442,7 +1467,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     signInFiles: () => ["auth.json", ".env", "config.yaml"].map((name) => join(hermesHome(), name)),
     resolveCli: () => resolveHermesCli(),
     createClient: (cli, timeout, context, confinement) =>
-      new AcpAgentClient(cli, timeout, {
+      acpClient(cli, timeout, {
         provider: "hermes",
         flavor: HERMES_ACP_FLAVOR,
         argv: HERMES_ARGV,
@@ -1471,7 +1496,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         history: context.history?.("hermes"),
       }),
     createProfileClient: (cli, timeout, context) =>
-      new AcpAgentClient(cli, timeout, {
+      acpClient(cli, timeout, {
         provider: "hermes",
         flavor: HERMES_ACP_FLAVOR,
         argv: HERMES_ARGV,
@@ -1533,7 +1558,7 @@ function customAgentChild(
     ...Object.fromEntries(config.env.map((entry) => [entry.name, entry.value])),
   };
   const values = config.env.map((entry) => entry.value);
-  return new AcpAgentClient({ executable, version: "", source: "system" }, timeout, {
+  return acpClient({ executable, version: "", source: "system" }, timeout, {
     provider: "acp",
     flavor: customAgentFlavor(config.command),
     label: config.name,

@@ -44,11 +44,18 @@ export interface AcpConnectionOptions {
   diagnostic(message: string, origin: DiagnosticOrigin): void;
   exit(error: Error): void;
   client(): Client;
-  inProcess?: ((stream: Stream) => InProcessAgent) | undefined;
+  inProcess?: ((stream: Stream, hooks: InProcessHooks) => InProcessAgent) | undefined;
 }
 
 export interface InProcessAgent {
   close(): void;
+}
+
+/** Lets an agent that runs outside this process (the Rust provider host) report what a child process would. */
+export interface InProcessHooks {
+  diagnostic(message: string, origin?: DiagnosticOrigin): void;
+  /** The agent ended on its own. `ending` reads like "exit code 1" or "signal SIGKILL". */
+  exit(ending: string, detail: string | null): void;
 }
 
 type AcpMessage = Stream["readable"] extends ReadableStream<infer Message> ? Message : never;
@@ -191,7 +198,7 @@ export class AcpConnection {
     });
   }
 
-  #startInProcess(open: (stream: Stream) => InProcessAgent): void {
+  #startInProcess(open: (stream: Stream, hooks: InProcessHooks) => InProcessAgent): void {
     const toAgent = new TransformStream<AcpMessage, AcpMessage>();
     const toClient = new TransformStream<AcpMessage, AcpMessage>({
       transform: (message, controller) => {
@@ -205,8 +212,20 @@ export class AcpConnection {
       writable: toAgent.writable,
       readable: toClient.readable,
     });
-    this.#inProcess = open({ writable: toClient.writable, readable: toAgent.readable });
-    this.#ended = Deferred.makeUnsafe<ProcessEnd>();
+    const ended = Deferred.makeUnsafe<ProcessEnd>();
+    const hooks: InProcessHooks = {
+      diagnostic: (message, origin) =>
+        this.options.diagnostic(this.options.redact(message), origin ?? { duringStop: this.#stopping, stderr: true }),
+      exit: (ending, detail) => {
+        if (this.#ended !== ended) return;
+        Deferred.doneUnsafe(ended, Effect.succeed({ ending, detail }));
+        if (this.#stopping || this.#inProcess === null) return;
+        this.#inProcess = null;
+        this.options.exit(new Error(`ACP process ended (${ending}).`));
+      },
+    };
+    this.#ended = ended;
+    this.#inProcess = open({ writable: toClient.writable, readable: toAgent.readable }, hooks);
     logger.info("An in-process ACP agent started.", { provider: this.options.provider });
   }
 

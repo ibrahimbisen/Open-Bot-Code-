@@ -6,15 +6,20 @@
 //!      ops: open, stop, close, request{method,params,timeoutMs}, notify, respond{requestId,result},
 //!      respondError{requestId,code,message}, releaseThread, archiveThread, holdsBackgroundWork,
 //!      replaceForNextTurn{threadIds}, models{provider} (paged model/list through models.rs),
-//!      cancel{sessionId} (acp), shutdown.
+//!      cancel{sessionId} (acp), readHistory{threadId,items,historyId} (codex; streams `history`
+//!      events {historyId,fragment}, resolves when done), historyStop{historyId}, shutdown.
+//!      kind "pipe": raw CLI process for the TS ACP facade. `write{line}` (no reply when `id` is
+//!      absent) queues a stdin line; events `line{line}`, `diagnostic`, `exit{message,detail,code,signal}`.
 //! Out: `{"id":1,"result":..}` or `{"id":1,"error":{"message":..,"timeout":bool}}`, and events
 //!      `{"event":"notification"|"request"|"diagnostic"|"exit"|"update","client":"c1",...}`.
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use codebot_providers::acp::{AcpClient, AcpConfig, AcpEvent};
-use codebot_providers::codex::{ClientError, CodexClient, CodexConfig, Event};
+use codebot_providers::codex::{ClientError, CodexClient, CodexConfig, Event, is_turn_context_block};
+use codebot_providers::pipe::{PipeClient, PipeEvent};
 use codebot_providers::models::{ReadError, read_models};
 use codebot_providers::rpc::RpcError;
 use serde_json::{Value, json};
@@ -25,10 +30,17 @@ use tokio::sync::mpsc;
 enum Handle {
     Codex(CodexClient),
     Acp(AcpClient),
+    Pipe(PipeClient),
 }
 
 type Out = mpsc::UnboundedSender<Value>;
 type Clients = Arc<Mutex<HashMap<String, Handle>>>;
+type Histories = Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>;
+
+fn histories() -> &'static Histories {
+    static HISTORIES: OnceLock<Histories> = OnceLock::new();
+    HISTORIES.get_or_init(Histories::default)
+}
 
 fn error_json(error: &ClientError) -> Value {
     let timeout = matches!(error, ClientError::Rpc(RpcError::Timeout { .. }));
@@ -69,6 +81,11 @@ fn open(params: &Value, clients: &Clients, out: &Out) -> Result<Value, Value> {
             config.extra_env = env;
             config.config_overrides = params
                 .get("configOverrides")
+                .and_then(Value::as_array)
+                .map(|list| list.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
+                .unwrap_or_default();
+            config.launch_args = params
+                .get("launchArguments")
                 .and_then(Value::as_array)
                 .map(|list| list.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
                 .unwrap_or_default();
@@ -135,11 +152,43 @@ fn open(params: &Value, clients: &Clients, out: &Out) -> Result<Value, Value> {
             });
             Handle::Acp(client)
         }
+        "pipe" => {
+            let args = params
+                .get("args")
+                .and_then(Value::as_array)
+                .map(|list| list.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
+                .unwrap_or_default();
+            let label = match text(params, "label") {
+                "" => "ACP agent",
+                label => label,
+            };
+            let (client, mut events) = PipeClient::start(executable, args, env, label.to_owned())
+                .map_err(|message| json!({ "message": message, "timeout": false, "kind": "notRunning" }))?;
+            let name_key = name.clone();
+            let (out, name) = (out.clone(), name.clone());
+            tokio::spawn(async move {
+                while let Some(event) = events.recv().await {
+                    let line = match event {
+                        PipeEvent::Line(line) => json!({ "event": "line", "client": name, "line": line }),
+                        PipeEvent::Diagnostic(message) => json!({ "event": "diagnostic", "client": name, "message": message }),
+                        PipeEvent::Exit { message, detail, code, signal } => {
+                            json!({ "event": "exit", "client": name, "message": message, "detail": detail, "code": code, "signal": signal })
+                        }
+                    };
+                    if out.send(line).is_err() {
+                        break;
+                    }
+                }
+            });
+            clients.lock().unwrap().insert(name_key, Handle::Pipe(client));
+            return Ok(Value::Null);
+        }
         other => return Err(json!({ "message": format!("unknown provider kind {other}"), "timeout": false })),
     };
     let started = match &handle {
         Handle::Codex(c) => c.start(),
         Handle::Acp(c) => c.start(),
+        Handle::Pipe(_) => unreachable!("pipe clients return before this point"),
     };
     started.map_err(|e| error_json(&e))?;
     clients.lock().unwrap().insert(name, handle);
@@ -160,6 +209,7 @@ async fn handle(op: &str, params: Value, clients: Clients, out: Out) -> Result<V
             match &client {
                 Handle::Codex(c) => c.stop().await,
                 Handle::Acp(c) => c.stop().await,
+                Handle::Pipe(c) => c.stop().await,
             }
             if op == "close" {
                 clients.lock().unwrap().remove(text(&params, "client"));
@@ -187,6 +237,33 @@ async fn handle(op: &str, params: Value, clients: Clients, out: Out) -> Result<V
             .map(|()| Value::Null)
             .map_err(e),
         ("cancel", Handle::Acp(c)) => c.cancel(text(&params, "sessionId")).map(|()| Value::Null).map_err(e),
+        ("readHistory", Handle::Codex(c)) => {
+            let history_id = text(&params, "historyId").to_owned();
+            let stop = Arc::new(AtomicBool::new(false));
+            histories().lock().unwrap().insert(history_id.clone(), stop.clone());
+            let with_items = params.get("items").and_then(Value::as_str) != Some("none");
+            let client_name = text(&params, "client").to_owned();
+            let result = c
+                .read_history(text(&params, "threadId"), with_items, &is_turn_context_block, &mut |fragment| {
+                    let _ = out.send(json!({
+                        "event": "history", "client": client_name, "historyId": history_id,
+                        "fragment": {
+                            "turnId": fragment.turn_id, "status": fragment.status, "startedAt": fragment.started_at,
+                            "itemOffset": fragment.item_offset, "items": fragment.items, "complete": fragment.complete,
+                        },
+                    }));
+                    !stop.load(Ordering::SeqCst)
+                })
+                .await;
+            histories().lock().unwrap().remove(&history_id);
+            result.map(|()| Value::Null).map_err(e)
+        }
+        ("historyStop", Handle::Codex(_)) => {
+            if let Some(flag) = histories().lock().unwrap().get(text(&params, "historyId")) {
+                flag.store(true, Ordering::SeqCst);
+            }
+            Ok(Value::Null)
+        }
         ("releaseThread", Handle::Codex(c)) => c.release_thread(text(&params, "threadId")).await.map(|()| Value::Null).map_err(e),
         ("archiveThread", Handle::Codex(c)) => c.archive_thread(text(&params, "threadId")).await.map(|()| Value::Null).map_err(e),
         ("holdsBackgroundWork", Handle::Codex(c)) => c.holds_background_work(text(&params, "threadId")).await.map(Value::Bool).map_err(e),
@@ -247,7 +324,27 @@ async fn main() {
             let _ = out_tx.send(json!({ "id": id, "result": null }));
             break;
         }
+        if op == "write" {
+            let pipe = match clients.lock().unwrap().get(message["client"].as_str().unwrap_or_default()) {
+                Some(Handle::Pipe(pipe)) => Some(pipe.clone()),
+                _ => None,
+            };
+            let ok = pipe.is_some_and(|pipe| pipe.write(message["line"].as_str().unwrap_or_default().to_owned()));
+            if !id.is_null() {
+                let _ = out_tx.send(if ok { json!({ "id": id, "result": null }) } else { json!({ "id": id, "error": { "message": "No such pipe.", "timeout": false } }) });
+            }
+            continue;
+        }
         let params = message.take();
+        if op == "open" {
+            // Inline so a `write` that follows is never ahead of the open.
+            let reply = match open(&params, &clients, &out_tx) {
+                Ok(result) => json!({ "id": id, "result": result }),
+                Err(error) => json!({ "id": id, "error": error }),
+            };
+            let _ = out_tx.send(reply);
+            continue;
+        }
         let (clients, out) = (clients.clone(), out_tx.clone());
         tokio::spawn(async move {
             let reply = match handle(&op, params, clients, out.clone()).await {
@@ -267,6 +364,7 @@ async fn main() {
         match client {
             Handle::Codex(c) => c.stop().await,
             Handle::Acp(c) => c.stop().await,
+            Handle::Pipe(c) => c.stop().await,
         }
     }
     drop(out_tx);
