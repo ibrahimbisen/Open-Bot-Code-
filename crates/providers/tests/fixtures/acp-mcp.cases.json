@@ -1,0 +1,1105 @@
+[
+ {
+  "name": "empty",
+  "servers": [],
+  "own": [],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": null,
+  "result": {
+   "servers": [],
+   "dropped": []
+  }
+ },
+ {
+  "name": "stdio with env",
+  "servers": [
+   {
+    "config": {
+     "id": "id-alpha",
+     "name": "alpha",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [
+      {
+       "key": "A",
+       "value": "1"
+      },
+      {
+       "key": "B",
+       "value": "2"
+      }
+     ],
+     "envPassthrough": [
+      "CASE_PASS_A",
+      "CASE_MISSING"
+     ],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": "/usr/bin:/bin",
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   }
+  ],
+  "own": [],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": null,
+  "result": {
+   "servers": [
+    {
+     "name": "alpha",
+     "command": "/bin/run",
+     "args": [
+      "--x"
+     ],
+     "env": [
+      {
+       "name": "CASE_PASS_A",
+       "value": "from-env"
+      },
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "value": "2"
+      },
+      {
+       "name": "PATH",
+       "value": "/usr/bin:/bin"
+      }
+     ]
+    }
+   ],
+   "dropped": []
+  }
+ },
+ {
+  "name": "http with headers",
+  "servers": [
+   {
+    "config": {
+     "id": "id-web",
+     "name": "web",
+     "transport": "http",
+     "command": "",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [
+      {
+       "key": "X-Key",
+       "value": "k"
+      }
+     ],
+     "url": "https://x/y",
+     "enabled": true
+    },
+    "command": "",
+    "args": [],
+    "workingDirectory": "",
+    "path": null,
+    "url": "https://x/y",
+    "authorization": "tok",
+    "proxied": false
+   }
+  ],
+  "own": [],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": null,
+  "result": {
+   "servers": [
+    {
+     "type": "http",
+     "name": "web",
+     "url": "https://x/y",
+     "headers": [
+      {
+       "name": "X-Key",
+       "value": "k"
+      },
+      {
+       "name": "Authorization",
+       "value": "Bearer tok"
+      }
+     ]
+    }
+   ],
+   "dropped": []
+  }
+ },
+ {
+  "name": "http authorization named",
+  "servers": [
+   {
+    "config": {
+     "id": "id-web",
+     "name": "web",
+     "transport": "http",
+     "command": "",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [
+      {
+       "key": "authorization",
+       "value": "Basic z"
+      }
+     ],
+     "url": "https://x/y",
+     "enabled": true
+    },
+    "command": "",
+    "args": [],
+    "workingDirectory": "",
+    "path": null,
+    "url": "https://x/y",
+    "authorization": "tok",
+    "proxied": false
+   }
+  ],
+  "own": [],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": null,
+  "result": {
+   "servers": [
+    {
+     "type": "http",
+     "name": "web",
+     "url": "https://x/y",
+     "headers": [
+      {
+       "name": "authorization",
+       "value": "Basic z"
+      }
+     ]
+    }
+   ],
+   "dropped": []
+  }
+ },
+ {
+  "name": "http proxied",
+  "servers": [
+   {
+    "config": {
+     "id": "id-web",
+     "name": "web",
+     "transport": "http",
+     "command": "",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [
+      {
+       "key": "X-Key",
+       "value": "k"
+      }
+     ],
+     "url": "https://x/y",
+     "enabled": true
+    },
+    "command": "",
+    "args": [],
+    "workingDirectory": "",
+    "path": null,
+    "url": "http://127.0.0.1:1/p",
+    "authorization": "tok",
+    "proxied": true
+   }
+  ],
+  "own": [],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": null,
+  "result": {
+   "servers": [
+    {
+     "type": "http",
+     "name": "web",
+     "url": "http://127.0.0.1:1/p",
+     "headers": [
+      {
+       "name": "Authorization",
+       "value": "Bearer tok"
+      }
+     ]
+    }
+   ],
+   "dropped": []
+  }
+ },
+ {
+  "name": "http proxied without token",
+  "servers": [
+   {
+    "config": {
+     "id": "id-web",
+     "name": "web",
+     "transport": "http",
+     "command": "",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "https://x/y",
+     "enabled": true
+    },
+    "command": "",
+    "args": [],
+    "workingDirectory": "",
+    "path": null,
+    "url": "https://x/y",
+    "authorization": null,
+    "proxied": true
+   }
+  ],
+  "own": [],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": null,
+  "result": {
+   "servers": [
+    {
+     "type": "http",
+     "name": "web",
+     "url": "https://x/y",
+     "headers": []
+    }
+   ],
+   "dropped": []
+  }
+ },
+ {
+  "name": "name sanitised",
+  "servers": [
+   {
+    "config": {
+     "id": "id-my server.v2",
+     "name": "my server.v2",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   }
+  ],
+  "own": [],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": null,
+  "result": {
+   "servers": [
+    {
+     "name": "my_server_v2",
+     "command": "/bin/run",
+     "args": [
+      "--x"
+     ],
+     "env": []
+    }
+   ],
+   "dropped": []
+  }
+ },
+ {
+  "name": "unusable dropped",
+  "servers": [
+   {
+    "config": {
+     "id": "id-bad",
+     "name": "bad",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "error": "nope",
+    "reason": "command_not_found"
+   },
+   {
+    "config": {
+     "id": "id-good",
+     "name": "good",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   }
+  ],
+  "own": [],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": null,
+  "result": {
+   "servers": [
+    {
+     "name": "good",
+     "command": "/bin/run",
+     "args": [
+      "--x"
+     ],
+     "env": []
+    }
+   ],
+   "dropped": [
+    {
+     "name": "bad",
+     "reason": "command_not_found",
+     "detail": "nope"
+    }
+   ]
+  }
+ },
+ {
+  "name": "working directory dropped",
+  "servers": [
+   {
+    "config": {
+     "id": "id-wd",
+     "name": "wd",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "/w",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "/w",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   }
+  ],
+  "own": [],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": null,
+  "result": {
+   "servers": [],
+   "dropped": [
+    {
+     "name": "wd",
+     "reason": "working_directory_unsupported",
+     "detail": "This provider cannot start a server in a working directory."
+    }
+   ]
+  }
+ },
+ {
+  "name": "working directory relayed",
+  "servers": [
+   {
+    "config": {
+     "id": "id-wd",
+     "name": "wd",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "/w",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "/w",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   }
+  ],
+  "own": [],
+  "grok": false,
+  "relaysStdio": true,
+  "limit": null,
+  "result": {
+   "servers": [
+    {
+     "name": "wd",
+     "command": "/bin/run",
+     "args": [
+      "--x"
+     ],
+     "env": [],
+     "cwd": "/w"
+    }
+   ],
+   "dropped": []
+  }
+ },
+ {
+  "name": "own name renamed",
+  "servers": [
+   {
+    "config": {
+     "id": "id-tools",
+     "name": "tools",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   }
+  ],
+  "own": [
+   "tools"
+  ],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": null,
+  "result": {
+   "servers": [
+    {
+     "name": "codebot_tools",
+     "command": "/bin/run",
+     "args": [
+      "--x"
+     ],
+     "env": []
+    }
+   ],
+   "dropped": []
+  }
+ },
+ {
+  "name": "own name renamed twice",
+  "servers": [
+   {
+    "config": {
+     "id": "id-tools",
+     "name": "tools",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   }
+  ],
+  "own": [
+   "tools",
+   "codebot_tools"
+  ],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": null,
+  "result": {
+   "servers": [
+    {
+     "name": "tools",
+     "command": "/bin/run",
+     "args": [
+      "--x"
+     ],
+     "env": []
+    }
+   ],
+   "dropped": []
+  }
+ },
+ {
+  "name": "reserved renamed taken",
+  "servers": [
+   {
+    "config": {
+     "id": "id-codebot",
+     "name": "codebot",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   }
+  ],
+  "own": [
+   "codebot"
+  ],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": null,
+  "result": {
+   "servers": [
+    {
+     "name": "codebot_codebot",
+     "command": "/bin/run",
+     "args": [
+      "--x"
+     ],
+     "env": []
+    }
+   ],
+   "dropped": []
+  }
+ },
+ {
+  "name": "computer use keeps name",
+  "servers": [
+   {
+    "config": {
+     "id": "codebot-computer-use",
+     "name": "computer_use",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   }
+  ],
+  "own": [
+   "computer_use"
+  ],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": null,
+  "result": {
+   "servers": [
+    {
+     "name": "computer_use",
+     "command": "/bin/run",
+     "args": [
+      "--x"
+     ],
+     "env": []
+    }
+   ],
+   "dropped": []
+  }
+ },
+ {
+  "name": "duplicate names after sanitising",
+  "servers": [
+   {
+    "config": {
+     "id": "id-a b",
+     "name": "a b",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   },
+   {
+    "config": {
+     "id": "id-a.b",
+     "name": "a.b",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   }
+  ],
+  "own": [],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": null,
+  "result": {
+   "servers": [
+    {
+     "name": "a_b",
+     "command": "/bin/run",
+     "args": [
+      "--x"
+     ],
+     "env": []
+    }
+   ],
+   "dropped": [
+    {
+     "name": "a.b",
+     "reason": "name_conflict",
+     "detail": "Another MCP server has the same name for this provider."
+    }
+   ]
+  }
+ },
+ {
+  "name": "configured name conflict",
+  "servers": [
+   {
+    "config": {
+     "id": "id-tools",
+     "name": "tools",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   },
+   {
+    "config": {
+     "id": "id-codebot_tools",
+     "name": "codebot_tools",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   }
+  ],
+  "own": [
+   "tools",
+   "codebot_tools2"
+  ],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": null,
+  "result": {
+   "servers": [
+    {
+     "name": "codebot_tools",
+     "command": "/bin/run",
+     "args": [
+      "--x"
+     ],
+     "env": []
+    }
+   ],
+   "dropped": [
+    {
+     "name": "tools",
+     "reason": "name_conflict",
+     "detail": "Another MCP server has the same name for this provider."
+    }
+   ]
+  }
+ },
+ {
+  "name": "limit",
+  "servers": [
+   {
+    "config": {
+     "id": "id-a",
+     "name": "a",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   },
+   {
+    "config": {
+     "id": "id-b",
+     "name": "b",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   },
+   {
+    "config": {
+     "id": "id-c",
+     "name": "c",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   }
+  ],
+  "own": [],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": 2,
+  "result": {
+   "servers": [
+    {
+     "name": "a",
+     "command": "/bin/run",
+     "args": [
+      "--x"
+     ],
+     "env": []
+    },
+    {
+     "name": "b",
+     "command": "/bin/run",
+     "args": [
+      "--x"
+     ],
+     "env": []
+    }
+   ],
+   "dropped": [
+    {
+     "name": "c",
+     "reason": "provider_limit",
+     "detail": "This agent can use only a limited number of MCP servers. To use this server, turn off an MCP server that the agent does not need."
+    }
+   ]
+  }
+ },
+ {
+  "name": "limit zero",
+  "servers": [
+   {
+    "config": {
+     "id": "id-a",
+     "name": "a",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   }
+  ],
+  "own": [],
+  "grok": false,
+  "relaysStdio": false,
+  "limit": 0,
+  "result": {
+   "servers": [],
+   "dropped": [
+    {
+     "name": "a",
+     "reason": "provider_limit",
+     "detail": "This agent can use only a limited number of MCP servers. To use this server, turn off an MCP server that the agent does not need."
+    }
+   ]
+  }
+ },
+ {
+  "name": "grok names",
+  "servers": [
+   {
+    "config": {
+     "id": "id-a__b__",
+     "name": "a__b__",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   },
+   {
+    "config": {
+     "id": "id-9x",
+     "name": "9x",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   },
+   {
+    "config": {
+     "id": "id-___",
+     "name": "___",
+     "transport": "stdio",
+     "command": "run",
+     "args": [],
+     "workingDirectory": "",
+     "env": [],
+     "envPassthrough": [],
+     "headers": [],
+     "url": "",
+     "enabled": true
+    },
+    "command": "/bin/run",
+    "args": [
+     "--x"
+    ],
+    "workingDirectory": "",
+    "path": null,
+    "url": "",
+    "authorization": null,
+    "proxied": false
+   }
+  ],
+  "own": [],
+  "grok": true,
+  "relaysStdio": false,
+  "limit": null,
+  "result": {
+   "servers": [
+    {
+     "name": "a_b",
+     "command": "/bin/run",
+     "args": [
+      "--x"
+     ],
+     "env": []
+    },
+    {
+     "name": "_9x",
+     "command": "/bin/run",
+     "args": [
+      "--x"
+     ],
+     "env": []
+    },
+    {
+     "name": "server",
+     "command": "/bin/run",
+     "args": [
+      "--x"
+     ],
+     "env": []
+    }
+   ],
+   "dropped": []
+  }
+ }
+]
