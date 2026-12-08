@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "name": "explorer-git-status-not-repo",
+  "source": "recorded",
+  "method": "explorer:git-status",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "root": "${ROOT}",
+      "ignored": false
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "state": "not-repository",
+      "root": "${ROOT}",
+      "repository": null,
+      "branch": null,
+      "files": [],
+      "truncated": false
+    }
+  },
+  "setup": {
+    "files": {
+      "docs/": "",
+      "docs/readme.md": "# Title\n",
+      "src/": "",
+      "src/a.ts": "export const a = 1;\n",
+      "file10.txt": "ten",
+      "File2.txt": "two",
+      "file1.txt": "one",
+      "_under.txt": "u",
+      "Zeta/": "",
+      "alpha/": "",
+      "data.json": "{\"a\":1}\n",
+      "crlf.txt": "one\r\ntwo\r\nthree\r\n",
+      "mixed.txt": "one\r\ntwo\nthree\n",
+      "bom.txt": {
+        "base64": "77u/aGkK"
+      },
+      "latin1.txt": {
+        "base64": "Y2Fm6Qo="
+      },
+      "utf16.txt": {
+        "base64": "//5oAOkACgA="
+      },
+      "binary.dat": {
+        "base64": "AAECAwQF"
+      },
+      "empty.txt": "",
+      "unicode-é.txt": "café\n"
+    }
+  }
+}

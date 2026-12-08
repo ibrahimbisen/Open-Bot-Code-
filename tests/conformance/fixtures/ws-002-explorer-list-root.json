@@ -1,0 +1,193 @@
+{
+  "format": 1,
+  "name": "explorer-list-root",
+  "source": "recorded",
+  "method": "explorer:list",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "path": "${ROOT}"
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "path": "${ROOT}",
+      "entries": [
+        {
+          "name": "alpha",
+          "path": "${ROOT}/alpha",
+          "kind": "directory",
+          "size": 0,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "docs",
+          "path": "${ROOT}/docs",
+          "kind": "directory",
+          "size": 0,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "src",
+          "path": "${ROOT}/src",
+          "kind": "directory",
+          "size": 0,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "Zeta",
+          "path": "${ROOT}/Zeta",
+          "kind": "directory",
+          "size": 0,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "_under.txt",
+          "path": "${ROOT}/_under.txt",
+          "kind": "file",
+          "size": 1,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "binary.dat",
+          "path": "${ROOT}/binary.dat",
+          "kind": "file",
+          "size": 6,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "bom.txt",
+          "path": "${ROOT}/bom.txt",
+          "kind": "file",
+          "size": 6,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "crlf.txt",
+          "path": "${ROOT}/crlf.txt",
+          "kind": "file",
+          "size": 17,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "data.json",
+          "path": "${ROOT}/data.json",
+          "kind": "file",
+          "size": 8,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "empty.txt",
+          "path": "${ROOT}/empty.txt",
+          "kind": "file",
+          "size": 0,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "file1.txt",
+          "path": "${ROOT}/file1.txt",
+          "kind": "file",
+          "size": 3,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "File2.txt",
+          "path": "${ROOT}/File2.txt",
+          "kind": "file",
+          "size": 3,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "file10.txt",
+          "path": "${ROOT}/file10.txt",
+          "kind": "file",
+          "size": 3,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "latin1.txt",
+          "path": "${ROOT}/latin1.txt",
+          "kind": "file",
+          "size": 5,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "mixed.txt",
+          "path": "${ROOT}/mixed.txt",
+          "kind": "file",
+          "size": 15,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "unicode-é.txt",
+          "path": "${ROOT}/unicode-é.txt",
+          "kind": "file",
+          "size": 6,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "utf16.txt",
+          "path": "${ROOT}/utf16.txt",
+          "kind": "file",
+          "size": 8,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        }
+      ],
+      "offset": 0,
+      "total": 17,
+      "more": false
+    }
+  },
+  "setup": {
+    "files": {
+      "docs/": "",
+      "docs/readme.md": "# Title\n",
+      "src/": "",
+      "src/a.ts": "export const a = 1;\n",
+      "file10.txt": "ten",
+      "File2.txt": "two",
+      "file1.txt": "one",
+      "_under.txt": "u",
+      "Zeta/": "",
+      "alpha/": "",
+      "data.json": "{\"a\":1}\n",
+      "crlf.txt": "one\r\ntwo\r\nthree\r\n",
+      "mixed.txt": "one\r\ntwo\nthree\n",
+      "bom.txt": {
+        "base64": "77u/aGkK"
+      },
+      "latin1.txt": {
+        "base64": "Y2Fm6Qo="
+      },
+      "utf16.txt": {
+        "base64": "//5oAOkACgA="
+      },
+      "binary.dat": {
+        "base64": "AAECAwQF"
+      },
+      "empty.txt": "",
+      "unicode-é.txt": "café\n"
+    }
+  }
+}
