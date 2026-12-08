@@ -43,6 +43,7 @@ import { usePresence } from "../team/team-context";
 import { SidebarUpdateIsland } from "../updates/SidebarUpdateIsland";
 import { useWindowPage } from "../window/window-page-context";
 import { archivedAgentIds, setAgentArchived } from "./archived-agents";
+import { archivedChannelIds, setChannelArchived } from "./archived-channels";
 import { DevWorktreeLabel } from "./DevWorktreeLabel";
 import { createSidebarAlertCards, SidebarAlertCards } from "./SidebarAlertCards";
 import { useSidebar } from "./sidebar-context";
@@ -310,7 +311,15 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         : channelsListed()
           ? channels.state.channels
           : [];
-  const visibleChannels = createMemo(() => sidebarChannels().filter((channel) => !channel.archived));
+  const archivedChannelIdSet = () => archivedChannelIds(activeServerId());
+  const setChannelArchivedHere = (channelId: string, archived: boolean) =>
+    setChannelArchived(activeServerId(), channelId, archived);
+  const visibleChannels = createMemo(() =>
+    sidebarChannels().filter((channel) => !channel.archived && !archivedChannelIdSet().has(channel.id)),
+  );
+  const archivedChannels = createMemo(() =>
+    sidebarChannels().filter((channel) => !channel.archived && archivedChannelIdSet().has(channel.id)),
+  );
 
   const { agentStates: sidebarAgentStates, agentMoods, agentSubagents, agentProcesses } = createAgentActivity();
 
@@ -343,6 +352,9 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
       <Sidebar
         channels={visibleChannels()}
         deletedChannels={sidebarChannels().filter((channel) => channel.archived)}
+        archivedChannels={archivedChannels()}
+        onArchiveChannel={(channelId) => setChannelArchivedHere(channelId, true)}
+        onUnarchiveChannel={(channelId) => setChannelArchivedHere(channelId, false)}
         activeChannelId={channels.state.selectedId}
         onSelectChannel={(id) => void channels.open(id)}
         onEditChannel={(id) => void channels.editChannel(id)}
@@ -358,7 +370,8 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         hasUnread={
           listedAgents().some(
             (agent) => !userPausedAgentIds().has(agent.id) && (agentUnreadReplies()[agent.id] ?? 0) > 0,
-          ) || channels.hasUnread()
+          ) ||
+          channels.state.channels.some((channel) => channel.unreadCount > 0 && !archivedChannelIdSet().has(channel.id))
         }
         serverName={activeServer()?.name ?? t("sidebar.topbar.localServer")}
         onOpenServerSettings={(trigger) => {

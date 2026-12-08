@@ -92,6 +92,7 @@ import { useServerScope } from "../servers/server-scope";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
 import { archivedAgentIds } from "../sidebar/archived-agents";
+import { archivedChannelIds } from "../sidebar/archived-channels";
 import { useSidebar } from "../sidebar/sidebar-context";
 import { isReaderAuthor } from "../team/reader-identity";
 import { usePresence } from "../team/team-context";
@@ -282,7 +283,9 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
 
   const shownAgents = createMemo(() => agentList().filter((agent) => !hiddenAgentIds().has(agent.id)));
   const shownChannels = createMemo(() =>
-    channels.supported() ? channels.state.channels.filter((channel) => !channel.archived) : [],
+    channels.supported()
+      ? channels.state.channels.filter((channel) => !channel.archived && !archivedChannelIds(serverId).has(channel.id))
+      : [],
   );
   const channelWaits = createMemo(() => {
     const prompts = Object.values(pendingPrompts());
