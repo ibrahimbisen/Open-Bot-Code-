@@ -452,7 +452,7 @@ fn profile_bounded(value: Option<&Value>, limit: usize) -> bool {
     bounded(value, limit)
 }
 
-fn profile_draft(value: Option<&Value>, complete: bool) -> Res {
+fn profile_draft(label: &str, value: Option<&Value>, complete: bool) -> Res {
     let map = value.and_then(Value::as_object);
     let get = |key: &str| map.and_then(|m| m.get(key));
     let ok = map.is_some()
@@ -464,16 +464,16 @@ fn profile_draft(value: Option<&Value>, complete: bool) -> Res {
         && (matches!(get("avatarHue"), Some(Value::Null)) || is_avatar_hue(get("avatarHue")))
         && (matches!(get("sectionId"), Some(Value::Null)) || ident(get("sectionId")));
     if !ok {
-        return invalid("Invalid profile v4 draft.");
+        return invalid(&format!("Invalid profile {label} draft."));
     }
     Ok(obj(["name", "title", "description", "avatarSeed", "avatarHue", "sectionId"].iter().map(|k| (*k, get(k).cloned().unwrap_or_default())).collect()))
 }
 
-fn profile_request(generate: bool, value: &Value) -> Res {
+fn profile_request(label: &str, generate: bool, value: &Value) -> Res {
     let map = value.as_object();
     let get = |key: &str| map.and_then(|m| m.get(key));
     if map.is_none() || (get("agentId").is_some() && !ident(get("agentId"))) {
-        return invalid("Invalid profile v4 request.");
+        return invalid(&format!("Invalid profile {label} request."));
     }
     let mut agent = Obj::new();
     if let Some(id) = get("agentId") {
@@ -481,13 +481,13 @@ fn profile_request(generate: bool, value: &Value) -> Res {
     }
     if generate {
         if !bounded(get("prompt"), 100_000) || !string(get("prompt")).is_some_and(has_text) {
-            return invalid("Invalid profile v4 prompt.");
+            return invalid(&format!("Invalid profile {label} prompt."));
         }
         let mut out = Obj::new();
         out.insert("prompt".into(), get("prompt").cloned().unwrap_or_default());
         out.extend(agent);
         if get("draft").is_some() {
-            out.insert("draft".into(), profile_draft(get("draft"), false)?);
+            out.insert("draft".into(), profile_draft(label, get("draft"), false)?);
         }
         return Ok(Value::Object(out));
     }
@@ -496,23 +496,23 @@ fn profile_request(generate: bool, value: &Value) -> Res {
         || (get("initialMessage").is_some() && !bounded(get("initialMessage"), 100_000))
         || (get("agentId").is_none() && !string(get("initialMessage")).is_some_and(has_text))
     {
-        return invalid("Invalid profile v4 save.");
+        return invalid(&format!("Invalid profile {label} save."));
     }
     let mut out = Obj::new();
     out.insert("operationId".into(), get("operationId").cloned().unwrap_or_default());
     out.extend(agent);
-    out.insert("draft".into(), profile_draft(get("draft"), true)?);
+    out.insert("draft".into(), profile_draft(label, get("draft"), true)?);
     if let Some(message) = get("initialMessage") {
         out.insert("initialMessage".into(), message.clone());
     }
     Ok(Value::Object(out))
 }
 
-fn profile_response(profile: &Profile, generate: bool, value: &Value) -> Res {
+fn profile_response(profile: &Profile, label: &str, response_label: &str, generate: bool, value: &Value) -> Res {
     if generate {
-        return profile_draft(Some(value), true);
+        return profile_draft(label, Some(value), true);
     }
-    let Some(map) = value.as_object() else { return invalid("Invalid profile v4 response.") };
+    let Some(map) = value.as_object() else { return invalid(&format!("Invalid profile {response_label} response.")) };
     let null = Value::Null;
     Ok(obj(vec![
         ("agent", decode_response_with(profile, "PATCH", "/v1/agents/profile-saved", 200, map.get("agent").unwrap_or(&null))?),
@@ -614,6 +614,8 @@ pub struct Adapter {
     pub profile: &'static Profile,
 }
 
+/// The frozen v1 codec behind the v3 adapter (`v3-adapter.ts`: v4 minus browser, remote desktop, secrets, marks).
+pub const V3: Adapter = Adapter { version: 3, profile: &v1_http::V1 };
 pub const V4: Adapter = Adapter { version: 4, profile: &v1_http::V4_BASE };
 pub const V5: Adapter = Adapter { version: 5, profile: &v1_http::V5_BASE };
 pub const V6: Adapter = Adapter { version: 6, profile: &v1_http::V6_BASE };
@@ -621,6 +623,15 @@ pub const V7: Adapter = Adapter { version: 7, profile: &v1_http::V7_BASE };
 pub const V8: Adapter = Adapter { version: 8, profile: &v1_http::V8_BASE };
 
 impl Adapter {
+    /// The version text of the draft/request messages (`profile-v1.ts` for v3, else `profile-v4.ts`).
+    fn label(&self) -> &'static str {
+        if self.version == 3 { "v1" } else { "v4" }
+    }
+
+    fn response_label(&self) -> String {
+        if self.version == 3 { "v1".into() } else { format!("v{}", self.version) }
+    }
+
     /// `decodeTeamProtocolVNHttpRequest` (`vN.ts`): only the duplicate-agent route is not a base route.
     fn duplicate_request(&self, value: &Value) -> Res {
         let ok = value.as_object().is_some_and(|m| m.len() == 1 && string(m.get("operationId")).is_some_and(is_uuid_v4));
@@ -655,6 +666,9 @@ impl Adapter {
 
     /// The request fields the version adds on top of the base codec for the agent routes.
     fn extras(&self, method: &str, path: &str, value: &Value, options: &RequestOptions) -> Res<Option<Value>> {
+        if self.version < 4 {
+            return Ok(None);
+        }
         if is_agent_create_route(method, path) && options.agent_create_model {
             return Ok(Some(decode_agent_create_model(self.profile, value)?));
         }
@@ -666,26 +680,26 @@ impl Adapter {
     }
 
     fn encode_profile_request(&self, path: &str, value: &Value) -> Res {
-        profile_request(is_profile_generation(path), &current_profile_request(path, value)?)
+        profile_request(self.label(), is_profile_generation(path), &current_profile_request(path, value)?)
     }
 
     fn decode_profile_request(&self, path: &str, value: &Value) -> Res {
-        current_profile_request(path, &profile_request(is_profile_generation(path), value)?)
+        current_profile_request(path, &profile_request(self.label(), is_profile_generation(path), value)?)
     }
 
     fn encode_profile_response(&self, path: &str, value: &Value) -> Res {
         let generate = is_profile_generation(path);
         let parsed = current_profile_response(path, value)?;
         if generate {
-            return profile_response(self.profile, true, &parsed);
+            return profile_response(self.profile, self.label(), &self.response_label(), true, &parsed);
         }
         let agent = to_wire_agent_keys(&profile_agent(&parsed)?);
-        profile_response(self.profile, false, &obj(vec![("agent", agent), ("layout", parsed.get("layout").cloned().unwrap_or_default())]))
+        profile_response(self.profile, self.label(), &self.response_label(), false, &obj(vec![("agent", agent), ("layout", parsed.get("layout").cloned().unwrap_or_default())]))
     }
 
     fn decode_profile_response(&self, path: &str, value: &Value) -> Res {
         let generate = is_profile_generation(path);
-        let parsed = profile_response(self.profile, generate, value)?;
+        let parsed = profile_response(self.profile, self.label(), &self.response_label(), generate, value)?;
         if generate {
             return current_profile_response(path, &parsed);
         }
@@ -695,16 +709,16 @@ impl Adapter {
 
     /// `encodeTeamProtocolVNCurrentHttpRequest`.
     pub fn encode_request(&self, method: &str, path: &str, value: &Value, options: &RequestOptions) -> Res<String> {
-        if is_remote_desktop_setup_route(method, path) {
+        if self.version >= 4 && is_remote_desktop_setup_route(method, path) {
             return Ok(stringify(&decode_remote_desktop_request(path, value)?));
         }
-        if method == "POST" && path == SECRET_PATH {
+        if self.version >= 4 && method == "POST" && path == SECRET_PATH {
             return Ok(stringify(&parse_browser_secret_response(value)?));
         }
-        if is_browser_load_route(method, path) {
+        if self.version >= 4 && is_browser_load_route(method, path) {
             return Ok(stringify(&decode_browser_load_request(value)?));
         }
-        if is_browser_view_sessions_route(method, path) {
+        if self.version >= 4 && is_browser_view_sessions_route(method, path) {
             return Ok(stringify(&decode_browser_view_session_request(value)?));
         }
         if is_queue_edit_route(method, path) {
@@ -734,16 +748,16 @@ impl Adapter {
 
     /// `decodeTeamProtocolVNCurrentHttpRequest`.
     pub fn decode_request(&self, method: &str, path: &str, value: &Value, options: &RequestOptions) -> Res {
-        if is_remote_desktop_setup_route(method, path) {
+        if self.version >= 4 && is_remote_desktop_setup_route(method, path) {
             return decode_remote_desktop_request(path, value);
         }
-        if method == "POST" && path == SECRET_PATH {
+        if self.version >= 4 && method == "POST" && path == SECRET_PATH {
             return parse_browser_secret_response(value);
         }
-        if is_browser_load_route(method, path) {
+        if self.version >= 4 && is_browser_load_route(method, path) {
             return decode_browser_load_request(value);
         }
-        if is_browser_view_sessions_route(method, path) {
+        if self.version >= 4 && is_browser_view_sessions_route(method, path) {
             return decode_browser_view_session_request(value);
         }
         if is_queue_edit_route(method, path) {
@@ -780,7 +794,7 @@ impl Adapter {
     /// Everything of `encodeTeamProtocolVNCurrentHttpResponse` (v4 to v6; v7 and later wrap it).
     fn encode_frozen_response(&self, method: &str, path: &str, status: u16, value: &Value, preserve: bool) -> Res<String> {
         let ok = status < 400;
-        if is_remote_desktop_setup_route(method, path) && ok {
+        if self.version >= 4 && is_remote_desktop_setup_route(method, path) && ok {
             return Ok(stringify(&decode_remote_desktop_response(path, value)?));
         }
         if is_host_analytics_route(method, path) && ok {
@@ -792,19 +806,19 @@ impl Adapter {
         if is_agent_profile_route(method, path) && ok {
             return Ok(stringify(&self.encode_profile_response(path, value)?));
         }
-        if is_browser_load_route(method, path) && ok {
+        if self.version >= 4 && is_browser_load_route(method, path) && ok {
             return Ok("{}".into());
         }
-        if path == SECRET_PATH && status == 204 {
+        if self.version >= 4 && path == SECRET_PATH && status == 204 {
             return Ok("{}".into());
         }
-        if is_browser_view_session_route(method, path) && ok {
+        if self.version >= 4 && is_browser_view_session_route(method, path) && ok {
             return Ok("{}".into());
         }
-        if is_browser_view_sessions_route(method, path) && ok {
+        if self.version >= 4 && is_browser_view_sessions_route(method, path) && ok {
             return Ok(stringify(&decode_browser_view_session_response(value)?));
         }
-        if is_browser_display_route(method, path) && ok {
+        if self.version >= 4 && is_browser_display_route(method, path) && ok {
             return Ok(stringify(&decode_browser_display_response(self.profile, &to_wire_agent_keys(value))?));
         }
         if is_queue_edit_route(method, path) && status == 204 {
@@ -814,11 +828,11 @@ impl Adapter {
             let text = self.base_encode_response("GET", "/v1/agents/queue/queue", status, value, preserve)?;
             return Ok(stringify(&self.queue_extras(&parse(&text), value, false)?));
         }
-        if is_queue_snapshot_route(method, path) && ok {
+        if self.version >= 4 && is_queue_snapshot_route(method, path) && ok {
             let text = self.base_encode_response(method, path, status, value, preserve)?;
             return Ok(stringify(&self.queue_extras(&parse(&text), value, false)?));
         }
-        if is_conversation_route(method, path) && ok {
+        if self.version >= 4 && is_conversation_route(method, path) && ok {
             let projected = parse(&self.base_encode_response(method, path, status, value, preserve)?);
             return Ok(stringify(&self.conversation_marks(&projected, value)?));
         }
@@ -836,12 +850,18 @@ impl Adapter {
 
     /// The marks put back on a queue snapshot (`withQueueMarks`; decoding also `withQueueHold` from v8 on).
     fn queue_extras(&self, projected: &Value, source: &Value, decoding: bool) -> Res {
+        if self.version < 4 {
+            return Ok(projected.clone());
+        }
         let marked = with_queue_marks(projected, source)?;
         if decoding && self.version >= 8 { with_queue_hold(&marked, source, false, true) } else { Ok(marked) }
     }
 
     /// The marks put back on a conversation snapshot.
     fn conversation_marks(&self, projected: &Value, source: &Value) -> Res {
+        if self.version < 4 {
+            return Ok(projected.clone());
+        }
         let marked = with_conversation_plans(&with_exchange_expects_reply(projected, source)?, source)?;
         if self.version >= 5 { with_conversation_senders(&marked, source) } else { Ok(marked) }
     }
@@ -907,7 +927,7 @@ impl Adapter {
 
     fn decode_frozen_response(&self, method: &str, path: &str, status: u16, value: &Value) -> Res {
         let ok = status < 400;
-        if is_remote_desktop_setup_route(method, path) && ok {
+        if self.version >= 4 && is_remote_desktop_setup_route(method, path) && ok {
             return decode_remote_desktop_response(path, value);
         }
         if is_host_analytics_route(method, path) && ok {
@@ -919,19 +939,19 @@ impl Adapter {
         if is_agent_profile_route(method, path) && ok {
             return self.decode_profile_response(path, value);
         }
-        if is_browser_load_route(method, path) && ok {
+        if self.version >= 4 && is_browser_load_route(method, path) && ok {
             return Ok(empty());
         }
-        if path == SECRET_PATH && status == 204 {
+        if self.version >= 4 && path == SECRET_PATH && status == 204 {
             return Ok(empty());
         }
-        if is_browser_view_session_route(method, path) && ok {
+        if self.version >= 4 && is_browser_view_session_route(method, path) && ok {
             return Ok(empty());
         }
-        if is_browser_view_sessions_route(method, path) && ok {
+        if self.version >= 4 && is_browser_view_sessions_route(method, path) && ok {
             return decode_browser_view_session_response(value);
         }
-        if is_browser_display_route(method, path) && ok {
+        if self.version >= 4 && is_browser_display_route(method, path) && ok {
             return Ok(to_current_agent_keys(&decode_browser_display_response(self.profile, value)?));
         }
         if is_queue_edit_route(method, path) && status == 204 {
@@ -941,11 +961,11 @@ impl Adapter {
             let decoded = decode_response_current(self.profile, "GET", "/v1/agents/queue/queue", status, value)?;
             return self.queue_extras(&decoded, value, true);
         }
-        if is_queue_snapshot_route(method, path) && ok {
+        if self.version >= 4 && is_queue_snapshot_route(method, path) && ok {
             let decoded = decode_response_current(self.profile, method, path, status, value)?;
             return self.queue_extras(&decoded, value, true);
         }
-        if is_conversation_route(method, path) && ok {
+        if self.version >= 4 && is_conversation_route(method, path) && ok {
             let decoded = decode_response_current(self.profile, method, path, status, value)?;
             return self.conversation_marks(&decoded, value);
         }

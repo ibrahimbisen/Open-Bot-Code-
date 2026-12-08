@@ -59,7 +59,7 @@ All under `packages/contracts/src/team-protocol/` (about 10.4k lines): `v1.ts` (
 ## Remaining after round 4 (exact list)
 - Item 2 (not started in code): `src/webrtc_adapter.rs` for vN-webrtc-adapter v3..v10 (request/response encode/decode wrapping `Adapter` and `v2_adapter`; bodyless GET/DELETE/routine-test/remote-viewer routes; 204 gives `{}`), `http-codecs.ts` (`team_http_codec(protocol)`), `side-routes.ts` (channels, mcp, storage, attachment-preview, channel-* helpers, many-servers/accounts, routine-results-whatsapp), v9/v10 HTTP (`decode_support_v9/v10`, `decode_agent_create_operation`). Needs recorder `tests/ts/record-webrtc.ts`.
 - Item 3 (not started): event codecs (`decodeTeamProtocolV1Event`, provider-aware events, vN-base-adapter event helpers, `createTeamProtocolVNEvent`, `decodeTeamProtocolVNCurrentEvent`).
-- Item 4 (not started): v3 adapter (`v3-adapter.ts`, `v3.ts`): v4 minus browser/remote desktop/secret; profile v1 codec, v3 duplicate decoders. Item 2's V3 codec depends on it, so do it first.
+- Item 4 (DONE in round 5): v3 adapter (`v3-adapter.ts`, `v3.ts`): v4 minus browser/remote desktop/secret; profile v1 codec, v3 duplicate decoders. Item 2's V3 codec depends on it, so do it first.
 
 ## Open problems
 - `Cargo.lock` has my new deps (axum, tower, http-body-util, url, subtle) but is not committed (other agents have edits in it): commit it with the next lock update.
@@ -78,3 +78,7 @@ export CARGO_TARGET_DIR=/Users/ibrahimbisen/CodeBot/cargo-target/shared CARGO_PR
 # adapter test:
 /Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh cargo build -p codebot-team --bin team-probe && /Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh bunx vitest run src/main/rust-bridge/team.test.ts
 ```
+
+## Round 5 (p4-team third session)
+- DONE item 4 (v3 adapter): `Adapter` in `v4_adapter.rs` has a `V3` constant (frozen codec = v1 profile; v3 skips browser/remote desktop/secret routes and queue/conversation marks; profile messages say v1; v5..v8 response messages now say their own version). Fixture `adapter-v3.json` (1.8 MB, 9k cases) by `tests/ts/record-v3.ts`; test `v3_adapter` in `tests/adapter.rs` passes.
+- Remaining: webrtc adapter chain v3..v10, http-codecs, side-routes, v9/v10 HTTP; event codecs.

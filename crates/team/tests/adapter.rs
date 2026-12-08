@@ -132,3 +132,23 @@ fn feature_adapters_v4_to_v8() {
     }
     assert!(total > 30_000, "{total}");
 }
+
+#[test]
+fn v3_adapter() {
+    use codebot_team::v4_adapter::{RequestOptions, ResponseOptions, V3};
+    let count = replay_adapter("adapter-v3.json", |name, s: &AdapterSample, input: &Value| {
+        let request = |preserve| RequestOptions { preserve_semantic_tags: preserve, agent_create_model: false };
+        let response = |preserve| ResponseOptions { preserve_semantic_tags: preserve, ..Default::default() };
+        match name {
+            "v3.encReq" => flat(V3.encode_request(&s.method, &s.path, input, &request(false))),
+            "v3.encReqP" => flat(V3.encode_request(&s.method, &s.path, input, &request(true))),
+            "v3.decReq" => text(V3.decode_request(&s.method, &s.path, input, &request(false))),
+            "v3.decReqP" => text(V3.decode_request(&s.method, &s.path, input, &request(true))),
+            "v3.encRes" => flat(V3.encode_response(&s.method, &s.path, s.status, input, &response(false))),
+            "v3.encResP" => flat(V3.encode_response(&s.method, &s.path, s.status, input, &response(true))),
+            "v3.decRes" => text(V3.decode_response(&s.method, &s.path, s.status, input)),
+            other => panic!("unknown function {other}"),
+        }
+    });
+    assert!(count > 10_000, "{count}");
+}
