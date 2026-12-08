@@ -659,7 +659,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #settlingStaleTaskTurns = new Set<string>();
   readonly signInWaits = new ProviderSignInWaits((agentId) => this.#store.get(agentId) !== undefined);
   #signInProviders: ReadonlySet<AgentProvider> = new Set();
-  readonly #planContinuation = new PlanContinuation({ limit: 8 });
+  readonly #planContinuation = new PlanContinuation({ limit: 5 });
   readonly #poolReads = new Map<AgentProvider, number>();
   readonly #poolReading = new Set<AgentProvider>();
   #initialized = false;

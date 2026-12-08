@@ -3271,7 +3271,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
                   id: `${turnId}:plan-continuation`,
                   author: "system",
                   source: "system",
-                  text: sourceText("status.agent.planContinues", { current: 1, limit: 8 }),
+                  text: sourceText("status.agent.planContinues", { current: 1, limit: 5 }),
                   createdAt: new Date().toISOString(),
                   status: "completed",
                   itemType: PLAN_CONTINUATION_ITEM_TYPE,
