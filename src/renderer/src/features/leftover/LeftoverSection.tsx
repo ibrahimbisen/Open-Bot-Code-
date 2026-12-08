@@ -74,7 +74,7 @@ function LeftoverPanel(props: { serverId: string; port: LeftoverPort }) {
   const [prompt, setPrompt] = createSignal("");
   const [agentId, setAgentId] = createSignal<string | null>(null);
   const [now, setNow] = createSignal(Date.now());
-  const [openPanel, setOpenPanel] = createSignal<LeftoverPanelName | null>(null);
+  const [shownPanel, setShownPanel] = createSignal<LeftoverPanelName | null>(null);
   const settingsPanelId = `leftover-settings-${createUniqueId()}`;
   const jobsPanelId = `leftover-jobs-${createUniqueId()}`;
   let generation = 0;
@@ -155,7 +155,7 @@ function LeftoverPanel(props: { serverId: string; port: LeftoverPort }) {
   const jobCount = () => overview()?.jobs.length ?? 0;
   const jobsAsking = () => overview()?.jobs.some((job) => job.state === "asking") === true;
   const toggle = (panel: LeftoverPanelName): void => {
-    setOpenPanel((current) => (current === panel ? null : panel));
+    setShownPanel((current) => (current === panel ? null : panel));
   };
 
   return (
@@ -168,8 +168,8 @@ function LeftoverPanel(props: { serverId: string; port: LeftoverPort }) {
           <Show when={settings()}>
             <Button
               size="sm"
-              variant={openPanel() === "settings" ? "secondary" : "ghost"}
-              aria-expanded={openPanel() === "settings" ? "true" : "false"}
+              variant={shownPanel() === "settings" ? "secondary" : "ghost"}
+              aria-expanded={shownPanel() === "settings" ? "true" : "false"}
               aria-controls={settingsPanelId}
               data-leftover-toggle="settings"
               onClick={() => toggle("settings")}
@@ -180,8 +180,8 @@ function LeftoverPanel(props: { serverId: string; port: LeftoverPort }) {
           </Show>
           <Button
             size="sm"
-            variant={openPanel() === "jobs" ? "secondary" : "ghost"}
-            aria-expanded={openPanel() === "jobs" ? "true" : "false"}
+            variant={shownPanel() === "jobs" ? "secondary" : "ghost"}
+            aria-expanded={shownPanel() === "jobs" ? "true" : "false"}
             aria-controls={jobsPanelId}
             data-leftover-toggle="jobs"
             onClick={() => toggle("jobs")}
@@ -276,7 +276,7 @@ function LeftoverPanel(props: { serverId: string; port: LeftoverPort }) {
                 )}
               </For>
             </ul>
-            <Show when={openPanel() === "settings" && settings()}>
+            <Show when={shownPanel() === "settings" && settings()}>
               {(own) => (
                 <div id={settingsPanelId} class="leftover-panel ui-card">
                   <Heading as="h4" size="sm" class="leftover-panel-title">
@@ -326,7 +326,7 @@ function LeftoverPanel(props: { serverId: string; port: LeftoverPort }) {
                 </div>
               )}
             </Show>
-            <Show when={openPanel() === "jobs"}>
+            <Show when={shownPanel() === "jobs"}>
               <div id={jobsPanelId} class="leftover-panel ui-card">
                 <div class="leftover-panel-copy">
                   <Heading as="h4" size="sm" class="leftover-panel-title">
