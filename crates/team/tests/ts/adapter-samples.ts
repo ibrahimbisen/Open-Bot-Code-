@@ -171,3 +171,16 @@ for (const provider of ["opencode", "antigravity", "cursor", "pi", "muse", "kimi
 }
 res("GET", "/v1/compatibility", { appVersion: "1", protocol: { minimum: 1, maximum: 8 }, capabilities: Array.from({ length: 100 }, (_, i) => `capability-${i}`) });
 res("GET", "/v1/compatibility", { appVersion: "1", protocol: { minimum: 1, maximum: 8 }, capabilities: Array.from({ length: 65 }, (_, i) => `capability-${i}`) });
+
+// ---- v2 (WebRTC) bodyless and remote viewer routes
+req("GET", "/v1/me", {});
+req("GET", "/v1/agents/agent-1/queue", {});
+req("DELETE", "/v1/agents/agent-1", {});
+req("DELETE", "/v1/agents/agent-1/memories/mem1", {});
+req("POST", "/v1/agents/agent-1/routines/r1/test", {});
+req("GET", "/v1/remote-screen/sessions/abc-1/viewer", {});
+req("POST", "/v1/remote-screen/sessions/abc-1/moonlight/x/y", { any: [1, 2] });
+res("GET", "/v1/remote-screen/sessions/abc-1/viewer", { html: "<p>", n: 1 });
+res("POST", "/v1/remote-screen/sessions/abc-1/authorize", null);
+res("DELETE", "/v1/agents/agent-1", {}, 204);
+res("GET", "/v1/me", member, 204);

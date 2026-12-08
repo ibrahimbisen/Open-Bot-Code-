@@ -64,3 +64,19 @@ fn conversation_codec_routes() {
     });
     assert!(count > 6_000, "{count}");
 }
+
+#[test]
+fn v2_webrtc_http_adapter() {
+    use codebot_team::v2_adapter;
+    let count = replay_adapter("adapter-v2.json", |name, s: &AdapterSample, input: &Value| match name {
+        "v2.encReq" => text(v2_adapter::encode_request(&s.method, &s.path, input, false)),
+        "v2.encReqP" => text(v2_adapter::encode_request(&s.method, &s.path, input, true)),
+        "v2.decReq" => text(v2_adapter::decode_request(&s.method, &s.path, input, false)),
+        "v2.decReqP" => text(v2_adapter::decode_request(&s.method, &s.path, input, true)),
+        "v2.encRes" => text(v2_adapter::encode_response(&s.method, &s.path, s.status, input, false)),
+        "v2.encResP" => text(v2_adapter::encode_response(&s.method, &s.path, s.status, input, true)),
+        "v2.decRes" => text(v2_adapter::decode_response(&s.method, &s.path, s.status, input)),
+        other => panic!("unknown function {other}"),
+    });
+    assert!(count > 15_000, "{count}");
+}
