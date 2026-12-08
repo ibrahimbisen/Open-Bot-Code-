@@ -33,6 +33,7 @@ pub const METHODS: &[&str] = &[
     "workflows:walk.unsupportedNode",
     "workflows:walk.text",
     "workflows:runstore.scenario",
+    "workflows:routes.scenario",
     "workflows:routine.skipMissed",
     "workflows:routine.missedOccurrences",
     "workflows:routine.timerDelay",
@@ -229,6 +230,7 @@ pub fn call(method: &str, params: &Value) -> Result<Value, WorkflowError> {
         }
         m if m.starts_with("workflows:walk.") => walk(&m["workflows:walk.".len()..], params),
         "workflows:runstore.scenario" => Ok(crate::runstore::run_scenario(params)),
+        "workflows:routes.scenario" => Ok(crate::routes::run_scenario(params)),
         "workflows:routine.skipMissed" => sched(crate::routines::run_scenario(params)),
         "workflows:routine.missedOccurrences" => {
             let p: ScheduleParams = decode(params)?;

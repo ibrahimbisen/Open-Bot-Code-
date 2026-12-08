@@ -11,6 +11,7 @@ pub mod graph;
 pub mod nodes;
 pub mod project;
 pub mod receipts;
+pub mod routes;
 pub mod routines;
 pub mod runstore;
 pub mod schedule;
