@@ -24,6 +24,7 @@ chrono = { version = "0.4", default-features = false, features = ["std"] }
 url = "2"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
+regex = "1"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time"] }

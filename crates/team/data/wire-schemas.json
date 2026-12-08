@@ -1,0 +1,921 @@
+{
+ "/v1/admin/host/appearance": {
+  "request": {
+   "op": "fields",
+   "required": {
+    "appearance": {
+     "op": "nullable",
+     "inner": {
+      "op": "fields",
+      "required": {
+       "shape": {
+        "op": "oneOf",
+        "choices": [
+         "squircle",
+         "cercle",
+         "galet",
+         "capsule",
+         "carre",
+         "losange",
+         "triangle",
+         "pentagone",
+         "hexagone",
+         "nuage"
+        ]
+       },
+       "color": {
+        "op": "nullable",
+        "inner": {
+         "op": "regex",
+         "pattern": "^#[0-9a-f]{6}$",
+         "message": "Invalid admin colour."
+        }
+       }
+      },
+      "optional": {}
+     }
+    }
+   },
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {},
+   "optional": {}
+  }
+ },
+ "/v1/admin/host/machine/alerts": {
+  "request": {
+   "op": "fields",
+   "required": {},
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "diskPercent": {
+     "op": "count"
+    },
+    "memoryPercent": {
+     "op": "count"
+    },
+    "cpuPercent": {
+     "op": "count"
+    },
+    "responsibleMemberId": {
+     "op": "nullable",
+     "inner": {
+      "op": "identifier"
+     }
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/admin/host/machine/alerts/update": {
+  "request": {
+   "op": "fields",
+   "required": {
+    "diskPercent": {
+     "op": "count"
+    },
+    "memoryPercent": {
+     "op": "count"
+    },
+    "cpuPercent": {
+     "op": "count"
+    },
+    "responsibleMemberId": {
+     "op": "nullable",
+     "inner": {
+      "op": "identifier"
+     }
+    }
+   },
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "diskPercent": {
+     "op": "count"
+    },
+    "memoryPercent": {
+     "op": "count"
+    },
+    "cpuPercent": {
+     "op": "count"
+    },
+    "responsibleMemberId": {
+     "op": "nullable",
+     "inner": {
+      "op": "identifier"
+     }
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/admin/host/machine/metrics": {
+  "request": {
+   "op": "fields",
+   "required": {},
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "diskUsedBytes": {
+     "op": "nullable",
+     "inner": {
+      "op": "count"
+     }
+    },
+    "diskFreeBytes": {
+     "op": "nullable",
+     "inner": {
+      "op": "count"
+     }
+    },
+    "diskTotalBytes": {
+     "op": "nullable",
+     "inner": {
+      "op": "count"
+     }
+    },
+    "memoryAvailableBytes": {
+     "op": "nullable",
+     "inner": {
+      "op": "count"
+     }
+    },
+    "memoryTotalBytes": {
+     "op": "nullable",
+     "inner": {
+      "op": "count"
+     }
+    },
+    "cpuPercent": {
+     "op": "nullable",
+     "inner": {
+      "op": "count"
+     }
+    },
+    "cpuMillicores": {
+     "op": "count"
+    },
+    "checkedAt": {
+     "op": "string",
+     "max": 64
+    }
+   },
+   "optional": {
+    "gpuPercent": {
+     "op": "nullable",
+     "inner": {
+      "op": "count"
+     }
+    }
+   }
+  }
+ },
+ "/v1/admin/host/personality/update": {
+  "request": {
+   "op": "fields",
+   "required": {
+    "responseStyle": {
+     "op": "oneOf",
+     "choices": [
+      "natural",
+      "classic"
+     ]
+    }
+   },
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "responseStyle": {
+     "op": "oneOf",
+     "choices": [
+      "natural",
+      "classic"
+     ]
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/admin/host/signal-home": {
+  "request": {
+   "op": "fields",
+   "required": {},
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "preferred": {
+     "op": "nullable",
+     "inner": {
+      "op": "regex",
+      "pattern": "^[a-z0-9-]{1,32}$",
+      "message": "Invalid admin identifier."
+     }
+    },
+    "current": {
+     "op": "nullable",
+     "inner": {
+      "op": "regex",
+      "pattern": "^[a-z0-9-]{1,32}$",
+      "message": "Invalid admin identifier."
+     }
+    },
+    "homes": {
+     "op": "list",
+     "inner": {
+      "op": "fields",
+      "required": {
+       "id": {
+        "op": "regex",
+        "pattern": "^[a-z0-9-]{1,32}$",
+        "message": "Invalid admin identifier."
+       },
+       "latencyMs": {
+        "op": "nullable",
+        "inner": {
+         "op": "count"
+        }
+       }
+      },
+      "optional": {}
+     },
+     "max": 32
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/admin/host/signal-home/update": {
+  "request": {
+   "op": "fields",
+   "required": {
+    "home": {
+     "op": "nullable",
+     "inner": {
+      "op": "regex",
+      "pattern": "^[a-z0-9-]{1,32}$",
+      "message": "Invalid admin identifier."
+     }
+    }
+   },
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "preferred": {
+     "op": "nullable",
+     "inner": {
+      "op": "regex",
+      "pattern": "^[a-z0-9-]{1,32}$",
+      "message": "Invalid admin identifier."
+     }
+    },
+    "current": {
+     "op": "nullable",
+     "inner": {
+      "op": "regex",
+      "pattern": "^[a-z0-9-]{1,32}$",
+      "message": "Invalid admin identifier."
+     }
+    },
+    "homes": {
+     "op": "list",
+     "inner": {
+      "op": "fields",
+      "required": {
+       "id": {
+        "op": "regex",
+        "pattern": "^[a-z0-9-]{1,32}$",
+        "message": "Invalid admin identifier."
+       },
+       "latencyMs": {
+        "op": "nullable",
+        "inner": {
+         "op": "count"
+        }
+       }
+      },
+      "optional": {}
+     },
+     "max": 32
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/admin/host/timezone": {
+  "request": {
+   "op": "fields",
+   "required": {},
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "timezone": {
+     "op": "nullable",
+     "inner": {
+      "op": "string",
+      "max": 128
+     }
+    },
+    "systemTimezone": {
+     "op": "string",
+     "max": 128
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/admin/host/timezone/update": {
+  "request": {
+   "op": "fields",
+   "required": {
+    "timezone": {
+     "op": "nullable",
+     "inner": {
+      "op": "string",
+      "max": 128
+     }
+    }
+   },
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "timezone": {
+     "op": "nullable",
+     "inner": {
+      "op": "string",
+      "max": 128
+     }
+    },
+    "systemTimezone": {
+     "op": "string",
+     "max": 128
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/admin/host/turn-limits": {
+  "request": {
+   "op": "fields",
+   "required": {},
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "turnLimit": {
+     "op": "nullable",
+     "inner": {
+      "op": "literalOr",
+      "literal": "unlimited",
+      "inner": {
+       "op": "int",
+       "min": 1,
+       "max": 128,
+       "message": "Invalid turn limit."
+      }
+     }
+    },
+    "automaticTurnLimit": {
+     "op": "nullable",
+     "inner": {
+      "op": "int",
+      "min": 1,
+      "max": 1024,
+      "message": "Invalid turn limit."
+     }
+    },
+    "agentTaskLimit": {
+     "op": "nullable",
+     "inner": {
+      "op": "int",
+      "min": 1,
+      "max": 64,
+      "message": "Invalid turn limit."
+     }
+    },
+    "defaultAgentTaskLimit": {
+     "op": "int",
+     "min": 1,
+     "max": 64,
+     "message": "Invalid turn limit."
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/admin/host/turn-limits/update": {
+  "request": {
+   "op": "fields",
+   "required": {
+    "turnLimit": {
+     "op": "nullable",
+     "inner": {
+      "op": "literalOr",
+      "literal": "unlimited",
+      "inner": {
+       "op": "int",
+       "min": 1,
+       "max": 128,
+       "message": "Invalid turn limit."
+      }
+     }
+    },
+    "agentTaskLimit": {
+     "op": "nullable",
+     "inner": {
+      "op": "int",
+      "min": 1,
+      "max": 64,
+      "message": "Invalid turn limit."
+     }
+    }
+   },
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "turnLimit": {
+     "op": "nullable",
+     "inner": {
+      "op": "literalOr",
+      "literal": "unlimited",
+      "inner": {
+       "op": "int",
+       "min": 1,
+       "max": 128,
+       "message": "Invalid turn limit."
+      }
+     }
+    },
+    "automaticTurnLimit": {
+     "op": "nullable",
+     "inner": {
+      "op": "int",
+      "min": 1,
+      "max": 1024,
+      "message": "Invalid turn limit."
+     }
+    },
+    "agentTaskLimit": {
+     "op": "nullable",
+     "inner": {
+      "op": "int",
+      "min": 1,
+      "max": 64,
+      "message": "Invalid turn limit."
+     }
+    },
+    "defaultAgentTaskLimit": {
+     "op": "int",
+     "min": 1,
+     "max": 64,
+     "message": "Invalid turn limit."
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/admin/host/voice-model": {
+  "request": {
+   "op": "fields",
+   "required": {},
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "modelId": {
+     "op": "identifier"
+    },
+    "models": {
+     "op": "list",
+     "inner": {
+      "op": "fields",
+      "required": {
+       "modelId": {
+        "op": "identifier"
+       },
+       "phase": {
+        "op": "oneOf",
+        "choices": [
+         "missing",
+         "downloading",
+         "ready",
+         "error"
+        ]
+       },
+       "progress": {
+        "op": "nullable",
+        "inner": {
+         "op": "num",
+         "min": 0,
+         "max": 100,
+         "message": "Invalid admin progress."
+        }
+       },
+       "message": {
+        "op": "nullable",
+        "inner": {
+         "op": "string",
+         "max": 10000
+        }
+       }
+      },
+      "optional": {}
+     },
+     "max": 64
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/admin/host/voice-model/change": {
+  "request": {
+   "op": "fields",
+   "required": {
+    "action": {
+     "op": "oneOf",
+     "choices": [
+      "select",
+      "download",
+      "cancel",
+      "remove"
+     ]
+    },
+    "modelId": {
+     "op": "oneOf",
+     "choices": [
+      "parakeet-tdt-0.6b-v3",
+      "parakeet-unified-en-0.6b",
+      "bark-3.0-plus",
+      "whisper-turbo",
+      "cohere-transcribe-03-2026"
+     ]
+    }
+   },
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "modelId": {
+     "op": "identifier"
+    },
+    "models": {
+     "op": "list",
+     "inner": {
+      "op": "fields",
+      "required": {
+       "modelId": {
+        "op": "identifier"
+       },
+       "phase": {
+        "op": "oneOf",
+        "choices": [
+         "missing",
+         "downloading",
+         "ready",
+         "error"
+        ]
+       },
+       "progress": {
+        "op": "nullable",
+        "inner": {
+         "op": "num",
+         "min": 0,
+         "max": 100,
+         "message": "Invalid admin progress."
+        }
+       },
+       "message": {
+        "op": "nullable",
+        "inner": {
+         "op": "string",
+         "max": 10000
+        }
+       }
+      },
+      "optional": {}
+     },
+     "max": 64
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/agent-colors": {
+  "request": {
+   "op": "fields",
+   "required": {},
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "agents": {
+     "op": "list",
+     "inner": {
+      "op": "fields",
+      "required": {
+       "agentId": {
+        "op": "identifier"
+       },
+       "color": {
+        "op": "regex",
+        "pattern": "^#[0-9a-f]{6}$",
+        "message": "Invalid agent color."
+       }
+      },
+      "optional": {}
+     },
+     "max": 1000
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/agent-colors/set": {
+  "request": {
+   "op": "exactKeys",
+   "names": [
+    "agentId",
+    "color"
+   ],
+   "message": "Invalid agent color request.",
+   "inner": {
+    "op": "fields",
+    "required": {
+     "agentId": {
+      "op": "identifier"
+     },
+     "color": {
+      "op": "nullable",
+      "inner": {
+       "op": "regex",
+       "pattern": "^#[0-9a-f]{6}$",
+       "message": "Invalid agent color."
+      }
+     }
+    },
+    "optional": {}
+   }
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "agents": {
+     "op": "list",
+     "inner": {
+      "op": "fields",
+      "required": {
+       "agentId": {
+        "op": "identifier"
+       },
+       "color": {
+        "op": "regex",
+        "pattern": "^#[0-9a-f]{6}$",
+        "message": "Invalid agent color."
+       }
+      },
+      "optional": {}
+     },
+     "max": 1000
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/chat-colors": {
+  "request": {
+   "op": "fields",
+   "required": {},
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "agents": {
+     "op": "list",
+     "inner": {
+      "op": "fields",
+      "required": {
+       "agentId": {
+        "op": "identifier"
+       },
+       "color": {
+        "op": "regex",
+        "pattern": "^#[0-9a-f]{6}$",
+        "message": "Invalid chat color."
+       }
+      },
+      "optional": {}
+     },
+     "max": 1000
+    },
+    "members": {
+     "op": "list",
+     "inner": {
+      "op": "fields",
+      "required": {
+       "memberId": {
+        "op": "identifier"
+       },
+       "color": {
+        "op": "regex",
+        "pattern": "^#[0-9a-f]{6}$",
+        "message": "Invalid chat color."
+       }
+      },
+      "optional": {}
+     },
+     "max": 100
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/chat-colors/set": {
+  "request": {
+   "op": "exactKeys",
+   "names": [
+    "agentId",
+    "color"
+   ],
+   "message": "Invalid chat color request.",
+   "inner": {
+    "op": "fields",
+    "required": {
+     "agentId": {
+      "op": "identifier"
+     },
+     "color": {
+      "op": "nullable",
+      "inner": {
+       "op": "regex",
+       "pattern": "^#[0-9a-f]{6}$",
+       "message": "Invalid chat color."
+      }
+     }
+    },
+    "optional": {}
+   }
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "agents": {
+     "op": "list",
+     "inner": {
+      "op": "fields",
+      "required": {
+       "agentId": {
+        "op": "identifier"
+       },
+       "color": {
+        "op": "regex",
+        "pattern": "^#[0-9a-f]{6}$",
+        "message": "Invalid chat color."
+       }
+      },
+      "optional": {}
+     },
+     "max": 1000
+    },
+    "members": {
+     "op": "list",
+     "inner": {
+      "op": "fields",
+      "required": {
+       "memberId": {
+        "op": "identifier"
+       },
+       "color": {
+        "op": "regex",
+        "pattern": "^#[0-9a-f]{6}$",
+        "message": "Invalid chat color."
+       }
+      },
+      "optional": {}
+     },
+     "max": 100
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/host/machine/load": {
+  "request": {
+   "op": "fields",
+   "required": {},
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "cpuPercent": {
+     "op": "nullable",
+     "inner": {
+      "op": "count"
+     }
+    },
+    "cpuMillicores": {
+     "op": "count"
+    },
+    "memoryAvailableBytes": {
+     "op": "nullable",
+     "inner": {
+      "op": "count"
+     }
+    },
+    "memoryTotalBytes": {
+     "op": "nullable",
+     "inner": {
+      "op": "count"
+     }
+    },
+    "gpuPercent": {
+     "op": "nullable",
+     "inner": {
+      "op": "count"
+     }
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/host/personality": {
+  "request": {
+   "op": "fields",
+   "required": {},
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "responseStyle": {
+     "op": "oneOf",
+     "choices": [
+      "natural",
+      "classic"
+     ]
+    }
+   },
+   "optional": {}
+  }
+ },
+ "/v1/usage-credits/list": {
+  "request": {
+   "op": "fields",
+   "required": {},
+   "optional": {}
+  },
+  "response": {
+   "op": "fields",
+   "required": {
+    "accounts": {
+     "op": "list",
+     "inner": {
+      "op": "fields",
+      "required": {
+       "provider": {
+        "op": "string",
+        "max": 64
+       },
+       "accountId": {
+        "op": "regex",
+        "pattern": "^(?:default|a[0-9a-f]{16})$",
+        "message": "Invalid provider account."
+       },
+       "available": {
+        "op": "boolean"
+       }
+      },
+      "optional": {}
+     },
+     "max": 640
+    }
+   },
+   "optional": {}
+  }
+ }
+}

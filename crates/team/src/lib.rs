@@ -11,3 +11,4 @@ pub mod framing;
 pub mod js;
 pub mod routes;
 pub mod support;
+pub mod wire;
