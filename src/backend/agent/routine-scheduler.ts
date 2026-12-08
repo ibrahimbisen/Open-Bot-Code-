@@ -110,6 +110,7 @@ export interface RoutineHooks {
 const logger = createCodeBotLogger("routine-scheduler");
 
 const DELIVERY_TIMEZONE_LIMIT = 10_000;
+const LONG_PROMPT_CACHE_MS = 60 * 60_000;
 const SKIPPED_WHILE_CLOSED = "Skipped: CodeBot was closed at the scheduled time.";
 const QUEUED_RUN_REASONS: Record<string, string> = {
   "active-turn": "Waiting: another turn still runs in the same chat. This run starts when that turn ends.",
@@ -189,6 +190,12 @@ export class RoutineScheduler implements RoutineDueSource {
 
   mayDrain(agentId: string): boolean {
     return !this.#deletionAgents.has(agentId) && !this.#hooks.excludedAgents().has(agentId);
+  }
+
+  runsTooFarApartForLongCache(agentId: string, now = Date.now()): boolean {
+    return !this.#routines
+      .list(agentId)
+      .some((routine) => routine.active && Date.parse(routine.trigger.nextRunAt) - now <= LONG_PROMPT_CACHE_MS);
   }
 
   list(agentId: string): Routine[] {
