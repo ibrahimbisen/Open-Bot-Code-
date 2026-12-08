@@ -7,7 +7,9 @@ use codebot_runtime::service::RuntimeService;
 use std::sync::Arc;
 
 /// Name prefixes the renderer must not reach through the Tauri shell: they belong to the main process.
-pub const MAIN_ONLY_PREFIXES: &[&str] = &["db:", "runtime:", "os:secrets."];
+/// `os:` is whole (secrets, notifications, idle, launcher, resource): no renderer code calls an `os:` name (checked
+/// 2026-12-08: nothing in src/renderer, src/preload or the shell's web shim names one).
+pub const MAIN_ONLY_PREFIXES: &[&str] = &["db:", "runtime:", "os:"];
 
 pub fn register_runtime(registry: &mut Registry) {
     codebot_runtime::rpc::register(registry, Arc::new(RuntimeService::new()));
@@ -39,6 +41,9 @@ mod tests {
         assert!(!renderer_may_call("os:secrets.keyring.get"));
         assert!(!renderer_may_call("debug.echo"));
         assert!(renderer_may_call("explorer:roots"));
-        assert!(renderer_may_call("os:notify.show"));
+        assert!(!renderer_may_call("os:notify.show"));
+        assert!(!renderer_may_call("os:idle.seconds"));
+        assert!(!renderer_may_call("os:launcher.request"));
+        assert!(renderer_may_call("catalog:skills.slugify"));
     }
 }

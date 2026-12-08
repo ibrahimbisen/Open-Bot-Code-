@@ -14,6 +14,9 @@ async fn registry_has_every_group() {
         assert!(!methods.iter().any(|m| m.starts_with("db:")));
     }
     let visible: Vec<_> = methods.iter().filter(|m| renderer_may_call(m)).collect();
-    assert!(visible.iter().all(|m| !m.starts_with("runtime:") && !m.starts_with("os:secrets.")));
+    // Nothing internal reaches the renderer: no db, runtime or os name (this includes every os:* method).
+    assert!(visible.iter().all(|m| !["db:", "runtime:", "os:"].iter().any(|p| m.starts_with(p))));
+    assert!(methods.iter().filter(|m| m.starts_with("os:")).all(|m| !renderer_may_call(m)));
+    assert!(!renderer_may_call("db:memory.list"));
     assert!(visible.iter().any(|m| m.starts_with("workflows:")));
 }

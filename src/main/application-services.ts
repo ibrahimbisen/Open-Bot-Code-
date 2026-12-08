@@ -145,7 +145,7 @@ import {
   signInPageOpener,
 } from "./account-service-access";
 import { type AcpRegistry, createAcpRegistry } from "./acp-registry";
-import { rustClaudeQuery } from "./rust-bridge";
+import { rustClaudeQuery, rustRuntimeForApp } from "./rust-bridge";
 import {
   ADVANCED_FEATURES_PREFERENCE_FILE,
   type AdvancedFeaturesControl,
@@ -2261,7 +2261,12 @@ export async function createApplicationServices({
     storage: storageUsage,
     agents: () => service.listAgents(),
   });
+  // CODEBOT_RUST_RUNTIME (+ CODEBOT_RUST_CORE): plan chains and context budgets live in the Rust sidecar; null keeps the TS classes.
+  const rustRuntime = await rustRuntimeForApp({
+    logger: { info: (m) => logger.info(m), warn: (m) => logger.warn(m), error: (m) => logger.error(m) },
+  });
   const service: AgentService = new AgentService({
+    ...(rustRuntime ? { rustRuntime } : {}),
     store,
     mailbox,
     browser,

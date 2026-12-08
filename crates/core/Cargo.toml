@@ -29,3 +29,7 @@ path = "src/lib.rs"
 [[bin]]
 name = "codebot-core"
 path = "src/main.rs"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["rt"] }

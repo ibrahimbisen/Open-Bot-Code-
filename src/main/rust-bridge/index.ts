@@ -21,6 +21,7 @@ import { RustBridgeClient, type RustBridgeLogger, RustBridgeRpcError, RustBridge
 import { resolveClaudeHostBinary, type RustClaudeQueryParams, rustClaudeEnabled, rustClaudeQueryFactory } from "./claude";
 import { type RustBridgeFlags, readRustBridgeFlags } from "./flags";
 import { shutdownSharedProviderHost } from "./providers";
+import { createRustRuntime, type RustRuntime, rustRuntimeEnabled } from "./runtime";
 import { withRustExplorer } from "./workspace";
 
 export { RustBridgeClient } from "./client";
@@ -95,11 +96,28 @@ export async function stopRustBridge(): Promise<void> {
   const client = active;
   active = undefined;
   activeFlags = undefined;
+  runtimeDecision = undefined;
   const claude = claudeHost;
   claudeHost = undefined;
   claudeFactory = undefined;
   // The provider host and the Claude host only exist when their flags were on; stopping them is harmless otherwise.
   await Promise.allSettled([client?.stop(), claude?.stop(), shutdownSharedProviderHost()]);
+}
+
+let runtimeDecision: Promise<RustRuntime | null> | undefined;
+
+/**
+ * The Rust agent runtime for `AgentService` (`rustRuntime` option), or null (the TypeScript classes run). Decided once
+ * per session: CODEBOT_RUST_RUNTIME on, the sidecar (CODEBOT_RUST_CORE) started and ready. The sidecar is started here
+ * (not later in main) because the service needs the answer when it is built; `startRustBridge` is idempotent.
+ */
+export function rustRuntimeForApp(
+  options: StartOptions = {},
+): Promise<RustRuntime | null> {
+  const env = options.env ?? process.env;
+  if (!rustRuntimeEnabled(env)) return Promise.resolve(null);
+  runtimeDecision ??= startRustBridge(options).then((client) => createRustRuntime(client, env));
+  return runtimeDecision;
 }
 
 let claudeHost: RustBridgeClient | undefined;

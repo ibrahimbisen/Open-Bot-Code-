@@ -151,3 +151,35 @@ describe("rustClaudeQuery", () => {
     expect(rustClaudeQuery(on)).toBe(first);
   });
 });
+
+describe("rustRuntimeForApp", () => {
+  afterEach(async () => {
+    await stopRustBridge();
+  });
+
+  it("is null without the flag and starts nothing", async () => {
+    const { rustRuntimeForApp } = await import("./index");
+    const createClient = vi.fn();
+    expect(await rustRuntimeForApp({ env: { CODEBOT_RUST_CORE: "1" }, createClient })).toBeNull();
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it("is null when the sidecar does not start, so the TypeScript classes run", async () => {
+    const { rustRuntimeForApp } = await import("./index");
+    expect(await rustRuntimeForApp({ env: { CODEBOT_RUST_RUNTIME: "1" } })).toBeNull();
+  });
+
+  it("starts the sidecar and sends runtime calls to it when both flags are on", async () => {
+    const { rustRuntimeForApp } = await import("./index");
+    const request = vi.fn(async () => null);
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: A fake client with the three members the bridge uses.
+    const fake = { status: "ready", start: async () => {}, stop: async () => {}, request } as unknown as RustBridgeClient;
+    const env = { CODEBOT_RUST_CORE: "1", CODEBOT_RUST_RUNTIME: "1", CODEBOT_RUST_CORE_BIN: "/x" };
+    const runtime = await rustRuntimeForApp({ env, createClient: () => fake });
+    expect(runtime).not.toBeNull();
+    await runtime?.plan.init(5);
+    expect(request).toHaveBeenCalledWith("runtime:planContinuation.init", { limit: 5 });
+    // One decision per session.
+    expect(await rustRuntimeForApp({ env, createClient: () => fake })).toBe(runtime);
+  });
+});
