@@ -29,7 +29,7 @@ async fn main() {
     };
 
     let mut supervisor = Supervisor::new();
-    supervisor.spawn_service("signals", |cancel| cancel_on_signal(cancel));
+    supervisor.spawn_service("signals", cancel_on_signal);
     let reason = serve(BufReader::new(tokio::io::stdin()), tokio::io::stdout(), registry, ServerConfig::default(), supervisor.root()).await;
     tracing::info!(?reason, "shutting down");
     arm_watchdog(Duration::from_secs(8), 70);

@@ -22,14 +22,12 @@ fn load(trace: &str, segment: usize) -> Vec<Ev> {
     }
     let mut evs = segs.swap_remove(segment);
     // The host waits for the initialize answer before it sends the first user message; the SDK did not.
-    if let Some(first_in) = evs.iter().position(|e| !e.out) {
-        if let Some(resp) = evs.iter().position(|e| e.out && e.line.contains("\"control_response\"")) {
-            if resp > first_in + 1 {
+    if let Some(first_in) = evs.iter().position(|e| !e.out)
+        && let Some(resp) = evs.iter().position(|e| e.out && e.line.contains("\"control_response\""))
+            && resp > first_in + 1 {
                 let e = evs.remove(resp);
                 evs.insert(first_in + 1, e);
             }
-        }
-    }
     evs
 }
 
@@ -63,11 +61,10 @@ pub fn run_fake_cli(trace: &str, segment: usize) -> i32 {
                 eprintln!("fake-cli: expected host line {} but got {}", ev.line.chars().take(120).collect::<String>(), buf.trim().chars().take(120).collect::<String>());
                 return 3;
             }
-            if golden["type"] == "control_request" {
-                if let (Some(g), Some(a)) = (golden["request_id"].as_str(), actual["request_id"].as_str()) {
+            if golden["type"] == "control_request"
+                && let (Some(g), Some(a)) = (golden["request_id"].as_str(), actual["request_id"].as_str()) {
                     ids.insert(g.to_string(), a.to_string());
                 }
-            }
             pending_in.push(buf);
         }
         idx += 1;

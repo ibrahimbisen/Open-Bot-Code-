@@ -30,11 +30,10 @@ pub fn milestones(trace: &str) -> Vec<Vec<String>> {
         if let (Some(u), Some(r)) = (
             seg.iter().position(|t| t == "in:user"),
             seg.iter().position(|t| t == "out:resp:success"),
-        ) {
-            if r == u + 1 {
+        )
+            && r == u + 1 {
                 seg.swap(u, r);
             }
-        }
     }
     segs
 }

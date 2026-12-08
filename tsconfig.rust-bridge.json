@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.node.json",
+  "compilerOptions": { "incremental": false },
+  "include": ["src/main/rust-bridge/**/*.ts"],
+  "exclude": ["src/main/rust-bridge/test-support/**"]
+}

@@ -141,11 +141,10 @@ impl LaunchOptions {
         if !self.persist_session {
             a.push("--no-session-persistence".into());
         }
-        if self.resume.is_none() {
-            if let Some(s) = &self.session_id {
+        if self.resume.is_none()
+            && let Some(s) = &self.session_id {
                 a.push(format!("--session-id={s}"));
             }
-        }
         for (k, v) in &self.extra_args {
             match v {
                 Some(v) => a.push(format!("--{k}={v}")),
@@ -302,15 +301,14 @@ impl ClaudeSession {
 
         let mut session = Self { tx, pending, events, child, tasks, init_response: Value::Null, stderr_tail };
         let init = session.request_value(opts.initialize_request(), Duration::from_secs(60)).await?;
-        if let Some(v) = init.get("claude_code_version").and_then(Value::as_str) {
-            if !protocol::is_verified_version(v) {
+        if let Some(v) = init.get("claude_code_version").and_then(Value::as_str)
+            && !protocol::is_verified_version(v) {
                 let _ = ev_tx.send(Event::VersionUnverified(v.to_string()));
                 if opts.strict {
                     session.close().await;
                     return Err(ClientError::Control(format!("CLI version {v} is not verified")));
                 }
             }
-        }
         session.init_response = init;
         Ok(session)
     }
@@ -416,13 +414,11 @@ async fn read_loop(stdout: tokio::process::ChildStdout, ctx: ReaderCtx) {
         match protocol::parse_line(&line) {
             Err(e) => {
                 // Answer unknown control requests so the CLI does not wait forever.
-                if let Ok(v) = serde_json::from_str::<Value>(&line) {
-                    if v.get("type").and_then(Value::as_str) == Some("control_request") {
-                        if let Some(id) = v.get("request_id").and_then(Value::as_str) {
+                if let Ok(v) = serde_json::from_str::<Value>(&line)
+                    && v.get("type").and_then(Value::as_str) == Some("control_request")
+                        && let Some(id) = v.get("request_id").and_then(Value::as_str) {
                             respond(&ctx.tx, id, Err(format!("unsupported control request: {e}")));
                         }
-                    }
-                }
                 let _ = ctx.ev_tx.send(Event::ProtocolError(e.to_string()));
                 if ctx.strict {
                     let _ = ctx.child.lock().await.start_kill();

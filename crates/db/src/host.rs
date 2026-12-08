@@ -309,7 +309,6 @@ impl Host {
         }
         let columns: Vec<String> = statement
             .column_names()
-            .into_iter()
             .map(str::to_owned)
             .collect();
         if mode == Mode::Read {

@@ -50,7 +50,7 @@ pub fn list_sessions(config_dir: &Path, cwd: &Path) -> std::io::Result<Vec<Sessi
             out.push(info);
         }
     }
-    out.sort_by(|a, b| b.last_modified_ms.cmp(&a.last_modified_ms));
+    out.sort_by_key(|info| std::cmp::Reverse(info.last_modified_ms));
     Ok(out)
 }
 

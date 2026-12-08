@@ -1,18 +1,22 @@
 // Starts and stops the Rust sidecar and routes endpoint groups to it. Off unless CODEBOT_RUST_CORE is set.
 //
-// Wiring (one call site each, done by the app entry, not here):
-//   const bridge = await startRustBridge();            // returns undefined when the flag is off
-//   registerIpcGroup("explorer", routeGroupToRust("explorer", handlers));
-//   attachRustBridgeToApp(app);                        // stops the sidecar before quit
+// Wiring in src/main/index.ts:
+//   void startRustBridge({ logger })                   // after the main window opens; does nothing when the flag is off
+//   registerIpcGroups(routeGroupsToRust({ ... }))      // groups named in CODEBOT_RUST_GROUPS go to Rust, with TS fallback
+//   await stopRustBridge()                             // in prepareForShutdown (attachRustBridgeToApp is an alternative)
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { IPC_ENDPOINTS, type IpcEndpointGroup } from "@codebot/contracts/ipc";
-import { handleTrusted } from "../trusted-ipc";
-import { RustBridgeClient, type RustBridgeLogger, RustBridgeUnavailableError } from "./client";
+import { type IpcMainInvokeEvent, ipcMain } from "electron";
+import { handlerGuards } from "../ipc/define-ipc-group";
+import { isTrustedRendererUrl } from "../trusted-renderer";
+import { RustBridgeClient, type RustBridgeLogger, RustBridgeRpcError, RustBridgeUnavailableError } from "./client";
 import { type RustBridgeFlags, readRustBridgeFlags } from "./flags";
 
 export { RustBridgeClient } from "./client";
 export { readRustBridgeFlags } from "./flags";
+
+const METHOD_NOT_FOUND = -32601;
 
 let active: RustBridgeClient | undefined;
 let activeFlags: RustBridgeFlags | undefined;
@@ -38,7 +42,8 @@ export function locateCoreBinary(flags: RustBridgeFlags, options: LocateOptions 
   const env = options.env ?? process.env;
   const candidates: string[] = [];
   if (options.resourcesPath) candidates.push(join(options.resourcesPath, "bin", file));
-  if (env.CARGO_TARGET_DIR) candidates.push(join(env.CARGO_TARGET_DIR, "debug", file), join(env.CARGO_TARGET_DIR, "release", file));
+  if (env.CARGO_TARGET_DIR)
+    candidates.push(join(env.CARGO_TARGET_DIR, "debug", file), join(env.CARGO_TARGET_DIR, "release", file));
   const cwd = options.cwd ?? process.cwd();
   candidates.push(join(cwd, "target", "debug", file), join(cwd, "target", "release", file));
   return candidates.find((candidate) => exists(candidate));
@@ -59,7 +64,9 @@ export async function startRustBridge(options: StartOptions = {}): Promise<RustB
     options.logger?.warn("CODEBOT_RUST_CORE is on, but no codebot-core binary was found. Rust routing is off.");
     return undefined;
   }
-  const client = options.createClient ? options.createClient(command) : new RustBridgeClient({ command, logger: options.logger });
+  const client = options.createClient
+    ? options.createClient(command)
+    : new RustBridgeClient({ command, logger: options.logger });
   active = client;
   activeFlags = flags;
   try {
@@ -81,20 +88,50 @@ export async function stopRustBridge(): Promise<void> {
   await client?.stop();
 }
 
-/** True when `group` is routed to Rust now. */
-export function isGroupRoutedToRust(group: string): boolean {
-  return active !== undefined && (activeFlags?.groups.includes(group) ?? false);
+/** True when `group` is named in CODEBOT_RUST_GROUPS (and CODEBOT_RUST_CORE is on). The sidecar may still be starting. */
+export function isGroupRoutedToRust(
+  group: string,
+  flags: RustBridgeFlags = activeFlags ?? readRustBridgeFlags(),
+): boolean {
+  return flags.enabled && flags.groups.includes(group);
+}
+
+type IpcListener = (event: IpcMainInvokeEvent, payload: unknown) => unknown;
+
+/** Run `register` (which calls ipcMain.handle once) and return the listener it registered, without registering it. */
+function captureListener(channel: string, register: (channel: string) => void): IpcListener {
+  const original = ipcMain.handle.bind(ipcMain);
+  let captured: IpcListener | undefined;
+  ipcMain.handle = ((registeredChannel: string, listener: IpcListener) => {
+    if (registeredChannel === channel) captured = listener;
+    else original(registeredChannel, listener);
+  }) as typeof ipcMain.handle;
+  try {
+    register(channel);
+  } finally {
+    ipcMain.handle = original as typeof ipcMain.handle;
+  }
+  if (!captured) throw new Error(`The handler for ${channel} did not register a listener.`);
+  return captured;
+}
+
+/** True when the call may run in TypeScript instead: Rust is not ready, or Rust has no such endpoint yet. */
+export function shouldFallBackToTypeScript(error: unknown): boolean {
+  if (error instanceof RustBridgeUnavailableError) return true;
+  return error instanceof RustBridgeRpcError && error.code === METHOD_NOT_FOUND;
 }
 
 /**
- * Replace the request handlers of `group` with calls to the sidecar, when the group is routed.
- * Each call still goes through `handleTrusted`, so the sender check stays. When the sidecar is not
- * ready at call time the call fails with RustBridgeUnavailableError (a TypeScript fallback is a next step:
- * BoundHandler registers on ipcMain directly, so it cannot be called from here). Rust must validate payloads itself,
- * because the TypeScript decoders are not used for routed endpoints.
- * Groups whose handlers use a custom `authorizedHandler` should not be routed until Rust repeats that check.
+ * Route the request handlers of `group` to the sidecar when the flags name the group.
+ * Per call: (1) the sender check of `handleTrusted`, (2) the handler's own `authorizedHandler` check and payload decoder
+ * (taken from `handlerGuards`, so security does not regress), (3) the sidecar. When the sidecar is not ready, or answers
+ * "no such endpoint", the original TypeScript handler runs instead (it repeats its own checks). Other Rust errors go to the caller.
+ * When the group is not routed, `handlers` is returned unchanged.
  */
-export function routeGroupToRust<Handlers extends Readonly<Record<string, unknown>>>(group: string, handlers: Handlers): Handlers {
+export function routeGroupToRust<Handlers extends Readonly<Record<string, unknown>>>(
+  group: string,
+  handlers: Handlers,
+): Handlers {
   if (!isGroupRoutedToRust(group)) return handlers;
   const groups: Readonly<Record<string, IpcEndpointGroup | undefined>> = IPC_ENDPOINTS;
   const endpoints = groups[group];
@@ -102,22 +139,37 @@ export function routeGroupToRust<Handlers extends Readonly<Record<string, unknow
   const routed: Record<string, unknown> = { ...handlers };
   for (const [name, endpoint] of Object.entries(endpoints)) {
     if (endpoint.kind !== "request") continue;
-    const channel = endpoint.channel;
-    routed[name] = (registeredChannel: string) => {
-      handleTrusted(
-        registeredChannel,
-        (payload: unknown) => payload,
-        async (payload) => {
-          const client = active;
-          if (client?.status !== "ready") {
-            throw new RustBridgeUnavailableError(`The Rust sidecar is not ready for ${channel}.`);
-          }
-          return client.request(channel, payload);
-        },
-      );
+    const original = handlers[name];
+    if (typeof original !== "function") continue;
+    const guards = handlerGuards(original);
+    routed[name] = (channel: string) => {
+      const typescript = captureListener(channel, original as (channel: string) => void);
+      ipcMain.handle(channel, async (event: IpcMainInvokeEvent, payload: unknown) => {
+        const client = active;
+        if (client?.status !== "ready") return typescript(event, payload);
+        if (!isTrustedRendererUrl(event.senderFrame?.url))
+          throw new Error("Rejected IPC request from an untrusted renderer.");
+        guards?.authorize?.(event);
+        guards?.decode?.(payload);
+        try {
+          return await client.request(channel, payload);
+        } catch (error) {
+          if (shouldFallBackToTypeScript(error)) return typescript(event, payload);
+          throw error;
+        }
+      });
     };
   }
   return routed as Handlers;
+}
+
+/** `routeGroupToRust` for every group of an object that is passed to `registerIpcGroups`. Groups the flags do not name stay as they are. */
+export function routeGroupsToRust<Groups extends Readonly<Record<string, Readonly<Record<string, unknown>>>>>(
+  groups: Groups,
+): Groups {
+  const routed: Record<string, unknown> = {};
+  for (const [name, handlers] of Object.entries(groups)) routed[name] = routeGroupToRust(name, handlers);
+  return routed as Groups;
 }
 
 export interface QuitHooks {
