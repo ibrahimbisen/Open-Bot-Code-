@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
@@ -100,6 +101,48 @@ describe("rust providers adapter", () => {
       await host.shutdown();
     }
   });
+
+  it.skipIf(!existsSync(binary) || !existsSync(fakeAcp) || process.platform === "win32")(
+    "applies confinement and the private temp folder to a host-run ACP agent",
+    async () => {
+      const host = new RustProviderHost(process.env, binary);
+      const root = mkdtempSync(join(tmpdir(), "rust-acp-temp-"));
+      const toAgent = new TransformStream();
+      const toClient = new TransformStream();
+      let confined = 0;
+      const agent = rustAcpAgent(
+        host,
+        { executable: fakeAcp, version: "", source: "system" },
+        {
+          provider: "acp",
+          argv: [],
+          env: {},
+          // Stand-in for the sandbox wrapper: the agent runs behind another program.
+          confine: (target) => {
+            confined += 1;
+            return { command: "/usr/bin/env", args: [target.command, ...target.args], windowsVerbatimArguments: false };
+          },
+          privateTemp: { root, availableDiskBytes: () => 2 ** 40 },
+        },
+      )(
+        { writable: toClient.writable, readable: toAgent.readable },
+        { diagnostic: () => undefined, exit: () => undefined },
+      );
+      try {
+        await toAgent.writable.getWriter().write({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: 1 } });
+        const reply = await toClient.readable.getReader().read();
+        expect((reply.value as { id: number }).id).toBe(1);
+        expect(confined).toBe(1);
+        expect(readdirSync(root).filter((name) => name.startsWith("run-"))).toHaveLength(1);
+        agent.close();
+        for (let i = 0; i < 50 && readdirSync(root).length > 0; i += 1) await new Promise((r) => setTimeout(r, 100));
+        expect(readdirSync(root)).toHaveLength(0);
+      } finally {
+        await host.shutdown();
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 
   it.skipIf(!existsSync(binary) || !existsSync(fake))("reads history through the host and can stop early", async () => {
     const host = new RustProviderHost(process.env, binary);

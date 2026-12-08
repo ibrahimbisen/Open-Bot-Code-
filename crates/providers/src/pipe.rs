@@ -26,14 +26,16 @@ pub struct PipeClient {
 }
 
 impl PipeClient {
-    /// Starts the CLI. `extra_env` is added to the host environment.
+    /// Starts the CLI. `extra_env` is added to the host environment. `prepared` is `Some(windows
+    /// verbatim)` when the app already built the final command (confinement, `.cmd` launcher).
     pub fn start(
         executable: String,
         args: Vec<String>,
         extra_env: Vec<(String, String)>,
         label: String,
+        prepared: Option<bool>,
     ) -> Result<(PipeClient, mpsc::UnboundedReceiver<PipeEvent>), String> {
-        let spec = SpawnSpec { executable, args, env: codex_environment(std::env::vars(), &extra_env), cwd: None, label: label.clone() };
+        let spec = SpawnSpec { executable, args, env: codex_environment(std::env::vars(), &extra_env), cwd: None, label: label.clone(), prepared };
         let spawned = spawn_provider(&spec).map_err(|error| format!("{label} could not start: {error}"))?;
         let process = Arc::new(spawned.process);
         let (events, rx) = mpsc::unbounded_channel();

@@ -94,6 +94,7 @@ impl AcpClient {
             args: config.args.clone(),
             env: codex_environment(std::env::vars(), &config.extra_env),
             cwd: None,
+            prepared: None,
             label: config.label.clone(),
         };
         let spawned = spawn_provider(&spec)

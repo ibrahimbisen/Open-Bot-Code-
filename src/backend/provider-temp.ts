@@ -25,20 +25,28 @@ class ProviderTempIoError extends Schema.TaggedError<ProviderTempIoError>()("Pro
 
 const { io } = causeHelpers(ProviderTempIoError);
 
-export function spawnWithProviderTemp<Child extends ChildProcess>(
-  options: ProviderTempOptions | undefined,
-  start: (env: Record<string, string>) => Child,
-): Child {
-  if (!options) return start({});
+/** Makes the private run folder. `env` points the child's temp variables at it; call `dispose` when the child is gone. */
+export function createProviderTemp(options: ProviderTempOptions): { env: Record<string, string>; dispose: () => void } {
   mkdirSync(options.root, { recursive: true, mode: 0o700 });
   const available = (options.availableDiskBytes ?? freeDiskBytes)(options.root);
   if (available < PROVIDER_TEMP_FREE_BYTES)
     throw new ProviderTempDiskSpaceError(sourceText("error.provider.tempDiskSpace", { provider: options.provider }));
   const directory = mkdtempSync(join(options.root, "run-"));
-  const dispose = () => void Effect.runFork(removeDirectory(directory));
+  return {
+    env: { TMP: directory, TEMP: directory, TMPDIR: directory },
+    dispose: () => void Effect.runFork(removeDirectory(directory)),
+  };
+}
+
+export function spawnWithProviderTemp<Child extends ChildProcess>(
+  options: ProviderTempOptions | undefined,
+  start: (env: Record<string, string>) => Child,
+): Child {
+  if (!options) return start({});
+  const { env, dispose } = createProviderTemp(options);
   let child: Child;
   try {
-    child = start({ TMP: directory, TEMP: directory, TMPDIR: directory });
+    child = start(env);
   } catch (error) {
     dispose();
     throw error;

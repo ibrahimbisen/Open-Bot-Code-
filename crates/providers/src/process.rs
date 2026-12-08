@@ -105,6 +105,10 @@ pub struct SpawnSpec {
     pub cwd: Option<PathBuf>,
     /// Human name used in exit messages, such as "Codex App Server".
     pub label: String,
+    /// `Some(verbatim)`: `executable` and `args` are already the final command (the app wrapped
+    /// them for confinement or a `.cmd` launcher), so skip the launcher rewrite. `verbatim` is the
+    /// Windows raw-argument flag.
+    pub prepared: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -159,12 +163,10 @@ struct StderrState {
 
 /// Starts the CLI. Fails with the OS error when the executable cannot start.
 pub fn spawn_provider(spec: &SpawnSpec) -> std::io::Result<Spawned> {
-    let target = cli_spawn_target(
-        &spec.executable,
-        &spec.args,
-        Platform::current(),
-        std::env::var("ComSpec").ok().as_deref(),
-    );
+    let target = match spec.prepared {
+        Some(windows_verbatim) => SpawnTarget { command: spec.executable.clone(), args: spec.args.clone(), windows_verbatim },
+        None => cli_spawn_target(&spec.executable, &spec.args, Platform::current(), std::env::var("ComSpec").ok().as_deref()),
+    };
     let mut command = Command::new(&target.command);
     #[cfg(windows)]
     {

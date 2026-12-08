@@ -7,7 +7,8 @@ import { type AcpProviderOptions, AcpAgentClient } from "../../backend/acp-clien
 import type { InProcessAgent, InProcessHooks } from "../../backend/acp-connection";
 import type { TurnContext } from "../../backend/agent/turn-context";
 import type { AgentClient, DiagnosticOrigin } from "../../backend/agent-client";
-import { type AgentCliInfo, cliPathEnvironment } from "../../backend/cli";
+import { type AgentCliInfo, cliPathEnvironment, cliSpawnTarget } from "../../backend/cli";
+import { createProviderTemp } from "../../backend/provider-temp";
 import type { ProviderHistoryConsumer, ProviderHistoryFragment, ProviderHistoryRequest } from "../../backend/provider-history";
 import type { ThreadItem } from "../../backend/protocol";
 import {
@@ -240,6 +241,12 @@ function hostFailure(error: HostError, method: string, provider: string): Provid
 }
 
 let clientCounter = 0;
+
+function withoutAbandonedMark(params: unknown): unknown {
+  if (!isRecord(params) || !("codebotAbandoned" in params)) return params;
+  const { codebotAbandoned: _mark, ...rest } = params;
+  return rest;
+}
 
 /**
  * Drop-in for `CodexAppServerClient` (the parts of `AgentClient` the app uses) backed by the Rust
@@ -483,7 +490,9 @@ export class RustCodexClient extends EventEmitter<RustClientEvents> implements P
     const compacted =
       method === "thread/compacted" ||
       (method === "item/completed" && isRecord(params.item) && params.item.type === "contextCompaction");
-    if (failed || compacted) this.#context?.resend(params.threadId);
+    // A stopped turn the CLI never finished is completed by the host (`codebotAbandoned`): the TS client resends context then.
+    const abandoned = method === "turn/completed" && params.codebotAbandoned === true;
+    if (failed || compacted || abandoned) this.#context?.resend(params.threadId);
   }
 
   #onEvent(event: HostEvent): void {
@@ -493,7 +502,7 @@ export class RustCodexClient extends EventEmitter<RustClientEvents> implements P
         return;
       case "notification":
         this.#observeContext(String(event.method), event.params);
-        this.emit("notification", { method: String(event.method), params: event.params });
+        this.emit("notification", { method: String(event.method), params: withoutAbandonedMark(event.params) });
         return;
       case "request": {
         const id = String(event.id);
@@ -577,10 +586,24 @@ function pipeEnding(event: HostEvent): string {
 export function rustAcpAgent(
   host: RustProviderHost,
   cli: AgentCliInfo,
-  options: Pick<AcpProviderOptions, "argv" | "env" | "extraEnv" | "provider">,
+  options: Pick<AcpProviderOptions, "argv" | "env" | "extraEnv" | "provider" | "confine" | "privateTemp">,
 ): (stream: Parameters<NonNullable<AcpProviderOptions["inProcessAgent"]>>[0], hooks: InProcessHooks) => InProcessAgent {
   return (stream, hooks) => {
     const name = `acp-${++pipeCounter}`;
+    // Same launch steps as the TS connection: launcher rewrite, then confinement, then the private temp folder.
+    const direct = cliSpawnTarget(cli.executable, options.argv);
+    const target = options.confine ? options.confine(direct) : direct;
+    let temp: ReturnType<typeof createProviderTemp> | null = null;
+    try {
+      temp = options.privateTemp ? createProviderTemp({ ...options.privateTemp, provider: options.provider }) : null;
+    } catch (error) {
+      queueMicrotask(() => hooks.exit("it could not start", error instanceof Error ? error.message : String(error)));
+      return { close: () => undefined };
+    }
+    const disposeTemp = () => {
+      temp?.dispose();
+      temp = null;
+    };
     const writer = stream.writable.getWriter();
     const reader = stream.readable.getReader();
     let closed = false;
@@ -594,6 +617,7 @@ export function rustAcpAgent(
       } else if (event.event === "diagnostic") hooks.diagnostic(String(event.message));
       else if (event.event === "exit") {
         host.unsubscribe(name);
+        disposeTemp();
         hooks.exit(pipeEnding(event), typeof event.detail === "string" ? event.detail : null);
         void writer.close().catch(() => undefined);
       }
@@ -602,13 +626,15 @@ export function rustAcpAgent(
       .call("open", {
         client: name,
         kind: "pipe",
-        executable: cli.executable,
-        args: options.argv,
-        env: { ...cliPathEnvironment(cli), ...options.env, ...options.extraEnv?.() },
+        executable: target.command,
+        args: target.args,
+        prepared: target.windowsVerbatimArguments,
+        env: { ...cliPathEnvironment(cli), ...options.env, ...options.extraEnv?.(), ...temp?.env },
         label: options.provider,
       })
       .catch((error: HostError) => {
         host.unsubscribe(name);
+        disposeTemp();
         hooks.exit("it could not start", error.message);
       });
     void (async () => {
@@ -622,7 +648,10 @@ export function rustAcpAgent(
       close: () => {
         closed = true;
         host.unsubscribe(name);
-        void host.call("close", { client: name }).catch(() => undefined);
+        void host
+          .call("close", { client: name })
+          .catch(() => undefined)
+          .finally(disposeTemp);
         void reader.cancel().catch(() => undefined);
         void writer.close().catch(() => undefined);
       },
@@ -631,9 +660,9 @@ export function rustAcpAgent(
 }
 
 /**
- * ACP client whose agent process runs in the Rust host. Returns null when the options need a
- * process feature the host does not have yet (confinement, private temp folder, own in-process
- * agent); the caller then builds the normal TS client.
+ * ACP client whose agent process runs in the Rust host (confinement and the private temp folder
+ * are applied by the adapter, see `rustAcpAgent`). Returns null only when the options bring their
+ * own in-process agent (OpenCode remote); the caller then builds the normal TS client.
  */
 export function createRustAcpClient(
   host: RustProviderHost,
@@ -641,7 +670,7 @@ export function createRustAcpClient(
   requestTimeoutMs: number,
   options: AcpProviderOptions,
 ): AcpAgentClient | null {
-  if (options.confine || options.privateTemp || options.inProcessAgent) return null;
+  if (options.inProcessAgent) return null;
   return new AcpAgentClient(cli, requestTimeoutMs, { ...options, inProcessAgent: rustAcpAgent(host, cli, options) });
 }
 

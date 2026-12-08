@@ -81,6 +81,8 @@ async fn unanswered_interrupt_abandons_turn() {
     assert_eq!(method_of(&next(&mut events).await), "turn/started");
     let Event::Notification { method, params } = next(&mut events).await else { panic!() };
     assert_eq!((method.as_str(), params["turn"]["status"].as_str()), ("turn/completed", Some("interrupted")));
+    // The app adapter resends the turn context on this mark, as the TS client does.
+    assert_eq!(params["codebotAbandoned"], true);
     let busy = client.request("turn/start", json!({ "threadId": thread, "input": [] })).await;
     assert!(matches!(busy, Err(ClientError::SessionBusy)));
     client.stop().await;

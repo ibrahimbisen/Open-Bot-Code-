@@ -8,7 +8,7 @@
 //!      replaceForNextTurn{threadIds}, models{provider} (paged model/list through models.rs),
 //!      cancel{sessionId} (acp), readHistory{threadId,items,historyId} (codex; streams `history`
 //!      events {historyId,fragment}, resolves when done), historyStop{historyId}, shutdown.
-//!      kind "pipe": raw CLI process for the TS ACP facade. `write{line}` (no reply when `id` is
+//!      kind "pipe" (optional `prepared: bool` = executable/args are the final command, value is the Windows verbatim flag): raw CLI process for the TS ACP facade. `write{line}` (no reply when `id` is
 //!      absent) queues a stdin line; events `line{line}`, `diagnostic`, `exit{message,detail,code,signal}`.
 //! Out: `{"id":1,"result":..}` or `{"id":1,"error":{"message":..,"timeout":bool}}`, and events
 //!      `{"event":"notification"|"request"|"diagnostic"|"exit"|"update","client":"c1",...}`.
@@ -162,7 +162,7 @@ fn open(params: &Value, clients: &Clients, out: &Out) -> Result<Value, Value> {
                 "" => "ACP agent",
                 label => label,
             };
-            let (client, mut events) = PipeClient::start(executable, args, env, label.to_owned())
+            let (client, mut events) = PipeClient::start(executable, args, env, label.to_owned(), params.get("prepared").and_then(Value::as_bool))
                 .map_err(|message| json!({ "message": message, "timeout": false, "kind": "notRunning" }))?;
             let name_key = name.clone();
             let (out, name) = (out.clone(), name.clone());

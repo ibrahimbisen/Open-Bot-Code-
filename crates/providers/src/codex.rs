@@ -225,6 +225,7 @@ impl CodexClient {
             args: config.app_server_args(),
             env: codex_environment(std::env::vars(), &config.extra_env),
             cwd: None,
+            prepared: None,
             label: "Codex App Server".into(),
         };
         let spawned = spawn_provider(&spec)
@@ -677,7 +678,9 @@ impl CodexClient {
         self.handle_notification(
             generation,
             "turn/completed".into(),
-            json!({ "threadId": thread_id, "turn": { "id": turn_id, "status": status } }),
+            // `codebotAbandoned` tells the app adapter to resend the turn context (the TS client
+            // does); the adapter strips it before the app sees the event.
+            json!({ "threadId": thread_id, "turn": { "id": turn_id, "status": status }, "codebotAbandoned": true }),
         );
         self.inner.state.lock().unwrap().abandoned.insert(key, (thread_id.to_owned(), Instant::now()));
         for id in requests {
