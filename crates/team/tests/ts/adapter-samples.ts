@@ -9,8 +9,8 @@ export interface Sample {
   value: unknown;
 }
 
-const T = "2026-08-30T10:00:00.000Z";
-const A = "/v1/agents/agent-1";
+export const T = "2026-08-30T10:00:00.000Z";
+export const A = "/v1/agents/agent-1";
 export const SAMPLES: Sample[] = [];
 const req = (method: string, path: string, value: unknown) =>
   SAMPLES.push({ id: `req ${method} ${path} #${SAMPLES.length}`, method, path, kind: "req", status: 200, value });
@@ -18,15 +18,15 @@ const res = (method: string, path: string, value: unknown, status = 200) =>
   SAMPLES.push({ id: `res ${method} ${path} ${status} #${SAMPLES.length}`, method, path, kind: "res", status, value });
 
 const member = { id: "m1", username: "ann", email: "ann@example.com", name: "Ann", avatarUrl: "https://example.com/a.png", role: "admin", createdAt: T, disabled: false };
-const attachment = { id: "att1", name: "a.png", size: 12, kind: "image", mimeType: "image/png", previewKind: "image", previewUrl: null };
-const bot = {
+export const attachment = { id: "att1", name: "a.png", size: 12, kind: "image", mimeType: "image/png", previewKind: "image", previewUrl: null };
+export const bot = {
   id: "agent-1", provider: "codex", name: "Bot", title: "Helper", description: "d", notifications: true, model: "gpt-5.1",
   reasoningEffort: "high", threadId: "th1", workspacePath: "/w", preview: "hi @[Bob](agent:a2)", updatedAt: T,
   avatarSeed: "seed:1", avatarHue: 30, avatarUrl: null,
   marketplaceSource: { listingId: "l1", versionId: "v1", version: 2, skillIds: ["s1"], routineIds: ["r1"] },
 };
-const delivery = { id: "d1", status: "queued", position: 1 };
-const message = {
+export const delivery = { id: "d1", status: "queued", position: 1 };
+export const message = {
   id: "msg1", turnId: "t1", author: "assistant", text: "Hello @[Bob](agent:a2) and @[Docs](skill:s1) and @[x](mcp:m)\n@[line](quote:q1)\nafter",
   createdAt: T, status: "completed", itemType: "message", source: "agent", senderAgentId: "agent-2", replyToMessageId: "msg0",
   attachments: [attachment], imageGeneration: { prompt: "p", resolution: "1024", aspectRatio: "square", error: "e" }, delivery,
@@ -35,8 +35,8 @@ const message = {
   routine: { routineId: "r1", runId: "run1", name: "Daily", scheduledFor: T },
   questionPrompt: { requestId: "q1", questions: [{ id: "a", header: "H", question: "Q?", isSecret: false, options: [{ label: "L", description: "D" }] }, { id: "b", header: "H", question: "Q?", isSecret: true, options: null }], resolution: { status: "answered", responses: { a: { status: "answered", answers: ["L"] }, b: { status: "skipped" } } } },
 };
-const readState = { unreadCount: 2, firstUnreadMessageId: "msg1", throughMessageId: null };
-const queueDelivery = {
+export const readState = { unreadCount: 2, firstUnreadMessageId: "msg1", throughMessageId: null };
+export const queueDelivery = {
   id: "d1", messageId: "msg1", recipientAgentId: "agent-1", sender: { kind: "routine", routineId: "r1", runId: "run1", routineName: "Daily", scheduledFor: T },
   text: "go @[Bob](agent:a2)", attachments: [attachment], replyToMessageId: null, status: "queued", position: 1, turnId: null, error: null, createdAt: T,
 };
@@ -55,8 +55,8 @@ const routine = (schedule: unknown) => ({
 });
 const run = { id: "run1", routineId: "r1", agentId: "agent-1", triggerId: null, kind: "manual", scheduledFor: T, routineName: "Daily", instruction: "i", deliveryId: "d1", status: "needs-attention", error: null, createdAt: T, updatedAt: T };
 const display = { id: "disp1", label: "Main", width: 1920, height: 1080, primary: true };
-const sidebar = { revision: 3, sections: [{ id: "s1", name: "Work" }], order: ["s1"], agentAssignments: { "agent-1": "s1" }, agentOrder: ["agent-1", "agent-2"] };
-const tab = { id: "tab1", title: "T", url: "https://example.com", loading: false, ownerThreadId: "th1", ownerAgentId: "agent-1" };
+export const sidebar = { revision: 3, sections: [{ id: "s1", name: "Work" }], order: ["s1"], agentAssignments: { "agent-1": "s1" }, agentOrder: ["agent-1", "agent-2"] };
+export const tab = { id: "tab1", title: "T", url: "https://example.com", loading: false, ownerThreadId: "th1", ownerAgentId: "agent-1" };
 
 // ---- requests
 req("POST", "/v1/invitations/preview", { inviteToken: "tok" });

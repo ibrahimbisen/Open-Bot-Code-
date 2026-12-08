@@ -80,3 +80,31 @@ fn v2_webrtc_http_adapter() {
     });
     assert!(count > 15_000, "{count}");
 }
+
+#[test]
+fn feature_adapters_v4_to_v8() {
+    use codebot_team::v4_adapter::{Adapter, RequestOptions, ResponseOptions, V4, V5, V6};
+    let adapters: [(&str, Adapter, &str); 3] = [("v4", V4, "adapter-v4.json"), ("v5", V5, "adapter-v5.json"), ("v6", V6, "adapter-v6.json")];
+    let mut total = 0;
+    for (version, adapter, file) in adapters {
+        total += replay_adapter(file, |name, s: &AdapterSample, input: &Value| {
+            let (_, function) = name.split_once('.').unwrap();
+            let request = |preserve, model| RequestOptions { preserve_semantic_tags: preserve, agent_create_model: model };
+            let response = |preserve| ResponseOptions { preserve_semantic_tags: preserve };
+            assert!(name.starts_with(version), "{name}");
+            match function {
+                "encReq" => flat(adapter.encode_request(&s.method, &s.path, input, &request(false, false))),
+                "encReqP" => flat(adapter.encode_request(&s.method, &s.path, input, &request(true, false))),
+                "encReqM" => flat(adapter.encode_request(&s.method, &s.path, input, &request(false, true))),
+                "decReq" => text(adapter.decode_request(&s.method, &s.path, input, &request(false, false))),
+                "decReqP" => text(adapter.decode_request(&s.method, &s.path, input, &request(true, false))),
+                "decReqM" => text(adapter.decode_request(&s.method, &s.path, input, &request(false, true))),
+                "encRes" => flat(adapter.encode_response(&s.method, &s.path, s.status, input, &response(false))),
+                "encResP" => flat(adapter.encode_response(&s.method, &s.path, s.status, input, &response(true))),
+                "decRes" => text(adapter.decode_response(&s.method, &s.path, s.status, input)),
+                other => panic!("unknown function {other}"),
+            }
+        });
+    }
+    assert!(total > 30_000, "{total}");
+}

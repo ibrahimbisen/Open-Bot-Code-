@@ -25,6 +25,8 @@ url = "2"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
 regex = "1"
+# IANA time zone names for the Intl.DateTimeFormat checks of the analytics and message codecs (already in the lock via the workflows crate).
+chrono-tz = { version = "0.10", features = ["case-insensitive"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time"] }

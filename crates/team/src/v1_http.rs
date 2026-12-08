@@ -70,7 +70,7 @@ pub const V8_BASE: Profile = Profile {
     display_names: true,
 };
 
-fn names_match(names: Names, value: Option<&Value>) -> bool {
+pub(crate) fn names_match(names: Names, value: Option<&Value>) -> bool {
     match (names, value) {
         (Names::List(list), v) => one_of(list, v),
         (Names::Open, Some(Value::String(s))) => {
@@ -152,7 +152,7 @@ fn optional_nullable_ident(value: Option<&Value>) -> bool {
     is_undefined(value) || is_null(value) || ident(value)
 }
 
-fn one_of(values: &[&str], value: Option<&Value>) -> bool {
+pub(crate) fn one_of(values: &[&str], value: Option<&Value>) -> bool {
     matches!(value, Some(Value::String(s)) if values.contains(&s.as_str()))
 }
 
@@ -1348,7 +1348,7 @@ fn bot_summary(profile: &Profile, value: Option<&Value>) -> bool {
 }
 
 /// `/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$/u` (the string is checked in code points, ASCII only matches).
-fn model_pattern(profile: &Profile, text: &str) -> bool {
+pub(crate) fn model_pattern(profile: &Profile, text: &str) -> bool {
     let b = text.as_bytes();
     !b.is_empty()
         && b.len() <= 160

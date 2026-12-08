@@ -18,3 +18,6 @@ pub mod v1_adapter;
 pub mod v1_http;
 pub mod conversation;
 pub mod v2_adapter;
+pub mod tz;
+pub mod ipc;
+pub mod v4_adapter;

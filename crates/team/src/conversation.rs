@@ -43,7 +43,7 @@ fn map_messages(projected: &Obj, transform: impl Fn(&Value) -> Value) -> Value {
 }
 
 /// `withExchangeExpectsReply`.
-fn with_exchange_expects_reply(projected: &Value, source: &Value) -> Result<Value, ProtocolError> {
+pub(crate) fn with_exchange_expects_reply(projected: &Value, source: &Value) -> Result<Value, ProtocolError> {
     let (Value::Object(projected_map), Value::Object(source_map)) = (projected, source) else { return Ok(projected.clone()) };
     let mut marks: Vec<(String, Value)> = Vec::new();
     for message in source_messages(source_map) {
@@ -100,7 +100,7 @@ fn is_conversation_plan(value: &Value) -> bool {
 }
 
 /// `withConversationPlans`.
-fn with_conversation_plans(projected: &Value, source: &Value) -> Result<Value, ProtocolError> {
+pub(crate) fn with_conversation_plans(projected: &Value, source: &Value) -> Result<Value, ProtocolError> {
     let (Value::Object(projected_map), Value::Object(source_map)) = (projected, source) else { return Ok(projected.clone()) };
     let mut plans: Vec<(String, Value)> = Vec::new();
     for message in source_messages(source_map) {
@@ -132,7 +132,7 @@ fn is_sender(value: &Value) -> bool {
 }
 
 /// `withConversationSenders`.
-fn with_conversation_senders(projected: &Value, source: &Value) -> Result<Value, ProtocolError> {
+pub(crate) fn with_conversation_senders(projected: &Value, source: &Value) -> Result<Value, ProtocolError> {
     let (Value::Object(projected_map), Value::Object(source_map)) = (projected, source) else { return Ok(projected.clone()) };
     let mut senders: Vec<(String, Value)> = Vec::new();
     for message in source_messages(source_map) {
