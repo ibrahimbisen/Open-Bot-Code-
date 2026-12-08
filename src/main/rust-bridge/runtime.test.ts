@@ -92,4 +92,14 @@ describe("RustRuntime requests", () => {
     });
     expect(actions).toEqual([{ op: "reroute" }]);
   });
+  it("sends the delivery, developer and catalog calls", async () => {
+    const { rpc, calls } = fake("x");
+    const runtime = new RustRuntime(rpc);
+    await runtime.text.toolCatalogNames("codex", true, ["a"]);
+    await runtime.text.liveVoicePrompt({ request: "r", heard: [] });
+    expect(calls).toEqual([
+      { method: "runtime:text.toolCatalogNames", params: { provider: "codex", browserAllowed: true, hidden: ["a"] } },
+      { method: "runtime:text.liveVoicePrompt", params: { request: "r", heard: [] } },
+    ]);
+  });
 });

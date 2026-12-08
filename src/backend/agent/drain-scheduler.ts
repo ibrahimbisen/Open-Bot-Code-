@@ -48,7 +48,7 @@ import type { LiveVoiceRelayed } from "./live-voice";
 import type { MailboxSync } from "./mailbox-sync";
 import type { MemoryHold } from "./memory-hold";
 import { accountBlock, personAccounts } from "./person-accounts";
-import type { PlanContinuation } from "./plan-continuation";
+import type { PlanContinuationPort } from "./plan-continuation-port";
 import type { ProfileSave } from "./profile-save";
 import { isPlanLimitDiagnostic, providerResetDelayMs } from "./provider-diagnostics";
 import type { ProviderRuntime } from "./provider-runtime";
@@ -179,7 +179,7 @@ export interface DrainSchedulerOptions {
   threads: ThreadLifecycle;
   memory: MemoryHold;
   usageLimits: UsageLimitGate;
-  planContinuation: PlanContinuation;
+  planContinuation: PlanContinuationPort;
   tasks: TaskLanes;
   hooks: DrainHooks;
   channels?: ChannelService;
@@ -199,7 +199,7 @@ export class DrainScheduler {
   readonly #threads: ThreadLifecycle;
   readonly #memory: MemoryHold;
   readonly #usageLimits: UsageLimitGate;
-  readonly #planContinuation: PlanContinuation;
+  readonly #planContinuation: PlanContinuationPort;
   readonly #tasks: TaskLanes;
   readonly #slots: TurnSlots;
   readonly #slotWaiters = new Set<string>();
@@ -727,7 +727,7 @@ export class DrainScheduler {
         return;
       }
       const planNote = context.planContinuation?.queued
-        ? this.#planContinuation.claim(
+        ? yield* this.#planContinuation.claim(
             agentId,
             taskId,
             context.delivery.id,
@@ -786,7 +786,7 @@ export class DrainScheduler {
 
   readonly endPlanContinuation = Effect.fn("DrainScheduler.endPlanContinuation")(
     function* (this: DrainScheduler, agentId: string, taskId: string | null) {
-      this.#planContinuation.cancel(agentId, taskId);
+      yield* this.#planContinuation.cancel(agentId, taskId);
       const settled = yield* this.#mailbox.settlePlanContinuations(agentId, taskId);
       if (settled.length === 0) return;
       for (const deliveryId of settled) {

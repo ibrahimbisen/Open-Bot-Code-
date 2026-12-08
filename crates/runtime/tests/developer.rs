@@ -1,0 +1,59 @@
+//! Replays `tests/fixtures/developer.json` (recorded by `tools/record-developer.ts` from the real `developerInstructions`
+//! and `toolCatalogNames`). Most cases keep only the sha256 and length of the text; the first 16 keep the whole text.
+use codebot_runtime::service::RuntimeService;
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+
+fn fixture(name: &str) -> Value {
+    let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
+    serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}")))
+        .expect("json")
+}
+
+#[test]
+fn developer_instructions_match_ts() {
+    let all = fixture("developer.json");
+    let list = all["developer"].as_array().expect("cases");
+    assert!(list.len() >= 300);
+    let service = RuntimeService::new();
+    let mut full = 0;
+    for case in list {
+        let got = service
+            .call("runtime:text.developerInstructions", &case["args"])
+            .expect("call");
+        let text = got.as_str().expect("string");
+        if let Some(want) = case["result"]["text"].as_str() {
+            full += 1;
+            assert_eq!(text, want, "args: {}", case["args"]);
+        } else {
+            let digest: String = Sha256::digest(text.as_bytes())
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            assert_eq!(
+                digest,
+                case["result"]["sha256"].as_str().unwrap(),
+                "length {} want {}\nargs: {}\n{text}",
+                text.encode_utf16().count(),
+                case["result"]["length"],
+                case["args"]
+            );
+        }
+    }
+    assert!(full >= 10);
+}
+
+#[test]
+fn tool_catalog_names_match_ts() {
+    let all = fixture("developer.json");
+    let list = all["toolCatalog"].as_array().expect("cases");
+    assert!(list.len() >= 36);
+    assert!(all["hiddenCount"].as_u64().unwrap() > 0);
+    let service = RuntimeService::new();
+    for case in list {
+        let got = service
+            .call("runtime:text.toolCatalogNames", &case["args"])
+            .expect("call");
+        assert_eq!(got, case["result"], "args: {}", case["args"]["provider"]);
+    }
+}

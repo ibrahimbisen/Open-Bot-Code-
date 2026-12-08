@@ -203,6 +203,7 @@ import { createCodeBotLogger, redactText } from "@codebot/logging";
 import { workflowMediaCreditsOf, workflowMediaProvidersOf } from "@codebot/team-client/workflow-decoding";
 import { type CauseCode, classifyFailure, isCauseCode } from "@codebot/telemetry";
 import { Cause, Deferred, Effect, Exit, Fiber, Result, Schema, Scope, Semaphore } from "effect";
+import type { RustRuntime } from "../main/rust-bridge/runtime";
 import { AgentMemories } from "./agent/agent-memories";
 import { AgentRemoval, AgentRemovalFailed } from "./agent/agent-removal";
 import { AgentSettingsRefused } from "./agent/agent-settings-refused";
@@ -278,6 +279,11 @@ import {
 } from "./agent/model-choice";
 import { accountAllowed, personPoolOn, ruleCandidates } from "./agent/person-accounts";
 import { PlanContinuation } from "./agent/plan-continuation";
+import {
+  type PlanContinuationPort,
+  rustPlanContinuation,
+  typeScriptPlanContinuation,
+} from "./agent/plan-continuation-port";
 import { ProfileClients } from "./agent/profile-clients";
 import {
   GenerationUsageLimitError,
@@ -449,7 +455,12 @@ export interface ProjectAgentCreation {
   avatarSeed: string;
 }
 
+/** Automatic plan continuations per request. */
+const PLAN_CONTINUATION_LIMIT = 5;
+
 export interface AgentServiceOptions {
+  /** The Rust runtime that owns the plan continuation state; `null` or absent keeps the TypeScript state. */
+  rustRuntime?: RustRuntime | null;
   store: AgentStore;
   mailbox: MailboxStore;
   browser: AgentBrowserHost;
@@ -659,7 +670,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #settlingStaleTaskTurns = new Set<string>();
   readonly signInWaits = new ProviderSignInWaits((agentId) => this.#store.get(agentId) !== undefined);
   #signInProviders: ReadonlySet<AgentProvider> = new Set();
-  readonly #planContinuation = new PlanContinuation({ limit: 5 });
+  readonly #planContinuation: PlanContinuationPort;
+  readonly #rustRuntime: RustRuntime | null;
   readonly #poolReads = new Map<AgentProvider, number>();
   readonly #poolReading = new Set<AgentProvider>();
   #initialized = false;
@@ -667,6 +679,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   constructor(options: AgentServiceOptions) {
     super();
+    // Off by default: the TypeScript chains own the plan state. With the Rust runtime (CODEBOT_RUST_RUNTIME), Rust owns it.
+    this.#rustRuntime = options.rustRuntime ?? null;
+    this.#planContinuation = this.#rustRuntime
+      ? rustPlanContinuation(this.#rustRuntime, PLAN_CONTINUATION_LIMIT)
+      : typeScriptPlanContinuation(new PlanContinuation({ limit: PLAN_CONTINUATION_LIMIT }));
     this.#mcpAgentAccess = options.mcpAgentAccess;
     this.#usageReportWorkerPath = options.usageReportWorkerPath ?? null;
     this.#hiddenModels = options.hiddenModels;
@@ -3118,11 +3135,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const client = yield* Effect.try(() =>
         this.#providers.createProfileClient(agent.provider, agent.providerAccountId),
       );
+      const rust = this.#rustRuntime;
+      const prompt = rust
+        ? yield* Effect.promise(() => rust.text.finishCheckPrompt({ ...input }))
+        : finishCheckPrompt(input);
       const answer = yield* this.#profileClients.run(client, (cancelled) =>
         generateTextWithoutTools(
           client,
           withBackgroundEffort(model),
-          finishCheckPrompt(input),
+          prompt,
           cancelled,
           sideSessionUsageObserver("finish-check", this.#store.database.usage, agent.id, agent.provider, model.id),
         ),
@@ -5428,7 +5449,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   deleteAgent(agentId: string): Effect.Effect<void, AgentLifecycleFailed> {
-    return Effect.sync(() => this.#planContinuation.cancel(agentId)).pipe(
+    return this.#planContinuation.cancel(agentId).pipe(
       Effect.andThen(this.#removal.delete(agentId)),
       Effect.tap(() => Effect.sync(() => this.#stepDetails.deleteAgent(agentId))),
       Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "deleteAgent", cause: failure.cause })),
@@ -5524,6 +5545,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           (failure) => new AgentLifecycleFailed({ operation: "reconcile provider sessions", cause: failure.cause }),
         ),
       );
+    const rust = this.#rustRuntime;
+    if (rust) yield* Effect.promise(() => rust.plan.init(PLAN_CONTINUATION_LIMIT));
     yield* lifecycleStep("recover agent state", () => {
       this.#boot.recoverPersistedTurns();
       const paused = this.#routines.pauseForAgentsHiddenBeforeWork();
@@ -6233,7 +6256,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     yield* this.#usageLimits.dispose();
     this.#drain.dispose();
     this.#queue.dispose();
-    this.#planContinuation.dispose();
+    yield* this.#planContinuation.dispose();
     this.#browser.clearControls();
     yield* Effect.forEach(clients, (client) => client.stop().pipe(Effect.catch(() => Effect.void)), {
       concurrency: "unbounded",

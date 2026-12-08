@@ -240,7 +240,7 @@ pub fn promises_work(answer: Option<&str>) -> bool {
 
 // ---- prompts (delivery-content.ts) ---------------------------------------------------------------------------------
 
-const USER_LANGUAGE_LINE: &str =
+pub(crate) const USER_LANGUAGE_LINE: &str =
     "Write each line for the user in the language of the user's chat messages, not in the language of CodeBot notes or other agents.";
 
 fn continuation_count_lines(count: i64, limit: i64) -> Vec<String> {

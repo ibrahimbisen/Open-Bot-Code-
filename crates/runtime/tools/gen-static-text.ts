@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { savedLoginsUpdate } from "../../../src/backend/agent/developer-instructions";
 import {
   ANTIGRAVITY_DEFERRED_MCP_NOTE,
+  BUILTIN_TOOL_CATALOG,
   CODEX_DEFERRED_MCP_NOTE,
   DEFERRED_MCP_NOTE,
   OPENCODE_DEFERRED_MCP_NOTE,
@@ -57,5 +58,9 @@ out.push(`pub const CODEX_DEFERRED_MCP_NOTE: &str = ${lit(CODEX_DEFERRED_MCP_NOT
 out.push(`pub const OPENCODE_DEFERRED_MCP_NOTE: &str = ${lit(OPENCODE_DEFERRED_MCP_NOTE)};`);
 out.push(`pub const ANTIGRAVITY_DEFERRED_MCP_NOTE: &str = ${lit(ANTIGRAVITY_DEFERRED_MCP_NOTE)};`, "");
 out.push(`pub const SAVED_LOGINS_ON: &str = ${lit(savedLoginsUpdate(undefined, true) as string)};`);
+out.push("", "/// `BUILTIN_TOOL_CATALOG` as (namespace, tool), in catalog order (for `toolCatalogNames`).");
+out.push("pub const TOOL_CATALOG: &[(&str, &str)] = &[");
+for (const entry of BUILTIN_TOOL_CATALOG) out.push(`    ("${entry.namespace}", "${entry.tool}"),`);
+out.push("];");
 writeFileSync(join(here, "../src/static_text.rs"), `${out.join("\n")}\n`);
 console.log("guidance tools", guidance.length, "of", tools.length);

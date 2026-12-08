@@ -85,6 +85,9 @@ pub const METHODS: &[&str] = &[
     "runtime:text.visualReplyFileName",
     "runtime:text.toolGuidance",
     "runtime:text.deferredNote",
+    "runtime:text.deliveryPromptInput",
+    "runtime:text.developerInstructions",
+    "runtime:text.toolCatalogNames",
 ];
 
 pub struct RuntimeService {
@@ -192,7 +195,7 @@ impl RuntimeService {
             "planContinuation" => plan_call(&mut state.plan, name, params),
             "contextBudget" => budget_call(&mut state.budget, name, params),
             "usage" => usage_call(name, params),
-            "text" => prompts::call(name, params),
+            "text" => prompts::call(name, params).or_else(|| crate::delivery::call(name, params)).or_else(|| crate::developer::call(name, params)),
             _ => None,
         };
         reply.unwrap_or_else(|| Err(ServiceError { code: METHOD_NOT_FOUND, message: format!("No such method: runtime:{method}") }))

@@ -2,8 +2,9 @@
 //! `tool-guidance.ts` and the notes of `tool-catalog.ts`. Pure string work, byte-identical to the TS output
 //! (checked by `tests/prompts.rs` against `tests/fixtures/prompts.json`).
 //!
-//! Not ported here (need redaction, i18n, tag expansion or the clock): `deliveryPromptInput` as a whole,
-//! `displayMessageReferences`, `memoryContext`, `instructionsFileUpdate`, `routineLocalTime`, `developerInstructions`.
+//! `deliveryPromptInput` and `liveVoicePrompt` are in `delivery.rs`, `developerInstructions` and `toolCatalogNames` in `developer.rs`
+//! (the parts that read the live app are inputs there). Not ported at all: `displayMessageReferences` (redaction, chat-tag expansion, i18n,
+//! home skills), `routineLocalTime` (Intl time zones), `memoryContext` and `instructionsFileUpdate` (redaction and the memory byte budget).
 use crate::js_text::{is_js_space, js_trim, js_trim_end, utf16_len};
 use crate::service::{INVALID_PARAMS, ServiceError};
 use crate::static_text;
@@ -12,16 +13,16 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::sync::LazyLock;
 
-type Reply = Result<Value, ServiceError>;
+pub(crate) type Reply = Result<Value, ServiceError>;
 
-fn invalid(message: impl Into<String>) -> ServiceError {
+pub(crate) fn invalid(message: impl Into<String>) -> ServiceError {
     ServiceError { code: INVALID_PARAMS, message: message.into() }
 }
 
 // ---- JS string helpers --------------------------------------------------------------------------------------------
 
 /// `text.slice(0, n)` in UTF-16 units. A cut surrogate pair becomes U+FFFD (JS would keep a lone surrogate).
-fn slice_units(text: &str, from: usize, to: usize) -> String {
+pub(crate) fn slice_units(text: &str, from: usize, to: usize) -> String {
     let units: Vec<u16> = text.encode_utf16().collect();
     let to = to.min(units.len());
     let from = from.min(to);
@@ -61,16 +62,16 @@ fn one_line(text: &str) -> String {
     js_trim(&out).to_string()
 }
 
-fn s<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
+pub(crate) fn s<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key).and_then(Value::as_str)
 }
 
-fn strings(v: &Value, key: &str) -> Vec<String> {
+pub(crate) fn strings(v: &Value, key: &str) -> Vec<String> {
     v.get(key).and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default()
 }
 
 /// JS truthiness of an optional string value.
-fn truthy(v: Option<&str>) -> Option<&str> {
+pub(crate) fn truthy(v: Option<&str>) -> Option<&str> {
     v.filter(|t| !t.is_empty())
 }
 
@@ -234,14 +235,14 @@ pub fn steer_note(from_user: bool) -> String {
     format!("<codebot_steer>\n{} sent the next message while you work on this turn. {STEER_NOTE_BODY}\n</codebot_steer>", if from_user { "The user" } else { "A teammate" })
 }
 
-const SECTION_TEAMMATE_RULE: &str = "For work you cannot finish alone, send it to a suitable section teammate first. Go outside the section only when no section teammate fits, more expertise is needed, or the user names another agent. Named recipients and replies take priority.";
+pub(crate) const SECTION_TEAMMATE_RULE: &str = "For work you cannot finish alone, send it to a suitable section teammate first. Go outside the section only when no section teammate fits, more expertise is needed, or the user names another agent. Named recipients and replies take priority.";
 
 fn json_str(text: &str) -> String {
     serde_json::to_string(text).unwrap_or_default()
 }
 
 /// `tagSafe(JSON.stringify({ section, agents }))`; keys in TS order, so built by hand.
-fn section_teammate_list(section: &Value) -> String {
+pub(crate) fn section_teammate_list(section: &Value) -> String {
     let members: Vec<String> = section
         .get("members")
         .and_then(Value::as_array)
@@ -313,15 +314,15 @@ pub fn without_turn_context(text: &str) -> String {
 pub const HANDOFF_START: &str = "Continue this CodeBot conversation.";
 pub const HANDOFF_END: &str = "--- end previous transcript ---";
 pub const CURRENT_MESSAGE_SEPARATOR: &str = "\n\n--- current message ---\n";
-const TEAMMATE_HEADER: &str = "Message from CodeBot teammate";
-const NO_ANSWER_LINE: &str = "The sender does not want an answer. This message passes information to you.";
-const COLLABORATOR_SEPARATOR: &str = "--- collaborator message ---";
-const ATTACHED_FILES_HEADER: &str = "\n\nAttached local files:\n";
+pub(crate) const TEAMMATE_HEADER: &str = "Message from CodeBot teammate";
+pub(crate) const NO_ANSWER_LINE: &str = "The sender does not want an answer. This message passes information to you.";
+pub(crate) const COLLABORATOR_SEPARATOR: &str = "--- collaborator message ---";
+pub(crate) const ATTACHED_FILES_HEADER: &str = "\n\nAttached local files:\n";
 const NO_ANSWER_FROM: &str = "No answer comes from ";
 const NO_ANSWER_REASON: &str = ": the request to them ended before they answered. Do not wait for them.";
 const STILL_WORKING_FROM: &str = "No answer yet from ";
 const STILL_WORKING_REASON: &str = ": they still work on the request. Their answer comes in a later turn.";
-const RESULT_FORMAT: &str = "Reply in three lines: Status: done | partial | blocked, Result: <concrete outcome>, Evidence: <file, test, command, or none>.";
+pub(crate) const RESULT_FORMAT: &str = "Reply in three lines: Status: done | partial | blocked, Result: <concrete outcome>, Evidence: <file, test, command, or none>.";
 pub const TASK_REPORT_CUT_MARK: &str = "[…]";
 
 const RESTARTED_RESULT_NOTE: &str = "CodeBot note, not from the teammate: CodeBot or its provider restarted while you worked with the result below, so your turn stopped before it ended. Continue with this result now. You can have done part of the work for it already: check the result of an action that you started before you do it again, and if you cannot tell, say so instead of doing it again. This note does not approve a risky action.";
@@ -435,7 +436,7 @@ pub fn teammate_prompts(prompt: &str) -> Vec<Value> {
         .unwrap_or_default()
 }
 
-fn name_of(names: &Value, id: &str) -> String {
+pub(crate) fn name_of(names: &Value, id: &str) -> String {
     names.get(id).and_then(Value::as_str).unwrap_or(id).to_string()
 }
 
@@ -595,7 +596,7 @@ pub fn deferred_note(kind: &str) -> Option<&'static str> {
 
 // ---- JSON entry ---------------------------------------------------------------------------------------------------
 
-fn need<'a>(p: &'a Value, key: &str) -> Result<&'a str, ServiceError> {
+pub(crate) fn need<'a>(p: &'a Value, key: &str) -> Result<&'a str, ServiceError> {
     s(p, key).ok_or_else(|| invalid(format!("Missing string parameter {key}.")))
 }
 

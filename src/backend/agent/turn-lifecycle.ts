@@ -90,7 +90,8 @@ import { markIncompleteMediaGeneration } from "./image-generation";
 import { type InstructionsChanges, instructionsChangeMessage } from "./instructions-changes";
 import type { MailboxSync } from "./mailbox-sync";
 import { memoryChangesMessage } from "./memory-changes-message";
-import { type FinishCheckMode, type PlanContinuation, promisesWork, waitsForUser } from "./plan-continuation";
+import { type FinishCheckMode, promisesWork, waitsForUser } from "./plan-continuation";
+import type { PlanContinuationPort } from "./plan-continuation-port";
 import { PLAN_UPDATED_METHOD, planFromNotification } from "./plan-updates";
 import { codexAppNeedsAutoReview } from "./prompts";
 import {
@@ -361,7 +362,7 @@ export interface TurnLifecycleOptions {
   images: ImageGenRuntime;
   deltas: DeltaBuffer;
   usageLimits: UsageLimitGate;
-  planContinuation: PlanContinuation;
+  planContinuation: PlanContinuationPort;
   hooks: TurnHooks;
 }
 
@@ -379,7 +380,7 @@ export class TurnLifecycle {
   readonly #images: ImageGenRuntime;
   readonly #deltas: DeltaBuffer;
   readonly #usageLimits: UsageLimitGate;
-  readonly #planContinuation: PlanContinuation;
+  readonly #planContinuation: PlanContinuationPort;
   readonly #hooks: TurnHooks;
   readonly fileHistory = new ThreadFileHistory();
   readonly #failedTurns = new Map<string, string>();
@@ -871,8 +872,11 @@ export class TurnLifecycle {
       ...(awaitsTeammate ? { awaitsTeammate } : {}),
     };
     const mayContinue = () =>
-      this.#planContinuation.waitsForCheck(agentId, taskId) && this.#mayContinue(agentId, taskId, turnId, deliveries);
-    const aborted = Effect.sync(() => !mayContinue()).pipe(
+      this.#planContinuation
+        .waitsForCheck(agentId, taskId)
+        .pipe(Effect.map((waits) => waits && this.#mayContinue(agentId, taskId, turnId, deliveries)));
+    const aborted = mayContinue().pipe(
+      Effect.map((may) => !may),
       Effect.repeat({ until: (stop) => stop, schedule: Schedule.spaced(FINISH_CHECK_ABORT_POLL) }),
       Effect.as(null),
     );
@@ -883,7 +887,11 @@ export class TurnLifecycle {
       ),
       aborted,
     ).pipe(
-      Effect.map((result) => (result === null || !mayContinue() ? null : finishCheckGap(result))),
+      Effect.flatMap((result) =>
+        result === null
+          ? Effect.succeed(null)
+          : mayContinue().pipe(Effect.map((may) => (may ? finishCheckGap(result) : null))),
+      ),
       Effect.catchCause((cause) =>
         Effect.sync(() => {
           logger.warn("The finish check of a turn failed.", { error: Cause.squash(cause) });
@@ -2380,7 +2388,7 @@ export class TurnLifecycle {
         !routineSession &&
         (!taskTurn || laneTaskId !== null) &&
         this.#planContinues(agentId, laneTaskId, turnId, deliveries, undefined) === "allowed"
-          ? this.#planContinuation[compactionFailure.exited ? "afterProviderExit" : "afterFailedCompaction"]({
+          ? yield* this.#planContinuation[compactionFailure.exited ? "afterProviderExit" : "afterFailedCompaction"]({
               agentId,
               taskId: laneTaskId,
               deliveryIds: deliveries.map(({ delivery }) => delivery.id),
@@ -2661,7 +2669,7 @@ export class TurnLifecycle {
       const proposed =
         continueMode === "no" || (continueMode === "only" && finishCheck === "no")
           ? null
-          : this.#planContinuation.consider({
+          : yield* this.#planContinuation.consider({
               agentId,
               taskId: laneTaskId,
               deliveryIds: deliveries.map(({ delivery }) => delivery.id),
@@ -2696,14 +2704,14 @@ export class TurnLifecycle {
           ? proposed
           : gap === null
             ? null
-            : this.#planContinuation.afterFinishCheck(agentId, laneTaskId, gap);
+            : yield* this.#planContinuation.afterFinishCheck(agentId, laneTaskId, gap);
       const continuation =
         compactionContinuation ??
         (considered && considered.kind !== "stopped" && considered.kind !== "limitReached" ? considered : null);
       const planStopped = considered?.kind === "stopped" && latestAssistant === undefined;
       const limitReached = considered?.kind === "limitReached";
       if (!continuation)
-        this.#planContinuation.cancel(
+        yield* this.#planContinuation.cancel(
           agentId,
           laneTaskId ?? (this.#laneForThread(agentId, threadId) === MESSAGING_LANE ? MESSAGING_LANE : null),
         );

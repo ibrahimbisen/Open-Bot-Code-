@@ -25,7 +25,7 @@ import type { ConversationRuntime } from "./conversation-runtime";
 import { conversationContentSignature } from "./delivery-content";
 import { markIncompleteMediaGeneration } from "./image-generation";
 import type { MailboxSync } from "./mailbox-sync";
-import type { PlanContinuation } from "./plan-continuation";
+import type { PlanContinuationPort } from "./plan-continuation-port";
 import type { ProviderRuntime } from "./provider-runtime";
 import { answeredRequestId } from "./routine-quiet-runs";
 import { stopRunningSubagents } from "./subagent-updates";
@@ -61,7 +61,7 @@ export interface BootRecoveryOptions {
   conversation: ConversationRuntime;
   mailboxSync: MailboxSync;
   threads: ThreadLifecycle;
-  planContinuation: PlanContinuation;
+  planContinuation: PlanContinuationPort;
   hooks: BootRecoveryHooks;
 }
 
@@ -72,7 +72,7 @@ export class BootRecovery {
   readonly #conversation: ConversationRuntime;
   readonly #mailboxSync: MailboxSync;
   readonly #threads: ThreadLifecycle;
-  readonly #planContinuation: PlanContinuation;
+  readonly #planContinuation: PlanContinuationPort;
   readonly #hooks: BootRecoveryHooks;
   readonly #orphanedDeliveryIds = new Set<string>();
   readonly #lostToProviderExit = new Set<string>();
@@ -317,7 +317,7 @@ export class BootRecovery {
       }
       return [...ids];
     });
-    const continuation = yield* recoveryStep(() => {
+    const continuationInput = yield* recoveryStep(() => {
       if (
         !cut ||
         !ownChat?.turnId ||
@@ -325,7 +325,7 @@ export class BootRecovery {
       )
         return null;
       const { messages } = this.#conversation.ensureSnapshot(ownChat.agent.id, ownChat.threadId);
-      return this.#planContinuation.afterProviderExit({
+      return {
         agentId: ownChat.agent.id,
         taskId: null,
         deliveryIds,
@@ -334,8 +334,10 @@ export class BootRecovery {
           messages.findLast(
             (message) => message.itemType === CONVERSATION_PLAN_ITEM_TYPE && message.turnId !== ownChat.turnId,
           )?.plan ?? null,
-      });
+      };
     });
+    const continuation =
+      continuationInput === null ? null : yield* this.#planContinuation.afterProviderExit(continuationInput);
     const { terminal, reason } =
       cut && !continuation
         ? { terminal: "failed" as const, reason: sourceText("error.agent.answerCutOff") }

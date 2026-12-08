@@ -56,6 +56,8 @@ export type Considered =
   | { kind: "stopped" }
   | { kind: "check"; continuations: number; earlierGaps: string[] }
   | null;
+/** What `afterFailedCompaction` and `afterProviderExit` answer: a continuation or nothing. */
+export type AfterFailure = { kind: ContinuationKind; current: number; limit: number } | null;
 export type AfterFinishCheck =
   | { kind: ContinuationKind; current: number; limit: number }
   | { kind: "limitReached" }
@@ -109,9 +111,9 @@ export class RustRuntime {
       this.#call("planContinuation.afterFinishCheck", { agentId, taskId, gap }),
     waitsForCheck: (agentId: string, taskId: string | null): Promise<boolean> =>
       this.#call("planContinuation.waitsForCheck", { agentId, taskId }),
-    afterFailedCompaction: (input: FailureParams): Promise<Considered> =>
+    afterFailedCompaction: (input: FailureParams): Promise<AfterFailure> =>
       this.#call("planContinuation.afterFailedCompaction", { ...input }),
-    afterProviderExit: (input: FailureParams): Promise<Considered> =>
+    afterProviderExit: (input: FailureParams): Promise<AfterFailure> =>
       this.#call("planContinuation.afterProviderExit", { ...input }),
     /** The prompt text of the continuation, or null (the chain ends). */
     claim: (
@@ -275,6 +277,28 @@ export class RustRuntime {
       this.#call("text.toolGuidance", { namespace, tool, passwordVault }),
     deferredNote: (kind: "default" | "codex" | "opencode" | "antigravity"): Promise<string> =>
       this.#call("text.deferredNote", { kind }),
+    /**
+     * `deliveryPromptInput`. `resolved` holds what the TypeScript helpers compute (display text with tags and
+     * attachments, woken waits, local time, skill suggestion, tagged agent ids, redacted progress); see crates/runtime/src/delivery.rs.
+     */
+    deliveryPromptInput: (input: {
+      context: Record<string, unknown>;
+      sources: Record<string, unknown>;
+      resolved: Record<string, unknown>;
+    }): Promise<InputItem[]> => this.#call("text.deliveryPromptInput", input),
+    liveVoicePrompt: (voice: { request: string; heard: readonly { role: string; text: string }[] }): Promise<string> =>
+      this.#call("text.liveVoicePrompt", { ...voice }),
+    /** `developerInstructions`; `env` holds what the app computes (browser gate, project, folders, lock, memory lines, ...); see crates/runtime/src/developer.rs. */
+    developerInstructions: (input: {
+      agent: Record<string, unknown>;
+      sharedRoot: string;
+      agentDefaults: Record<string, unknown>;
+      options: Record<string, unknown>;
+      env: Record<string, unknown>;
+    }): Promise<string> => this.#call("text.developerInstructions", input),
+    /** `hidden`: the codebot tools that `toolHiddenByAdvancedFeature` hides now. */
+    toolCatalogNames: (provider: string, browserAllowed: boolean, hidden: readonly string[]): Promise<string> =>
+      this.#call("text.toolCatalogNames", { provider, browserAllowed, hidden }),
   };
 }
 
