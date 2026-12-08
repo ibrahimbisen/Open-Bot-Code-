@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "name": "explorer-stat-file",
+  "source": "sample",
+  "method": "explorer:stat",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "path": "/work/a.txt"
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "name": "a.txt",
+      "path": "/work/a.txt",
+      "kind": "file",
+      "size": 120,
+      "modifiedAt": 1760000000000,
+      "symlink": false
+    }
+  }
+}

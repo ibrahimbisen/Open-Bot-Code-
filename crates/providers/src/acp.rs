@@ -1,0 +1,303 @@
+//! Agent Client Protocol client over stdio JSON-RPC 2.0 (the role of
+//! `@agentclientprotocol/sdk`'s `ClientSideConnection` in `src/backend/acp-connection.ts` and
+//! `acp-client.ts`). Decision: this speaks the wire protocol directly through [`RpcPeer`]
+//! instead of depending on the `agent-client-protocol` crate, so Codex and ACP share one
+//! transport and one set of process-supervision tests. Per-CLI quirks (flavors) stay in the
+//! app layer and arrive as `extra_env`, `args`, and params.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::sync::mpsc;
+
+use crate::codex::ClientError;
+use crate::process::{ProviderProcess, SpawnSpec, codex_environment, spawn_provider};
+use crate::rpc::{Incoming, RpcError, RpcPeer};
+
+pub const PROTOCOL_VERSION: u32 = 1;
+
+#[derive(Debug, Clone)]
+pub struct AcpConfig {
+    pub executable: String,
+    pub args: Vec<String>,
+    pub extra_env: Vec<(String, String)>,
+    pub label: String,
+    pub request_timeout: Duration,
+}
+
+#[derive(Debug, Clone)]
+pub enum AcpEvent {
+    /// `session/update` notification. `update` is the `update` object.
+    Update { session_id: String, update: Value },
+    /// Any agent request. `session/request_permission` is answered with [`AcpClient::answer_permission`].
+    Request { id: Value, method: String, params: Value },
+    Notification { method: String, params: Value },
+    Diagnostic(String),
+    Exit { message: String, detail: Option<String> },
+}
+
+impl AcpEvent {
+    pub fn to_trace(&self) -> Value {
+        match self {
+            AcpEvent::Update { session_id, update } => json!({ "event": "update", "sessionId": session_id, "update": update }),
+            AcpEvent::Request { method, params, .. } => json!({ "event": "request", "method": method, "params": params }),
+            AcpEvent::Notification { method, params } => json!({ "event": "notification", "method": method, "params": params }),
+            AcpEvent::Diagnostic(text) => json!({ "event": "diagnostic", "message": text }),
+            AcpEvent::Exit { message, detail } => json!({ "event": "exit", "message": message, "detail": detail }),
+        }
+    }
+}
+
+struct Session {
+    generation: u64,
+    peer: RpcPeer,
+    process: Option<Arc<ProviderProcess>>,
+}
+
+#[derive(Default)]
+struct State {
+    session: Option<Session>,
+    generation: u64,
+    stopping: bool,
+}
+
+struct Inner {
+    config: AcpConfig,
+    state: Mutex<State>,
+    events: mpsc::UnboundedSender<AcpEvent>,
+}
+
+#[derive(Clone)]
+pub struct AcpClient {
+    inner: Arc<Inner>,
+}
+
+impl AcpClient {
+    pub fn new(config: AcpConfig) -> (AcpClient, mpsc::UnboundedReceiver<AcpEvent>) {
+        let (events, rx) = mpsc::unbounded_channel();
+        (AcpClient { inner: Arc::new(Inner { config, state: Mutex::new(State::default()), events }) }, rx)
+    }
+
+    pub fn running(&self) -> bool {
+        self.inner.state.lock().unwrap().session.as_ref().is_some_and(|session| !session.peer.is_closed())
+    }
+
+    pub fn start(&self) -> Result<(), ClientError> {
+        if self.running() {
+            return Ok(());
+        }
+        let config = &self.inner.config;
+        let spec = SpawnSpec {
+            executable: config.executable.clone(),
+            args: config.args.clone(),
+            env: codex_environment(std::env::vars(), &config.extra_env),
+            cwd: None,
+            label: config.label.clone(),
+        };
+        let spawned = spawn_provider(&spec)
+            .map_err(|error| ClientError::NotRunning(format!("{} could not start: {error}", config.label)))?;
+        let process = Arc::new(spawned.process);
+        let (peer, incoming) = RpcPeer::jsonrpc2(&config.label, spawned.stdout, spawned.stdin);
+        let generation = self.begin(peer, Some(process.clone()));
+        self.pump(generation, incoming);
+        let events = self.inner.events.clone();
+        let mut diagnostics = spawned.diagnostics;
+        tokio::spawn(async move {
+            while let Some(message) = diagnostics.recv().await {
+                let _ = events.send(AcpEvent::Diagnostic(message));
+            }
+        });
+        let client = self.clone();
+        tokio::spawn(async move {
+            let info = process.wait_exit().await;
+            let detail = if info.signal.is_some() || info.code == Some(0) { None } else { info.detail.clone() };
+            client.fail(generation, RpcError::ProcessExit { message: info.message, detail });
+        });
+        Ok(())
+    }
+
+    pub fn attach<R, W>(&self, reader: R, writer: W)
+    where
+        R: AsyncRead + Unpin + Send + 'static,
+        W: AsyncWrite + Unpin + Send + 'static,
+    {
+        let (peer, incoming) = RpcPeer::jsonrpc2(&self.inner.config.label, reader, writer);
+        let generation = self.begin(peer, None);
+        self.pump(generation, incoming);
+    }
+
+    fn begin(&self, peer: RpcPeer, process: Option<Arc<ProviderProcess>>) -> u64 {
+        let mut state = self.inner.state.lock().unwrap();
+        state.stopping = false;
+        state.generation += 1;
+        let generation = state.generation;
+        state.session = Some(Session { generation, peer, process });
+        generation
+    }
+
+    fn pump(&self, generation: u64, mut incoming: mpsc::UnboundedReceiver<Incoming>) {
+        let client = self.clone();
+        tokio::spawn(async move {
+            while let Some(message) = incoming.recv().await {
+                let event = match message {
+                    Incoming::Notification { method, params } if method == "session/update" => AcpEvent::Update {
+                        session_id: params.get("sessionId").and_then(Value::as_str).unwrap_or_default().to_owned(),
+                        update: params.get("update").cloned().unwrap_or(Value::Null),
+                    },
+                    Incoming::Notification { method, params } => AcpEvent::Notification { method, params },
+                    Incoming::Request { id, method, params } => AcpEvent::Request { id, method, params },
+                    Incoming::Closed(reason) => {
+                        if reason != "closed" || client.process_of(generation).is_none() {
+                            client.fail(generation, RpcError::Closed(reason));
+                        }
+                        break;
+                    }
+                };
+                if !client.is_current(generation) {
+                    break;
+                }
+                let _ = client.inner.events.send(event);
+            }
+        });
+    }
+
+    fn is_current(&self, generation: u64) -> bool {
+        self.inner.state.lock().unwrap().session.as_ref().map(|session| session.generation) == Some(generation)
+    }
+
+    fn process_of(&self, generation: u64) -> Option<Arc<ProviderProcess>> {
+        let state = self.inner.state.lock().unwrap();
+        state.session.as_ref().filter(|session| session.generation == generation).and_then(|session| session.process.clone())
+    }
+
+    fn fail(&self, generation: u64, error: RpcError) {
+        let (session, announce) = {
+            let mut state = self.inner.state.lock().unwrap();
+            if state.session.as_ref().map(|session| session.generation) != Some(generation) {
+                return;
+            }
+            (state.session.take(), !state.stopping)
+        };
+        let Some(session) = session else { return };
+        session.peer.abort(error.clone());
+        if let Some(process) = session.process {
+            tokio::spawn(async move {
+                process.stop().await;
+            });
+        }
+        if announce {
+            let (message, detail) = match error {
+                RpcError::ProcessExit { message, detail } => (message, detail),
+                other => (other.to_string(), None),
+            };
+            let _ = self.inner.events.send(AcpEvent::Exit { message, detail });
+        }
+    }
+
+    pub async fn stop(&self) {
+        let session = {
+            let mut state = self.inner.state.lock().unwrap();
+            state.stopping = true;
+            state.session.take()
+        };
+        let Some(session) = session else { return };
+        session.peer.abort(RpcError::Closed("ACP process stopped.".into()));
+        if let Some(process) = session.process {
+            process.stop().await;
+        }
+    }
+
+    fn peer(&self) -> Result<RpcPeer, ClientError> {
+        match &self.inner.state.lock().unwrap().session {
+            Some(session) if !session.peer.is_closed() => Ok(session.peer.clone()),
+            _ => Err(ClientError::NotRunning("ACP client is not running.".into())),
+        }
+    }
+
+    pub async fn request(&self, method: &str, params: Value) -> Result<Value, ClientError> {
+        self.request_with_timeout(method, params, self.inner.config.request_timeout).await
+    }
+
+    pub async fn request_with_timeout(&self, method: &str, params: Value, timeout: Duration) -> Result<Value, ClientError> {
+        Ok(self.peer()?.request(method, params, timeout).await?)
+    }
+
+    pub fn notify(&self, method: &str, params: Value) -> Result<(), ClientError> {
+        Ok(self.peer()?.notify(method, params)?)
+    }
+
+    pub fn respond(&self, id: Value, result: Value) -> Result<(), ClientError> {
+        Ok(self.peer()?.respond(id, result)?)
+    }
+
+    pub fn respond_error(&self, id: Value, code: i64, message: &str) -> Result<(), ClientError> {
+        Ok(self.peer()?.respond_error(id, code, message)?)
+    }
+
+    // ----- ACP methods -----
+
+    pub async fn initialize(&self, client_name: &str, version: &str) -> Result<Value, ClientError> {
+        self.request(
+            "initialize",
+            json!({
+                "protocolVersion": PROTOCOL_VERSION,
+                "clientCapabilities": { "fs": { "readTextFile": false, "writeTextFile": false }, "terminal": false },
+                "clientInfo": { "name": client_name, "title": client_name, "version": version },
+            }),
+        )
+        .await
+    }
+
+    pub async fn authenticate(&self, method_id: &str) -> Result<Value, ClientError> {
+        self.request("authenticate", json!({ "methodId": method_id })).await
+    }
+
+    pub async fn new_session(&self, cwd: &str, mcp_servers: Value) -> Result<String, ClientError> {
+        let result = self.request("session/new", json!({ "cwd": cwd, "mcpServers": mcp_servers })).await?;
+        result
+            .get("sessionId")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .ok_or_else(|| ClientError::History("ACP session/new returned no sessionId.".into()))
+    }
+
+    /// Resume a stored session. The agent replays history as `session/update` events first.
+    pub async fn load_session(&self, session_id: &str, cwd: &str, mcp_servers: Value) -> Result<Value, ClientError> {
+        self.request("session/load", json!({ "sessionId": session_id, "cwd": cwd, "mcpServers": mcp_servers })).await
+    }
+
+    /// Resolves with the stop reason when the turn ends (`end_turn`, `cancelled`, ...).
+    pub async fn prompt(&self, session_id: &str, text: &str, timeout: Duration) -> Result<String, ClientError> {
+        let result = self
+            .request_with_timeout(
+                "session/prompt",
+                json!({ "sessionId": session_id, "prompt": [{ "type": "text", "text": text }] }),
+                timeout,
+            )
+            .await?;
+        Ok(result.get("stopReason").and_then(Value::as_str).unwrap_or("end_turn").to_owned())
+    }
+
+    pub fn cancel(&self, session_id: &str) -> Result<(), ClientError> {
+        self.notify("session/cancel", json!({ "sessionId": session_id }))
+    }
+
+    pub async fn set_config_option(&self, session_id: &str, config_id: &str, value: &str) -> Result<Value, ClientError> {
+        self.request("session/set_config_option", json!({ "sessionId": session_id, "configId": config_id, "value": value })).await
+    }
+
+    pub async fn set_model(&self, session_id: &str, model_id: &str) -> Result<Value, ClientError> {
+        self.request("session/set_model", json!({ "sessionId": session_id, "modelId": model_id })).await
+    }
+
+    /// Answers `session/request_permission`. `option_id: None` answers "cancelled".
+    pub fn answer_permission(&self, id: Value, option_id: Option<&str>) -> Result<(), ClientError> {
+        let outcome = match option_id {
+            Some(option) => json!({ "outcome": "selected", "optionId": option }),
+            None => json!({ "outcome": "cancelled" }),
+        };
+        self.respond(id, json!({ "outcome": outcome }))
+    }
+}

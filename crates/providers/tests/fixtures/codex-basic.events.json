@@ -1,0 +1,7 @@
+[
+  {"event":"notification","method":"turn/started","params":{"threadId":"thr_1","turn":{"id":"turn_1"}}},
+  {"event":"request","id":"<id>","method":"item/commandExecution/requestApproval","params":{"threadId":"thr_1","turnId":"turn_1","command":"ls"},"aborted":false},
+  {"event":"notification","method":"item/agentMessage/delta","params":{"threadId":"thr_1","turnId":"turn_1","delta":"ok"}},
+  {"event":"notification","method":"turn/completed","params":{"threadId":"thr_1","turn":{"id":"turn_1","status":"completed"}}},
+  {"event":"request","id":"<id>","method":"model/list","params":{},"aborted":false}
+]

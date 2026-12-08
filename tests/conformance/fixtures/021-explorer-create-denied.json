@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "explorer-create-denied",
+  "source": "sample",
+  "method": "explorer:create",
+  "params": {
+    "bad": true
+  },
+  "events": [],
+  "outcome": {
+    "error": {
+      "code": -32602,
+      "message": "invalid payload"
+    }
+  }
+}

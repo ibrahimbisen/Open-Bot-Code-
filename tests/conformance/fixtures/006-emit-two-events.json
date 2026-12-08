@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "name": "emit-two-events",
+  "source": "sample",
+  "method": "debug.emit",
+  "params": {
+    "count": 2,
+    "channel": "debug:event"
+  },
+  "events": [
+    {
+      "event": "debug:event",
+      "payload": {
+        "index": 0
+      }
+    },
+    {
+      "event": "debug:event",
+      "payload": {
+        "index": 1
+      }
+    }
+  ],
+  "outcome": {
+    "result": {
+      "emitted": 2
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "explorer-unwatch",
+  "source": "sample",
+  "method": "explorer:unwatch",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "agentId": "agent-1"
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": null
+  }
+}

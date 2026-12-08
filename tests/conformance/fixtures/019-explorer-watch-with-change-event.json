@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "name": "explorer-watch-with-change-event",
+  "source": "sample",
+  "method": "explorer:watch",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "expanded": [
+        "/work"
+      ]
+    }
+  },
+  "events": [
+    {
+      "event": "explorer:changed",
+      "payload": {
+        "serverId": "local",
+        "scope": {
+          "agentId": "agent-1"
+        },
+        "directories": [
+          "/work"
+        ],
+        "files": [],
+        "roots": false,
+        "git": true,
+        "overflow": false
+      }
+    }
+  ],
+  "outcome": {
+    "result": null
+  }
+}

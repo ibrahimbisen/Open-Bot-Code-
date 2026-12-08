@@ -1,0 +1,26 @@
+[package]
+name = "codebot-db"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Rust drop-in for agent-database-host.ts: SQLite host speaking the frozen line protocol"
+
+[lib]
+name = "codebot_db"
+path = "src/lib.rs"
+
+[[bin]]
+name = "codebot-db-host"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+rusqlite = { version = "0.43", features = ["bundled", "hooks"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"

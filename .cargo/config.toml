@@ -1,0 +1,3 @@
+# Bundled SQLite must match node:sqlite's function set (math functions such as sqrt, ceil, log).
+[env]
+LIBSQLITE3_FLAGS = "-DSQLITE_ENABLE_MATH_FUNCTIONS"

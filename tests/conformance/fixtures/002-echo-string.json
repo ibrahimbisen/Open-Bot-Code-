@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "name": "echo-string",
+  "source": "sample",
+  "method": "echo",
+  "params": "hello",
+  "events": [],
+  "outcome": {
+    "result": "hello"
+  }
+}

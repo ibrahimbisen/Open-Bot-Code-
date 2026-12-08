@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "name": "emit-none",
+  "source": "sample",
+  "method": "debug.emit",
+  "params": {
+    "count": 0
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "emitted": 0
+    }
+  }
+}

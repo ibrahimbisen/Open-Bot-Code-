@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "name": "echo-null",
+  "source": "sample",
+  "method": "echo",
+  "params": null,
+  "events": [],
+  "outcome": {
+    "result": null
+  }
+}

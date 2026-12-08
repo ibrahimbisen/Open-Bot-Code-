@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "name": "explorer-rename",
+  "source": "sample",
+  "method": "explorer:rename",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "path": "/work/a.txt",
+      "name": "b.txt"
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "name": "b.txt",
+      "path": "/work/b.txt",
+      "kind": "file",
+      "size": 120,
+      "modifiedAt": 1760000000000,
+      "symlink": false
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "name": "explorer-list",
+  "source": "sample",
+  "method": "explorer:list",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "path": "/work"
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "path": "/work",
+      "entries": [
+        {
+          "name": "src",
+          "path": "/work/src",
+          "kind": "directory",
+          "size": 0,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        },
+        {
+          "name": "a.txt",
+          "path": "/work/a.txt",
+          "kind": "file",
+          "size": 120,
+          "modifiedAt": 1760000000000,
+          "symlink": false
+        }
+      ],
+      "offset": 0,
+      "total": 2,
+      "more": false
+    }
+  }
+}

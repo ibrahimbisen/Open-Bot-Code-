@@ -1,0 +1,1367 @@
+[
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT 1",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": true,
+   "protectedTables": [],
+   "sql": "CREATE TABLE codebot_metadata (table_name TEXT PRIMARY KEY, owner_agent_id TEXT NOT NULL, created_at TEXT NOT NULL)",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": true,
+   "protectedTables": [],
+   "sql": "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT, n INTEGER, r REAL, b BLOB)",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": true,
+   "protectedTables": [],
+   "sql": "INSERT INTO codebot_metadata VALUES ('notes','agent-a','2026-10-01')",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "INSERT INTO notes (body,n,r,b) VALUES (?,?,?,x'0102030405')",
+   "parameters": [
+    "hello",
+    7,
+    1.5
+   ],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "INSERT INTO notes (body,n,r) VALUES (?,?,?)",
+   "parameters": [
+    null,
+    3,
+    2
+   ],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "INSERT INTO notes (body) VALUES (?)",
+   "parameters": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "INSERT INTO notes (body) VALUES (?)",
+   "parameters": [
+    "\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00"
+   ],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT * FROM notes ORDER BY id",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT id, body FROM notes ORDER BY id",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 10,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT id FROM notes ORDER BY id",
+   "parameters": [],
+   "limits": {
+    "maxRows": 2,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT id, body FROM notes ORDER BY id",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 30,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT 1.0 AS a, 0.1+0.2 AS b, 1e300 AS c, 9007199254740993 AS d, -5 AS e, NULL AS f, 'x' AS g, zeroblob(100000) AS h",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT ? AS p, typeof(?) AS t",
+   "parameters": [
+    3,
+    3
+   ],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT ?, ?",
+   "parameters": [
+    1
+   ],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT ?",
+   "parameters": [
+    1,
+    2
+   ],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT 1; SELECT 2",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "selec",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT * FROM nope",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "INSERT INTO notes (body) VALUES ('w')",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "UPDATE notes SET body='u' WHERE id<3",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "DELETE FROM notes WHERE id=99",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "INSERT INTO notes (id) VALUES (1)",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT 1",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT \"nope\"",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT upper('a'), json_extract('{\"a\":1}','$.a'), abs(-3), sqrt(16)",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "ATTACH DATABASE ':memory:' AS x",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "PRAGMA journal_mode",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "PRAGMA user_version = 5",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "PRAGMA page_size",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "PRAGMA data_version",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "PRAGMA data_version = 1",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "SELECT load_extension('x')",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "SELECT readfile('/etc/passwd')",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "SELECT writefile('/tmp/x','y')",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "SELECT fts3_tokenizer('a')",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "SELECT edit('x')",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "VACUUM",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "CREATE TEMP TRIGGER tt AFTER INSERT ON notes BEGIN SELECT 1; END",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "CREATE VIRTUAL TABLE v USING fts5(a)",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "CREATE VIRTUAL TABLE v2 USING rtree(id,a,b)",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "CREATE VIRTUAL TABLE v3 USING dbstat",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "INSERT INTO codebot_metadata VALUES ('z','agent-b','x')",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "UPDATE codebot_metadata SET owner_agent_id='b'",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "DELETE FROM codebot_metadata",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "DROP TABLE notes",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "ALTER TABLE notes ADD COLUMN c TEXT",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "CREATE TRIGGER tr AFTER INSERT ON notes BEGIN SELECT 1; END",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "DROP TABLE codebot_metadata",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "CREATE TABLE mine (a)",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "CREATE TRIGGER tm AFTER INSERT ON mine BEGIN INSERT INTO codebot_metadata VALUES ('q','b','c'); END",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "DROP TABLE mine",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "DROP TABLE IF EXISTS MINE",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "CREATE VIRTUAL TABLE ft USING fts5(a)",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "DROP TABLE ft",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "SELECT * FROM pragma_page_size",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [
+    "notes"
+   ],
+   "sql": "SELECT * FROM pragma_table_info('notes')",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "write",
+   "provision": true,
+   "protectedTables": [
+    "NOTES"
+   ],
+   "sql": "DROP TABLE notes",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT name FROM sqlite_master ORDER BY name",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "PRAGMA foreign_keys",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "integrity-check",
+   "databasePath": "{{DIR}}/a.db"
+  }
+ },
+ {
+  "request": {
+   "kind": "integrity-check",
+   "databasePath": "{{DIR}}/missing.db"
+  }
+ },
+ {
+  "setup": {
+   "file": "junk.db",
+   "text": "this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding this is not a database file at all, just text padding "
+  }
+ },
+ {
+  "request": {
+   "kind": "integrity-check",
+   "databasePath": "{{DIR}}/junk.db"
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/junk.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT 1",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "close",
+   "databasePath": "{{DIR}}/a.db"
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/a.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT count(*) FROM notes",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "setup": {
+   "file": "newer.db",
+   "sql": [
+    "CREATE TABLE t(a)",
+    "INSERT INTO t VALUES (1)",
+    "PRAGMA user_version = 2"
+   ]
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/newer.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT * FROM t",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/newer.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "INSERT INTO t VALUES (2)",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "setup": {
+   "file": "old.db",
+   "sql": [
+    "CREATE TABLE t(a)",
+    "INSERT INTO t VALUES (1)"
+   ]
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/old.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT * FROM t",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/old.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "INSERT INTO t VALUES (2)",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 65536,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/old.db",
+   "mode": "read",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "SELECT 1",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 100,
+    "busyTimeoutMs": 2000
+   }
+  }
+ },
+ {
+  "setup": {
+   "file": "small.db",
+   "sql": [
+    "CREATE TABLE t(a)"
+   ]
+  }
+ },
+ {
+  "request": {
+   "kind": "statement",
+   "databasePath": "{{DIR}}/small.db",
+   "mode": "write",
+   "provision": false,
+   "protectedTables": [],
+   "sql": "CREATE TABLE big AS WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c WHERE x<100000) SELECT x, hex(randomblob(500)) h FROM c",
+   "parameters": [],
+   "limits": {
+    "maxRows": 500,
+    "maxResultBytes": 256000,
+    "maxCellChars": 2000,
+    "maxPageCount": 50,
+    "busyTimeoutMs": 2000
+   }
+  }
+ }
+]

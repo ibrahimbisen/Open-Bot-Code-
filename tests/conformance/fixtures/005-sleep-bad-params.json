@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "sleep-bad-params",
+  "source": "sample",
+  "method": "debug.sleep",
+  "params": {
+    "ms": "soon"
+  },
+  "events": [],
+  "outcome": {
+    "error": {
+      "code": -32602,
+      "message": "ms must be a number"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "name": "explorer-roots-windows",
+  "source": "sample",
+  "method": "explorer:roots",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "agentId": "agent-win"
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "roots": [
+        {
+          "path": "C:\\work",
+          "name": "work"
+        }
+      ],
+      "separator": "\\"
+    }
+  }
+}

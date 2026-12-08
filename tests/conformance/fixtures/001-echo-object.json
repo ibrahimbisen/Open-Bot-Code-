@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "name": "echo-object",
+  "source": "sample",
+  "method": "echo",
+  "params": {
+    "a": 1,
+    "b": [
+      "x",
+      null
+    ]
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "a": 1,
+      "b": [
+        "x",
+        null
+      ]
+    }
+  }
+}

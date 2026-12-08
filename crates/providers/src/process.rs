@@ -1,0 +1,390 @@
+//! Provider CLI process handling: spawn targets for every platform, environment, stderr
+//! diagnostics, exit explanation and process-tree kill. No `unsafe`: process groups use
+//! `CommandExt::process_group`, and signals go through the `kill` / `taskkill` programs.
+
+use std::path::PathBuf;
+use std::process::Stdio;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
+
+use regex::Regex;
+use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
+use tokio::sync::{mpsc, watch};
+
+pub const STDERR_END_WAIT: Duration = Duration::from_millis(250);
+pub const GROUP_KILL_GRACE: Duration = Duration::from_secs(2);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Platform {
+    Windows,
+    Unix,
+}
+
+impl Platform {
+    pub const fn current() -> Platform {
+        if cfg!(windows) { Platform::Windows } else { Platform::Unix }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpawnTarget {
+    pub command: String,
+    pub args: Vec<String>,
+    /// Windows only: pass `args` without Rust's own quoting (`cmd.exe /s /c "..."`).
+    pub windows_verbatim: bool,
+}
+
+/// Port of `cliSpawnTarget`. `.bat` and `.cmd` launchers must run through `cmd.exe`.
+pub fn cli_spawn_target(executable: &str, argv: &[String], platform: Platform, comspec: Option<&str>) -> SpawnTarget {
+    let launcher = platform == Platform::Windows && {
+        let lower = executable.to_ascii_lowercase();
+        lower.ends_with(".bat") || lower.ends_with(".cmd")
+    };
+    if !launcher {
+        return SpawnTarget { command: executable.into(), args: argv.to_vec(), windows_verbatim: false };
+    }
+    let mut parts = vec![format!("\"{}\"", executable.replace('%', "%%cd:~,%"))];
+    parts.extend(argv.iter().map(|argument| batch_argument(argument)));
+    SpawnTarget {
+        command: comspec.map(str::trim).filter(|value| !value.is_empty()).unwrap_or("cmd.exe").into(),
+        args: vec!["/d".into(), "/s".into(), "/c".into(), format!("\"{}\"", parts.join(" "))],
+        windows_verbatim: true,
+    }
+}
+
+fn batch_argument(argument: &str) -> String {
+    static SAFE: OnceLock<Regex> = OnceLock::new();
+    let safe = SAFE.get_or_init(|| Regex::new(r"^[\w\-.,/:=@+\\]+$").unwrap());
+    if safe.is_match(argument) {
+        return argument.to_string();
+    }
+    let mut quoted = String::from("\"");
+    let mut backslashes = 0usize;
+    for character in argument.chars() {
+        if character == '\\' {
+            backslashes += 1;
+        } else {
+            if character == '"' {
+                quoted.push_str(&"\\".repeat(backslashes));
+                quoted.push('"');
+            }
+            backslashes = 0;
+        }
+        if character == '%' {
+            quoted.push_str("%%cd:~,%");
+        } else {
+            quoted.push(character);
+        }
+    }
+    quoted.push_str(&"\\".repeat(backslashes));
+    quoted.push('"');
+    quoted
+}
+
+/// Port of `codexEnvironment`: the inherited environment plus `extra`, minus the app sandbox marker.
+pub fn codex_environment(
+    inherited: impl IntoIterator<Item = (String, String)>,
+    extra: &[(String, String)],
+) -> Vec<(String, String)> {
+    let mut env: Vec<(String, String)> = inherited.into_iter().collect();
+    for (key, value) in extra {
+        env.retain(|(existing, _)| existing != key);
+        env.push((key.clone(), value.clone()));
+    }
+    env.retain(|(key, _)| !key.eq_ignore_ascii_case("CODEX_WINDOWS_REGISTERED_CORE"));
+    env
+}
+
+#[derive(Debug, Clone)]
+pub struct SpawnSpec {
+    pub executable: String,
+    pub args: Vec<String>,
+    /// Full child environment (already merged). Built by [`codex_environment`] or the caller.
+    pub env: Vec<(String, String)>,
+    pub cwd: Option<PathBuf>,
+    /// Human name used in exit messages, such as "Codex App Server".
+    pub label: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExitInfo {
+    pub code: Option<i32>,
+    pub signal: Option<i32>,
+    /// Crash record, or the last stderr record, with the log timestamp removed.
+    pub detail: Option<String>,
+    pub message: String,
+}
+
+pub struct ProviderProcess {
+    pub pid: Option<u32>,
+    stop_tx: mpsc::UnboundedSender<()>,
+    exited: watch::Receiver<Option<ExitInfo>>,
+}
+
+pub struct Spawned {
+    pub process: ProviderProcess,
+    pub stdin: ChildStdin,
+    pub stdout: ChildStdout,
+    /// Redacted stderr records, one per diagnostic.
+    pub diagnostics: mpsc::UnboundedReceiver<String>,
+}
+
+fn crash_record() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"\bpanicked at\b|^(?:\S+\s+)?FATAL\s|^(?:[A-Za-z]*Error|error|fatal)(?: ?\[[^\]]+\])?:\s*\S").unwrap()
+    })
+}
+
+fn log_timestamp() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?\s+").unwrap())
+}
+
+pub fn redact_diagnostic(message: &str) -> String {
+    static TOKEN: OnceLock<Regex> = OnceLock::new();
+    static EMAIL: OnceLock<Regex> = OnceLock::new();
+    let token = TOKEN.get_or_init(|| Regex::new(r"(?i)(?:sk|sess|Bearer|token)[-_a-zA-Z0-9.=]{8,}").unwrap());
+    let email = EMAIL.get_or_init(|| Regex::new(r"(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}").unwrap());
+    let step = token.replace_all(message, "[redacted]");
+    email.replace_all(&step, "[redacted-email]").into_owned()
+}
+
+#[derive(Default)]
+struct StderrState {
+    last: Option<String>,
+    crash: Option<String>,
+}
+
+/// Starts the CLI. Fails with the OS error when the executable cannot start.
+pub fn spawn_provider(spec: &SpawnSpec) -> std::io::Result<Spawned> {
+    let target = cli_spawn_target(
+        &spec.executable,
+        &spec.args,
+        Platform::current(),
+        std::env::var("ComSpec").ok().as_deref(),
+    );
+    let mut command = Command::new(&target.command);
+    #[cfg(windows)]
+    {
+        if target.windows_verbatim {
+            for argument in &target.args {
+                command.raw_arg(argument);
+            }
+        } else {
+            command.args(&target.args);
+        }
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    #[cfg(not(windows))]
+    {
+        command.args(&target.args);
+    }
+    #[cfg(unix)]
+    command.process_group(0);
+    command
+        .env_clear()
+        .envs(spec.env.iter().map(|(key, value)| (key, value)))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    if let Some(cwd) = &spec.cwd {
+        command.current_dir(cwd);
+    }
+    let mut child = command.spawn()?;
+    let pid = child.id();
+    let stdin = child.stdin.take().expect("piped stdin");
+    let stdout = child.stdout.take().expect("piped stdout");
+    let stderr = child.stderr.take().expect("piped stderr");
+
+    let (diag_tx, diagnostics) = mpsc::unbounded_channel();
+    let state = Arc::new(Mutex::new(StderrState::default()));
+    let stderr_done = tokio::spawn(read_stderr(stderr, diag_tx, state.clone()));
+    let (stop_tx, mut stop_rx) = mpsc::unbounded_channel::<()>();
+    let (exit_tx, exited) = watch::channel(None);
+    let label = spec.label.clone();
+    tokio::spawn(async move {
+        let status = tokio::select! {
+            status = child.wait() => status,
+            _ = stop_rx.recv() => {
+                kill_tree(&mut child, pid).await;
+                child.wait().await
+            }
+        };
+        // The process group must not outlive its leader (`endProcessGroupOnExit`).
+        #[cfg(unix)]
+        if let Some(pid) = pid {
+            signal_group(pid, "TERM").await;
+            tokio::spawn(async move {
+                tokio::time::sleep(GROUP_KILL_GRACE).await;
+                signal_group(pid, "KILL").await;
+            });
+        }
+        let _ = tokio::time::timeout(STDERR_END_WAIT, stderr_done).await;
+        let (code, signal) = match &status {
+            Ok(status) => (status.code(), exit_signal(status)),
+            Err(_) => (None, None),
+        };
+        let detail = {
+            let state = state.lock().unwrap();
+            state
+                .crash
+                .clone()
+                .or_else(|| state.last.clone())
+                .map(|text| log_timestamp().replace(&text, "").into_owned())
+        };
+        let message = match (signal, code) {
+            (Some(signal), _) => format!("{label} exited with signal {signal}."),
+            (None, Some(0)) => format!("{label} exited with code 0."),
+            (None, Some(code)) => format!("{label} exited with code {code}."),
+            (None, None) => format!("{label} exited with code unknown."),
+        };
+        let _ = exit_tx.send(Some(ExitInfo { code, signal, detail, message }));
+    });
+    Ok(Spawned { process: ProviderProcess { pid, stop_tx, exited }, stdin, stdout, diagnostics })
+}
+
+#[cfg(unix)]
+fn exit_signal(status: &std::process::ExitStatus) -> Option<i32> {
+    use std::os::unix::process::ExitStatusExt;
+    status.signal()
+}
+
+#[cfg(not(unix))]
+fn exit_signal(_: &std::process::ExitStatus) -> Option<i32> {
+    None
+}
+
+async fn read_stderr(stderr: ChildStderr, tx: mpsc::UnboundedSender<String>, state: Arc<Mutex<StderrState>>) {
+    let mut lines = BufReader::new(stderr).lines();
+    // A line longer than the pipe buffer is still one record; invalid UTF-8 is replaced.
+    while let Ok(Some(line)) = lines.next_line().await {
+        let message = redact_diagnostic(strip_ansi(&line).trim());
+        if message.is_empty() {
+            continue;
+        }
+        {
+            let mut state = state.lock().unwrap();
+            if crash_record().is_match(&message) {
+                state.crash = Some(message.clone());
+            }
+            state.last = Some(message.clone());
+        }
+        let _ = tx.send(message);
+    }
+}
+
+fn strip_ansi(text: &str) -> String {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new("\u{1b}(?:\\[[0-9;?]*[ -/]*[@-~]|[@-Z\\\\-_])").unwrap()).replace_all(text, "").into_owned()
+}
+
+impl ProviderProcess {
+    /// Asks the supervisor to end the whole process tree. Returns when the process has exited.
+    pub async fn stop(&self) -> ExitInfo {
+        let _ = self.stop_tx.send(());
+        self.wait_exit().await
+    }
+
+    pub async fn wait_exit(&self) -> ExitInfo {
+        let mut exited = self.exited.clone();
+        loop {
+            if let Some(info) = exited.borrow_and_update().clone() {
+                return info;
+            }
+            if exited.changed().await.is_err() {
+                return ExitInfo { code: None, signal: None, detail: None, message: "process supervisor ended".into() };
+            }
+        }
+    }
+
+    pub fn exit_watch(&self) -> watch::Receiver<Option<ExitInfo>> {
+        self.exited.clone()
+    }
+
+    pub fn has_exited(&self) -> bool {
+        self.exited.borrow().is_some()
+    }
+}
+
+#[cfg(unix)]
+async fn signal_group(leader: u32, signal: &str) -> bool {
+    Command::new("kill")
+        .args([format!("-{signal}"), "--".into(), format!("-{leader}")])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .await
+        .map(|status| status.success())
+        .unwrap_or(false)
+}
+
+async fn kill_tree(child: &mut Child, pid: Option<u32>) {
+    #[cfg(unix)]
+    if let Some(pid) = pid {
+        signal_group(pid, "TERM").await;
+        if tokio::time::timeout(GROUP_KILL_GRACE, child.wait()).await.is_ok() {
+            return;
+        }
+        signal_group(pid, "KILL").await;
+    }
+    #[cfg(windows)]
+    if let Some(pid) = pid {
+        let root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
+        let taskkill = std::path::Path::new(&root).join("System32").join("taskkill.exe");
+        // Exit code 128 means the process was already gone.
+        let _ = Command::new(taskkill).args(["/pid", &pid.to_string(), "/T", "/F"]).status().await;
+    }
+    let _ = child.start_kill();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn posix_target_is_direct() {
+        let target = cli_spawn_target("/usr/bin/codex", &["app-server".into()], Platform::Unix, None);
+        assert_eq!(target.command, "/usr/bin/codex");
+        assert!(!target.windows_verbatim);
+    }
+
+    #[test]
+    fn windows_cmd_launcher_goes_through_cmd() {
+        let target = cli_spawn_target(
+            "C:\\Users\\a b\\codex.CMD",
+            &["app-server".into(), "-c".into(), "model=\"x y\"".into(), "--listen".into(), "stdio://".into()],
+            Platform::Windows,
+            None,
+        );
+        assert_eq!(target.command, "cmd.exe");
+        assert_eq!(&target.args[..3], ["/d", "/s", "/c"]);
+        assert_eq!(
+            target.args[3],
+            "\"\"C:\\Users\\a b\\codex.CMD\" app-server -c \"model=\"\"x y\"\"\" --listen stdio://\""
+        );
+        assert!(target.windows_verbatim);
+    }
+
+    #[test]
+    fn windows_exe_is_direct_and_percent_is_escaped() {
+        assert!(!cli_spawn_target("C:\\codex.exe", &[], Platform::Windows, None).windows_verbatim);
+        assert_eq!(batch_argument("50%"), "\"50%%cd:~,%\"");
+    }
+
+    #[test]
+    fn environment_drops_sandbox_marker_case_insensitively() {
+        let env = codex_environment(
+            vec![("PATH".into(), "/bin".into()), ("codex_windows_registered_core".into(), "1".into())],
+            &[("A".into(), "b".into())],
+        );
+        assert_eq!(env, vec![("PATH".to_string(), "/bin".to_string()), ("A".to_string(), "b".to_string())]);
+    }
+
+    #[test]
+    fn diagnostics_are_redacted() {
+        assert_eq!(redact_diagnostic("bad sk-abcdefghij1234 for a@b.com"), "bad [redacted] for [redacted-email]");
+    }
+}

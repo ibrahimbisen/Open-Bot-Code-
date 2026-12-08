@@ -14,6 +14,7 @@ import {
   type AgentDatabaseHostProcess,
 } from "./agent-database-protocol";
 import { AgentDatabaseSupervisor } from "./agent-database-supervisor";
+import { resolveRustDatabaseHostBinary } from "../../main/rust-bridge/db";
 import { AgentTables } from "./agent-tables";
 
 const HOST = resolve(import.meta.dirname, "agent-database-host.ts");
@@ -23,14 +24,15 @@ let root = "";
 const children: ChildProcess[] = [];
 const opened: AgentTables[] = [];
 
+// CODEBOT_RUST_DB=1 runs the same tests against the Rust host (CODEBOT_DB_HOST_BIN or a cargo target dir binary).
+const RUST_HOST = process.env.CODEBOT_RUST_DB === "1" ? resolveRustDatabaseHostBinary() : null;
+
 function stdioHost(): AgentDatabaseHostProcess {
-  const child = spawn(
-    process.platform === "win32" ? "node.exe" : "node",
-    ["--disable-warning=ExperimentalWarning", HOST],
-    {
-      stdio: ["pipe", "pipe", "inherit"],
-    },
-  );
+  const child = RUST_HOST
+    ? spawn(RUST_HOST, [], { stdio: ["pipe", "pipe", "inherit"] })
+    : spawn(process.platform === "win32" ? "node.exe" : "node", ["--disable-warning=ExperimentalWarning", HOST], {
+        stdio: ["pipe", "pipe", "inherit"],
+      });
   children.push(child);
   const listeners: ((message: AgentDatabaseHostMessage) => void)[] = [];
   createInterface({ input: child.stdout }).on("line", (line) => {

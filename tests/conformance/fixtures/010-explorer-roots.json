@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "name": "explorer-roots",
+  "source": "sample",
+  "method": "explorer:roots",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "agentId": "agent-1"
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "roots": [
+        {
+          "path": "/work",
+          "name": "work"
+        }
+      ],
+      "separator": "/"
+    }
+  }
+}

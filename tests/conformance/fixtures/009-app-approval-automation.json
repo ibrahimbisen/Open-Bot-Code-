@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "app-approval-automation",
+  "source": "sample",
+  "method": "app:get-approval-automation",
+  "params": null,
+  "events": [],
+  "outcome": {
+    "result": {
+      "defaultAutoApprove": false,
+      "autoApproveOverrides": {
+        "agent-1": true
+      }
+    }
+  }
+}

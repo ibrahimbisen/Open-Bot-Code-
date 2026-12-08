@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "name": "unknown-method",
+  "source": "sample",
+  "method": "no.such.endpoint",
+  "params": {},
+  "events": [],
+  "outcome": {
+    "error": {
+      "code": -32601,
+      "message": "No endpoint named no.such.endpoint."
+    }
+  }
+}

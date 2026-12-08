@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "name": "explorer-stat-missing",
+  "source": "sample",
+  "method": "explorer:stat",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "path": "/work/none"
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": null
+  }
+}

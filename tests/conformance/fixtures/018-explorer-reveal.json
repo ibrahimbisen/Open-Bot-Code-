@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "name": "explorer-reveal",
+  "source": "sample",
+  "method": "explorer:reveal",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "path": "/work/src"
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": null
+  }
+}

@@ -7,6 +7,7 @@ import {
   type AgentDatabaseHostMessage,
   type AgentDatabaseHostProcess,
 } from "../backend/agent-data/agent-database-protocol";
+import { rustDatabaseHostEnabled, spawnRustAgentDatabaseHost } from "./rust-bridge/db";
 
 const logger = createCodeBotLogger("database-check");
 const DAMAGED_FILE_CODES = new Set([11, 26]);
@@ -14,6 +15,7 @@ const DAMAGED_FILE_CODES = new Set([11, 26]);
 const OUTPUT_TAIL_CHARS = 1_900;
 
 export function spawnAgentDatabaseHost(): AgentDatabaseHostProcess {
+  if (rustDatabaseHostEnabled()) return spawnRustAgentDatabaseHost();
   const child = utilityProcess.fork(join(__dirname, "agent-database-host.js"), [], {
     serviceName: "CodeBot databases",
     stdio: ["ignore", "ignore", "pipe"],

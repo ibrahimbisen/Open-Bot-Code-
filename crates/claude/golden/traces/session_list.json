@@ -1,0 +1,35 @@
+[
+ {
+  "sessionId": "e2634420-09b6-41bb-bbbf-3c3e1d260013",
+  "summary": "Pong reply",
+  "lastModified": 0,
+  "fileSize": 15248,
+  "customTitle": "Pong reply",
+  "firstPrompt": "Reply with exactly: pong",
+  "gitBranch": "HEAD",
+  "cwd": "$WORK/plain",
+  "createdAt": 1796756278772
+ },
+ {
+  "sessionId": "33ccf54a-f448-4283-a01d-db4bf5040bdb",
+  "summary": "Pong reply request",
+  "lastModified": 0,
+  "fileSize": 15256,
+  "customTitle": "Pong reply request",
+  "firstPrompt": "Reply with exactly: pong",
+  "gitBranch": "HEAD",
+  "cwd": "$WORK/plain",
+  "createdAt": 1796756208957
+ },
+ {
+  "sessionId": "68a932f4-149b-4a88-9777-78360a7ce4ed",
+  "summary": "Pong reply test",
+  "lastModified": 0,
+  "fileSize": 15283,
+  "customTitle": "Pong reply test",
+  "firstPrompt": "Reply with exactly: pong",
+  "gitBranch": "HEAD",
+  "cwd": "$WORK/plain",
+  "createdAt": 1796756197379
+ }
+]

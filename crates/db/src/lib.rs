@@ -1,0 +1,14 @@
+//! codebot-db: Rust replacement of `src/backend/agent-data/agent-database-host.ts`.
+//!
+//! The host reads one JSON request per line on stdin and writes one JSON
+//! response per line on stdout, after a first `{"kind":"ready"}` line. The
+//! wire format is frozen (see `agent-database-protocol.ts`). The TS supervisor
+//! keeps the kill-on-block deadline: it kills this process if a statement runs
+//! past its deadline, which is why requests are handled strictly one at a time.
+
+pub mod authorizer;
+pub mod host;
+pub mod protocol;
+
+pub use host::Host;
+pub use protocol::{READY_LINE, handle_line};

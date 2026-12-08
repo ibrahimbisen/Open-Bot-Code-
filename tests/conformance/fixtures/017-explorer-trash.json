@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "name": "explorer-trash",
+  "source": "sample",
+  "method": "explorer:trash",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "path": "/work/b.txt"
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": null
+  }
+}

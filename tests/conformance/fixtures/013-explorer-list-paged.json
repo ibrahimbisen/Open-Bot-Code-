@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "name": "explorer-list-paged",
+  "source": "sample",
+  "method": "explorer:list",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "path": "/work",
+      "offset": 100
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "path": "/work",
+      "entries": [],
+      "offset": 100,
+      "total": 100,
+      "more": false
+    }
+  }
+}
