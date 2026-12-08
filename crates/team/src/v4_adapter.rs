@@ -30,7 +30,7 @@ fn matches(cell: &'static OnceLock<Regex>, pattern: &str, text: &str) -> bool {
 fn is_remote_desktop_setup_route(method: &str, path: &str) -> bool {
     method == "POST" && matches!(pathname(path).as_str(), "/v1/remote-screen/setup" | "/v1/remote-screen/test")
 }
-fn is_browser_display_route(method: &str, path: &str) -> bool {
+pub(crate) fn is_browser_display_route(method: &str, path: &str) -> bool {
     method == "GET" && pathname(path) == "/v1/browser/display"
 }
 fn is_browser_load_route(method: &str, path: &str) -> bool {
@@ -39,11 +39,11 @@ fn is_browser_load_route(method: &str, path: &str) -> bool {
 fn is_browser_view_sessions_route(method: &str, path: &str) -> bool {
     method == "POST" && pathname(path) == "/v1/browser/view/sessions"
 }
-fn is_browser_view_session_route(method: &str, path: &str) -> bool {
+pub(crate) fn is_browser_view_session_route(method: &str, path: &str) -> bool {
     static P: OnceLock<Regex> = OnceLock::new();
     method == "DELETE" && matches(&P, r"^/v1/browser/view/sessions/[^/]+$", &pathname(path))
 }
-fn is_queue_edit_route(method: &str, path: &str) -> bool {
+pub(crate) fn is_queue_edit_route(method: &str, path: &str) -> bool {
     static P: OnceLock<Regex> = OnceLock::new();
     method == "POST" && matches(&P, r"^/v1/agents/[^/]+/queue/edit$", &pathname(path))
 }
@@ -435,7 +435,7 @@ fn decode_unread_request(value: &Value) -> Res {
     }
 }
 
-fn decode_scoped_usage_request(value: &Value) -> Res {
+pub(crate) fn decode_scoped_usage_request(value: &Value) -> Res {
     match value.as_object() {
         Some(map) if map.is_empty() => Ok(empty()),
         _ => invalid("Invalid model-scoped usage request."),

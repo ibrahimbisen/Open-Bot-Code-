@@ -22,3 +22,4 @@ pub mod tz;
 pub mod ipc;
 pub mod v4_adapter;
 pub mod marks;
+pub mod webrtc_adapter;

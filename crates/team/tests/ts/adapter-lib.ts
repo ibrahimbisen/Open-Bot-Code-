@@ -115,7 +115,7 @@ export function record(fnTable: FnTable, maximumPerForm: number, source: Sample[
         else if (Array.isArray(v)) sets.push({}, "x", [null]);
         else if (v && typeof v === "object") sets.push([], "x", {}, { zz: 1 });
         for (const set of sets) if (JSON.stringify(set) !== JSON.stringify(v)) mutations.push({ p: node.path, set });
-        if (typeof v === "string") {
+        if (typeof v === "string" && !process.env.NOPAD) {
           let previous = status(apply(base, { p: node.path, set: { $pad: 1 } }));
           for (const length of LENGTHS) {
             const below = status(apply(base, { p: node.path, set: { $pad: length } }));

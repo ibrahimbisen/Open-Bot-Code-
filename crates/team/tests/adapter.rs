@@ -152,3 +152,73 @@ fn v3_adapter() {
     });
     assert!(count > 10_000, "{count}");
 }
+
+#[test]
+fn webrtc_adapters_and_http_codecs() {
+    use codebot_team::v4_adapter::{Adapter, RequestOptions, ResponseOptions, V4, V5, V6, V7, V8};
+    use codebot_team::webrtc_adapter as w;
+    let all = ResponseOptions {
+        history_extent: true,
+        ui_blocks: true,
+        subagents: true,
+        prompt_multi_select: true,
+        video_generation: true,
+        usage_tertiary: true,
+        usage_groups: true,
+        usage_read_failed: true,
+        agent_pending_runtime: true,
+        memory_changes: true,
+        queue_hold: true,
+        queue_hold_sign_in: true,
+        ..Default::default()
+    };
+    let adapters: [(&str, Adapter); 5] = [("w4", V4), ("w5", V5), ("w6", V6), ("w7", V7), ("w8", V8)];
+    let request = |preserve, model| RequestOptions { preserve_semantic_tags: preserve, agent_create_model: model };
+    let count = replay_adapter("adapter-webrtc.json", |name, s: &AdapterSample, input: &Value| {
+        let (version, function) = name.split_once('.').unwrap();
+        let none = ResponseOptions::default();
+        let jtext = |r: Result<Value, codebot_team::error::ProtocolError>| text(r);
+        if let Some((_, adapter)) = adapters.iter().find(|(v, _)| *v == version) {
+            return match function {
+                "encReq" => jtext(adapter.webrtc_encode_request(&s.method, &s.path, input, &request(false, false))),
+                "decReq" => jtext(adapter.webrtc_decode_request(&s.method, &s.path, input, &request(false, false))),
+                "encRes" => jtext(adapter.webrtc_encode_response(&s.method, &s.path, s.status, input, &none)),
+                "decRes" => jtext(adapter.webrtc_decode_response(&s.method, &s.path, s.status, input)),
+                "encReqM" => jtext(adapter.webrtc_encode_request(&s.method, &s.path, input, &request(true, true))),
+                "decReqM" => jtext(adapter.webrtc_decode_request(&s.method, &s.path, input, &request(false, true))),
+                "encResX" => jtext(adapter.webrtc_encode_response(&s.method, &s.path, s.status, input, &all)),
+                other => panic!("unknown function {version}.{other}"),
+            };
+        }
+        match (version, function) {
+            ("w3", "encReq") => text(w::v3_encode_request(&s.method, &s.path, input, false)),
+            ("w3", "encReqP") => text(w::v3_encode_request(&s.method, &s.path, input, true)),
+            ("w3", "decReq") => text(w::v3_decode_request(&s.method, &s.path, input, false)),
+            ("w3", "decReqP") => text(w::v3_decode_request(&s.method, &s.path, input, true)),
+            ("w3", "encRes") => text(w::v3_encode_response(&s.method, &s.path, s.status, input, false)),
+            ("w3", "encResP") => text(w::v3_encode_response(&s.method, &s.path, s.status, input, true)),
+            ("w3", "decRes") => text(w::v3_decode_response(&s.method, &s.path, s.status, input)),
+            ("w9", "encReq") => text(w::v9_webrtc_encode_request(&s.method, &s.path, input, &request(false, false))),
+            ("w9", "encReqM") => text(w::v9_webrtc_encode_request(&s.method, &s.path, input, &request(false, true))),
+            ("w9", "decReq") => text(w::v9_webrtc_decode_request(&s.method, &s.path, input, &request(false, false))),
+            ("w9", "decRes") => text(w::v9_webrtc_decode_response(&s.method, &s.path, s.status, input)),
+            ("w10", "decRes") => text(w::v10_webrtc_decode_response(&s.method, &s.path, s.status, input)),
+            (h, function) if h.starts_with('h') => {
+                let codec = w::team_http_codec(h[1..].parse().ok());
+                let with = |options: ResponseOptions| w::HttpCodecOptions { agent_create_model: true, response: options };
+                match function {
+                    "encReq" => flat(codec.encode_request(&s.method, &s.path, input, &with(none))),
+                    "decReq" => text(codec.decode_request(&s.method, &s.path, input, &with(ResponseOptions { preserve_semantic_tags: true, ..none }))),
+                    "encRes" => {
+                        let options = if h[1..].parse::<u8>().unwrap() >= 7 && h != "h1" { all } else { none };
+                        flat(codec.encode_response(&s.method, &s.path, s.status, input, &with(options)))
+                    }
+                    "decRes" => text(codec.decode_response(&s.method, &s.path, s.status, input)),
+                    other => panic!("unknown function {h}.{other}"),
+                }
+            }
+            _ => panic!("unknown function {name}"),
+        }
+    });
+    assert!(count > 20_000, "{count}");
+}
