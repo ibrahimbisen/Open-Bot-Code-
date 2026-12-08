@@ -233,3 +233,30 @@ mod unix {
         assert!(error.to_string().contains("exited"), "{error}");
     }
 }
+
+mod host_wiring {
+    use codebot_remote::host::{Host, Request};
+    use serde_json::json;
+    use tokio::sync::mpsc;
+
+    async fn call(host: &Host, id: u32, method: &str, params: serde_json::Value) -> serde_json::Value {
+        host.respond(Request { id: json!(id), method: method.into(), params }).await
+    }
+
+    #[tokio::test]
+    async fn rest_methods_need_a_running_runtime_and_supervision_needs_setup() {
+        let (tx, _rx) = mpsc::channel(8);
+        let host = Host::new(tx);
+        for method in ["remote.setup", "remote.bootstrap", "remote.displays", "remote.switchDisplay"] {
+            let reply = call(&host, 1, method, json!({ "displayId": "x" })).await;
+            assert_eq!(reply["error"]["code"], "NOT_RUNNING", "{method}");
+        }
+        assert_eq!(call(&host, 2, "remote.test", json!({ "action": "bogus" })).await["error"]["code"], "INVALID_PARAMS");
+        assert_eq!(call(&host, 3, "cua.state", json!({})).await["error"]["code"], "NOT_SUPERVISING");
+        let reply = call(&host, 4, "cua.supervise", json!({ "executable": null, "endpoint": { "kind": "unix-socket", "directory": "/tmp/never" }, "platform": "darwin", "hostBundleId": "h" })).await;
+        assert_eq!(reply["result"]["state"]["status"], "driver-missing");
+        let reply = call(&host, 5, "cua.state", json!({})).await;
+        assert_eq!(reply["result"]["state"]["message"], "status.computerUse.driverMissing");
+        host.shutdown().await;
+    }
+}

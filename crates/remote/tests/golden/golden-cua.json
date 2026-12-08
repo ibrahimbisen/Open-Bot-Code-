@@ -1,0 +1,426 @@
+{
+  "scenarios": [
+    {
+      "name": "ready",
+      "state": {
+        "status": "ready",
+        "permissions": [
+          {
+            "id": "screen-recording",
+            "granted": true
+          },
+          {
+            "id": "accessibility",
+            "granted": true
+          }
+        ],
+        "message": null
+      },
+      "states": [
+        {
+          "status": "ready",
+          "permissions": [
+            {
+              "id": "screen-recording",
+              "granted": true
+            },
+            {
+              "id": "accessibility",
+              "granted": true
+            }
+          ],
+          "message": null
+        }
+      ],
+      "missing": [],
+      "running": true,
+      "mcpServerForProviders": {
+        "id": "codebot-computer-use",
+        "name": "computer_use",
+        "transport": "stdio",
+        "enabled": true,
+        "command": "/fake/cua-driver",
+        "args": [
+          "mcp",
+          "--socket",
+          "<DIR>/tap.sock"
+        ],
+        "env": [
+          {
+            "key": "CUA_DRIVER_EMBEDDED",
+            "value": "1"
+          },
+          {
+            "key": "CUA_DRIVER_RS_TELEMETRY_ENABLED",
+            "value": "0"
+          },
+          {
+            "key": "CUA_DRIVER_RS_UPDATE_CHECK",
+            "value": "0"
+          }
+        ],
+        "envPassthrough": [
+          "HOME",
+          "USER",
+          "TMPDIR"
+        ],
+        "workingDirectory": "",
+        "url": "",
+        "headers": []
+      }
+    },
+    {
+      "name": "screen-only",
+      "state": {
+        "status": "permissions-required",
+        "permissions": [
+          {
+            "id": "screen-recording",
+            "granted": true
+          },
+          {
+            "id": "accessibility",
+            "granted": false
+          }
+        ],
+        "message": null
+      },
+      "states": [
+        {
+          "status": "permissions-required",
+          "permissions": [
+            {
+              "id": "screen-recording",
+              "granted": true
+            },
+            {
+              "id": "accessibility",
+              "granted": false
+            }
+          ],
+          "message": null
+        }
+      ],
+      "missing": [
+        "accessibility"
+      ],
+      "running": false,
+      "mcpServerForProviders": null
+    },
+    {
+      "name": "none",
+      "state": {
+        "status": "permissions-required",
+        "permissions": [
+          {
+            "id": "screen-recording",
+            "granted": false
+          },
+          {
+            "id": "accessibility",
+            "granted": false
+          }
+        ],
+        "message": null
+      },
+      "states": [],
+      "missing": [
+        "screen-recording",
+        "accessibility"
+      ],
+      "running": false,
+      "mcpServerForProviders": null
+    },
+    {
+      "name": "read-fails",
+      "state": {
+        "status": "error",
+        "permissions": [
+          {
+            "id": "screen-recording",
+            "granted": false
+          },
+          {
+            "id": "accessibility",
+            "granted": false
+          }
+        ],
+        "message": "The Computer Use driver did not answer. boom"
+      },
+      "states": [
+        {
+          "status": "error",
+          "permissions": [
+            {
+              "id": "screen-recording",
+              "granted": false
+            },
+            {
+              "id": "accessibility",
+              "granted": false
+            }
+          ],
+          "message": "The Computer Use driver did not answer. boom"
+        }
+      ],
+      "missing": [],
+      "running": true,
+      "mcpServerForProviders": null
+    },
+    {
+      "name": "unsupported",
+      "state": {
+        "status": "unsupported",
+        "permissions": [
+          {
+            "id": "screen-recording",
+            "granted": false
+          },
+          {
+            "id": "accessibility",
+            "granted": false
+          }
+        ],
+        "message": "Computer Use is available on macOS, Windows and Linux."
+      },
+      "states": [],
+      "missing": [],
+      "running": false,
+      "mcpServerForProviders": null
+    },
+    {
+      "name": "driver-missing",
+      "state": {
+        "status": "driver-missing",
+        "permissions": [
+          {
+            "id": "screen-recording",
+            "granted": false
+          },
+          {
+            "id": "accessibility",
+            "granted": false
+          }
+        ],
+        "message": "This build of OpenBot Code carries no Computer Use driver."
+      },
+      "states": [],
+      "missing": [],
+      "running": false,
+      "mcpServerForProviders": null
+    }
+  ],
+  "permissionResults": [
+    {
+      "input": {
+        "structuredContent": {
+          "screen_recording": true,
+          "accessibility": true
+        }
+      },
+      "darwin": [
+        {
+          "id": "screen-recording",
+          "granted": true
+        },
+        {
+          "id": "accessibility",
+          "granted": true
+        }
+      ],
+      "linux": []
+    },
+    {
+      "input": {
+        "structuredContent": {
+          "screenRecording": "granted",
+          "accessibility": "authorized"
+        }
+      },
+      "darwin": [
+        {
+          "id": "screen-recording",
+          "granted": true
+        },
+        {
+          "id": "accessibility",
+          "granted": true
+        }
+      ],
+      "linux": []
+    },
+    {
+      "input": {
+        "structuredContent": {
+          "screen_capture": {
+            "granted": true
+          },
+          "accessibility": "denied"
+        }
+      },
+      "darwin": [
+        {
+          "id": "screen-recording",
+          "granted": true
+        },
+        {
+          "id": "accessibility",
+          "granted": false
+        }
+      ],
+      "linux": []
+    },
+    {
+      "input": {
+        "screenCapture": false,
+        "accessibility": true
+      },
+      "darwin": [
+        {
+          "id": "screen-recording",
+          "granted": false
+        },
+        {
+          "id": "accessibility",
+          "granted": true
+        }
+      ],
+      "linux": []
+    },
+    {
+      "input": {
+        "structuredContent": "nope",
+        "screen_recording": true
+      },
+      "darwin": [
+        {
+          "id": "screen-recording",
+          "granted": true
+        },
+        {
+          "id": "accessibility",
+          "granted": false
+        }
+      ],
+      "linux": []
+    },
+    {
+      "input": {
+        "structuredContent": {}
+      },
+      "darwin": [
+        {
+          "id": "screen-recording",
+          "granted": false
+        },
+        {
+          "id": "accessibility",
+          "granted": false
+        }
+      ],
+      "linux": []
+    },
+    {
+      "input": "text",
+      "darwin": [
+        {
+          "id": "screen-recording",
+          "granted": false
+        },
+        {
+          "id": "accessibility",
+          "granted": false
+        }
+      ],
+      "linux": []
+    },
+    {
+      "input": null,
+      "darwin": [
+        {
+          "id": "screen-recording",
+          "granted": false
+        },
+        {
+          "id": "accessibility",
+          "granted": false
+        }
+      ],
+      "linux": []
+    },
+    {
+      "input": {
+        "structuredContent": {
+          "screen_recording": 1,
+          "accessibility": "yes"
+        }
+      },
+      "darwin": [
+        {
+          "id": "screen-recording",
+          "granted": false
+        },
+        {
+          "id": "accessibility",
+          "granted": false
+        }
+      ],
+      "linux": []
+    }
+  ],
+  "waylandCases": [
+    {
+      "input": {
+        "structuredContent": {
+          "checks": [
+            {
+              "name": "wayland_backend",
+              "status": "fail"
+            }
+          ]
+        }
+      },
+      "failed": true
+    },
+    {
+      "input": {
+        "structuredContent": {
+          "checks": [
+            {
+              "name": "wayland_backend",
+              "status": "pass"
+            }
+          ]
+        }
+      },
+      "failed": false
+    },
+    {
+      "input": {
+        "structuredContent": {
+          "checks": [
+            {
+              "name": "other",
+              "status": "fail"
+            }
+          ]
+        }
+      },
+      "failed": false
+    },
+    {
+      "input": {
+        "structuredContent": {}
+      },
+      "failed": false
+    },
+    {
+      "input": {},
+      "failed": false
+    },
+    {
+      "input": null,
+      "failed": false
+    }
+  ]
+}

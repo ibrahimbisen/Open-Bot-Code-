@@ -313,7 +313,7 @@ fn write_private(path: &Path, text: &str) -> std::io::Result<()> {
 }
 
 /// What the launcher waits on before it calls a process "up": `ready(port)`. Real Sunshine answers HTTPS with a pinned
-/// certificate (TODO port `waitForHttps`); the default only checks that the TCP port accepts.
+/// certificate (`api::sunshine_ready`); `tcp_ready` only checks that the TCP port accepts (tests).
 pub type ReadyFn = Arc<dyn Fn(u32) -> Pin<Box<dyn Future<Output = bool> + Send>> + Send + Sync>;
 
 pub fn tcp_ready() -> ReadyFn {
@@ -356,6 +356,7 @@ pub struct Launcher {
     opts: LaunchOptions,
     spawner: Arc<dyn Spawner>,
     ready: ReadyFn,
+    moonlight_ready: Option<ReadyFn>,
     events: mpsc::Sender<ProcEvent>,
     sunshine: Option<Supervised>,
     moonlight: Option<Supervised>,
@@ -372,7 +373,13 @@ struct Flags {
 
 impl Launcher {
     pub fn new(opts: LaunchOptions, spawner: Arc<dyn Spawner>, ready: ReadyFn, events: mpsc::Sender<ProcEvent>) -> Self {
-        Self { opts, spawner, ready, events, sunshine: None, moonlight: None, running: None, flags: Arc::default(), pumps: JoinSet::new() }
+        Self { opts, spawner, ready, moonlight_ready: None, events, sunshine: None, moonlight: None, running: None, flags: Arc::default(), pumps: JoinSet::new() }
+    }
+
+    /// Use another readiness check for Moonlight Web (default: the same as Sunshine's).
+    pub fn with_moonlight_ready(mut self, ready: ReadyFn) -> Self {
+        self.moonlight_ready = Some(ready);
+        self
     }
 
     pub fn running(&self) -> Option<&Running> {
@@ -453,7 +460,8 @@ impl Launcher {
             if proc.is_some_and(|p| p.exit().is_some()) {
                 return Err(RemoteError::Start { stage: name, reason: format!("{name} exited before it answered on port {port}") });
             }
-            if (self.ready)(port).await {
+            let check = if is_sunshine { &self.ready } else { self.moonlight_ready.as_ref().unwrap_or(&self.ready) };
+            if check(port).await {
                 return Ok(());
             }
             if tokio::time::Instant::now() >= deadline {
@@ -468,7 +476,7 @@ impl Launcher {
         for (k, v) in extra {
             env.insert((*k).to_string(), (*v).to_string());
         }
-        SpawnSpec { program: PathBuf::from(program), args, cwd: Path::new(program).parent().map(Path::to_path_buf), env }
+        SpawnSpec { program: PathBuf::from(program), args, cwd: Path::new(program).parent().map(Path::to_path_buf), env, pipe_stdin: false }
     }
 
     /// Start Sunshine (up to three attempts, new ports each time), then Moonlight Web. Stops everything on failure.

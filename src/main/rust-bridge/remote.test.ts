@@ -27,3 +27,30 @@ describe("rust remote host adapter", () => {
     }
   });
 });
+
+describe("rust remote host driver supervision", () => {
+  it.skipIf(!built || process.platform === "win32")(
+    "supervises a missing driver without starting anything",
+    async () => {
+      const host = new RustRemoteHost(binary);
+      try {
+        await expect(host.cuaState()).rejects.toMatchObject({ code: "NOT_SUPERVISING" });
+        const snapshot = await host.supervise({
+          executable: null,
+          endpoint: { kind: "unix-socket", directory: "/tmp/codebot-cua-test-never-created" },
+          supported: true,
+          hostBundleId: "com.example.host",
+          platform: "darwin",
+        });
+        expect(snapshot.state.status).toBe("driver-missing");
+        expect(snapshot.running).toBe(false);
+        const { state } = await host.cuaState();
+        expect(state.status).toBe("driver-missing");
+        await expect(host.setup()).rejects.toMatchObject({ code: "NOT_RUNNING" });
+        await expect(host.bootstrap()).rejects.toMatchObject({ code: "NOT_RUNNING" });
+      } finally {
+        host.close();
+      }
+    },
+  );
+});

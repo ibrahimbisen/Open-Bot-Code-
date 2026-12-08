@@ -25,6 +25,8 @@ pub struct SpawnSpec {
     pub cwd: Option<PathBuf>,
     /// Added on top of the parent environment.
     pub env: HashMap<String, String>,
+    /// Keep a piped stdin open (the cua driver exits when it closes). Default: stdin is /dev/null.
+    pub pipe_stdin: bool,
 }
 
 /// Replaceable so tests (and the host) can use fakes instead of the real programs.
@@ -37,7 +39,7 @@ pub struct RealSpawner;
 impl Spawner for RealSpawner {
     fn spawn(&self, spec: &SpawnSpec) -> std::io::Result<Child> {
         let mut cmd = Command::new(&spec.program);
-        cmd.args(&spec.args).envs(&spec.env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+        cmd.args(&spec.args).envs(&spec.env).stdin(if spec.pipe_stdin { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
         if let Some(cwd) = &spec.cwd {
             cmd.current_dir(cwd);
         }
@@ -86,6 +88,10 @@ impl Supervised {
             let code = tokio::select! {
                 status = child.wait() => status.ok().and_then(|s| s.code()),
                 () = task_stop.cancelled() => {
+                    // A piped stdin means "exit when I close": give the child a moment to leave on its own.
+                    if child.stdin.take().is_some() {
+                        let _ = tokio::time::timeout(Duration::from_millis(1_500), child.wait()).await;
+                    }
                     let _ = child.start_kill();
                     let _ = child.wait().await;
                     None

@@ -29,7 +29,7 @@ pub enum DaemonError {
     Io(String),
 }
 
-trait Duplex: AsyncRead + AsyncWrite + Unpin + Send {}
+pub(crate) trait Duplex: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Duplex for T {}
 
 type Conn = BufReader<Box<dyn Duplex>>;
@@ -39,7 +39,7 @@ pub struct DaemonClient {
     conn: Mutex<Option<Conn>>,
 }
 
-async fn open(path: &str) -> std::io::Result<Box<dyn Duplex>> {
+pub(crate) async fn open(path: &str) -> std::io::Result<Box<dyn Duplex>> {
     #[cfg(unix)]
     {
         Ok(Box::new(tokio::net::UnixStream::connect(path).await?))

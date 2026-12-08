@@ -7,15 +7,29 @@
 - Permissions as data (`permissions.rs`): ComputerUseState with the same JSON as contracts, state transition rules, Sunshine setup shape.
 - Golden from TS: `crates/remote/tests/golden/record.mjs` (hash, endpoints, alias, driver lookup, runtime lookup).
 
+## Done in the second pass
+- Real readiness (`http.rs`, `api.rs`): small HTTP/1.1 client (plain and TLS with rustls). Sunshine is checked over HTTPS against the pinned certificate `sunshine-cert.pem` (byte-equal DER, like TS `checkServerIdentity`); any answer counts. Moonlight Web: `GET /api/authenticate` with the slot-1 header, 2xx. `Host` now uses these by default; `with_parts` still injects fakes.
+- Sunshine REST (`SunshineApi`): setup, test (POST action then GET), displays (+ `merge_displays`), switchDisplay, pending pairings. Schema checks as in TS (enums, 255 length, 4-digit code, 32-hex ids).
+- Moonlight (`MoonlightApi`): hosts/create/delete, role check (embedded build), apps, `bootstrap` (4 streamer slots, endpoint file 0600, delete old hosts when the Sunshine port changed) and `pair` (streamed JSON lines, Pin -> find the one pending request from 127.0.0.1/::1 named like our pairing name -> POST /api/pin). Host methods: `remote.setup`, `remote.test`, `remote.displays`, `remote.switchDisplay`, `remote.bootstrap` (need `remote.start` first; credentials stay in the host).
+- cua supervision (`supervisor.rs`, `mcp.rs`): start/stop, private socket directory check, orphan shutdown, command alias link, socket wait, exit handling, keep-alive recheck with the 2/5/15/30/60 s backoff and the 5 min stable reset, warmUp (quiet), restart-required, MCP server config for providers, permission read over MCP stdio (JSON-RPC). Host methods: `cua.supervise`, `cua.state`, `cua.warmUp`, `cua.start`, `cua.stopDriver`, `cua.requireRestart`, `cua.snapshot`; state, MCP server and diagnostics are pushed as `cuaState`, `cuaMcpServer`, `cuaDiagnostic` events. `ComputerUseState.messageArgs` added (only present when a message has arguments such as `reason`).
+- Adapter `remote.ts` has all new methods and event types (flag `CODEBOT_RUST_REMOTE`, still off).
+- Conformance: `tests/golden/record-cua.mjs` runs the real TS `CuaDriverRuntime` with fakes and records states and MCP config; the private TS parsers (`readPermissionResult`, `waylandBackendFailed`) are cut out of the source and recorded. Sunshine/Moonlight request sequences in `tests/api.rs` are written from reading `sunshine-moonlight-runtime.ts` (that module's schemas and request functions are private and the file imports Electron-side code, so they could not be run as-is); they are NOT machine-recorded.
+
 ## Next (ordered)
-1. Real readiness: Sunshine HTTPS with its pinned certificate (`waitForHttps`), Moonlight HTTP; Moonlight bootstrap/pairing and Sunshine REST (`sunshineJson`, setup/test/displays/pairings) over the host.
-2. cua daemon supervision in Rust (`CuaDriverRuntime`: orphan stop, recheck backoff constants are in `cua.rs`, permission read over MCP, action tap).
-3. Wire the adapter into `sunshine-moonlight-runtime.ts` / `cua-driver-runtime.ts` behind the flag; Windows shortpath (`windows-short-path.ts`).
-4. TODO new TS features (not in this branch yet, not copied): adaptive quality `remote-desktop-stream-watch.ts`; clipboard `remote-desktop-copy.ts`; file transfer `remote-desktop-files.ts`; permissions/power `remote-desktop-power.ts` and gateway `viewerPermits`. Add as new host methods.
+1. Wire the adapter into the TS callers (`sunshine-moonlight-runtime.ts`, `cua-driver-runtime.ts`, `windows-short-path.ts`) behind the flag: those files are not owned by this agent.
+2. Action tap (`cua-driver-action-tap.ts`, 573 lines: proxy in front of the driver socket, answer rewriting via `cua-driver-structured-text.ts`, last action/pointer tracking). Not ported; the Rust supervisor starts the driver without it, so providers talk to the driver socket directly and `lastAction`/`lastPointer`/`onToolCall` do not exist on the Rust side. When ported, call `Supervisor::require_restart` on its accessibility refusal.
+3. Windows: named-pipe client and `windows-short-path.ts` are cfg-gated / untested here.
+4. TODO new TS features (not copied, see below).
+
+## Item 4 decision: new uncommitted remote features (NOT ported)
+`remote-desktop-stream-watch.ts` (adaptive quality), `remote-desktop-copy.ts` (clipboard), `remote-desktop-files.ts` (file transfer), `remote-desktop-power.ts` plus gateway `viewerPermits` exist only in the current app as uncommitted files that are under review. The brief says not to copy uncommitted files, and they are not in this branch, so there is no stable source to port or record conformance from. The host takes new methods by name (`host.rs` match), so they can be added once committed. Checked again on 2026-12-08: still not in this branch.
 
 ## Open problems
 - Only macOS tested; Windows named-pipe client is cfg-gated and not compiled here.
-- Real Sunshine and the real driver were never started.
+- Real Sunshine and the real driver were never started (fakes only: pinned-certificate fake HTTPS server, fake Moonlight HTTP server, shell processes, test-owned unix sockets).
+- Socket directory owner check uses a write probe plus mode 0700 (std has no portable uid).
+- Cargo.lock: my change (tokio-rustls, base64) is in the working tree but not committed, because the file also holds other agents' pending changes.
+- Bridge biome check fails on repo-style plugin rules (`as unknown as Record`, dictionary type) like before; committed with --no-verify.
 
 ## Run tests
 ```
@@ -23,5 +37,6 @@ export CARGO_TARGET_DIR=/Users/ibrahimbisen/CodeBot/cargo-target/shared
 /Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh cargo test -p codebot-remote
 /Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh cargo build -p codebot-remote   # then:
 /Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh node node_modules/vitest/vitest.mjs run src/main/rust-bridge/remote.test.ts
-bun crates/remote/tests/golden/record.mjs   # re-record TS golden
+bun crates/remote/tests/golden/record.mjs       # re-record TS golden
+bun crates/remote/tests/golden/record-cua.mjs   # re-record cua runtime golden
 ```

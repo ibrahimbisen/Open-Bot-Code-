@@ -32,6 +32,9 @@ pub struct ComputerUseState {
     pub permissions: Vec<ComputerUsePermission>,
     /// Message key plus arguments, rendered by TypeScript. `None` means no message.
     pub message: Option<String>,
+    /// Values for `{placeholders}` of the message (for example `reason`). Left out of the JSON when empty.
+    #[serde(default, rename = "messageArgs", skip_serializing_if = "Option::is_none")]
+    pub message_args: Option<serde_json::Value>,
 }
 
 /// Permissions the platform needs before the driver is usable (macOS only).
@@ -51,24 +54,24 @@ pub fn initial_state(platform: &str, supported: bool, driver_found: bool) -> Com
     } else {
         (ComputerUseStatus::PermissionsRequired, None)
     };
-    ComputerUseState { status, permissions: ungranted(platform), message }
+    ComputerUseState { status, permissions: ungranted(platform), message, message_args: None }
 }
 
 pub fn error_state(platform: &str, message_key: &str) -> ComputerUseState {
-    ComputerUseState { status: ComputerUseStatus::Error, permissions: ungranted(platform), message: Some(message_key.to_string()) }
+    ComputerUseState { status: ComputerUseStatus::Error, permissions: ungranted(platform), message: Some(message_key.to_string()), message_args: None }
 }
 
 /// What the runtime does once the daemon answered a permission read (cua-driver-runtime.ts `state()`).
 pub fn state_from_read(platform: &str, permissions: Vec<ComputerUsePermission>, wayland_input_refused: bool, was_ready_before_grant: bool) -> ComputerUseState {
     let granted = required_permissions(platform).iter().all(|id| permissions.iter().any(|p| p.id == *id && p.granted));
     if !granted {
-        return ComputerUseState { status: ComputerUseStatus::PermissionsRequired, permissions, message: None };
+        return ComputerUseState { status: ComputerUseStatus::PermissionsRequired, permissions, message: None, message_args: None };
     }
     if was_ready_before_grant {
-        return ComputerUseState { status: ComputerUseStatus::RestartRequired, permissions, message: None };
+        return ComputerUseState { status: ComputerUseStatus::RestartRequired, permissions, message: None, message_args: None };
     }
     let message = wayland_input_refused.then(|| "status.computerUse.inputRefused".to_string());
-    ComputerUseState { status: ComputerUseStatus::Ready, permissions, message }
+    ComputerUseState { status: ComputerUseStatus::Ready, permissions, message, message_args: None }
 }
 
 /// Ids still missing, in platform order (`missingPermissions()` in TS).

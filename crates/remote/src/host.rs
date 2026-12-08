@@ -2,11 +2,14 @@
 //! `{"id":1,"ok":false,"error":{"code","message"}}`. Process output and exits are pushed as `{"event":"remote","payload":...}`.
 //! Same framing as `codebot-os-host`. Secrets (passwords, tokens) are never echoed.
 
+use crate::api::{self, ApiError, Diag, LocalDisplay, MoonlightApi, SunshineApi};
 use crate::cua::{self, ArtifactInput};
 use crate::daemon::{DaemonClient, DaemonError};
 use crate::lock;
 use crate::permissions::{self, ComputerUsePermission};
+use crate::mcp::{McpPermissionReader, PermissionReader};
 use crate::process::{ProcEvent, RealSpawner, Spawner};
+use crate::supervisor::{self, Supervisor};
 use crate::sunshine::{self, LaunchOptions, Launcher, ReadyFn};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -101,31 +104,94 @@ struct StartParams {
     env: HashMap<String, String>,
 }
 
+fn not_running() -> HostError {
+    HostError { code: "NOT_RUNNING", message: "the remote desktop runtime is not running".into() }
+}
+
 pub struct Host {
     spawner: Arc<dyn Spawner>,
-    ready: ReadyFn,
+    /// Test override; `None` means the real checks (pinned HTTPS for Sunshine, HTTP for Moonlight Web).
+    ready: Option<ReadyFn>,
     events: mpsc::Sender<Value>,
     daemon: Mutex<Option<Arc<DaemonClient>>>,
     launcher: Mutex<Option<Launcher>>,
+    session: Mutex<Option<Session>>,
+    supervisor: Mutex<Option<Supervisor>>,
+    reader: Arc<dyn PermissionReader>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SuperviseParams {
+    executable: Option<PathBuf>,
+    command_alias: Option<PathBuf>,
+    endpoint: cua::Endpoint,
+    #[serde(default = "yes")]
+    supported: bool,
+    #[serde(default)]
+    host_bundle_id: String,
+    platform: String,
+    #[serde(default)]
+    env: HashMap<String, String>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// What the REST calls need after `remote.start`.
+#[derive(Clone)]
+struct Session {
+    sunshine: SunshineApi,
+    moonlight: MoonlightApi,
+    pairing_name: String,
+    state_dir: PathBuf,
+    sunshine_http_port: u32,
+    selected_display_id: Option<String>,
+    events: mpsc::Sender<ProcEvent>,
+}
+
+impl From<ApiError> for HostError {
+    fn from(e: ApiError) -> Self {
+        HostError { code: e.code(), message: e.to_string() }
+    }
 }
 
 impl Host {
     pub fn new(events: mpsc::Sender<Value>) -> Self {
-        Self::with_parts(events, Arc::new(RealSpawner), sunshine::tcp_ready())
+        Self::build(events, Arc::new(RealSpawner), None)
     }
 
     /// Fakes for tests: a spawner that starts stand-in programs and a readiness check that never touches a real service.
     pub fn with_parts(events: mpsc::Sender<Value>, spawner: Arc<dyn Spawner>, ready: ReadyFn) -> Self {
-        Self { spawner, ready, events, daemon: Mutex::new(None), launcher: Mutex::new(None) }
+        Self::build(events, spawner, Some(ready))
+    }
+
+    fn build(events: mpsc::Sender<Value>, spawner: Arc<dyn Spawner>, ready: Option<ReadyFn>) -> Self {
+        Self { spawner, ready, events, daemon: Mutex::new(None), launcher: Mutex::new(None), session: Mutex::new(None), supervisor: Mutex::new(None), reader: Arc::new(McpPermissionReader) }
     }
 
     pub async fn shutdown(&self) {
         if let Some(client) = self.daemon.lock().await.take() {
             client.close().await;
         }
+        self.session.lock().await.take();
+        if let Some(sup) = self.supervisor.lock().await.take() {
+            sup.shutdown().await;
+        }
         if let Some(mut launcher) = self.launcher.lock().await.take() {
             launcher.stop(Duration::from_secs(5)).await;
         }
+    }
+
+    /// Tests: answer permission reads without a real driver.
+    pub fn with_permission_reader(mut self, reader: Arc<dyn PermissionReader>) -> Self {
+        self.reader = reader;
+        self
+    }
+
+    async fn supervisor(&self) -> Result<Supervisor, HostError> {
+        self.supervisor.lock().await.clone().ok_or(HostError { code: "NOT_SUPERVISING", message: "call cua.supervise first".into() })
     }
 
     async fn client(&self, socket_path: Option<String>) -> Arc<DaemonClient> {
@@ -138,6 +204,12 @@ impl Host {
             return fresh;
         }
         slot.get_or_insert_with(|| Arc::new(DaemonClient::new(|| None))).clone()
+    }
+
+    async fn session(&self) -> Result<Session, HostError> {
+        let guard = self.session.lock().await;
+        let s = guard.as_ref().ok_or_else(not_running)?;
+        Ok(s.clone())
     }
 
     pub async fn call(&self, method: &str, params: Value) -> Result<Value, HostError> {
@@ -225,6 +297,55 @@ impl Host {
                 Ok(Value::Null)
             }
 
+            "cua.supervise" => {
+                let p: SuperviseParams = parse(&params)?;
+                let mut slot = self.supervisor.lock().await;
+                if let Some(old) = slot.take() {
+                    old.shutdown().await;
+                }
+                let mut options = supervisor::Options::new(p.executable, p.endpoint, &p.platform, p.supported, &p.host_bundle_id);
+                options.command_alias = p.command_alias;
+                options.extra_env = p.env;
+                let (tx, mut rx) = mpsc::channel::<supervisor::Event>(256);
+                let out = self.events.clone();
+                tokio::spawn(async move {
+                    while let Some(event) = rx.recv().await {
+                        let payload = match event {
+                            supervisor::Event::State(state) => json!({ "kind": "cuaState", "state": state }),
+                            supervisor::Event::McpServer(server) => json!({ "kind": "cuaMcpServer", "server": server }),
+                            supervisor::Event::Diagnostic(line) => json!({ "kind": "cuaDiagnostic", "line": line }),
+                        };
+                        if out.send(json!({ "event": "remote", "payload": payload })).await.is_err() {
+                            break;
+                        }
+                    }
+                });
+                let sup = Supervisor::new(options, self.spawner.clone(), self.reader.clone(), tx, Arc::new(std::sync::atomic::AtomicBool::new(false)));
+                let snapshot = sup.snapshot();
+                *slot = Some(sup);
+                Ok(snapshot)
+            }
+            "cua.state" => Ok(json!({ "state": self.supervisor().await?.state().await })),
+            "cua.warmUp" => {
+                let sup = self.supervisor().await?;
+                sup.warm_up().await;
+                Ok(sup.snapshot())
+            }
+            "cua.start" => {
+                let sup = self.supervisor().await?;
+                sup.start().await.map_err(|message| HostError { code: "START_FAILED", message })?;
+                Ok(sup.snapshot())
+            }
+            "cua.stopDriver" => {
+                self.supervisor().await?.stop().await;
+                Ok(Value::Null)
+            }
+            "cua.requireRestart" => {
+                self.supervisor().await?.require_restart().await;
+                Ok(Value::Null)
+            }
+            "cua.snapshot" => Ok(self.supervisor().await?.snapshot()),
+
             "remote.passwordHash" => Ok(json!({ "hash": sunshine::password_hash(text("password").ok_or_else(|| bad("password"))?, text("salt").ok_or_else(|| bad("salt"))?) })),
             "remote.resolveRuntime" => {
                 let base = PathBuf::from(text("rootBase").ok_or_else(|| bad("rootBase"))?);
@@ -260,7 +381,11 @@ impl Host {
                         }
                     }
                 });
-                let mut launcher = Launcher::new(
+                let state_dir = p.state_dir.clone();
+                let (username, password, header, pairing_name, selected) = (p.username.clone(), p.password.clone(), p.header.clone(), p.pairing_name.clone(), p.selected_display_id.clone());
+                let sunshine_ready = self.ready.clone().unwrap_or_else(|| api::sunshine_ready(state_dir.clone()));
+                let moonlight_ready = self.ready.clone().unwrap_or_else(|| api::moonlight_ready(header.clone()));
+                let launcher = Launcher::new(
                     LaunchOptions {
                         paths: p.paths,
                         state_dir: p.state_dir,
@@ -277,14 +402,55 @@ impl Host {
                         poll: Duration::from_millis(200),
                     },
                     self.spawner.clone(),
-                    self.ready.clone(),
-                    tx,
-                );
+                    sunshine_ready,
+                    tx.clone(),
+                )
+                .with_moonlight_ready(moonlight_ready);
+                let mut launcher = launcher;
                 let running = launcher.start().await?;
                 *slot = Some(launcher);
+                *self.session.lock().await = Some(Session {
+                    sunshine: SunshineApi { https_port: sunshine::https_port(running.sunshine_base_port), username, password, cert_path: state_dir.join("sunshine-cert.pem") },
+                    moonlight: MoonlightApi { port: running.moonlight_port, header },
+                    pairing_name,
+                    state_dir,
+                    sunshine_http_port: sunshine::http_port(running.sunshine_base_port),
+                    selected_display_id: selected,
+                    events: tx,
+                });
                 Ok(serde_json::to_value(running).unwrap_or(Value::Null))
             }
+            "remote.setup" => Ok(serde_json::to_value(self.session().await?.sunshine.setup().await?).unwrap_or(Value::Null)),
+            "remote.test" => {
+                let action = text("action").filter(|a| ["start", "status", "stop"].contains(a)).ok_or_else(|| bad("action"))?;
+                let session = self.session().await?;
+                let status = session.sunshine.test(action, session.selected_display_id.as_deref()).await?;
+                Ok(serde_json::to_value(status).unwrap_or(Value::Null))
+            }
+            "remote.displays" => {
+                let local: Vec<LocalDisplay> = match params.get("local") {
+                    Some(list) => serde_json::from_value(list.clone()).map_err(|e| bad(e.to_string()))?,
+                    None => vec![],
+                };
+                let native = self.session().await?.sunshine.native_displays().await?;
+                Ok(json!({ "displays": api::merge_displays(&native, &local) }))
+            }
+            "remote.switchDisplay" => {
+                let id = text("displayId").ok_or_else(|| bad("displayId"))?;
+                let mut guard = self.session.lock().await;
+                let session = guard.as_mut().ok_or_else(not_running)?;
+                session.sunshine.switch_display(id).await?;
+                session.selected_display_id = Some(id.to_string());
+                Ok(Value::Null)
+            }
+            "remote.bootstrap" => {
+                let session = self.session().await?;
+                let diag = Diag(Some(session.events.clone()));
+                let done = session.moonlight.bootstrap(&session.sunshine, &session.pairing_name, &session.state_dir, session.sunshine_http_port, &diag).await?;
+                Ok(json!({ "hostId": done.host_id, "hostIds": done.host_ids, "desktopAppId": done.desktop_app_id }))
+            }
             "remote.stop" => {
+                self.session.lock().await.take();
                 if let Some(mut launcher) = self.launcher.lock().await.take() {
                     launcher.stop(Duration::from_secs(5)).await;
                 }

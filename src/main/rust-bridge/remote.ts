@@ -31,6 +31,8 @@ export interface RemoteComputerUseState {
   status: "unsupported" | "driver-missing" | "permissions-required" | "restart-required" | "ready" | "error";
   permissions: { id: RemoteMacPermissionId; granted: boolean }[];
   message: string | null;
+  /** Values for the `{placeholders}` of `message` (for example `reason`). */
+  messageArgs?: Record<string, string>;
 }
 
 export type CuaEndpoint = { kind: "unix-socket"; directory: string } | { kind: "windows-pipe"; name: string };
@@ -61,9 +63,62 @@ export interface RemoteRunning {
   webrtc: { min: number; max: number };
 }
 
+export interface RemoteMcpServer {
+  id: string;
+  name: string;
+  transport: "stdio";
+  enabled: boolean;
+  command: string;
+  args: string[];
+  env: { key: string; value: string }[];
+  envPassthrough: string[];
+  workingDirectory: string;
+  url: string;
+  headers: { key: string; value: string }[];
+}
+
 export type RemoteProcessEvent =
   | { kind: "output"; name: "sunshine" | "moonlight"; line: string }
-  | { kind: "exited"; name: "sunshine" | "moonlight"; code: number | null };
+  | { kind: "exited"; name: "sunshine" | "moonlight"; code: number | null }
+  | { kind: "cuaState"; state: RemoteComputerUseState }
+  | { kind: "cuaMcpServer"; server: RemoteMcpServer | null }
+  | { kind: "cuaDiagnostic"; line: string };
+
+export interface RemoteSuperviseParams {
+  executable: string | null;
+  commandAlias?: string | null;
+  endpoint: CuaEndpoint;
+  supported: boolean;
+  hostBundleId: string;
+  platform: "darwin" | "win32" | "linux";
+  /** Agent display environment added to the parent environment of the driver. */
+  env?: Record<string, string>;
+}
+
+export interface RemoteCuaSnapshot {
+  state: RemoteComputerUseState;
+  running: boolean;
+  mcpServer: RemoteMcpServer | null;
+}
+
+export interface RemoteSunshineSetup {
+  hostName: string;
+  username: string;
+  screenRecording: "allowed" | "blocked";
+  accessibility: "allowed" | "blocked";
+  guiSession: "allowed" | "blocked";
+  displays: "allowed" | "unavailable" | "failed";
+  restartRequired: boolean;
+}
+
+export interface RemoteLocalDisplay {
+  id: string;
+  label: string;
+  width: number;
+  height: number;
+  primary: boolean;
+  origin?: [number, number] | null;
+}
 
 export class RemoteHostError extends Error {
   constructor(
@@ -169,6 +224,29 @@ export class RustRemoteHost {
     return this.call("cua.close");
   }
 
+  // Driver supervision (CuaDriverRuntime): state, MCP server and diagnostics arrive as `cua*` process events.
+  supervise(params: RemoteSuperviseParams): Promise<RemoteCuaSnapshot> {
+    return this.call("cua.supervise", params as unknown as Record<string, unknown>);
+  }
+  cuaState(): Promise<{ state: RemoteComputerUseState }> {
+    return this.call("cua.state");
+  }
+  cuaWarmUp(): Promise<RemoteCuaSnapshot> {
+    return this.call("cua.warmUp");
+  }
+  cuaStart(): Promise<RemoteCuaSnapshot> {
+    return this.call("cua.start");
+  }
+  cuaStopDriver(): Promise<null> {
+    return this.call("cua.stopDriver");
+  }
+  cuaRequireRestart(): Promise<null> {
+    return this.call("cua.requireRestart");
+  }
+  cuaSnapshot(): Promise<RemoteCuaSnapshot> {
+    return this.call("cua.snapshot");
+  }
+
   // Remote desktop (Sunshine + Moonlight Web).
   passwordHash(password: string, salt: string): Promise<{ hash: string }> {
     return this.call("remote.passwordHash", { password, salt });
@@ -194,5 +272,25 @@ export class RustRemoteHost {
   }
   stop(): Promise<null> {
     return this.call("remote.stop");
+  }
+
+  // Sunshine REST and Moonlight pairing, after `start` (credentials and ports stay inside the host).
+  setup(): Promise<RemoteSunshineSetup> {
+    return this.call("remote.setup");
+  }
+  test(
+    action: "start" | "status" | "stop",
+  ): Promise<{ active: boolean; mouse: boolean; keyboard: boolean; code: string }> {
+    return this.call("remote.test", { action });
+  }
+  displays(local: RemoteLocalDisplay[]): Promise<{ displays: Omit<RemoteLocalDisplay, "origin">[] }> {
+    return this.call("remote.displays", { local });
+  }
+  switchDisplay(displayId: string): Promise<null> {
+    return this.call("remote.switchDisplay", { displayId });
+  }
+  /** Moonlight Web: one paired local host per streamer slot, then the Desktop app. Pairing progress arrives as `moonlight` output lines. */
+  bootstrap(): Promise<{ hostId: number; hostIds: number[]; desktopAppId: number }> {
+    return this.call("remote.bootstrap");
   }
 }
