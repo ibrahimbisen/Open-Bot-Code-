@@ -1,0 +1,708 @@
+//! ACP CLI "flavors": the per-agent quirks of `src/backend/acp-flavor*.ts`, as data and pure
+//! predicates. The TS flavor is an object of closures; here a [`Flavor`] value answers the same
+//! questions. Conformance: `tests/acp_helpers.rs` against `tests/fixtures/acp-helpers.cases.json`.
+//!
+//! Not ported yet (kept in TS): the OpenCode `turnFailure` text table, the Antigravity flavor,
+//! `classifyFailure` based fallbacks (Grok turn failure, Hermes cause from provider text), and the
+//! `sdkHarness` hooks.
+
+use std::sync::OnceLock;
+
+use regex::Regex;
+use serde_json::{json, Value};
+
+use crate::acp_config::js_trim;
+
+/// A JSON-RPC error as the ACP SDK's `RequestError`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RequestError {
+    pub code: i64,
+    pub message: String,
+    pub data: Option<Value>,
+}
+
+impl RequestError {
+    pub fn new(code: i64, message: impl Into<String>, data: Option<Value>) -> Self {
+        Self { code, message: message.into(), data }
+    }
+
+    fn data_str(&self, key: &str) -> Option<&str> {
+        self.data.as_ref()?.get(key)?.as_str()
+    }
+}
+
+/// What a flavor predicate may be asked about: a request error, the string `"refusal"`
+/// the client throws when the agent stops without a reason, or any other error text.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FlavorError<'a> {
+    Request(&'a RequestError),
+    Refusal,
+    Other(&'a str),
+}
+
+impl FlavorError<'_> {
+    fn request(&self) -> Option<&RequestError> {
+        match self {
+            FlavorError::Request(e) => Some(e),
+            _ => None,
+        }
+    }
+
+    /// `errorText`: message plus JSON of `data`.
+    pub fn text(&self) -> String {
+        match self {
+            FlavorError::Request(e) => match &e.data {
+                Some(data) => format!("{} {}", e.message, data),
+                None => e.message.clone(),
+            },
+            FlavorError::Refusal => "refusal".into(),
+            FlavorError::Other(text) => (*text).into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Flavor {
+    Default,
+    Cline,
+    Copilot,
+    Grok,
+    Hermes,
+    Cursor,
+    Kimi,
+    Devin,
+    Mistral,
+    OpenCode,
+    CustomOmp,
+    CustomHermes,
+    CustomKimi,
+    CustomKiro,
+    Custom,
+}
+
+/// `customAgentFlavor`: the flavor of a user supplied ACP command (base name, no `.exe|.cmd|.bat`).
+pub fn custom_agent_flavor(command: &str) -> Flavor {
+    let base = command.rsplit(['\\', '/']).next().unwrap_or(command).to_lowercase();
+    let name = ["exe", "cmd", "bat"]
+        .iter()
+        .find_map(|ext| base.strip_suffix(&format!(".{ext}")))
+        .unwrap_or(&base);
+    match name {
+        "omp" => Flavor::CustomOmp,
+        "hermes" => Flavor::CustomHermes,
+        "kimi" => Flavor::CustomKimi,
+        "kiro-cli" => Flavor::CustomKiro,
+        _ => Flavor::Custom,
+    }
+}
+
+fn re(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
+    cell.get_or_init(|| Regex::new(pattern).expect("flavor regex"))
+}
+
+macro_rules! regex_fn {
+    ($name:ident, $pattern:expr) => {
+        fn $name() -> &'static Regex {
+            static CELL: OnceLock<Regex> = OnceLock::new();
+            re(&CELL, $pattern)
+        }
+    };
+}
+
+regex_fn!(copilot_plan_used_up, r"^\s*(?:Add a payment method to continue\.?|Error: You have exceeded your monthly quota(?-u:\b)[^\n]*)\s*$");
+regex_fn!(copilot_plan_used_up_text, r"(?-u:\b)Add a payment method to continue(?-u:\b)|(?-u:\b)exceeded your monthly quota(?-u:\b)");
+regex_fn!(grok_empty_answer, r"(?-u:\b)empty response from model(?-u:\b)");
+regex_fn!(hermes_failure_report, r"^\s*[^\n]+\n\nProvider said: ([^\n]+)");
+regex_fn!(hermes_unknown_execution, r"(?-u:\b)unknown_execution(?-u:\b)");
+regex_fn!(hermes_unsent, r"\(nothing was submitted\)");
+regex_fn!(hermes_gateway, r"^Gateway disconnected(?-u:\b)");
+regex_fn!(cursor_stream_failure, r"(?-u:\b)RetriableError: \[(?:canceled|aborted|unavailable|deadline_exceeded)\] ");
+regex_fn!(cursor_noise, r"^\s*Error: (?:[A-Za-z0-9_$]+: )?WritableIterable is closed\s*$");
+regex_fn!(cursor_sign_in_lost, r"^\n\n(?:Please sign in to continue|Error: \[unauthenticated\] Backend rejected authentication\.[^\n]*)$");
+regex_fn!(cursor_plan_used_up, r"^(?:\n\nUpgrade your plan to continue|\s*Add a payment method to continue\.?\s*)$");
+regex_fn!(cursor_connection_lost, r"^\s*Error: RetriableError: \[(?:canceled|aborted|unavailable|deadline_exceeded)\] [^\n]*\s*$");
+regex_fn!(devin_empty_answer, r"(?-u:\b)The model ended its turn without a response(?-u:\b)");
+regex_fn!(session_already_active, r"(?i)(?-u:\b)session is already active(?-u:\b)");
+regex_fn!(opencode_out_of_memory, r"(?i)(?-u:\b)out of memory(?-u:\b)|(?-u:\b)insufficient memory(?-u:\b)|(?-u:\b)memory limit exceeded(?-u:\b)");
+regex_fn!(nvidia_not_served, r"(?-u:\b)Function '[^']*': Not found for account(?-u:\b)");
+regex_fn!(nvidia_degraded, r"(?i)(?-u:\b)DEGRADED function cannot be invoked(?-u:\b)");
+regex_fn!(nvidia_safety, r"(?i)(?-u:\b)input rejected by content safety screening(?-u:\b)");
+regex_fn!(missing_finish_reason, r"(?-u:\b)missing_finish_reason(?-u:\b)");
+regex_fn!(kimi_tool_call_turn, r"^[0-9]+:");
+
+/// The flavor regexes the client matches against answer chunks and texts, by TS property name.
+pub fn flavor_regex(flavor: Flavor, name: &str) -> Option<&'static Regex> {
+    use Flavor::*;
+    match (flavor, name) {
+        (Copilot, "planUsedUpChunk") => Some(copilot_plan_used_up()),
+        (Grok, "emptyAnswerError") => Some(grok_empty_answer()),
+        (Hermes | CustomHermes, "failureReport") => Some(hermes_failure_report()),
+        (Cursor, "noiseChunk") => Some(cursor_noise()),
+        (Cursor, "signInLostChunk") => Some(cursor_sign_in_lost()),
+        (Cursor, "planUsedUpChunk") => Some(cursor_plan_used_up()),
+        (Cursor, "connectionLostChunk") => Some(cursor_connection_lost()),
+        (Devin, "emptyAnswerError") => Some(devin_empty_answer()),
+        _ => None,
+    }
+}
+
+fn is_hermes(f: Flavor) -> bool {
+    matches!(f, Flavor::Hermes | Flavor::CustomHermes)
+}
+
+fn is_kimi(f: Flavor) -> bool {
+    matches!(f, Flavor::Kimi | Flavor::CustomKimi)
+}
+
+fn is_custom(f: Flavor) -> bool {
+    matches!(f, Flavor::Custom | Flavor::CustomHermes | Flavor::CustomKimi | Flavor::CustomKiro)
+}
+
+/// Boolean-like flags of a flavor (`true`, or `"unconfined"` for `relayStdioMcpServers`), as JSON.
+pub fn flavor_flag(flavor: Flavor, name: &str) -> Value {
+    use Flavor::*;
+    let on = match name {
+        "authRequiredSignsOut" => flavor == Kimi,
+        "keepModelsOnRefreshFailure" => flavor == OpenCode,
+        "processWideModel" => flavor == Cursor,
+        "setsConfigOnlyOnChange" => is_hermes(flavor),
+        "sessionProcesses" => flavor == Mistral,
+        "streamAnswerBeforePromptReturns" | "thoughtsInsideAnswer" | "childSessionUpdates" | "mcpServersPerDirectory" | "reopenKeepsPrompts" => flavor == OpenCode,
+        "unsentBackgroundTurns" | "messagePerId" => is_kimi(flavor) || flavor == OpenCode,
+        "resendsAnswer" | "catalogAsMcpTools" => is_hermes(flavor),
+        "mcpServersLoadWithSession" => flavor == Cursor,
+        "mcpToolsFixedAtStart" => is_kimi(flavor),
+        "compactsItself" => flavor == Copilot,
+        "workspaceAsAdditionalDirectory" => flavor == Mistral,
+        "relayStdioMcpServers" => {
+            return match flavor {
+                Grok => json!("unconfined"),
+                Copilot | OpenCode => json!(true),
+                _ => Value::Null,
+            }
+        }
+        _ => false,
+    };
+    if on { json!(true) } else { Value::Null }
+}
+
+/// Valued settings of a flavor by TS property name (`null` when unset).
+pub fn flavor_value(flavor: Flavor, name: &str) -> Value {
+    use Flavor::*;
+    match (flavor, name) {
+        (Cline, "subagentTools") => json!(["spawn_agent"]),
+        (Hermes | CustomHermes, "subagentTools") if flavor == Hermes => json!(["delegate_task"]),
+        (Kimi, "subagentTools") => json!(["Agent"]),
+        (Copilot, "clientMeta") => json!({"github.com/copilot": {"events": ["session.error", "session.info"]}}),
+        (Grok | Kimi, "turnStallMs") => json!(12 * 60_000),
+        (Grok | OpenCode, "openToolStallMs") => json!(30 * 60_000),
+        (Hermes | CustomHermes, "sessionProcessesBefore") => json!("0.22.3"),
+        (Hermes | CustomHermes, "mcpServerLimit") => json!(16),
+        (Devin, "steerByPromptCapability") => json!("cognition.ai/midTurnPrompts"),
+        (Mistral, "probeCloseDelayMs") => json!(5_000),
+        (Mistral, "effortCategories") => json!(["thought_level", "thinking"]),
+        (OpenCode, "promptMediaBase64Bytes") => json!(8 * 1024 * 1024),
+        (OpenCode, "mcpConnectLimitMs") => json!(30_000),
+        (OpenCode, "contextCompaction") => json!("handoff"),
+        (CustomKiro, "modelConfigId") => json!("model"),
+        (CustomKiro, "mcpToolCallLimitMs") => json!(120_000),
+        _ => Value::Null,
+    }
+}
+
+fn details_is(error: &RequestError, details: &str) -> bool {
+    error.data_str("details") == Some(details)
+}
+
+fn hermes_session_not_found(error: &RequestError) -> Option<bool> {
+    (error.code == -32603 && details_is(error, "not_found")).then_some(true)
+}
+
+fn omp_session_not_found(error: &RequestError, session: &str) -> Option<bool> {
+    (error.code == -32603).then(|| details_is(error, &format!("Unsupported ACP session: {session}")))
+}
+
+fn gemini_session_not_found(error: &RequestError, session: &str) -> Option<bool> {
+    if error.code == -32602 && error.message == format!("Session not found: {session}") {
+        return Some(true);
+    }
+    let details = if error.code == -32603 { error.data_str("details") } else { None };
+    details
+        .is_some_and(|d| d.starts_with(&format!("Invalid session identifier \"{session}\"")))
+        .then_some(true)
+}
+
+/// `sessionNotFound`: Some(true/false) when the flavor knows the code, None to try generic checks.
+pub fn session_not_found(flavor: Flavor, error: &RequestError, session: &str) -> Option<bool> {
+    use Flavor::*;
+    match flavor {
+        Cline => (error.code == -32603).then(|| details_is(error, &format!("session not found: {session}"))),
+        Hermes => hermes_session_not_found(error),
+        Cursor => (error.code == -32602).then(|| error.data_str("message") == Some(&format!("Session \"{session}\" not found"))),
+        Kimi => (error.code == -32602).then(|| error.data_str("session_id") == Some("Session not found")),
+        Devin => (error.code == -32016).then(|| error.data_str("cognition.ai/errorKind") == Some("session_not_found")),
+        Mistral => (error.code == -32602).then(|| error.data_str("session_id") == Some(session)),
+        OpenCode => (error.code == -32602).then(|| {
+            let Some(data) = error.data.as_ref().filter(|d| d.is_object()) else { return false };
+            if data.get("sessionId").and_then(Value::as_str) != Some(session) {
+                return false;
+            }
+            error.message == format!("Invalid params: session not found: {session}")
+                || data.get("cwd").and_then(Value::as_str).is_some_and(|cwd| {
+                    error.message == format!("Invalid params: session {session} does not belong to cwd: {cwd}")
+                })
+        }),
+        CustomOmp => omp_session_not_found(error, session),
+        CustomHermes => hermes_session_not_found(error).or_else(|| omp_session_not_found(error, session)),
+        Custom | CustomKimi | CustomKiro => {
+            gemini_session_not_found(error, session).or_else(|| omp_session_not_found(error, session))
+        }
+        Default | Copilot | Grok => None,
+    }
+}
+
+fn request_with(error: &FlavorError, code: i64, key: &str, value: &str) -> bool {
+    error.request().is_some_and(|e| e.code == code && e.data_str(key) == Some(value))
+}
+
+/// Hermes: the gateway behind the agent dropped.
+pub fn lost_server_until_restart(flavor: Flavor, error: &FlavorError) -> bool {
+    is_hermes(flavor)
+        && error.request().is_some_and(|e| {
+            e.code == -32603 && e.data_str("details").is_some_and(|d| hermes_gateway().is_match(d))
+        })
+}
+
+/// Hermes: the agent refuses every message until restarted.
+pub fn refuses_until_restart(flavor: Flavor, error: &FlavorError) -> bool {
+    is_hermes(flavor) && request_with(error, -32603, "details", "invalid_params")
+}
+
+pub fn session_busy(flavor: Flavor, error: &FlavorError) -> bool {
+    is_hermes(flavor) && request_with(error, -32603, "details", "session_busy")
+}
+
+pub fn config_conflict(flavor: Flavor, error: &FlavorError) -> bool {
+    is_hermes(flavor) && request_with(error, -32603, "details", "revision_conflict")
+}
+
+pub fn stale_session(flavor: Flavor, error: &FlavorError) -> bool {
+    is_kimi(flavor) && request_with(error, -32600, "code", "session.stale")
+}
+
+/// Custom agents: "session is already active" (code -32602).
+pub fn session_still_active(flavor: Flavor, error: &FlavorError) -> bool {
+    is_custom(flavor)
+        && error.request().is_some_and(|e| e.code == -32602 && session_already_active().is_match(&error.text()))
+}
+
+/// OpenCode: the server is still starting (`ServiceUnavailableError`).
+pub fn is_open_code_starting(error: &FlavorError) -> bool {
+    request_with(error, -32603, "errorName", "ServiceUnavailableError")
+}
+
+pub fn is_open_code_internal_failure(error: &FlavorError) -> bool {
+    error.request().is_some_and(|e| e.code == -32603 && e.message == "Internal error: Internal service failure")
+}
+
+pub fn still_starting(flavor: Flavor, error: &FlavorError) -> bool {
+    flavor == Flavor::OpenCode && is_open_code_starting(error)
+}
+
+pub fn server_lost(flavor: Flavor, error: &FlavorError) -> bool {
+    flavor == Flavor::OpenCode && request_with(error, -32603, "errorName", "ServerUnavailable")
+}
+
+/// Kimi: the model change was not written because `config.toml` is not writable.
+pub fn model_set_unsaved(flavor: Flavor, error: &RequestError) -> bool {
+    is_kimi_exact(flavor) && error.code == -32603 && error.data_str("details").is_some_and(|d| d.contains("config.toml"))
+}
+
+fn is_kimi_exact(f: Flavor) -> bool {
+    f == Flavor::Kimi
+}
+
+pub fn config_set_unsaved(flavor: Flavor, error: &RequestError) -> bool {
+    flavor == Flavor::Mistral && error.code == -32602 && error.message.contains("cannot write config file")
+}
+
+/// Messages (English source text of the TS `sourceText` keys).
+pub mod text {
+    pub const ACP_PLAN_USED_UP: &str = "{provider} says that your plan is used up. Choose another model, or upgrade your {provider} plan.";
+    pub const COPILOT_ANSWER_INCOMPLETE: &str = "The model stopped before its answer was complete. Send your message again, or select a different model for this agent.";
+    pub const COPILOT_THINKING_REJECTED: &str = "GitHub Copilot could not use this model: the model did not accept its thinking setting. Select a different model for this agent, then send your message again.";
+    pub const HERMES_TURN_FAILED: &str = "Hermes could not finish this turn. If its reply gives a reason, do what it says. If not, an MCP server of this agent can be unavailable: check it in Marketplace, Apps, then send your message again.";
+    pub const HERMES_REFUSED: &str = "Hermes refused this message before it started. Send it again. If Hermes refuses each message, restart OpenBot Code on the computer that runs this agent.";
+    pub const HERMES_CONNECTION_LOST: &str = "Hermes lost its connection during this message, so it does not know if the work finished. Check what the agent did before you send the message again.";
+    pub const ACP_SERVER_LOST: &str = "{provider} lost its connection. Send your message again.";
+    pub const CURSOR_SIGN_IN_UNUSABLE: &str = "Cursor could not connect to its server with your sign-in. Check your internet connection, then sign in to Cursor again.";
+    pub const CURSOR_NO_MODELS: &str = "Cursor did not send its list of models. Select Connect to sign in to Cursor again. If this message stays, check that your Cursor plan includes models.";
+    pub const ACP_NO_ANSWER: &str = "{provider} ended the turn with no answer. Send the message again, or start a new chat.";
+    pub const ACP_REFUSED_NO_REASON: &str = "{provider} stopped without an answer. Send the message again.";
+    pub const OPENCODE_NO_ANSWER: &str = "The OpenCode model ended the turn with no answer. Try again, or choose another model.";
+    pub const OPENCODE_REASONING_WITHOUT_ANSWER: &str = "The OpenCode model ended the turn after its reasoning, with no answer. Try again, or choose another model.";
+    pub const STEER_TURN_CHANGED: &str = "The active turn changed before this message could be steered.";
+    pub const PLAN_UNANSWERED: &str = "The user did not answer the plan approval, so plan mode is off. Do not edit files yet. Show the plan to the user and wait for their reply.";
+    pub const PLAN_APPROVE: &str = "Approve";
+    pub const PLAN_STOP: &str = "Stop planning";
+
+    /// Fill `{provider}`.
+    pub fn with_provider(template: &str, provider: &str) -> String {
+        template.replace("{provider}", provider)
+    }
+}
+
+fn copilot_name() -> &'static str {
+    "GitHub Copilot"
+}
+
+fn cursor_name() -> &'static str {
+    "Cursor"
+}
+
+fn is_hermes_gateway_lost(error: &FlavorError) -> bool {
+    error.request().is_some_and(|e| {
+        e.code == -32603 && e.data_str("details").is_some_and(|d| hermes_gateway().is_match(d))
+    })
+}
+
+fn is_hermes_refusal(error: &FlavorError) -> bool {
+    request_with(error, -32603, "details", "invalid_params")
+}
+
+fn hermes_turn_failure(error: &FlavorError, detail: &str) -> String {
+    let admitted = match error {
+        FlavorError::Request(e) => e.data_str("details") == Some("admitted_turn_failed"),
+        _ => false,
+    };
+    if admitted {
+        return text::HERMES_TURN_FAILED.into();
+    }
+    if is_hermes_gateway_lost(error) {
+        return text::HERMES_CONNECTION_LOST.into();
+    }
+    if is_hermes_refusal(error) { text::HERMES_REFUSED.into() } else { detail.into() }
+}
+
+/// `turnFailure` for the flavors whose text does not need `classifyFailure` or OpenCode's table.
+/// `label` is the provider label the user sees. None means "this flavor has no turnFailure here".
+pub fn turn_failure(flavor: Flavor, error: &FlavorError, detail: &str, label: &str) -> Option<String> {
+    use Flavor::*;
+    let refusal = |inner: String| {
+        if *error == FlavorError::Refusal {
+            text::with_provider(text::ACP_REFUSED_NO_REASON, label)
+        } else {
+            inner
+        }
+    };
+    match flavor {
+        Copilot => Some(if copilot_plan_used_up_text().is_match(detail) {
+            text::with_provider(text::ACP_PLAN_USED_UP, copilot_name())
+        } else if missing_finish_reason().is_match(detail) {
+            text::COPILOT_ANSWER_INCOMPLETE.into()
+        } else if detail.contains("\"thinking.type.enabled\" is not supported for this model") {
+            text::COPILOT_THINKING_REJECTED.into()
+        } else {
+            detail.into()
+        }),
+        Hermes => Some(hermes_turn_failure(error, detail)),
+        Cursor => Some(if cursor_stream_failure().is_match(&error.text()) {
+            text::with_provider(text::ACP_SERVER_LOST, cursor_name())
+        } else {
+            detail.into()
+        }),
+        // Needs classifyFailure on the detail; the TS client keeps this one.
+        Grok => Some(detail.into()),
+        CustomOmp | Custom | CustomKimi | CustomKiro => Some(refusal(detail.into())),
+        CustomHermes => Some(refusal(hermes_turn_failure(error, detail))),
+        _ => None,
+    }
+}
+
+/// `emptyAnswerFailure`: the message when a turn ended with no answer, None when that is fine.
+pub fn empty_answer_failure(flavor: Flavor, reasoned: bool, answered: bool, showed_plan_or_compaction: bool, label: &str) -> Option<String> {
+    use Flavor::*;
+    match flavor {
+        Grok | Kimi => (!showed_plan_or_compaction).then(|| text::with_provider(text::ACP_NO_ANSWER, label)),
+        OpenCode => Some(if reasoned { text::OPENCODE_REASONING_WITHOUT_ANSWER } else { text::OPENCODE_NO_ANSWER }.into()),
+        CustomOmp | Custom | CustomHermes | CustomKimi | CustomKiro => {
+            (!answered).then(|| text::with_provider(text::ACP_NO_ANSWER, label))
+        }
+        _ => None,
+    }
+}
+
+pub fn no_models_after_retry(flavor: Flavor) -> Option<&'static str> {
+    (flavor == Flavor::Cursor).then_some(text::CURSOR_NO_MODELS)
+}
+
+/// `signInUnusable`: Cursor's "Failed to initialize session services".
+pub fn sign_in_unusable(flavor: Flavor, error: &RequestError) -> Option<&'static str> {
+    (flavor == Flavor::Cursor
+        && error.code == -32603
+        && error.data_str("message") == Some("Failed to initialize session services"))
+    .then_some(text::CURSOR_SIGN_IN_UNUSABLE)
+}
+
+const OPEN_CODE_CAUSES: &[(&str, &str)] = &[
+    ("provider.auth", "authentication"),
+    ("provider.rate-limit", "rate_limit"),
+    ("provider.free-limit", "usage_limit"),
+    ("provider.go-limit", "usage_limit"),
+    ("provider.chatgpt-limit", "usage_limit"),
+    ("provider.quota", "usage_limit"),
+    ("provider.budget-limit", "usage_limit"),
+    ("provider.model-budget-limit", "usage_limit"),
+    ("provider.transport", "network"),
+    ("provider.timeout", "timeout"),
+    ("provider.internal", "provider_unavailable"),
+    ("provider.invalid-output", "provider_internal_error"),
+    ("output-limit", "provider_internal_error"),
+    ("provider.invalid-request", "invalid_request"),
+    ("provider.unsupported-operation", "invalid_request"),
+    ("provider.no-route", "model_not_found"),
+    ("permission.rejected", "permission"),
+    ("ServiceUnavailableError", "provider_unavailable"),
+];
+
+fn hermes_failure_cause(error: &FlavorError) -> Option<&'static str> {
+    let e = error.request()?;
+    if e.data_str("details") != Some("admitted_turn_failed") {
+        return None;
+    }
+    match e.data_str("failure_reason")? {
+        "auth" | "auth_permanent" => Some("authentication"),
+        "billing" => Some("billing"),
+        "rate_limit" | "upstream_rate_limit" => Some("rate_limit"),
+        "overloaded" | "server_error" => Some("provider_unavailable"),
+        "timeout" => Some("timeout"),
+        // Unlisted reasons use classifyFailure on the provider's text (TS only for now).
+        _ => None,
+    }
+}
+
+/// `failureCause` (a telemetry cause code), for the flavors that tell it from the error alone.
+pub fn failure_cause(flavor: Flavor, error: &FlavorError) -> Option<&'static str> {
+    use Flavor::*;
+    let custom_refusal = || (*error == FlavorError::Refusal).then_some("unknown");
+    match flavor {
+        Copilot => copilot_plan_used_up_text().is_match(&error.text()).then_some("usage_limit"),
+        Cursor => cursor_stream_failure().is_match(&error.text()).then_some("network"),
+        Hermes => hermes_failure_cause(error),
+        CustomHermes => custom_refusal().or_else(|| hermes_failure_cause(error)),
+        CustomOmp | Custom | CustomKimi | CustomKiro => custom_refusal(),
+        OpenCode => {
+            let e = error.request()?;
+            if nvidia_safety().is_match(&e.message) {
+                return Some("content_blocked");
+            }
+            if nvidia_not_served().is_match(&e.message) {
+                return Some("model_not_found");
+            }
+            if nvidia_degraded().is_match(&e.message) {
+                return Some("provider_unavailable");
+            }
+            let name = e.data.as_ref()?.get("errorName")?.as_str()?;
+            OPEN_CODE_CAUSES.iter().find(|(k, _)| *k == name).map(|(_, v)| *v)
+        }
+        _ => None,
+    }
+}
+
+/// `lostTurns` of Hermes: (refusal regex hit, unsent regex hit) for a text.
+pub fn hermes_lost_turns(text: &str) -> (bool, bool) {
+    (hermes_unknown_execution().is_match(text), hermes_unsent().is_match(text))
+}
+
+/// `lostTurns.discard`: arguments of the CLI call that drops a lost session.
+pub fn hermes_discard_args(session_id: &str) -> Vec<String> {
+    ["sessions", "discard", session_id, "--yes"].iter().map(|s| (*s).into()).collect()
+}
+
+/// `promptRun`: the id of the user message run an agent reports in a prompt response (Devin).
+pub fn prompt_run(flavor: Flavor, response: &Value) -> Option<String> {
+    if flavor != Flavor::Devin {
+        return None;
+    }
+    response.get("_meta")?.get("cognition.ai/userMessageId")?.as_str().map(str::to_string)
+}
+
+/// `promptUsage` (Grok): usage object of a prompt response.
+pub fn prompt_usage(flavor: Flavor, response: &Value) -> Option<Value> {
+    if flavor != Flavor::Grok {
+        return None;
+    }
+    response.get("_meta")?.get("usage").filter(|u| u.is_object()).cloned()
+}
+
+/// `loadInsteadOfResume.missing` (Hermes): the resume answer carries no `modes`.
+pub fn load_instead_of_resume_missing(response: &Value) -> bool {
+    response.get("modes").is_none_or(Value::is_null)
+}
+
+/// Kimi task turns: ids like `12:abc` that start a background task, and the key without the prefix.
+pub fn kimi_starts_task(tool_call_id: &str, input: &Value) -> bool {
+    kimi_tool_call_turn().is_match(tool_call_id)
+        && input.is_object()
+        && (input.get("run_in_background") == Some(&json!(true)) || input.get("task_id").is_some_and(Value::is_string))
+}
+
+pub fn kimi_tool_call_key(tool_call_id: &str) -> String {
+    kimi_tool_call_turn().replace(tool_call_id, "").into_owned()
+}
+
+/// A retry the agent announces: another try is under way.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RetryNotice {
+    pub session_id: String,
+    pub attempt: i64,
+    pub max_attempts: i64,
+    pub unreachable: bool,
+}
+
+fn unprefixed(method: &str) -> &str {
+    method.strip_prefix('_').unwrap_or(method)
+}
+
+/// Grok `retryNotice` (`x.ai/session_notification` with a `retry_state` update).
+pub fn retry_notice(flavor: Flavor, method: &str, params: &Value) -> Option<RetryNotice> {
+    if flavor != Flavor::Grok || unprefixed(method) != "x.ai/session_notification" {
+        return None;
+    }
+    let update = params.get("update").filter(|u| u.is_object())?;
+    if update.get("sessionUpdate")?.as_str()? != "retry_state" || update.get("type")?.as_str()? != "retrying" {
+        return None;
+    }
+    let unreachable = match update.get("error_type").and_then(Value::as_str)? {
+        "api" | "idle_timeout" => false,
+        "http" => true,
+        _ => return None,
+    };
+    let session = params.get("sessionId")?.as_str()?;
+    Some(RetryNotice {
+        session_id: session.into(),
+        attempt: update.get("attempt")?.as_i64()?,
+        max_attempts: update.get("max_retries")?.as_i64()?,
+        unreachable,
+    })
+}
+
+/// A failed MCP server of a session.
+#[derive(Debug, Clone, PartialEq)]
+pub struct McpServerFailure {
+    pub session_id: String,
+    pub name: String,
+    pub reason: String,
+}
+
+/// Grok `mcpServerFailure` (`x.ai/mcp/server_status`).
+pub fn mcp_server_failure(flavor: Flavor, method: &str, params: &Value) -> Option<McpServerFailure> {
+    if flavor != Flavor::Grok
+        || method != "x.ai/mcp/server_status"
+        || params.get("status")?.as_str()? != "unavailable"
+        || params.get("reason")?.as_str()? != "handshake_failed"
+    {
+        return None;
+    }
+    let reason = params
+        .get("detail")
+        .and_then(Value::as_str)
+        .map(js_trim)
+        .filter(|d| !d.is_empty())
+        .unwrap_or("handshake_failed");
+    Some(McpServerFailure {
+        session_id: params.get("sessionId")?.as_str()?.into(),
+        name: params.get("name")?.as_str()?.into(),
+        reason: reason.into(),
+    })
+}
+
+/// A message the agent sends as its own reply (Copilot session events).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReplyEvent {
+    pub session_id: String,
+    pub reply: String,
+    pub failure: Option<String>,
+}
+
+pub fn reply_event(flavor: Flavor, method: &str, params: &Value) -> Option<ReplyEvent> {
+    if flavor != Flavor::Copilot
+        || unprefixed(method) != "github.com/copilot/sessionEvent"
+        || params.get("agentId").is_some_and(|a| !a.is_null())
+    {
+        return None;
+    }
+    let session = params.get("sessionId")?.as_str()?;
+    let data = params.get("data").filter(|d| d.is_object())?;
+    let message = data.get("message")?.as_str()?;
+    match params.get("type").and_then(Value::as_str)? {
+        "session.error" => Some(ReplyEvent { session_id: session.into(), reply: format!("Error: {message}"), failure: Some(message.into()) }),
+        "session.info" if data.get("infoType").and_then(Value::as_str) == Some("model_retry") => {
+            Some(ReplyEvent { session_id: session.into(), reply: format!("Info: {message}"), failure: None })
+        }
+        _ => None,
+    }
+}
+
+/// OpenCode `retryUpdate`: `(attempt, cause)` from a `session_info_update` with retry metadata.
+pub fn retry_update(flavor: Flavor, update: &Value) -> Option<(i64, &'static str)> {
+    if flavor != Flavor::OpenCode || update.get("sessionUpdate")?.as_str()? != "session_info_update" {
+        return None;
+    }
+    let retry = update.get("_meta")?.get("opencode/retry")?;
+    let error = retry.get("error").filter(|e| e.is_object())?;
+    let attempt = retry.get("attempt")?.as_f64()?;
+    let unreachable = match error.get("type").and_then(Value::as_str)? {
+        "provider.internal" | "provider.timeout" => false,
+        "provider.transport" => true,
+        _ => return None,
+    };
+    let message = error.get("message").and_then(Value::as_str).unwrap_or("");
+    let cause = if unreachable {
+        "unreachable"
+    } else if opencode_out_of_memory().is_match(message) {
+        "outOfMemory"
+    } else {
+        "serverError"
+    };
+    Some(((attempt - 1.0).max(1.0) as i64, cause))
+}
+
+/// `userQuestions.reply` (Grok `x.ai/ask_user_question`): answers by question text.
+pub fn grok_user_questions_reply(questions: &[(String, String)], answers: &std::collections::HashMap<String, Vec<String>>) -> Value {
+    let mut given = serde_json::Map::new();
+    for (id, question) in questions {
+        let Some(list) = answers.get(id) else { continue };
+        let Some((first, more)) = list.split_first() else { continue };
+        let value = if more.is_empty() { json!(first) } else { json!(list) };
+        given.insert(question.clone(), value);
+    }
+    if given.is_empty() {
+        json!({"outcome": "cancelled"})
+    } else {
+        json!({"outcome": "accepted", "answers": given, "annotations": {}})
+    }
+}
+
+/// `planApproval.reply` (Grok `x.ai/exit_plan_mode`) from the first answer.
+pub fn grok_plan_reply(answer: Option<&str>) -> Value {
+    let answer = answer.map(js_trim).filter(|a| !a.is_empty());
+    match answer {
+        None => json!({"outcome": "abandoned", "feedback": text::PLAN_UNANSWERED}),
+        Some(a) if a == text::PLAN_APPROVE => json!({"outcome": "approved"}),
+        Some(a) if a == text::PLAN_STOP => json!({"outcome": "abandoned"}),
+        Some(a) => json!({"outcome": "request_changes", "feedback": a}),
+    }
+}
+
+/// `shownFailureDetail`: at most 200 characters (code points), cut with an ellipsis.
+pub fn shown_failure_detail(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.len() > 200 {
+        let mut out: String = chars[..199].iter().collect();
+        out.push('…');
+        out
+    } else {
+        text.to_string()
+    }
+}
