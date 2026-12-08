@@ -1,3 +1,4 @@
+// biome-ignore-all lint: fixture recorder script, run by hand with bun; it feeds loose JSON to the code under test.
 // Answer samples for the continuation heuristics. English, Portuguese, edge cases (astral chars, CRLF, NBSP, long text).
 const hand: string[] = [
   "",
@@ -273,7 +274,16 @@ const bodiesEn = [
   "not do that",
 ];
 const prefixesEn = ["", "Now, ", "Ok, ", "First ", "Done. ", "Done.\n", "Done - ", "Result: ok. ", "Okay, so "];
-const startersEn = ["let me", "I'll", "I will", "I'm going to", "I am going to", "now let me", "I’ll now", "Next, I will"];
+const startersEn = [
+  "let me",
+  "I'll",
+  "I will",
+  "I'm going to",
+  "I am going to",
+  "now let me",
+  "I’ll now",
+  "Next, I will",
+];
 const suffixesEn = ["", ".", ":", "…", "...", "!", "?", ". Nothing from you.", " now.", " (soon)"];
 const bodiesPt = [
   "rodar os testes",
@@ -289,7 +299,19 @@ const bodiesPt = [
   "começar agora",
   "não fazer isso",
 ];
-const startersPt = ["vou", "eu vou", "irei", "vou agora", "vou já", "vou primeiro", "deixe-me", "deixa eu", "estou", "tô", "estou agora"];
+const startersPt = [
+  "vou",
+  "eu vou",
+  "irei",
+  "vou agora",
+  "vou já",
+  "vou primeiro",
+  "deixe-me",
+  "deixa eu",
+  "estou",
+  "tô",
+  "estou agora",
+];
 const suffixesPt = ["", ".", ":", "…", "...", "!", "?", ". Nada de você.", " depois."];
 
 export function corpus(): string[] {
@@ -299,15 +321,42 @@ export function corpus(): string[] {
       for (const body of bodiesEn)
         for (const suffix of suffixesEn.slice(0, 5)) out.push(`${prefix}${starter} ${body}${suffix}`);
   for (const starter of startersPt)
-    for (const body of bodiesPt)
-      for (const suffix of suffixesPt) out.push(`${starter} ${body}${suffix}`);
-  for (const verb of ["rodando", "verificando", "dando uma olhada", "corrigindo", "baixando", "começando", "investigando"])
+    for (const body of bodiesPt) for (const suffix of suffixesPt) out.push(`${starter} ${body}${suffix}`);
+  for (const verb of [
+    "rodando",
+    "verificando",
+    "dando uma olhada",
+    "corrigindo",
+    "baixando",
+    "começando",
+    "investigando",
+  ])
     for (const suffix of ["…", "...", ".", " os testes…", " os logs...", " depois…"]) out.push(`${verb}${suffix}`);
-  for (const verb of ["Running", "Checking", "Testing", "Looking at", "Looking into", "Looking up", "Fixing", "Pulling", "Re-running", "Rerunning", "Consulting with"])
-    for (const suffix of ["…", "...", ".", " the tests…", " it now...", " once you confirm…"]) out.push(`${verb}${suffix}`);
+  for (const verb of [
+    "Running",
+    "Checking",
+    "Testing",
+    "Looking at",
+    "Looking into",
+    "Looking up",
+    "Fixing",
+    "Pulling",
+    "Re-running",
+    "Rerunning",
+    "Consulting with",
+  ])
+    for (const suffix of ["…", "...", ".", " the tests…", " it now...", " once you confirm…"])
+      out.push(`${verb}${suffix}`);
   for (const verb of ["continue", "keep going", "go on", "carry on", "move on"])
     for (const lead of ["", "Shall I ", "Do you want me to ", "Would you like me to ", "Okay to ", "Ok if I "])
-      for (const rest of ["", " with the next steps", " with the rest of it", " to remaining work", " on step 4", " with the remaining files"])
+      for (const rest of [
+        "",
+        " with the next steps",
+        " with the rest of it",
+        " to remaining work",
+        " on step 4",
+        " with the remaining files",
+      ])
         for (const mark of ["?", "??", " ?", "？", "."]) out.push(`${lead}${verb}${rest}${mark}`);
   return out;
 }

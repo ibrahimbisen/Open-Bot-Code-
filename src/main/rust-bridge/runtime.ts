@@ -1,0 +1,291 @@
+// biome-ignore-all lint/plugin: the sidecar request is generic JSON in and out, like RustBridgeClient.request; the typed wrappers name the shapes the Rust fixtures pin.
+// Adapter for the Rust agent runtime (crate codebot-runtime): the stateful PlanContinuation and ContextBudget,
+// usage cost and usage collection, and the prompt text builders. Off unless CODEBOT_RUST_RUNTIME is set.
+//
+//   CODEBOT_RUST_CORE=1 CODEBOT_RUST_RUNTIME=1   (the sidecar must run: see flags.ts)
+//
+// Rust OWNS the plan chains and the context budgets while the flag is on: there is no per-call TypeScript fallback,
+// because two copies of the state would drift. Decide once at start (`createRustRuntime` returns null when the flag
+// is off or the sidecar is not ready) and use the TypeScript classes for the whole session in that case.
+//
+// Every call is async (the sidecar is another process). The TypeScript call sites are Effect code, so use
+// `Effect.promise(() => rust.plan.consider(...))`. The list of call sites is in docs/rust-migration/status/p4-runtime.md.
+import type { RustBridgeClient } from "./client";
+
+const TRUE_VALUES = new Set(["1", "true", "on", "yes"]);
+
+/** Off by default. */
+export function rustRuntimeEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return TRUE_VALUES.has((env.CODEBOT_RUST_RUNTIME ?? "").trim().toLowerCase());
+}
+
+export type RuntimeRpc = Pick<RustBridgeClient, "request">;
+
+export interface PlanStep {
+  text: string;
+  status: "pending" | "inProgress" | "completed";
+}
+export interface PlanShape {
+  steps: readonly PlanStep[];
+}
+
+export interface ConsiderParams {
+  agentId: string;
+  taskId: string | null;
+  deliveryIds: readonly string[];
+  plan: PlanShape | null;
+  earlierPlan: PlanShape | null;
+  answer?: string | undefined;
+  finishCheck?: "no" | "allowed" | "only" | undefined;
+  nextStep?: boolean | undefined;
+}
+
+export interface FailureParams {
+  agentId: string;
+  taskId: string | null;
+  deliveryIds: readonly string[];
+  plan: PlanShape | null;
+  earlierPlan: PlanShape | null;
+}
+
+export type ContinuationKind = "plan" | "nextStep" | "finishCheck" | "compaction" | "providerExit";
+
+/** Same shapes as the TypeScript `PlanContinuation` results. */
+export type Considered =
+  | { kind: ContinuationKind; current: number; limit: number }
+  | { kind: "stopped" }
+  | { kind: "check"; continuations: number; earlierGaps: string[] }
+  | null;
+export type AfterFinishCheck =
+  | { kind: ContinuationKind; current: number; limit: number }
+  | { kind: "limitReached" }
+  | null;
+
+export interface ClientCaps {
+  mode: "events" | "request" | "handoff" | "native" | "none";
+  compactsOnDemand?: boolean;
+}
+
+/** Budget calls answer with the result and the error codes this call emitted (the caller emits them). */
+export interface BudgetReply<Result> {
+  result: Result;
+  errors: string[];
+}
+
+export interface UsageTokens {
+  uncachedInput: number | null;
+  cachedInput: number | null;
+  cacheCreation: number | null;
+  output: number | null;
+}
+
+export type UsageAction =
+  | { op: "startTurn"; agentId: string; sessionId: string; turnId: string; provider: string; model: string }
+  | { op: "reroute"; agentId: string; sessionId: string; turnId: string; model: string }
+  | { op: "record"; record: Record<string, unknown> };
+
+export interface InputItem {
+  type: string;
+  text?: string;
+  [key: string]: unknown;
+}
+
+export class RustRuntime {
+  readonly #rpc: RuntimeRpc;
+
+  constructor(rpc: RuntimeRpc) {
+    this.#rpc = rpc;
+  }
+
+  async #call<Result>(method: string, params: Record<string, unknown> = {}): Promise<Result> {
+    return await this.#rpc.request<Result>(`runtime:${method}`, params);
+  }
+
+  readonly plan = {
+    /** Resets the chains. `limit` is the automatic continuation limit (agent-service uses 5). */
+    init: (limit: number): Promise<null> => this.#call("planContinuation.init", { limit }),
+    consider: (input: ConsiderParams): Promise<Considered> => this.#call("planContinuation.consider", { ...input }),
+    afterFinishCheck: (agentId: string, taskId: string | null, gap: string): Promise<AfterFinishCheck> =>
+      this.#call("planContinuation.afterFinishCheck", { agentId, taskId, gap }),
+    waitsForCheck: (agentId: string, taskId: string | null): Promise<boolean> =>
+      this.#call("planContinuation.waitsForCheck", { agentId, taskId }),
+    afterFailedCompaction: (input: FailureParams): Promise<Considered> =>
+      this.#call("planContinuation.afterFailedCompaction", { ...input }),
+    afterProviderExit: (input: FailureParams): Promise<Considered> =>
+      this.#call("planContinuation.afterProviderExit", { ...input }),
+    /** The prompt text of the continuation, or null (the chain ends). */
+    claim: (
+      agentId: string,
+      taskId: string | null,
+      deliveryId: string,
+      othersQueued: boolean,
+    ): Promise<string | null> => this.#call("planContinuation.claim", { agentId, taskId, deliveryId, othersQueued }),
+    /** `cancel(agentId)` ends every lane of the agent; `cancel(agentId, taskId)` one lane (`null` = the chat lane). */
+    cancel: (agentId: string, ...lane: [taskId?: string | null]): Promise<null> =>
+      this.#call("planContinuation.cancel", lane.length === 0 ? { agentId } : { agentId, taskId: lane[0] ?? null }),
+    dispose: (): Promise<null> => this.#call("planContinuation.dispose"),
+  };
+
+  readonly budget = {
+    updateBudget: (threadId: string, usedTokens: number | null, contextWindow: number | null) =>
+      this.#call<BudgetReply<null> & { phase?: string; pending?: boolean }>("contextBudget.updateBudget", {
+        threadId,
+        usedTokens,
+        contextWindow,
+      }),
+    observeUsage: (
+      threadId: string,
+      usage: {
+        usedTokens: number;
+        windowTokens: number;
+        nativeManaged?: boolean;
+        autoCompactAt?: number;
+        estimated?: boolean;
+      },
+    ) => this.#call<BudgetReply<null>>("contextBudget.observeUsage", { threadId, ...usage }),
+    observeCompaction: (threadId: string, status: "running" | "completed" | "failed", comparison: "context" | "none") =>
+      this.#call<BudgetReply<null>>("contextBudget.observeCompaction", { threadId, status, comparison }),
+    abandonCompaction: (threadId: string) =>
+      this.#call<BudgetReply<null>>("contextBudget.abandonCompaction", { threadId }),
+    beginTurn: (threadId: string) => this.#call<BudgetReply<null>>("contextBudget.beginTurn", { threadId }),
+    retrying: (threadId: string) => this.#call<BudgetReply<boolean>>("contextBudget.retrying", { threadId }),
+    expectInput: (threadId: string, characters: number) =>
+      this.#call<BudgetReply<null>>("contextBudget.expectInput", { threadId, characters }),
+    repeatsCompaction: (threadId: string) =>
+      this.#call<BudgetReply<boolean>>("contextBudget.repeatsCompaction", { threadId }),
+    usedPercent: (threadId: string) =>
+      this.#call<BudgetReply<number | null>>("contextBudget.usedPercent", { threadId }),
+    contextInputCharacters: (threadId: string) =>
+      this.#call<BudgetReply<number>>("contextBudget.contextInputCharacters", { threadId }),
+    /** `client`: `{ mode: client.contextCompaction, compactsOnDemand: client.compactsOnDemand }`, or omit when the agent has no client. */
+    reserve: (args: {
+      agentId: string;
+      threadId: string;
+      manual: boolean;
+      turnId: string | null;
+      hasReason: boolean;
+      client?: ClientCaps;
+      rotatesSession: boolean;
+    }) => this.#call<BudgetReply<boolean>>("contextBudget.reserve", { ...args }),
+    dropReservation: (agentId: string, threadId: string, turnId: string) =>
+      this.#call<BudgetReply<null>>("contextBudget.dropReservation", { agentId, threadId, turnId }),
+    claimTurn: (agentId: string, threadId: string, turnId: string) =>
+      this.#call<BudgetReply<boolean>>("contextBudget.claimTurn", { agentId, threadId, turnId }),
+    isCompactionTurn: (threadId: string, turnId: string) =>
+      this.#call<BudgetReply<boolean>>("contextBudget.isCompactionTurn", { threadId, turnId }),
+    markCompacted: (threadId: string) => this.#call<BudgetReply<null>>("contextBudget.markCompacted", { threadId }),
+    finish: (agentId: string, threadId: string, completed: boolean) =>
+      this.#call<BudgetReply<null>>("contextBudget.finish", { agentId, threadId, completed }),
+    /** The deadline timer stays in TypeScript: when it fires, ask Rust what to do. */
+    deadlineExpired: (agentId: string, threadId: string) =>
+      this.#call<BudgetReply<{ action: "stop"; turnId: string } | { action: "abandon" }>>(
+        "contextBudget.deadlineExpired",
+        {
+          agentId,
+          threadId,
+        },
+      ),
+    abandon: (agentId: string, threadId: string) =>
+      this.#call<BudgetReply<null>>("contextBudget.abandon", { agentId, threadId }),
+    replayUsageWhileCompacting: (threadId: string) =>
+      this.#call<BudgetReply<null>>("contextBudget.replayUsageWhileCompacting", { threadId }),
+    forgetThread: (threadId: string) => this.#call<BudgetReply<null>>("contextBudget.forgetThread", { threadId }),
+    endThread: (threadId: string) => this.#call<BudgetReply<null>>("contextBudget.endThread", { threadId }),
+    forgetAgent: (agentId: string) => this.#call<BudgetReply<null>>("contextBudget.forgetAgent", { agentId }),
+    heldThreads: (agentId: string) => this.#call<BudgetReply<string[]>>("contextBudget.heldThreads", { agentId }),
+    requested: (threadId: string) => this.#call<BudgetReply<boolean>>("contextBudget.requested", { threadId }),
+  };
+
+  readonly usage = {
+    estimateCost: (args: {
+      provider: string;
+      model: string;
+      tokens: UsageTokens;
+      lastRequestInputTokens?: number | null;
+      smallestRequestInputTokens?: number | null;
+      at: string;
+    }): Promise<{ cost: number | null; basis: string | null }> => this.#call("usage.estimateCost", { ...args }),
+    inputPrice: (provider: string, model: string): Promise<number | null> =>
+      this.#call("usage.inputPrice", { provider, model }),
+    /**
+     * `collectProviderUsage` without the store: the caller applies the returned actions to its `AgentUsage`.
+     * `turnModel` is `usage.turnModel(agentId, sessionId, turnId)` of the store, `accountCoversModel` is
+     * `accountUsageCoversModel("opencode", turnModel ?? agent.model)`, `keyOnlyProvider` is `isKeyOnlyProvider(provider)`.
+     */
+    collect: async (args: {
+      agent: { id: string; model: string };
+      session: { id: string; provider: string; createdAt: string };
+      method: string;
+      params: unknown;
+      turnModel: string | null;
+      collectionStartedAt: string;
+      accountCoversModel: boolean;
+      keyOnlyProvider: boolean;
+    }): Promise<UsageAction[]> => (await this.#call<{ actions: UsageAction[] }>("usage.collect", { ...args })).actions,
+  };
+
+  readonly text = {
+    finishCheckPrompt: (input: Record<string, unknown>): Promise<string> => this.#call("text.finishCheckPrompt", input),
+    finishCheckGap: (result: { verdict: string; missing?: string | null }): Promise<string | null> =>
+      this.#call("text.finishCheckGap", { ...result }),
+    steerNote: (sender: "user" | "teammate"): Promise<string> => this.#call("text.steerNote", { sender }),
+    /** Leave `delivered` out for "never delivered" (undefined); `null` means "delivered: no section". */
+    sectionTeammatesUpdate: (current: unknown, ...delivered: [unknown?]): Promise<string | null> =>
+      this.#call(
+        "text.sectionTeammatesUpdate",
+        delivered.length === 0 ? { current } : { current, delivered: delivered[0] },
+      ),
+    savedLoginsUpdate: (delivered: boolean | undefined, current: boolean): Promise<string | null> =>
+      this.#call("text.savedLoginsUpdate", delivered === undefined ? { current } : { current, delivered }),
+    isTurnContextBlock: (text: string): Promise<boolean> => this.#call("text.isTurnContextBlock", { text }),
+    withoutTurnContext: (text: string): Promise<string> => this.#call("text.withoutTurnContext", { text }),
+    teammatePrompts: (
+      prompt: string,
+    ): Promise<
+      {
+        senderAgentId: string;
+        messageId: string;
+        replyToMessageId: string | null;
+        expectsReply: boolean;
+        text: string;
+      }[]
+    > => this.#call("text.teammatePrompts", { prompt }),
+    restartedResultInput: (
+      input: readonly InputItem[],
+      restarted: { routine: boolean; result: boolean },
+    ): Promise<InputItem[]> => this.#call("text.restartedResultInput", { input, ...restarted }),
+    combinedPromptInput: (
+      inputs: readonly (readonly InputItem[])[],
+      unanswered: readonly string[],
+      agentNames: Readonly<Record<string, string>>,
+      stillWorking: readonly string[],
+    ): Promise<InputItem[]> => this.#call("text.combinedPromptInput", { inputs, unanswered, agentNames, stillWorking }),
+    taskReportFraming: (taskId: string, report: unknown, waiting: readonly string[]): Promise<string[]> =>
+      this.#call("text.taskReportFraming", { taskId, report, waiting }),
+    skippedRoutineRunsNote: (skipped: unknown, limit: number): Promise<string> =>
+      this.#call("text.skippedRoutineRunsNote", { skipped, limit }),
+    messageIds: (
+      threadId: string,
+      turnId: string,
+      callId: string,
+    ): Promise<{ attachments: string; visualReply: string; backdrop: string }> =>
+      this.#call("text.messageIds", { threadId, turnId, callId }),
+    visualReplyFileName: (title: string): Promise<string> => this.#call("text.visualReplyFileName", { title }),
+    toolGuidance: (namespace: string, tool: string, passwordVault = true): Promise<string[]> =>
+      this.#call("text.toolGuidance", { namespace, tool, passwordVault }),
+    deferredNote: (kind: "default" | "codex" | "opencode" | "antigravity"): Promise<string> =>
+      this.#call("text.deferredNote", { kind }),
+  };
+}
+
+/**
+ * The runtime for this process, or null when the flag is off or the sidecar is not ready.
+ * Call once at start; keep the answer for the whole session (see the note at the top).
+ */
+export function createRustRuntime(
+  client: (RuntimeRpc & { readonly status: string }) | null | undefined,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): RustRuntime | null {
+  if (!rustRuntimeEnabled(env) || !client || client.status !== "ready") return null;
+  return new RustRuntime(client);
+}

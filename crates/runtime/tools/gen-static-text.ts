@@ -1,3 +1,4 @@
+// biome-ignore-all lint: fixture recorder script, run by hand with bun; it feeds loose JSON to the code under test.
 // Generates src/static_text.rs: the long fixed texts of tool-guidance.ts, tool-catalog.ts and developer-instructions.ts.
 // Run from the repo root: bun crates/runtime/tools/gen-static-text.ts
 // The texts come from calling the real TS functions, so they are byte-identical. Rust composes them like the TS code.
@@ -44,7 +45,8 @@ const signIn = toolGuidance("codebot_browser", "submit_secret", { passwordVault:
 const signInNoVault = toolGuidance("codebot_browser", "submit_secret", { passwordVault: false });
 const vault = toolGuidance("codebot_browser", "list_vault_items");
 const fill = toolGuidance("codebot_browser", "fill_fields");
-if (none.length !== 1 || signIn.length !== 2 || signInNoVault.length !== 2 || vault.length !== 2 || fill.length !== 2) throw new Error("browser guidance shape changed");
+if (none.length !== 1 || signIn.length !== 2 || signInNoVault.length !== 2 || vault.length !== 2 || fill.length !== 2)
+  throw new Error("browser guidance shape changed");
 out.push(`pub const BROWSER_CORE: &str = ${lit(none[0] as string)};`);
 out.push(`pub const BROWSER_SIGN_IN_WITH_VAULT: &str = ${lit(signIn[1] as string)};`);
 out.push(`pub const BROWSER_SIGN_IN_NO_VAULT: &str = ${lit(signInNoVault[1] as string)};`);

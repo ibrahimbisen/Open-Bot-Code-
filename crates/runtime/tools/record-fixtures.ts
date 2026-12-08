@@ -1,7 +1,8 @@
+// biome-ignore-all lint: fixture recorder script, run by hand with bun; it feeds loose JSON to the code under test.
 // Records conformance fixtures from the TypeScript originals. Run from the repo root:
 //   bun crates/runtime/tools/record-fixtures.ts
 // Writes crates/runtime/tests/fixtures/*.json. Re-run when the TS sources change, then `cargo test -p codebot-runtime`.
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ContextCompaction } from "../../../src/backend/agent/context-compaction";
@@ -49,7 +50,7 @@ write(
 console.log("heuristics", samples.length);
 
 // ---- plan continuation state machine ----------------------------------------------------------------------------
-const STEP_TEXTS = ["Write tests", "Fix bug", "Update docs \"quoted\"", "Run build ", "Deploy"];
+const STEP_TEXTS = ["Write tests", "Fix bug", 'Update docs "quoted"', "Run build ", "Deploy"];
 const STATUSES = ["pending", "inProgress", "completed"] as const;
 function plan(rand: () => number) {
   if (rand() < 0.3) return null;
@@ -73,8 +74,8 @@ const answerPool = [
   "I'll wait for you.",
   ...samples.filter((_, i) => i % 37 === 0),
 ];
-const GAPS = ["Tests were not run.", "The docs \"mention\" a flag\nthat is gone.", "", "Deploy missing"];
-const pick = <T,>(rand: () => number, list: readonly T[]): T => list[Math.floor(rand() * list.length)] as T;
+const GAPS = ["Tests were not run.", 'The docs "mention" a flag\nthat is gone.', "", "Deploy missing"];
+const pick = <T>(rand: () => number, list: readonly T[]): T => list[Math.floor(rand() * list.length)] as T;
 const planTraces: unknown[] = [];
 for (let seed = 1; seed <= 150; seed++) {
   const rand = rng(seed);
@@ -101,7 +102,11 @@ for (let seed = 1; seed <= 150; seed++) {
       ops.push({ op: "consider", args, result: pc.consider(args) ?? null });
     } else if (r < 0.58) {
       const gap = pick(rand, GAPS);
-      ops.push({ op: "afterFinishCheck", args: { agentId, taskId, gap }, result: pc.afterFinishCheck(agentId, taskId, gap) ?? null });
+      ops.push({
+        op: "afterFinishCheck",
+        args: { agentId, taskId, gap },
+        result: pc.afterFinishCheck(agentId, taskId, gap) ?? null,
+      });
     } else if (r < 0.65) {
       ops.push({ op: "waitsForCheck", args: { agentId, taskId }, result: pc.waitsForCheck(agentId, taskId) });
     } else if (r < 0.75) {
@@ -113,11 +118,24 @@ for (let seed = 1; seed <= 150; seed++) {
     } else if (r < 0.95) {
       const deliveryId = pick(rand, ["d1", "d2", "d3"]);
       const othersQueued = rand() < 0.2;
-      ops.push({ op: "claim", args: { agentId, taskId, deliveryId, othersQueued }, result: pc.claim(agentId, taskId, deliveryId, othersQueued) });
+      ops.push({
+        op: "claim",
+        args: { agentId, taskId, deliveryId, othersQueued },
+        result: pc.claim(agentId, taskId, deliveryId, othersQueued),
+      });
     } else {
       const withTask = rand() < 0.5;
       pc.cancel(agentId, withTask ? taskId : undefined);
-      ops.push({ op: "cancel", args: { agentId, taskId: withTask ? taskId : undefined === undefined ? null : null, all: !withTask, taskIdGiven: withTask ? taskId : null }, result: null });
+      ops.push({
+        op: "cancel",
+        args: {
+          agentId,
+          taskId: withTask ? taskId : undefined === undefined ? null : null,
+          all: !withTask,
+          taskIdGiven: withTask ? taskId : null,
+        },
+        result: null,
+      });
     }
   }
   planTraces.push({ limit, ops });
@@ -130,7 +148,10 @@ function compaction(errors: string[]) {
   const agent = { id: "a1", provider: "codex", threadId: "th" };
   return new ContextCompaction({
     store: { list: () => [agent], database: { activeProviderSession: () => null } } as never,
-    providers: { clientForAgent: () => ({ contextCompaction: "request", provider: "codex" }), isReady: () => true } as never,
+    providers: {
+      clientForAgent: () => ({ contextCompaction: "request", provider: "codex" }),
+      isReady: () => true,
+    } as never,
     emitError: (code: string) => errors.push(code),
     scheduleDrain: () => {},
     rotateSession: (() => {}) as never,
@@ -154,7 +175,10 @@ for (let seed = 1; seed <= 150; seed++) {
     let op: Record<string, unknown>;
     if (r < 0.34) {
       const used = Math.floor(rand() * windowSize * pick(rand, [0.4, 0.7, 1.1]));
-      const params = pick(rand, [0, 0, 0, 1, 2]) === 1 ? { tokenUsage: { last: { totalTokens: -5 }, modelContextWindow: windowSize } } : { tokenUsage: { last: { totalTokens: used }, modelContextWindow: windowSize } };
+      const params =
+        pick(rand, [0, 0, 0, 1, 2]) === 1
+          ? { tokenUsage: { last: { totalTokens: -5 }, modelContextWindow: windowSize } }
+          : { tokenUsage: { last: { totalTokens: used }, modelContextWindow: windowSize } };
       cc.updateBudget(thread, params, "a1");
       op = { op: "updateBudget", thread, used: params.tokenUsage.last.totalTokens, window: windowSize };
     } else if (r < 0.42) op = { op: "retrying", thread, result: cc.retrying(thread) };
@@ -200,7 +224,18 @@ console.log("budget traces", budgetTraces.length);
 const source = readFileSync(join(here, "../../../src/backend/agent/usage-pricing.ts"), "utf8");
 const keys = [...source.matchAll(/^\s*"([a-z]+:[^"]+)":/gm)].map((m) => m[1] as string);
 const models: Array<[string, string]> = keys.map((k) => [k.slice(0, k.indexOf(":")), k.slice(k.indexOf(":") + 1)]);
-models.push(["claude", "claude-opus-5[1m]"], ["claude", "claude-sonnet-5-5[1m]"], ["claude", "unknown"], ["codex", "nope"], ["antigravity", "gemini-4-neon-high"], ["antigravity", "claude-opus-5-5-low"], ["antigravity", "gemini-3.8-flash-minimal"], ["antigravity", "gemini-4-argon-medium"], ["codex", "gpt-6-astra-high"], ["grok", "grok-4.6"]);
+models.push(
+  ["claude", "claude-opus-5[1m]"],
+  ["claude", "claude-sonnet-5-5[1m]"],
+  ["claude", "unknown"],
+  ["codex", "nope"],
+  ["antigravity", "gemini-4-neon-high"],
+  ["antigravity", "claude-opus-5-5-low"],
+  ["antigravity", "gemini-3.8-flash-minimal"],
+  ["antigravity", "gemini-4-argon-medium"],
+  ["codex", "gpt-6-astra-high"],
+  ["grok", "grok-4.6"],
+);
 const tokenSets = [
   { uncachedInput: 1000, cachedInput: 5000, cacheCreation: 0, output: 400 },
   { uncachedInput: 1234567, cachedInput: 0, cacheCreation: 0, output: 99999 },
@@ -226,9 +261,23 @@ for (const [provider, model] of models) {
   usage.push({ kind: "inputPrice", provider, model, result: inputPrice(provider, model) });
   for (const tokens of tokenSets) {
     const total = (tokens.uncachedInput ?? 0) + (tokens.cachedInput ?? 0) + (tokens.cacheCreation ?? 0);
-    for (const [last, smallest] of [[null, null], [total, null], [null, 300000], [total + 1, 100001]] as const) {
+    for (const [last, smallest] of [
+      [null, null],
+      [total, null],
+      [null, 300000],
+      [total + 1, 100001],
+    ] as const) {
       for (const at of dates) {
-        usage.push({ kind: "cost", provider, model, tokens, last, smallest, at, result: estimateUsageCost(provider, model, tokens, last, smallest, at) });
+        usage.push({
+          kind: "cost",
+          provider,
+          model,
+          tokens,
+          last,
+          smallest,
+          at,
+          result: estimateUsageCost(provider, model, tokens, last, smallest, at),
+        });
       }
     }
   }

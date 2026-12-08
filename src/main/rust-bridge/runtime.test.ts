@@ -1,0 +1,95 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: the test doubles stand in for the sidecar client.
+import { describe, expect, it } from "vitest";
+import { createRustRuntime, RustRuntime, rustRuntimeEnabled } from "./runtime";
+
+function fake(reply: unknown = null) {
+  const calls: { method: string; params: unknown }[] = [];
+  const rpc = {
+    async request(method: string, params?: unknown) {
+      calls.push({ method, params });
+      return reply;
+    },
+  };
+  return { calls, rpc: rpc as never };
+}
+
+describe("rustRuntimeEnabled", () => {
+  it("is off by default", () => {
+    expect(rustRuntimeEnabled({})).toBe(false);
+    expect(rustRuntimeEnabled({ CODEBOT_RUST_RUNTIME: "0" })).toBe(false);
+  });
+  it("reads the flag", () => {
+    expect(rustRuntimeEnabled({ CODEBOT_RUST_RUNTIME: " On " })).toBe(true);
+  });
+});
+
+describe("createRustRuntime", () => {
+  it("needs the flag and a ready sidecar", () => {
+    const { rpc } = fake();
+    const client = Object.assign(rpc as object, { status: "ready" }) as never;
+    expect(createRustRuntime(client, {})).toBeNull();
+    expect(createRustRuntime(null, { CODEBOT_RUST_RUNTIME: "1" })).toBeNull();
+    expect(
+      createRustRuntime(Object.assign({}, client, { status: "starting" }) as never, { CODEBOT_RUST_RUNTIME: "1" }),
+    ).toBeNull();
+    expect(createRustRuntime(client, { CODEBOT_RUST_RUNTIME: "1" })).toBeInstanceOf(RustRuntime);
+  });
+});
+
+describe("RustRuntime requests", () => {
+  it("names the runtime:* methods", async () => {
+    const { calls, rpc } = fake();
+    const runtime = new RustRuntime(rpc);
+    await runtime.plan.init(5);
+    await runtime.plan.claim("a", null, "d", false);
+    await runtime.budget.finish("a", "t", true);
+    await runtime.usage.inputPrice("codex", "m");
+    await runtime.text.steerNote("user");
+    expect(calls.map((c) => c.method)).toEqual([
+      "runtime:planContinuation.init",
+      "runtime:planContinuation.claim",
+      "runtime:contextBudget.finish",
+      "runtime:usage.inputPrice",
+      "runtime:text.steerNote",
+    ]);
+  });
+  it("tells cancel(agent) from cancel(agent, null)", async () => {
+    const { calls, rpc } = fake();
+    const runtime = new RustRuntime(rpc);
+    await runtime.plan.cancel("a");
+    await runtime.plan.cancel("a", null);
+    await runtime.plan.cancel("a", "t1");
+    expect(calls.map((c) => c.params)).toEqual([
+      { agentId: "a" },
+      { agentId: "a", taskId: null },
+      { agentId: "a", taskId: "t1" },
+    ]);
+  });
+  it("tells an undelivered block from a delivered null", async () => {
+    const { calls, rpc } = fake();
+    const runtime = new RustRuntime(rpc);
+    await runtime.text.sectionTeammatesUpdate(null);
+    await runtime.text.sectionTeammatesUpdate(null, null);
+    await runtime.text.savedLoginsUpdate(undefined, true);
+    expect(calls.map((c) => c.params)).toEqual([
+      { current: null },
+      { current: null, delivered: null },
+      { current: true },
+    ]);
+  });
+  it("unwraps usage actions", async () => {
+    const { rpc } = fake({ actions: [{ op: "reroute" }] });
+    const runtime = new RustRuntime(rpc);
+    const actions = await runtime.usage.collect({
+      agent: { id: "a", model: "m" },
+      session: { id: "s", provider: "codex", createdAt: "x" },
+      method: "turn/started",
+      params: {},
+      turnModel: null,
+      collectionStartedAt: "x",
+      accountCoversModel: false,
+      keyOnlyProvider: false,
+    });
+    expect(actions).toEqual([{ op: "reroute" }]);
+  });
+});
