@@ -91,7 +91,7 @@ const run = (threadId, turnId, kind) => {
       setTimeout(() => {
         if (!looping.has(turnId)) return;
         write({ method: "item/completed", params: { threadId, turnId, item } });
-        const usage = { total: { totalTokens: 60000 }, last: { totalTokens: 60000 }, modelContextWindow: 100000 };
+        const usage = { total: { totalTokens: 52000 }, last: { totalTokens: 52000 }, modelContextWindow: 100000 };
         write({ method: "thread/tokenUsage/updated", params: { threadId, turnId, tokenUsage: usage } });
         setTimeout(again, 10);
       }, 10);
