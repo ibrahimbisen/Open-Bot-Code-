@@ -8,7 +8,9 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { IPC_ENDPOINTS, type IpcEndpointGroup } from "@codebot/contracts/ipc";
+import { query as claudeSdkQuery } from "@anthropic-ai/claude-agent-sdk";
 import { type IpcMainInvokeEvent, ipcMain } from "electron";
+import type { ClaudeAgentClient } from "../../backend/claude-client";
 import { agentLaunchPath } from "../../backend/cli";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { type ExplorerAgentSource, explorerScopeFolders } from "../explorer/explorer-roots";
@@ -16,7 +18,9 @@ import type { ExplorerService } from "../explorer/explorer-service";
 import { handlerGuards } from "../ipc/define-ipc-group";
 import { isTrustedRendererUrl } from "../trusted-renderer";
 import { RustBridgeClient, type RustBridgeLogger, RustBridgeRpcError, RustBridgeUnavailableError } from "./client";
+import { resolveClaudeHostBinary, type RustClaudeQueryParams, rustClaudeEnabled, rustClaudeQueryFactory } from "./claude";
 import { type RustBridgeFlags, readRustBridgeFlags } from "./flags";
+import { shutdownSharedProviderHost } from "./providers";
 import { withRustExplorer } from "./workspace";
 
 export { RustBridgeClient } from "./client";
@@ -91,7 +95,41 @@ export async function stopRustBridge(): Promise<void> {
   const client = active;
   active = undefined;
   activeFlags = undefined;
-  await client?.stop();
+  const claude = claudeHost;
+  claudeHost = undefined;
+  claudeFactory = undefined;
+  // The provider host and the Claude host only exist when their flags were on; stopping them is harmless otherwise.
+  await Promise.allSettled([client?.stop(), claude?.stop(), shutdownSharedProviderHost()]);
+}
+
+let claudeHost: RustBridgeClient | undefined;
+let claudeFactory: ConstructorParameters<typeof ClaudeAgentClient>[1] | undefined;
+
+/**
+ * Query factory for `ClaudeAgentClient`: the Rust `claude-host` when CODEBOT_RUST_CLAUDE is on, else undefined (the app
+ * keeps the SDK `query`). One host for the whole app. Queries the host cannot run (containers, launchers, Windows)
+ * go to the SDK. Stopped by `stopRustBridge`.
+ */
+export function rustClaudeQuery(env: NodeJS.ProcessEnv = process.env): ConstructorParameters<typeof ClaudeAgentClient>[1] {
+  if (!rustClaudeEnabled(env)) return undefined;
+  if (claudeFactory) return claudeFactory;
+  const host = new RustBridgeClient({ command: resolveClaudeHostBinary(env), env, requestTimeoutMs: 120_000 });
+  const factory = rustClaudeQueryFactory(
+    env,
+    {
+      // `hostSpawnable` is only for the adapter; the SDK should not see it.
+      fallback: (params: RustClaudeQueryParams) => {
+        const { hostSpawnable: _ignored, ...options } = (params.options ?? {}) as Record<string, unknown>;
+        return claudeSdkQuery({ ...params, options } as never) as never;
+      },
+    },
+    host,
+  );
+  if (!factory) return undefined;
+  claudeHost = host;
+  // The adapter's query types are looser than the SDK's; it implements the `ClaudeQuery` the runtime uses.
+  claudeFactory = factory as never;
+  return claudeFactory;
 }
 
 /** True when `group` is named in CODEBOT_RUST_GROUPS (and CODEBOT_RUST_CORE is on). The sidecar may still be starting. */

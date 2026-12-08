@@ -473,6 +473,8 @@ export interface ProviderClientContext {
   readonly claudeUserSetup?: () => boolean;
   readonly claudeChrome?: () => boolean;
   readonly launchProcess?: ProcessLaunch;
+  /** Query factory for Claude (the Rust host when CODEBOT_RUST_CLAUDE is on). Undefined means the SDK `query`. */
+  readonly claudeQuery?: ConstructorParameters<typeof ClaudeAgentClient>[1];
   readonly claudeCompactWindow?: () => number | null;
   readonly codexTurnContext?: TurnContext;
   readonly providerEnvironment?: (provider: ProviderEnvironmentProvider) => Readonly<Record<string, string>>;
@@ -849,7 +851,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createClient: (cli, requestTimeoutMs, context) =>
       new ClaudeAgentClient(
         cli,
-        undefined,
+        context.claudeQuery,
         undefined,
         requestTimeoutMs,
         context.mcpServers,

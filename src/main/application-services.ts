@@ -144,6 +144,7 @@ import {
   signInPageOpener,
 } from "./account-service-access";
 import { type AcpRegistry, createAcpRegistry } from "./acp-registry";
+import { rustClaudeQuery } from "./rust-bridge";
 import {
   ADVANCED_FEATURES_PREFERENCE_FILE,
   type AdvancedFeaturesControl,
@@ -2397,6 +2398,7 @@ export async function createApplicationServices({
       providerStateDirectory: join(app.getPath("userData"), "provider-state"),
       ...(process.platform === "win32" ? { providerTempDirectory } : {}),
       ...(processLauncher ? { launchProcess: processLauncher.launch } : {}),
+      ...(rustClaudeQuery() ? { claudeQuery: rustClaudeQuery() } : {}), // CODEBOT_RUST_CLAUDE; one shared host
       serverEnvironment,
       agentEnvironment: (inherited, gitConfig) => ({
         ...agentDisplayEnvironment(process.platform),

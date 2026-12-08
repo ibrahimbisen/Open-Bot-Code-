@@ -135,3 +135,19 @@ describe("routeGroupToRust", () => {
     await expect(registrations.get(channel)?.(TRUSTED, {})).rejects.toThrow("boom");
   });
 });
+
+describe("rustClaudeQuery", () => {
+  afterEach(async () => {
+    await stopRustBridge();
+  });
+
+  it("is off by default and returns one shared factory when the flag is on", async () => {
+    const { rustClaudeQuery } = await import("./index");
+    expect(rustClaudeQuery({})).toBeUndefined();
+    expect(rustClaudeQuery({ CODEBOT_RUST_CLAUDE: "0" })).toBeUndefined();
+    const on = { CODEBOT_RUST_CLAUDE: "1", CODEBOT_CLAUDE_HOST_BIN: "/nonexistent/claude-host" };
+    const first = rustClaudeQuery(on);
+    expect(typeof first).toBe("function");
+    expect(rustClaudeQuery(on)).toBe(first);
+  });
+});

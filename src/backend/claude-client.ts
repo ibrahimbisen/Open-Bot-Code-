@@ -1895,6 +1895,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         prompt: input,
         options: {
           cwd: config.cwd,
+          // Read by the Rust host adapter only (CODEBOT_RUST_CLAUDE): containers and launchers stay on the SDK.
+          ...({ hostSpawnable: !lockContainer && !this.#launchProcess } as object),
           ...this.#sdkLaunch,
           ...(lockContainer
             ? {
