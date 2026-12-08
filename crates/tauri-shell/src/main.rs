@@ -24,6 +24,9 @@ static STARTED: OnceLock<Instant> = OnceLock::new();
 #[tauri::command]
 async fn ipc_invoke(app: AppHandle, core: State<'_, Arc<Core>>, channel: String, args: Vec<Value>) -> Result<Value, String> {
     let first = args.first().cloned().unwrap_or(Value::Null);
+    if std::env::var_os("SPIKE_TRACE").is_some() {
+        eprintln!("[ipc] {channel}");
+    }
     match channel.as_str() {
         "spike:ping" => return Ok(json!({ "pong": first })),
         "spike:emit" => {
@@ -105,16 +108,26 @@ fn main() {
             shell::accept_deep_links(&handle, std::env::args().skip(1));
             shell::install_tray(&handle)?;
             shell::open_main_window(&handle)?;
+            // Test hook (debug measurements and screenshots): run a script file in the main window after a delay.
+            if let Some(path) = std::env::var_os("SPIKE_EVAL_FILE") {
+                let target = handle.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(8));
+                    if let (Ok(code), Some(window)) = (std::fs::read_to_string(path), target.get_webview_window(shell::MAIN_LABEL)) {
+                        let _ = window.eval(&code);
+                    }
+                });
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![ipc_invoke, spike_report])
         .build(tauri::generate_context!())
         .expect("error while building the Tauri shell");
     app.run(|handle, event| {
-        if let tauri::RunEvent::Exit = event {
-            if let Some(core) = handle.try_state::<Arc<Core>>() {
-                core.shutdown();
-            }
+        if let tauri::RunEvent::Exit = event
+            && let Some(core) = handle.try_state::<Arc<Core>>()
+        {
+            core.shutdown();
         }
     });
 }

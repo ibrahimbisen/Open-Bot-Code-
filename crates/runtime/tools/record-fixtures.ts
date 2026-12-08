@@ -220,7 +220,7 @@ const tokenSets = [
   { uncachedInput: 0, cachedInput: 0, cacheCreation: null, output: 0 },
   { uncachedInput: 0, cachedInput: 0, cacheCreation: 0, output: null },
 ];
-const dates = ["2026-10-21T00:00:00.000Z", "2026-11-30T23:59:59.999Z", "2026-12-01T00:00:00.000Z", "2026-12-08T10:00:00.000Z", "2027-01-01T00:00:00.000Z", "2027-02-01T00:00:00.000Z"];
+const dates = ["2026-11-30T23:59:59.999Z", "2026-12-01T00:00:00.000Z", "2026-12-31T23:59:59.999Z", "2027-01-01T00:00:00.000Z"];
 const usage: unknown[] = [];
 for (const [provider, model] of models) {
   usage.push({ kind: "inputPrice", provider, model, result: inputPrice(provider, model) });
