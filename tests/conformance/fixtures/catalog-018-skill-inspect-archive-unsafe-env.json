@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "skill-inspect-archive-unsafe-env",
+  "method": "catalog:skills.inspectArchive",
+  "params": {
+    "base64": "UEsDBBQAAAAIAAOeiF3FIg9XJwAAACcAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSKOBKSS1OLsosKMnMz7NSSOECSXEpKzjlp1RyAQBQSwMEFAAAAAgAA56IXbfzuLgFAAAAAwAAAAQAAAAuZW5287Y1BABQSwECFAAUAAAACAADnohdxSIPVycAAAAnAAAACAAAAAAAAAAAAAAAAAAAAAAAU0tJTEwubWRQSwECFAAUAAAACAADnohdt/O4uAUAAAADAAAABAAAAAAAAAAAAAAAAABNAAAALmVudlBLBQYAAAAAAgACAGgAAAB0AAAAAAA="
+  },
+  "source": "recorded",
+  "outcome": {
+    "error": {
+      "code": -32000,
+      "message": "The skill package contains an unsafe file: .env"
+    }
+  },
+  "events": []
+}

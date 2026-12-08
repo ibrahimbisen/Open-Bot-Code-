@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-slugify-plain",
+  "method": "catalog:skills.slugify",
+  "params": {
+    "name": "Weekly Report"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": "weekly-report"
+  },
+  "events": []
+}

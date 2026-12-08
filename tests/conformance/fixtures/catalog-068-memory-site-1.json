@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "memory-site-1",
+  "method": "catalog:memory.normalizeSite",
+  "params": {
+    "value": "Example.COM."
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": "example.com"
+  },
+  "events": []
+}

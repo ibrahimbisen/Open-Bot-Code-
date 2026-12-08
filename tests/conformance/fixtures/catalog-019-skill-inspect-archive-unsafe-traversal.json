@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "skill-inspect-archive-unsafe-traversal",
+  "method": "catalog:skills.inspectArchive",
+  "params": {
+    "base64": "UEsDBBQAAAAIAAOeiF3FIg9XJwAAACcAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSKOBKSS1OLsosKMnMz7NSSOECSXEpKzjlp1RyAQBQSwMEFAAAAAgAA56IXYMW3IwDAAAAAQAAAAoAAABhLy4uL2IudHh0qwAAUEsBAhQAFAAAAAgAA56IXcUiD1cnAAAAJwAAAAgAAAAAAAAAAAAAAAAAAAAAAFNLSUxMLm1kUEsBAhQAFAAAAAgAA56IXYMW3IwDAAAAAQAAAAoAAAAAAAAAAAAAAAAATQAAAGEvLi4vYi50eHRQSwUGAAAAAAIAAgBuAAAAeAAAAAAA"
+  },
+  "source": "recorded",
+  "outcome": {
+    "error": {
+      "code": -32000,
+      "message": "The skill package contains an unsafe file: a/../b.txt"
+    }
+  },
+  "events": []
+}

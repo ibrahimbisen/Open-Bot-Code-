@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "name": "skill-frontmatter-name-number",
+  "method": "catalog:skills.frontmatter",
+  "params": {
+    "text": "---\nname: 12\ndescription: d\n---\n",
+    "slug": "12"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "description": "d",
+      "problem": "nameMismatch"
+    }
+  },
+  "events": []
+}

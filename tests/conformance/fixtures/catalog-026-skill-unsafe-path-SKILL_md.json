@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-unsafe-path-SKILL_md",
+  "method": "catalog:skills.unsafePath",
+  "params": {
+    "name": "SKILL.md"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": false
+  },
+  "events": []
+}

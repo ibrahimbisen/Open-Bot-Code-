@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "skill-frontmatter-unclosed",
+  "method": "catalog:skills.frontmatter",
+  "params": {
+    "text": "---\nname: my-skill\ndescription: d\n",
+    "slug": "my-skill"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "problem": "frontmatterMissing"
+    }
+  },
+  "events": []
+}

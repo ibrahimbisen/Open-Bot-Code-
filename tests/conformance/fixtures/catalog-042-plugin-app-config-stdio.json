@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "name": "plugin-app-config-stdio",
+  "method": "catalog:plugins.appConfig",
+  "params": {
+    "app": {
+      "id": "a",
+      "name": "A",
+      "server": {
+        "name": "airtable",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "x"],
+        "env": {
+          "KEY": "v"
+        }
+      }
+    }
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "id": "",
+      "name": "airtable",
+      "transport": "stdio",
+      "enabled": true,
+      "command": "npx",
+      "args": ["-y", "x"],
+      "env": [
+        {
+          "key": "KEY",
+          "value": "v"
+        }
+      ],
+      "envPassthrough": [],
+      "workingDirectory": "",
+      "url": "",
+      "headers": []
+    }
+  },
+  "events": []
+}

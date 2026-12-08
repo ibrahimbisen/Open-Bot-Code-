@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-unsafe-path-my_private_key_pem",
+  "method": "catalog:skills.unsafePath",
+  "params": {
+    "name": "my_private_key.pem"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

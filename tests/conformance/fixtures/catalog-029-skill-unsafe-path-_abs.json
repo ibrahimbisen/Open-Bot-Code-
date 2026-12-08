@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-unsafe-path-_abs",
+  "method": "catalog:skills.unsafePath",
+  "params": {
+    "name": "/abs"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

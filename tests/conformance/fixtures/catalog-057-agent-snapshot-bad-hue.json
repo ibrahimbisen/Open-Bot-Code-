@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "name": "agent-snapshot-bad-hue",
+  "method": "catalog:agents.snapshotProblem",
+  "params": {
+    "snapshot": {
+      "name": "Helper",
+      "title": "Assistant",
+      "description": "Does things.",
+      "avatarSeed": "seed-1",
+      "avatarHue": 31,
+      "skills": [],
+      "routines": []
+    }
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "kind": "avatar"
+    }
+  },
+  "events": []
+}

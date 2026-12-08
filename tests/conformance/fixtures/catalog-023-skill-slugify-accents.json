@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-slugify-accents",
+  "method": "catalog:skills.slugify",
+  "params": {
+    "name": "Crème Brûlée Ünïcode"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": "cre-me-bru-le-e-u-ni-code"
+  },
+  "events": []
+}

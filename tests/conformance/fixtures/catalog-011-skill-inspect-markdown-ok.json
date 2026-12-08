@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "name": "skill-inspect-markdown-ok",
+  "method": "catalog:skills.inspectMarkdown",
+  "params": {
+    "markdown": "---\nname: Weekly Report!\ndescription: Writes it.\n---\n\n# Body\n"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "name": "Weekly Report!",
+      "description": "Writes it.",
+      "slug": "weekly-report",
+      "files": ["SKILL.md"]
+    }
+  },
+  "events": []
+}

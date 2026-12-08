@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "name": "agent-snapshot-bad-skill",
+  "method": "catalog:agents.snapshotProblem",
+  "params": {
+    "snapshot": {
+      "name": "Helper",
+      "title": "Assistant",
+      "description": "Does things.",
+      "avatarSeed": "seed-1",
+      "avatarHue": 30,
+      "skills": [
+        {
+          "kind": "embedded",
+          "slug": "Bad Slug",
+          "name": "Broken",
+          "markdown": "m"
+        }
+      ],
+      "routines": []
+    }
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "kind": "skill",
+      "name": "Broken"
+    }
+  },
+  "events": []
+}

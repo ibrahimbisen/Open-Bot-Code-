@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-slugify-long",
+  "method": "catalog:skills.slugify",
+  "params": {
+    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "events": []
+}

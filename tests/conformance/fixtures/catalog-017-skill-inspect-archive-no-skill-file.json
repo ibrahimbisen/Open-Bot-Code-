@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "skill-inspect-archive-no-skill-file",
+  "method": "catalog:skills.inspectArchive",
+  "params": {
+    "base64": "UEsDBBQAAAAIAAOeiF2sKpPYBAAAAAIAAAAJAAAAUkVBRE1FLm1ky8gEAFBLAQIUABQAAAAIAAOeiF2sKpPYBAAAAAIAAAAJAAAAAAAAAAAAAAAAAAAAAABSRUFETUUubWRQSwUGAAAAAAEAAQA3AAAAKwAAAAAA"
+  },
+  "source": "recorded",
+  "outcome": {
+    "error": {
+      "code": -32000,
+      "message": "The skill package must contain SKILL.md at its root."
+    }
+  },
+  "events": []
+}

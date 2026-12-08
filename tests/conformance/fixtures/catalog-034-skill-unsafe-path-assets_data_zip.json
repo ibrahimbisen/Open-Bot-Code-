@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-unsafe-path-assets_data_zip",
+  "method": "catalog:skills.unsafePath",
+  "params": {
+    "name": "assets/data.zip"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

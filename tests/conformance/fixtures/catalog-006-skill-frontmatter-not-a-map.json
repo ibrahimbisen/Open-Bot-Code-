@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "skill-frontmatter-not-a-map",
+  "method": "catalog:skills.frontmatter",
+  "params": {
+    "text": "---\n- a\n- b\n---\n",
+    "slug": "my-skill"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "problem": "frontmatterInvalid"
+    }
+  },
+  "events": []
+}

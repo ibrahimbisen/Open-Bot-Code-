@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "name": "memory-prompt-line-collapse",
+  "method": "catalog:memory.promptLine",
+  "params": {
+    "text": "  a \n\n b\t c  ",
+    "block": "memories"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": "a b c"
+  },
+  "events": []
+}

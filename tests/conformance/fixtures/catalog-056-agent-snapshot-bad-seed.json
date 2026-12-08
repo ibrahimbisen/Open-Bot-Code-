@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "name": "agent-snapshot-bad-seed",
+  "method": "catalog:agents.snapshotProblem",
+  "params": {
+    "snapshot": {
+      "name": "Helper",
+      "title": "Assistant",
+      "description": "Does things.",
+      "avatarSeed": "Bad Seed",
+      "avatarHue": 30,
+      "skills": [],
+      "routines": []
+    }
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "kind": "avatar"
+    }
+  },
+  "events": []
+}

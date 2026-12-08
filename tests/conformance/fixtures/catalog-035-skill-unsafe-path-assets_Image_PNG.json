@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-unsafe-path-assets_Image_PNG",
+  "method": "catalog:skills.unsafePath",
+  "params": {
+    "name": "assets/Image.PNG"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": false
+  },
+  "events": []
+}

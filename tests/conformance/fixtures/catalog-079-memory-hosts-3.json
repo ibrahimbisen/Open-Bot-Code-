@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "memory-hosts-3",
+  "method": "catalog:memory.sitesForHost",
+  "params": {
+    "value": "192.168.1.1"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": ["192.168.1.1"]
+  },
+  "events": []
+}

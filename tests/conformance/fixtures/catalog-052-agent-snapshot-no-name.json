@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "name": "agent-snapshot-no-name",
+  "method": "catalog:agents.snapshotProblem",
+  "params": {
+    "snapshot": {
+      "name": "  ",
+      "title": "Assistant",
+      "description": "Does things.",
+      "avatarSeed": "seed-1",
+      "avatarHue": 30,
+      "skills": [],
+      "routines": []
+    }
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "kind": "name"
+    }
+  },
+  "events": []
+}

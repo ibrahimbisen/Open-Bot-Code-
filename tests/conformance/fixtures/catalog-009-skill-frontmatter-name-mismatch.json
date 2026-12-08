@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "name": "skill-frontmatter-name-mismatch",
+  "method": "catalog:skills.frontmatter",
+  "params": {
+    "text": "---\nname: other\ndescription: Does a thing.\n---\n\n# Body\n",
+    "slug": "my-skill"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "description": "Does a thing.",
+      "problem": "nameMismatch"
+    }
+  },
+  "events": []
+}

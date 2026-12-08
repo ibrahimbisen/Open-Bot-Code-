@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "memory-hosts-2",
+  "method": "catalog:memory.sitesForHost",
+  "params": {
+    "value": "localhost"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": ["localhost"]
+  },
+  "events": []
+}

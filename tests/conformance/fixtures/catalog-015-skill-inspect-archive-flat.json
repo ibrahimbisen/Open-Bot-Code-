@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "name": "skill-inspect-archive-flat",
+  "method": "catalog:skills.inspectArchive",
+  "params": {
+    "base64": "UEsDBBQAAAAIAAOeiF0IELuLLQAAADAAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSKEhMzuZKSS1OLsosKMnMz7NScASL6XGB1HApKzjlp1RyAQBQSwMEFAAAAAgAA56IXUO+t+gDAAAAAQAAAAsAAABub3Rlcy9hLnR4dEsEAFBLAwQUAAAACAADnohd+e++cQMAAAABAAAABQAAAGIudHh0SwIAUEsBAhQAFAAAAAgAA56IXQgQu4stAAAAMAAAAAgAAAAAAAAAAAAAAAAAAAAAAFNLSUxMLm1kUEsBAhQAFAAAAAgAA56IXUO+t+gDAAAAAQAAAAsAAAAAAAAAAAAAAAAAUwAAAG5vdGVzL2EudHh0UEsBAhQAFAAAAAgAA56IXfnvvnEDAAAAAQAAAAUAAAAAAAAAAAAAAAAAfwAAAGIudHh0UEsFBgAAAAADAAMAogAAAKUAAAAAAA=="
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "name": "pack",
+      "description": "A pack.",
+      "slug": "pack",
+      "files": ["SKILL.md", "b.txt", "notes/a.txt"]
+    }
+  },
+  "events": []
+}

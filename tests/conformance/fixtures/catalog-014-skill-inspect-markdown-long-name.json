@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "skill-inspect-markdown-long-name",
+  "method": "catalog:skills.inspectMarkdown",
+  "params": {
+    "markdown": "---\nname: nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\ndescription: d\n---\n\n# Body\n"
+  },
+  "source": "recorded",
+  "outcome": {
+    "error": {
+      "code": -32000,
+      "message": "SKILL.md needs a valid name and description."
+    }
+  },
+  "events": []
+}

@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "name": "agent-snapshot-long-title",
+  "method": "catalog:agents.snapshotProblem",
+  "params": {
+    "snapshot": {
+      "name": "Helper",
+      "title": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+      "description": "Does things.",
+      "avatarSeed": "seed-1",
+      "avatarHue": 30,
+      "skills": [],
+      "routines": []
+    }
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "kind": "title"
+    }
+  },
+  "events": []
+}

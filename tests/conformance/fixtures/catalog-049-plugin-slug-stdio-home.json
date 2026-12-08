@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "name": "plugin-slug-stdio-home",
+  "method": "catalog:plugins.slugFor",
+  "params": {
+    "config": {
+      "name": "Figma",
+      "transport": "stdio",
+      "command": "/home/u/bin/figma",
+      "args": ["--a"]
+    },
+    "servers": [
+      {
+        "slug": "figma",
+        "name": "Figma",
+        "transport": "stdio",
+        "url": "",
+        "command": "~/bin/figma",
+        "args": ["--a"],
+        "setupSteps": []
+      }
+    ],
+    "home": "/home/u"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": "figma"
+  },
+  "events": []
+}

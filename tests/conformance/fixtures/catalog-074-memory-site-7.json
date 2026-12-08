@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "memory-site-7",
+  "method": "catalog:memory.normalizeSite",
+  "params": {
+    "value": "ftp://files.example.org/x"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": "files.example.org"
+  },
+  "events": []
+}

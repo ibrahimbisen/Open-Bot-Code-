@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "memory-site-3",
+  "method": "catalog:memory.normalizeSite",
+  "params": {
+    "value": "localhost"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": "localhost"
+  },
+  "events": []
+}

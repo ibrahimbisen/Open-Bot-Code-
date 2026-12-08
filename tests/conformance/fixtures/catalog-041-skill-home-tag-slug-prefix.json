@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-home-tag-slug-prefix",
+  "method": "catalog:skills.homeTagSlug",
+  "params": {
+    "id": "workspace:a"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": null
+  },
+  "events": []
+}

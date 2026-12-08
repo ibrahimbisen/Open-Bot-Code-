@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-unsafe-path-a_b",
+  "method": "catalog:skills.unsafePath",
+  "params": {
+    "name": "a//b"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

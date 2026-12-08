@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-image-webp",
+  "method": "catalog:agents.imageMime",
+  "params": {
+    "base64": "UklGRgAAAABXRUJQVlA4IA=="
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": "image/webp"
+  },
+  "events": []
+}

@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "skill-inspect-markdown-no-frontmatter",
+  "method": "catalog:skills.inspectMarkdown",
+  "params": {
+    "markdown": "plain"
+  },
+  "source": "recorded",
+  "outcome": {
+    "error": {
+      "code": -32000,
+      "message": "SKILL.md must begin with YAML frontmatter."
+    }
+  },
+  "events": []
+}

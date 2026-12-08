@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-home-tag-slug-slash",
+  "method": "catalog:skills.homeTagSlug",
+  "params": {
+    "id": "home:a/b"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": null
+  },
+  "events": []
+}

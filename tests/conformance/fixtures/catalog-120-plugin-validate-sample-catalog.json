@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "plugin-validate-sample-catalog",
+  "source": "sample",
+  "method": "catalog:plugins.validate",
+  "params": {
+    "root": "tests/conformance/catalog-data/plugin-catalog"
+  },
+  "outcome": {
+    "result": []
+  },
+  "events": []
+}

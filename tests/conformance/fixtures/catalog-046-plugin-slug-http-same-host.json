@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "name": "plugin-slug-http-same-host",
+  "method": "catalog:plugins.slugFor",
+  "params": {
+    "config": {
+      "name": "Aave",
+      "transport": "http",
+      "url": "https://mcp.aave.com/mcp"
+    },
+    "servers": [
+      {
+        "slug": "aave",
+        "name": "Aave",
+        "transport": "http",
+        "url": "https://mcp.aave.com/mcp",
+        "command": "~/bin/figma",
+        "args": ["--a"],
+        "setupSteps": []
+      }
+    ],
+    "home": "/home/u"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": "aave"
+  },
+  "events": []
+}

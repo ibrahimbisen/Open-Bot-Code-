@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "memory-hosts-1",
+  "method": "catalog:memory.sitesForHost",
+  "params": {
+    "value": "example.com"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": ["example.com"]
+  },
+  "events": []
+}

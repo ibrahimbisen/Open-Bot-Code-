@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "name": "skill-inspect-archive-wrapper",
+  "method": "catalog:skills.inspectArchive",
+  "params": {
+    "base64": "UEsDBBQAAAAIAAOeiF27l3ukMwAAADQAAAANAAAAcGFjay9TS0lMTC5tZNPV1eXKS8xNtVIISEzOVggpz+dKSS1OLsosKMnMz7NScFQoAIrrcYHUcSkrOOWnVHIBAFBLAwQUAAAACAADnohdCKeQ7QoAAAAIAAAACQAAAHBhY2sveC5weSsoyswr0TDUBABQSwECFAAUAAAACAADnohdu5d7pDMAAAA0AAAADQAAAAAAAAAAAAAAAAAAAAAAcGFjay9TS0lMTC5tZFBLAQIUABQAAAAIAAOeiF0Ip5DtCgAAAAgAAAAJAAAAAAAAAAAAAAAAAF4AAABwYWNrL3gucHlQSwUGAAAAAAIAAgByAAAAjwAAAAAA"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "name": "Pack Two",
+      "description": "A pack.",
+      "slug": "pack-two",
+      "files": ["SKILL.md", "x.py"]
+    }
+  },
+  "events": []
+}

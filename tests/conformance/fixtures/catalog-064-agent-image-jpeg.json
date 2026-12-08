@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-image-jpeg",
+  "method": "catalog:agents.imageMime",
+  "params": {
+    "base64": "/9j/4A=="
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": "image/jpeg"
+  },
+  "events": []
+}

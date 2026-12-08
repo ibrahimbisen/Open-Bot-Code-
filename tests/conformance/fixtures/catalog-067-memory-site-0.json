@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "memory-site-0",
+  "method": "catalog:memory.normalizeSite",
+  "params": {
+    "value": "https://www.Example.com/path"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": "example.com"
+  },
+  "events": []
+}

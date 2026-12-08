@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-unsafe-path-scripts_run_sh",
+  "method": "catalog:skills.unsafePath",
+  "params": {
+    "name": "scripts/run.sh"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": false
+  },
+  "events": []
+}

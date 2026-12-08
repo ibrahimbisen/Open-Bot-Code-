@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "skill-inspect-archive-not-zip",
+  "method": "catalog:skills.inspectArchive",
+  "params": {
+    "base64": "bm90IGEgemlw"
+  },
+  "source": "recorded",
+  "outcome": {
+    "error": {
+      "code": -32000,
+      "message": "The selected ZIP is invalid."
+    }
+  },
+  "events": []
+}

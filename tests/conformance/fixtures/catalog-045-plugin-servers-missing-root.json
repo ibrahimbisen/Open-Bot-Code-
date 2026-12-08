@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "plugin-servers-missing-root",
+  "method": "catalog:plugins.servers",
+  "params": {
+    "root": "tests/conformance/catalog-data/nope"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": []
+  },
+  "events": []
+}

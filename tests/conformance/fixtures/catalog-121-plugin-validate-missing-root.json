@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "plugin-validate-missing-root",
+  "source": "sample",
+  "method": "catalog:plugins.validate",
+  "params": {
+    "root": "tests/conformance/catalog-data/nope"
+  },
+  "outcome": {
+    "result": ["catalog.json is missing or not JSON"]
+  },
+  "events": []
+}

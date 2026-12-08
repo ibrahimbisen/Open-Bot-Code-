@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "name": "plugin-servers-sample-catalog",
+  "method": "catalog:plugins.servers",
+  "params": {
+    "root": "tests/conformance/catalog-data/plugin-catalog"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": [
+      {
+        "slug": "aave",
+        "name": "aave",
+        "transport": "http",
+        "url": "https://mcp.aave.com/mcp",
+        "command": "",
+        "args": [],
+        "setupSteps": []
+      },
+      {
+        "slug": "figma",
+        "name": "figma-desktop",
+        "transport": "http",
+        "url": "http://127.0.0.1:3845/mcp",
+        "command": "",
+        "args": [],
+        "setupSteps": [
+          "Open the Figma desktop app and sign in. The server needs a Dev or Full seat on a paid plan.",
+          "Open a design file from a team project, not from Drafts.",
+          "Press ⌘K (Ctrl+K on Windows), search for \"MCP\", and turn on \"Enable desktop MCP server\".",
+          "Keep Figma open while agents use it."
+        ]
+      },
+      {
+        "slug": "airtable",
+        "name": "airtable",
+        "transport": "stdio",
+        "url": "",
+        "command": "npx",
+        "args": ["-y", "airtable-mcp-server"],
+        "setupSteps": []
+      }
+    ]
+  },
+  "events": []
+}

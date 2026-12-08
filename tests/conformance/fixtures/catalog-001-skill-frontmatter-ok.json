@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "skill-frontmatter-ok",
+  "method": "catalog:skills.frontmatter",
+  "params": {
+    "text": "---\nname: my-skill\ndescription: Does a thing.\n---\n\n# Body\n",
+    "slug": "my-skill"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "description": "Does a thing."
+    }
+  },
+  "events": []
+}

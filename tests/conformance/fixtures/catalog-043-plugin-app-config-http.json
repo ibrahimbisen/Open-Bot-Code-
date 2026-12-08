@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "name": "plugin-app-config-http",
+  "method": "catalog:plugins.appConfig",
+  "params": {
+    "app": {
+      "id": "a",
+      "name": "A",
+      "server": {
+        "name": "aave",
+        "transport": "http",
+        "url": "https://mcp.aave.com/mcp"
+      }
+    }
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "id": "",
+      "name": "aave",
+      "transport": "http",
+      "enabled": true,
+      "command": "",
+      "args": [],
+      "env": [],
+      "envPassthrough": [],
+      "workingDirectory": "",
+      "url": "https://mcp.aave.com/mcp",
+      "headers": []
+    }
+  },
+  "events": []
+}

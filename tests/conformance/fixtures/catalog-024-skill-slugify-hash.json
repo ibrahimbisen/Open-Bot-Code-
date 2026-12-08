@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-slugify-hash",
+  "method": "catalog:skills.slugify",
+  "params": {
+    "name": "日本語のスキル"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": "skill-7bea422e38fc"
+  },
+  "events": []
+}

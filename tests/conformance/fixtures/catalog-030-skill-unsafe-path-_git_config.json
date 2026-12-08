@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-unsafe-path-_git_config",
+  "method": "catalog:skills.unsafePath",
+  "params": {
+    "name": ".git/config"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

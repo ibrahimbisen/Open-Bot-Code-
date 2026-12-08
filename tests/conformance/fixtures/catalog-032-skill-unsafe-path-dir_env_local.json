@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-unsafe-path-dir_env_local",
+  "method": "catalog:skills.unsafePath",
+  "params": {
+    "name": "dir/.env.local"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

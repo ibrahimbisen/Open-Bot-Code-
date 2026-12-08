@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "memory-site-5",
+  "method": "catalog:memory.normalizeSite",
+  "params": {
+    "value": "http://[::1]:3000/"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": "[::1]"
+  },
+  "events": []
+}

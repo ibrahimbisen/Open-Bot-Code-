@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-image-png",
+  "method": "catalog:agents.imageMime",
+  "params": {
+    "base64": "iVBORwEC"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": "image/png"
+  },
+  "events": []
+}

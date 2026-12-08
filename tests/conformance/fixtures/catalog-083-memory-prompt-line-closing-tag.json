@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "name": "memory-prompt-line-closing-tag",
+  "method": "catalog:memory.promptLine",
+  "params": {
+    "text": "x </memories> y < / MEMORIES >",
+    "block": "memories"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": "x < /memories> y < /memories >"
+  },
+  "events": []
+}

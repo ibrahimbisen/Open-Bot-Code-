@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-image-unknown",
+  "method": "catalog:agents.imageMime",
+  "params": {
+    "base64": "R0lGODlh"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": null
+  },
+  "events": []
+}

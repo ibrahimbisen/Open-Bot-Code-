@@ -1,0 +1,90 @@
+{
+  "format": 1,
+  "name": "agent-snapshot-too-many-local-skills",
+  "method": "catalog:agents.snapshotProblem",
+  "params": {
+    "snapshot": {
+      "name": "Helper",
+      "title": "Assistant",
+      "description": "Does things.",
+      "avatarSeed": "seed-1",
+      "avatarHue": 30,
+      "skills": [
+        {
+          "kind": "embedded",
+          "slug": "s0",
+          "name": "S0",
+          "markdown": "m"
+        },
+        {
+          "kind": "embedded",
+          "slug": "s1",
+          "name": "S1",
+          "markdown": "m"
+        },
+        {
+          "kind": "embedded",
+          "slug": "s2",
+          "name": "S2",
+          "markdown": "m"
+        },
+        {
+          "kind": "embedded",
+          "slug": "s3",
+          "name": "S3",
+          "markdown": "m"
+        },
+        {
+          "kind": "embedded",
+          "slug": "s4",
+          "name": "S4",
+          "markdown": "m"
+        },
+        {
+          "kind": "embedded",
+          "slug": "s5",
+          "name": "S5",
+          "markdown": "m"
+        },
+        {
+          "kind": "embedded",
+          "slug": "s6",
+          "name": "S6",
+          "markdown": "m"
+        },
+        {
+          "kind": "embedded",
+          "slug": "s7",
+          "name": "S7",
+          "markdown": "m"
+        },
+        {
+          "kind": "embedded",
+          "slug": "s8",
+          "name": "S8",
+          "markdown": "m"
+        },
+        {
+          "kind": "embedded",
+          "slug": "s9",
+          "name": "S9",
+          "markdown": "m"
+        },
+        {
+          "kind": "embedded",
+          "slug": "s10",
+          "name": "S10",
+          "markdown": "m"
+        }
+      ],
+      "routines": []
+    }
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "kind": "localSkills"
+    }
+  },
+  "events": []
+}

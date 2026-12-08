@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "skill-frontmatter-empty-description",
+  "method": "catalog:skills.frontmatter",
+  "params": {
+    "text": "---\nname: my-skill\ndescription: '  '\n---\n",
+    "slug": "my-skill"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "problem": "descriptionLength"
+    }
+  },
+  "events": []
+}
