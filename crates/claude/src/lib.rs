@@ -10,6 +10,7 @@ pub mod protocol;
 pub mod replay;
 pub mod scenarios;
 pub mod sessions;
+pub mod slash;
 pub mod spawn_plan;
 pub mod trace;
 
