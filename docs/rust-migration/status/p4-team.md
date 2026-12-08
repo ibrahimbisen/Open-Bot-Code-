@@ -23,6 +23,9 @@ Crate `crates/team` (lib `codebot_team`, bin `team-probe`), adapter `src/main/ru
 ## Done in step 4 (byte-level encode)
 - Wire fixtures now store the exact text `JSON.stringify` produced in TypeScript for every accepted case (`text`, instead of a parsed value); `tests/wire.rs` compares the Rust output bytes with it (58.5k cases). Frames already had byte comparisons (`frame_encoders_are_byte_identical`).
 
+## Step 3 (version adapters): not started, exact remaining list
+All under `packages/contracts/src/team-protocol/` (about 10.4k lines): `v1.ts` (2827, the v1 HTTP shapes), `provider-aware-codec.ts` (3007, also the conversation snapshot codec that the 4 conversation routes in `wire-pending.txt` need), `v2-adapter.ts`, `v3-adapter.ts`, `v4-adapter.ts` + `v4-base-adapter.ts`, `v5-*`, `v6-*`, `v7-*`, `v8-*` (adapter + base adapter, 150-420 lines each), the `vN-webrtc-adapter.ts` chain (v3..v10, 10-110 lines each, each falls back to the one below), `http-codecs.ts` (196), `side-routes.ts` (124), `current-adapter-routes.ts`. Suggested order: v2/v3 adapters and `isTeamProtocolV3OnlyRoute` (small, cover the chain base), then `provider-aware-codec.ts` conversation part (unblocks agent-tasks/read, read-older, message-pins/read-thread, search-threads), then `v1.ts` (unblocks routines-once/update), then v4..v8 each with fixtures recorded by calling `encode/decodeTeamProtocolVNCurrentHttp{Request,Response}` for every route of `TEAM_API_ROUTES` plus `team-protocol/fixtures/*`.
+
 ## Not done
 - The version adapters (v1..v10 HTTP shapes of core routes, ~12k TS lines) are not ported.
 - All other route groups, the host loop (`team-api-server.ts`), WebSocket events, TeamStore persistence, WebRTC (peer, Signal client), team-client.
