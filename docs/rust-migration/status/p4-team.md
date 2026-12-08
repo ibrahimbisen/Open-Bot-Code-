@@ -7,8 +7,8 @@ Crate `crates/team` (lib `codebot_team`, bin `team-probe`), adapter `src/main/ru
 - Protocol codec, all versions: v2 framing (rpc/auth/event/file frames, binary chunk, transcript; used unchanged by v2..v10), compatibility decoders for v1, v3..v8 (provider-aware), v9, v10 (absent lists), expanded form, capability registry (329 entries, `since`/`bootstrap`), limits per version, capabilities per protocol, header split/expand, version negotiation (highest common, update direction, WebRTC/web client ranges, the two-read host compatibility), request header reading, route shape checks. Output text is byte identical to TS (numbers, key order, escapes).
 - Auth layer: bearer token, token hash, constant-time compare, session store (expiry, disabled member, remote sessions), roles, per-agent levels, require_admin/owner/agent_level with host texts, sign-in rate limiter, audit log, audit wire codec.
 - One route group in an axum server: `POST /v1/admin/host/audit` (401 -> 404 -> admin 403 -> capability 400 -> body 400/413 -> codec). Tested in process and over a loopback socket.
-- Fixtures recorded from TS by `crates/team/tests/ts/record-team.ts` (about 4.5 MB in `tests/fixtures`).
-- Tests: `cargo test -p codebot-team` = 2 unit + 8 auth/audit + 7 api + 13 conformance, all pass. Clippy clean (`--all-targets`). `src/main/rust-bridge/team.test.ts` (vitest, runs the real probe against the TS decoders) passes.
+- Fixtures recorded from TS by `crates/team/tests/ts/record-team.ts` (about 4.3 MB in `tests/fixtures`).
+- Tests: `cargo test -p codebot-team` = 2 unit + 8 auth/audit + 7 api + 13 conformance (13 with the probe test), all pass. Clippy clean (`--all-targets`). `src/main/rust-bridge/team.test.ts` (vitest, runs the real probe against the TS decoders) passes.
 
 ## Not done
 - Per-route HTTP body decoders of each version (~24k of the 28k TS lines: `v1.ts` HTTP part, provider-aware HTTP contracts, 150 `*-v1.ts` feature codecs, `vN-adapter.ts`, `vN-webrtc-adapter.ts`). Plan: port them with their route group.

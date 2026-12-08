@@ -30,10 +30,10 @@ Not decided by this crate: when to drop a version. That is a product decision (D
 
 | Module | TS source | Fixtures |
 | --- | --- | --- |
-| `framing.rs` | `webrtc-framing.ts` | 400+ decode cases (4 frame families, text and value, rejects), 170 encode cases (byte identical text), chunks, transcripts |
-| `support.rs` | `v1.ts`, `provider-aware-codec.ts` (support decoder), `v9.ts`, `v10.ts`, `current.ts` | 48 compatibility bodies decoded by 6 decoders; 121 negotiation pairs; 99 host reads |
+| `framing.rs` | `webrtc-framing.ts` | 316 decode cases (4 frame families, text and value, rejects), 122 encode cases (42 byte-identical outputs, the rest rejects), chunks, transcripts |
+| `support.rs` | `v1.ts`, `provider-aware-codec.ts` (support decoder), `v9.ts`, `v10.ts`, `current.ts` | 50 compatibility bodies decoded by 6 decoders; 121 negotiation pairs; 27 host reads; 580 request header sets |
 | `capabilities.rs` + `data/capability-registry.json` | `current.ts` registry (329 capabilities with `since` and `bootstrap`), `capability-limits.ts`, `v1..v9` constant lists | all protocols 0..100, headers, v10 split/expand |
-| `routes.rs` | `current.ts` `is*Route` helpers (WHATWG URL parsing like TS) | 456 method/path pairs |
+| `routes.rs` | `current.ts` `is*Route` helpers (WHATWG URL parsing like TS) | 57 method/path pairs |
 | `auth.rs` | `bearerToken`, `requireAdmin/Owner/AgentLevel`, `hashToken`, `agentAccessLevel`, `authenticateSession`, `#checkRate`, `ServerAuditStore` | bearer, hash, 120 access cases; the rest by unit tests (no TS recording: they use time and state) |
 | `audit.rs`, `api.rs` | `server-audit-v1.ts` + `admin-wire.ts`, `route-server-audit.ts` | 28 codec cases; axum tests (in process and loopback socket) |
 
