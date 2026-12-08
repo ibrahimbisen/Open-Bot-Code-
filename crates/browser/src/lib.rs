@@ -5,6 +5,7 @@
 //! -> `snapshot` / `input` / `screencast`. `host` is the line-JSON front end used by the TS adapter.
 //! Everything is off by default; nothing here is wired into the Electron app.
 
+pub mod actions;
 pub mod cdp;
 pub mod download;
 pub mod host;
@@ -12,6 +13,8 @@ pub mod input;
 pub mod launch;
 pub mod pacing;
 pub mod screencast;
+pub mod scrub;
+pub mod settle;
 pub mod snapshot;
 pub mod tab;
 pub mod text;

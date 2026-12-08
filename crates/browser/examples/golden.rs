@@ -78,6 +78,43 @@ async fn main() {
         );
         tab.close().await.unwrap();
     }
+    // Target lookups (describeTargetCandidates, visible text, semantic) on the cards fixture.
+    {
+        let tab = b.open_tab("about:blank").await.unwrap();
+        tab.navigate(
+            &common::file_url("18-cards"),
+            WaitUntil::Load,
+            Duration::from_secs(20),
+        )
+        .await
+        .unwrap();
+        let st = std::process::Command::new("bun")
+            .args([
+                "run",
+                "--tsconfig-override",
+                "crates/browser/tools/tsconfig.json",
+                "crates/browser/tools/ts-targets.ts",
+                &ws,
+                tab.target_id(),
+                out.join("18-cards.targets.ts.json").to_str().unwrap(),
+            ])
+            .current_dir(&repo)
+            .output()
+            .unwrap();
+        println!(
+            "18-cards targets: ts {}",
+            if st.status.success() {
+                "ok".to_string()
+            } else {
+                String::from_utf8_lossy(&st.stderr)
+                    .lines()
+                    .take(3)
+                    .collect::<Vec<_>>()
+                    .join(" / ")
+            }
+        );
+        tab.close().await.unwrap();
+    }
     b.close().await;
     server.abort();
     let _ = std::fs::remove_dir_all(root);

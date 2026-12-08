@@ -10,6 +10,7 @@ pub mod dispatch;
 pub mod nodes;
 pub mod project;
 pub mod receipts;
+pub mod routines;
 pub mod schedule;
 pub mod webhook;
 

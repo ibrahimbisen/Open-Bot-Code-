@@ -21,6 +21,10 @@ pub const METHODS: &[&str] = &[
     "workflows:webhook.sign",
     "workflows:webhook.verify",
     "workflows:webhook.receiptCutoff",
+    "workflows:routine.skipMissed",
+    "workflows:routine.missedOccurrences",
+    "workflows:routine.timerDelay",
+    "workflows:routine.policies",
     "workflows:project.folderInside",
     "workflows:project.insideFolders",
     "workflows:project.agentWorkspace",
@@ -210,6 +214,22 @@ pub fn call(method: &str, params: &Value) -> Result<Value, WorkflowError> {
         "workflows:webhook.receiptCutoff" => {
             let at = params.get("receivedAt").and_then(Value::as_str).ok_or_else(|| WorkflowError::invalid("receivedAt must be a string."))?;
             crate::receipts::receipt_cutoff(at).map(Value::from).map_err(WorkflowError::failed)
+        }
+        "workflows:routine.skipMissed" => sched(crate::routines::run_scenario(params)),
+        "workflows:routine.missedOccurrences" => {
+            let p: ScheduleParams = decode(params)?;
+            let first = params.get("firstMs").and_then(Value::as_i64).unwrap_or(0);
+            let m = sched(crate::routines::missed_occurrences(&p.schedule, &p.timezone, first, p.now_ms))?;
+            Ok(json!({"count": m.count, "truncated": m.truncated, "last": m.last, "previous": m.previous, "next": m.next}))
+        }
+        "workflows:routine.timerDelay" => {
+            let n = |k: &str| params.get(k).and_then(Value::as_i64).unwrap_or(0);
+            Ok(json!(crate::routines::timer_delay_ms(n("dueAtMs"), n("nowMs"), n("refireGapMs"))))
+        }
+        "workflows:routine.policies" => {
+            let kind = params.get("kind").and_then(Value::as_str).unwrap_or("");
+            let requested = params.get("requested").and_then(Value::as_str);
+            Ok(json!({"limit": crate::routines::limit_policy_for(kind, requested), "missed": crate::routines::default_missed_policy(kind)}))
         }
         "workflows:project.folderInside" => {
             let p: RootPath = decode(params)?;

@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>17-busy</title><body>
+<div id=sk class="skeleton-box" style="width:200px;height:30px;background:#ddd">loading</div>
+<script>
+setTimeout(() => {
+  document.getElementById('sk').remove();
+  const b = document.createElement('button');
+  b.textContent = 'Loaded button';
+  document.body.appendChild(b);
+}, 700);
+</script>

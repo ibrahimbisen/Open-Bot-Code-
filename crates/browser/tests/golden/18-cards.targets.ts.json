@@ -1,0 +1,36 @@
+{
+  "described": [
+    {
+      "tag": "button",
+      "text": "Buy",
+      "item": "Red mug $10 Buy"
+    },
+    {
+      "tag": "button",
+      "text": "Buy",
+      "item": "Blue mug $12 Buy"
+    },
+    {
+      "tag": "button",
+      "text": "Checkout now",
+      "item": ""
+    }
+  ],
+  "visibleBuy": [
+    "Buy red mug",
+    "Buy blue mug"
+  ],
+  "visibleExact": [
+    "id,solo"
+  ],
+  "semantic": [
+    {
+      "role": "button",
+      "name": "Buy red mug"
+    },
+    {
+      "role": "button",
+      "name": "Buy blue mug"
+    }
+  ]
+}

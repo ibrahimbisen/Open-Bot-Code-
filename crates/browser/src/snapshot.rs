@@ -394,7 +394,7 @@ impl Snapshot {
 
 // ---------- CDP helpers ----------
 
-async fn frame_automation_context(cdp: &Cdp, frame_id: &str, sess: Option<&str>) -> Res<i64> {
+pub async fn frame_automation_context(cdp: &Cdp, frame_id: &str, sess: Option<&str>) -> Res<i64> {
     let w = cdp
         .send(
             "Page.createIsolatedWorld",
@@ -1085,6 +1085,191 @@ pub async fn semantic_ax_matches(
         }
     }
     Ok(matches)
+}
+
+/// Ambiguity text for the model: one entry per backend node, `None` when the node could not be resolved.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TargetCandidateText {
+    pub tag: String,
+    pub text: String,
+    pub item: String,
+}
+
+const MAX_CANDIDATE_TEXT: usize = 120;
+const MAX_CANDIDATE_ITEM_TEXT: usize = 200;
+const MAX_CANDIDATE_PEERS: usize = 500;
+
+/// Port of `visibleTextObjectMatches`: visible actionable elements whose text matches (object ids; the caller releases them).
+pub async fn visible_text_object_matches(
+    cdp: &Cdp,
+    sess: Option<&str>,
+    text: &str,
+    exact: bool,
+    limit: usize,
+) -> Res<Vec<String>> {
+    let ctx = automation_context(cdp, sess).await?;
+    let expr = r#"(() => {
+        const roles = new Set(__ROLES__);
+        const needle = __NEEDLE__;
+        const exact = __EXACT__;
+        const roots = [document];
+        const seenRoots = new Set();
+        const matches = [];
+        let scanned = 0;
+        let truncated = false;
+        __IS_CANDIDATE__
+        while (roots.length && matches.length < __LIMIT__) {
+          if (scanned >= __SCANNED__) {
+            truncated = true;
+            break;
+          }
+          const root = roots.shift();
+          if (!root || seenRoots.has(root)) continue;
+          seenRoots.add(root);
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, __SKIP__);
+          while (matches.length < __LIMIT__) {
+            const node = walker.nextNode();
+            if (!node) break;
+            if (scanned >= __SCANNED__) {
+              truncated = true;
+              break;
+            }
+            scanned++;
+            if (node.shadowRoot) roots.push(node.shadowRoot);
+            if (node.localName === 'iframe' || node.localName === 'frame') {
+              try { if (node.contentDocument) roots.push(node.contentDocument); } catch {}
+            }
+            if (!isCandidate(node)) continue;
+            const value = String(node.innerText ?? node.textContent ?? '').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+            if (exact ? value === needle : value.includes(needle)) matches.push(node);
+          }
+          if (truncated) break;
+        }
+        if (truncated && matches.length < 2) throw new Error('Semantic target uniqueness scan exceeded the safe node limit.');
+        return matches;
+      })()"#
+        .replace("__ROLES__", &roles_json())
+        .replace("__NEEDLE__", &json!(text.trim().to_lowercase()).to_string())
+        .replace("__EXACT__", if exact { "true" } else { "false" })
+        .replace("__IS_CANDIDATE__", is_candidate_js())
+        .replace("__LIMIT__", &limit.to_string())
+        .replace("__SCANNED__", &MAX_SCANNED_NODES.to_string())
+        .replace("__SKIP__", &skip_hidden(Rule::Strict));
+    let c = cdp
+        .send(
+            "Runtime.evaluate",
+            json!({"expression": expr, "contextId": ctx, "returnByValue": false}),
+            sess,
+        )
+        .await?;
+    if let Some(ex) = c.get("exceptionDetails") {
+        return err(exception_text(ex));
+    }
+    let id = s(&c["result"]["objectId"]);
+    if id.is_empty() {
+        return Ok(vec![]);
+    }
+    let ids = collection_ids(cdp, &id, sess, limit).await;
+    release_all(cdp, sess, &[id]).await;
+    ids
+}
+
+/// Port of `describeTargetCandidates`: own text plus the text of the enclosing list item for each node.
+pub async fn describe_target_candidates(
+    cdp: &Cdp,
+    sess: Option<&str>,
+    backend_node_ids: &[i64],
+) -> Res<Vec<Option<TargetCandidateText>>> {
+    let ctx = automation_context(cdp, sess).await?;
+    let mut object_ids: Vec<String> = vec![];
+    for id in backend_node_ids {
+        let r = cdp
+            .send(
+                "DOM.resolveNode",
+                json!({"backendNodeId": id, "executionContextId": ctx}),
+                sess,
+            )
+            .await
+            .unwrap_or(Value::Null);
+        object_ids.push(s(&r["object"]["objectId"]));
+    }
+    let resolved: Vec<String> = object_ids
+        .iter()
+        .filter(|x| !x.is_empty())
+        .cloned()
+        .collect();
+    let result: Res<Vec<TargetCandidateText>> = async {
+        let Some(first) = resolved.first() else {
+            return Ok(vec![]);
+        };
+        let f = r#"function(...nodes) {
+          const clean = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
+          const rendered = (element) =>
+            element.checkVisibility ? element.checkVisibility() : element.getClientRects().length > 0;
+          return nodes.map((node) => {
+            if (!rendered(node)) return { tag: node.localName, text: '', item: '' };
+            const text = clean(node.innerText);
+            const own = clean(node.textContent);
+            const twins = new Map();
+            const isTwin = (peer) => {
+              let known = twins.get(peer);
+              if (known === undefined) {
+                known = peer !== node && peer.childElementCount === node.childElementCount && clean(peer.textContent) === own;
+                twins.set(peer, known);
+              }
+              return known;
+            };
+            const holdsTwin = (parent) => {
+              const peers = parent.getElementsByTagName(node.localName);
+              for (let index = 0; index < peers.length && index < __PEERS__; index++) {
+                if (isTwin(peers[index])) return true;
+              }
+              return false;
+            };
+            let item = '';
+            for (let parent = node.parentElement, depth = 0; parent && depth < 8; parent = parent.parentElement, depth++) {
+              if (nodes.some((other) => other !== node && parent.contains(other)) || holdsTwin(parent)) break;
+              const parentText = clean(parent.innerText);
+              if (parentText.length > __ITEM__) {
+                if (!item) item = parentText;
+                break;
+              }
+              if (parentText.length > text.length) item = parentText;
+            }
+            return { tag: node.localName, text: text.slice(0, __TEXT__), item: item.slice(0, __ITEM__) };
+          });
+        }"#
+            .replace("__PEERS__", &MAX_CANDIDATE_PEERS.to_string())
+            .replace("__ITEM__", &MAX_CANDIDATE_ITEM_TEXT.to_string())
+            .replace("__TEXT__", &MAX_CANDIDATE_TEXT.to_string());
+        let r = cdp
+            .send(
+                "Runtime.callFunctionOn",
+                json!({"objectId": first, "functionDeclaration": f,
+                       "arguments": resolved.iter().map(|o| json!({"objectId": o})).collect::<Vec<_>>(),
+                       "returnByValue": true}),
+                sess,
+            )
+            .await?;
+        Ok(r["result"]["value"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|v| TargetCandidateText {
+                tag: s(&v["tag"]),
+                text: s(&v["text"]),
+                item: s(&v["item"]),
+            })
+            .collect())
+    }
+    .await;
+    release_all(cdp, sess, &resolved).await;
+    let described = result?;
+    let mut next = described.into_iter();
+    Ok(object_ids
+        .iter()
+        .map(|o| if o.is_empty() { None } else { next.next() })
+        .collect())
 }
 
 #[cfg(test)]

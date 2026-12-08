@@ -4,11 +4,12 @@
 //! and download bookkeeping) and a cancellation token. `close()` stops them in that order and kills
 //! the process tree. `Tab` is a cheap handle over one attached target session.
 use crate::{
-    Res,
+    Res, actions,
     cdp::{Cdp, Event},
     err,
     input::{self, Button, Jitter, Point, Sess},
     launch::{self, LaunchOpts, Launched},
+    settle,
     snapshot::{self, Capture, Snapshot, TargetRecord},
 };
 use base64::Engine;
@@ -125,6 +126,10 @@ pub(crate) struct TabState {
     targets: Mutex<HashMap<String, TargetRecord>>,
     revision: AtomicU64,
     pointer: Mutex<Option<Point>>,
+    scrub: Mutex<crate::scrub::CardValueScrub>,
+    /// `performance.timeOrigin` of documents that already had their empty-page wait / busy timeout.
+    empty_waited: Mutex<Option<f64>>,
+    settle_timed_out: Mutex<Option<f64>>,
 }
 
 struct Inner {
@@ -326,6 +331,9 @@ impl Browser {
             targets: Mutex::default(),
             revision: AtomicU64::new(0),
             pointer: Mutex::new(None),
+            scrub: Mutex::default(),
+            empty_waited: Mutex::new(None),
+            settle_timed_out: Mutex::new(None),
         });
         self.inner
             .by_session
@@ -908,6 +916,8 @@ impl Tab {
         .await
     }
 
+    /// Click an element like TS `click`: hit-tested point, press guard, up to three attempts when the
+    /// page moves the target while the pointer comes near.
     pub async fn click_node(
         &self,
         backend_node_id: i64,
@@ -915,13 +925,38 @@ impl Tab {
         clicks: u32,
         modifiers: u32,
     ) -> Res<ActionOutcome> {
-        let p = input::node_center(&self.sess(), backend_node_id).await?;
-        self.click_at(p.x, p.y, button, clicks, modifiers).await
+        let (s, st) = (self.sess(), self.st.clone());
+        self.run_input(async move {
+            let ctx = actions::node_frame_context(&s, backend_node_id).await;
+            for attempt in 1.. {
+                let at = actions::element_point(&s, backend_node_id, true, true).await?;
+                let from = st.pointer.lock().unwrap().replace(at);
+                let mut rng = Jitter::seeded();
+                let press = input::mouse_click(&s, at, button, clicks, modifiers, from, &mut rng);
+                let missed = actions::guarded_press(&s, backend_node_id, ctx, press).await?;
+                let Some(missed) = missed else { return Ok(()) };
+                if attempt >= actions::CLICK_PRESS_ATTEMPTS {
+                    return err(actions::click_moved_message(&missed));
+                }
+            }
+            Ok(())
+        })
+        .await
     }
 
     pub async fn click_ref(&self, r: &str) -> Res<ActionOutcome> {
+        self.click_ref_with(r, Button::Left, 1, 0).await
+    }
+
+    pub async fn click_ref_with(
+        &self,
+        r: &str,
+        button: Button,
+        clicks: u32,
+        modifiers: u32,
+    ) -> Res<ActionOutcome> {
         let rec = self.record(r)?;
-        self.click_node(rec.backend_node_id, Button::Left, 1, 0)
+        self.click_node(rec.backend_node_id, button, clicks, modifiers)
             .await
     }
 
@@ -1001,6 +1036,75 @@ impl Tab {
         }
         let r = self.call("Page.captureScreenshot", p).await?;
         Ok(base64::engine::general_purpose::STANDARD.decode(r["data"].as_str().unwrap_or(""))?)
+    }
+
+    /// Snapshot like TS `BrowserTab.snapshot`: when the page shows busy markers (or is a young empty
+    /// document) wait for it to settle, then read again. `budget` is the time left for the whole call.
+    pub async fn snapshot_settled(&self, include_text: bool, budget: Duration) -> Res<Snapshot> {
+        let deadline = Instant::now() + budget;
+        let s = self.sess();
+        let (first, probe) = tokio::join!(self.snapshot(include_text), settle::probe_settle(&s));
+        let mut snap = first?;
+        let Some(probe) = probe else { return Ok(snap) };
+        let busy_wait =
+            probe.busy && *self.st.settle_timed_out.lock().unwrap() != Some(probe.document);
+        let empty_wait = !probe.busy
+            && (snap.elements.is_empty() || snap.fallback)
+            && probe.empty_wait_ms > 0
+            && *self.st.empty_waited.lock().unwrap() != Some(probe.document);
+        let left = deadline
+            .saturating_duration_since(Instant::now())
+            .as_millis()
+            .saturating_sub(u128::from(settle::SETTLE_RESERVE_MS)) as u64;
+        let wait = if busy_wait {
+            settle::SETTLE_BUSY_WAIT_MS
+        } else {
+            probe.empty_wait_ms
+        }
+        .min(left);
+        if (busy_wait || empty_wait) && wait > 0 {
+            if empty_wait {
+                *self.st.empty_waited.lock().unwrap() = Some(probe.document);
+            }
+            let settled = settle::wait_for_settle(&s, empty_wait, wait).await;
+            if !settled && busy_wait {
+                *self.st.settle_timed_out.lock().unwrap() = Some(probe.document);
+            }
+            snap = self.snapshot(include_text).await?;
+        }
+        Ok(snap)
+    }
+
+    /// The card/secret scrub of this tab (shared with the host, which applies it to snapshots and titles).
+    pub fn scrub(&self) -> std::sync::MutexGuard<'_, crate::scrub::CardValueScrub> {
+        self.st.scrub.lock().unwrap()
+    }
+
+    pub async fn drag(&self, from_ref: &str, to_ref: &str) -> Res<ActionOutcome> {
+        let (a, b) = (self.record(from_ref)?, self.record(to_ref)?);
+        let s = self.sess();
+        self.run_input(async move {
+            actions::drag(&s, a.backend_node_id, b.backend_node_id, None).await
+        })
+        .await
+    }
+
+    pub async fn upload_files(&self, r: &str, paths: &[String]) -> Res<()> {
+        self.live()?;
+        let rec = self.record(r)?;
+        actions::upload_files(&self.sess(), rec.backend_node_id, paths).await
+    }
+
+    /// Ambiguity text (own text and list-item text) for refs of the last snapshot.
+    pub async fn describe_refs(
+        &self,
+        refs: &[String],
+    ) -> Res<Vec<Option<snapshot::TargetCandidateText>>> {
+        let ids: Res<Vec<i64>> = refs
+            .iter()
+            .map(|r| Ok(self.record(r)?.backend_node_id))
+            .collect();
+        snapshot::describe_target_candidates(self.cdp(), Some(self.session()), &ids?).await
     }
 
     pub(crate) fn token(&self) -> CancellationToken {

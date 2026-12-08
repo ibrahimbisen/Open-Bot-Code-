@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf-8><title>14-drag</title><body style="margin:0">
+<div id=src draggable=true role=button aria-label="Drag me" style="width:80px;height:40px;background:#cde;position:absolute;left:20px;top:20px">Card</div>
+<div id=zone role=button aria-label="Drop zone" style="width:160px;height:80px;background:#edc;position:absolute;left:300px;top:100px">Zone</div>
+<div id=log></div>
+<script>
+const log = (m) => { document.getElementById('log').textContent += m + ';'; };
+const src = document.getElementById('src'), zone = document.getElementById('zone');
+src.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', 'card-1'); log('dragstart'); });
+zone.addEventListener('dragover', (e) => { e.preventDefault(); });
+zone.addEventListener('drop', (e) => { e.preventDefault(); log('drop:' + e.dataTransfer.getData('text/plain')); });
+</script>

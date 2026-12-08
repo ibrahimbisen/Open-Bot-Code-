@@ -1,0 +1,13 @@
+<!doctype html><meta charset=utf-8><title>16-press</title><body style="margin:0">
+<button id=once aria-label="Shy once" style="position:absolute;left:20px;top:100px;width:120px;height:40px">Once</button>
+<button id=always aria-label="Shy always" style="position:absolute;left:20px;top:200px;width:120px;height:40px">Always</button>
+<div id=out></div>
+<script>
+let movedOnce = false;
+const once = document.getElementById('once'), always = document.getElementById('always');
+once.addEventListener('mouseover', () => { if (!movedOnce) { movedOnce = true; once.style.left = '400px'; } });
+once.addEventListener('click', () => { document.getElementById('out').textContent += 'once-clicked;'; });
+let side = false;
+always.addEventListener('mouseover', () => { side = !side; always.style.left = side ? '400px' : '20px'; });
+always.addEventListener('click', () => { document.getElementById('out').textContent += 'always-clicked;'; });
+</script>

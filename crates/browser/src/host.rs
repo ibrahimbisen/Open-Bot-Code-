@@ -187,16 +187,47 @@ impl Host {
             "eval" => Ok(json!({"value": self.tab(&p).await?.eval(need(&p, "expression")?).await?})),
             "snapshot" => {
                 let t = self.tab(&p).await?;
-                let mut sn = t.snapshot(p["includeText"] != json!(false)).await?;
+                let include = p["includeText"] != json!(false);
+                let sn = if p["settle"] == json!(true) {
+                    t.snapshot_settled(include, timeout(&p)).await?
+                } else {
+                    t.snapshot(include).await?
+                };
+                // Card numbers, security codes and typed secrets never leave the host (TS: cardScrub).
+                let mut sn = t.scrub().snapshot(&sn)?;
                 snapshot::bound_serialized(&mut sn)?;
                 Ok(sn.to_json())
+            }
+            "cardFilled" => {
+                self.tab(&p).await?.scrub().add(need(&p, "number")?, p["securityCode"].as_str().unwrap_or(""));
+                Ok(json!({"ok": true}))
+            }
+            "documentSecret" => {
+                self.tab(&p).await?.scrub().add_document_secret(need(&p, "secret")?, p["shown"] == json!(true));
+                Ok(json!({"ok": true}))
+            }
+            "endDocument" => {
+                self.tab(&p).await?.scrub().end_document();
+                Ok(json!({"ok": true}))
+            }
+            "scrubText" => Ok(json!({"text": self.tab(&p).await?.scrub().text(need(&p, "text")?)})),
+            "drag" => Ok(outcome(self.tab(&p).await?.drag(need(&p, "from")?, need(&p, "to")?).await?)),
+            "uploadFiles" => {
+                let paths: Vec<String> = p["paths"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
+                self.tab(&p).await?.upload_files(need(&p, "ref")?, &paths).await?;
+                Ok(json!({"ok": true}))
+            }
+            "describeTargets" => {
+                let refs: Vec<String> = p["refs"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
+                let d = self.tab(&p).await?.describe_refs(&refs).await?;
+                Ok(json!(d.iter().map(|x| x.as_ref().map(|c| json!({"tag": c.tag, "text": c.text, "item": c.item}))).collect::<Vec<_>>()))
             }
             "focus" => Ok(json!({"focus": snapshot::collect_focus(self.tab(&p).await?.cdp(), Some(self.tab(&p).await?.session())).await?})),
             "click" => {
                 let t = self.tab(&p).await?;
                 let (clicks, mods) = (p["clickCount"].as_u64().unwrap_or(1).clamp(1, 3) as u32, p["modifiers"].as_u64().unwrap_or(0) as u32);
                 let o = if let Some(r) = p["ref"].as_str() {
-                    if button(&p) == Button::Left && clicks == 1 && mods == 0 { t.click_ref(r).await? } else { return err("click with options needs coordinates") }
+                    t.click_ref_with(r, button(&p), clicks, mods).await?
                 } else {
                     t.click_at(p["x"].as_f64().ok_or("missing x")?, p["y"].as_f64().ok_or("missing y")?, button(&p), clicks, mods).await?
                 };

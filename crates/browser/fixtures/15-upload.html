@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><title>15-upload</title><body>
+<input id=f type=file multiple aria-label="Direct files" onchange="document.getElementById('out').textContent='direct:'+[...this.files].map(x=>x.name).join(',')">
+<button id=pick aria-label="Choose file" onclick="document.getElementById('hidden').click()">Choose</button>
+<input id=hidden type=file style="display:none" onchange="document.getElementById('out').textContent='chooser:'+[...this.files].map(x=>x.name).join(',')">
+<button id=nothing aria-label="Does nothing">Nothing</button>
+<div id=out></div>
