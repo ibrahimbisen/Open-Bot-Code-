@@ -33,6 +33,8 @@ export function resolveProviderProbeBinary(env: NodeJS.ProcessEnv = process.env)
   if (env.CODEBOT_PROVIDER_PROBE_BIN) return env.CODEBOT_PROVIDER_PROBE_BIN;
   const name = process.platform === "win32" ? "provider-probe.exe" : "provider-probe";
   const candidates = [
+    // Packaged app: scripts/stage-rust-binaries.ts ships the binaries in <resources>/bin.
+    ...(process.resourcesPath ? [join(process.resourcesPath, "bin", name)] : []),
     ...(env.CARGO_TARGET_DIR ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)] : []),
     join(process.cwd(), "target", "release", name),
     join(process.cwd(), "target", "debug", name),

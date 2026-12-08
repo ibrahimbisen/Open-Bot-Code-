@@ -15,6 +15,8 @@ export function resolveClaudeProbeBinary(env: NodeJS.ProcessEnv = process.env): 
   if (env.CODEBOT_CLAUDE_PROBE_BIN) return env.CODEBOT_CLAUDE_PROBE_BIN;
   const name = process.platform === "win32" ? "claude-probe.exe" : "claude-probe";
   const candidates = [
+    // Packaged app: scripts/stage-rust-binaries.ts ships the binaries in <resources>/bin.
+    ...(process.resourcesPath ? [join(process.resourcesPath, "bin", name)] : []),
     ...(env.CARGO_TARGET_DIR
       ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)]
       : []),

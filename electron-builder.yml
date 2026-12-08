@@ -49,6 +49,8 @@ extraResources:
     to: cli
   - from: resources/agent-runtime
     to: agent-runtime
+  - from: build/rust-bin
+    to: bin
   - from: vendor/live-editor
     to: live-editor
     filter:
