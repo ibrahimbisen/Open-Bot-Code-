@@ -1,0 +1,4495 @@
+{
+ "cases": [
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "req-1",
+    "operation": "conversation.send-message",
+    "payload": {
+     "botId": "b",
+     "text": "Hello"
+    }
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req-1",
+     "operation": "conversation.send-message",
+     "payload": {
+      "botId": "b",
+      "text": "Hello"
+     }
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"req-1\",\"operation\":\"conversation.send-message\",\"payload\":{\"botId\":\"b\",\"text\":\"Hello\"}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req-1",
+     "operation": "conversation.send-message",
+     "payload": {
+      "botId": "b",
+      "text": "Hello"
+     }
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "req-1",
+    "operation": "a",
+    "payload": null
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req-1",
+     "operation": "a",
+     "payload": null
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"req-1\",\"operation\":\"a\",\"payload\":null}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req-1",
+     "operation": "a",
+     "payload": null
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "req:1_A-z",
+    "operation": "a0._:/-",
+    "payload": [
+     1,
+     2.5,
+     "x",
+     true,
+     null,
+     {
+      "z": 1,
+      "a": {
+       "1": 2,
+       "2": 1,
+       "b": 3
+      }
+     }
+    ]
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req:1_A-z",
+     "operation": "a0._:/-",
+     "payload": [
+      1,
+      2.5,
+      "x",
+      true,
+      null,
+      {
+       "z": 1,
+       "a": {
+        "1": 2,
+        "2": 1,
+        "b": 3
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"req:1_A-z\",\"operation\":\"a0._:/-\",\"payload\":[1,2.5,\"x\",true,null,{\"z\":1,\"a\":{\"1\":2,\"2\":1,\"b\":3}}]}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req:1_A-z",
+     "operation": "a0._:/-",
+     "payload": [
+      1,
+      2.5,
+      "x",
+      true,
+      null,
+      {
+       "z": 1,
+       "a": {
+        "1": 2,
+        "2": 1,
+        "b": 3
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "req-1",
+    "operation": "A",
+    "payload": {}
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"req-1\",\"operation\":\"A\",\"payload\":{}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "req-1",
+    "operation": "-a",
+    "payload": {}
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"req-1\",\"operation\":\"-a\",\"payload\":{}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "req-1",
+    "operation": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "payload": {}
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req-1",
+     "operation": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "payload": {}
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"req-1\",\"operation\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"payload\":{}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req-1",
+     "operation": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "payload": {}
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "req-1",
+    "operation": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "payload": {}
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"req-1\",\"operation\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"payload\":{}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+    "operation": "a",
+    "payload": {}
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+     "operation": "a",
+     "payload": {}
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"operation\":\"a\",\"payload\":{}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+     "operation": "a",
+     "payload": {}
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+    "operation": "a",
+    "payload": {}
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"operation\":\"a\",\"payload\":{}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "",
+    "operation": "a",
+    "payload": {}
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"\",\"operation\":\"a\",\"payload\":{}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "has space",
+    "operation": "a",
+    "payload": {}
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"has space\",\"operation\":\"a\",\"payload\":{}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "req-1",
+    "operation": "a"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"req-1\",\"operation\":\"a\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 3,
+    "type": "request",
+    "requestId": "req-1",
+    "operation": "a",
+    "payload": {}
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":3,\"type\":\"request\",\"requestId\":\"req-1\",\"operation\":\"a\",\"payload\":{}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": "2",
+    "type": "request",
+    "requestId": "req-1",
+    "operation": "a",
+    "payload": {}
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":\"2\",\"type\":\"request\",\"requestId\":\"req-1\",\"operation\":\"a\",\"payload\":{}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "type": "request",
+    "requestId": "req-1",
+    "operation": "a",
+    "payload": {}
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"type\":\"request\",\"requestId\":\"req-1\",\"operation\":\"a\",\"payload\":{}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "req-1",
+    "operation": "a",
+    "payload": {},
+    "extra": "dropped"
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req-1",
+     "operation": "a",
+     "payload": {}
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"req-1\",\"operation\":\"a\",\"payload\":{},\"extra\":\"dropped\"}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req-1",
+     "operation": "a",
+     "payload": {}
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1",
+    "result": {
+     "ok": true
+    }
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "response",
+     "requestId": "req-1",
+     "result": {
+      "ok": true
+     }
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\",\"result\":{\"ok\":true}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "response",
+     "requestId": "req-1",
+     "result": {
+      "ok": true
+     }
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1",
+    "result": null
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "response",
+     "requestId": "req-1",
+     "result": null
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\",\"result\":null}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "response",
+     "requestId": "req-1",
+     "result": null
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1",
+    "result": 1e+21
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "response",
+     "requestId": "req-1",
+     "result": 1e+21
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\",\"result\":1e+21}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "response",
+     "requestId": "req-1",
+     "result": 1e+21
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1",
+    "result": [
+     0.1,
+     1e-7,
+     123456789012345680000,
+     5e-324,
+     1.7976931348623157e+308,
+     -0.5,
+     100,
+     1e+300
+    ]
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "response",
+     "requestId": "req-1",
+     "result": [
+      0.1,
+      1e-7,
+      123456789012345680000,
+      5e-324,
+      1.7976931348623157e+308,
+      -0.5,
+      100,
+      1e+300
+     ]
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\",\"result\":[0.1,1e-7,123456789012345680000,5e-324,1.7976931348623157e+308,-0.5,100,1e+300]}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "response",
+     "requestId": "req-1",
+     "result": [
+      0.1,
+      1e-7,
+      123456789012345680000,
+      5e-324,
+      1.7976931348623157e+308,
+      -0.5,
+      100,
+      1e+300
+     ]
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1",
+    "error": {
+     "code": "not-found",
+     "message": "No",
+     "retryable": false
+    }
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "response",
+     "requestId": "req-1",
+     "error": {
+      "code": "not-found",
+      "message": "No",
+      "retryable": false
+     }
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\",\"error\":{\"code\":\"not-found\",\"message\":\"No\",\"retryable\":false}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "response",
+     "requestId": "req-1",
+     "error": {
+      "code": "not-found",
+      "message": "No",
+      "retryable": false
+     }
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1",
+    "error": {
+     "code": "not-found",
+     "message": "No",
+     "retryable": true,
+     "status": 404
+    }
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "response",
+     "requestId": "req-1",
+     "error": {
+      "code": "not-found",
+      "message": "No",
+      "retryable": true,
+      "status": 404
+     }
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\",\"error\":{\"code\":\"not-found\",\"message\":\"No\",\"retryable\":true,\"status\":404}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "response",
+     "requestId": "req-1",
+     "error": {
+      "code": "not-found",
+      "message": "No",
+      "retryable": true,
+      "status": 404
+     }
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1",
+    "error": {
+     "code": "not-found",
+     "message": "No",
+     "retryable": true,
+     "status": 399
+    }
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\",\"error\":{\"code\":\"not-found\",\"message\":\"No\",\"retryable\":true,\"status\":399}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1",
+    "error": {
+     "code": "not-found",
+     "message": "No",
+     "retryable": true,
+     "status": 600
+    }
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\",\"error\":{\"code\":\"not-found\",\"message\":\"No\",\"retryable\":true,\"status\":600}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1",
+    "error": {
+     "code": "not-found",
+     "message": "No",
+     "retryable": true,
+     "status": 500.5
+    }
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\",\"error\":{\"code\":\"not-found\",\"message\":\"No\",\"retryable\":true,\"status\":500.5}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1",
+    "error": {
+     "code": "Bad",
+     "message": "No",
+     "retryable": true
+    }
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\",\"error\":{\"code\":\"Bad\",\"message\":\"No\",\"retryable\":true}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1",
+    "error": {
+     "code": "ok",
+     "message": "",
+     "retryable": true
+    }
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\",\"error\":{\"code\":\"ok\",\"message\":\"\",\"retryable\":true}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1",
+    "error": {
+     "code": "ok",
+     "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+     "retryable": true
+    }
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "response",
+     "requestId": "req-1",
+     "error": {
+      "code": "ok",
+      "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+      "retryable": true
+     }
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\",\"error\":{\"code\":\"ok\",\"message\":\"mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm\",\"retryable\":true}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "response",
+     "requestId": "req-1",
+     "error": {
+      "code": "ok",
+      "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+      "retryable": true
+     }
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1",
+    "error": {
+     "code": "ok",
+     "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+     "retryable": true
+    }
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\",\"error\":{\"code\":\"ok\",\"message\":\"mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm\",\"retryable\":true}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1",
+    "error": {
+     "code": "ok",
+     "message": "m",
+     "retryable": "no"
+    }
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\",\"error\":{\"code\":\"ok\",\"message\":\"m\",\"retryable\":\"no\"}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1",
+    "error": {
+     "code": "ok",
+     "message": "m",
+     "retryable": false,
+     "other": 1
+    }
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "response",
+     "requestId": "req-1",
+     "error": {
+      "code": "ok",
+      "message": "m",
+      "retryable": false,
+      "other": 1
+     }
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\",\"error\":{\"code\":\"ok\",\"message\":\"m\",\"retryable\":false,\"other\":1}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "response",
+     "requestId": "req-1",
+     "error": {
+      "code": "ok",
+      "message": "m",
+      "retryable": false,
+      "other": 1
+     }
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1",
+    "result": 1,
+    "error": {
+     "code": "ok",
+     "message": "m",
+     "retryable": false
+    }
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC response."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\",\"result\":1,\"error\":{\"code\":\"ok\",\"message\":\"m\",\"retryable\":false}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC response."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "response",
+    "requestId": "req-1"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC response."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"response\",\"requestId\":\"req-1\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC response."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "other",
+    "requestId": "req-1"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"other\",\"requestId\":\"req-1\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": 5,
+    "requestId": "req-1"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":5,\"requestId\":\"req-1\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "req-1",
+    "operation": "a",
+    "payload": {
+     "é": "😀",
+     " ": "\u0000\u001f\"\\/"
+    }
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req-1",
+     "operation": "a",
+     "payload": {
+      "é": "😀",
+      " ": "\u0000\u001f\"\\/"
+     }
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"req-1\",\"operation\":\"a\",\"payload\":{\"é\":\"😀\",\" \":\"\\u0000\\u001f\\\"\\\\/\"}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req-1",
+     "operation": "a",
+     "payload": {
+      "é": "😀",
+      " ": "\u0000\u001f\"\\/"
+     }
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "req-1",
+    "operation": "a",
+    "payload": "﻿ "
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req-1",
+     "operation": "a",
+     "payload": "﻿ "
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"req-1\",\"operation\":\"a\",\"payload\":\"﻿ \"}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req-1",
+     "operation": "a",
+     "payload": "﻿ "
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": null,
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "null",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": [],
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "[]",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": 5,
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "5",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": "str",
+   "result": {
+    "err": "JSON Parse error: Unexpected identifier \"str\""
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "\"str\"",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": true,
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "true",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "req-1",
+    "operation": "a",
+    "payload": [
+     [
+      [
+       [
+        [
+         [
+          [
+           [
+            [
+             [
+              [
+               [
+                [
+                 [
+                  [
+                   [
+                    [
+                     [
+                      [
+                       [
+                        [
+                         [
+                          [
+                           [
+                            [
+                             [
+                              [
+                               [
+                                [
+                                 [
+                                  [
+                                   1
+                                  ]
+                                 ]
+                                ]
+                               ]
+                              ]
+                             ]
+                            ]
+                           ]
+                          ]
+                         ]
+                        ]
+                       ]
+                      ]
+                     ]
+                    ]
+                   ]
+                  ]
+                 ]
+                ]
+               ]
+              ]
+             ]
+            ]
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ]
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req-1",
+     "operation": "a",
+     "payload": [
+      [
+       [
+        [
+         [
+          [
+           [
+            [
+             [
+              [
+               [
+                [
+                 [
+                  [
+                   [
+                    [
+                     [
+                      [
+                       [
+                        [
+                         [
+                          [
+                           [
+                            [
+                             [
+                              [
+                               [
+                                [
+                                 [
+                                  [
+                                   [
+                                    1
+                                   ]
+                                  ]
+                                 ]
+                                ]
+                               ]
+                              ]
+                             ]
+                            ]
+                           ]
+                          ]
+                         ]
+                        ]
+                       ]
+                      ]
+                     ]
+                    ]
+                   ]
+                  ]
+                 ]
+                ]
+               ]
+              ]
+             ]
+            ]
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"req-1\",\"operation\":\"a\",\"payload\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req-1",
+     "operation": "a",
+     "payload": [
+      [
+       [
+        [
+         [
+          [
+           [
+            [
+             [
+              [
+               [
+                [
+                 [
+                  [
+                   [
+                    [
+                     [
+                      [
+                       [
+                        [
+                         [
+                          [
+                           [
+                            [
+                             [
+                              [
+                               [
+                                [
+                                 [
+                                  [
+                                   [
+                                    1
+                                   ]
+                                  ]
+                                 ]
+                                ]
+                               ]
+                              ]
+                             ]
+                            ]
+                           ]
+                          ]
+                         ]
+                        ]
+                       ]
+                      ]
+                     ]
+                    ]
+                   ]
+                  ]
+                 ]
+                ]
+               ]
+              ]
+             ]
+            ]
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "req-1",
+    "operation": "a",
+    "payload": [
+     [
+      [
+       [
+        [
+         [
+          [
+           [
+            [
+             [
+              [
+               [
+                [
+                 [
+                  [
+                   [
+                    [
+                     [
+                      [
+                       [
+                        [
+                         [
+                          [
+                           [
+                            [
+                             [
+                              [
+                               [
+                                [
+                                 [
+                                  [
+                                   [
+                                    1
+                                   ]
+                                  ]
+                                 ]
+                                ]
+                               ]
+                              ]
+                             ]
+                            ]
+                           ]
+                          ]
+                         ]
+                        ]
+                       ]
+                      ]
+                     ]
+                    ]
+                   ]
+                  ]
+                 ]
+                ]
+               ]
+              ]
+             ]
+            ]
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ]
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req-1",
+     "operation": "a",
+     "payload": [
+      [
+       [
+        [
+         [
+          [
+           [
+            [
+             [
+              [
+               [
+                [
+                 [
+                  [
+                   [
+                    [
+                     [
+                      [
+                       [
+                        [
+                         [
+                          [
+                           [
+                            [
+                             [
+                              [
+                               [
+                                [
+                                 [
+                                  [
+                                   [
+                                    [
+                                     1
+                                    ]
+                                   ]
+                                  ]
+                                 ]
+                                ]
+                               ]
+                              ]
+                             ]
+                            ]
+                           ]
+                          ]
+                         ]
+                        ]
+                       ]
+                      ]
+                     ]
+                    ]
+                   ]
+                  ]
+                 ]
+                ]
+               ]
+              ]
+             ]
+            ]
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"req-1\",\"operation\":\"a\",\"payload\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "request",
+     "requestId": "req-1",
+     "operation": "a",
+     "payload": [
+      [
+       [
+        [
+         [
+          [
+           [
+            [
+             [
+              [
+               [
+                [
+                 [
+                  [
+                   [
+                    [
+                     [
+                      [
+                       [
+                        [
+                         [
+                          [
+                           [
+                            [
+                             [
+                              [
+                               [
+                                [
+                                 [
+                                  [
+                                   [
+                                    [
+                                     1
+                                    ]
+                                   ]
+                                  ]
+                                 ]
+                                ]
+                               ]
+                              ]
+                             ]
+                            ]
+                           ]
+                          ]
+                         ]
+                        ]
+                       ]
+                      ]
+                     ]
+                    ]
+                   ]
+                  ]
+                 ]
+                ]
+               ]
+              ]
+             ]
+            ]
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "request",
+    "requestId": "req-1",
+    "operation": "a",
+    "payload": [
+     [
+      [
+       [
+        [
+         [
+          [
+           [
+            [
+             [
+              [
+               [
+                [
+                 [
+                  [
+                   [
+                    [
+                     [
+                      [
+                       [
+                        [
+                         [
+                          [
+                           [
+                            [
+                             [
+                              [
+                               [
+                                [
+                                 [
+                                  [
+                                   [
+                                    [
+                                     1
+                                    ]
+                                   ]
+                                  ]
+                                 ]
+                                ]
+                               ]
+                              ]
+                             ]
+                            ]
+                           ]
+                          ]
+                         ]
+                        ]
+                       ]
+                      ]
+                     ]
+                    ]
+                   ]
+                  ]
+                 ]
+                ]
+               ]
+              ]
+             ]
+            ]
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ]
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"request\",\"requestId\":\"req-1\",\"operation\":\"a\",\"payload\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "auth-init",
+    "ticket": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "clientPublicKey": "k",
+    "clientNonce": "AAAAAAAAAAAAAAAA",
+    "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "auth-init",
+     "ticket": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+     "clientPublicKey": "k",
+     "clientNonce": "AAAAAAAAAAAAAAAA",
+     "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"auth-init\",\"ticket\":\"tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\",\"clientPublicKey\":\"k\",\"clientNonce\":\"AAAAAAAAAAAAAAAA\",\"signature\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "auth-init",
+     "ticket": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+     "clientPublicKey": "k",
+     "clientNonce": "AAAAAAAAAAAAAAAA",
+     "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "auth-init",
+    "ticket": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "clientPublicKey": "k",
+    "clientNonce": "AAAAAAAAAAAAAAAA",
+    "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"auth-init\",\"ticket\":\"ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\",\"clientPublicKey\":\"k\",\"clientNonce\":\"AAAAAAAAAAAAAAAA\",\"signature\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "auth-init",
+    "ticket": "t",
+    "clientPublicKey": "",
+    "clientNonce": "AAAAAAAAAAAAAAAA",
+    "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"auth-init\",\"ticket\":\"t\",\"clientPublicKey\":\"\",\"clientNonce\":\"AAAAAAAAAAAAAAAA\",\"signature\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "auth-init",
+    "ticket": "t",
+    "clientPublicKey": "k",
+    "clientNonce": "AAAAAAAAAAAAAAA",
+    "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"auth-init\",\"ticket\":\"t\",\"clientPublicKey\":\"k\",\"clientNonce\":\"AAAAAAAAAAAAAAA\",\"signature\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "auth-init",
+    "ticket": "t",
+    "clientPublicKey": "k",
+    "clientNonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"auth-init\",\"ticket\":\"t\",\"clientPublicKey\":\"k\",\"clientNonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"signature\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "auth-init",
+    "ticket": "t",
+    "clientPublicKey": "k",
+    "clientNonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"auth-init\",\"ticket\":\"t\",\"clientPublicKey\":\"k\",\"clientNonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"signature\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "auth-init",
+    "ticket": "t",
+    "clientPublicKey": "k",
+    "clientNonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "auth-init",
+     "ticket": "t",
+     "clientPublicKey": "k",
+     "clientNonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"auth-init\",\"ticket\":\"t\",\"clientPublicKey\":\"k\",\"clientNonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"signature\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "auth-init",
+     "ticket": "t",
+     "clientPublicKey": "k",
+     "clientNonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "auth-init",
+    "ticket": "t",
+    "clientPublicKey": "k",
+    "clientNonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"auth-init\",\"ticket\":\"t\",\"clientPublicKey\":\"k\",\"clientNonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"signature\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "auth-init",
+    "ticket": "t",
+    "clientPublicKey": "k",
+    "clientNonce": "a+b/a+b/a+b/a+b/a+b/",
+    "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"auth-init\",\"ticket\":\"t\",\"clientPublicKey\":\"k\",\"clientNonce\":\"a+b/a+b/a+b/a+b/a+b/\",\"signature\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "auth-ready",
+    "clientNonce": "AAAAAAAAAAAAAAAA",
+    "hostNonce": "AAAAAAAAAAAAAAAA",
+    "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "auth-ready",
+     "clientNonce": "AAAAAAAAAAAAAAAA",
+     "hostNonce": "AAAAAAAAAAAAAAAA",
+     "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"auth-ready\",\"clientNonce\":\"AAAAAAAAAAAAAAAA\",\"hostNonce\":\"AAAAAAAAAAAAAAAA\",\"signature\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "auth-ready",
+     "clientNonce": "AAAAAAAAAAAAAAAA",
+     "hostNonce": "AAAAAAAAAAAAAAAA",
+     "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "auth-ready",
+    "clientNonce": "AAAAAAAAAAAAAAAA",
+    "hostNonce": "AAAAAAAAAAAAAAAA"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"auth-ready\",\"clientNonce\":\"AAAAAAAAAAAAAAAA\",\"hostNonce\":\"AAAAAAAAAAAAAAAA\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "auth-complete",
+    "clientNonce": "AAAAAAAAAAAAAAAA",
+    "hostNonce": "AAAAAAAAAAAAAAAA"
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "auth-complete",
+     "clientNonce": "AAAAAAAAAAAAAAAA",
+     "hostNonce": "AAAAAAAAAAAAAAAA"
+    }
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"auth-complete\",\"clientNonce\":\"AAAAAAAAAAAAAAAA\",\"hostNonce\":\"AAAAAAAAAAAAAAAA\"}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "auth-complete",
+     "clientNonce": "AAAAAAAAAAAAAAAA",
+     "hostNonce": "AAAAAAAAAAAAAAAA"
+    }
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "auth-confirmed",
+    "clientNonce": "AAAAAAAAAAAAAAAA",
+    "hostNonce": "AAAAAAAAAAAAAAAA",
+    "signature": "ignored"
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "auth-confirmed",
+     "clientNonce": "AAAAAAAAAAAAAAAA",
+     "hostNonce": "AAAAAAAAAAAAAAAA"
+    }
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"auth-confirmed\",\"clientNonce\":\"AAAAAAAAAAAAAAAA\",\"hostNonce\":\"AAAAAAAAAAAAAAAA\",\"signature\":\"ignored\"}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "auth-confirmed",
+     "clientNonce": "AAAAAAAAAAAAAAAA",
+     "hostNonce": "AAAAAAAAAAAAAAAA"
+    }
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "auth-complete",
+    "clientNonce": "AAAAAAAAAAAAAAAA"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"auth-complete\",\"clientNonce\":\"AAAAAAAAAAAAAAAA\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "auth-other",
+    "clientNonce": "AAAAAAAAAAAAAAAA",
+    "hostNonce": "AAAAAAAAAAAAAAAA"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"auth-other\",\"clientNonce\":\"AAAAAAAAAAAAAAAA\",\"hostNonce\":\"AAAAAAAAAAAAAAAA\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "version": 1,
+    "type": "auth-complete",
+    "clientNonce": "AAAAAAAAAAAAAAAA",
+    "hostNonce": "AAAAAAAAAAAAAAAA"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":1,\"type\":\"auth-complete\",\"clientNonce\":\"AAAAAAAAAAAAAAAA\",\"hostNonce\":\"AAAAAAAAAAAAAAAA\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": {
+    "type": "auth-complete"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"type\":\"auth-complete\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": [],
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "[]",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": null,
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "null",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "value",
+   "input": "x",
+   "result": {
+    "err": "JSON Parse error: Unexpected identifier \"x\""
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "\"x\"",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event",
+    "sequence": 1,
+    "payload": {
+     "type": "x"
+    }
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event",
+     "sequence": 1,
+     "payload": {
+      "type": "x"
+     }
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"type\":\"x\"}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event",
+     "sequence": 1,
+     "payload": {
+      "type": "x"
+     }
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event",
+    "sequence": 42,
+    "payload": {
+     "type": "conversation-invalidated",
+     "botId": "bot-1",
+     "revision": 7
+    }
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event",
+     "sequence": 42,
+     "payload": {
+      "type": "conversation-invalidated",
+      "botId": "bot-1",
+      "revision": 7
+     }
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":42,\"payload\":{\"type\":\"conversation-invalidated\",\"botId\":\"bot-1\",\"revision\":7}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event",
+     "sequence": 42,
+     "payload": {
+      "type": "conversation-invalidated",
+      "botId": "bot-1",
+      "revision": 7
+     }
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event",
+    "sequence": 0,
+    "payload": {}
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":0,\"payload\":{}}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event",
+    "sequence": -1,
+    "payload": {}
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":-1,\"payload\":{}}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event",
+    "sequence": 1.5,
+    "payload": {}
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1.5,\"payload\":{}}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event",
+    "sequence": 9007199254740991,
+    "payload": {}
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event",
+     "sequence": 9007199254740991,
+     "payload": {}
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":9007199254740991,\"payload\":{}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event",
+     "sequence": 9007199254740991,
+     "payload": {}
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event",
+    "sequence": 9007199254740992,
+    "payload": {}
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":9007199254740992,\"payload\":{}}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event",
+    "sequence": "1",
+    "payload": {}
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":\"1\",\"payload\":{}}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event",
+    "sequence": 1
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-ack",
+    "throughSequence": 0
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-ack",
+     "throughSequence": 0
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":0}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-ack",
+     "throughSequence": 0
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-ack",
+    "throughSequence": 12
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-ack",
+     "throughSequence": 12
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":12}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-ack",
+     "throughSequence": 12
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-ack",
+    "throughSequence": -1
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":-1}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-reset",
+    "nextSequence": 1
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-reset",
+     "nextSequence": 1
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-reset\",\"nextSequence\":1}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-reset",
+     "nextSequence": 1
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-reset",
+    "nextSequence": 0
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-reset\",\"nextSequence\":0}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-control",
+    "control": {
+     "type": "runtime-snapshot-request"
+    }
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-control",
+     "control": {
+      "type": "runtime-snapshot-request"
+     }
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-control\",\"control\":{\"type\":\"runtime-snapshot-request\"}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-control",
+     "control": {
+      "type": "runtime-snapshot-request"
+     }
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-control",
+    "control": {
+     "type": "runtime-snapshot-request",
+     "x": 1
+    }
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-control",
+     "control": {
+      "type": "runtime-snapshot-request"
+     }
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-control\",\"control\":{\"type\":\"runtime-snapshot-request\",\"x\":1}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-control",
+     "control": {
+      "type": "runtime-snapshot-request"
+     }
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-control",
+    "control": {
+     "type": "team-typing",
+     "botId": null,
+     "typing": true
+    }
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-control",
+     "control": {
+      "type": "team-typing",
+      "botId": null,
+      "typing": true
+     }
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-control\",\"control\":{\"type\":\"team-typing\",\"botId\":null,\"typing\":true}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-control",
+     "control": {
+      "type": "team-typing",
+      "botId": null,
+      "typing": true
+     }
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-control",
+    "control": {
+     "type": "team-typing",
+     "botId": "b1",
+     "typing": false
+    }
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-control",
+     "control": {
+      "type": "team-typing",
+      "botId": "b1",
+      "typing": false
+     }
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-control\",\"control\":{\"type\":\"team-typing\",\"botId\":\"b1\",\"typing\":false}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-control",
+     "control": {
+      "type": "team-typing",
+      "botId": "b1",
+      "typing": false
+     }
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-control",
+    "control": {
+     "type": "team-typing",
+     "botId": "b 1",
+     "typing": false
+    }
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-control\",\"control\":{\"type\":\"team-typing\",\"botId\":\"b 1\",\"typing\":false}}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-control",
+    "control": {
+     "type": "team-typing",
+     "typing": false
+    }
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-control\",\"control\":{\"type\":\"team-typing\",\"typing\":false}}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-control",
+    "control": {
+     "type": "team-typing",
+     "botId": "b1",
+     "typing": "yes"
+    }
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-control\",\"control\":{\"type\":\"team-typing\",\"botId\":\"b1\",\"typing\":\"yes\"}}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-control",
+    "control": {
+     "type": "team-direct-typing",
+     "recipientMemberId": "m1",
+     "typing": true
+    }
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-control",
+     "control": {
+      "type": "team-direct-typing",
+      "recipientMemberId": "m1",
+      "typing": true
+     }
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-control\",\"control\":{\"type\":\"team-direct-typing\",\"recipientMemberId\":\"m1\",\"typing\":true}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-control",
+     "control": {
+      "type": "team-direct-typing",
+      "recipientMemberId": "m1",
+      "typing": true
+     }
+    }
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-control",
+    "control": {
+     "type": "team-direct-typing",
+     "recipientMemberId": "",
+     "typing": true
+    }
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-control\",\"control\":{\"type\":\"team-direct-typing\",\"recipientMemberId\":\"\",\"typing\":true}}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-control",
+    "control": {
+     "type": "nope"
+    }
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-control\",\"control\":{\"type\":\"nope\"}}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-control",
+    "control": "x"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-control\",\"control\":\"x\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "event-control"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-control\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "other"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"other\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": {
+    "version": 3,
+    "type": "event",
+    "sequence": 1,
+    "payload": {}
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":3,\"type\":\"event\",\"sequence\":1,\"payload\":{}}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": null,
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "null",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": [],
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "[]",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "value",
+   "input": 3,
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "3",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-open",
+    "transferId": "t-1",
+    "name": "notes.txt",
+    "size": 5,
+    "mimeType": "text/plain",
+    "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "file-open",
+     "transferId": "t-1",
+     "name": "notes.txt",
+     "size": 5,
+     "mimeType": "text/plain",
+     "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-open\",\"transferId\":\"t-1\",\"name\":\"notes.txt\",\"size\":5,\"mimeType\":\"text/plain\",\"sha256\":\"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\"}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "file-open",
+     "transferId": "t-1",
+     "name": "notes.txt",
+     "size": 5,
+     "mimeType": "text/plain",
+     "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-open",
+    "transferId": "t-1",
+    "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "size": 0,
+    "mimeType": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "file-open",
+     "transferId": "t-1",
+     "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+     "size": 0,
+     "mimeType": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+     "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-open\",\"transferId\":\"t-1\",\"name\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\",\"size\":0,\"mimeType\":\"mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm\",\"sha256\":\"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\"}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "file-open",
+     "transferId": "t-1",
+     "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+     "size": 0,
+     "mimeType": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+     "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-open",
+    "transferId": "t-1",
+    "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "size": 0,
+    "mimeType": "m",
+    "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-open\",\"transferId\":\"t-1\",\"name\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\",\"size\":0,\"mimeType\":\"m\",\"sha256\":\"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-open",
+    "transferId": "t-1",
+    "name": "",
+    "size": 0,
+    "mimeType": "m",
+    "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-open\",\"transferId\":\"t-1\",\"name\":\"\",\"size\":0,\"mimeType\":\"m\",\"sha256\":\"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-open",
+    "transferId": "t-1",
+    "name": "n",
+    "size": 104857600,
+    "mimeType": "m",
+    "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "file-open",
+     "transferId": "t-1",
+     "name": "n",
+     "size": 104857600,
+     "mimeType": "m",
+     "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-open\",\"transferId\":\"t-1\",\"name\":\"n\",\"size\":104857600,\"mimeType\":\"m\",\"sha256\":\"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\"}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "file-open",
+     "transferId": "t-1",
+     "name": "n",
+     "size": 104857600,
+     "mimeType": "m",
+     "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-open",
+    "transferId": "t-1",
+    "name": "n",
+    "size": 104857601,
+    "mimeType": "m",
+    "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-open\",\"transferId\":\"t-1\",\"name\":\"n\",\"size\":104857601,\"mimeType\":\"m\",\"sha256\":\"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-open",
+    "transferId": "t-1",
+    "name": "n",
+    "size": -1,
+    "mimeType": "m",
+    "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-open\",\"transferId\":\"t-1\",\"name\":\"n\",\"size\":-1,\"mimeType\":\"m\",\"sha256\":\"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-open",
+    "transferId": "t-1",
+    "name": "n",
+    "size": 1.5,
+    "mimeType": "m",
+    "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-open\",\"transferId\":\"t-1\",\"name\":\"n\",\"size\":1.5,\"mimeType\":\"m\",\"sha256\":\"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-open",
+    "transferId": "t-1",
+    "name": "n",
+    "size": 1,
+    "mimeType": "m",
+    "sha256": "2CF24DBA5FB0A30E26E83B2AC5B9E29E1B161E5C1FA7425E73043362938B9824"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-open\",\"transferId\":\"t-1\",\"name\":\"n\",\"size\":1,\"mimeType\":\"m\",\"sha256\":\"2CF24DBA5FB0A30E26E83B2AC5B9E29E1B161E5C1FA7425E73043362938B9824\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-open",
+    "transferId": "t-1",
+    "name": "n",
+    "size": 1,
+    "mimeType": "m",
+    "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b98240"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-open\",\"transferId\":\"t-1\",\"name\":\"n\",\"size\":1,\"mimeType\":\"m\",\"sha256\":\"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b98240\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-open",
+    "transferId": "t-1",
+    "name": "n",
+    "size": 1,
+    "mimeType": "m",
+    "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b982\n"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-open\",\"transferId\":\"t-1\",\"name\":\"n\",\"size\":1,\"mimeType\":\"m\",\"sha256\":\"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b982\\n\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-open",
+    "transferId": "t 1",
+    "name": "n",
+    "size": 1,
+    "mimeType": "m",
+    "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-open\",\"transferId\":\"t 1\",\"name\":\"n\",\"size\":1,\"mimeType\":\"m\",\"sha256\":\"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-ack",
+    "transferId": "t-1",
+    "receivedThrough": 0
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "file-ack",
+     "transferId": "t-1",
+     "receivedThrough": 0
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-ack\",\"transferId\":\"t-1\",\"receivedThrough\":0}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "file-ack",
+     "transferId": "t-1",
+     "receivedThrough": 0
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-ack",
+    "transferId": "t-1",
+    "receivedThrough": -1
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-ack\",\"transferId\":\"t-1\",\"receivedThrough\":-1}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-ack",
+    "transferId": "t-1"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-ack\",\"transferId\":\"t-1\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-complete",
+    "transferId": "t-1"
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "file-complete",
+     "transferId": "t-1"
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-complete\",\"transferId\":\"t-1\"}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "file-complete",
+     "transferId": "t-1"
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-complete",
+    "transferId": "t-1",
+    "extra": 1
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "file-complete",
+     "transferId": "t-1"
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-complete\",\"transferId\":\"t-1\",\"extra\":1}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "file-complete",
+     "transferId": "t-1"
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-cancel",
+    "transferId": "t-1",
+    "reason": "user"
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "file-cancel",
+     "transferId": "t-1",
+     "reason": "user"
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-cancel\",\"transferId\":\"t-1\",\"reason\":\"user\"}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "file-cancel",
+     "transferId": "t-1",
+     "reason": "user"
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-cancel",
+    "transferId": "t-1",
+    "reason": ""
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-cancel\",\"transferId\":\"t-1\",\"reason\":\"\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-cancel",
+    "transferId": "t-1",
+    "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+   },
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "file-cancel",
+     "transferId": "t-1",
+     "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-cancel\",\"transferId\":\"t-1\",\"reason\":\"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\"}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "file-cancel",
+     "transferId": "t-1",
+     "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-cancel",
+    "transferId": "t-1",
+    "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-cancel\",\"transferId\":\"t-1\",\"reason\":\"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-other",
+    "transferId": "t-1"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-other\",\"transferId\":\"t-1\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": {
+    "version": 2,
+    "type": "file-complete"
+   },
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"file-complete\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": null,
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "null",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": [],
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "[]",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "value",
+   "input": "x",
+   "result": {
+    "err": "JSON Parse error: Unexpected identifier \"x\""
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "\"x\"",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "",
+   "result": {
+    "err": "JSON Parse error: Unexpected EOF"
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "",
+   "result": {
+    "err": "JSON Parse error: Unexpected EOF"
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "",
+   "result": {
+    "err": "JSON Parse error: Unexpected EOF"
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "",
+   "result": {
+    "err": "JSON Parse error: Unexpected EOF"
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{",
+   "result": {
+    "err": "JSON Parse error: Expected '}'"
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{",
+   "result": {
+    "err": "JSON Parse error: Expected '}'"
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{",
+   "result": {
+    "err": "JSON Parse error: Expected '}'"
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{",
+   "result": {
+    "err": "JSON Parse error: Expected '}'"
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "null",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "null",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "null",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "null",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "[]",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "[]",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "[]",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "[]",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "5",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "5",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "5",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "5",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "\"x\"",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "\"x\"",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "\"x\"",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "\"x\"",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": " {\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3} ",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": " {\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3} ",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": " {\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3} ",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-ack",
+     "throughSequence": 3
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": " {\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3} ",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"throughSequence\":3,\"type\":\"event-ack\",\"version\":2}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"throughSequence\":3,\"type\":\"event-ack\",\"version\":2}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"throughSequence\":3,\"type\":\"event-ack\",\"version\":2}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-ack",
+     "throughSequence": 3
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"throughSequence\":3,\"type\":\"event-ack\",\"version\":2}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3,\"throughSequence\":4}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3,\"throughSequence\":4}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3,\"throughSequence\":4}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-ack",
+     "throughSequence": 4
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3,\"throughSequence\":4}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3e0}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3e0}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3e0}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-ack",
+     "throughSequence": 3
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3e0}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3.0}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3.0}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3.0}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-ack",
+     "throughSequence": 3
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":3.0}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2.0,\"type\":\"event-ack\",\"throughSequence\":3}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2.0,\"type\":\"event-ack\",\"throughSequence\":3}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2.0,\"type\":\"event-ack\",\"throughSequence\":3}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event-ack",
+     "throughSequence": 3
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2.0,\"type\":\"event-ack\",\"throughSequence\":3}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":9007199254740993}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":9007199254740993}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":9007199254740993}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event-ack\",\"throughSequence\":9007199254740993}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"__proto__\":{\"x\":1},\"b\":1,\"a\":2,\"10\":1,\"9\":2,\"01\":3,\"-1\":4,\"4294967294\":5,\"4294967295\":6}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"__proto__\":{\"x\":1},\"b\":1,\"a\":2,\"10\":1,\"9\":2,\"01\":3,\"-1\":4,\"4294967294\":5,\"4294967295\":6}}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"__proto__\":{\"x\":1},\"b\":1,\"a\":2,\"10\":1,\"9\":2,\"01\":3,\"-1\":4,\"4294967294\":5,\"4294967295\":6}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event",
+     "sequence": 1,
+     "payload": {
+      "9": 2,
+      "10": 1,
+      "4294967294": 5,
+      "__proto__": {
+       "x": 1
+      },
+      "b": 1,
+      "a": 2,
+      "01": 3,
+      "-1": 4,
+      "4294967295": 6
+     }
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"__proto__\":{\"x\":1},\"b\":1,\"a\":2,\"10\":1,\"9\":2,\"01\":3,\"-1\":4,\"4294967294\":5,\"4294967295\":6}}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"a\":1e400}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"a\":1e400}}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"a\":1e400}}",
+   "result": {
+    "err": "Invalid Team protocol v2 event frame."
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"a\":1e400}}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"a\":-0}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"a\":-0}}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"a\":-0}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event",
+     "sequence": 1,
+     "payload": {
+      "a": 0
+     }
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"a\":-0}}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"a\":0.1e1,\"b\":1E2,\"c\":1.0,\"d\":12345678901234567890,\"e\":0.000001,\"f\":0.0000001,\"g\":1e21,\"h\":1e20}}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"a\":0.1e1,\"b\":1E2,\"c\":1.0,\"d\":12345678901234567890,\"e\":0.000001,\"f\":0.0000001,\"g\":1e21,\"h\":1e20}}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"a\":0.1e1,\"b\":1E2,\"c\":1.0,\"d\":12345678901234567890,\"e\":0.000001,\"f\":0.0000001,\"g\":1e21,\"h\":1e20}}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event",
+     "sequence": 1,
+     "payload": {
+      "a": 1,
+      "b": 100,
+      "c": 1,
+      "d": 12345678901234567000,
+      "e": 0.000001,
+      "f": 1e-7,
+      "g": 1e+21,
+      "h": 100000000000000000000
+     }
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":{\"a\":0.1e1,\"b\":1E2,\"c\":1.0,\"d\":12345678901234567890,\"e\":0.000001,\"f\":0.0000001,\"g\":1e21,\"h\":1e20}}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  },
+  {
+   "family": "rpc",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":\"\\ud83d\\ude00 \\u00e9 \\u0001 \\n \\t \\\\ \\\" / \\u2028\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "family": "auth",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":\"\\ud83d\\ude00 \\u00e9 \\u0001 \\n \\t \\\\ \\\" / \\u2028\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 auth frame."
+   }
+  },
+  {
+   "family": "event",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":\"\\ud83d\\ude00 \\u00e9 \\u0001 \\n \\t \\\\ \\\" / \\u2028\"}",
+   "result": {
+    "ok": {
+     "version": 2,
+     "type": "event",
+     "sequence": 1,
+     "payload": "😀 é \u0001 \n \t \\ \" /  "
+    }
+   }
+  },
+  {
+   "family": "file",
+   "mode": "text",
+   "input": "{\"version\":2,\"type\":\"event\",\"sequence\":1,\"payload\":\"\\ud83d\\ude00 \\u00e9 \\u0001 \\n \\t \\\\ \\\" / \\u2028\"}",
+   "result": {
+    "err": "Invalid Team protocol v2 file frame."
+   }
+  }
+ ],
+ "big": [
+  {
+   "spec": {
+    "array": 10000
+   },
+   "mode": "value",
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "spec": {
+    "array": 10000
+   },
+   "mode": "text",
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "spec": {
+    "array": 10001
+   },
+   "mode": "value",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "spec": {
+    "array": 10001
+   },
+   "mode": "text",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "spec": {
+    "object": 10000
+   },
+   "mode": "value",
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "spec": {
+    "object": 10000
+   },
+   "mode": "text",
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "spec": {
+    "object": 10001
+   },
+   "mode": "value",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "spec": {
+    "object": 10001
+   },
+   "mode": "text",
+   "result": {
+    "err": "Invalid Team protocol v2 RPC frame."
+   }
+  },
+  {
+   "spec": {
+    "string": "x",
+    "n": 1000000
+   },
+   "mode": "value",
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "spec": {
+    "string": "x",
+    "n": 1000000
+   },
+   "mode": "text",
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "spec": {
+    "string": "x",
+    "n": 2097152
+   },
+   "mode": "value",
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "spec": {
+    "string": "x",
+    "n": 2097152
+   },
+   "mode": "text",
+   "result": {
+    "err": "Invalid Team protocol v2 JSON frame size."
+   }
+  },
+  {
+   "spec": {
+    "string": "é",
+    "n": 1048476
+   },
+   "mode": "value",
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "spec": {
+    "string": "é",
+    "n": 1048476
+   },
+   "mode": "text",
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "spec": {
+    "string": "é",
+    "n": 1048676
+   },
+   "mode": "value",
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "spec": {
+    "string": "é",
+    "n": 1048676
+   },
+   "mode": "text",
+   "result": {
+    "err": "Invalid Team protocol v2 JSON frame size."
+   }
+  }
+ ]
+}

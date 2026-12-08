@@ -1,0 +1,800 @@
+[
+ {
+  "method": "GET",
+  "path": "/v1/agents/a1/conversation/unread",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/agents/a1/conversation/unread",
+  "results": {
+   "isConversationUnreadRoute": true,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/agents/a1/conversation/unread",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/v1/agents/a1/queue",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": true,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/agents/a1/queue",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/agents/a1/queue",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/v1/agents/a1/conversation",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": true,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/agents/a1/conversation",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/agents/a1/conversation",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/v1/agents/a1/conversation-page",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": true,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/agents/a1/conversation-page",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/agents/a1/conversation-page",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/v1/agents/profile/generate",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/agents/profile/generate",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": true,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/agents/profile/generate",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/v1/agents/profile/save",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/agents/profile/save",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": true,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/agents/profile/save",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/v1/agents/profile/other",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/agents/profile/other",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/agents/profile/other",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/v1/agents/a1/analytics",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": true,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/agents/a1/analytics",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/agents/a1/analytics",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/v1/analytics",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": true,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/analytics",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/analytics",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/v1/agents",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/agents",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": true,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/agents",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/v1/agents/a1/messages",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/agents/a1/messages",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": true
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/agents/a1/messages",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/v1/agents/a1/messages?x=1",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/agents/a1/messages?x=1",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": true
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/agents/a1/messages?x=1",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/v1/agents/a/b/messages",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/agents/a/b/messages",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/agents/a/b/messages",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/v1/agents//messages",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/agents//messages",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/agents//messages",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/v1/agents/a1/queue/",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/agents/a1/queue/",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/agents/a1/queue/",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/v1/agents/a1/conversation#frag",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": true,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/agents/a1/conversation#frag",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/agents/a1/conversation#frag",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "v1/agents",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "v1/agents",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": true,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "v1/agents",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "//evil.example/v1/agents",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "//evil.example/v1/agents",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": true,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "//evil.example/v1/agents",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/v1/analytics?agentId=1",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": true,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/v1/analytics?agentId=1",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "/v1/analytics?agentId=1",
+  "results": {
+   "isConversationUnreadRoute": false,
+   "isQueueSnapshotRoute": false,
+   "isConversationRoute": false,
+   "isAgentProfileRoute": false,
+   "isAgentAnalyticsRoute": false,
+   "isHostAnalyticsRoute": false,
+   "isAgentCreateRoute": false,
+   "isAgentMessageRoute": false
+  }
+ }
+]

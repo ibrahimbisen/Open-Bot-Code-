@@ -1,0 +1,12 @@
+//! Rust port of the Team protocol codec, the Team API authorization layer and a first route group.
+//! Plan and call sites: `docs/rust-migration/team-plan.md`.
+
+pub mod api;
+pub mod audit;
+pub mod auth;
+pub mod capabilities;
+pub mod error;
+pub mod framing;
+pub mod js;
+pub mod routes;
+pub mod support;

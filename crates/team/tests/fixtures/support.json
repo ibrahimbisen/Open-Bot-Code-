@@ -1,0 +1,7824 @@
+[
+ {
+  "input": {
+   "appVersion": "0.74.0",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 10
+   },
+   "capabilities": [
+    "agent-runtime-snapshots",
+    "browser-control",
+    "browser-control"
+   ]
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "0.74.0",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 10
+   },
+   "capabilities": [
+    "agent-runtime-snapshots",
+    "browser-control",
+    "browser-control"
+   ],
+   "extra": 1
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "protocol": {
+    "minimum": 3,
+    "maximum": 9
+   },
+   "capabilities": []
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "protocol": {
+     "minimum": 3,
+     "maximum": 9
+    },
+    "capabilities": []
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "protocol": {
+     "minimum": 3,
+     "maximum": 9
+    },
+    "capabilities": []
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "protocol": {
+     "minimum": 3,
+     "maximum": 9
+    },
+    "capabilities": []
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "protocol": {
+     "minimum": 3,
+     "maximum": 9
+    },
+    "capabilities": []
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "ok": {
+    "appVersion": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "protocol": {
+     "minimum": 3,
+     "maximum": 9
+    },
+    "capabilities": []
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "protocol": {
+    "minimum": 3,
+    "maximum": 9
+   },
+   "capabilities": []
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": 3,
+   "protocol": {
+    "minimum": 3,
+    "maximum": 9
+   },
+   "capabilities": []
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "protocol": {
+    "minimum": 3,
+    "maximum": 9
+   },
+   "capabilities": []
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 9,
+    "maximum": 3
+   },
+   "capabilities": []
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 0,
+    "maximum": 3
+   },
+   "capabilities": []
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 65535
+   },
+   "capabilities": []
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 65535
+    },
+    "capabilities": []
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 65535
+    },
+    "capabilities": []
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 65535
+    },
+    "capabilities": []
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 65535
+    },
+    "capabilities": []
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 65535
+    },
+    "capabilities": []
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 65536
+   },
+   "capabilities": []
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1.5,
+    "maximum": 3
+   },
+   "capabilities": []
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": "1",
+    "maximum": 3
+   },
+   "capabilities": []
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1
+   },
+   "capabilities": []
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": null,
+   "capabilities": []
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": [],
+   "capabilities": []
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   }
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": "x"
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": [
+    1
+   ]
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": [
+    ""
+   ]
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": [
+    "Upper"
+   ]
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": [
+    "1abc"
+   ]
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": [
+    "a--b"
+   ]
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": [
+    "a-"
+   ]
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": [
+    "a-1b-c2"
+   ]
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "a-1b-c2"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "a-1b-c2"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "a-1b-c2"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "a-1b-c2"
+    ]
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "a-1b-c2"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": [
+    "a\n"
+   ]
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": [
+    "cap-0",
+    "cap-1",
+    "cap-2",
+    "cap-3",
+    "cap-4",
+    "cap-5",
+    "cap-6",
+    "cap-7",
+    "cap-8",
+    "cap-9",
+    "cap-10",
+    "cap-11",
+    "cap-12",
+    "cap-13",
+    "cap-14",
+    "cap-15",
+    "cap-16",
+    "cap-17",
+    "cap-18",
+    "cap-19",
+    "cap-20",
+    "cap-21",
+    "cap-22",
+    "cap-23",
+    "cap-24",
+    "cap-25",
+    "cap-26",
+    "cap-27",
+    "cap-28",
+    "cap-29",
+    "cap-30",
+    "cap-31",
+    "cap-32",
+    "cap-33",
+    "cap-34",
+    "cap-35",
+    "cap-36",
+    "cap-37",
+    "cap-38",
+    "cap-39",
+    "cap-40",
+    "cap-41",
+    "cap-42",
+    "cap-43",
+    "cap-44",
+    "cap-45",
+    "cap-46",
+    "cap-47",
+    "cap-48",
+    "cap-49",
+    "cap-50",
+    "cap-51",
+    "cap-52",
+    "cap-53",
+    "cap-54",
+    "cap-55",
+    "cap-56",
+    "cap-57",
+    "cap-58",
+    "cap-59",
+    "cap-60",
+    "cap-61",
+    "cap-62",
+    "cap-63"
+   ]
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "cap-0",
+     "cap-1",
+     "cap-2",
+     "cap-3",
+     "cap-4",
+     "cap-5",
+     "cap-6",
+     "cap-7",
+     "cap-8",
+     "cap-9",
+     "cap-10",
+     "cap-11",
+     "cap-12",
+     "cap-13",
+     "cap-14",
+     "cap-15",
+     "cap-16",
+     "cap-17",
+     "cap-18",
+     "cap-19",
+     "cap-20",
+     "cap-21",
+     "cap-22",
+     "cap-23",
+     "cap-24",
+     "cap-25",
+     "cap-26",
+     "cap-27",
+     "cap-28",
+     "cap-29",
+     "cap-30",
+     "cap-31",
+     "cap-32",
+     "cap-33",
+     "cap-34",
+     "cap-35",
+     "cap-36",
+     "cap-37",
+     "cap-38",
+     "cap-39",
+     "cap-40",
+     "cap-41",
+     "cap-42",
+     "cap-43",
+     "cap-44",
+     "cap-45",
+     "cap-46",
+     "cap-47",
+     "cap-48",
+     "cap-49",
+     "cap-50",
+     "cap-51",
+     "cap-52",
+     "cap-53",
+     "cap-54",
+     "cap-55",
+     "cap-56",
+     "cap-57",
+     "cap-58",
+     "cap-59",
+     "cap-60",
+     "cap-61",
+     "cap-62",
+     "cap-63"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "cap-0",
+     "cap-1",
+     "cap-2",
+     "cap-3",
+     "cap-4",
+     "cap-5",
+     "cap-6",
+     "cap-7",
+     "cap-8",
+     "cap-9",
+     "cap-10",
+     "cap-11",
+     "cap-12",
+     "cap-13",
+     "cap-14",
+     "cap-15",
+     "cap-16",
+     "cap-17",
+     "cap-18",
+     "cap-19",
+     "cap-20",
+     "cap-21",
+     "cap-22",
+     "cap-23",
+     "cap-24",
+     "cap-25",
+     "cap-26",
+     "cap-27",
+     "cap-28",
+     "cap-29",
+     "cap-30",
+     "cap-31",
+     "cap-32",
+     "cap-33",
+     "cap-34",
+     "cap-35",
+     "cap-36",
+     "cap-37",
+     "cap-38",
+     "cap-39",
+     "cap-40",
+     "cap-41",
+     "cap-42",
+     "cap-43",
+     "cap-44",
+     "cap-45",
+     "cap-46",
+     "cap-47",
+     "cap-48",
+     "cap-49",
+     "cap-50",
+     "cap-51",
+     "cap-52",
+     "cap-53",
+     "cap-54",
+     "cap-55",
+     "cap-56",
+     "cap-57",
+     "cap-58",
+     "cap-59",
+     "cap-60",
+     "cap-61",
+     "cap-62",
+     "cap-63"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "cap-0",
+     "cap-1",
+     "cap-2",
+     "cap-3",
+     "cap-4",
+     "cap-5",
+     "cap-6",
+     "cap-7",
+     "cap-8",
+     "cap-9",
+     "cap-10",
+     "cap-11",
+     "cap-12",
+     "cap-13",
+     "cap-14",
+     "cap-15",
+     "cap-16",
+     "cap-17",
+     "cap-18",
+     "cap-19",
+     "cap-20",
+     "cap-21",
+     "cap-22",
+     "cap-23",
+     "cap-24",
+     "cap-25",
+     "cap-26",
+     "cap-27",
+     "cap-28",
+     "cap-29",
+     "cap-30",
+     "cap-31",
+     "cap-32",
+     "cap-33",
+     "cap-34",
+     "cap-35",
+     "cap-36",
+     "cap-37",
+     "cap-38",
+     "cap-39",
+     "cap-40",
+     "cap-41",
+     "cap-42",
+     "cap-43",
+     "cap-44",
+     "cap-45",
+     "cap-46",
+     "cap-47",
+     "cap-48",
+     "cap-49",
+     "cap-50",
+     "cap-51",
+     "cap-52",
+     "cap-53",
+     "cap-54",
+     "cap-55",
+     "cap-56",
+     "cap-57",
+     "cap-58",
+     "cap-59",
+     "cap-60",
+     "cap-61",
+     "cap-62",
+     "cap-63"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "cap-0",
+     "cap-1",
+     "cap-2",
+     "cap-3",
+     "cap-4",
+     "cap-5",
+     "cap-6",
+     "cap-7",
+     "cap-8",
+     "cap-9",
+     "cap-10",
+     "cap-11",
+     "cap-12",
+     "cap-13",
+     "cap-14",
+     "cap-15",
+     "cap-16",
+     "cap-17",
+     "cap-18",
+     "cap-19",
+     "cap-20",
+     "cap-21",
+     "cap-22",
+     "cap-23",
+     "cap-24",
+     "cap-25",
+     "cap-26",
+     "cap-27",
+     "cap-28",
+     "cap-29",
+     "cap-30",
+     "cap-31",
+     "cap-32",
+     "cap-33",
+     "cap-34",
+     "cap-35",
+     "cap-36",
+     "cap-37",
+     "cap-38",
+     "cap-39",
+     "cap-40",
+     "cap-41",
+     "cap-42",
+     "cap-43",
+     "cap-44",
+     "cap-45",
+     "cap-46",
+     "cap-47",
+     "cap-48",
+     "cap-49",
+     "cap-50",
+     "cap-51",
+     "cap-52",
+     "cap-53",
+     "cap-54",
+     "cap-55",
+     "cap-56",
+     "cap-57",
+     "cap-58",
+     "cap-59",
+     "cap-60",
+     "cap-61",
+     "cap-62",
+     "cap-63"
+    ]
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "cap-0",
+     "cap-1",
+     "cap-2",
+     "cap-3",
+     "cap-4",
+     "cap-5",
+     "cap-6",
+     "cap-7",
+     "cap-8",
+     "cap-9",
+     "cap-10",
+     "cap-11",
+     "cap-12",
+     "cap-13",
+     "cap-14",
+     "cap-15",
+     "cap-16",
+     "cap-17",
+     "cap-18",
+     "cap-19",
+     "cap-20",
+     "cap-21",
+     "cap-22",
+     "cap-23",
+     "cap-24",
+     "cap-25",
+     "cap-26",
+     "cap-27",
+     "cap-28",
+     "cap-29",
+     "cap-30",
+     "cap-31",
+     "cap-32",
+     "cap-33",
+     "cap-34",
+     "cap-35",
+     "cap-36",
+     "cap-37",
+     "cap-38",
+     "cap-39",
+     "cap-40",
+     "cap-41",
+     "cap-42",
+     "cap-43",
+     "cap-44",
+     "cap-45",
+     "cap-46",
+     "cap-47",
+     "cap-48",
+     "cap-49",
+     "cap-50",
+     "cap-51",
+     "cap-52",
+     "cap-53",
+     "cap-54",
+     "cap-55",
+     "cap-56",
+     "cap-57",
+     "cap-58",
+     "cap-59",
+     "cap-60",
+     "cap-61",
+     "cap-62",
+     "cap-63"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": [
+    "cap-0",
+    "cap-1",
+    "cap-2",
+    "cap-3",
+    "cap-4",
+    "cap-5",
+    "cap-6",
+    "cap-7",
+    "cap-8",
+    "cap-9",
+    "cap-10",
+    "cap-11",
+    "cap-12",
+    "cap-13",
+    "cap-14",
+    "cap-15",
+    "cap-16",
+    "cap-17",
+    "cap-18",
+    "cap-19",
+    "cap-20",
+    "cap-21",
+    "cap-22",
+    "cap-23",
+    "cap-24",
+    "cap-25",
+    "cap-26",
+    "cap-27",
+    "cap-28",
+    "cap-29",
+    "cap-30",
+    "cap-31",
+    "cap-32",
+    "cap-33",
+    "cap-34",
+    "cap-35",
+    "cap-36",
+    "cap-37",
+    "cap-38",
+    "cap-39",
+    "cap-40",
+    "cap-41",
+    "cap-42",
+    "cap-43",
+    "cap-44",
+    "cap-45",
+    "cap-46",
+    "cap-47",
+    "cap-48",
+    "cap-49",
+    "cap-50",
+    "cap-51",
+    "cap-52",
+    "cap-53",
+    "cap-54",
+    "cap-55",
+    "cap-56",
+    "cap-57",
+    "cap-58",
+    "cap-59",
+    "cap-60",
+    "cap-61",
+    "cap-62",
+    "cap-63",
+    "cap-64"
+   ]
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "cap-0",
+     "cap-1",
+     "cap-2",
+     "cap-3",
+     "cap-4",
+     "cap-5",
+     "cap-6",
+     "cap-7",
+     "cap-8",
+     "cap-9",
+     "cap-10",
+     "cap-11",
+     "cap-12",
+     "cap-13",
+     "cap-14",
+     "cap-15",
+     "cap-16",
+     "cap-17",
+     "cap-18",
+     "cap-19",
+     "cap-20",
+     "cap-21",
+     "cap-22",
+     "cap-23",
+     "cap-24",
+     "cap-25",
+     "cap-26",
+     "cap-27",
+     "cap-28",
+     "cap-29",
+     "cap-30",
+     "cap-31",
+     "cap-32",
+     "cap-33",
+     "cap-34",
+     "cap-35",
+     "cap-36",
+     "cap-37",
+     "cap-38",
+     "cap-39",
+     "cap-40",
+     "cap-41",
+     "cap-42",
+     "cap-43",
+     "cap-44",
+     "cap-45",
+     "cap-46",
+     "cap-47",
+     "cap-48",
+     "cap-49",
+     "cap-50",
+     "cap-51",
+     "cap-52",
+     "cap-53",
+     "cap-54",
+     "cap-55",
+     "cap-56",
+     "cap-57",
+     "cap-58",
+     "cap-59",
+     "cap-60",
+     "cap-61",
+     "cap-62",
+     "cap-63",
+     "cap-64"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "cap-0",
+     "cap-1",
+     "cap-2",
+     "cap-3",
+     "cap-4",
+     "cap-5",
+     "cap-6",
+     "cap-7",
+     "cap-8",
+     "cap-9",
+     "cap-10",
+     "cap-11",
+     "cap-12",
+     "cap-13",
+     "cap-14",
+     "cap-15",
+     "cap-16",
+     "cap-17",
+     "cap-18",
+     "cap-19",
+     "cap-20",
+     "cap-21",
+     "cap-22",
+     "cap-23",
+     "cap-24",
+     "cap-25",
+     "cap-26",
+     "cap-27",
+     "cap-28",
+     "cap-29",
+     "cap-30",
+     "cap-31",
+     "cap-32",
+     "cap-33",
+     "cap-34",
+     "cap-35",
+     "cap-36",
+     "cap-37",
+     "cap-38",
+     "cap-39",
+     "cap-40",
+     "cap-41",
+     "cap-42",
+     "cap-43",
+     "cap-44",
+     "cap-45",
+     "cap-46",
+     "cap-47",
+     "cap-48",
+     "cap-49",
+     "cap-50",
+     "cap-51",
+     "cap-52",
+     "cap-53",
+     "cap-54",
+     "cap-55",
+     "cap-56",
+     "cap-57",
+     "cap-58",
+     "cap-59",
+     "cap-60",
+     "cap-61",
+     "cap-62",
+     "cap-63",
+     "cap-64"
+    ]
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "cap-0",
+     "cap-1",
+     "cap-2",
+     "cap-3",
+     "cap-4",
+     "cap-5",
+     "cap-6",
+     "cap-7",
+     "cap-8",
+     "cap-9",
+     "cap-10",
+     "cap-11",
+     "cap-12",
+     "cap-13",
+     "cap-14",
+     "cap-15",
+     "cap-16",
+     "cap-17",
+     "cap-18",
+     "cap-19",
+     "cap-20",
+     "cap-21",
+     "cap-22",
+     "cap-23",
+     "cap-24",
+     "cap-25",
+     "cap-26",
+     "cap-27",
+     "cap-28",
+     "cap-29",
+     "cap-30",
+     "cap-31",
+     "cap-32",
+     "cap-33",
+     "cap-34",
+     "cap-35",
+     "cap-36",
+     "cap-37",
+     "cap-38",
+     "cap-39",
+     "cap-40",
+     "cap-41",
+     "cap-42",
+     "cap-43",
+     "cap-44",
+     "cap-45",
+     "cap-46",
+     "cap-47",
+     "cap-48",
+     "cap-49",
+     "cap-50",
+     "cap-51",
+     "cap-52",
+     "cap-53",
+     "cap-54",
+     "cap-55",
+     "cap-56",
+     "cap-57",
+     "cap-58",
+     "cap-59",
+     "cap-60",
+     "cap-61",
+     "cap-62",
+     "cap-63",
+     "cap-64"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": [
+    "cap-0",
+    "cap-1",
+    "cap-2",
+    "cap-3",
+    "cap-4",
+    "cap-5",
+    "cap-6",
+    "cap-7",
+    "cap-8",
+    "cap-9",
+    "cap-10",
+    "cap-11",
+    "cap-12",
+    "cap-13",
+    "cap-14",
+    "cap-15",
+    "cap-16",
+    "cap-17",
+    "cap-18",
+    "cap-19",
+    "cap-20",
+    "cap-21",
+    "cap-22",
+    "cap-23",
+    "cap-24",
+    "cap-25",
+    "cap-26",
+    "cap-27",
+    "cap-28",
+    "cap-29",
+    "cap-30",
+    "cap-31",
+    "cap-32",
+    "cap-33",
+    "cap-34",
+    "cap-35",
+    "cap-36",
+    "cap-37",
+    "cap-38",
+    "cap-39",
+    "cap-40",
+    "cap-41",
+    "cap-42",
+    "cap-43",
+    "cap-44",
+    "cap-45",
+    "cap-46",
+    "cap-47",
+    "cap-48",
+    "cap-49",
+    "cap-50",
+    "cap-51",
+    "cap-52",
+    "cap-53",
+    "cap-54",
+    "cap-55",
+    "cap-56",
+    "cap-57",
+    "cap-58",
+    "cap-59",
+    "cap-60",
+    "cap-61",
+    "cap-62",
+    "cap-63",
+    "cap-64",
+    "cap-65",
+    "cap-66",
+    "cap-67",
+    "cap-68",
+    "cap-69",
+    "cap-70",
+    "cap-71",
+    "cap-72",
+    "cap-73",
+    "cap-74",
+    "cap-75",
+    "cap-76",
+    "cap-77",
+    "cap-78",
+    "cap-79",
+    "cap-80",
+    "cap-81",
+    "cap-82",
+    "cap-83",
+    "cap-84",
+    "cap-85",
+    "cap-86",
+    "cap-87",
+    "cap-88",
+    "cap-89",
+    "cap-90",
+    "cap-91",
+    "cap-92",
+    "cap-93",
+    "cap-94",
+    "cap-95",
+    "cap-96",
+    "cap-97",
+    "cap-98",
+    "cap-99",
+    "cap-100",
+    "cap-101",
+    "cap-102",
+    "cap-103",
+    "cap-104",
+    "cap-105",
+    "cap-106",
+    "cap-107",
+    "cap-108",
+    "cap-109",
+    "cap-110",
+    "cap-111",
+    "cap-112",
+    "cap-113",
+    "cap-114",
+    "cap-115",
+    "cap-116",
+    "cap-117",
+    "cap-118",
+    "cap-119",
+    "cap-120",
+    "cap-121",
+    "cap-122",
+    "cap-123",
+    "cap-124",
+    "cap-125",
+    "cap-126",
+    "cap-127"
+   ]
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "cap-0",
+     "cap-1",
+     "cap-2",
+     "cap-3",
+     "cap-4",
+     "cap-5",
+     "cap-6",
+     "cap-7",
+     "cap-8",
+     "cap-9",
+     "cap-10",
+     "cap-11",
+     "cap-12",
+     "cap-13",
+     "cap-14",
+     "cap-15",
+     "cap-16",
+     "cap-17",
+     "cap-18",
+     "cap-19",
+     "cap-20",
+     "cap-21",
+     "cap-22",
+     "cap-23",
+     "cap-24",
+     "cap-25",
+     "cap-26",
+     "cap-27",
+     "cap-28",
+     "cap-29",
+     "cap-30",
+     "cap-31",
+     "cap-32",
+     "cap-33",
+     "cap-34",
+     "cap-35",
+     "cap-36",
+     "cap-37",
+     "cap-38",
+     "cap-39",
+     "cap-40",
+     "cap-41",
+     "cap-42",
+     "cap-43",
+     "cap-44",
+     "cap-45",
+     "cap-46",
+     "cap-47",
+     "cap-48",
+     "cap-49",
+     "cap-50",
+     "cap-51",
+     "cap-52",
+     "cap-53",
+     "cap-54",
+     "cap-55",
+     "cap-56",
+     "cap-57",
+     "cap-58",
+     "cap-59",
+     "cap-60",
+     "cap-61",
+     "cap-62",
+     "cap-63",
+     "cap-64",
+     "cap-65",
+     "cap-66",
+     "cap-67",
+     "cap-68",
+     "cap-69",
+     "cap-70",
+     "cap-71",
+     "cap-72",
+     "cap-73",
+     "cap-74",
+     "cap-75",
+     "cap-76",
+     "cap-77",
+     "cap-78",
+     "cap-79",
+     "cap-80",
+     "cap-81",
+     "cap-82",
+     "cap-83",
+     "cap-84",
+     "cap-85",
+     "cap-86",
+     "cap-87",
+     "cap-88",
+     "cap-89",
+     "cap-90",
+     "cap-91",
+     "cap-92",
+     "cap-93",
+     "cap-94",
+     "cap-95",
+     "cap-96",
+     "cap-97",
+     "cap-98",
+     "cap-99",
+     "cap-100",
+     "cap-101",
+     "cap-102",
+     "cap-103",
+     "cap-104",
+     "cap-105",
+     "cap-106",
+     "cap-107",
+     "cap-108",
+     "cap-109",
+     "cap-110",
+     "cap-111",
+     "cap-112",
+     "cap-113",
+     "cap-114",
+     "cap-115",
+     "cap-116",
+     "cap-117",
+     "cap-118",
+     "cap-119",
+     "cap-120",
+     "cap-121",
+     "cap-122",
+     "cap-123",
+     "cap-124",
+     "cap-125",
+     "cap-126",
+     "cap-127"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "cap-0",
+     "cap-1",
+     "cap-2",
+     "cap-3",
+     "cap-4",
+     "cap-5",
+     "cap-6",
+     "cap-7",
+     "cap-8",
+     "cap-9",
+     "cap-10",
+     "cap-11",
+     "cap-12",
+     "cap-13",
+     "cap-14",
+     "cap-15",
+     "cap-16",
+     "cap-17",
+     "cap-18",
+     "cap-19",
+     "cap-20",
+     "cap-21",
+     "cap-22",
+     "cap-23",
+     "cap-24",
+     "cap-25",
+     "cap-26",
+     "cap-27",
+     "cap-28",
+     "cap-29",
+     "cap-30",
+     "cap-31",
+     "cap-32",
+     "cap-33",
+     "cap-34",
+     "cap-35",
+     "cap-36",
+     "cap-37",
+     "cap-38",
+     "cap-39",
+     "cap-40",
+     "cap-41",
+     "cap-42",
+     "cap-43",
+     "cap-44",
+     "cap-45",
+     "cap-46",
+     "cap-47",
+     "cap-48",
+     "cap-49",
+     "cap-50",
+     "cap-51",
+     "cap-52",
+     "cap-53",
+     "cap-54",
+     "cap-55",
+     "cap-56",
+     "cap-57",
+     "cap-58",
+     "cap-59",
+     "cap-60",
+     "cap-61",
+     "cap-62",
+     "cap-63",
+     "cap-64",
+     "cap-65",
+     "cap-66",
+     "cap-67",
+     "cap-68",
+     "cap-69",
+     "cap-70",
+     "cap-71",
+     "cap-72",
+     "cap-73",
+     "cap-74",
+     "cap-75",
+     "cap-76",
+     "cap-77",
+     "cap-78",
+     "cap-79",
+     "cap-80",
+     "cap-81",
+     "cap-82",
+     "cap-83",
+     "cap-84",
+     "cap-85",
+     "cap-86",
+     "cap-87",
+     "cap-88",
+     "cap-89",
+     "cap-90",
+     "cap-91",
+     "cap-92",
+     "cap-93",
+     "cap-94",
+     "cap-95",
+     "cap-96",
+     "cap-97",
+     "cap-98",
+     "cap-99",
+     "cap-100",
+     "cap-101",
+     "cap-102",
+     "cap-103",
+     "cap-104",
+     "cap-105",
+     "cap-106",
+     "cap-107",
+     "cap-108",
+     "cap-109",
+     "cap-110",
+     "cap-111",
+     "cap-112",
+     "cap-113",
+     "cap-114",
+     "cap-115",
+     "cap-116",
+     "cap-117",
+     "cap-118",
+     "cap-119",
+     "cap-120",
+     "cap-121",
+     "cap-122",
+     "cap-123",
+     "cap-124",
+     "cap-125",
+     "cap-126",
+     "cap-127"
+    ]
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "cap-0",
+     "cap-1",
+     "cap-2",
+     "cap-3",
+     "cap-4",
+     "cap-5",
+     "cap-6",
+     "cap-7",
+     "cap-8",
+     "cap-9",
+     "cap-10",
+     "cap-11",
+     "cap-12",
+     "cap-13",
+     "cap-14",
+     "cap-15",
+     "cap-16",
+     "cap-17",
+     "cap-18",
+     "cap-19",
+     "cap-20",
+     "cap-21",
+     "cap-22",
+     "cap-23",
+     "cap-24",
+     "cap-25",
+     "cap-26",
+     "cap-27",
+     "cap-28",
+     "cap-29",
+     "cap-30",
+     "cap-31",
+     "cap-32",
+     "cap-33",
+     "cap-34",
+     "cap-35",
+     "cap-36",
+     "cap-37",
+     "cap-38",
+     "cap-39",
+     "cap-40",
+     "cap-41",
+     "cap-42",
+     "cap-43",
+     "cap-44",
+     "cap-45",
+     "cap-46",
+     "cap-47",
+     "cap-48",
+     "cap-49",
+     "cap-50",
+     "cap-51",
+     "cap-52",
+     "cap-53",
+     "cap-54",
+     "cap-55",
+     "cap-56",
+     "cap-57",
+     "cap-58",
+     "cap-59",
+     "cap-60",
+     "cap-61",
+     "cap-62",
+     "cap-63",
+     "cap-64",
+     "cap-65",
+     "cap-66",
+     "cap-67",
+     "cap-68",
+     "cap-69",
+     "cap-70",
+     "cap-71",
+     "cap-72",
+     "cap-73",
+     "cap-74",
+     "cap-75",
+     "cap-76",
+     "cap-77",
+     "cap-78",
+     "cap-79",
+     "cap-80",
+     "cap-81",
+     "cap-82",
+     "cap-83",
+     "cap-84",
+     "cap-85",
+     "cap-86",
+     "cap-87",
+     "cap-88",
+     "cap-89",
+     "cap-90",
+     "cap-91",
+     "cap-92",
+     "cap-93",
+     "cap-94",
+     "cap-95",
+     "cap-96",
+     "cap-97",
+     "cap-98",
+     "cap-99",
+     "cap-100",
+     "cap-101",
+     "cap-102",
+     "cap-103",
+     "cap-104",
+     "cap-105",
+     "cap-106",
+     "cap-107",
+     "cap-108",
+     "cap-109",
+     "cap-110",
+     "cap-111",
+     "cap-112",
+     "cap-113",
+     "cap-114",
+     "cap-115",
+     "cap-116",
+     "cap-117",
+     "cap-118",
+     "cap-119",
+     "cap-120",
+     "cap-121",
+     "cap-122",
+     "cap-123",
+     "cap-124",
+     "cap-125",
+     "cap-126",
+     "cap-127"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": [
+    "cap-0",
+    "cap-1",
+    "cap-2",
+    "cap-3",
+    "cap-4",
+    "cap-5",
+    "cap-6",
+    "cap-7",
+    "cap-8",
+    "cap-9",
+    "cap-10",
+    "cap-11",
+    "cap-12",
+    "cap-13",
+    "cap-14",
+    "cap-15",
+    "cap-16",
+    "cap-17",
+    "cap-18",
+    "cap-19",
+    "cap-20",
+    "cap-21",
+    "cap-22",
+    "cap-23",
+    "cap-24",
+    "cap-25",
+    "cap-26",
+    "cap-27",
+    "cap-28",
+    "cap-29",
+    "cap-30",
+    "cap-31",
+    "cap-32",
+    "cap-33",
+    "cap-34",
+    "cap-35",
+    "cap-36",
+    "cap-37",
+    "cap-38",
+    "cap-39",
+    "cap-40",
+    "cap-41",
+    "cap-42",
+    "cap-43",
+    "cap-44",
+    "cap-45",
+    "cap-46",
+    "cap-47",
+    "cap-48",
+    "cap-49",
+    "cap-50",
+    "cap-51",
+    "cap-52",
+    "cap-53",
+    "cap-54",
+    "cap-55",
+    "cap-56",
+    "cap-57",
+    "cap-58",
+    "cap-59",
+    "cap-60",
+    "cap-61",
+    "cap-62",
+    "cap-63",
+    "cap-64",
+    "cap-65",
+    "cap-66",
+    "cap-67",
+    "cap-68",
+    "cap-69",
+    "cap-70",
+    "cap-71",
+    "cap-72",
+    "cap-73",
+    "cap-74",
+    "cap-75",
+    "cap-76",
+    "cap-77",
+    "cap-78",
+    "cap-79",
+    "cap-80",
+    "cap-81",
+    "cap-82",
+    "cap-83",
+    "cap-84",
+    "cap-85",
+    "cap-86",
+    "cap-87",
+    "cap-88",
+    "cap-89",
+    "cap-90",
+    "cap-91",
+    "cap-92",
+    "cap-93",
+    "cap-94",
+    "cap-95",
+    "cap-96",
+    "cap-97",
+    "cap-98",
+    "cap-99",
+    "cap-100",
+    "cap-101",
+    "cap-102",
+    "cap-103",
+    "cap-104",
+    "cap-105",
+    "cap-106",
+    "cap-107",
+    "cap-108",
+    "cap-109",
+    "cap-110",
+    "cap-111",
+    "cap-112",
+    "cap-113",
+    "cap-114",
+    "cap-115",
+    "cap-116",
+    "cap-117",
+    "cap-118",
+    "cap-119",
+    "cap-120",
+    "cap-121",
+    "cap-122",
+    "cap-123",
+    "cap-124",
+    "cap-125",
+    "cap-126",
+    "cap-127",
+    "cap-128"
+   ]
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "cap-0",
+     "cap-1",
+     "cap-2",
+     "cap-3",
+     "cap-4",
+     "cap-5",
+     "cap-6",
+     "cap-7",
+     "cap-8",
+     "cap-9",
+     "cap-10",
+     "cap-11",
+     "cap-12",
+     "cap-13",
+     "cap-14",
+     "cap-15",
+     "cap-16",
+     "cap-17",
+     "cap-18",
+     "cap-19",
+     "cap-20",
+     "cap-21",
+     "cap-22",
+     "cap-23",
+     "cap-24",
+     "cap-25",
+     "cap-26",
+     "cap-27",
+     "cap-28",
+     "cap-29",
+     "cap-30",
+     "cap-31",
+     "cap-32",
+     "cap-33",
+     "cap-34",
+     "cap-35",
+     "cap-36",
+     "cap-37",
+     "cap-38",
+     "cap-39",
+     "cap-40",
+     "cap-41",
+     "cap-42",
+     "cap-43",
+     "cap-44",
+     "cap-45",
+     "cap-46",
+     "cap-47",
+     "cap-48",
+     "cap-49",
+     "cap-50",
+     "cap-51",
+     "cap-52",
+     "cap-53",
+     "cap-54",
+     "cap-55",
+     "cap-56",
+     "cap-57",
+     "cap-58",
+     "cap-59",
+     "cap-60",
+     "cap-61",
+     "cap-62",
+     "cap-63",
+     "cap-64",
+     "cap-65",
+     "cap-66",
+     "cap-67",
+     "cap-68",
+     "cap-69",
+     "cap-70",
+     "cap-71",
+     "cap-72",
+     "cap-73",
+     "cap-74",
+     "cap-75",
+     "cap-76",
+     "cap-77",
+     "cap-78",
+     "cap-79",
+     "cap-80",
+     "cap-81",
+     "cap-82",
+     "cap-83",
+     "cap-84",
+     "cap-85",
+     "cap-86",
+     "cap-87",
+     "cap-88",
+     "cap-89",
+     "cap-90",
+     "cap-91",
+     "cap-92",
+     "cap-93",
+     "cap-94",
+     "cap-95",
+     "cap-96",
+     "cap-97",
+     "cap-98",
+     "cap-99",
+     "cap-100",
+     "cap-101",
+     "cap-102",
+     "cap-103",
+     "cap-104",
+     "cap-105",
+     "cap-106",
+     "cap-107",
+     "cap-108",
+     "cap-109",
+     "cap-110",
+     "cap-111",
+     "cap-112",
+     "cap-113",
+     "cap-114",
+     "cap-115",
+     "cap-116",
+     "cap-117",
+     "cap-118",
+     "cap-119",
+     "cap-120",
+     "cap-121",
+     "cap-122",
+     "cap-123",
+     "cap-124",
+     "cap-125",
+     "cap-126",
+     "cap-127",
+     "cap-128"
+    ]
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "cap-0",
+     "cap-1",
+     "cap-2",
+     "cap-3",
+     "cap-4",
+     "cap-5",
+     "cap-6",
+     "cap-7",
+     "cap-8",
+     "cap-9",
+     "cap-10",
+     "cap-11",
+     "cap-12",
+     "cap-13",
+     "cap-14",
+     "cap-15",
+     "cap-16",
+     "cap-17",
+     "cap-18",
+     "cap-19",
+     "cap-20",
+     "cap-21",
+     "cap-22",
+     "cap-23",
+     "cap-24",
+     "cap-25",
+     "cap-26",
+     "cap-27",
+     "cap-28",
+     "cap-29",
+     "cap-30",
+     "cap-31",
+     "cap-32",
+     "cap-33",
+     "cap-34",
+     "cap-35",
+     "cap-36",
+     "cap-37",
+     "cap-38",
+     "cap-39",
+     "cap-40",
+     "cap-41",
+     "cap-42",
+     "cap-43",
+     "cap-44",
+     "cap-45",
+     "cap-46",
+     "cap-47",
+     "cap-48",
+     "cap-49",
+     "cap-50",
+     "cap-51",
+     "cap-52",
+     "cap-53",
+     "cap-54",
+     "cap-55",
+     "cap-56",
+     "cap-57",
+     "cap-58",
+     "cap-59",
+     "cap-60",
+     "cap-61",
+     "cap-62",
+     "cap-63",
+     "cap-64",
+     "cap-65",
+     "cap-66",
+     "cap-67",
+     "cap-68",
+     "cap-69",
+     "cap-70",
+     "cap-71",
+     "cap-72",
+     "cap-73",
+     "cap-74",
+     "cap-75",
+     "cap-76",
+     "cap-77",
+     "cap-78",
+     "cap-79",
+     "cap-80",
+     "cap-81",
+     "cap-82",
+     "cap-83",
+     "cap-84",
+     "cap-85",
+     "cap-86",
+     "cap-87",
+     "cap-88",
+     "cap-89",
+     "cap-90",
+     "cap-91",
+     "cap-92",
+     "cap-93",
+     "cap-94",
+     "cap-95",
+     "cap-96",
+     "cap-97",
+     "cap-98",
+     "cap-99",
+     "cap-100",
+     "cap-101",
+     "cap-102",
+     "cap-103",
+     "cap-104",
+     "cap-105",
+     "cap-106",
+     "cap-107",
+     "cap-108",
+     "cap-109",
+     "cap-110",
+     "cap-111",
+     "cap-112",
+     "cap-113",
+     "cap-114",
+     "cap-115",
+     "cap-116",
+     "cap-117",
+     "cap-118",
+     "cap-119",
+     "cap-120",
+     "cap-121",
+     "cap-122",
+     "cap-123",
+     "cap-124",
+     "cap-125",
+     "cap-126",
+     "cap-127",
+     "cap-128"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": [
+    "cap-0",
+    "cap-1",
+    "cap-2",
+    "cap-3",
+    "cap-4",
+    "cap-5",
+    "cap-6",
+    "cap-7",
+    "cap-8",
+    "cap-9",
+    "cap-10",
+    "cap-11",
+    "cap-12",
+    "cap-13",
+    "cap-14",
+    "cap-15",
+    "cap-16",
+    "cap-17",
+    "cap-18",
+    "cap-19",
+    "cap-20",
+    "cap-21",
+    "cap-22",
+    "cap-23",
+    "cap-24",
+    "cap-25",
+    "cap-26",
+    "cap-27",
+    "cap-28",
+    "cap-29",
+    "cap-30",
+    "cap-31",
+    "cap-32",
+    "cap-33",
+    "cap-34",
+    "cap-35",
+    "cap-36",
+    "cap-37",
+    "cap-38",
+    "cap-39",
+    "cap-40",
+    "cap-41",
+    "cap-42",
+    "cap-43",
+    "cap-44",
+    "cap-45",
+    "cap-46",
+    "cap-47",
+    "cap-48",
+    "cap-49",
+    "cap-50",
+    "cap-51",
+    "cap-52",
+    "cap-53",
+    "cap-54",
+    "cap-55",
+    "cap-56",
+    "cap-57",
+    "cap-58",
+    "cap-59",
+    "cap-60",
+    "cap-61",
+    "cap-62",
+    "cap-63",
+    "cap-64",
+    "cap-65",
+    "cap-66",
+    "cap-67",
+    "cap-68",
+    "cap-69",
+    "cap-70",
+    "cap-71",
+    "cap-72",
+    "cap-73",
+    "cap-74",
+    "cap-75",
+    "cap-76",
+    "cap-77",
+    "cap-78",
+    "cap-79",
+    "cap-80",
+    "cap-81",
+    "cap-82",
+    "cap-83",
+    "cap-84",
+    "cap-85",
+    "cap-86",
+    "cap-87",
+    "cap-88",
+    "cap-89",
+    "cap-90",
+    "cap-91",
+    "cap-92",
+    "cap-93",
+    "cap-94",
+    "cap-95",
+    "cap-96",
+    "cap-97",
+    "cap-98",
+    "cap-99",
+    "cap-100",
+    "cap-101",
+    "cap-102",
+    "cap-103",
+    "cap-104",
+    "cap-105",
+    "cap-106",
+    "cap-107",
+    "cap-108",
+    "cap-109",
+    "cap-110",
+    "cap-111",
+    "cap-112",
+    "cap-113",
+    "cap-114",
+    "cap-115",
+    "cap-116",
+    "cap-117",
+    "cap-118",
+    "cap-119",
+    "cap-120",
+    "cap-121",
+    "cap-122",
+    "cap-123",
+    "cap-124",
+    "cap-125",
+    "cap-126",
+    "cap-127",
+    "cap-128",
+    "cap-129",
+    "cap-130",
+    "cap-131",
+    "cap-132",
+    "cap-133",
+    "cap-134",
+    "cap-135",
+    "cap-136",
+    "cap-137",
+    "cap-138",
+    "cap-139",
+    "cap-140",
+    "cap-141",
+    "cap-142",
+    "cap-143",
+    "cap-144",
+    "cap-145",
+    "cap-146",
+    "cap-147",
+    "cap-148",
+    "cap-149",
+    "cap-150",
+    "cap-151",
+    "cap-152",
+    "cap-153",
+    "cap-154",
+    "cap-155",
+    "cap-156",
+    "cap-157",
+    "cap-158",
+    "cap-159",
+    "cap-160",
+    "cap-161",
+    "cap-162",
+    "cap-163",
+    "cap-164",
+    "cap-165",
+    "cap-166",
+    "cap-167",
+    "cap-168",
+    "cap-169",
+    "cap-170",
+    "cap-171",
+    "cap-172",
+    "cap-173",
+    "cap-174",
+    "cap-175",
+    "cap-176",
+    "cap-177",
+    "cap-178",
+    "cap-179",
+    "cap-180",
+    "cap-181",
+    "cap-182",
+    "cap-183",
+    "cap-184",
+    "cap-185",
+    "cap-186",
+    "cap-187",
+    "cap-188",
+    "cap-189",
+    "cap-190",
+    "cap-191",
+    "cap-192",
+    "cap-193",
+    "cap-194",
+    "cap-195",
+    "cap-196",
+    "cap-197",
+    "cap-198",
+    "cap-199",
+    "cap-200",
+    "cap-201",
+    "cap-202",
+    "cap-203",
+    "cap-204",
+    "cap-205",
+    "cap-206",
+    "cap-207",
+    "cap-208",
+    "cap-209",
+    "cap-210",
+    "cap-211",
+    "cap-212",
+    "cap-213",
+    "cap-214",
+    "cap-215",
+    "cap-216",
+    "cap-217",
+    "cap-218",
+    "cap-219",
+    "cap-220",
+    "cap-221",
+    "cap-222",
+    "cap-223",
+    "cap-224",
+    "cap-225",
+    "cap-226",
+    "cap-227",
+    "cap-228",
+    "cap-229",
+    "cap-230",
+    "cap-231",
+    "cap-232",
+    "cap-233",
+    "cap-234",
+    "cap-235",
+    "cap-236",
+    "cap-237",
+    "cap-238",
+    "cap-239",
+    "cap-240",
+    "cap-241",
+    "cap-242",
+    "cap-243",
+    "cap-244",
+    "cap-245",
+    "cap-246",
+    "cap-247",
+    "cap-248",
+    "cap-249",
+    "cap-250",
+    "cap-251",
+    "cap-252",
+    "cap-253",
+    "cap-254",
+    "cap-255"
+   ]
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "cap-0",
+     "cap-1",
+     "cap-2",
+     "cap-3",
+     "cap-4",
+     "cap-5",
+     "cap-6",
+     "cap-7",
+     "cap-8",
+     "cap-9",
+     "cap-10",
+     "cap-11",
+     "cap-12",
+     "cap-13",
+     "cap-14",
+     "cap-15",
+     "cap-16",
+     "cap-17",
+     "cap-18",
+     "cap-19",
+     "cap-20",
+     "cap-21",
+     "cap-22",
+     "cap-23",
+     "cap-24",
+     "cap-25",
+     "cap-26",
+     "cap-27",
+     "cap-28",
+     "cap-29",
+     "cap-30",
+     "cap-31",
+     "cap-32",
+     "cap-33",
+     "cap-34",
+     "cap-35",
+     "cap-36",
+     "cap-37",
+     "cap-38",
+     "cap-39",
+     "cap-40",
+     "cap-41",
+     "cap-42",
+     "cap-43",
+     "cap-44",
+     "cap-45",
+     "cap-46",
+     "cap-47",
+     "cap-48",
+     "cap-49",
+     "cap-50",
+     "cap-51",
+     "cap-52",
+     "cap-53",
+     "cap-54",
+     "cap-55",
+     "cap-56",
+     "cap-57",
+     "cap-58",
+     "cap-59",
+     "cap-60",
+     "cap-61",
+     "cap-62",
+     "cap-63",
+     "cap-64",
+     "cap-65",
+     "cap-66",
+     "cap-67",
+     "cap-68",
+     "cap-69",
+     "cap-70",
+     "cap-71",
+     "cap-72",
+     "cap-73",
+     "cap-74",
+     "cap-75",
+     "cap-76",
+     "cap-77",
+     "cap-78",
+     "cap-79",
+     "cap-80",
+     "cap-81",
+     "cap-82",
+     "cap-83",
+     "cap-84",
+     "cap-85",
+     "cap-86",
+     "cap-87",
+     "cap-88",
+     "cap-89",
+     "cap-90",
+     "cap-91",
+     "cap-92",
+     "cap-93",
+     "cap-94",
+     "cap-95",
+     "cap-96",
+     "cap-97",
+     "cap-98",
+     "cap-99",
+     "cap-100",
+     "cap-101",
+     "cap-102",
+     "cap-103",
+     "cap-104",
+     "cap-105",
+     "cap-106",
+     "cap-107",
+     "cap-108",
+     "cap-109",
+     "cap-110",
+     "cap-111",
+     "cap-112",
+     "cap-113",
+     "cap-114",
+     "cap-115",
+     "cap-116",
+     "cap-117",
+     "cap-118",
+     "cap-119",
+     "cap-120",
+     "cap-121",
+     "cap-122",
+     "cap-123",
+     "cap-124",
+     "cap-125",
+     "cap-126",
+     "cap-127",
+     "cap-128",
+     "cap-129",
+     "cap-130",
+     "cap-131",
+     "cap-132",
+     "cap-133",
+     "cap-134",
+     "cap-135",
+     "cap-136",
+     "cap-137",
+     "cap-138",
+     "cap-139",
+     "cap-140",
+     "cap-141",
+     "cap-142",
+     "cap-143",
+     "cap-144",
+     "cap-145",
+     "cap-146",
+     "cap-147",
+     "cap-148",
+     "cap-149",
+     "cap-150",
+     "cap-151",
+     "cap-152",
+     "cap-153",
+     "cap-154",
+     "cap-155",
+     "cap-156",
+     "cap-157",
+     "cap-158",
+     "cap-159",
+     "cap-160",
+     "cap-161",
+     "cap-162",
+     "cap-163",
+     "cap-164",
+     "cap-165",
+     "cap-166",
+     "cap-167",
+     "cap-168",
+     "cap-169",
+     "cap-170",
+     "cap-171",
+     "cap-172",
+     "cap-173",
+     "cap-174",
+     "cap-175",
+     "cap-176",
+     "cap-177",
+     "cap-178",
+     "cap-179",
+     "cap-180",
+     "cap-181",
+     "cap-182",
+     "cap-183",
+     "cap-184",
+     "cap-185",
+     "cap-186",
+     "cap-187",
+     "cap-188",
+     "cap-189",
+     "cap-190",
+     "cap-191",
+     "cap-192",
+     "cap-193",
+     "cap-194",
+     "cap-195",
+     "cap-196",
+     "cap-197",
+     "cap-198",
+     "cap-199",
+     "cap-200",
+     "cap-201",
+     "cap-202",
+     "cap-203",
+     "cap-204",
+     "cap-205",
+     "cap-206",
+     "cap-207",
+     "cap-208",
+     "cap-209",
+     "cap-210",
+     "cap-211",
+     "cap-212",
+     "cap-213",
+     "cap-214",
+     "cap-215",
+     "cap-216",
+     "cap-217",
+     "cap-218",
+     "cap-219",
+     "cap-220",
+     "cap-221",
+     "cap-222",
+     "cap-223",
+     "cap-224",
+     "cap-225",
+     "cap-226",
+     "cap-227",
+     "cap-228",
+     "cap-229",
+     "cap-230",
+     "cap-231",
+     "cap-232",
+     "cap-233",
+     "cap-234",
+     "cap-235",
+     "cap-236",
+     "cap-237",
+     "cap-238",
+     "cap-239",
+     "cap-240",
+     "cap-241",
+     "cap-242",
+     "cap-243",
+     "cap-244",
+     "cap-245",
+     "cap-246",
+     "cap-247",
+     "cap-248",
+     "cap-249",
+     "cap-250",
+     "cap-251",
+     "cap-252",
+     "cap-253",
+     "cap-254",
+     "cap-255"
+    ]
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "ok": {
+    "appVersion": "a",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 3
+    },
+    "capabilities": [
+     "cap-0",
+     "cap-1",
+     "cap-2",
+     "cap-3",
+     "cap-4",
+     "cap-5",
+     "cap-6",
+     "cap-7",
+     "cap-8",
+     "cap-9",
+     "cap-10",
+     "cap-11",
+     "cap-12",
+     "cap-13",
+     "cap-14",
+     "cap-15",
+     "cap-16",
+     "cap-17",
+     "cap-18",
+     "cap-19",
+     "cap-20",
+     "cap-21",
+     "cap-22",
+     "cap-23",
+     "cap-24",
+     "cap-25",
+     "cap-26",
+     "cap-27",
+     "cap-28",
+     "cap-29",
+     "cap-30",
+     "cap-31",
+     "cap-32",
+     "cap-33",
+     "cap-34",
+     "cap-35",
+     "cap-36",
+     "cap-37",
+     "cap-38",
+     "cap-39",
+     "cap-40",
+     "cap-41",
+     "cap-42",
+     "cap-43",
+     "cap-44",
+     "cap-45",
+     "cap-46",
+     "cap-47",
+     "cap-48",
+     "cap-49",
+     "cap-50",
+     "cap-51",
+     "cap-52",
+     "cap-53",
+     "cap-54",
+     "cap-55",
+     "cap-56",
+     "cap-57",
+     "cap-58",
+     "cap-59",
+     "cap-60",
+     "cap-61",
+     "cap-62",
+     "cap-63",
+     "cap-64",
+     "cap-65",
+     "cap-66",
+     "cap-67",
+     "cap-68",
+     "cap-69",
+     "cap-70",
+     "cap-71",
+     "cap-72",
+     "cap-73",
+     "cap-74",
+     "cap-75",
+     "cap-76",
+     "cap-77",
+     "cap-78",
+     "cap-79",
+     "cap-80",
+     "cap-81",
+     "cap-82",
+     "cap-83",
+     "cap-84",
+     "cap-85",
+     "cap-86",
+     "cap-87",
+     "cap-88",
+     "cap-89",
+     "cap-90",
+     "cap-91",
+     "cap-92",
+     "cap-93",
+     "cap-94",
+     "cap-95",
+     "cap-96",
+     "cap-97",
+     "cap-98",
+     "cap-99",
+     "cap-100",
+     "cap-101",
+     "cap-102",
+     "cap-103",
+     "cap-104",
+     "cap-105",
+     "cap-106",
+     "cap-107",
+     "cap-108",
+     "cap-109",
+     "cap-110",
+     "cap-111",
+     "cap-112",
+     "cap-113",
+     "cap-114",
+     "cap-115",
+     "cap-116",
+     "cap-117",
+     "cap-118",
+     "cap-119",
+     "cap-120",
+     "cap-121",
+     "cap-122",
+     "cap-123",
+     "cap-124",
+     "cap-125",
+     "cap-126",
+     "cap-127",
+     "cap-128",
+     "cap-129",
+     "cap-130",
+     "cap-131",
+     "cap-132",
+     "cap-133",
+     "cap-134",
+     "cap-135",
+     "cap-136",
+     "cap-137",
+     "cap-138",
+     "cap-139",
+     "cap-140",
+     "cap-141",
+     "cap-142",
+     "cap-143",
+     "cap-144",
+     "cap-145",
+     "cap-146",
+     "cap-147",
+     "cap-148",
+     "cap-149",
+     "cap-150",
+     "cap-151",
+     "cap-152",
+     "cap-153",
+     "cap-154",
+     "cap-155",
+     "cap-156",
+     "cap-157",
+     "cap-158",
+     "cap-159",
+     "cap-160",
+     "cap-161",
+     "cap-162",
+     "cap-163",
+     "cap-164",
+     "cap-165",
+     "cap-166",
+     "cap-167",
+     "cap-168",
+     "cap-169",
+     "cap-170",
+     "cap-171",
+     "cap-172",
+     "cap-173",
+     "cap-174",
+     "cap-175",
+     "cap-176",
+     "cap-177",
+     "cap-178",
+     "cap-179",
+     "cap-180",
+     "cap-181",
+     "cap-182",
+     "cap-183",
+     "cap-184",
+     "cap-185",
+     "cap-186",
+     "cap-187",
+     "cap-188",
+     "cap-189",
+     "cap-190",
+     "cap-191",
+     "cap-192",
+     "cap-193",
+     "cap-194",
+     "cap-195",
+     "cap-196",
+     "cap-197",
+     "cap-198",
+     "cap-199",
+     "cap-200",
+     "cap-201",
+     "cap-202",
+     "cap-203",
+     "cap-204",
+     "cap-205",
+     "cap-206",
+     "cap-207",
+     "cap-208",
+     "cap-209",
+     "cap-210",
+     "cap-211",
+     "cap-212",
+     "cap-213",
+     "cap-214",
+     "cap-215",
+     "cap-216",
+     "cap-217",
+     "cap-218",
+     "cap-219",
+     "cap-220",
+     "cap-221",
+     "cap-222",
+     "cap-223",
+     "cap-224",
+     "cap-225",
+     "cap-226",
+     "cap-227",
+     "cap-228",
+     "cap-229",
+     "cap-230",
+     "cap-231",
+     "cap-232",
+     "cap-233",
+     "cap-234",
+     "cap-235",
+     "cap-236",
+     "cap-237",
+     "cap-238",
+     "cap-239",
+     "cap-240",
+     "cap-241",
+     "cap-242",
+     "cap-243",
+     "cap-244",
+     "cap-245",
+     "cap-246",
+     "cap-247",
+     "cap-248",
+     "cap-249",
+     "cap-250",
+     "cap-251",
+     "cap-252",
+     "cap-253",
+     "cap-254",
+     "cap-255"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "a",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 3
+   },
+   "capabilities": [
+    "cap-0",
+    "cap-1",
+    "cap-2",
+    "cap-3",
+    "cap-4",
+    "cap-5",
+    "cap-6",
+    "cap-7",
+    "cap-8",
+    "cap-9",
+    "cap-10",
+    "cap-11",
+    "cap-12",
+    "cap-13",
+    "cap-14",
+    "cap-15",
+    "cap-16",
+    "cap-17",
+    "cap-18",
+    "cap-19",
+    "cap-20",
+    "cap-21",
+    "cap-22",
+    "cap-23",
+    "cap-24",
+    "cap-25",
+    "cap-26",
+    "cap-27",
+    "cap-28",
+    "cap-29",
+    "cap-30",
+    "cap-31",
+    "cap-32",
+    "cap-33",
+    "cap-34",
+    "cap-35",
+    "cap-36",
+    "cap-37",
+    "cap-38",
+    "cap-39",
+    "cap-40",
+    "cap-41",
+    "cap-42",
+    "cap-43",
+    "cap-44",
+    "cap-45",
+    "cap-46",
+    "cap-47",
+    "cap-48",
+    "cap-49",
+    "cap-50",
+    "cap-51",
+    "cap-52",
+    "cap-53",
+    "cap-54",
+    "cap-55",
+    "cap-56",
+    "cap-57",
+    "cap-58",
+    "cap-59",
+    "cap-60",
+    "cap-61",
+    "cap-62",
+    "cap-63",
+    "cap-64",
+    "cap-65",
+    "cap-66",
+    "cap-67",
+    "cap-68",
+    "cap-69",
+    "cap-70",
+    "cap-71",
+    "cap-72",
+    "cap-73",
+    "cap-74",
+    "cap-75",
+    "cap-76",
+    "cap-77",
+    "cap-78",
+    "cap-79",
+    "cap-80",
+    "cap-81",
+    "cap-82",
+    "cap-83",
+    "cap-84",
+    "cap-85",
+    "cap-86",
+    "cap-87",
+    "cap-88",
+    "cap-89",
+    "cap-90",
+    "cap-91",
+    "cap-92",
+    "cap-93",
+    "cap-94",
+    "cap-95",
+    "cap-96",
+    "cap-97",
+    "cap-98",
+    "cap-99",
+    "cap-100",
+    "cap-101",
+    "cap-102",
+    "cap-103",
+    "cap-104",
+    "cap-105",
+    "cap-106",
+    "cap-107",
+    "cap-108",
+    "cap-109",
+    "cap-110",
+    "cap-111",
+    "cap-112",
+    "cap-113",
+    "cap-114",
+    "cap-115",
+    "cap-116",
+    "cap-117",
+    "cap-118",
+    "cap-119",
+    "cap-120",
+    "cap-121",
+    "cap-122",
+    "cap-123",
+    "cap-124",
+    "cap-125",
+    "cap-126",
+    "cap-127",
+    "cap-128",
+    "cap-129",
+    "cap-130",
+    "cap-131",
+    "cap-132",
+    "cap-133",
+    "cap-134",
+    "cap-135",
+    "cap-136",
+    "cap-137",
+    "cap-138",
+    "cap-139",
+    "cap-140",
+    "cap-141",
+    "cap-142",
+    "cap-143",
+    "cap-144",
+    "cap-145",
+    "cap-146",
+    "cap-147",
+    "cap-148",
+    "cap-149",
+    "cap-150",
+    "cap-151",
+    "cap-152",
+    "cap-153",
+    "cap-154",
+    "cap-155",
+    "cap-156",
+    "cap-157",
+    "cap-158",
+    "cap-159",
+    "cap-160",
+    "cap-161",
+    "cap-162",
+    "cap-163",
+    "cap-164",
+    "cap-165",
+    "cap-166",
+    "cap-167",
+    "cap-168",
+    "cap-169",
+    "cap-170",
+    "cap-171",
+    "cap-172",
+    "cap-173",
+    "cap-174",
+    "cap-175",
+    "cap-176",
+    "cap-177",
+    "cap-178",
+    "cap-179",
+    "cap-180",
+    "cap-181",
+    "cap-182",
+    "cap-183",
+    "cap-184",
+    "cap-185",
+    "cap-186",
+    "cap-187",
+    "cap-188",
+    "cap-189",
+    "cap-190",
+    "cap-191",
+    "cap-192",
+    "cap-193",
+    "cap-194",
+    "cap-195",
+    "cap-196",
+    "cap-197",
+    "cap-198",
+    "cap-199",
+    "cap-200",
+    "cap-201",
+    "cap-202",
+    "cap-203",
+    "cap-204",
+    "cap-205",
+    "cap-206",
+    "cap-207",
+    "cap-208",
+    "cap-209",
+    "cap-210",
+    "cap-211",
+    "cap-212",
+    "cap-213",
+    "cap-214",
+    "cap-215",
+    "cap-216",
+    "cap-217",
+    "cap-218",
+    "cap-219",
+    "cap-220",
+    "cap-221",
+    "cap-222",
+    "cap-223",
+    "cap-224",
+    "cap-225",
+    "cap-226",
+    "cap-227",
+    "cap-228",
+    "cap-229",
+    "cap-230",
+    "cap-231",
+    "cap-232",
+    "cap-233",
+    "cap-234",
+    "cap-235",
+    "cap-236",
+    "cap-237",
+    "cap-238",
+    "cap-239",
+    "cap-240",
+    "cap-241",
+    "cap-242",
+    "cap-243",
+    "cap-244",
+    "cap-245",
+    "cap-246",
+    "cap-247",
+    "cap-248",
+    "cap-249",
+    "cap-250",
+    "cap-251",
+    "cap-252",
+    "cap-253",
+    "cap-254",
+    "cap-255",
+    "cap-256"
+   ]
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": null,
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": [],
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": "text",
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": 7,
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v10": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "err": "Invalid Team API compatibility response."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "0.74.0",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 10
+   },
+   "capabilities": [
+    "agent-runtime-snapshots",
+    "browser-control",
+    "browser-control"
+   ],
+   "absent": [
+    "mac-apps-limit-v1",
+    "mac-apps-limit-v1"
+   ]
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v10": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ],
+    "absent": [
+     "mac-apps-limit-v1"
+    ]
+   }
+  },
+  "hasV10Lists": true,
+  "expanded": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "browser-secret-handoff",
+     "agent-runtime-snapshots",
+     "browser-control",
+     "conversation-pagination",
+     "direct-messages",
+     "hosted-site-event-markers",
+     "remote-desktop",
+     "routine-event-markers",
+     "routine-run-event-markers",
+     "sidebar-layout",
+     "agent-duplication",
+     "opencode",
+     "local-providers",
+     "local-providers-v2",
+     "local-providers-v3",
+     "open-providers-v1",
+     "long-capability-lists-v1",
+     "remote-desktop-setup",
+     "queue-edit-v1",
+     "browser-navigation",
+     "browser-view",
+     "browser-view-frame-point",
+     "browser-view-cursor",
+     "browser-view-clipboard",
+     "browser-view-viewport",
+     "browser-view-context-menu",
+     "agent-profile-generation",
+     "agent-analytics",
+     "host-analytics",
+     "installed-skills",
+     "agent-activity",
+     "conversation-unread",
+     "model-scoped-usage",
+     "agent-create-model",
+     "eml-attachments",
+     "media-attachments",
+     "zip-attachments",
+     "mp4-attachments",
+     "channel-chats-v1",
+     "channel-delete-v1",
+     "mcp-servers-v1",
+     "storage-v1",
+     "agent-admin-v1",
+     "agent-memories-v1",
+     "agent-session-settings-v1",
+     "acp-registry-v1",
+     "skills-admin-v1",
+     "skills-events-v1",
+     "shared-tables-v1",
+     "agent-install-v1",
+     "providers-v1",
+     "providers-v2",
+     "providers-v3",
+     "providers-v4",
+     "providers-v5",
+     "providers-v8",
+     "host-admin-v1",
+     "agent-update-v1",
+     "member-leave-v1",
+     "context-reset-v1",
+     "events-v1",
+     "host-update-v1",
+     "host-release-v1",
+     "quiet-turn-v1",
+     "host-member-update-v1",
+     "agent-import-v1",
+     "instance-transfer-v1",
+     "agent-publish-v1",
+     "live-activity-push-v1",
+     "hosted-sites-v1",
+     "message-client-id-v1",
+     "workspace-directory-v1",
+     "agent-host-settings-v1",
+     "mcp-sign-in-v1",
+     "provider-host-sign-in-v1",
+     "mcp-sign-in-app-v1",
+     "sign-in-relay-v1",
+     "connectors-v1",
+     "conversation-file-search-v1",
+     "routine-flows-v1",
+     "history-extent-v1",
+     "push-notifications-v1",
+     "push-notifications-android-v1",
+     "provider-accounts-v1",
+     "onepassword-connector-v1",
+     "host-timezone-v1",
+     "routine-recovery-v1",
+     "focus-use-v1",
+     "agent-hidden-v1",
+     "queue-window-v1",
+     "ui-blocks-v1",
+     "agent-tasks-v1",
+     "browser-user-control",
+     "browser-page-state",
+     "browser-sign-in",
+     "agent-memory-limit-v1",
+     "discord-access-v1",
+     "side-question-v1",
+     "subagents-v1",
+     "agent-access-v1",
+     "prompt-multi-select-v1",
+     "channel-attention-v1",
+     "agent-backup-models-v1",
+     "routine-results-v1",
+     "webhook-tests-v1",
+     "provider-usage-reset-v1",
+     "bitwarden-connector-v1",
+     "agent-task-limit-v1",
+     "browser-profiles-v1",
+     "provider-account-relay-v1",
+     "provider-account-relay-v2",
+     "storage-disk-v1",
+     "machine-resources-v1",
+     "prompt-cache-ttl-v1",
+     "provider-default-v1",
+     "claude-api-key-v1",
+     "workflows-v1",
+     "agent-threads-v1",
+     "agent-thread-reads-v1",
+     "agent-thread-files-v1",
+     "vault-v1",
+     "browser-secret-vault-v1",
+     "vault-import-v1",
+     "vault-v2",
+     "agent-task-ui-blocks-v1",
+     "context-usage-v1",
+     "memory-review-v1",
+     "agent-notification-levels-v1",
+     "provider-sign-out-v1",
+     "custom-provider-harness-v1",
+     "agent-new-chat-v1",
+     "browser-profiles-events-v1",
+     "agent-plan-card-v1",
+     "ui-block-auto-answer-v1",
+     "agent-folders-v1",
+     "host-key-rotation-v1",
+     "agent-thread-branches-v1",
+     "custom-agents-v1",
+     "channel-task-cancel-v1",
+     "workflows-github-v1",
+     "svg-attachments",
+     "agent-hidden-work",
+     "mcp-accounts-v1",
+     "sidebar-pins-v1",
+     "sidebar-folders-v1",
+     "reasoning-efforts-v1",
+     "server-audit-v1",
+     "agent-fast-mode-v1",
+     "context-compact-v1",
+     "agent-instructions-v1",
+     "ui-block-vault-v1",
+     "local-servers-v1",
+     "computer-activity-v1",
+     "model-visibility-v1",
+     "agent-thread-replies-v1",
+     "agent-colors-v1",
+     "chat-colors-v1",
+     "webhook-sender-secret-v1",
+     "whatsapp-connector-v1",
+     "message-delete-v1",
+     "conversation-unread-from-v1",
+     "workflows-chats-v1",
+     "password-managers-v1",
+     "browser-proxies-v1",
+     "browser-egress-v1",
+     "codex-api-key-v1",
+     "channel-isolation-v1",
+     "agent-thread-pages-v1",
+     "any-file-attachments",
+     "routine-run-place-v1",
+     "host-personality-v1",
+     "mcp-member-access-v1",
+     "mcp-access-v1",
+     "live-voice-v1",
+     "agent-welcome-v1",
+     "skill-learning-v1",
+     "custom-provider-edit-v1",
+     "mcp-many-servers-v1",
+     "vault-v3",
+     "instance-transfer-chunks-v1",
+     "chat-history-v1",
+     "browsing-memory-v1",
+     "browser-teach-v1",
+     "channel-picture-v1",
+     "agent-import-v2",
+     "thread-message-search-v1",
+     "workflows-channels-v1",
+     "agent-waits-v1",
+     "message-pins-v1",
+     "agent-queue-task-v1",
+     "background-processes-v1",
+     "provider-use-v1",
+     "routines-once-v1",
+     "routine-run-command-v1",
+     "claude-user-setup-v1",
+     "agent-thread-queue-v1",
+     "agent-usage-limit-v1",
+     "hermes-import-v1",
+     "provider-detection-v1",
+     "push-notification-threads-v1",
+     "claude-compact-window-v1",
+     "provider-account-models-v1",
+     "channel-browser-v1",
+     "storage-channel-v1",
+     "whatsapp-working-message-v1",
+     "library-folders-v1",
+     "library-folders-events-v1",
+     "provider-account-pool-v1",
+     "video-generation-v1",
+     "channel-seen-subtasks-v1",
+     "mistral-code-sign-in-v1",
+     "instance-transfer-full-copy-v1",
+     "github-skills-v1",
+     "host-restart-v1",
+     "vault-v4",
+     "workflows-media-v1",
+     "agent-defaults-v1",
+     "agent-speed-v1",
+     "workflows-sunra-v1",
+     "workflows-media-account-v1",
+     "usage-tertiary-v1",
+     "host-turn-limits-v1",
+     "storage-user-files-v1",
+     "workflows-media-transparent-v1",
+     "pending-approval-v1",
+     "provider-account-keys-v1",
+     "usage-credits-v1",
+     "channel-task-waits-v1",
+     "routine-flow-stop-v1",
+     "agent-pending-runtime-v1",
+     "browser-sign-in-storage-v1",
+     "host-appearance-v1",
+     "sign-in-relay-deep-link-v1",
+     "provider-account-code-v1",
+     "browser-vault-skip-v1",
+     "model-steering-v1",
+     "memory-changes-v1",
+     "phone-feedback-v1",
+     "workflows-higgsfield-v1",
+     "provider-environment-v1",
+     "custom-provider-harness-choice-v1",
+     "feedback-withdraw-v1",
+     "whatsapp-status-reactions-v1",
+     "crm-v1",
+     "setting-link-markers-v1",
+     "workspace-only-process-limit-v1",
+     "provider-model-source-v1",
+     "workflows-media-size-v1",
+     "routine-pause-reasons-v1",
+     "agent-thread-requests-v1",
+     "browser-view-page-copy-v1",
+     "ui-block-preview-edit-v1",
+     "workflows-media-catalog-v1",
+     "agent-active-queues-v1",
+     "agent-create-operation-v1"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "0.74.0",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 10
+   },
+   "capabilities": [
+    "agent-runtime-snapshots",
+    "browser-control",
+    "browser-control"
+   ],
+   "absent": []
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v10": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ],
+    "absent": []
+   }
+  },
+  "hasV10Lists": true,
+  "expanded": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "browser-secret-handoff",
+     "agent-runtime-snapshots",
+     "browser-control",
+     "conversation-pagination",
+     "direct-messages",
+     "hosted-site-event-markers",
+     "remote-desktop",
+     "routine-event-markers",
+     "routine-run-event-markers",
+     "sidebar-layout",
+     "agent-duplication",
+     "opencode",
+     "local-providers",
+     "local-providers-v2",
+     "local-providers-v3",
+     "open-providers-v1",
+     "long-capability-lists-v1",
+     "remote-desktop-setup",
+     "queue-edit-v1",
+     "browser-navigation",
+     "browser-view",
+     "browser-view-frame-point",
+     "browser-view-cursor",
+     "browser-view-clipboard",
+     "browser-view-viewport",
+     "browser-view-context-menu",
+     "agent-profile-generation",
+     "agent-analytics",
+     "host-analytics",
+     "installed-skills",
+     "agent-activity",
+     "conversation-unread",
+     "model-scoped-usage",
+     "agent-create-model",
+     "eml-attachments",
+     "media-attachments",
+     "zip-attachments",
+     "mp4-attachments",
+     "channel-chats-v1",
+     "channel-delete-v1",
+     "mcp-servers-v1",
+     "storage-v1",
+     "agent-admin-v1",
+     "agent-memories-v1",
+     "agent-session-settings-v1",
+     "acp-registry-v1",
+     "skills-admin-v1",
+     "skills-events-v1",
+     "shared-tables-v1",
+     "agent-install-v1",
+     "providers-v1",
+     "providers-v2",
+     "providers-v3",
+     "providers-v4",
+     "providers-v5",
+     "providers-v8",
+     "host-admin-v1",
+     "agent-update-v1",
+     "member-leave-v1",
+     "context-reset-v1",
+     "events-v1",
+     "host-update-v1",
+     "host-release-v1",
+     "quiet-turn-v1",
+     "host-member-update-v1",
+     "agent-import-v1",
+     "instance-transfer-v1",
+     "agent-publish-v1",
+     "live-activity-push-v1",
+     "hosted-sites-v1",
+     "message-client-id-v1",
+     "workspace-directory-v1",
+     "agent-host-settings-v1",
+     "mcp-sign-in-v1",
+     "provider-host-sign-in-v1",
+     "mcp-sign-in-app-v1",
+     "sign-in-relay-v1",
+     "connectors-v1",
+     "conversation-file-search-v1",
+     "routine-flows-v1",
+     "history-extent-v1",
+     "push-notifications-v1",
+     "push-notifications-android-v1",
+     "provider-accounts-v1",
+     "onepassword-connector-v1",
+     "host-timezone-v1",
+     "routine-recovery-v1",
+     "focus-use-v1",
+     "agent-hidden-v1",
+     "queue-window-v1",
+     "ui-blocks-v1",
+     "agent-tasks-v1",
+     "browser-user-control",
+     "browser-page-state",
+     "browser-sign-in",
+     "agent-memory-limit-v1",
+     "discord-access-v1",
+     "side-question-v1",
+     "subagents-v1",
+     "agent-access-v1",
+     "prompt-multi-select-v1",
+     "channel-attention-v1",
+     "agent-backup-models-v1",
+     "routine-results-v1",
+     "webhook-tests-v1",
+     "provider-usage-reset-v1",
+     "bitwarden-connector-v1",
+     "agent-task-limit-v1",
+     "browser-profiles-v1",
+     "provider-account-relay-v1",
+     "provider-account-relay-v2",
+     "storage-disk-v1",
+     "machine-resources-v1",
+     "prompt-cache-ttl-v1",
+     "provider-default-v1",
+     "claude-api-key-v1",
+     "workflows-v1",
+     "agent-threads-v1",
+     "agent-thread-reads-v1",
+     "agent-thread-files-v1",
+     "vault-v1",
+     "browser-secret-vault-v1",
+     "vault-import-v1",
+     "vault-v2",
+     "agent-task-ui-blocks-v1",
+     "context-usage-v1",
+     "memory-review-v1",
+     "agent-notification-levels-v1",
+     "provider-sign-out-v1",
+     "custom-provider-harness-v1",
+     "agent-new-chat-v1",
+     "browser-profiles-events-v1",
+     "agent-plan-card-v1",
+     "ui-block-auto-answer-v1",
+     "agent-folders-v1",
+     "host-key-rotation-v1",
+     "agent-thread-branches-v1",
+     "custom-agents-v1",
+     "channel-task-cancel-v1",
+     "workflows-github-v1",
+     "svg-attachments",
+     "agent-hidden-work",
+     "mcp-accounts-v1",
+     "sidebar-pins-v1",
+     "sidebar-folders-v1",
+     "reasoning-efforts-v1",
+     "server-audit-v1",
+     "agent-fast-mode-v1",
+     "context-compact-v1",
+     "agent-instructions-v1",
+     "ui-block-vault-v1",
+     "local-servers-v1",
+     "computer-activity-v1",
+     "model-visibility-v1",
+     "agent-thread-replies-v1",
+     "agent-colors-v1",
+     "chat-colors-v1",
+     "webhook-sender-secret-v1",
+     "whatsapp-connector-v1",
+     "message-delete-v1",
+     "conversation-unread-from-v1",
+     "workflows-chats-v1",
+     "password-managers-v1",
+     "browser-proxies-v1",
+     "browser-egress-v1",
+     "codex-api-key-v1",
+     "channel-isolation-v1",
+     "agent-thread-pages-v1",
+     "any-file-attachments",
+     "routine-run-place-v1",
+     "host-personality-v1",
+     "mcp-member-access-v1",
+     "mcp-access-v1",
+     "live-voice-v1",
+     "agent-welcome-v1",
+     "skill-learning-v1",
+     "custom-provider-edit-v1",
+     "mcp-many-servers-v1",
+     "vault-v3",
+     "instance-transfer-chunks-v1",
+     "chat-history-v1",
+     "browsing-memory-v1",
+     "browser-teach-v1",
+     "channel-picture-v1",
+     "agent-import-v2",
+     "thread-message-search-v1",
+     "workflows-channels-v1",
+     "agent-waits-v1",
+     "message-pins-v1",
+     "agent-queue-task-v1",
+     "background-processes-v1",
+     "provider-use-v1",
+     "routines-once-v1",
+     "routine-run-command-v1",
+     "claude-user-setup-v1",
+     "agent-thread-queue-v1",
+     "agent-usage-limit-v1",
+     "hermes-import-v1",
+     "provider-detection-v1",
+     "push-notification-threads-v1",
+     "claude-compact-window-v1",
+     "provider-account-models-v1",
+     "channel-browser-v1",
+     "storage-channel-v1",
+     "whatsapp-working-message-v1",
+     "library-folders-v1",
+     "library-folders-events-v1",
+     "provider-account-pool-v1",
+     "video-generation-v1",
+     "channel-seen-subtasks-v1",
+     "mistral-code-sign-in-v1",
+     "instance-transfer-full-copy-v1",
+     "github-skills-v1",
+     "host-restart-v1",
+     "vault-v4",
+     "workflows-media-v1",
+     "agent-defaults-v1",
+     "agent-speed-v1",
+     "workflows-sunra-v1",
+     "workflows-media-account-v1",
+     "usage-tertiary-v1",
+     "host-turn-limits-v1",
+     "storage-user-files-v1",
+     "workflows-media-transparent-v1",
+     "pending-approval-v1",
+     "provider-account-keys-v1",
+     "usage-credits-v1",
+     "channel-task-waits-v1",
+     "routine-flow-stop-v1",
+     "agent-pending-runtime-v1",
+     "browser-sign-in-storage-v1",
+     "host-appearance-v1",
+     "sign-in-relay-deep-link-v1",
+     "provider-account-code-v1",
+     "browser-vault-skip-v1",
+     "model-steering-v1",
+     "memory-changes-v1",
+     "phone-feedback-v1",
+     "workflows-higgsfield-v1",
+     "provider-environment-v1",
+     "custom-provider-harness-choice-v1",
+     "feedback-withdraw-v1",
+     "whatsapp-status-reactions-v1",
+     "crm-v1",
+     "setting-link-markers-v1",
+     "workspace-only-process-limit-v1",
+     "mac-apps-limit-v1",
+     "provider-model-source-v1",
+     "workflows-media-size-v1",
+     "routine-pause-reasons-v1",
+     "agent-thread-requests-v1",
+     "browser-view-page-copy-v1",
+     "ui-block-preview-edit-v1",
+     "workflows-media-catalog-v1",
+     "agent-active-queues-v1",
+     "agent-create-operation-v1"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "0.74.0",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 10
+   },
+   "capabilities": [
+    "agent-runtime-snapshots",
+    "browser-control",
+    "browser-control"
+   ],
+   "absent": "x"
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": true,
+  "expanded": {
+   "err": "Invalid Team API capability lists."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "0.74.0",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 10
+   },
+   "capabilities": [
+    "agent-runtime-snapshots",
+    "browser-control",
+    "browser-control"
+   ],
+   "absent": [
+    "Bad"
+   ]
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": true,
+  "expanded": {
+   "err": "Invalid Team API capability lists."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "0.74.0",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 10
+   },
+   "capabilities": [
+    "agent-runtime-snapshots",
+    "browser-control",
+    "browser-control"
+   ],
+   "absent": [
+    "gone-0",
+    "gone-1",
+    "gone-2",
+    "gone-3",
+    "gone-4",
+    "gone-5",
+    "gone-6",
+    "gone-7",
+    "gone-8",
+    "gone-9",
+    "gone-10",
+    "gone-11",
+    "gone-12",
+    "gone-13",
+    "gone-14",
+    "gone-15",
+    "gone-16",
+    "gone-17",
+    "gone-18",
+    "gone-19",
+    "gone-20",
+    "gone-21",
+    "gone-22",
+    "gone-23",
+    "gone-24",
+    "gone-25",
+    "gone-26",
+    "gone-27",
+    "gone-28",
+    "gone-29",
+    "gone-30",
+    "gone-31",
+    "gone-32",
+    "gone-33",
+    "gone-34",
+    "gone-35",
+    "gone-36",
+    "gone-37",
+    "gone-38",
+    "gone-39",
+    "gone-40",
+    "gone-41",
+    "gone-42",
+    "gone-43",
+    "gone-44",
+    "gone-45",
+    "gone-46",
+    "gone-47",
+    "gone-48",
+    "gone-49",
+    "gone-50",
+    "gone-51",
+    "gone-52",
+    "gone-53",
+    "gone-54",
+    "gone-55",
+    "gone-56",
+    "gone-57",
+    "gone-58",
+    "gone-59",
+    "gone-60",
+    "gone-61",
+    "gone-62",
+    "gone-63",
+    "gone-64",
+    "gone-65",
+    "gone-66",
+    "gone-67",
+    "gone-68",
+    "gone-69",
+    "gone-70",
+    "gone-71",
+    "gone-72",
+    "gone-73",
+    "gone-74",
+    "gone-75",
+    "gone-76",
+    "gone-77",
+    "gone-78",
+    "gone-79",
+    "gone-80",
+    "gone-81",
+    "gone-82",
+    "gone-83",
+    "gone-84",
+    "gone-85",
+    "gone-86",
+    "gone-87",
+    "gone-88",
+    "gone-89",
+    "gone-90",
+    "gone-91",
+    "gone-92",
+    "gone-93",
+    "gone-94",
+    "gone-95",
+    "gone-96",
+    "gone-97",
+    "gone-98",
+    "gone-99",
+    "gone-100",
+    "gone-101",
+    "gone-102",
+    "gone-103",
+    "gone-104",
+    "gone-105",
+    "gone-106",
+    "gone-107",
+    "gone-108",
+    "gone-109",
+    "gone-110",
+    "gone-111",
+    "gone-112",
+    "gone-113",
+    "gone-114",
+    "gone-115",
+    "gone-116",
+    "gone-117",
+    "gone-118",
+    "gone-119",
+    "gone-120",
+    "gone-121",
+    "gone-122",
+    "gone-123",
+    "gone-124",
+    "gone-125",
+    "gone-126",
+    "gone-127",
+    "gone-128",
+    "gone-129",
+    "gone-130",
+    "gone-131",
+    "gone-132",
+    "gone-133",
+    "gone-134",
+    "gone-135",
+    "gone-136",
+    "gone-137",
+    "gone-138",
+    "gone-139",
+    "gone-140",
+    "gone-141",
+    "gone-142",
+    "gone-143",
+    "gone-144",
+    "gone-145",
+    "gone-146",
+    "gone-147",
+    "gone-148",
+    "gone-149",
+    "gone-150",
+    "gone-151",
+    "gone-152",
+    "gone-153",
+    "gone-154",
+    "gone-155",
+    "gone-156",
+    "gone-157",
+    "gone-158",
+    "gone-159",
+    "gone-160",
+    "gone-161",
+    "gone-162",
+    "gone-163",
+    "gone-164",
+    "gone-165",
+    "gone-166",
+    "gone-167",
+    "gone-168",
+    "gone-169",
+    "gone-170",
+    "gone-171",
+    "gone-172",
+    "gone-173",
+    "gone-174",
+    "gone-175",
+    "gone-176",
+    "gone-177",
+    "gone-178",
+    "gone-179",
+    "gone-180",
+    "gone-181",
+    "gone-182",
+    "gone-183",
+    "gone-184",
+    "gone-185",
+    "gone-186",
+    "gone-187",
+    "gone-188",
+    "gone-189",
+    "gone-190",
+    "gone-191",
+    "gone-192",
+    "gone-193",
+    "gone-194",
+    "gone-195",
+    "gone-196",
+    "gone-197",
+    "gone-198",
+    "gone-199",
+    "gone-200",
+    "gone-201",
+    "gone-202",
+    "gone-203",
+    "gone-204",
+    "gone-205",
+    "gone-206",
+    "gone-207",
+    "gone-208",
+    "gone-209",
+    "gone-210",
+    "gone-211",
+    "gone-212",
+    "gone-213",
+    "gone-214",
+    "gone-215",
+    "gone-216",
+    "gone-217",
+    "gone-218",
+    "gone-219",
+    "gone-220",
+    "gone-221",
+    "gone-222",
+    "gone-223",
+    "gone-224",
+    "gone-225",
+    "gone-226",
+    "gone-227",
+    "gone-228",
+    "gone-229",
+    "gone-230",
+    "gone-231",
+    "gone-232",
+    "gone-233",
+    "gone-234",
+    "gone-235",
+    "gone-236",
+    "gone-237",
+    "gone-238",
+    "gone-239",
+    "gone-240",
+    "gone-241",
+    "gone-242",
+    "gone-243",
+    "gone-244",
+    "gone-245",
+    "gone-246",
+    "gone-247",
+    "gone-248",
+    "gone-249",
+    "gone-250",
+    "gone-251",
+    "gone-252",
+    "gone-253",
+    "gone-254",
+    "gone-255"
+   ]
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v10": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ],
+    "absent": [
+     "gone-0",
+     "gone-1",
+     "gone-2",
+     "gone-3",
+     "gone-4",
+     "gone-5",
+     "gone-6",
+     "gone-7",
+     "gone-8",
+     "gone-9",
+     "gone-10",
+     "gone-11",
+     "gone-12",
+     "gone-13",
+     "gone-14",
+     "gone-15",
+     "gone-16",
+     "gone-17",
+     "gone-18",
+     "gone-19",
+     "gone-20",
+     "gone-21",
+     "gone-22",
+     "gone-23",
+     "gone-24",
+     "gone-25",
+     "gone-26",
+     "gone-27",
+     "gone-28",
+     "gone-29",
+     "gone-30",
+     "gone-31",
+     "gone-32",
+     "gone-33",
+     "gone-34",
+     "gone-35",
+     "gone-36",
+     "gone-37",
+     "gone-38",
+     "gone-39",
+     "gone-40",
+     "gone-41",
+     "gone-42",
+     "gone-43",
+     "gone-44",
+     "gone-45",
+     "gone-46",
+     "gone-47",
+     "gone-48",
+     "gone-49",
+     "gone-50",
+     "gone-51",
+     "gone-52",
+     "gone-53",
+     "gone-54",
+     "gone-55",
+     "gone-56",
+     "gone-57",
+     "gone-58",
+     "gone-59",
+     "gone-60",
+     "gone-61",
+     "gone-62",
+     "gone-63",
+     "gone-64",
+     "gone-65",
+     "gone-66",
+     "gone-67",
+     "gone-68",
+     "gone-69",
+     "gone-70",
+     "gone-71",
+     "gone-72",
+     "gone-73",
+     "gone-74",
+     "gone-75",
+     "gone-76",
+     "gone-77",
+     "gone-78",
+     "gone-79",
+     "gone-80",
+     "gone-81",
+     "gone-82",
+     "gone-83",
+     "gone-84",
+     "gone-85",
+     "gone-86",
+     "gone-87",
+     "gone-88",
+     "gone-89",
+     "gone-90",
+     "gone-91",
+     "gone-92",
+     "gone-93",
+     "gone-94",
+     "gone-95",
+     "gone-96",
+     "gone-97",
+     "gone-98",
+     "gone-99",
+     "gone-100",
+     "gone-101",
+     "gone-102",
+     "gone-103",
+     "gone-104",
+     "gone-105",
+     "gone-106",
+     "gone-107",
+     "gone-108",
+     "gone-109",
+     "gone-110",
+     "gone-111",
+     "gone-112",
+     "gone-113",
+     "gone-114",
+     "gone-115",
+     "gone-116",
+     "gone-117",
+     "gone-118",
+     "gone-119",
+     "gone-120",
+     "gone-121",
+     "gone-122",
+     "gone-123",
+     "gone-124",
+     "gone-125",
+     "gone-126",
+     "gone-127",
+     "gone-128",
+     "gone-129",
+     "gone-130",
+     "gone-131",
+     "gone-132",
+     "gone-133",
+     "gone-134",
+     "gone-135",
+     "gone-136",
+     "gone-137",
+     "gone-138",
+     "gone-139",
+     "gone-140",
+     "gone-141",
+     "gone-142",
+     "gone-143",
+     "gone-144",
+     "gone-145",
+     "gone-146",
+     "gone-147",
+     "gone-148",
+     "gone-149",
+     "gone-150",
+     "gone-151",
+     "gone-152",
+     "gone-153",
+     "gone-154",
+     "gone-155",
+     "gone-156",
+     "gone-157",
+     "gone-158",
+     "gone-159",
+     "gone-160",
+     "gone-161",
+     "gone-162",
+     "gone-163",
+     "gone-164",
+     "gone-165",
+     "gone-166",
+     "gone-167",
+     "gone-168",
+     "gone-169",
+     "gone-170",
+     "gone-171",
+     "gone-172",
+     "gone-173",
+     "gone-174",
+     "gone-175",
+     "gone-176",
+     "gone-177",
+     "gone-178",
+     "gone-179",
+     "gone-180",
+     "gone-181",
+     "gone-182",
+     "gone-183",
+     "gone-184",
+     "gone-185",
+     "gone-186",
+     "gone-187",
+     "gone-188",
+     "gone-189",
+     "gone-190",
+     "gone-191",
+     "gone-192",
+     "gone-193",
+     "gone-194",
+     "gone-195",
+     "gone-196",
+     "gone-197",
+     "gone-198",
+     "gone-199",
+     "gone-200",
+     "gone-201",
+     "gone-202",
+     "gone-203",
+     "gone-204",
+     "gone-205",
+     "gone-206",
+     "gone-207",
+     "gone-208",
+     "gone-209",
+     "gone-210",
+     "gone-211",
+     "gone-212",
+     "gone-213",
+     "gone-214",
+     "gone-215",
+     "gone-216",
+     "gone-217",
+     "gone-218",
+     "gone-219",
+     "gone-220",
+     "gone-221",
+     "gone-222",
+     "gone-223",
+     "gone-224",
+     "gone-225",
+     "gone-226",
+     "gone-227",
+     "gone-228",
+     "gone-229",
+     "gone-230",
+     "gone-231",
+     "gone-232",
+     "gone-233",
+     "gone-234",
+     "gone-235",
+     "gone-236",
+     "gone-237",
+     "gone-238",
+     "gone-239",
+     "gone-240",
+     "gone-241",
+     "gone-242",
+     "gone-243",
+     "gone-244",
+     "gone-245",
+     "gone-246",
+     "gone-247",
+     "gone-248",
+     "gone-249",
+     "gone-250",
+     "gone-251",
+     "gone-252",
+     "gone-253",
+     "gone-254",
+     "gone-255"
+    ]
+   }
+  },
+  "hasV10Lists": true,
+  "expanded": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "browser-secret-handoff",
+     "agent-runtime-snapshots",
+     "browser-control",
+     "conversation-pagination",
+     "direct-messages",
+     "hosted-site-event-markers",
+     "remote-desktop",
+     "routine-event-markers",
+     "routine-run-event-markers",
+     "sidebar-layout",
+     "agent-duplication",
+     "opencode",
+     "local-providers",
+     "local-providers-v2",
+     "local-providers-v3",
+     "open-providers-v1",
+     "long-capability-lists-v1",
+     "remote-desktop-setup",
+     "queue-edit-v1",
+     "browser-navigation",
+     "browser-view",
+     "browser-view-frame-point",
+     "browser-view-cursor",
+     "browser-view-clipboard",
+     "browser-view-viewport",
+     "browser-view-context-menu",
+     "agent-profile-generation",
+     "agent-analytics",
+     "host-analytics",
+     "installed-skills",
+     "agent-activity",
+     "conversation-unread",
+     "model-scoped-usage",
+     "agent-create-model",
+     "eml-attachments",
+     "media-attachments",
+     "zip-attachments",
+     "mp4-attachments",
+     "channel-chats-v1",
+     "channel-delete-v1",
+     "mcp-servers-v1",
+     "storage-v1",
+     "agent-admin-v1",
+     "agent-memories-v1",
+     "agent-session-settings-v1",
+     "acp-registry-v1",
+     "skills-admin-v1",
+     "skills-events-v1",
+     "shared-tables-v1",
+     "agent-install-v1",
+     "providers-v1",
+     "providers-v2",
+     "providers-v3",
+     "providers-v4",
+     "providers-v5",
+     "providers-v8",
+     "host-admin-v1",
+     "agent-update-v1",
+     "member-leave-v1",
+     "context-reset-v1",
+     "events-v1",
+     "host-update-v1",
+     "host-release-v1",
+     "quiet-turn-v1",
+     "host-member-update-v1",
+     "agent-import-v1",
+     "instance-transfer-v1",
+     "agent-publish-v1",
+     "live-activity-push-v1",
+     "hosted-sites-v1",
+     "message-client-id-v1",
+     "workspace-directory-v1",
+     "agent-host-settings-v1",
+     "mcp-sign-in-v1",
+     "provider-host-sign-in-v1",
+     "mcp-sign-in-app-v1",
+     "sign-in-relay-v1",
+     "connectors-v1",
+     "conversation-file-search-v1",
+     "routine-flows-v1",
+     "history-extent-v1",
+     "push-notifications-v1",
+     "push-notifications-android-v1",
+     "provider-accounts-v1",
+     "onepassword-connector-v1",
+     "host-timezone-v1",
+     "routine-recovery-v1",
+     "focus-use-v1",
+     "agent-hidden-v1",
+     "queue-window-v1",
+     "ui-blocks-v1",
+     "agent-tasks-v1",
+     "browser-user-control",
+     "browser-page-state",
+     "browser-sign-in",
+     "agent-memory-limit-v1",
+     "discord-access-v1",
+     "side-question-v1",
+     "subagents-v1",
+     "agent-access-v1",
+     "prompt-multi-select-v1",
+     "channel-attention-v1",
+     "agent-backup-models-v1",
+     "routine-results-v1",
+     "webhook-tests-v1",
+     "provider-usage-reset-v1",
+     "bitwarden-connector-v1",
+     "agent-task-limit-v1",
+     "browser-profiles-v1",
+     "provider-account-relay-v1",
+     "provider-account-relay-v2",
+     "storage-disk-v1",
+     "machine-resources-v1",
+     "prompt-cache-ttl-v1",
+     "provider-default-v1",
+     "claude-api-key-v1",
+     "workflows-v1",
+     "agent-threads-v1",
+     "agent-thread-reads-v1",
+     "agent-thread-files-v1",
+     "vault-v1",
+     "browser-secret-vault-v1",
+     "vault-import-v1",
+     "vault-v2",
+     "agent-task-ui-blocks-v1",
+     "context-usage-v1",
+     "memory-review-v1",
+     "agent-notification-levels-v1",
+     "provider-sign-out-v1",
+     "custom-provider-harness-v1",
+     "agent-new-chat-v1",
+     "browser-profiles-events-v1",
+     "agent-plan-card-v1",
+     "ui-block-auto-answer-v1",
+     "agent-folders-v1",
+     "host-key-rotation-v1",
+     "agent-thread-branches-v1",
+     "custom-agents-v1",
+     "channel-task-cancel-v1",
+     "workflows-github-v1",
+     "svg-attachments",
+     "agent-hidden-work",
+     "mcp-accounts-v1",
+     "sidebar-pins-v1",
+     "sidebar-folders-v1",
+     "reasoning-efforts-v1",
+     "server-audit-v1",
+     "agent-fast-mode-v1",
+     "context-compact-v1",
+     "agent-instructions-v1",
+     "ui-block-vault-v1",
+     "local-servers-v1",
+     "computer-activity-v1",
+     "model-visibility-v1",
+     "agent-thread-replies-v1",
+     "agent-colors-v1",
+     "chat-colors-v1",
+     "webhook-sender-secret-v1",
+     "whatsapp-connector-v1",
+     "message-delete-v1",
+     "conversation-unread-from-v1",
+     "workflows-chats-v1",
+     "password-managers-v1",
+     "browser-proxies-v1",
+     "browser-egress-v1",
+     "codex-api-key-v1",
+     "channel-isolation-v1",
+     "agent-thread-pages-v1",
+     "any-file-attachments",
+     "routine-run-place-v1",
+     "host-personality-v1",
+     "mcp-member-access-v1",
+     "mcp-access-v1",
+     "live-voice-v1",
+     "agent-welcome-v1",
+     "skill-learning-v1",
+     "custom-provider-edit-v1",
+     "mcp-many-servers-v1",
+     "vault-v3",
+     "instance-transfer-chunks-v1",
+     "chat-history-v1",
+     "browsing-memory-v1",
+     "browser-teach-v1",
+     "channel-picture-v1",
+     "agent-import-v2",
+     "thread-message-search-v1",
+     "workflows-channels-v1",
+     "agent-waits-v1",
+     "message-pins-v1",
+     "agent-queue-task-v1",
+     "background-processes-v1",
+     "provider-use-v1",
+     "routines-once-v1",
+     "routine-run-command-v1",
+     "claude-user-setup-v1",
+     "agent-thread-queue-v1",
+     "agent-usage-limit-v1",
+     "hermes-import-v1",
+     "provider-detection-v1",
+     "push-notification-threads-v1",
+     "claude-compact-window-v1",
+     "provider-account-models-v1",
+     "channel-browser-v1",
+     "storage-channel-v1",
+     "whatsapp-working-message-v1",
+     "library-folders-v1",
+     "library-folders-events-v1",
+     "provider-account-pool-v1",
+     "video-generation-v1",
+     "channel-seen-subtasks-v1",
+     "mistral-code-sign-in-v1",
+     "instance-transfer-full-copy-v1",
+     "github-skills-v1",
+     "host-restart-v1",
+     "vault-v4",
+     "workflows-media-v1",
+     "agent-defaults-v1",
+     "agent-speed-v1",
+     "workflows-sunra-v1",
+     "workflows-media-account-v1",
+     "usage-tertiary-v1",
+     "host-turn-limits-v1",
+     "storage-user-files-v1",
+     "workflows-media-transparent-v1",
+     "pending-approval-v1",
+     "provider-account-keys-v1",
+     "usage-credits-v1",
+     "channel-task-waits-v1",
+     "routine-flow-stop-v1",
+     "agent-pending-runtime-v1",
+     "browser-sign-in-storage-v1",
+     "host-appearance-v1",
+     "sign-in-relay-deep-link-v1",
+     "provider-account-code-v1",
+     "browser-vault-skip-v1",
+     "model-steering-v1",
+     "memory-changes-v1",
+     "phone-feedback-v1",
+     "workflows-higgsfield-v1",
+     "provider-environment-v1",
+     "custom-provider-harness-choice-v1",
+     "feedback-withdraw-v1",
+     "whatsapp-status-reactions-v1",
+     "crm-v1",
+     "setting-link-markers-v1",
+     "workspace-only-process-limit-v1",
+     "mac-apps-limit-v1",
+     "provider-model-source-v1",
+     "workflows-media-size-v1",
+     "routine-pause-reasons-v1",
+     "agent-thread-requests-v1",
+     "browser-view-page-copy-v1",
+     "ui-block-preview-edit-v1",
+     "workflows-media-catalog-v1",
+     "agent-active-queues-v1",
+     "agent-create-operation-v1"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "0.74.0",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 10
+   },
+   "capabilities": [
+    "agent-runtime-snapshots",
+    "browser-control",
+    "browser-control"
+   ],
+   "absent": [
+    "gone-0",
+    "gone-1",
+    "gone-2",
+    "gone-3",
+    "gone-4",
+    "gone-5",
+    "gone-6",
+    "gone-7",
+    "gone-8",
+    "gone-9",
+    "gone-10",
+    "gone-11",
+    "gone-12",
+    "gone-13",
+    "gone-14",
+    "gone-15",
+    "gone-16",
+    "gone-17",
+    "gone-18",
+    "gone-19",
+    "gone-20",
+    "gone-21",
+    "gone-22",
+    "gone-23",
+    "gone-24",
+    "gone-25",
+    "gone-26",
+    "gone-27",
+    "gone-28",
+    "gone-29",
+    "gone-30",
+    "gone-31",
+    "gone-32",
+    "gone-33",
+    "gone-34",
+    "gone-35",
+    "gone-36",
+    "gone-37",
+    "gone-38",
+    "gone-39",
+    "gone-40",
+    "gone-41",
+    "gone-42",
+    "gone-43",
+    "gone-44",
+    "gone-45",
+    "gone-46",
+    "gone-47",
+    "gone-48",
+    "gone-49",
+    "gone-50",
+    "gone-51",
+    "gone-52",
+    "gone-53",
+    "gone-54",
+    "gone-55",
+    "gone-56",
+    "gone-57",
+    "gone-58",
+    "gone-59",
+    "gone-60",
+    "gone-61",
+    "gone-62",
+    "gone-63",
+    "gone-64",
+    "gone-65",
+    "gone-66",
+    "gone-67",
+    "gone-68",
+    "gone-69",
+    "gone-70",
+    "gone-71",
+    "gone-72",
+    "gone-73",
+    "gone-74",
+    "gone-75",
+    "gone-76",
+    "gone-77",
+    "gone-78",
+    "gone-79",
+    "gone-80",
+    "gone-81",
+    "gone-82",
+    "gone-83",
+    "gone-84",
+    "gone-85",
+    "gone-86",
+    "gone-87",
+    "gone-88",
+    "gone-89",
+    "gone-90",
+    "gone-91",
+    "gone-92",
+    "gone-93",
+    "gone-94",
+    "gone-95",
+    "gone-96",
+    "gone-97",
+    "gone-98",
+    "gone-99",
+    "gone-100",
+    "gone-101",
+    "gone-102",
+    "gone-103",
+    "gone-104",
+    "gone-105",
+    "gone-106",
+    "gone-107",
+    "gone-108",
+    "gone-109",
+    "gone-110",
+    "gone-111",
+    "gone-112",
+    "gone-113",
+    "gone-114",
+    "gone-115",
+    "gone-116",
+    "gone-117",
+    "gone-118",
+    "gone-119",
+    "gone-120",
+    "gone-121",
+    "gone-122",
+    "gone-123",
+    "gone-124",
+    "gone-125",
+    "gone-126",
+    "gone-127",
+    "gone-128",
+    "gone-129",
+    "gone-130",
+    "gone-131",
+    "gone-132",
+    "gone-133",
+    "gone-134",
+    "gone-135",
+    "gone-136",
+    "gone-137",
+    "gone-138",
+    "gone-139",
+    "gone-140",
+    "gone-141",
+    "gone-142",
+    "gone-143",
+    "gone-144",
+    "gone-145",
+    "gone-146",
+    "gone-147",
+    "gone-148",
+    "gone-149",
+    "gone-150",
+    "gone-151",
+    "gone-152",
+    "gone-153",
+    "gone-154",
+    "gone-155",
+    "gone-156",
+    "gone-157",
+    "gone-158",
+    "gone-159",
+    "gone-160",
+    "gone-161",
+    "gone-162",
+    "gone-163",
+    "gone-164",
+    "gone-165",
+    "gone-166",
+    "gone-167",
+    "gone-168",
+    "gone-169",
+    "gone-170",
+    "gone-171",
+    "gone-172",
+    "gone-173",
+    "gone-174",
+    "gone-175",
+    "gone-176",
+    "gone-177",
+    "gone-178",
+    "gone-179",
+    "gone-180",
+    "gone-181",
+    "gone-182",
+    "gone-183",
+    "gone-184",
+    "gone-185",
+    "gone-186",
+    "gone-187",
+    "gone-188",
+    "gone-189",
+    "gone-190",
+    "gone-191",
+    "gone-192",
+    "gone-193",
+    "gone-194",
+    "gone-195",
+    "gone-196",
+    "gone-197",
+    "gone-198",
+    "gone-199",
+    "gone-200",
+    "gone-201",
+    "gone-202",
+    "gone-203",
+    "gone-204",
+    "gone-205",
+    "gone-206",
+    "gone-207",
+    "gone-208",
+    "gone-209",
+    "gone-210",
+    "gone-211",
+    "gone-212",
+    "gone-213",
+    "gone-214",
+    "gone-215",
+    "gone-216",
+    "gone-217",
+    "gone-218",
+    "gone-219",
+    "gone-220",
+    "gone-221",
+    "gone-222",
+    "gone-223",
+    "gone-224",
+    "gone-225",
+    "gone-226",
+    "gone-227",
+    "gone-228",
+    "gone-229",
+    "gone-230",
+    "gone-231",
+    "gone-232",
+    "gone-233",
+    "gone-234",
+    "gone-235",
+    "gone-236",
+    "gone-237",
+    "gone-238",
+    "gone-239",
+    "gone-240",
+    "gone-241",
+    "gone-242",
+    "gone-243",
+    "gone-244",
+    "gone-245",
+    "gone-246",
+    "gone-247",
+    "gone-248",
+    "gone-249",
+    "gone-250",
+    "gone-251",
+    "gone-252",
+    "gone-253",
+    "gone-254",
+    "gone-255",
+    "gone-256"
+   ]
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": true,
+  "expanded": {
+   "err": "Invalid Team API capability lists."
+  }
+ },
+ {
+  "input": {
+   "appVersion": "0.74.0",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 10
+   },
+   "capabilities": [
+    "long-capability-lists-v1",
+    "capability-baseline-v1"
+   ],
+   "absent": [
+    "browser-secret-handoff",
+    "future-capability"
+   ]
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "long-capability-lists-v1",
+     "capability-baseline-v1"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "long-capability-lists-v1",
+     "capability-baseline-v1"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "long-capability-lists-v1",
+     "capability-baseline-v1"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "long-capability-lists-v1",
+     "capability-baseline-v1"
+    ]
+   }
+  },
+  "v10": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "long-capability-lists-v1",
+     "capability-baseline-v1"
+    ],
+    "absent": [
+     "browser-secret-handoff",
+     "future-capability"
+    ]
+   }
+  },
+  "hasV10Lists": true,
+  "expanded": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control",
+     "conversation-pagination",
+     "direct-messages",
+     "hosted-site-event-markers",
+     "remote-desktop",
+     "routine-event-markers",
+     "routine-run-event-markers",
+     "sidebar-layout",
+     "agent-duplication",
+     "opencode",
+     "local-providers",
+     "local-providers-v2",
+     "local-providers-v3",
+     "open-providers-v1",
+     "long-capability-lists-v1",
+     "remote-desktop-setup",
+     "queue-edit-v1",
+     "browser-navigation",
+     "browser-view",
+     "browser-view-frame-point",
+     "browser-view-cursor",
+     "browser-view-clipboard",
+     "browser-view-viewport",
+     "browser-view-context-menu",
+     "agent-profile-generation",
+     "agent-analytics",
+     "host-analytics",
+     "installed-skills",
+     "agent-activity",
+     "conversation-unread",
+     "model-scoped-usage",
+     "agent-create-model",
+     "eml-attachments",
+     "media-attachments",
+     "zip-attachments",
+     "mp4-attachments",
+     "channel-chats-v1",
+     "channel-delete-v1",
+     "mcp-servers-v1",
+     "storage-v1",
+     "agent-admin-v1",
+     "agent-memories-v1",
+     "agent-session-settings-v1",
+     "acp-registry-v1",
+     "skills-admin-v1",
+     "skills-events-v1",
+     "shared-tables-v1",
+     "agent-install-v1",
+     "providers-v1",
+     "providers-v2",
+     "providers-v3",
+     "providers-v4",
+     "providers-v5",
+     "providers-v8",
+     "host-admin-v1",
+     "agent-update-v1",
+     "member-leave-v1",
+     "context-reset-v1",
+     "events-v1",
+     "host-update-v1",
+     "host-release-v1",
+     "quiet-turn-v1",
+     "host-member-update-v1",
+     "agent-import-v1",
+     "instance-transfer-v1",
+     "agent-publish-v1",
+     "live-activity-push-v1",
+     "hosted-sites-v1",
+     "message-client-id-v1",
+     "workspace-directory-v1",
+     "agent-host-settings-v1",
+     "mcp-sign-in-v1",
+     "provider-host-sign-in-v1",
+     "mcp-sign-in-app-v1",
+     "sign-in-relay-v1",
+     "connectors-v1",
+     "conversation-file-search-v1",
+     "routine-flows-v1",
+     "history-extent-v1",
+     "push-notifications-v1",
+     "push-notifications-android-v1",
+     "provider-accounts-v1",
+     "onepassword-connector-v1",
+     "host-timezone-v1",
+     "routine-recovery-v1",
+     "focus-use-v1",
+     "agent-hidden-v1",
+     "queue-window-v1",
+     "ui-blocks-v1",
+     "agent-tasks-v1",
+     "browser-user-control",
+     "browser-page-state",
+     "browser-sign-in",
+     "agent-memory-limit-v1",
+     "discord-access-v1",
+     "side-question-v1",
+     "subagents-v1",
+     "agent-access-v1",
+     "prompt-multi-select-v1",
+     "channel-attention-v1",
+     "agent-backup-models-v1",
+     "routine-results-v1",
+     "webhook-tests-v1",
+     "provider-usage-reset-v1",
+     "bitwarden-connector-v1",
+     "agent-task-limit-v1",
+     "browser-profiles-v1",
+     "provider-account-relay-v1",
+     "provider-account-relay-v2",
+     "storage-disk-v1",
+     "machine-resources-v1",
+     "prompt-cache-ttl-v1",
+     "provider-default-v1",
+     "claude-api-key-v1",
+     "workflows-v1",
+     "agent-threads-v1",
+     "agent-thread-reads-v1",
+     "agent-thread-files-v1",
+     "vault-v1",
+     "browser-secret-vault-v1",
+     "vault-import-v1",
+     "vault-v2",
+     "agent-task-ui-blocks-v1",
+     "context-usage-v1",
+     "memory-review-v1",
+     "agent-notification-levels-v1",
+     "provider-sign-out-v1",
+     "custom-provider-harness-v1",
+     "agent-new-chat-v1",
+     "browser-profiles-events-v1",
+     "agent-plan-card-v1",
+     "ui-block-auto-answer-v1",
+     "agent-folders-v1",
+     "host-key-rotation-v1",
+     "agent-thread-branches-v1",
+     "custom-agents-v1",
+     "channel-task-cancel-v1",
+     "workflows-github-v1",
+     "svg-attachments",
+     "agent-hidden-work",
+     "mcp-accounts-v1",
+     "sidebar-pins-v1",
+     "sidebar-folders-v1",
+     "reasoning-efforts-v1",
+     "server-audit-v1",
+     "agent-fast-mode-v1",
+     "context-compact-v1",
+     "agent-instructions-v1",
+     "ui-block-vault-v1",
+     "local-servers-v1",
+     "computer-activity-v1",
+     "model-visibility-v1",
+     "agent-thread-replies-v1",
+     "agent-colors-v1",
+     "chat-colors-v1",
+     "webhook-sender-secret-v1",
+     "whatsapp-connector-v1",
+     "message-delete-v1",
+     "conversation-unread-from-v1",
+     "workflows-chats-v1",
+     "password-managers-v1",
+     "browser-proxies-v1",
+     "browser-egress-v1",
+     "codex-api-key-v1",
+     "channel-isolation-v1",
+     "agent-thread-pages-v1",
+     "any-file-attachments",
+     "routine-run-place-v1",
+     "host-personality-v1",
+     "mcp-member-access-v1",
+     "mcp-access-v1",
+     "live-voice-v1",
+     "agent-welcome-v1",
+     "skill-learning-v1",
+     "custom-provider-edit-v1",
+     "mcp-many-servers-v1",
+     "vault-v3",
+     "instance-transfer-chunks-v1",
+     "chat-history-v1",
+     "browsing-memory-v1",
+     "browser-teach-v1",
+     "channel-picture-v1",
+     "agent-import-v2",
+     "thread-message-search-v1",
+     "workflows-channels-v1",
+     "agent-waits-v1",
+     "message-pins-v1",
+     "agent-queue-task-v1",
+     "background-processes-v1",
+     "provider-use-v1",
+     "routines-once-v1",
+     "routine-run-command-v1",
+     "claude-user-setup-v1",
+     "agent-thread-queue-v1",
+     "agent-usage-limit-v1",
+     "hermes-import-v1",
+     "provider-detection-v1",
+     "push-notification-threads-v1",
+     "claude-compact-window-v1",
+     "provider-account-models-v1",
+     "channel-browser-v1",
+     "storage-channel-v1",
+     "whatsapp-working-message-v1",
+     "library-folders-v1",
+     "library-folders-events-v1",
+     "provider-account-pool-v1",
+     "video-generation-v1",
+     "channel-seen-subtasks-v1",
+     "mistral-code-sign-in-v1",
+     "instance-transfer-full-copy-v1",
+     "github-skills-v1",
+     "host-restart-v1",
+     "vault-v4",
+     "workflows-media-v1",
+     "agent-defaults-v1",
+     "agent-speed-v1",
+     "workflows-sunra-v1",
+     "workflows-media-account-v1",
+     "usage-tertiary-v1",
+     "host-turn-limits-v1",
+     "storage-user-files-v1",
+     "workflows-media-transparent-v1",
+     "pending-approval-v1",
+     "provider-account-keys-v1",
+     "usage-credits-v1",
+     "channel-task-waits-v1",
+     "routine-flow-stop-v1",
+     "agent-pending-runtime-v1",
+     "browser-sign-in-storage-v1",
+     "host-appearance-v1",
+     "sign-in-relay-deep-link-v1",
+     "provider-account-code-v1",
+     "browser-vault-skip-v1",
+     "model-steering-v1",
+     "memory-changes-v1",
+     "phone-feedback-v1",
+     "workflows-higgsfield-v1",
+     "provider-environment-v1",
+     "custom-provider-harness-choice-v1",
+     "feedback-withdraw-v1",
+     "whatsapp-status-reactions-v1",
+     "crm-v1",
+     "setting-link-markers-v1",
+     "workspace-only-process-limit-v1",
+     "mac-apps-limit-v1",
+     "provider-model-source-v1",
+     "workflows-media-size-v1",
+     "routine-pause-reasons-v1",
+     "agent-thread-requests-v1",
+     "browser-view-page-copy-v1",
+     "ui-block-preview-edit-v1",
+     "workflows-media-catalog-v1",
+     "agent-active-queues-v1",
+     "agent-create-operation-v1",
+     "capability-baseline-v1"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "0.74.0",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 10
+   },
+   "capabilities": [
+    "future-capability"
+   ],
+   "absent": []
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "future-capability"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "future-capability"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "future-capability"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "future-capability"
+    ]
+   }
+  },
+  "v10": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "future-capability"
+    ],
+    "absent": []
+   }
+  },
+  "hasV10Lists": true,
+  "expanded": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "browser-secret-handoff",
+     "agent-runtime-snapshots",
+     "browser-control",
+     "conversation-pagination",
+     "direct-messages",
+     "hosted-site-event-markers",
+     "remote-desktop",
+     "routine-event-markers",
+     "routine-run-event-markers",
+     "sidebar-layout",
+     "agent-duplication",
+     "opencode",
+     "local-providers",
+     "local-providers-v2",
+     "local-providers-v3",
+     "open-providers-v1",
+     "long-capability-lists-v1",
+     "remote-desktop-setup",
+     "queue-edit-v1",
+     "browser-navigation",
+     "browser-view",
+     "browser-view-frame-point",
+     "browser-view-cursor",
+     "browser-view-clipboard",
+     "browser-view-viewport",
+     "browser-view-context-menu",
+     "agent-profile-generation",
+     "agent-analytics",
+     "host-analytics",
+     "installed-skills",
+     "agent-activity",
+     "conversation-unread",
+     "model-scoped-usage",
+     "agent-create-model",
+     "eml-attachments",
+     "media-attachments",
+     "zip-attachments",
+     "mp4-attachments",
+     "channel-chats-v1",
+     "channel-delete-v1",
+     "mcp-servers-v1",
+     "storage-v1",
+     "agent-admin-v1",
+     "agent-memories-v1",
+     "agent-session-settings-v1",
+     "acp-registry-v1",
+     "skills-admin-v1",
+     "skills-events-v1",
+     "shared-tables-v1",
+     "agent-install-v1",
+     "providers-v1",
+     "providers-v2",
+     "providers-v3",
+     "providers-v4",
+     "providers-v5",
+     "providers-v8",
+     "host-admin-v1",
+     "agent-update-v1",
+     "member-leave-v1",
+     "context-reset-v1",
+     "events-v1",
+     "host-update-v1",
+     "host-release-v1",
+     "quiet-turn-v1",
+     "host-member-update-v1",
+     "agent-import-v1",
+     "instance-transfer-v1",
+     "agent-publish-v1",
+     "live-activity-push-v1",
+     "hosted-sites-v1",
+     "message-client-id-v1",
+     "workspace-directory-v1",
+     "agent-host-settings-v1",
+     "mcp-sign-in-v1",
+     "provider-host-sign-in-v1",
+     "mcp-sign-in-app-v1",
+     "sign-in-relay-v1",
+     "connectors-v1",
+     "conversation-file-search-v1",
+     "routine-flows-v1",
+     "history-extent-v1",
+     "push-notifications-v1",
+     "push-notifications-android-v1",
+     "provider-accounts-v1",
+     "onepassword-connector-v1",
+     "host-timezone-v1",
+     "routine-recovery-v1",
+     "focus-use-v1",
+     "agent-hidden-v1",
+     "queue-window-v1",
+     "ui-blocks-v1",
+     "agent-tasks-v1",
+     "browser-user-control",
+     "browser-page-state",
+     "browser-sign-in",
+     "agent-memory-limit-v1",
+     "discord-access-v1",
+     "side-question-v1",
+     "subagents-v1",
+     "agent-access-v1",
+     "prompt-multi-select-v1",
+     "channel-attention-v1",
+     "agent-backup-models-v1",
+     "routine-results-v1",
+     "webhook-tests-v1",
+     "provider-usage-reset-v1",
+     "bitwarden-connector-v1",
+     "agent-task-limit-v1",
+     "browser-profiles-v1",
+     "provider-account-relay-v1",
+     "provider-account-relay-v2",
+     "storage-disk-v1",
+     "machine-resources-v1",
+     "prompt-cache-ttl-v1",
+     "provider-default-v1",
+     "claude-api-key-v1",
+     "workflows-v1",
+     "agent-threads-v1",
+     "agent-thread-reads-v1",
+     "agent-thread-files-v1",
+     "vault-v1",
+     "browser-secret-vault-v1",
+     "vault-import-v1",
+     "vault-v2",
+     "agent-task-ui-blocks-v1",
+     "context-usage-v1",
+     "memory-review-v1",
+     "agent-notification-levels-v1",
+     "provider-sign-out-v1",
+     "custom-provider-harness-v1",
+     "agent-new-chat-v1",
+     "browser-profiles-events-v1",
+     "agent-plan-card-v1",
+     "ui-block-auto-answer-v1",
+     "agent-folders-v1",
+     "host-key-rotation-v1",
+     "agent-thread-branches-v1",
+     "custom-agents-v1",
+     "channel-task-cancel-v1",
+     "workflows-github-v1",
+     "svg-attachments",
+     "agent-hidden-work",
+     "mcp-accounts-v1",
+     "sidebar-pins-v1",
+     "sidebar-folders-v1",
+     "reasoning-efforts-v1",
+     "server-audit-v1",
+     "agent-fast-mode-v1",
+     "context-compact-v1",
+     "agent-instructions-v1",
+     "ui-block-vault-v1",
+     "local-servers-v1",
+     "computer-activity-v1",
+     "model-visibility-v1",
+     "agent-thread-replies-v1",
+     "agent-colors-v1",
+     "chat-colors-v1",
+     "webhook-sender-secret-v1",
+     "whatsapp-connector-v1",
+     "message-delete-v1",
+     "conversation-unread-from-v1",
+     "workflows-chats-v1",
+     "password-managers-v1",
+     "browser-proxies-v1",
+     "browser-egress-v1",
+     "codex-api-key-v1",
+     "channel-isolation-v1",
+     "agent-thread-pages-v1",
+     "any-file-attachments",
+     "routine-run-place-v1",
+     "host-personality-v1",
+     "mcp-member-access-v1",
+     "mcp-access-v1",
+     "live-voice-v1",
+     "agent-welcome-v1",
+     "skill-learning-v1",
+     "custom-provider-edit-v1",
+     "mcp-many-servers-v1",
+     "vault-v3",
+     "instance-transfer-chunks-v1",
+     "chat-history-v1",
+     "browsing-memory-v1",
+     "browser-teach-v1",
+     "channel-picture-v1",
+     "agent-import-v2",
+     "thread-message-search-v1",
+     "workflows-channels-v1",
+     "agent-waits-v1",
+     "message-pins-v1",
+     "agent-queue-task-v1",
+     "background-processes-v1",
+     "provider-use-v1",
+     "routines-once-v1",
+     "routine-run-command-v1",
+     "claude-user-setup-v1",
+     "agent-thread-queue-v1",
+     "agent-usage-limit-v1",
+     "hermes-import-v1",
+     "provider-detection-v1",
+     "push-notification-threads-v1",
+     "claude-compact-window-v1",
+     "provider-account-models-v1",
+     "channel-browser-v1",
+     "storage-channel-v1",
+     "whatsapp-working-message-v1",
+     "library-folders-v1",
+     "library-folders-events-v1",
+     "provider-account-pool-v1",
+     "video-generation-v1",
+     "channel-seen-subtasks-v1",
+     "mistral-code-sign-in-v1",
+     "instance-transfer-full-copy-v1",
+     "github-skills-v1",
+     "host-restart-v1",
+     "vault-v4",
+     "workflows-media-v1",
+     "agent-defaults-v1",
+     "agent-speed-v1",
+     "workflows-sunra-v1",
+     "workflows-media-account-v1",
+     "usage-tertiary-v1",
+     "host-turn-limits-v1",
+     "storage-user-files-v1",
+     "workflows-media-transparent-v1",
+     "pending-approval-v1",
+     "provider-account-keys-v1",
+     "usage-credits-v1",
+     "channel-task-waits-v1",
+     "routine-flow-stop-v1",
+     "agent-pending-runtime-v1",
+     "browser-sign-in-storage-v1",
+     "host-appearance-v1",
+     "sign-in-relay-deep-link-v1",
+     "provider-account-code-v1",
+     "browser-vault-skip-v1",
+     "model-steering-v1",
+     "memory-changes-v1",
+     "phone-feedback-v1",
+     "workflows-higgsfield-v1",
+     "provider-environment-v1",
+     "custom-provider-harness-choice-v1",
+     "feedback-withdraw-v1",
+     "whatsapp-status-reactions-v1",
+     "crm-v1",
+     "setting-link-markers-v1",
+     "workspace-only-process-limit-v1",
+     "mac-apps-limit-v1",
+     "provider-model-source-v1",
+     "workflows-media-size-v1",
+     "routine-pause-reasons-v1",
+     "agent-thread-requests-v1",
+     "browser-view-page-copy-v1",
+     "ui-block-preview-edit-v1",
+     "workflows-media-catalog-v1",
+     "agent-active-queues-v1",
+     "agent-create-operation-v1",
+     "future-capability"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "0.74.0",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 10
+   },
+   "capabilities": [
+    "agent-runtime-snapshots",
+    "browser-control",
+    "browser-control"
+   ]
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "0.74.0",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 10
+   },
+   "capabilities": [
+    "long-capability-lists-v1",
+    "capability-baseline-v1"
+   ],
+   "absent": [
+    "mac-apps-limit-v1"
+   ]
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "long-capability-lists-v1",
+     "capability-baseline-v1"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "long-capability-lists-v1",
+     "capability-baseline-v1"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "long-capability-lists-v1",
+     "capability-baseline-v1"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "long-capability-lists-v1",
+     "capability-baseline-v1"
+    ]
+   }
+  },
+  "v10": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "long-capability-lists-v1",
+     "capability-baseline-v1"
+    ],
+    "absent": [
+     "mac-apps-limit-v1"
+    ]
+   }
+  },
+  "hasV10Lists": true,
+  "expanded": {
+   "ok": {
+    "appVersion": "0.74.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 10
+    },
+    "capabilities": [
+     "browser-secret-handoff",
+     "agent-runtime-snapshots",
+     "browser-control",
+     "conversation-pagination",
+     "direct-messages",
+     "hosted-site-event-markers",
+     "remote-desktop",
+     "routine-event-markers",
+     "routine-run-event-markers",
+     "sidebar-layout",
+     "agent-duplication",
+     "opencode",
+     "local-providers",
+     "local-providers-v2",
+     "local-providers-v3",
+     "open-providers-v1",
+     "long-capability-lists-v1",
+     "remote-desktop-setup",
+     "queue-edit-v1",
+     "browser-navigation",
+     "browser-view",
+     "browser-view-frame-point",
+     "browser-view-cursor",
+     "browser-view-clipboard",
+     "browser-view-viewport",
+     "browser-view-context-menu",
+     "agent-profile-generation",
+     "agent-analytics",
+     "host-analytics",
+     "installed-skills",
+     "agent-activity",
+     "conversation-unread",
+     "model-scoped-usage",
+     "agent-create-model",
+     "eml-attachments",
+     "media-attachments",
+     "zip-attachments",
+     "mp4-attachments",
+     "channel-chats-v1",
+     "channel-delete-v1",
+     "mcp-servers-v1",
+     "storage-v1",
+     "agent-admin-v1",
+     "agent-memories-v1",
+     "agent-session-settings-v1",
+     "acp-registry-v1",
+     "skills-admin-v1",
+     "skills-events-v1",
+     "shared-tables-v1",
+     "agent-install-v1",
+     "providers-v1",
+     "providers-v2",
+     "providers-v3",
+     "providers-v4",
+     "providers-v5",
+     "providers-v8",
+     "host-admin-v1",
+     "agent-update-v1",
+     "member-leave-v1",
+     "context-reset-v1",
+     "events-v1",
+     "host-update-v1",
+     "host-release-v1",
+     "quiet-turn-v1",
+     "host-member-update-v1",
+     "agent-import-v1",
+     "instance-transfer-v1",
+     "agent-publish-v1",
+     "live-activity-push-v1",
+     "hosted-sites-v1",
+     "message-client-id-v1",
+     "workspace-directory-v1",
+     "agent-host-settings-v1",
+     "mcp-sign-in-v1",
+     "provider-host-sign-in-v1",
+     "mcp-sign-in-app-v1",
+     "sign-in-relay-v1",
+     "connectors-v1",
+     "conversation-file-search-v1",
+     "routine-flows-v1",
+     "history-extent-v1",
+     "push-notifications-v1",
+     "push-notifications-android-v1",
+     "provider-accounts-v1",
+     "onepassword-connector-v1",
+     "host-timezone-v1",
+     "routine-recovery-v1",
+     "focus-use-v1",
+     "agent-hidden-v1",
+     "queue-window-v1",
+     "ui-blocks-v1",
+     "agent-tasks-v1",
+     "browser-user-control",
+     "browser-page-state",
+     "browser-sign-in",
+     "agent-memory-limit-v1",
+     "discord-access-v1",
+     "side-question-v1",
+     "subagents-v1",
+     "agent-access-v1",
+     "prompt-multi-select-v1",
+     "channel-attention-v1",
+     "agent-backup-models-v1",
+     "routine-results-v1",
+     "webhook-tests-v1",
+     "provider-usage-reset-v1",
+     "bitwarden-connector-v1",
+     "agent-task-limit-v1",
+     "browser-profiles-v1",
+     "provider-account-relay-v1",
+     "provider-account-relay-v2",
+     "storage-disk-v1",
+     "machine-resources-v1",
+     "prompt-cache-ttl-v1",
+     "provider-default-v1",
+     "claude-api-key-v1",
+     "workflows-v1",
+     "agent-threads-v1",
+     "agent-thread-reads-v1",
+     "agent-thread-files-v1",
+     "vault-v1",
+     "browser-secret-vault-v1",
+     "vault-import-v1",
+     "vault-v2",
+     "agent-task-ui-blocks-v1",
+     "context-usage-v1",
+     "memory-review-v1",
+     "agent-notification-levels-v1",
+     "provider-sign-out-v1",
+     "custom-provider-harness-v1",
+     "agent-new-chat-v1",
+     "browser-profiles-events-v1",
+     "agent-plan-card-v1",
+     "ui-block-auto-answer-v1",
+     "agent-folders-v1",
+     "host-key-rotation-v1",
+     "agent-thread-branches-v1",
+     "custom-agents-v1",
+     "channel-task-cancel-v1",
+     "workflows-github-v1",
+     "svg-attachments",
+     "agent-hidden-work",
+     "mcp-accounts-v1",
+     "sidebar-pins-v1",
+     "sidebar-folders-v1",
+     "reasoning-efforts-v1",
+     "server-audit-v1",
+     "agent-fast-mode-v1",
+     "context-compact-v1",
+     "agent-instructions-v1",
+     "ui-block-vault-v1",
+     "local-servers-v1",
+     "computer-activity-v1",
+     "model-visibility-v1",
+     "agent-thread-replies-v1",
+     "agent-colors-v1",
+     "chat-colors-v1",
+     "webhook-sender-secret-v1",
+     "whatsapp-connector-v1",
+     "message-delete-v1",
+     "conversation-unread-from-v1",
+     "workflows-chats-v1",
+     "password-managers-v1",
+     "browser-proxies-v1",
+     "browser-egress-v1",
+     "codex-api-key-v1",
+     "channel-isolation-v1",
+     "agent-thread-pages-v1",
+     "any-file-attachments",
+     "routine-run-place-v1",
+     "host-personality-v1",
+     "mcp-member-access-v1",
+     "mcp-access-v1",
+     "live-voice-v1",
+     "agent-welcome-v1",
+     "skill-learning-v1",
+     "custom-provider-edit-v1",
+     "mcp-many-servers-v1",
+     "vault-v3",
+     "instance-transfer-chunks-v1",
+     "chat-history-v1",
+     "browsing-memory-v1",
+     "browser-teach-v1",
+     "channel-picture-v1",
+     "agent-import-v2",
+     "thread-message-search-v1",
+     "workflows-channels-v1",
+     "agent-waits-v1",
+     "message-pins-v1",
+     "agent-queue-task-v1",
+     "background-processes-v1",
+     "provider-use-v1",
+     "routines-once-v1",
+     "routine-run-command-v1",
+     "claude-user-setup-v1",
+     "agent-thread-queue-v1",
+     "agent-usage-limit-v1",
+     "hermes-import-v1",
+     "provider-detection-v1",
+     "push-notification-threads-v1",
+     "claude-compact-window-v1",
+     "provider-account-models-v1",
+     "channel-browser-v1",
+     "storage-channel-v1",
+     "whatsapp-working-message-v1",
+     "library-folders-v1",
+     "library-folders-events-v1",
+     "provider-account-pool-v1",
+     "video-generation-v1",
+     "channel-seen-subtasks-v1",
+     "mistral-code-sign-in-v1",
+     "instance-transfer-full-copy-v1",
+     "github-skills-v1",
+     "host-restart-v1",
+     "vault-v4",
+     "workflows-media-v1",
+     "agent-defaults-v1",
+     "agent-speed-v1",
+     "workflows-sunra-v1",
+     "workflows-media-account-v1",
+     "usage-tertiary-v1",
+     "host-turn-limits-v1",
+     "storage-user-files-v1",
+     "workflows-media-transparent-v1",
+     "pending-approval-v1",
+     "provider-account-keys-v1",
+     "usage-credits-v1",
+     "channel-task-waits-v1",
+     "routine-flow-stop-v1",
+     "agent-pending-runtime-v1",
+     "browser-sign-in-storage-v1",
+     "host-appearance-v1",
+     "sign-in-relay-deep-link-v1",
+     "provider-account-code-v1",
+     "browser-vault-skip-v1",
+     "model-steering-v1",
+     "memory-changes-v1",
+     "phone-feedback-v1",
+     "workflows-higgsfield-v1",
+     "provider-environment-v1",
+     "custom-provider-harness-choice-v1",
+     "feedback-withdraw-v1",
+     "whatsapp-status-reactions-v1",
+     "crm-v1",
+     "setting-link-markers-v1",
+     "workspace-only-process-limit-v1",
+     "provider-model-source-v1",
+     "workflows-media-size-v1",
+     "routine-pause-reasons-v1",
+     "agent-thread-requests-v1",
+     "browser-view-page-copy-v1",
+     "ui-block-preview-edit-v1",
+     "workflows-media-catalog-v1",
+     "agent-active-queues-v1",
+     "agent-create-operation-v1",
+     "capability-baseline-v1"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "0.55.0",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 9
+   },
+   "capabilities": [
+    "browser-secret-handoff",
+    "agent-runtime-snapshots",
+    "browser-control",
+    "conversation-pagination",
+    "direct-messages",
+    "hosted-site-event-markers",
+    "remote-desktop",
+    "routine-event-markers",
+    "routine-run-event-markers",
+    "sidebar-layout",
+    "agent-duplication",
+    "opencode",
+    "local-providers",
+    "local-providers-v2",
+    "local-providers-v3",
+    "open-providers-v1",
+    "long-capability-lists-v1",
+    "remote-desktop-setup",
+    "queue-edit-v1",
+    "browser-navigation",
+    "browser-view",
+    "browser-view-frame-point",
+    "browser-view-cursor",
+    "browser-view-clipboard",
+    "browser-view-viewport",
+    "browser-view-context-menu",
+    "agent-profile-generation",
+    "agent-analytics",
+    "host-analytics",
+    "installed-skills",
+    "agent-activity",
+    "conversation-unread",
+    "model-scoped-usage",
+    "agent-create-model",
+    "eml-attachments",
+    "media-attachments",
+    "zip-attachments",
+    "mp4-attachments",
+    "channel-chats-v1",
+    "channel-delete-v1",
+    "mcp-servers-v1",
+    "storage-v1",
+    "agent-admin-v1",
+    "agent-memories-v1",
+    "agent-session-settings-v1",
+    "acp-registry-v1",
+    "skills-admin-v1",
+    "skills-events-v1",
+    "shared-tables-v1",
+    "agent-install-v1",
+    "providers-v1",
+    "providers-v2",
+    "providers-v3",
+    "providers-v4",
+    "providers-v5",
+    "providers-v8",
+    "host-admin-v1",
+    "agent-update-v1",
+    "member-leave-v1",
+    "context-reset-v1",
+    "events-v1",
+    "host-update-v1",
+    "host-release-v1",
+    "quiet-turn-v1",
+    "host-member-update-v1",
+    "agent-import-v1",
+    "instance-transfer-v1",
+    "agent-publish-v1",
+    "live-activity-push-v1",
+    "hosted-sites-v1",
+    "message-client-id-v1",
+    "workspace-directory-v1",
+    "agent-host-settings-v1",
+    "mcp-sign-in-v1",
+    "provider-host-sign-in-v1",
+    "mcp-sign-in-app-v1",
+    "sign-in-relay-v1",
+    "connectors-v1",
+    "conversation-file-search-v1",
+    "routine-flows-v1",
+    "history-extent-v1",
+    "push-notifications-v1",
+    "push-notifications-android-v1",
+    "provider-accounts-v1",
+    "onepassword-connector-v1",
+    "host-timezone-v1",
+    "routine-recovery-v1",
+    "focus-use-v1",
+    "agent-hidden-v1",
+    "queue-window-v1",
+    "ui-blocks-v1",
+    "agent-tasks-v1",
+    "browser-user-control",
+    "browser-page-state",
+    "browser-sign-in",
+    "agent-memory-limit-v1",
+    "discord-access-v1",
+    "side-question-v1",
+    "subagents-v1",
+    "agent-access-v1",
+    "prompt-multi-select-v1",
+    "channel-attention-v1",
+    "agent-backup-models-v1",
+    "routine-results-v1",
+    "webhook-tests-v1",
+    "provider-usage-reset-v1",
+    "bitwarden-connector-v1",
+    "agent-task-limit-v1",
+    "browser-profiles-v1",
+    "provider-account-relay-v1",
+    "provider-account-relay-v2",
+    "storage-disk-v1",
+    "machine-resources-v1",
+    "prompt-cache-ttl-v1",
+    "provider-default-v1",
+    "claude-api-key-v1",
+    "workflows-v1",
+    "agent-threads-v1",
+    "agent-thread-reads-v1",
+    "agent-thread-files-v1",
+    "vault-v1",
+    "browser-secret-vault-v1",
+    "vault-import-v1",
+    "vault-v2",
+    "agent-task-ui-blocks-v1",
+    "context-usage-v1",
+    "memory-review-v1",
+    "agent-notification-levels-v1",
+    "provider-sign-out-v1",
+    "custom-provider-harness-v1"
+   ]
+  },
+  "v1": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware4": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "providerAware128": {
+   "err": "Invalid Team API compatibility response."
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "0.55.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 9
+    },
+    "capabilities": [
+     "browser-secret-handoff",
+     "agent-runtime-snapshots",
+     "browser-control",
+     "conversation-pagination",
+     "direct-messages",
+     "hosted-site-event-markers",
+     "remote-desktop",
+     "routine-event-markers",
+     "routine-run-event-markers",
+     "sidebar-layout",
+     "agent-duplication",
+     "opencode",
+     "local-providers",
+     "local-providers-v2",
+     "local-providers-v3",
+     "open-providers-v1",
+     "long-capability-lists-v1",
+     "remote-desktop-setup",
+     "queue-edit-v1",
+     "browser-navigation",
+     "browser-view",
+     "browser-view-frame-point",
+     "browser-view-cursor",
+     "browser-view-clipboard",
+     "browser-view-viewport",
+     "browser-view-context-menu",
+     "agent-profile-generation",
+     "agent-analytics",
+     "host-analytics",
+     "installed-skills",
+     "agent-activity",
+     "conversation-unread",
+     "model-scoped-usage",
+     "agent-create-model",
+     "eml-attachments",
+     "media-attachments",
+     "zip-attachments",
+     "mp4-attachments",
+     "channel-chats-v1",
+     "channel-delete-v1",
+     "mcp-servers-v1",
+     "storage-v1",
+     "agent-admin-v1",
+     "agent-memories-v1",
+     "agent-session-settings-v1",
+     "acp-registry-v1",
+     "skills-admin-v1",
+     "skills-events-v1",
+     "shared-tables-v1",
+     "agent-install-v1",
+     "providers-v1",
+     "providers-v2",
+     "providers-v3",
+     "providers-v4",
+     "providers-v5",
+     "providers-v8",
+     "host-admin-v1",
+     "agent-update-v1",
+     "member-leave-v1",
+     "context-reset-v1",
+     "events-v1",
+     "host-update-v1",
+     "host-release-v1",
+     "quiet-turn-v1",
+     "host-member-update-v1",
+     "agent-import-v1",
+     "instance-transfer-v1",
+     "agent-publish-v1",
+     "live-activity-push-v1",
+     "hosted-sites-v1",
+     "message-client-id-v1",
+     "workspace-directory-v1",
+     "agent-host-settings-v1",
+     "mcp-sign-in-v1",
+     "provider-host-sign-in-v1",
+     "mcp-sign-in-app-v1",
+     "sign-in-relay-v1",
+     "connectors-v1",
+     "conversation-file-search-v1",
+     "routine-flows-v1",
+     "history-extent-v1",
+     "push-notifications-v1",
+     "push-notifications-android-v1",
+     "provider-accounts-v1",
+     "onepassword-connector-v1",
+     "host-timezone-v1",
+     "routine-recovery-v1",
+     "focus-use-v1",
+     "agent-hidden-v1",
+     "queue-window-v1",
+     "ui-blocks-v1",
+     "agent-tasks-v1",
+     "browser-user-control",
+     "browser-page-state",
+     "browser-sign-in",
+     "agent-memory-limit-v1",
+     "discord-access-v1",
+     "side-question-v1",
+     "subagents-v1",
+     "agent-access-v1",
+     "prompt-multi-select-v1",
+     "channel-attention-v1",
+     "agent-backup-models-v1",
+     "routine-results-v1",
+     "webhook-tests-v1",
+     "provider-usage-reset-v1",
+     "bitwarden-connector-v1",
+     "agent-task-limit-v1",
+     "browser-profiles-v1",
+     "provider-account-relay-v1",
+     "provider-account-relay-v2",
+     "storage-disk-v1",
+     "machine-resources-v1",
+     "prompt-cache-ttl-v1",
+     "provider-default-v1",
+     "claude-api-key-v1",
+     "workflows-v1",
+     "agent-threads-v1",
+     "agent-thread-reads-v1",
+     "agent-thread-files-v1",
+     "vault-v1",
+     "browser-secret-vault-v1",
+     "vault-import-v1",
+     "vault-v2",
+     "agent-task-ui-blocks-v1",
+     "context-usage-v1",
+     "memory-review-v1",
+     "agent-notification-levels-v1",
+     "provider-sign-out-v1",
+     "custom-provider-harness-v1"
+    ]
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "ok": {
+    "appVersion": "0.55.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 9
+    },
+    "capabilities": [
+     "browser-secret-handoff",
+     "agent-runtime-snapshots",
+     "browser-control",
+     "conversation-pagination",
+     "direct-messages",
+     "hosted-site-event-markers",
+     "remote-desktop",
+     "routine-event-markers",
+     "routine-run-event-markers",
+     "sidebar-layout",
+     "agent-duplication",
+     "opencode",
+     "local-providers",
+     "local-providers-v2",
+     "local-providers-v3",
+     "open-providers-v1",
+     "long-capability-lists-v1",
+     "remote-desktop-setup",
+     "queue-edit-v1",
+     "browser-navigation",
+     "browser-view",
+     "browser-view-frame-point",
+     "browser-view-cursor",
+     "browser-view-clipboard",
+     "browser-view-viewport",
+     "browser-view-context-menu",
+     "agent-profile-generation",
+     "agent-analytics",
+     "host-analytics",
+     "installed-skills",
+     "agent-activity",
+     "conversation-unread",
+     "model-scoped-usage",
+     "agent-create-model",
+     "eml-attachments",
+     "media-attachments",
+     "zip-attachments",
+     "mp4-attachments",
+     "channel-chats-v1",
+     "channel-delete-v1",
+     "mcp-servers-v1",
+     "storage-v1",
+     "agent-admin-v1",
+     "agent-memories-v1",
+     "agent-session-settings-v1",
+     "acp-registry-v1",
+     "skills-admin-v1",
+     "skills-events-v1",
+     "shared-tables-v1",
+     "agent-install-v1",
+     "providers-v1",
+     "providers-v2",
+     "providers-v3",
+     "providers-v4",
+     "providers-v5",
+     "providers-v8",
+     "host-admin-v1",
+     "agent-update-v1",
+     "member-leave-v1",
+     "context-reset-v1",
+     "events-v1",
+     "host-update-v1",
+     "host-release-v1",
+     "quiet-turn-v1",
+     "host-member-update-v1",
+     "agent-import-v1",
+     "instance-transfer-v1",
+     "agent-publish-v1",
+     "live-activity-push-v1",
+     "hosted-sites-v1",
+     "message-client-id-v1",
+     "workspace-directory-v1",
+     "agent-host-settings-v1",
+     "mcp-sign-in-v1",
+     "provider-host-sign-in-v1",
+     "mcp-sign-in-app-v1",
+     "sign-in-relay-v1",
+     "connectors-v1",
+     "conversation-file-search-v1",
+     "routine-flows-v1",
+     "history-extent-v1",
+     "push-notifications-v1",
+     "push-notifications-android-v1",
+     "provider-accounts-v1",
+     "onepassword-connector-v1",
+     "host-timezone-v1",
+     "routine-recovery-v1",
+     "focus-use-v1",
+     "agent-hidden-v1",
+     "queue-window-v1",
+     "ui-blocks-v1",
+     "agent-tasks-v1",
+     "browser-user-control",
+     "browser-page-state",
+     "browser-sign-in",
+     "agent-memory-limit-v1",
+     "discord-access-v1",
+     "side-question-v1",
+     "subagents-v1",
+     "agent-access-v1",
+     "prompt-multi-select-v1",
+     "channel-attention-v1",
+     "agent-backup-models-v1",
+     "routine-results-v1",
+     "webhook-tests-v1",
+     "provider-usage-reset-v1",
+     "bitwarden-connector-v1",
+     "agent-task-limit-v1",
+     "browser-profiles-v1",
+     "provider-account-relay-v1",
+     "provider-account-relay-v2",
+     "storage-disk-v1",
+     "machine-resources-v1",
+     "prompt-cache-ttl-v1",
+     "provider-default-v1",
+     "claude-api-key-v1",
+     "workflows-v1",
+     "agent-threads-v1",
+     "agent-thread-reads-v1",
+     "agent-thread-files-v1",
+     "vault-v1",
+     "browser-secret-vault-v1",
+     "vault-import-v1",
+     "vault-v2",
+     "agent-task-ui-blocks-v1",
+     "context-usage-v1",
+     "memory-review-v1",
+     "agent-notification-levels-v1",
+     "provider-sign-out-v1",
+     "custom-provider-harness-v1"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "0.4.0",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 2
+   },
+   "capabilities": [
+    "agent-runtime-snapshots",
+    "installed-skills"
+   ]
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "0.4.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 2
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "installed-skills"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "0.4.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 2
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "installed-skills"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "0.4.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 2
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "installed-skills"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "0.4.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 2
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "installed-skills"
+    ]
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "ok": {
+    "appVersion": "0.4.0",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 2
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "installed-skills"
+    ]
+   }
+  }
+ },
+ {
+  "input": {
+   "appVersion": "0.3.5",
+   "protocol": {
+    "minimum": 1,
+    "maximum": 1
+   },
+   "capabilities": [
+    "agent-runtime-snapshots",
+    "browser-control",
+    "conversation-pagination",
+    "direct-messages",
+    "remote-desktop",
+    "sidebar-layout"
+   ]
+  },
+  "v1": {
+   "ok": {
+    "appVersion": "0.3.5",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 1
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control",
+     "conversation-pagination",
+     "direct-messages",
+     "remote-desktop",
+     "sidebar-layout"
+    ]
+   }
+  },
+  "providerAware4": {
+   "ok": {
+    "appVersion": "0.3.5",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 1
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control",
+     "conversation-pagination",
+     "direct-messages",
+     "remote-desktop",
+     "sidebar-layout"
+    ]
+   }
+  },
+  "providerAware128": {
+   "ok": {
+    "appVersion": "0.3.5",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 1
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control",
+     "conversation-pagination",
+     "direct-messages",
+     "remote-desktop",
+     "sidebar-layout"
+    ]
+   }
+  },
+  "v9": {
+   "ok": {
+    "appVersion": "0.3.5",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 1
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control",
+     "conversation-pagination",
+     "direct-messages",
+     "remote-desktop",
+     "sidebar-layout"
+    ]
+   }
+  },
+  "v10": {
+   "err": "Invalid Team API capability lists."
+  },
+  "hasV10Lists": false,
+  "expanded": {
+   "ok": {
+    "appVersion": "0.3.5",
+    "protocol": {
+     "minimum": 1,
+     "maximum": 1
+    },
+    "capabilities": [
+     "agent-runtime-snapshots",
+     "browser-control",
+     "conversation-pagination",
+     "direct-messages",
+     "remote-desktop",
+     "sidebar-layout"
+    ]
+   }
+  }
+ }
+]

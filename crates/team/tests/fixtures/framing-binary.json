@@ -1,0 +1,1482 @@
+{
+ "transcripts": [
+  {
+   "input": {
+    "hostId": "h",
+    "sessionId": "s",
+    "ticket": "t",
+    "clientPublicKey": "k",
+    "clientNonce": "cn",
+    "clientFingerprint": "cf",
+    "hostFingerprint": "hf"
+   },
+   "output": "[\"codebot-team-v2-auth\",\"h\",\"s\",\"t\",\"k\",\"cn\",\"\",\"cf\",\"hf\"]"
+  },
+  {
+   "input": {
+    "hostId": "h",
+    "sessionId": "s",
+    "ticket": "t",
+    "clientPublicKey": "k",
+    "clientNonce": "cn",
+    "hostNonce": "hn",
+    "clientFingerprint": "cf",
+    "hostFingerprint": "hf"
+   },
+   "output": "[\"codebot-team-v2-auth\",\"h\",\"s\",\"t\",\"k\",\"cn\",\"hn\",\"cf\",\"hf\"]"
+  },
+  {
+   "input": {
+    "hostId": "h\"\\\né ",
+    "sessionId": "s",
+    "ticket": "t",
+    "clientPublicKey": "k",
+    "clientNonce": "cn",
+    "hostNonce": "",
+    "clientFingerprint": "cf",
+    "hostFingerprint": "hf😀"
+   },
+   "output": "[\"codebot-team-v2-auth\",\"h\\\"\\\\\\né \",\"s\",\"t\",\"k\",\"cn\",\"\",\"cf\",\"hf😀\"]"
+  }
+ ],
+ "chunkEncode": [
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": null,
+   "result": {
+    "ok": "020174000000000000000001"
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 20,
+   "result": {
+    "ok": "020174000000000000000001"
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 12,
+   "result": {
+    "ok": "020174000000000000000001"
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 11,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 100000,
+   "result": {
+    "ok": "020174000000000000000001"
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "transfer-1",
+    "offset": 12345,
+    "bytes": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51,
+     52,
+     53,
+     54,
+     55,
+     56,
+     57,
+     58,
+     59,
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72,
+     73,
+     74,
+     75,
+     76,
+     77,
+     78,
+     79,
+     80,
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91,
+     92,
+     93,
+     94,
+     95,
+     96,
+     97,
+     98,
+     99
+    ]
+   },
+   "limit": null,
+   "result": {
+    "ok": "020a7472616e736665722d310000000000003039000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f60616263"
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "transfer-1",
+    "offset": 12345,
+    "bytes": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51,
+     52,
+     53,
+     54,
+     55,
+     56,
+     57,
+     58,
+     59,
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72,
+     73,
+     74,
+     75,
+     76,
+     77,
+     78,
+     79,
+     80,
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91,
+     92,
+     93,
+     94,
+     95,
+     96,
+     97,
+     98,
+     99
+    ]
+   },
+   "limit": 20,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "transfer-1",
+    "offset": 12345,
+    "bytes": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51,
+     52,
+     53,
+     54,
+     55,
+     56,
+     57,
+     58,
+     59,
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72,
+     73,
+     74,
+     75,
+     76,
+     77,
+     78,
+     79,
+     80,
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91,
+     92,
+     93,
+     94,
+     95,
+     96,
+     97,
+     98,
+     99
+    ]
+   },
+   "limit": 12,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "transfer-1",
+    "offset": 12345,
+    "bytes": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51,
+     52,
+     53,
+     54,
+     55,
+     56,
+     57,
+     58,
+     59,
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72,
+     73,
+     74,
+     75,
+     76,
+     77,
+     78,
+     79,
+     80,
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91,
+     92,
+     93,
+     94,
+     95,
+     96,
+     97,
+     98,
+     99
+    ]
+   },
+   "limit": 11,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "transfer-1",
+    "offset": 12345,
+    "bytes": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51,
+     52,
+     53,
+     54,
+     55,
+     56,
+     57,
+     58,
+     59,
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72,
+     73,
+     74,
+     75,
+     76,
+     77,
+     78,
+     79,
+     80,
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91,
+     92,
+     93,
+     94,
+     95,
+     96,
+     97,
+     98,
+     99
+    ]
+   },
+   "limit": 100000,
+   "result": {
+    "ok": "020a7472616e736665722d310000000000003039000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f60616263"
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "offset": 9007199254740991,
+    "bytes": [
+     255,
+     0,
+     1
+    ]
+   },
+   "limit": null,
+   "result": {
+    "ok": "02807474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474001fffffffffffffff0001"
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "offset": 9007199254740991,
+    "bytes": [
+     255,
+     0,
+     1
+    ]
+   },
+   "limit": 20,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "offset": 9007199254740991,
+    "bytes": [
+     255,
+     0,
+     1
+    ]
+   },
+   "limit": 12,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "offset": 9007199254740991,
+    "bytes": [
+     255,
+     0,
+     1
+    ]
+   },
+   "limit": 11,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "offset": 9007199254740991,
+    "bytes": [
+     255,
+     0,
+     1
+    ]
+   },
+   "limit": 100000,
+   "result": {
+    "ok": "02807474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474001fffffffffffffff0001"
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": {
+     "seq": 65525
+    }
+   },
+   "limit": null,
+   "result": {
+    "ok": {
+     "len": 65536,
+     "sha": "6392fca645da567b0b77ce38d220aba84d57c961bcee57533956acad0c571d70"
+    }
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": {
+     "seq": 65525
+    }
+   },
+   "limit": 20,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": {
+     "seq": 65525
+    }
+   },
+   "limit": 12,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": {
+     "seq": 65525
+    }
+   },
+   "limit": 11,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": {
+     "seq": 65525
+    }
+   },
+   "limit": 100000,
+   "result": {
+    "ok": {
+     "len": 65536,
+     "sha": "6392fca645da567b0b77ce38d220aba84d57c961bcee57533956acad0c571d70"
+    }
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": {
+     "fill": 7,
+     "n": 65526
+    }
+   },
+   "limit": null,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": {
+     "fill": 7,
+     "n": 65526
+    }
+   },
+   "limit": 20,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": {
+     "fill": 7,
+     "n": 65526
+    }
+   },
+   "limit": 12,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": {
+     "fill": 7,
+     "n": 65526
+    }
+   },
+   "limit": 11,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": {
+     "fill": 7,
+     "n": 65526
+    }
+   },
+   "limit": 100000,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": null,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 20,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 12,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 11,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 100000,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t t",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": null,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t t",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 20,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t t",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 12,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t t",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 11,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t t",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 100000,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": -1,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": null,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": -1,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 20,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": -1,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 12,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": -1,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 11,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": -1,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 100000,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 1.5,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": null,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 1.5,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 20,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 1.5,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 12,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 1.5,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 11,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 1.5,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 100000,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 9007199254740992,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": null,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 9007199254740992,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 20,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 9007199254740992,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 12,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 9007199254740992,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 11,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 9007199254740992,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 100000,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": []
+   },
+   "limit": null,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": []
+   },
+   "limit": 20,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": []
+   },
+   "limit": 12,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": []
+   },
+   "limit": 11,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "t",
+    "offset": 0,
+    "bytes": []
+   },
+   "limit": 100000,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk size."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": null,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 20,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 12,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 11,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "chunk": {
+    "transferId": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "offset": 0,
+    "bytes": [
+     1
+    ]
+   },
+   "limit": 100000,
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  }
+ ],
+ "chunkDecode": [
+  {
+   "hex": "02017400000000000000000a",
+   "result": {
+    "ok": {
+     "transferId": "t",
+     "offset": 0,
+     "bytes": "0a"
+    }
+   }
+  },
+  {
+   "hex": "020174000000000000000000",
+   "result": {
+    "ok": {
+     "transferId": "t",
+     "offset": 0,
+     "bytes": "00"
+    }
+   }
+  },
+  {
+   "hex": "03017400000000000000000a",
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "hex": "020000000000000000000a01",
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "hex": "020174000000000000000a",
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "hex": "02017400000000000000",
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "hex": "0201740000200000000000000a",
+   "result": {
+    "ok": {
+     "transferId": "t",
+     "offset": 35184372088832,
+     "bytes": "000a"
+    }
+   }
+  },
+  {
+   "hex": "len:140022",
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "hex": "gen:max-ok",
+   "result": {
+    "ok": {
+     "transferId": "t",
+     "offset": 0,
+     "bytes": {
+      "len": 65525
+     }
+    }
+   }
+  },
+  {
+   "hex": "gen:max-plus-one",
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "hex": "020274740000000000000001aabb",
+   "result": {
+    "ok": {
+     "transferId": "tt",
+     "offset": 1,
+     "bytes": "aabb"
+    }
+   }
+  },
+  {
+   "hex": "0201ff0000000000000001aabb",
+   "result": {
+    "err": "The encoded data was not valid for encoding utf-8"
+   }
+  },
+  {
+   "hex": "0201c30000000000000001aabb",
+   "result": {
+    "err": "The encoded data was not valid for encoding utf-8"
+   }
+  },
+  {
+   "hex": "020174ffffffffffffffff01",
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "hex": "020174002000000000000001",
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "hex": "020174001fffffffffffff01",
+   "result": {
+    "ok": {
+     "transferId": "t",
+     "offset": 9007199254740991,
+     "bytes": "01"
+    }
+   }
+  },
+  {
+   "hex": "",
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "hex": "02",
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "hex": "0201740000000000000000",
+   "result": {
+    "err": "Invalid Team protocol v2 file chunk."
+   }
+  },
+  {
+   "hex": "02017400000000000000000a0b0c",
+   "result": {
+    "ok": {
+     "transferId": "t",
+     "offset": 0,
+     "bytes": "0a0b0c"
+    }
+   }
+  }
+ ]
+}
