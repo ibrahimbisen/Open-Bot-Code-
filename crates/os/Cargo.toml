@@ -1,0 +1,50 @@
+[package]
+name = "codebot-os"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "OS services (secrets, notifications, idle, process launcher, resource monitor) behind a line-JSON host"
+
+[lib]
+name = "codebot_os"
+path = "src/lib.rs"
+
+[[bin]]
+name = "codebot-os-host"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "io-std", "sync", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+base64 = "0.22"
+aes = "0.8"
+cbc = { version = "0.1", features = ["alloc"] }
+aes-gcm = "0.10"
+pbkdf2 = "0.12"
+sha1 = "0.10"
+rand = "0.9"
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+user-idle = "0.6"
+notify-rust = "4"
+keyring = { version = "3", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["linux-native"] }
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.30", features = ["signal", "process"] }
+
+[dev-dependencies]
+tempfile = "3"

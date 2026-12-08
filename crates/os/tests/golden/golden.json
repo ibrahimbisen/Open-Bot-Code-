@@ -1,0 +1,135 @@
+{
+  "obk1": {
+    "keyByte": 5,
+    "ivByte": 3,
+    "plain": "tok-123 ünï",
+    "blob": "b2JrMQMDAwMDAwMDAwMDAzugLT8w1NFr10QJ4uw3OEhynuhlT57j1ekIFw8A"
+  },
+  "mac": {
+    "password": "fixture-keychain-password",
+    "plain": "mac secret",
+    "blob": "djEwhBwKvDB8iqyCybb174zsCw=="
+  },
+  "ps": {
+    "text": "    1     0  1000  0:01.00 /sbin/launchd\n  100     1 50000 1:00.00 /Applications/App.app/Contents/MacOS/App\n  200   100 20000 0:10.00 /usr/local/bin/claude\n  201   200  3000 0:02.50 node\n  300   100  9000 2-01:00:00 /opt/bin/Codex.exe\n  400   100  1500 0:00.20 some tool with spaces\n  500   100   abc 0:00.20 broken\n  600   100  1500 1:2:3:4 badtime\n",
+    "processes": [
+      {
+        "pid": 1,
+        "ppid": 0,
+        "rssKb": 1000,
+        "cpuSeconds": 1,
+        "command": "/sbin/launchd"
+      },
+      {
+        "pid": 100,
+        "ppid": 1,
+        "rssKb": 50000,
+        "cpuSeconds": 60,
+        "command": "/Applications/App.app/Contents/MacOS/App"
+      },
+      {
+        "pid": 200,
+        "ppid": 100,
+        "rssKb": 20000,
+        "cpuSeconds": 10,
+        "command": "/usr/local/bin/claude"
+      },
+      {
+        "pid": 201,
+        "ppid": 200,
+        "rssKb": 3000,
+        "cpuSeconds": 2.5,
+        "command": "node"
+      },
+      {
+        "pid": 300,
+        "ppid": 100,
+        "rssKb": 9000,
+        "cpuSeconds": 176400,
+        "command": "/opt/bin/Codex.exe"
+      },
+      {
+        "pid": 400,
+        "ppid": 100,
+        "rssKb": 1500,
+        "cpuSeconds": 0.2,
+        "command": "some tool with spaces"
+      }
+    ],
+    "tree": {
+      "usage": [
+        {
+          "provider": "codex",
+          "rssMb": 8.7890625,
+          "cpuPct": 293833.3333333334,
+          "processCount": 1
+        },
+        {
+          "provider": "claude",
+          "rssMb": 19.53125,
+          "cpuPct": 8.333333333333332,
+          "processCount": 1
+        },
+        {
+          "provider": "opencode",
+          "rssMb": 2.9296875,
+          "cpuPct": 2.5,
+          "processCount": 1
+        }
+      ],
+      "cpuSeconds": {
+        "200": 10,
+        "201": 2.5,
+        "300": 176400
+      }
+    },
+    "first": {
+      "usage": [
+        {
+          "provider": "other",
+          "rssMb": 1.46484375,
+          "cpuPct": null,
+          "processCount": 1
+        },
+        {
+          "provider": "codex",
+          "rssMb": 8.7890625,
+          "cpuPct": null,
+          "processCount": 1
+        },
+        {
+          "provider": "claude",
+          "rssMb": 22.4609375,
+          "cpuPct": null,
+          "processCount": 2
+        }
+      ],
+      "cpuSeconds": {
+        "200": 10,
+        "201": 2.5,
+        "300": 176400,
+        "400": 0.2
+      }
+    },
+    "device": [
+      {
+        "ramClass": "le8",
+        "cpuClass": "le4",
+        "arch": "arm64",
+        "hostKind": "desktop"
+      },
+      {
+        "ramClass": "32",
+        "cpuClass": "le12",
+        "arch": "other",
+        "hostKind": "server"
+      },
+      {
+        "ramClass": "gt64",
+        "cpuClass": "gt16",
+        "arch": "x64",
+        "hostKind": "desktop"
+      }
+    ]
+  }
+}
