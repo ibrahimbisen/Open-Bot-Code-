@@ -63,6 +63,12 @@
   background: var(--codebot-bg-surface);
   border-radius: var(--codebot-radius-md);
 }
+.agent-usage-partial {
+  margin: 0;
+  color: var(--codebot-text-muted);
+  font-size: var(--codebot-text-sm);
+  line-height: var(--codebot-leading-sm);
+}
 .agent-usage-notice .ui-button {
   margin-top: var(--codebot-space-3);
 }
