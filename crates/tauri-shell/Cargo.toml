@@ -1,6 +1,6 @@
 [package]
 name = "codebot-tauri-shell"
-description = "Tauri 2 shell spike: runs the existing SolidJS renderer in WKWebView with an ipcRenderer shim"
+description = "Tauri 2 shell: runs the existing SolidJS renderer, forwards ipc_invoke to in-process Rust services (explorer, catalog, os)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -17,6 +17,15 @@ workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+tauri-plugin-deep-link = "2"
+codebot-bridge = { path = "../bridge" }
+codebot-workspace = { path = "../workspace" }
+codebot-catalog = { path = "../catalog" }
+codebot-os = { path = "../os" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+tracing = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

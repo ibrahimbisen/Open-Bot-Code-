@@ -1,0 +1,131 @@
+[
+ {
+  "event": "notification",
+  "method": "codebot/sessionSettings/updated",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "options": []
+  }
+ },
+ {
+  "event": "notification",
+  "method": "turn/started",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turn": {
+    "id": "3975478b-fca1-4459-9d6a-55c78c51cbeb",
+    "status": "inProgress"
+   }
+  }
+ },
+ {
+  "event": "notification",
+  "method": "codebot/usage",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turnId": "3975478b-fca1-4459-9d6a-55c78c51cbeb",
+   "promptId": "d930d9e4-08c7-4d8c-9dd4-d35f29c8952b",
+   "usage": {
+    "inputTokens": 100,
+    "outputTokens": 1,
+    "totalTokens": 101
+   }
+  }
+ },
+ {
+  "event": "notification",
+  "method": "item/completed",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turnId": "3975478b-fca1-4459-9d6a-55c78c51cbeb",
+   "item": {
+    "id": "3975478b-fca1-4459-9d6a-55c78c51cbeb:assistant",
+    "type": "agentMessage",
+    "phase": "final_answer",
+    "text": "ok"
+   }
+  }
+ },
+ {
+  "event": "notification",
+  "method": "turn/completed",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turn": {
+    "id": "3975478b-fca1-4459-9d6a-55c78c51cbeb",
+    "status": "completed"
+   }
+  }
+ },
+ {
+  "event": "notification",
+  "method": "codebot/sessionSettings/updated",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "options": []
+  }
+ },
+ {
+  "event": "notification",
+  "method": "turn/started",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turn": {
+    "id": "069cc101-6a01-4d60-8aa2-0487574b7502",
+    "status": "inProgress"
+   }
+  }
+ },
+ {
+  "event": "request",
+  "id": "<id>",
+  "method": "item/commandExecution/requestApproval",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turnId": "069cc101-6a01-4d60-8aa2-0487574b7502",
+   "command": null,
+   "reason": "rm -rf build",
+   "permissions": null,
+   "grantRoot": null
+  }
+ },
+ {
+  "event": "notification",
+  "method": "codebot/usage",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turnId": "069cc101-6a01-4d60-8aa2-0487574b7502",
+   "promptId": "527ddad2-2fbf-48dd-918b-3fb495117b61",
+   "usage": {
+    "inputTokens": 200,
+    "outputTokens": 2,
+    "totalTokens": 202
+   }
+  }
+ },
+ {
+  "event": "notification",
+  "method": "item/completed",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turnId": "069cc101-6a01-4d60-8aa2-0487574b7502",
+   "item": {
+    "id": "069cc101-6a01-4d60-8aa2-0487574b7502:assistant",
+    "type": "agentMessage",
+    "phase": "final_answer",
+    "text": "asked: {\"outcome\":{\"outcome\":\"selected\",\"optionId\":\"allow_once\"}}"
+   }
+  }
+ },
+ {
+  "event": "notification",
+  "method": "turn/completed",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turn": {
+    "id": "069cc101-6a01-4d60-8aa2-0487574b7502",
+    "status": "completed"
+   }
+  }
+ }
+]

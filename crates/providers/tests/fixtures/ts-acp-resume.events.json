@@ -1,0 +1,60 @@
+[
+ {
+  "event": "notification",
+  "method": "codebot/sessionSettings/updated",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "options": []
+  }
+ },
+ {
+  "event": "notification",
+  "method": "turn/started",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turn": {
+    "id": "1af57f84-be23-4964-8f1e-902a95bf016d",
+    "status": "inProgress"
+   }
+  }
+ },
+ {
+  "event": "notification",
+  "method": "codebot/usage",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turnId": "1af57f84-be23-4964-8f1e-902a95bf016d",
+   "promptId": "97fc4cf7-3082-471d-9c0a-3489188efbba",
+   "usage": {
+    "inputTokens": 100,
+    "outputTokens": 1,
+    "totalTokens": 101
+   }
+  }
+ },
+ {
+  "event": "notification",
+  "method": "item/completed",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turnId": "1af57f84-be23-4964-8f1e-902a95bf016d",
+   "item": {
+    "id": "1af57f84-be23-4964-8f1e-902a95bf016d:assistant",
+    "type": "agentMessage",
+    "phase": "final_answer",
+    "text": "ok"
+   }
+  }
+ },
+ {
+  "event": "notification",
+  "method": "turn/completed",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turn": {
+    "id": "1af57f84-be23-4964-8f1e-902a95bf016d",
+    "status": "completed"
+   }
+  }
+ }
+]

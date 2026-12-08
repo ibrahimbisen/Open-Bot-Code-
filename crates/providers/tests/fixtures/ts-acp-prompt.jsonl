@@ -1,0 +1,22 @@
+{"dir":"out","msg":{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false,"elicitation":{"form":{}},"session":{"configOptions":{"boolean":{}}}},"clientInfo":{"name":"codebot","title":"CodeBot","version":"0.1.0"}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":1,"agentInfo":{"name":"affogato","title":"Devin Agent","version":"0.0.0-dev"},"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"list":{},"close":{}},"_meta":{"cognition.ai/midTurnPrompts":true}},"authMethods":[{"id":"devin-browser","name":"Log in with browser"}]}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/codebot-custom-agents-EoRbMx/fake","mcpServers":[]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":1,"result":{"sessionId":"devin-0-1","models":{"availableModels":[{"modelId":"swe-fake","name":"SWE Fake"}],"currentModelId":"swe-fake"}}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":2,"method":"session/close","params":{"sessionId":"devin-0-1"}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":2,"result":{}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false,"elicitation":{"form":{}},"session":{"configOptions":{"boolean":{}}}},"clientInfo":{"name":"codebot","title":"CodeBot","version":"0.1.0"}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":1,"agentInfo":{"name":"affogato","title":"Devin Agent","version":"0.0.0-dev"},"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"list":{},"close":{}},"_meta":{"cognition.ai/midTurnPrompts":true}},"authMethods":[{"id":"devin-browser","name":"Log in with browser"}]}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"/w","mcpServers":[]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":1,"result":{"sessionId":"devin-0-1","models":{"availableModels":[{"modelId":"swe-fake","name":"SWE Fake"}],"currentModelId":"swe-fake"}}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":2,"method":"session/close","params":{"sessionId":"devin-0-1"}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":3,"method":"session/new","params":{"cwd":"/w","mcpServers":[]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":2,"result":{}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":3,"result":{"sessionId":"devin-0-2","models":{"availableModels":[{"modelId":"swe-fake","name":"SWE Fake"}],"currentModelId":"swe-fake"}}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":4,"method":"session/prompt","params":{"sessionId":"devin-0-2","prompt":[{"type":"text","text":"hi"}]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"devin-0-2","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"ok"}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":4,"result":{"stopReason":"end_turn","usage":{"inputTokens":100,"outputTokens":1,"totalTokens":101},"_meta":{"cognition.ai/userMessageId":"69eb5434-e28a-41ac-8d6a-c67d2a9b05b1"}}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":5,"method":"session/prompt","params":{"sessionId":"devin-0-2","prompt":[{"type":"text","text":"ask"}]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":"agent-1-1796761017131","method":"session/request_permission","params":{"sessionId":"devin-0-2","toolCall":{"toolCallId":"tool-2","title":"rm -rf build","kind":"execute","status":"pending"},"options":[{"optionId":"allow_once","name":"Allow","kind":"allow_once"},{"optionId":"reject_once","name":"Reject","kind":"reject_once"}]}}}
+{"dir":"respond","result":{"outcome":{"outcome":"selected","optionId":"allow_once"}},"msg":{"jsonrpc":"2.0","id":"agent-1-1796761017131","result":{"outcome":{"outcome":"selected","optionId":"allow_once"}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"devin-0-2","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"asked: {\"outcome\":{\"outcome\":\"selected\",\"optionId\":\"allow_once\"}}"}}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":5,"result":{"stopReason":"end_turn","usage":{"inputTokens":200,"outputTokens":2,"totalTokens":202},"_meta":{"cognition.ai/userMessageId":"34b4109e-777b-4810-a858-a90751c72b4b"}}}}

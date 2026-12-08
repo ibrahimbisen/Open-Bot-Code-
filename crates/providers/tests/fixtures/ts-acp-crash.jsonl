@@ -1,0 +1,15 @@
+{"dir":"out","msg":{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false,"elicitation":{"form":{}},"session":{"configOptions":{"boolean":{}}}},"clientInfo":{"name":"codebot","title":"CodeBot","version":"0.1.0"}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":1,"agentInfo":{"name":"affogato","title":"Devin Agent","version":"0.0.0-dev"},"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"list":{},"close":{}},"_meta":{"cognition.ai/midTurnPrompts":true}},"authMethods":[{"id":"devin-browser","name":"Log in with browser"}]}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"/var/folders/_j/1b8dcpv14yz_7g7jwn61vshc0000gn/T/codebot-custom-agents-EoRbMx/fake","mcpServers":[]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":1,"result":{"sessionId":"devin-0-1","models":{"availableModels":[{"modelId":"swe-fake","name":"SWE Fake"}],"currentModelId":"swe-fake"}}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":2,"method":"session/close","params":{"sessionId":"devin-0-1"}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":2,"result":{}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false,"elicitation":{"form":{}},"session":{"configOptions":{"boolean":{}}}},"clientInfo":{"name":"codebot","title":"CodeBot","version":"0.1.0"}}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":1,"agentInfo":{"name":"affogato","title":"Devin Agent","version":"0.0.0-dev"},"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"list":{},"close":{}},"_meta":{"cognition.ai/midTurnPrompts":true}},"authMethods":[{"id":"devin-browser","name":"Log in with browser"}]}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"/w","mcpServers":[]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":1,"result":{"sessionId":"devin-0-1","models":{"availableModels":[{"modelId":"swe-fake","name":"SWE Fake"}],"currentModelId":"swe-fake"}}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":2,"method":"session/close","params":{"sessionId":"devin-0-1"}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":3,"method":"session/new","params":{"cwd":"/w","mcpServers":[]}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":2,"result":{}}}
+{"dir":"in","msg":{"jsonrpc":"2.0","id":3,"result":{"sessionId":"devin-0-2","models":{"availableModels":[{"modelId":"swe-fake","name":"SWE Fake"}],"currentModelId":"swe-fake"}}}}
+{"dir":"out","msg":{"jsonrpc":"2.0","id":4,"method":"session/prompt","params":{"sessionId":"devin-0-2","prompt":[{"type":"text","text":"hi"}]}}}

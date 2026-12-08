@@ -81,7 +81,50 @@ async function run(name, { prompts, options = {}, onMessage }) {
 // the prompt generator must stay open until the result arrives; wrap prompts so the stream ends after results.
 async function* gen(list, gate) { for (const p of list) { await gate(); yield p; } }
 
+// Two-turn scenario: after the first result `between(q)` runs, then the second prompt is sent.
+async function runTwo(name, { first, second, options = () => ({}), between }) {
+  const cwd = makeWork(name);
+  const file = join(outDir, `${name}.jsonl`);
+  rmSync(file, { force: true });
+  let go; const gate = new Promise((r) => { go = r; });
+  let closeInput; const closed = new Promise((r) => { closeInput = r; });
+  const q = query({
+    prompt: (async function* () { yield first; await gate; yield second; await closed; })(),
+    options: { cwd, model: MODEL, settingSources: [], strictMcpConfig: true, permissionMode: "default", includePartialMessages: true,
+      persistSession: true, sessionId: crypto.randomUUID(), spawnClaudeCodeProcess: tee(file), maxTurns: 6, ...options(cwd) },
+  });
+  let results = 0;
+  for await (const m of q) {
+    if (m.type !== "result") continue;
+    results++;
+    if (results === 1) { await between?.(q); go(); }
+    else break;
+  }
+  closeInput(); q.close();
+}
+
 const scenarios = {
+  async set_model() {
+    await runTwo("set_model", { first: userMsg("Reply with exactly: one"), second: userMsg("Reply with exactly: two"),
+      options: () => ({ tools: [] }), between: (q) => q.setModel("haiku") });
+  },
+  async set_permission_mode() {
+    await runTwo("set_permission_mode", { first: userMsg("Reply with exactly: one"),
+      second: userMsg("Use the Write tool to create out.txt in the current directory containing the word hi, then reply: done."),
+      options: () => ({ tools: ["Write"], canUseTool: async (n, i) => ({ behavior: "allow", updatedInput: i }) }),
+      between: (q) => q.setPermissionMode("acceptEdits") });
+  },
+  async compaction() {
+    await runTwo("compaction", { first: userMsg("Remember the secret word: kiwi. Reply with: ok"), second: userMsg("/compact"),
+      options: () => ({ tools: [] }) });
+  },
+  async elicitation() {
+    const server = join(import.meta.dirname, "elicit-server.mjs");
+    await run("elicitation", { prompts: [userMsg("Call the ask tool of the elicit MCP server, then reply with the answer it returns.")],
+      options: () => ({ tools: [], mcpServers: { elicit: { type: "stdio", command: "node", args: [server] } },
+        canUseTool: async (n, i) => ({ behavior: "allow", updatedInput: i }),
+        onElicitation: async () => ({ action: "accept", content: { answer: "mango" } }) }) });
+  },
   async plain() { await run("plain", { prompts: [userMsg("Reply with exactly: pong")], options: () => ({ tools: [] }) }); },
   async tool_allow() {
     await run("tool_allow", { prompts: [userMsg("Use the Write tool to create out.txt in the current directory containing the word hi, then reply: done.")],

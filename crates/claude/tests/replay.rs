@@ -28,4 +28,4 @@ async fn replay(name: &str) {
 macro_rules! scenario_test {
     ($($n:ident),*) => { $( #[tokio::test(flavor = "multi_thread")] async fn $n() { replay(stringify!($n)).await; } )* };
 }
-scenario_test!(plain, tool_allow, tool_deny, hook_block, interrupt, resume, image, mcp, usage);
+scenario_test!(plain, tool_allow, tool_deny, hook_block, interrupt, resume, image, mcp, usage, set_model, set_permission_mode, compaction, elicitation);

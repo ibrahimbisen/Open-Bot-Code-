@@ -1,0 +1,10 @@
+//! Pure sub-modules of the agent runtime (plan S6), ported from `src/backend/agent`.
+//!
+//! Library only. Nothing here does I/O, and nothing in the app calls it yet (no adapter wired).
+//! Every module is checked against fixtures recorded from the TypeScript functions
+//! (`tools/record-fixtures.ts` writes `tests/fixtures/*.json`).
+
+pub mod context_budget;
+pub mod js_text;
+pub mod plan_continuation;
+pub mod usage_pricing;

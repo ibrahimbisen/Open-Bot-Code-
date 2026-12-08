@@ -2,6 +2,7 @@
 // ipcRenderer.invoke -> Tauri command `ipc_invoke`; ipcRenderer.on -> Tauri event `codebot://ipc`.
 // contextBridge.exposeInMainWorld -> plain window assignment (Tauri has no context isolation).
 // webUtils.getPathForFile -> path recorded from Tauri drag-drop events (see drop-paths.ts), "" otherwise.
+// This is the shell-agnostic helper: the preload calls webUtils (Electron: native; Tauri: this table).
 
 interface TauriGlobal {
   core: { invoke: (cmd: string, args?: unknown) => Promise<unknown> };
@@ -46,7 +47,8 @@ export const contextBridge = {
   },
 };
 
-export const droppedPaths = new WeakMap<File, string>();
+import { droppedPaths } from "./drop-paths";
+
 export const webUtils = {
   getPathForFile(file: File): string {
     return droppedPaths.get(file) ?? "";

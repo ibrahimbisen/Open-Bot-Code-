@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import solidPlugin from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
-import { lazyLanguageCatalogs } from "../../../packages/i18n/src/vite-plugin";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../../..");
@@ -27,11 +26,25 @@ function workspaceAliases() {
   return aliases;
 }
 
+// WebKit drops the Electron-only `-webkit-app-region` declaration. For the Tauri build only, mirror every such
+// declaration into a custom property that survives, so `src/window-drag.ts` can find the drag areas. The renderer
+// CSS is untouched (Electron keeps reading `-webkit-app-region`).
+const mirrorAppRegion = {
+  postcssPlugin: "codebot-mirror-app-region",
+  Declaration(decl: { prop: string; value: string; parent?: { insertAfter: (a: unknown, b: unknown) => void } }) {
+    if (decl.prop !== "-webkit-app-region" || !decl.parent) return;
+    const parent = decl.parent as unknown as { some: (f: (n: { prop?: string }) => boolean) => boolean };
+    if (parent.some((node) => node.prop === "--codebot-app-region")) return;
+    decl.parent.insertAfter(decl, { prop: "--codebot-app-region", value: decl.value, type: "decl" });
+  },
+};
+
 export default defineConfig({
+  css: { postcss: { plugins: [mirrorAppRegion] } },
+  plugins: [solidPlugin({ performanceTracks: false }), tailwindcss({ optimize: false })],
   root: here,
   base: "./",
   define: { __CODEBOT_PERF_PROBES__: "false" },
-  plugins: [solidPlugin({ performanceTracks: false }), tailwindcss({ optimize: false }), lazyLanguageCatalogs()],
   optimizeDeps: { exclude: ["@norbert_bodziony/bloub", "@norbert_bodziony/bloub/plush"] },
   resolve: {
     dedupe: ["solid-js", "@solidjs/web"],

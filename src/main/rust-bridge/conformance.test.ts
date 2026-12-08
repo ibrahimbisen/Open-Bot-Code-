@@ -8,7 +8,9 @@ import { RustBridgeClient, RustBridgeRpcError } from "./client";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const fixtureDir = join(root, "tests", "conformance", "fixtures");
 const fixtures = loadFixtures(fixtureDir);
-const binary = process.env.CODEBOT_RUST_CORE_BIN ?? join(process.env.CARGO_TARGET_DIR ?? join(root, "target"), "debug", "codebot-core");
+const binary =
+  process.env.CODEBOT_RUST_CORE_BIN ??
+  join(process.env.CARGO_TARGET_DIR ?? join(root, "target"), "debug", "codebot-core");
 
 describe("conformance fixtures", () => {
   it("has at least 20 fixtures", () => {

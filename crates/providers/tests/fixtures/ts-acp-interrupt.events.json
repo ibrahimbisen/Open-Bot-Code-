@@ -1,0 +1,47 @@
+[
+ {
+  "event": "notification",
+  "method": "codebot/sessionSettings/updated",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "options": []
+  }
+ },
+ {
+  "event": "notification",
+  "method": "turn/started",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turn": {
+    "id": "bd77a405-4d97-457d-a0e5-44c79e9bfcf3",
+    "status": "inProgress"
+   }
+  }
+ },
+ {
+  "event": "notification",
+  "method": "item/started",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turnId": "bd77a405-4d97-457d-a0e5-44c79e9bfcf3",
+   "item": {
+    "id": "tool-1",
+    "type": "toolCall",
+    "name": "sleep 25",
+    "toolKind": "execute",
+    "status": "in_progress"
+   }
+  }
+ },
+ {
+  "event": "notification",
+  "method": "turn/completed",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turn": {
+    "id": "bd77a405-4d97-457d-a0e5-44c79e9bfcf3",
+    "status": "interrupted"
+   }
+  }
+ }
+]

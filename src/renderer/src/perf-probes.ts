@@ -138,6 +138,8 @@ function installResizeObserverProbe(): void {
 }
 
 function patchRecordingTimers(): void {
+  // Bench-only. WebKit has no requestIdleCallback; skip the patch there.
+  if (typeof window.requestIdleCallback !== "function") return;
   const timeout = timerWindow.setTimeout.bind(window);
   const frame = window.requestAnimationFrame.bind(window);
   const idle = window.requestIdleCallback.bind(window);

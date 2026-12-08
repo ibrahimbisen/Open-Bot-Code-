@@ -121,12 +121,12 @@ impl LaunchOptions {
         if !self.disallowed_tools.is_empty() {
             a.push(format!("--disallowedTools={}", self.disallowed_tools.join(",")));
         }
+        if let Some(f) = &self.mcp_config_file {
+            a.push(format!("--mcp-config={}", f.display()));
+        }
         a.push(format!("--setting-sources={}", self.setting_sources.join(",")));
         if self.strict_mcp_config {
             a.push("--strict-mcp-config".into());
-        }
-        if let Some(f) = &self.mcp_config_file {
-            a.push(format!("--mcp-config={}", f.display()));
         }
         if let Some(s) = &self.settings {
             a.push(format!("--settings={s}"));

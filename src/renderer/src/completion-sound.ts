@@ -72,14 +72,17 @@ let preparing = false;
 export function prepareCompletionSound(): void {
   if (completionAudioContext || preparing || readTaskSound() !== "classic") return;
   preparing = true;
-  requestIdleCallback(() => {
+  const prepare = () => {
     preparing = false;
     try {
       completionAudioContext ??= new AudioContext();
     } catch {
       completionAudioContext = undefined;
     }
-  });
+  };
+  // WebKit (the Tauri shell on macOS and Linux) has no requestIdleCallback.
+  if (typeof globalThis.requestIdleCallback === "function") globalThis.requestIdleCallback(prepare);
+  else setTimeout(prepare, 1);
 }
 
 export async function appSoundContext(): Promise<AudioContext> {

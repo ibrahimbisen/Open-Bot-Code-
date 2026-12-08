@@ -40,8 +40,24 @@ pub fn milestones(trace: &str) -> Vec<Vec<String>> {
 
 fn norm_args(l: &str) -> String {
     let v: Vec<String> = serde_json::from_str(l).unwrap_or_default();
+    // The SDK passes `--mcp-config <json>`, the Rust client `--mcp-config=<file>`; both reduce to one token.
+    let mut skip_next = false;
     v.into_iter()
+        .filter_map(|a| {
+            if skip_next {
+                skip_next = false;
+                return None;
+            }
+            if a == "--mcp-config" {
+                skip_next = true;
+                return Some("--mcp-config=<cfg>".to_string());
+            }
+            Some(a)
+        })
         .map(|a| {
+            if a.starts_with("--mcp-config=") {
+                return "--mcp-config=<cfg>".to_string();
+            }
             if a.starts_with("--session-id=") {
                 "--session-id=<id>".into()
             } else if a.starts_with("--resume=") {
@@ -79,6 +95,8 @@ fn tokens(d: &str, m: &Value) -> Vec<String> {
                 s(r, "behavior").to_string()
             } else if r.get("decision").is_some() {
                 format!("hook:{}", s(r, "decision"))
+            } else if r.get("action").is_some() {
+                format!("elicitation:{}", s(r, "action"))
             } else if r.get("mcp_response").is_some() {
                 "mcp_response".into()
             } else {

@@ -1,0 +1,50 @@
+[
+ {
+  "event": "notification",
+  "method": "codebot/sessionSettings/updated",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "options": []
+  }
+ },
+ {
+  "event": "notification",
+  "method": "turn/started",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turn": {
+    "id": "405603bf-b359-4e29-abc6-a266c6bc38a9",
+    "status": "inProgress"
+   }
+  }
+ },
+ {
+  "event": "diagnostic",
+  "message": "thread 'main' panicked at src/server.rs:10:5: simulated crash"
+ },
+ {
+  "event": "notification",
+  "method": "error",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turnId": "405603bf-b359-4e29-abc6-a266c6bc38a9",
+   "message": "AgentProcessExitError: fake stopped before it answered. Send the message again.",
+   "causeCode": "provider_exited"
+  }
+ },
+ {
+  "event": "notification",
+  "method": "turn/completed",
+  "params": {
+   "threadId": "fake:F:devin-0-2",
+   "turn": {
+    "id": "405603bf-b359-4e29-abc6-a266c6bc38a9",
+    "status": "failed"
+   }
+  }
+ },
+ {
+  "event": "exit",
+  "message": "ACP process exited with code 101."
+ }
+]

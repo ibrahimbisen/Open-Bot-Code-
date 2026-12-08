@@ -5,10 +5,10 @@ import {
   RustBridgeBusyError,
   RustBridgeClient,
   RustBridgeCrashError,
+  type RustBridgeOptions,
   RustBridgeRpcError,
   RustBridgeTimeoutError,
   RustBridgeUnavailableError,
-  type RustBridgeOptions,
 } from "./client";
 
 const fake = join(dirname(fileURLToPath(import.meta.url)), "test-support", "fake-core.mjs");

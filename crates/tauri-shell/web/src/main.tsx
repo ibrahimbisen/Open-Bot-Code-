@@ -1,15 +1,16 @@
 // Spike entry. ?mode=mock (default): real App on the preview mock window.codebot.
 // ?mode=bridge: real src/preload/index.ts bundled with the Tauri electron shim; calls go to Rust `ipc_invoke`.
+// ?mode=explorer: the mock app, but window.codebot.explorer is the real preload group, so the Files panel lists real
+// files through Tauri `ipc_invoke` -> in-process codebot-workspace. Everything else stays mocked.
 // ?mode=compat: WKWebView probe table. All modes report to Rust `spike_report` for measurement.
 import { render } from "@solidjs/web";
 
-// WKWebView has no requestIdleCallback; src/renderer/src/completion-sound.ts calls it unguarded.
-// Shell-side polyfill for the spike; the proper fix is a guard in the renderer.
-if (typeof window.requestIdleCallback !== "function") {
-  window.requestIdleCallback = (cb) =>
-    window.setTimeout(() => cb({ didTimeout: false, timeRemaining: () => 8 }), 1) as unknown as number;
-  window.cancelIdleCallback = (id) => window.clearTimeout(id);
-}
+import { installDropPaths } from "./drop-paths";
+import { installWindowDrag } from "./window-drag";
+
+// requestIdleCallback is guarded in the renderer now (completion-sound.ts), so no polyfill here.
+installWindowDrag();
+installDropPaths();
 
 const params = new URLSearchParams(location.search);
 const mode = params.get("mode") ?? "mock";
@@ -17,7 +18,7 @@ const tauri = (window as unknown as { __TAURI__?: { core: { invoke: (c: string, 
 const report = (kind: string, data: unknown) => tauri?.core.invoke("spike_report", { kind, data: JSON.stringify(data) });
 const root = document.getElementById("root") as HTMLElement;
 
-async function startMock() {
+async function startMock(realExplorer = false) {
   const [{ WindowBackdropBubbles }, { CodeBotPlayground }, { syncAppearance }, { syncLogoColor }] = await Promise.all([
     import("../../../../src/renderer/src/features/window/backdrop-bubbles"),
     import("../../../../src/renderer/src/preview/CodeBotPlayground"),
@@ -26,14 +27,25 @@ async function startMock() {
     import("../../../../src/renderer/src/styles.css"),
   ]);
   // The renderer reads window.codebot during start-up; the playground replaces this mock with its own.
+  const { App } = await import("../../../../src/renderer/src/App");
   const { createMockCodeBot } = await import("../../../../src/renderer/src/preview/mock-codebot");
-  window.codebot = createMockCodeBot().api;
+  let explorer: typeof window.codebot.explorer | undefined;
+  if (realExplorer) {
+    await import("../../../../src/preload/index");
+    explorer = window.codebot.explorer;
+  }
+  const createMock: typeof createMockCodeBot = (options) => {
+    const mock = createMockCodeBot(options);
+    if (explorer) mock.api.explorer = explorer;
+    return mock;
+  };
+  window.codebot = createMock().api;
   syncAppearance({ windowGlass: true });
   syncLogoColor();
   render(
     () => (
       <WindowBackdropBubbles>
-        <CodeBotPlayground />
+        <CodeBotPlayground dependencies={realExplorer ? { createMock, renderApp: () => <App /> } : undefined} />
       </WindowBackdropBubbles>
     ),
     root,
@@ -95,7 +107,7 @@ async function startCompat() {
   installManualPanel();
 }
 
-const starters = { mock: startMock, bridge: startBridge, compat: startCompat } as const;
+const starters = { mock: () => startMock(), explorer: () => startMock(true), bridge: startBridge, compat: startCompat } as const;
 (starters[mode as keyof typeof starters] ?? startMock)().catch((e) => {
   root.innerHTML = `<pre style="color:#f88">${String(e?.stack ?? e)}</pre>`;
   void report("error", { message: String(e?.stack ?? e) });

@@ -7,11 +7,14 @@ const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const target = process.env.TEE_TARGET;
 const out = process.env.TEE_OUT;
-if (process.argv.includes("--version")) {
+if (process.argv.includes("--version") && !process.env.TEE_COMMAND) {
   process.stdout.write("codex-cli 0.160.1\n");
   process.exit(0);
 }
-const child = spawn(process.execPath, [target, ...process.argv.slice(2)], { stdio: ["pipe", "pipe", "inherit"] });
+// TEE_COMMAND (JSON array) replaces "node TEE_TARGET"; TEE_CRASH_METHOD crashes on that method too.
+const command = process.env.TEE_COMMAND ? JSON.parse(process.env.TEE_COMMAND) : [process.execPath, target];
+const crashMethod = process.env.TEE_CRASH_METHOD || "debug/crash";
+const child = spawn(command[0], [...command.slice(1), ...process.argv.slice(2)], { stdio: ["pipe", "pipe", "inherit"] });
 const record = (dir, line) => {
   let msg;
   try {
@@ -37,7 +40,7 @@ const lines = (stream, handle) => {
 };
 lines(process.stdin, (line) => {
   const msg = record("out", line);
-  if (msg && msg.method === "debug/crash") {
+  if (msg && msg.method === crashMethod) {
     process.stderr.write("thread 'main' panicked at src/server.rs:10:5: simulated crash\n");
     process.exit(101);
   }

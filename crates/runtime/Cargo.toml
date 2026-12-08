@@ -1,0 +1,23 @@
+[package]
+name = "codebot-runtime"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Agent runtime pure sub-modules (S6): plan continuation, context-compaction budget, usage pricing"
+
+[lib]
+name = "codebot_runtime"
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[features]
+# Off by default: nothing in the app calls this crate until the adapter is wired.
+default = []
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+fancy-regex = "0.14"

@@ -41,3 +41,23 @@ Reference code: `crates/bridge/src/runtime.rs` and `crates/bridge/src/server.rs`
 | `Fiber.interrupt` | `CancellationToken::cancel` |
 | `Effect.forkScoped` | `JoinSet::spawn` owned by the service |
 | `Effect.timeout` on release | `tokio::time::timeout` in `shutdown` |
+
+## One sidecar, several services (decision D8, phase 3)
+
+The binary `codebot-core` now lives in crate `crates/core` (the bridge crate is a library; `bridge::sidecar::run` is the shared main loop).
+`codebot_core::Services::register()` puts these into the one endpoint registry:
+
+| Prefix | Crate | Notes |
+| --- | --- | --- |
+| `explorer:*`, `workspace:*` | codebot-workspace | `Workspace::close()` runs as the cleanup step (watchers, local server children) before the supervisor stops. |
+| `catalog:*` | codebot-catalog | Pure functions, run in `spawn_blocking`. |
+| `os:<method>` | codebot-os `Host` | Same method names as `codebot-os-host`; launcher output is the event `os:launcher`. |
+
+Why one sidecar and not one process per crate: a single stdio pipe and supervisor, one shutdown order, one restart policy, and less RAM (the target machines are small).
+A crate that is risky or needs its own lifetime (the DB host, providers, claude) keeps its own process. The db host already has one.
+
+Routing in TypeScript (`src/main/rust-bridge/index.ts`): `CODEBOT_RUST_CORE=1` starts the sidecar; `CODEBOT_RUST_GROUPS=a,b` names IPC groups.
+Most groups are routed by channel (`routeGroupToRust`: the renderer payload goes to the endpoint with the same channel name, TS fallback on "no such endpoint").
+`explorer` is routed inside its service (`routeExplorerToRust` -> `withRustExplorer`), because Rust needs the agent's folders and git PATH, which only TypeScript knows.
+The IPC handler (sender check, decoder, local or remote server choice) still runs in TypeScript, and every call falls back to the TS service if Rust is not ready.
+Known limit: the sidecar keeps one watcher set per agent, so two windows watching the same agent share it (the last `expanded` list wins).

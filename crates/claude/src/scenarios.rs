@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use std::{path::{Path, PathBuf}, sync::Arc, time::Duration};
 
 pub const SCENARIOS: &[&str] =
-    &["plain", "tool_allow", "tool_deny", "hook_block", "interrupt", "resume", "image", "mcp", "usage", "session_list"];
+    &["plain", "tool_allow", "tool_deny", "hook_block", "interrupt", "resume", "image", "mcp", "usage", "session_list", "set_model", "set_permission_mode", "compaction", "elicitation"];
 
 const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==";
 
@@ -30,6 +30,9 @@ impl Handler for ProbeHandler {
             Mode::Deny => PermissionDecision::Deny { message: "Denied by probe.".into(), interrupt: false },
             _ => PermissionDecision::Allow { updated_input: None },
         }
+    }
+    async fn elicitation(&self, _request: Value) -> Value {
+        json!({"action": "accept", "content": {"answer": "mango"}})
     }
     async fn hook(&self, _id: &str, _input: Value) -> Value {
         if self.0 == Mode::HookBlock { json!({"decision":"block","reason":"Blocked by probe hook."}) } else { json!({}) }
@@ -204,6 +207,20 @@ pub async fn run(env: &Env, name: &str) -> Result<(), String> {
             o.tools = Some(vec![]);
             run_one(env, name, 0, o, Mode::Allow, text("Reply with exactly: ok"), true).await.map(|_| ())
         }
+        "set_model" | "set_permission_mode" | "compaction" => two_turns(env, name).await,
+        "elicitation" => {
+            let mut o = base(env, name).map_err(|e| e.to_string())?;
+            o.tools = Some(vec![]);
+            o.permission_prompts = true;
+            let server = Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/recorder/elicit-server.mjs");
+            let cfg = o.cwd.join("mcp.json");
+            let body = json!({"mcpServers": {"elicit": {"type": "stdio", "command": "node", "args": [server]}}});
+            std::fs::write(&cfg, body.to_string()).map_err(|e| e.to_string())?;
+            o.mcp_config_file = Some(cfg);
+            run_one(env, name, 0, o, Mode::Allow, text("Call the ask tool of the elicit MCP server, then reply with the answer it returns."), false)
+                .await
+                .map(|_| ())
+        }
         "session_list" => {
             let dir = env.work_root.join("plain");
             let list = sessions::list_sessions(&sessions::default_config_dir(), &dir).map_err(|e| e.to_string())?;
@@ -217,6 +234,43 @@ pub async fn run(env: &Env, name: &str) -> Result<(), String> {
         }
         other => Err(format!("unknown scenario {other}")),
     }
+}
+
+/// Two user turns on one session with a control request in between (set_model, set_permission_mode) or a
+/// `/compact` second turn. Mirrors `runTwo` in golden/recorder/record.mjs.
+async fn two_turns(env: &Env, name: &str) -> Result<(), String> {
+    let mut o = base(env, name).map_err(|e| e.to_string())?;
+    let (first, second) = match name {
+        "set_model" => ("Reply with exactly: one", "Reply with exactly: two"),
+        "set_permission_mode" => (
+            "Reply with exactly: one",
+            "Use the Write tool to create out.txt in the current directory containing the word hi, then reply: done.",
+        ),
+        _ => ("Remember the secret word: kiwi. Reply with: ok", "/compact"),
+    };
+    o.tools = Some(if name == "set_permission_mode" { vec!["Write".into()] } else { vec![] });
+    o.permission_prompts = name == "set_permission_mode";
+    let trace_path = env.out_dir.join(format!("{name}.jsonl"));
+    let trace = Arc::new(TraceSink::create(&trace_path).map_err(|e| e.to_string())?);
+    if let Some(k) = &env.segment_env {
+        o.env.push((k.clone(), "0".into()));
+    }
+    let mut s = ClaudeSession::start(o, Arc::new(ProbeHandler(Mode::Allow)), Some(trace)).await.map_err(|e| e.to_string())?;
+    s.send_user(json!(first)).await.map_err(|e| e.to_string())?;
+    run_turn(&mut s, async |_: &ClaudeSession, _: &Value| {}).await?;
+    match name {
+        "set_model" => {
+            s.set_model(Some("haiku")).await.map_err(|e| e.to_string())?;
+        }
+        "set_permission_mode" => {
+            s.set_permission_mode("acceptEdits").await.map_err(|e| e.to_string())?;
+        }
+        _ => {}
+    }
+    s.send_user(json!(second)).await.map_err(|e| e.to_string())?;
+    let r = run_turn(&mut s, async |_: &ClaudeSession, _: &Value| {}).await;
+    s.close().await;
+    r.map(|_| ())
 }
 
 pub fn work_root_default() -> PathBuf {
