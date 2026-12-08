@@ -49,6 +49,15 @@ impl TurnError {
     }
 }
 
+/// What the turn knows about a tool call (see [`TurnMapper::tool_facts`]).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ToolFacts {
+    pub kind: Option<String>,
+    pub title: Option<String>,
+    pub locations: Option<Value>,
+    pub raw_input: Option<Value>,
+}
+
 /// Inputs of one turn.
 #[derive(Debug, Clone)]
 pub struct TurnOptions {
@@ -94,6 +103,7 @@ pub struct TurnMapper {
     tool_names: Vec<(String, String)>,
     tool_kinds: Vec<(String, String)>,
     tool_items: Vec<(String, Map<String, Value>)>,
+    tool_locations: Vec<(String, Value)>,
     received_output: bool,
     reasoned: bool,
     showed_plan_or_compaction: bool,
@@ -126,6 +136,7 @@ impl TurnMapper {
             tool_names: Vec::new(),
             tool_kinds: Vec::new(),
             tool_items: Vec::new(),
+            tool_locations: Vec::new(),
             received_output: false,
             reasoned: false,
             showed_plan_or_compaction: false,
@@ -555,6 +566,12 @@ impl TurnMapper {
         {
             item.insert("error".into(), content.clone());
         }
+        if let Some(locations) = update.get("locations").and_then(Value::as_array).filter(|l| !l.is_empty()) {
+            match self.tool_locations.iter_mut().find(|(k, _)| *k == id) {
+                Some(entry) => entry.1 = json!(locations),
+                None => self.tool_locations.push((id.clone(), json!(locations))),
+            }
+        }
         match self.tool_items.iter_mut().find(|(k, _)| *k == id) {
             Some(entry) => entry.1 = item.clone(),
             None => self.tool_items.push((id.clone(), item.clone())),
@@ -579,6 +596,7 @@ impl TurnMapper {
         if done {
             self.messages.push(Value::Object(item.clone()));
             self.tool_items.retain(|(k, _)| *k != id);
+            self.tool_locations.retain(|(k, _)| *k != id);
             self.count_repeated_failure(if reported.as_deref() == Some("failed") { Some(&item) } else { None });
         }
     }
@@ -691,6 +709,7 @@ impl TurnMapper {
         for (_, item) in std::mem::take(&mut self.tool_items) {
             self.messages.push(Value::Object(item));
         }
+        self.tool_locations.clear();
         self.drop_streamed_copy();
         let answer = self.text.clone();
         let failure_report = status == "failed"
@@ -711,6 +730,30 @@ impl TurnMapper {
             ));
         }
         out.push(note("turn/completed", json!({"threadId": self.thread(), "turn": {"id": self.turn(), "status": status}})));
+    }
+
+    /// Tool facts a permission request may lack: kind, title, locations and input of an open tool call.
+    pub fn tool_facts(&self, tool_call_id: &str) -> ToolFacts {
+        ToolFacts {
+            kind: Self::remembered(&self.tool_kinds, tool_call_id),
+            title: Self::remembered(&self.tool_names, tool_call_id),
+            locations: self.tool_locations.iter().find(|(k, _)| k == tool_call_id).map(|(_, v)| v.clone()),
+            raw_input: self
+                .tool_items
+                .iter()
+                .find(|(k, _)| k == tool_call_id)
+                .and_then(|(_, item)| item.get("arguments").cloned()),
+        }
+    }
+
+    /// True once the turn is ending (permission requests are then cancelled).
+    pub fn is_completing(&self) -> bool {
+        self.completing
+    }
+
+    /// Whether the user stopped this turn.
+    pub fn is_stopped(&self) -> bool {
+        self.stopped
     }
 
     /// Items the turn produced so far (for history persistence).

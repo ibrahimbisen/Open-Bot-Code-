@@ -12,13 +12,14 @@ workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "io-std", "sync", "time", "fs"] }
 tokio-util = "0.7"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
 sha2 = "0.10"
 base64 = "0.22"
 uuid = { version = "1", features = ["v4"] }
 regex = "1"
 fancy-regex = "0.14"
+url = "2"
 
 [[bin]]
 name = "provider-probe"

@@ -1,0 +1,189 @@
+{
+ "steers": [
+  {
+   "init": {},
+   "steers": false
+  },
+  {
+   "init": {
+    "_meta": null
+   },
+   "steers": false
+  },
+  {
+   "init": {
+    "_meta": {
+     "steering": {
+      "supported": true
+     }
+    }
+   },
+   "steers": true
+  },
+  {
+   "init": {
+    "_meta": {
+     "steering": {
+      "supported": "yes"
+     }
+    }
+   },
+   "steers": false
+  },
+  {
+   "init": {
+    "_meta": {
+     "steering": true
+    }
+   },
+   "steers": false
+  },
+  {
+   "init": {
+    "_meta": {}
+   },
+   "steers": false
+  },
+  {
+   "init": {
+    "_meta": {
+     "steering": {
+      "supported": false
+     }
+    }
+   },
+   "steers": false
+  }
+ ],
+ "blocks": [
+  {
+   "type": "text",
+   "text": "go left"
+  }
+ ],
+ "steps": [
+  {
+   "answer": {},
+   "calls": [
+    {
+     "method": "_session/steering",
+     "params": {
+      "sessionId": "s1",
+      "prompt": [
+       {
+        "type": "text",
+        "text": "go left"
+       }
+      ]
+     }
+    }
+   ],
+   "ok": true,
+   "error": null
+  },
+  {
+   "answer": {
+    "outcome": "promptRequired"
+   },
+   "calls": [
+    {
+     "method": "_session/steering",
+     "params": {
+      "sessionId": "s1",
+      "prompt": [
+       {
+        "type": "text",
+        "text": "go left"
+       }
+      ]
+     }
+    }
+   ],
+   "ok": false,
+   "error": "The active turn changed before this message could be steered."
+  },
+  {
+   "answer": {
+    "outcome": "steered"
+   },
+   "calls": [
+    {
+     "method": "_session/steering",
+     "params": {
+      "sessionId": "s1",
+      "prompt": [
+       {
+        "type": "text",
+        "text": "go left"
+       }
+      ]
+     }
+    }
+   ],
+   "ok": true,
+   "error": null
+  },
+  {
+   "answer": {
+    "outcome": 5
+   },
+   "calls": [
+    {
+     "method": "_session/steering",
+     "params": {
+      "sessionId": "s1",
+      "prompt": [
+       {
+        "type": "text",
+        "text": "go left"
+       }
+      ]
+     }
+    }
+   ],
+   "ok": true,
+   "error": null
+  },
+  {
+   "answer": null,
+   "calls": [
+    {
+     "method": "_session/steering",
+     "params": {
+      "sessionId": "s1",
+      "prompt": [
+       {
+        "type": "text",
+        "text": "go left"
+       }
+      ]
+     }
+    }
+   ],
+   "ok": true,
+   "error": null
+  },
+  {
+   "answer": {
+    "outcome": "promptRequired",
+    "extra": 1
+   },
+   "calls": [
+    {
+     "method": "_session/steering",
+     "params": {
+      "sessionId": "s1",
+      "prompt": [
+       {
+        "type": "text",
+        "text": "go left"
+       }
+      ]
+     }
+    }
+   ],
+   "ok": false,
+   "error": "The active turn changed before this message could be steered."
+  }
+ ]
+}

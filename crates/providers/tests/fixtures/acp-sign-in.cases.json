@@ -1,0 +1,3173 @@
+[
+ {
+  "name": "login ok",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "result": {}
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "result": {}
+    }
+   }
+  ],
+  "ok": true,
+  "message": null,
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "login with unlisted method",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "other",
+        "name": "other"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "other",
+        "name": "other"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "This provider does not offer this sign-in on this computer. Update the provider, then try again.",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "login without method list",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1
+     }
+    },
+    "authenticate": {
+     "result": {}
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "result": {}
+    }
+   }
+  ],
+  "ok": true,
+  "message": null,
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "authenticate error with reason",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "error": {
+      "code": -32603,
+      "message": "Bad token: sk-1234",
+      "data": {
+       "details": "  account   suspended \n today "
+      }
+     }
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "error": {
+      "code": -32603,
+      "message": "Bad token: sk-1234",
+      "data": {
+       "details": "  account   suspended \n today "
+      }
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The sign-in did not complete: account suspended today",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "authenticate error plain message",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "error": {
+      "code": -32603,
+      "message": "Denied"
+     }
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "error": {
+      "code": -32603,
+      "message": "Denied"
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The sign-in did not complete: Denied",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "authenticate error empty",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "error": {
+      "code": -32603,
+      "message": ""
+     }
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "error": {
+      "code": -32603,
+      "message": ""
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The sign-in did not complete.",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "authenticate long reason",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "error": {
+      "code": -32603,
+      "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     }
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "error": {
+      "code": -32603,
+      "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The sign-in did not complete: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "network failure",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "error": {
+      "code": -32603,
+      "message": "dial tcp 1.2.3.4:443: connect: connection refused"
+     }
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "error": {
+      "code": -32603,
+      "message": "dial tcp 1.2.3.4:443: connect: connection refused"
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The sign-in could not reach the provider's server. Check the network connection and the DNS settings of the computer that runs OpenBot Code, then try again.",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "network failure dns",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "error": {
+      "code": -32603,
+      "message": "lookup auth.example.com on 10.0.0.1:53: no such host"
+     }
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "error": {
+      "code": -32603,
+      "message": "lookup auth.example.com on 10.0.0.1:53: no such host"
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The sign-in could not reach the provider's server. Check the network connection and the DNS settings of the computer that runs OpenBot Code, then try again.",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "no browser",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "error": {
+      "code": -32603,
+      "message": "x",
+      "data": {
+       "details": "No browser is available here, sorry"
+      }
+     }
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "error": {
+      "code": -32603,
+      "message": "x",
+      "data": {
+       "details": "No browser is available here, sorry"
+      }
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "This computer has no browser for the Google sign-in. Choose Log in with code, open the link on any device, then paste the code.",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "initialize error",
+  "script": {
+   "responses": {
+    "initialize": {
+     "error": {
+      "code": -32603,
+      "message": "Unsupported protocol"
+     }
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "error": {
+      "code": -32603,
+      "message": "Unsupported protocol"
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The sign-in did not complete: Unsupported protocol",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "logout then login",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {
+       "auth": {
+        "logout": {}
+       }
+      }
+     }
+    },
+    "logout": {
+     "result": {}
+    },
+    "authenticate": {
+     "result": {}
+    }
+   }
+  },
+  "options": {
+   "logout": true
+  },
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {
+       "auth": {
+        "logout": {}
+       }
+      }
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 3,
+     "method": "logout",
+     "params": {}
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 3,
+     "result": {}
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "result": {}
+    }
+   }
+  ],
+  "ok": true,
+  "message": null,
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "logout without capability logs in",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "result": {}
+    }
+   }
+  },
+  "options": {
+   "logout": true
+  },
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "result": {}
+    }
+   }
+  ],
+  "ok": true,
+  "message": null,
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "logout only",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "zzz",
+        "name": "zzz"
+       }
+      ],
+      "agentCapabilities": {
+       "auth": {
+        "logout": {}
+       }
+      }
+     }
+    },
+    "logout": {
+     "result": {}
+    }
+   }
+  },
+  "options": {
+   "logoutOnly": true
+  },
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "zzz",
+        "name": "zzz"
+       }
+      ],
+      "agentCapabilities": {
+       "auth": {
+        "logout": {}
+       }
+      }
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 3,
+     "method": "logout",
+     "params": {}
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 3,
+     "result": {}
+    }
+   }
+  ],
+  "ok": true,
+  "message": null,
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "logout only no capability",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   }
+  },
+  "options": {
+   "logoutOnly": true
+  },
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The sign-out did not complete.",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "logout only extension method",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "_vendor/signOut": {
+     "result": {}
+    }
+   }
+  },
+  "options": {
+   "logoutOnly": true,
+   "signOutMethod": "_vendor/signOut"
+  },
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 3,
+     "method": "_vendor/signOut",
+     "params": {}
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 3,
+     "result": {}
+    }
+   }
+  ],
+  "ok": true,
+  "message": null,
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "logout only error with reason",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {
+       "auth": {
+        "logout": {}
+       }
+      }
+     }
+    },
+    "logout": {
+     "error": {
+      "code": -32603,
+      "message": "x",
+      "data": {
+       "details": "Server said no"
+      }
+     }
+    }
+   }
+  },
+  "options": {
+   "logoutOnly": true
+  },
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {
+       "auth": {
+        "logout": {}
+       }
+      }
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 3,
+     "method": "logout",
+     "params": {}
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 3,
+     "error": {
+      "code": -32603,
+      "message": "x",
+      "data": {
+       "details": "Server said no"
+      }
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The sign-out did not complete: Server said no",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "logout only error without reason",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {
+       "auth": {
+        "logout": {}
+       }
+      }
+     }
+    },
+    "logout": {
+     "error": {
+      "code": -32603,
+      "message": ""
+     }
+    }
+   }
+  },
+  "options": {
+   "logoutOnly": true
+  },
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {
+       "auth": {
+        "logout": {}
+       }
+      }
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 3,
+     "method": "logout",
+     "params": {}
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 3,
+     "error": {
+      "code": -32603,
+      "message": ""
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The sign-out did not complete.",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "delegated sign in",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": [
+     {
+      "result": {
+       "_meta": {
+        "m1": {
+         "signInUrl": "https://login.example.com/a?x=1",
+         "attemptId": "att-1"
+        }
+       }
+      }
+     },
+     {
+      "result": {
+       "_meta": {
+        "m1": {
+         "status": "completed"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "options": {},
+  "delegated": true,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false,
+       "_meta": {
+        "m1": true
+       }
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1",
+      "_meta": {
+       "action": "start"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "result": {
+      "_meta": {
+       "m1": {
+        "signInUrl": "https://login.example.com/a?x=1",
+        "attemptId": "att-1"
+       }
+      }
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 4,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1",
+      "_meta": {
+       "action": "complete",
+       "attemptId": "att-1"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 4,
+     "result": {
+      "_meta": {
+       "m1": {
+        "status": "completed"
+       }
+      }
+     }
+    }
+   }
+  ],
+  "ok": true,
+  "message": null,
+  "opened": [],
+  "urls": [
+   "https://login.example.com/a?x=1"
+  ],
+  "platform": "darwin"
+ },
+ {
+  "name": "delegated no link",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "result": {
+      "_meta": {
+       "m1": {
+        "signInUrl": "http://login.example.com/",
+        "attemptId": "att-1"
+       }
+      }
+     }
+    }
+   }
+  },
+  "options": {},
+  "delegated": true,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false,
+       "_meta": {
+        "m1": true
+       }
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1",
+      "_meta": {
+       "action": "start"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "result": {
+      "_meta": {
+       "m1": {
+        "signInUrl": "http://login.example.com/",
+        "attemptId": "att-1"
+       }
+      }
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The provider did not show a sign-in link. Try again.",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "delegated link with password",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "result": {
+      "_meta": {
+       "m1": {
+        "signInUrl": "https://u:p@login.example.com/",
+        "attemptId": "att-1"
+       }
+      }
+     }
+    }
+   }
+  },
+  "options": {},
+  "delegated": true,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false,
+       "_meta": {
+        "m1": true
+       }
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1",
+      "_meta": {
+       "action": "start"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "result": {
+      "_meta": {
+       "m1": {
+        "signInUrl": "https://u:p@login.example.com/",
+        "attemptId": "att-1"
+       }
+      }
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The provider did not show a sign-in link. Try again.",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "delegated no attempt id",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "result": {
+      "_meta": {
+       "m1": {
+        "signInUrl": "https://login.example.com/"
+       }
+      }
+     }
+    }
+   }
+  },
+  "options": {},
+  "delegated": true,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false,
+       "_meta": {
+        "m1": true
+       }
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1",
+      "_meta": {
+       "action": "start"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "result": {
+      "_meta": {
+       "m1": {
+        "signInUrl": "https://login.example.com/"
+       }
+      }
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The provider did not show a sign-in link. Try again.",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "delegated not completed",
+  "script": {
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": [
+     {
+      "result": {
+       "_meta": {
+        "m1": {
+         "signInUrl": "https://login.example.com/",
+         "attemptId": "a"
+        }
+       }
+      }
+     },
+     {
+      "result": {
+       "_meta": {
+        "m1": {
+         "status": "pending"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "options": {},
+  "delegated": true,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false,
+       "_meta": {
+        "m1": true
+       }
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1",
+      "_meta": {
+       "action": "start"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "result": {
+      "_meta": {
+       "m1": {
+        "signInUrl": "https://login.example.com/",
+        "attemptId": "a"
+       }
+      }
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 4,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1",
+      "_meta": {
+       "action": "complete",
+       "attemptId": "a"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 4,
+     "result": {
+      "_meta": {
+       "m1": {
+        "status": "pending"
+       }
+      }
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The sign-in did not complete.",
+  "opened": [],
+  "urls": [
+   "https://login.example.com/"
+  ],
+  "platform": "darwin"
+ },
+ {
+  "name": "agent asks first",
+  "script": {
+   "firstRequest": true,
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "result": {}
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 900,
+     "method": "fs/read_text_file",
+     "params": {}
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 900,
+     "error": {
+      "code": -32601,
+      "message": "Method not found"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "result": {}
+    }
+   }
+  ],
+  "ok": true,
+  "message": null,
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "agent exits",
+  "script": {
+   "exitAfter": "initialize",
+   "silent": [],
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   "silentAuth": true
+  },
+  "options": {},
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The sign-in stopped before it was complete.",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "no start timeout",
+  "script": {
+   "silent": [
+    "initialize"
+   ]
+  },
+  "options": {},
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": 400,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The provider did not start, so the sign-in could not begin. Try again, or restart OpenBot Code.",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "timeout after start",
+  "script": {
+   "silent": [
+    "authenticate"
+   ],
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": null,
+  "timeoutMs": 600,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The sign-in timed out.",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "google page opened",
+  "script": {
+   "delayMs": 700,
+   "openOn": {
+    "method": "authenticate",
+    "url": "https://accounts.google.com/o/oauth2/v2/auth?client_id=1&scope=a%20b"
+   },
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "result": {}
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": "google",
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "result": {}
+    }
+   }
+  ],
+  "ok": true,
+  "message": null,
+  "opened": [
+   "https://accounts.google.com/o/oauth2/v2/auth?client_id=1&scope=a+b&prompt=select_account"
+  ],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "google page with prompt",
+  "script": {
+   "delayMs": 700,
+   "openOn": {
+    "method": "authenticate",
+    "url": "https://accounts.google.com/o/oauth2/auth?prompt=consent&x=1&prompt=login"
+   },
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "result": {}
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": "google",
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "result": {}
+    }
+   }
+  ],
+  "ok": true,
+  "message": null,
+  "opened": [
+   "https://accounts.google.com/o/oauth2/auth?prompt=consent+select_account&x=1"
+  ],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "google page with none prompt",
+  "script": {
+   "delayMs": 700,
+   "openOn": {
+    "method": "authenticate",
+    "url": "https://accounts.google.com/o/oauth2/auth?prompt=none"
+   },
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "result": {}
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": "google",
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "result": {}
+    }
+   }
+  ],
+  "ok": true,
+  "message": null,
+  "opened": [
+   "https://accounts.google.com/o/oauth2/auth?prompt=none"
+  ],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "google page wrong site",
+  "script": {
+   "openOn": {
+    "method": "authenticate",
+    "url": "https://evil.example.com/o/oauth2/auth"
+   },
+   "silent": [
+    "authenticate"
+   ],
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": "google",
+  "timeoutMs": 1500,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "Gemini could not open the sign-in page in your browser. Check your default browser, then connect again.",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "devin page opened",
+  "script": {
+   "delayMs": 700,
+   "openOn": {
+    "method": "authenticate",
+    "url": "https://APP.devin.ai/login?a=1 2"
+   },
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    },
+    "authenticate": {
+     "result": {}
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": "devin",
+  "timeoutMs": null,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 2,
+     "result": {}
+    }
+   }
+  ],
+  "ok": true,
+  "message": null,
+  "opened": [
+   "https://app.devin.ai/login?a=1%202"
+  ],
+  "urls": [],
+  "platform": "darwin"
+ },
+ {
+  "name": "devin page wrong site",
+  "script": {
+   "openOn": {
+    "method": "authenticate",
+    "url": "https://app.devin.ai.evil.com/x"
+   },
+   "silent": [
+    "authenticate"
+   ],
+   "responses": {
+    "initialize": {
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   }
+  },
+  "options": {},
+  "delegated": false,
+  "opener": "devin",
+  "timeoutMs": 1500,
+  "wire": [
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": 1,
+      "clientCapabilities": {
+       "fs": {
+        "readTextFile": false,
+        "writeTextFile": false
+       },
+       "terminal": false
+      },
+      "clientInfo": {
+       "name": "codebot",
+       "title": "CodeBot",
+       "version": "0.1.0"
+      }
+     }
+    }
+   },
+   {
+    "dir": "a2c",
+    "msg": {
+     "id": 1,
+     "result": {
+      "protocolVersion": 1,
+      "authMethods": [
+       {
+        "id": "m1",
+        "name": "m1"
+       }
+      ],
+      "agentCapabilities": {}
+     }
+    }
+   },
+   {
+    "dir": "c2a",
+    "msg": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "authenticate",
+     "params": {
+      "methodId": "m1"
+     }
+    }
+   }
+  ],
+  "ok": false,
+  "message": "The sign-in did not complete.",
+  "opened": [],
+  "urls": [],
+  "platform": "darwin"
+ }
+]

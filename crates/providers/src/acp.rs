@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncWrite};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 
 use crate::codex::ClientError;
 use crate::process::{ProviderProcess, SpawnSpec, codex_environment, spawn_provider};
@@ -54,6 +54,8 @@ struct Session {
     generation: u64,
     peer: RpcPeer,
     process: Option<Arc<ProviderProcess>>,
+    /// Asks the pump to forward everything the peer already received (see [`AcpClient::barrier`]).
+    barrier: mpsc::UnboundedSender<oneshot::Sender<()>>,
 }
 
 #[derive(Default)]
@@ -101,8 +103,8 @@ impl AcpClient {
             .map_err(|error| ClientError::NotRunning(format!("{} could not start: {error}", config.label)))?;
         let process = Arc::new(spawned.process);
         let (peer, incoming) = RpcPeer::jsonrpc2(&config.label, spawned.stdout, spawned.stdin);
-        let generation = self.begin(peer, Some(process.clone()));
-        self.pump(generation, incoming);
+        let (generation, barrier) = self.begin(peer, Some(process.clone()));
+        self.pump(generation, incoming, barrier);
         let events = self.inner.events.clone();
         let mut diagnostics = spawned.diagnostics;
         tokio::spawn(async move {
@@ -125,43 +127,85 @@ impl AcpClient {
         W: AsyncWrite + Unpin + Send + 'static,
     {
         let (peer, incoming) = RpcPeer::jsonrpc2(&self.inner.config.label, reader, writer);
-        let generation = self.begin(peer, None);
-        self.pump(generation, incoming);
+        let (generation, barrier) = self.begin(peer, None);
+        self.pump(generation, incoming, barrier);
     }
 
-    fn begin(&self, peer: RpcPeer, process: Option<Arc<ProviderProcess>>) -> u64 {
+    fn begin(&self, peer: RpcPeer, process: Option<Arc<ProviderProcess>>) -> (u64, mpsc::UnboundedReceiver<oneshot::Sender<()>>) {
         let mut state = self.inner.state.lock().unwrap();
         state.stopping = false;
         state.generation += 1;
         let generation = state.generation;
-        state.session = Some(Session { generation, peer, process });
-        generation
+        let (barrier_tx, barrier_rx) = mpsc::unbounded_channel();
+        state.session = Some(Session { generation, peer, process, barrier: barrier_tx });
+        (generation, barrier_rx)
     }
 
-    fn pump(&self, generation: u64, mut incoming: mpsc::UnboundedReceiver<Incoming>) {
+    /// Resolves once every message the agent sent before now has been put on the event channel.
+    /// A prompt answer can overtake the `session/update`s before it (the answer resolves in the
+    /// reader, the updates travel through the pump); call this after a request returns, before
+    /// treating its updates as complete.
+    pub async fn barrier(&self) {
+        let sender = self.inner.state.lock().unwrap().session.as_ref().map(|s| s.barrier.clone());
+        let Some(sender) = sender else { return };
+        let (ack, done) = oneshot::channel();
+        if sender.send(ack).is_ok() {
+            let _ = done.await;
+        }
+    }
+
+    fn pump(
+        &self,
+        generation: u64,
+        mut incoming: mpsc::UnboundedReceiver<Incoming>,
+        mut barrier: mpsc::UnboundedReceiver<oneshot::Sender<()>>,
+    ) {
         let client = self.clone();
         tokio::spawn(async move {
-            while let Some(message) = incoming.recv().await {
-                let event = match message {
-                    Incoming::Notification { method, params } if method == "session/update" => AcpEvent::Update {
-                        session_id: params.get("sessionId").and_then(Value::as_str).unwrap_or_default().to_owned(),
-                        update: params.get("update").cloned().unwrap_or(Value::Null),
-                    },
-                    Incoming::Notification { method, params } => AcpEvent::Notification { method, params },
-                    Incoming::Request { id, method, params } => AcpEvent::Request { id, method, params },
-                    Incoming::Closed(reason) => {
-                        if reason != "closed" || client.process_of(generation).is_none() {
-                            client.fail(generation, RpcError::Closed(reason));
+            loop {
+                let message = tokio::select! {
+                    biased;
+                    Some(ack) = barrier.recv() => {
+                        // Everything already received is in `incoming`: forward it, then answer.
+                        while let Ok(message) = incoming.try_recv() {
+                            if !client.forward(generation, message) {
+                                break;
+                            }
                         }
-                        break;
+                        let _ = ack.send(());
+                        continue;
                     }
+                    message = incoming.recv() => message,
                 };
-                if !client.is_current(generation) {
+                let Some(message) = message else { break };
+                if !client.forward(generation, message) {
                     break;
                 }
-                let _ = client.inner.events.send(event);
             }
         });
+    }
+
+    /// Turns one incoming message into an event; false when the pump must stop.
+    fn forward(&self, generation: u64, message: Incoming) -> bool {
+        let event = match message {
+            Incoming::Notification { method, params } if method == "session/update" => AcpEvent::Update {
+                session_id: params.get("sessionId").and_then(Value::as_str).unwrap_or_default().to_owned(),
+                update: params.get("update").cloned().unwrap_or(Value::Null),
+            },
+            Incoming::Notification { method, params } => AcpEvent::Notification { method, params },
+            Incoming::Request { id, method, params } => AcpEvent::Request { id, method, params },
+            Incoming::Closed(reason) => {
+                if reason != "closed" || self.process_of(generation).is_none() {
+                    self.fail(generation, RpcError::Closed(reason));
+                }
+                return false;
+            }
+        };
+        if !self.is_current(generation) {
+            return false;
+        }
+        let _ = self.inner.events.send(event);
+        true
     }
 
     fn is_current(&self, generation: u64) -> bool {

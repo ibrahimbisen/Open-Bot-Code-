@@ -12,8 +12,32 @@ const promptText = (params) =>
     .join("")
     .replace(/^[\s\S]*<\/codebot-developer-instructions>/u, "")
     .trim();
+let nextAsk = 1000;
+const asks = new Map();
+function ask(method, params) {
+  const id = nextAsk++;
+  return new Promise((resolve) => {
+    asks.set(id, resolve);
+    write({ id, method, params });
+  });
+}
+async function runScenario(id, params, scenario) {
+  for (const update of scenario.updates || []) {
+    if (update.$ask) {
+      const sent = JSON.parse(JSON.stringify(update.$ask.params).replaceAll("$session", params.sessionId));
+      const reply = await ask(update.$ask.method, sent);
+      write({ method: "session/update", params: { sessionId: params.sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `${update.$ask.name}: ${JSON.stringify(reply.error ?? reply.result)}\n` } } } });
+    } else write({ method: "session/update", params: { sessionId: params.sessionId, update } });
+  }
+  setTimeout(() => write(scenario.error ? { id, error: scenario.error } : { id, result: scenario.result || { stopReason: "end_turn" } }), 20);
+}
 function handle(message) {
   const { id, method, params = {} } = message;
+  if (method === undefined && id !== undefined && asks.has(id)) {
+    asks.get(id)(message);
+    asks.delete(id);
+    return undefined;
+  }
   if (method === "initialize")
     return write({ id, result: { protocolVersion: 1, agentInfo: { name: "scripted", version: "0.0.0" }, agentCapabilities: { loadSession: false }, authMethods: [] } });
   if (method === "session/new") {
@@ -23,8 +47,7 @@ function handle(message) {
   if (method === "session/prompt") {
     const scenario = scenarios[promptText(params)];
     if (!scenario) return write({ id, error: { code: -32602, message: "no scenario" } });
-    for (const update of scenario.updates || []) write({ method: "session/update", params: { sessionId: params.sessionId, update } });
-    setTimeout(() => write(scenario.error ? { id, error: scenario.error } : { id, result: scenario.result || { stopReason: "end_turn" } }), 20);
+    void runScenario(id, params, scenario);
     return undefined;
   }
   if (id !== undefined) write({ id, result: {} });

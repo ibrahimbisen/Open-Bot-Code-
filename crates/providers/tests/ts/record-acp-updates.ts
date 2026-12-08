@@ -17,7 +17,7 @@ const tool = (id: string, extra: Json = {}) => ({ sessionUpdate: "tool_call", to
 const toolUpdate = (id: string, extra: Json = {}) => ({ sessionUpdate: "tool_call_update", toolCallId: id, ...extra });
 const ok = { stopReason: "end_turn", usage: { inputTokens: 10, outputTokens: 2, totalTokens: 12 } };
 
-interface Scenario { name: string; command: string; updates: Json[]; result?: Json; error?: Json }
+interface Scenario { name: string; command: string; updates: Json[]; result?: Json; error?: Json; answers?: Record<string, unknown>; cwd?: boolean }
 const scenarios: Scenario[] = [
   { name: "plain text", command: "fake", updates: [text("Hello "), text("world")] },
   { name: "empty answer", command: "fake", updates: [] },
@@ -72,9 +72,49 @@ const scenarios: Scenario[] = [
   { name: "kimi task tool", command: "kimi", updates: [tool("1:abc", { rawInput: { run_in_background: true } }), toolUpdate("1:abc", { status: "completed", rawOutput: "started" })] },
 ];
 
+const ask = (name: string, method: string, params: Json) => ({ $ask: { name, method, params: { sessionId: "$session", ...params } } });
+const options = [{ optionId: "allow_once", name: "Allow", kind: "allow_once" }, { optionId: "allow_always", name: "Always", kind: "allow_always" }, { optionId: "reject_once", name: "Reject", kind: "reject_once" }];
+const allowOnly = [{ optionId: "ao", name: "Allow", kind: "allow_once" }];
+const rejectOnly = [{ optionId: "ro", name: "Reject", kind: "reject_always" }];
+const accept = { decision: "accept" };
+const decline = { decision: "decline" };
+const permScenarios: Scenario[] = [
+  { name: "perm execute accept", command: "fake", updates: [ask("p", "session/request_permission", { toolCall: { toolCallId: "t1", title: "rm -rf build", kind: "execute", status: "pending", rawInput: "rm -rf build" }, options })], answers: { "item/commandExecution/requestApproval": accept } },
+  { name: "perm execute json input decline", command: "fake", updates: [ask("p", "session/request_permission", { toolCall: { toolCallId: "t1", title: "run", kind: "execute", rawInput: { cmd: ["ls", "-la"] } }, options })], answers: { "item/commandExecution/requestApproval": decline } },
+  { name: "perm approved decision", command: "fake", updates: [ask("p", "session/request_permission", { toolCall: { toolCallId: "t1", kind: "execute" }, options })], answers: { "item/commandExecution/requestApproval": { decision: "approved" } } },
+  { name: "perm edit one path", command: "fake", updates: [ask("p", "session/request_permission", { toolCall: { toolCallId: "t2", title: "Edit a.txt", kind: "edit", locations: [{ path: "a.txt" }, { path: "./a.txt" }], content: [{ type: "diff", path: "a.txt", oldText: "a", newText: "b" }] }, options })], answers: { "item/fileChange/requestApproval": accept }  },
+  { name: "perm edit two paths", command: "fake", updates: [ask("p", "session/request_permission", { toolCall: { toolCallId: "t2", title: "Edit", kind: "edit", locations: [{ path: "a.txt" }, { path: "sub/../b.txt" }] }, options })], answers: { "item/fileChange/requestApproval": accept }  },
+  { name: "perm delete no paths", command: "fake", updates: [ask("p", "session/request_permission", { toolCall: { toolCallId: "t2", title: "Delete", kind: "delete" }, options })], answers: { "item/fileChange/requestApproval": decline } },
+  { name: "perm move", command: "fake", updates: [ask("p", "session/request_permission", { toolCall: { toolCallId: "t2", title: "Move", kind: "move", locations: [{ path: "/x/y" }] }, options })], answers: { "item/fileChange/requestApproval": accept } },
+  { name: "perm other kind permissions object", command: "fake", updates: [ask("p", "session/request_permission", { toolCall: { toolCallId: "t3", title: "Read secrets", kind: "read" }, options })], answers: { "item/permissions/requestApproval": { permissions: { read: true } } } },
+  { name: "perm other kind empty permissions", command: "fake", updates: [ask("p", "session/request_permission", { toolCall: { toolCallId: "t3", title: "Read secrets" }, options })], answers: { "item/permissions/requestApproval": { permissions: {} } } },
+  { name: "perm only allow option declined", command: "fake", updates: [ask("p", "session/request_permission", { toolCall: { toolCallId: "t3", kind: "execute" }, options: allowOnly })], answers: { "item/commandExecution/requestApproval": decline } },
+  { name: "perm only reject option accepted", command: "fake", updates: [ask("p", "session/request_permission", { toolCall: { toolCallId: "t3", kind: "execute" }, options: rejectOnly })], answers: { "item/commandExecution/requestApproval": accept } },
+  { name: "perm no options", command: "fake", updates: [ask("p", "session/request_permission", { toolCall: { toolCallId: "t3", kind: "execute" }, options: [] })], answers: { "item/commandExecution/requestApproval": accept } },
+  { name: "perm allow always preferred when no once", command: "fake", updates: [ask("p", "session/request_permission", { toolCall: { toolCallId: "t3", kind: "execute" }, options: [{ optionId: "aa", name: "Always", kind: "allow_always" }, { optionId: "rr", name: "Never", kind: "reject_always" }] })], answers: { "item/commandExecution/requestApproval": accept } },
+  { name: "perm fills from earlier tool call", command: "fake", updates: [tool("t5", { title: "npm test", kind: "execute", rawInput: { command: "npm test" }, locations: [{ path: "/w/x" }] }), ask("p", "session/request_permission", { toolCall: { toolCallId: "t5" }, options })], answers: { "item/commandExecution/requestApproval": accept } },
+  { name: "perm fills edit from earlier tool call", command: "fake", updates: [tool("t6", { title: "Edit z", kind: "edit", locations: [{ path: "/w/z.txt" }] }), ask("p", "session/request_permission", { toolCall: { toolCallId: "t6" }, options })], answers: { "item/fileChange/requestApproval": accept } },
+  { name: "perm answer without decision", command: "fake", updates: [ask("p", "session/request_permission", { toolCall: { toolCallId: "t7", kind: "execute" }, options })], answers: { "item/commandExecution/requestApproval": {} } },
+];
+const elicit = (name: string, message: string, properties: Json, required: string[] = []) => ask(name, "elicitation/create", { mode: "form", message, requestedSchema: { type: "object", properties, required } });
+const elicitScenarios: Scenario[] = [
+  { name: "elicit plain string", command: "fake", updates: [elicit("e", "Need a name", { name: { type: "string", title: "Name", description: "Your name" } })], answers: { "item/tool/requestUserInput": { answers: { name: { answers: ["Ada"] } } } } },
+  { name: "elicit boolean and number", command: "fake", updates: [elicit("e", "Settings", { sure: { type: "boolean", title: "Sure?" }, count: { type: "integer", title: "Count" }, ratio: { type: "number" } })], answers: { "item/tool/requestUserInput": { answers: { sure: { answers: ["yes"] }, count: { answers: ["12"] }, ratio: { answers: ["x"] } } } } },
+  { name: "elicit enum and oneOf", command: "fake", updates: [elicit("e", "Pick", { color: { type: "string", enum: ["red", "green"] }, size: { type: "string", oneOf: [{ const: "s", title: "Small", description: "tiny" }, { const: "l", title: "Large" }] }, tags: { type: "array", items: { type: "string", enum: ["a", "b", "c"] } } })], answers: { "item/tool/requestUserInput": { answers: { color: { answers: ["green"] }, size: { answers: ["Large"] }, tags: { answers: ["a", "b"] } } } } },
+  { name: "elicit secret and custom field", command: "fake", updates: [elicit("e", "Login", { api_key: { type: "string", title: "API key" }, mode: { type: "string", enum: ["a", "b"] }, mode_custom: { type: "string" }, other_custom: { type: "string" } }, ["api_key"])], answers: { "item/tool/requestUserInput": { answers: { api_key: { answers: ["k"] }, mode: { answers: ["a"] } } } } },
+  { name: "elicit no fields", command: "fake", updates: [elicit("e", "Continue?", {})], answers: { "item/tool/requestUserInput": { answers: { response: { answers: ["ok"] } } } } },
+  { name: "elicit declined without answers", command: "fake", updates: [elicit("e", "Continue?", { x: { type: "string" } })], answers: { "item/tool/requestUserInput": {} } },
+  { name: "elicit empty answers", command: "fake", updates: [elicit("e", "Continue?", { x: { type: "string" } })], answers: { "item/tool/requestUserInput": { answers: { x: { answers: [] } } } } },
+  { name: "elicit many options", command: "fake", updates: [elicit("e", "Pick", { pick: { type: "string", enum: ["a", "b", "c", "d", "e", "f", "g"], description: "Choose one", title: "T".repeat(130) } })], answers: { "item/tool/requestUserInput": { answers: { pick: { answers: ["g"] } } } } },
+  { name: "elicit long labels", command: "fake", updates: [elicit("e", "m".repeat(2100), { pick: { type: "string", enum: ["L".repeat(130), "short"] } })], answers: { "item/tool/requestUserInput": { answers: { pick: { answers: ["L".repeat(120)] } } } } },
+  { name: "elicit boolean yes no", command: "fake", updates: [elicit("e", "ok?", { go: { type: "boolean" } })], answers: { "item/tool/requestUserInput": { answers: { go: { answers: ["No"] } } } } },
+];
+scenarios.push(...permScenarios, ...elicitScenarios);
+
 const dir = mkdtempSync(join(tmpdir(), "rec-acp-updates-"));
 const scriptPath = join(dir, "scenarios.json");
 writeFileSync(scriptPath, JSON.stringify(Object.fromEntries(scenarios.map((s) => [s.name, { updates: s.updates, result: s.result ?? ok, error: s.error }]))));
+let currentAnswers: Record<string, unknown> = {};
 const commands = new Map<string, string>();
 for (const s of scenarios) {
   if (commands.has(s.command)) continue;
@@ -100,7 +140,7 @@ for (const command of commands.keys()) {
   const waiters: Array<() => void> = [];
   const push = (event: Json) => { events.push(event); for (const w of waiters.splice(0)) w(); };
   client.on("notification", (n) => push({ event: "notification", method: n.method, params: n.params }));
-  client.on("request", (r) => push({ event: "request", method: r.method, params: r.params }));
+  client.on("request", (r) => { push({ event: "request", method: r.method, params: r.params }); client.respond(r.id, currentAnswers[r.method] ?? {}); });
   client.on("diagnostic", (message) => push({ event: "diagnostic", message }));
   const request = (method: string, params: unknown) => runCauseEffect(client.request(method, params, (v) => v));
   client.start();
@@ -111,6 +151,7 @@ for (const command of commands.keys()) {
     const started = (await request("thread/start", { model: "fake/default", cwd: workspace, runtimeWorkspaceRoots: [workspace] })) as { thread: { id: string } };
     const threadId = started.thread.id;
     events.length = 0;
+    currentAnswers = s.answers ?? {};
     const turn = (await request("turn/start", { threadId, model: "fake/default", input: [{ type: "text", text: s.name, text_elements: [] }] })) as { turn?: { id?: string } };
     const deadline = Date.now() + 15_000;
     while (!events.some((e) => e.event === "notification" && e.method === "turn/completed")) {
@@ -120,7 +161,7 @@ for (const command of commands.keys()) {
     await new Promise((done) => setTimeout(done, 50));
     const turnId = String(turn.turn?.id ?? "");
     const norm = (value: unknown) => JSON.parse(JSON.stringify(value).replaceAll(turnId, "<turn>").replaceAll(threadId, "<thread>").replaceAll(workspace, "/w").replace(/"promptId":"[^"]*"/g, '"promptId":"<id>"'));
-    cases.push({ name: s.name, command: s.command, label: "fake", updates: s.updates, result: s.result ?? ok, error: s.error ?? null, events: norm(events) });
+    cases.push({ name: s.name, command: s.command, label: "fake", cwd: workspace.replaceAll(workspace, "/w"), answers: s.answers ?? null, updates: s.updates, result: s.result ?? ok, error: s.error ?? null, events: norm(events) });
     console.log(s.name, "->", events.map((e) => e.method ?? e.event).join(" "));
   }
   await runCauseEffect(client.stop()).catch(() => undefined);
