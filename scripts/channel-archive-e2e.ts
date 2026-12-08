@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { SIDEBAR_UNASSIGNED_SECTION_ID } from "@codebot/contracts/ipc";
 import { en } from "@codebot/i18n";
 import type { Page } from "playwright-core";
 import { createChecks } from "./app-e2e-support";
@@ -12,7 +11,9 @@ const OUT = resolve(import.meta.dirname, `../.codebot-build/${NAME}`);
 const SERVER_ID = "local";
 const ARCHIVED_KEY = `codebot:archived-channels:${SERVER_ID}`;
 const SETTLE_MS = 120_000;
-const CHANNEL_NAME = `Archive check ${Date.now().toString(36).slice(-4)}`;
+const RUN_TAG = Date.now().toString(36).slice(-4);
+const CHANNEL_NAME = `Archive check ${RUN_TAG}`;
+const CONTROL_NAME = `Kept channel ${RUN_TAG}`;
 const FOLDER_NAME = "Archive check folder";
 
 const session = await connectChannelE2e("channel-archive-e2e");
@@ -25,10 +26,12 @@ page.on("pageerror", (error) => pageErrors.push(error.message));
 mkdirSync(OUT, { recursive: true });
 
 const sidebar = (current: Page) => current.locator("#agent-sidebar");
-const channelRow = (current: Page) =>
-  sidebar(current).locator(".channel-row").filter({ hasText: CHANNEL_NAME }).first();
+const rowOf = (current: Page, name: string) =>
+  sidebar(current).locator(".channel-row").filter({ hasText: name }).first();
+const channelRow = (current: Page) => rowOf(current, CHANNEL_NAME);
+let folderId: string | null = null;
 const sectionHeader = (current: Page) =>
-  sidebar(current).locator(`section[data-section-id="${SIDEBAR_UNASSIGNED_SECTION_ID}"] .sidebar-section-toggle`);
+  sidebar(current).locator(`section[data-section-id="${folderId}"] > header .sidebar-section-toggle`);
 const menuItem = (current: Page, name: string | RegExp) => current.getByRole("menuitem", { name }).first();
 
 async function screen(name: string): Promise<void> {
@@ -39,6 +42,12 @@ async function screen(name: string): Promise<void> {
 
 async function rowShown(): Promise<boolean> {
   return channelRow(page).isVisible();
+}
+
+async function reloadSidebar(): Promise<void> {
+  await page.reload();
+  await sidebar(page).waitFor({ state: "visible" });
+  await rowOf(page, CONTROL_NAME).waitFor({ state: "visible", timeout: 60_000 });
 }
 
 async function savedArchive(): Promise<string[]> {
@@ -82,7 +91,6 @@ async function openArchivedChannelMenu(): Promise<void> {
 let channelId = "";
 let leadId = "";
 let keptIds: string[] = [];
-let folderId: string | null = null;
 try {
   await step("the channels feature is on and a test channel has a message", async () => {
     await page.evaluate(() =>
@@ -96,6 +104,7 @@ try {
     await useFakeCodex([lead.id, second.id]);
     const channel = await client.create(CHANNEL_NAME, [lead.id, second.id], lead.id);
     channelId = channel.id;
+    const control = await client.create(CONTROL_NAME, [lead.id, second.id], lead.id);
     await client.send(channelId, "Reply with the single word ready. Do not use tools.", lead.id);
     await settled(channelId);
     keptIds = await messageIds(channelId);
@@ -105,7 +114,15 @@ try {
       FOLDER_NAME,
     );
     folderId = layout.sections.find((section) => section.name === FOLDER_NAME)?.id ?? null;
-    await sidebar(page).waitFor({ state: "visible" });
+    assert.ok(folderId, "The test folder was not made.");
+    for (const id of [channelId, control.id]) {
+      await page.evaluate(
+        (input) =>
+          window.codebot.agent.mutateSidebarLayout({ type: "assign", agentId: input.id, sectionId: input.folderId }),
+        { id, folderId },
+      );
+    }
+    await reloadSidebar();
     await channelRow(page).waitFor({ state: "visible" });
     await screen("1-listed");
     return `${keptIds.length} messages`;
@@ -118,6 +135,7 @@ try {
     await screen("2-row-menu");
     await archive.click();
     await waitFor(page, "the channel row goes away", rowShown, (shown) => !shown, 10_000);
+    assert.ok(await rowOf(page, CONTROL_NAME).isVisible(), "The other channel left the list too.");
     assert.deepEqual(await savedArchive(), [channelId]);
     const summary = await client.summary(channelId);
     assert.equal(summary.archived, false, "The channel was deleted on the server, not archived for this user.");
@@ -125,8 +143,7 @@ try {
   });
 
   await step("the archive stays after the page loads again", async () => {
-    await page.reload();
-    await sidebar(page).waitFor({ state: "visible" });
+    await reloadSidebar();
     await sectionHeader(page).waitFor({ state: "visible" });
     assert.equal(await rowShown(), false, "The archived channel shows again after a page load.");
   });
