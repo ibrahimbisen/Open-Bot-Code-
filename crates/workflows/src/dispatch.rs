@@ -21,6 +21,17 @@ pub const METHODS: &[&str] = &[
     "workflows:webhook.sign",
     "workflows:webhook.verify",
     "workflows:webhook.receiptCutoff",
+    "workflows:walk.loopEdges",
+    "workflows:walk.runScope",
+    "workflows:walk.currentAnswers",
+    "workflows:walk.nextActions",
+    "workflows:walk.soloInputs",
+    "workflows:walk.mediaInputs",
+    "workflows:walk.agentFileInputs",
+    "workflows:walk.stepRecord",
+    "workflows:walk.endedWithoutAnswer",
+    "workflows:walk.unsupportedNode",
+    "workflows:walk.text",
     "workflows:routine.skipMissed",
     "workflows:routine.missedOccurrences",
     "workflows:routine.timerDelay",
@@ -215,6 +226,7 @@ pub fn call(method: &str, params: &Value) -> Result<Value, WorkflowError> {
             let at = params.get("receivedAt").and_then(Value::as_str).ok_or_else(|| WorkflowError::invalid("receivedAt must be a string."))?;
             crate::receipts::receipt_cutoff(at).map(Value::from).map_err(WorkflowError::failed)
         }
+        m if m.starts_with("workflows:walk.") => walk(&m["workflows:walk.".len()..], params),
         "workflows:routine.skipMissed" => sched(crate::routines::run_scenario(params)),
         "workflows:routine.missedOccurrences" => {
             let p: ScheduleParams = decode(params)?;
@@ -270,4 +282,115 @@ pub fn call(method: &str, params: &Value) -> Result<Value, WorkflowError> {
         }
         other => Err(WorkflowError::new(METHOD_NOT_FOUND, format!("No such method: {other}"))),
     }
+}
+
+fn strings(v: &Value) -> Vec<String> {
+    v.as_array().into_iter().flatten().filter_map(|s| s.as_str().map(str::to_owned)).collect()
+}
+
+fn step_map(v: &Value) -> std::collections::HashMap<String, crate::graph::Step> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .map(crate::graph::Step::from_value)
+        .map(|s| (s.node_id.clone(), s))
+        .collect()
+}
+
+fn str_of<'a>(v: &'a Value, k: &str) -> &'a str {
+    v.get(k).and_then(Value::as_str).unwrap_or("")
+}
+
+/// `workflows:walk.*`: the pure graph-walk functions of `workflow-walk.ts`. Secret redaction is the identity here
+/// (the app passes `redactText` in when it wires this).
+fn walk(name: &str, p: &Value) -> Result<Value, WorkflowError> {
+    use crate::graph::{self as g, Graph, Step};
+    let redact = |s: &str| s.to_owned();
+    let graph = Graph::from_value(&p["graph"]);
+    Ok(match name {
+        "loopEdges" => json!(g::workflow_loop_edges(&graph.nodes, &graph.edges).to_vec()),
+        "runScope" => {
+            let start = g::RunStart {
+                trigger_node_id: p["start"]["triggerNodeId"].as_str().map(str::to_owned),
+                from_node_id: p["start"]["fromNodeId"].as_str().map(str::to_owned),
+            };
+            let answered = strings(&p["answered"]).into_iter().collect();
+            let (nodes, reused) = g::run_scope(&graph, &start, &answered);
+            json!({"nodes": nodes, "reused": reused})
+        }
+        "currentAnswers" => {
+            let answered: Vec<Step> = p["answered"].as_array().into_iter().flatten().map(Step::from_value).collect();
+            let ran = p["ranWith"].clone();
+            let ran_with = |s: &Step| ran.get(&s.id).filter(|g| !g.is_null()).map(Graph::from_value);
+            json!(g::current_answers(&graph, &answered, &ran_with))
+        }
+        "nextActions" => {
+            let scope = g::OSet::from_items(strings(&p["scope"]));
+            let actions = g::next_actions(&graph, &scope, &step_map(&p["latest"]), &redact);
+            Value::Array(actions.iter().map(g::WalkAction::to_json).collect())
+        }
+        "soloInputs" => json!(g::solo_inputs(&graph, str_of(p, "nodeId"), &step_map(&p["answered"]), &redact)),
+        "mediaInputs" => {
+            let inputs = g::media_inputs(&graph, str_of(p, "nodeId"), &step_map(&p["latest"]));
+            Value::Array(inputs.iter().map(g::MediaInput::to_json).collect())
+        }
+        "agentFileInputs" => json!(g::agent_file_inputs(&graph, str_of(p, "nodeId"), &step_map(&p["latest"]))),
+        "stepRecord" => {
+            let id = str_of(p, "nodeId");
+            let node = graph.nodes.iter().find(|n| n.id == id).ok_or_else(|| WorkflowError::invalid("No such node."))?;
+            g::step_record(&graph, node, &step_map(&p["latest"]))
+        }
+        "endedWithoutAnswer" => json!(g::ended_without_answer(&graph, str_of(p, "nodeId"), &step_map(&p["latest"]), &redact)),
+        "unsupportedNode" => {
+            let node = graph.nodes.first().ok_or_else(|| WorkflowError::invalid("No node."))?;
+            json!(g::unsupported_node(node))
+        }
+        "text" => walk_text(p)?,
+        other => return Err(WorkflowError::new(METHOD_NOT_FOUND, format!("No such method: workflows:walk.{other}"))),
+    })
+}
+
+fn walk_text(p: &Value) -> Result<Value, WorkflowError> {
+    use crate::graph as g;
+    let a = &p["args"];
+    let fields = a.get("fields").and_then(Value::as_object).cloned().unwrap_or_default();
+    Ok(match str_of(p, "fn") {
+        "inputText" => json!(g::input_text(&strings(&a["inputs"]))),
+        "agentStepText" => json!(g::agent_step_text(str_of(a, "title"), str_of(a, "task"), str_of(a, "input"))),
+        "agentHandoffText" => json!(g::agent_handoff_text(str_of(a, "text"), a["files"].as_u64().unwrap_or(0) as usize)),
+        "modelStepPrompt" => json!(g::model_step_prompt(str_of(a, "system"), str_of(a, "prompt"), str_of(a, "input"))),
+        "conditionPrompt" => json!(g::condition_prompt(str_of(a, "rule"), str_of(a, "input"))),
+        "conditionAnswer" => json!(g::condition_answer(str_of(a, "text"))),
+        "mediaStepPrompt" => {
+            let specs = g::MediaSpecs {
+                aspect: str_of(&a["specs"], "aspect").to_owned(),
+                duration: a["specs"]["duration"].as_f64().unwrap_or(0.0),
+                resolution: a["specs"]["resolution"].as_str().map(str::to_owned),
+                transparent: a["specs"]["transparent"].as_bool().unwrap_or(false),
+            };
+            json!(g::media_step_prompt(&fields, str_of(a, "kind"), str_of(a, "input"), &specs, str_of(a, "provider")))
+        }
+        "mediaImages" => {
+            let inputs: Vec<g::MediaInput> = a["inputs"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|i| g::MediaInput { from: str_of(i, "from").to_owned(), attachment_id: str_of(i, "attachmentId").to_owned(), file: i["file"].as_bool().unwrap_or(false) })
+                .collect();
+            let images = g::media_images(&fields, str_of(a, "kind"), &inputs);
+            Value::Array(images.into_iter().map(|(role, id)| json!({"role": role, "attachmentId": id})).collect())
+        }
+        "mediaInputText" => {
+            let images: Vec<(String, String)> = a["images"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|i| (str_of(i, "role").to_owned(), str_of(i, "path").to_owned()))
+                .collect();
+            json!(g::media_input_text(str_of(a, "provider"), str_of(a, "kind"), &images, a["voice"].as_str()))
+        }
+        "mediaVoice" => json!(g::media_voice(&fields, str_of(a, "kind"), a["voices"].as_bool().unwrap_or(false))),
+        "mediaAccount" => json!(g::media_account(&fields)),
+        other => return Err(WorkflowError::new(METHOD_NOT_FOUND, format!("No such text function: {other}"))),
+    })
 }

@@ -7,6 +7,7 @@
 //!   never-overwrite copy plan for a new project.
 //! - `dispatch`: the `workflows:*` request methods, used by `workflows-probe` and the conformance fixtures.
 pub mod dispatch;
+pub mod graph;
 pub mod nodes;
 pub mod project;
 pub mod receipts;

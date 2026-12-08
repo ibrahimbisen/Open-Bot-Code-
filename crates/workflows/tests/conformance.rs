@@ -51,6 +51,10 @@ fn routine_fixtures() {
     check("routines.json", 700);
 }
 #[test]
+fn walk_fixtures() {
+    check("walk.json", 5000);
+}
+#[test]
 fn project_fixtures() {
     check("project.json", 20);
 }
@@ -58,7 +62,7 @@ fn project_fixtures() {
 #[test]
 fn every_method_has_a_fixture() {
     let mut seen = std::collections::BTreeSet::new();
-    for file in ["schedule.json", "nodes.json", "webhook.json", "project.json", "routines.json"] {
+    for file in ["schedule.json", "nodes.json", "webhook.json", "project.json", "routines.json", "walk.json"] {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(file);
         let cases: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(path).expect("read")).expect("json");
         seen.extend(cases.iter().filter_map(|c| c["method"].as_str().map(str::to_owned)));
