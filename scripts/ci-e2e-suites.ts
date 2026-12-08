@@ -333,6 +333,7 @@ const APP: CiE2eEntry[] = [
   fakeCodexApp("slash-commands-ui", "scripts/slash-commands-ui-e2e.ts"),
   fakeCodexApp("agent-row-size", "scripts/agent-row-size-e2e.ts"),
   fakeCodexApp("channel-archive", "scripts/channel-archive-e2e.ts"),
+  fakeCodexApp("sidebar-project-order", "--restart", "scripts/sidebar-project-order-e2e.ts"),
   fakeCodexApp("ipc-input", "scripts/ipc-input-e2e.ts"),
   fakeCodexApp("composer-attachments", "scripts/composer-attachments-e2e.ts"),
   {
