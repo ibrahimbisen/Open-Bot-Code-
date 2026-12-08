@@ -45,6 +45,8 @@ pub struct BrowserOpts {
     /// Where downloads are saved; None leaves Chrome's default (downloads denied in headless profiles).
     pub download_dir: Option<PathBuf>,
     pub dialog_policy: DialogPolicy,
+    /// Answer the proxy's sign-in (`Fetch.authRequired`, source Proxy) with this user and password.
+    pub proxy_sign_in: Option<(String, String)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -145,7 +147,13 @@ struct Inner {
     policy: DialogPolicy,
     download_dir: Option<PathBuf>,
     ws_url: String,
+    proxy_sign_in: Option<(String, String)>,
+    /// Sign-in answers per request id (a proxy that keeps refusing gets `PROXY_SIGN_IN_ANSWERS` tries).
+    auth_answers: Mutex<HashMap<String, u32>>,
 }
+
+/// Same cap as `PROXY_SIGN_IN_ANSWERS` in browser-host.ts.
+const PROXY_SIGN_IN_ANSWERS: u32 = 8;
 
 impl Drop for Inner {
     fn drop(&mut self) {
@@ -199,6 +207,8 @@ impl Browser {
             policy: o.dialog_policy,
             download_dir: o.download_dir.clone(),
             ws_url: ws_url.clone(),
+            proxy_sign_in: o.proxy_sign_in.clone(),
+            auth_answers: Mutex::default(),
         });
         let rx = cdp.subscribe();
         let b = Browser { inner };
@@ -350,6 +360,14 @@ impl Browser {
             s,
         )
         .await?;
+        if self.inner.proxy_sign_in.is_some() {
+            c.send(
+                "Fetch.enable",
+                json!({"handleAuthRequests": true, "patterns": [{"urlPattern": "*"}]}),
+                s,
+            )
+            .await?;
+        }
         Ok(Tab {
             b: self.clone(),
             st,
@@ -504,6 +522,57 @@ async fn pump(
                     let _ = inner.events.send(BrowserEvent::DialogClosed {
                         target_id: st.target_id.clone(),
                         accepted: p["result"] == json!(true),
+                    });
+                }
+            }
+            "Fetch.requestPaused" => {
+                if let Some(sess) = ev.session_id.clone() {
+                    let (cdp, id) = (
+                        inner.cdp.clone(),
+                        p["requestId"].as_str().unwrap_or("").to_string(),
+                    );
+                    jobs.spawn(async move {
+                        let _ = cdp
+                            .send(
+                                "Fetch.continueRequest",
+                                json!({"requestId": id}),
+                                Some(&sess),
+                            )
+                            .await;
+                    });
+                }
+            }
+            "Fetch.authRequired" => {
+                if let (Some(sess), Some((user, pass))) =
+                    (ev.session_id.clone(), inner.proxy_sign_in.clone())
+                {
+                    let id = p["requestId"].as_str().unwrap_or("").to_string();
+                    let from_proxy = p["authChallenge"]["source"] == json!("Proxy");
+                    let answers = {
+                        let mut m = inner.auth_answers.lock().unwrap();
+                        if m.len() > 1000 {
+                            m.clear();
+                        }
+                        let n = m.entry(id.clone()).or_insert(0);
+                        *n += 1;
+                        *n
+                    };
+                    let response = if from_proxy && answers <= PROXY_SIGN_IN_ANSWERS {
+                        json!({"response": "ProvideCredentials", "username": user, "password": pass})
+                    } else if from_proxy {
+                        json!({"response": "CancelAuth"})
+                    } else {
+                        json!({"response": "Default"})
+                    };
+                    let cdp = inner.cdp.clone();
+                    jobs.spawn(async move {
+                        let _ = cdp
+                            .send(
+                                "Fetch.continueWithAuth",
+                                json!({"requestId": id, "authChallengeResponse": response}),
+                                Some(&sess),
+                            )
+                            .await;
                     });
                 }
             }

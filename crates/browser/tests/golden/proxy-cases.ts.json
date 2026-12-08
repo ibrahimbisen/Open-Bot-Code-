@@ -1,0 +1,324 @@
+{
+  "addresses": [
+    {
+      "input": "example.com:8080",
+      "parsed": {
+        "scheme": "http",
+        "host": "example.com",
+        "port": 8080,
+        "username": null,
+        "password": null
+      }
+    },
+    {
+      "input": "http://example.com",
+      "parsed": {
+        "scheme": "http",
+        "host": "example.com",
+        "port": 80,
+        "username": null,
+        "password": null
+      }
+    },
+    {
+      "input": "https://Example.COM:8443/",
+      "parsed": {
+        "scheme": "https",
+        "host": "example.com",
+        "port": 8443,
+        "username": null,
+        "password": null
+      }
+    },
+    {
+      "input": "socks5://h.test",
+      "parsed": {
+        "scheme": "socks5",
+        "host": "h.test",
+        "port": 1080,
+        "username": null,
+        "password": null
+      }
+    },
+    {
+      "input": "socks5://user:pass@h.test:1081",
+      "parsed": {
+        "scheme": "socks5",
+        "host": "h.test",
+        "port": 1081,
+        "username": "user",
+        "password": "pass"
+      }
+    },
+    {
+      "input": "socks5://us%40er:p%3Ass@h.test",
+      "parsed": {
+        "scheme": "socks5",
+        "host": "h.test",
+        "port": 1080,
+        "username": "us@er",
+        "password": "p:ss"
+      }
+    },
+    {
+      "input": "h.test:8080:user:pa:ss",
+      "parsed": {
+        "scheme": "http",
+        "host": "h.test",
+        "port": 8080,
+        "username": "user",
+        "password": "pa:ss"
+      }
+    },
+    {
+      "input": "h.test:8080:user:pass",
+      "parsed": {
+        "scheme": "http",
+        "host": "h.test",
+        "port": 8080,
+        "username": "user",
+        "password": "pass"
+      }
+    },
+    {
+      "input": "user@h.test:3128",
+      "parsed": {
+        "scheme": "http",
+        "host": "h.test",
+        "port": 3128,
+        "username": "user",
+        "password": null
+      }
+    },
+    {
+      "input": "user:@h.test:3128",
+      "parsed": {
+        "scheme": "http",
+        "host": "h.test",
+        "port": 3128,
+        "username": "user",
+        "password": null
+      }
+    },
+    {
+      "input": ":pass@h.test:3128",
+      "parsed": null
+    },
+    {
+      "input": "http://[::1]:3128",
+      "parsed": {
+        "scheme": "http",
+        "host": "[::1]",
+        "port": 3128,
+        "username": null,
+        "password": null
+      }
+    },
+    {
+      "input": "[2001:db8::1]:1080",
+      "parsed": {
+        "scheme": "http",
+        "host": "[2001:db8::1]",
+        "port": 1080,
+        "username": null,
+        "password": null
+      }
+    },
+    {
+      "input": "socks4://h.test",
+      "parsed": null
+    },
+    {
+      "input": "ftp://h.test",
+      "parsed": null
+    },
+    {
+      "input": "h.test",
+      "parsed": null
+    },
+    {
+      "input": "http://h.test:0",
+      "parsed": null
+    },
+    {
+      "input": "http://h.test:65536",
+      "parsed": null
+    },
+    {
+      "input": "http://h.test:65535",
+      "parsed": {
+        "scheme": "http",
+        "host": "h.test",
+        "port": 65535,
+        "username": null,
+        "password": null
+      }
+    },
+    {
+      "input": "a b.test:80",
+      "parsed": null
+    },
+    {
+      "input": "",
+      "parsed": null
+    },
+    {
+      "input": "   ",
+      "parsed": null
+    },
+    {
+      "input": "-bad.test:80",
+      "parsed": null
+    },
+    {
+      "input": "bad-.test:80",
+      "parsed": null
+    },
+    {
+      "input": "h.test:80/",
+      "parsed": {
+        "scheme": "http",
+        "host": "h.test",
+        "port": 80,
+        "username": null,
+        "password": null
+      }
+    },
+    {
+      "input": "http://h.test:80/path",
+      "parsed": null
+    },
+    {
+      "input": "http://u:p:q@h.test:80",
+      "parsed": {
+        "scheme": "http",
+        "host": "h.test",
+        "port": 80,
+        "username": "u",
+        "password": "p:q"
+      }
+    },
+    {
+      "input": "HTTP://U:P@H.TEST",
+      "parsed": {
+        "scheme": "http",
+        "host": "h.test",
+        "port": 80,
+        "username": "U",
+        "password": "P"
+      }
+    },
+    {
+      "input": "socks5://uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu:p@h.test",
+      "parsed": null
+    },
+    {
+      "input": "socks5://éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé:p@h.test",
+      "parsed": null
+    },
+    {
+      "input": "1.2.3.4:1080",
+      "parsed": {
+        "scheme": "http",
+        "host": "1.2.3.4",
+        "port": 1080,
+        "username": null,
+        "password": null
+      }
+    },
+    {
+      "input": "http://user%zz:p@h.test",
+      "parsed": {
+        "scheme": "http",
+        "host": "h.test",
+        "port": 80,
+        "username": "user%zz",
+        "password": "p"
+      }
+    }
+  ],
+  "names": [
+    {
+      "input": " Work ",
+      "name": "Work"
+    },
+    {
+      "input": "",
+      "name": null
+    },
+    {
+      "input": "   ",
+      "name": null
+    },
+    {
+      "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "name": null
+    },
+    {
+      "input": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "name": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+    }
+  ],
+  "proxyNames": [
+    {
+      "id": "1",
+      "name": "h.test:80"
+    },
+    {
+      "id": "2",
+      "name": "h.test:8080"
+    },
+    {
+      "id": "3",
+      "name": "u@h.test:8080"
+    },
+    {
+      "id": "4",
+      "name": "v@h.test:8080"
+    },
+    {
+      "id": "5",
+      "name": "other.test"
+    }
+  ],
+  "hues": [
+    {
+      "used": [],
+      "next": 215
+    },
+    {
+      "used": [215, 215, 30],
+      "next": 150
+    },
+    {
+      "used": [215, 30, 150, 320, 55, 185, 245, 0],
+      "next": 215
+    },
+    {
+      "used": [0, 0, 0],
+      "next": 215
+    },
+    {
+      "used": [215],
+      "next": 30
+    }
+  ],
+  "sessionKeys": [
+    {
+      "id": "agent-1",
+      "key": "6ff3b3bd11c44cac620c43d5b65377bd"
+    },
+    {
+      "id": "browser-profile:abc",
+      "key": "79c044da3fed5de2f8467c05d9e79472"
+    },
+    {
+      "id": "",
+      "key": "e3b0c44298fc1c149afbf4c8996fb924"
+    }
+  ]
+}

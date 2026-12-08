@@ -11,7 +11,7 @@ use std::{
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
-    net::TcpListener,
+    net::{TcpListener, TcpStream},
     task::JoinHandle,
 };
 
@@ -98,8 +98,94 @@ pub async fn launch(tag: &str, policy: DialogPolicy) -> (Browser, PathBuf) {
         launch: LaunchOpts::default(),
         download_dir: Some(root.join("dl")),
         dialog_policy: policy,
+        proxy_sign_in: None,
     })
     .await
     .unwrap();
     (b, root)
+}
+
+/// A SOCKS5 server that wants user/password `u`/`p` and connects to the asked address.
+pub async fn socks_server(user: &'static str, pass: &'static str) -> u16 {
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut s, _)) = l.accept().await else {
+                break;
+            };
+            tokio::spawn(async move {
+                let mut b = [0u8; 3];
+                s.read_exact(&mut b).await.unwrap();
+                s.write_all(&[5, 2]).await.unwrap();
+                let mut h = [0u8; 2];
+                s.read_exact(&mut h).await.unwrap();
+                let mut u = vec![0u8; h[1] as usize];
+                s.read_exact(&mut u).await.unwrap();
+                let mut pl = [0u8; 1];
+                s.read_exact(&mut pl).await.unwrap();
+                let mut p = vec![0u8; pl[0] as usize];
+                s.read_exact(&mut p).await.unwrap();
+                if u != user.as_bytes() || p != pass.as_bytes() {
+                    s.write_all(&[1, 1]).await.unwrap();
+                    return;
+                }
+                s.write_all(&[1, 0]).await.unwrap();
+                let mut r = [0u8; 4];
+                s.read_exact(&mut r).await.unwrap();
+                let host = match r[3] {
+                    1 => {
+                        let mut a = [0u8; 4];
+                        s.read_exact(&mut a).await.unwrap();
+                        std::net::Ipv4Addr::from(a).to_string()
+                    }
+                    3 => {
+                        let mut n = [0u8; 1];
+                        s.read_exact(&mut n).await.unwrap();
+                        let mut d = vec![0u8; n[0] as usize];
+                        s.read_exact(&mut d).await.unwrap();
+                        String::from_utf8(d).unwrap()
+                    }
+                    _ => return,
+                };
+                let mut pt = [0u8; 2];
+                s.read_exact(&mut pt).await.unwrap();
+                let Ok(mut up) = TcpStream::connect((host.as_str(), u16::from_be_bytes(pt))).await
+                else {
+                    s.write_all(&[5, 4, 0, 1, 0, 0, 0, 0, 0, 0]).await.unwrap();
+                    return;
+                };
+                s.write_all(&[5, 0, 0, 1, 127, 0, 0, 1, 0, 0])
+                    .await
+                    .unwrap();
+                let _ = tokio::io::copy_bidirectional(&mut s, &mut up).await;
+            });
+        }
+    });
+    port
+}
+
+/// Target: echoes the first request head it gets back as the body of a 200 reply, or echoes bytes in a tunnel.
+pub async fn target_server() -> u16 {
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut s, _)) = l.accept().await else {
+                break;
+            };
+            tokio::spawn(async move {
+                let mut buf = vec![0u8; 4096];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let got = String::from_utf8_lossy(&buf[..n]).to_string();
+                if got.starts_with("GET ") {
+                    let body = got.lines().next().unwrap_or("").to_string();
+                    let _ = s.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).await;
+                } else {
+                    let _ = s.write_all(&buf[..n]).await;
+                }
+            });
+        }
+    });
+    port
 }

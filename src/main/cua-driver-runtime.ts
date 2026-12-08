@@ -16,12 +16,14 @@ import { sourceText } from "@codebot/i18n/source";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { getDefaultEnvironment, StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { Deferred, Effect, Exit, Result, Semaphore } from "effect";
-import { agentDisplayEnvironment } from "./agent-display";
+import { agentDisplayEnvironment, hasSeparateAgentDisplay } from "./agent-display";
 import { CuaDriverActionTap, type ObservedAction, type ObservedPointer } from "./cua-driver-action-tap";
 import { CUA_DRIVER_VENDOR_CALLS_OFF } from "./cua-driver-artifact";
 import { CuaDriverFailure, cuaIO, cuaSync, toCuaDriverFailure } from "./cua-driver-effects";
 import { LifecycleGate } from "./lifecycle-gate";
 import { forwardDiagnosticLines, stopRemoteProcess } from "./remote-diagnostics";
+import { rustRemoteEnabled, sharedRemoteHost, type RemoteComputerUseState } from "./rust-bridge/remote";
+import { RemoteCuaBridge, type RemoteCuaHost } from "./rust-bridge/remote-cua";
 
 const SOCKET_FILE = "driver.sock";
 const TAP_SOCKET_FILE = "tap.sock";
@@ -145,6 +147,23 @@ export interface CuaDriverRuntimeOptions {
   waitForSocket?: (path: string) => Promise<void>;
   actionTap?: CuaDriverActionTap;
   quitting?: () => boolean;
+  /**
+   * Supervise the driver through `codebot-remote-host` (the Rust crate `remote`), including its own action tap. Default: on when
+   * CODEBOT_RUST_REMOTE=1, off otherwise. `null` forces the TypeScript code. With the Rust host `spawnProcess`, `readPermissions`,
+   * `waitForSocket` and `actionTap` are not used.
+   */
+  rustHost?: RemoteCuaHost | null;
+  /** Rust host only: force `delivery_mode: foreground` in the tap (Linux without a separate agent display). */
+  foregroundInput?: boolean;
+}
+
+/** The Rust host sends the message as a source-text key plus values; this renders it like `sourceText` did in TS. */
+function renderRustState(state: RemoteComputerUseState): ComputerUseState {
+  const { message, messageArgs, ...rest } = state;
+  return {
+    ...rest,
+    message: message === null ? null : sourceText(message as Parameters<typeof sourceText>[0], messageArgs as never),
+  };
 }
 
 export class CuaDriverRuntime {
@@ -166,6 +185,9 @@ export class CuaDriverRuntime {
   #recheckAttempt = 0;
   #readySince: number | null = null;
   #permissionsRead = false;
+  readonly #rust: RemoteCuaBridge | null;
+  #rustSilent = 0;
+  #rustToolCall: (() => void) | null = null;
 
   constructor(options: CuaDriverRuntimeOptions) {
     this.#options = options;
@@ -174,6 +196,41 @@ export class CuaDriverRuntime {
     this.#tap = options.actionTap ?? new CuaDriverActionTap();
     this.#tap.onAccessibilityRefused(() => this.#requireRestart());
     this.#state = initialState(options.platform, options.supported, options.executable);
+    const injected = options.rustHost;
+    const hostOf: (() => RemoteCuaHost) | null =
+      injected === undefined
+        ? rustRemoteEnabled()
+          ? () => sharedRemoteHost()
+          : null
+        : injected
+          ? () => injected
+          : null;
+    this.#rust = hostOf
+      ? new RemoteCuaBridge({
+          host: hostOf,
+          params: () => ({
+            commandAlias: options.commandAlias ?? null,
+            endpoint: options.endpoint,
+            supported: options.supported,
+            hostBundleId: options.hostBundleId,
+            platform: options.platform === "darwin" || options.platform === "win32" ? options.platform : "linux",
+            env: { ...agentDisplayEnvironment(options.platform) },
+            foregroundInput:
+              options.foregroundInput ??
+              (options.platform === "linux" &&
+                !cuaDriverDrivesWayland(options.platform) &&
+                !hasSeparateAgentDisplay(options.platform)),
+          }),
+          onState: (state) => {
+            this.#publish(renderRustState(state));
+          },
+          onRunning: () => {
+            if (this.#rustSilent === 0) this.#announceMcpServer();
+          },
+          onDiagnostic: (message) => this.#options.onDiagnostic?.(message),
+          onToolCall: () => this.#rustToolCall?.(),
+        })
+      : null;
   }
 
   get lastState(): ComputerUseState {
@@ -181,15 +238,17 @@ export class CuaDriverRuntime {
   }
 
   waylandInputRefused(): boolean {
-    return this.#waylandInputRefused;
+    return this.#rust ? this.#rust.waylandInputRefused : this.#waylandInputRefused;
   }
 
   missingPermissions(): MacPermissionId[] {
+    if (this.#rust) return [...this.#rust.missingPermissions];
     if (!this.#permissionsRead || this.#state.status !== "permissions-required") return [];
     return this.#state.permissions.filter((permission) => !permission.granted).map((permission) => permission.id);
   }
 
   running(): boolean {
+    if (this.#rust) return this.#rust.running;
     return this.#child !== null && this.#child.exitCode === null;
   }
 
@@ -199,22 +258,27 @@ export class CuaDriverRuntime {
   }
 
   tapAddress(): string {
+    if (this.#rust) return this.#rust.tapAddress ?? this.socketPath();
     return this.#tap.address ?? this.socketPath();
   }
 
   lastAction(maxAgeMs: number): ObservedAction | null {
+    if (this.#rust) return this.#rust.lastAction(maxAgeMs);
     return this.#tap.lastAction(maxAgeMs);
   }
 
   lastPointer(maxAgeMs: number): ObservedPointer | null {
+    if (this.#rust) return this.#rust.lastPointer(maxAgeMs);
     return this.#tap.lastPointer(maxAgeMs);
   }
 
   onToolCall(listener: () => void): void {
-    this.#tap.onToolCall(listener);
+    if (this.#rust) this.#rustToolCall = listener;
+    else this.#tap.onToolCall(listener);
   }
 
   mcpServerConfig(): McpServerConfig | null {
+    if (this.#rust) return this.#rust.mcpConfig;
     const command = this.#command ?? this.#executable;
     if (!command || !this.running()) return null;
     return {
@@ -253,6 +317,12 @@ export class CuaDriverRuntime {
     return this.#lifecycle.start(() =>
       Effect.gen({ self: this }, function* () {
         if (this.running()) return;
+        const rust = this.#rust;
+        if (rust) {
+          yield* cuaIO(() => rust.start(this.#executable));
+          this.#announceMcpServer();
+          return;
+        }
         yield* this.#start();
         this.#announceMcpServer();
       }),
@@ -277,6 +347,12 @@ export class CuaDriverRuntime {
     if (!this.#executable) {
       const resolve = this.#options.resolveExecutable;
       this.#executable = resolve ? yield* resolve() : null;
+    }
+    const rust = this.#rust;
+    if (rust) {
+      // The Rust host starts the driver, reads the permissions and publishes the state (also through `onState`).
+      yield* cuaIO(() => rust.state(this.#executable));
+      return this.#state;
     }
     if (!this.#executable) return this.#publish(this.#initialState());
     const started = yield* Effect.result(this.start());
@@ -331,6 +407,23 @@ export class CuaDriverRuntime {
   readonly warmUp = Effect.fn("CuaDriver.warmUp")(function* (this: CuaDriverRuntime) {
     if (!this.#options.supported) return;
     this.#quiet = true;
+    const rust = this.#rust;
+    if (rust) {
+      yield* Effect.gen({ self: this }, function* () {
+        if (!this.#executable) {
+          const resolve = this.#options.resolveExecutable;
+          this.#executable = resolve ? yield* resolve() : null;
+        }
+        yield* cuaIO(() => rust.warmUp(this.#executable));
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.#quiet = false;
+          }),
+        ),
+      );
+      return;
+    }
     yield* Effect.gen({ self: this }, function* () {
       const state = yield* this.state();
       if (state.status !== "ready") yield* this.stop().pipe(Effect.catch(() => Effect.void));
@@ -345,6 +438,20 @@ export class CuaDriverRuntime {
   }).bind(this);
 
   #stop = Effect.fn("CuaDriver.stop")(function* (this: CuaDriverRuntime): Effect.fn.Return<void, CuaDriverFailure> {
+    const rust = this.#rust;
+    if (rust) {
+      // Like the TS stop below, a requested stop does not announce that the MCP server went away.
+      this.#rustSilent += 1;
+      yield* cuaIO(() => rust.stop(this.#executable)).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.#rustSilent -= 1;
+          }),
+        ),
+      );
+      this.#announcedMcpServer = "";
+      return;
+    }
     const child = this.#child;
     this.#child = null;
     yield* this.#tap.close();

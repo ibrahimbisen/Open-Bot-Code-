@@ -18,5 +18,6 @@ pub mod lock;
 pub mod mcp;
 pub mod permissions;
 pub mod process;
+pub mod short_path;
 pub mod supervisor;
 pub mod sunshine;

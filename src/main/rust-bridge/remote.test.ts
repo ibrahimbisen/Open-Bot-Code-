@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { RustRemoteHost, resolveRemoteHostBinary, rustRemoteEnabled } from "./remote";
+import { RustRemoteHost, resolveRemoteHostBinary, rustRemoteEnabled, rustShortPath } from "./remote";
 
 const target = process.env.CARGO_TARGET_DIR ?? "";
 const binary = resolveRemoteHostBinary({ CARGO_TARGET_DIR: target });
@@ -53,4 +53,11 @@ describe("rust remote host driver supervision", () => {
       }
     },
   );
+});
+
+describe("rust short path", () => {
+  it.skipIf(!built || process.platform === "win32")("prints the path unchanged off Windows", () => {
+    expect(rustShortPath("/tmp/ünicode dir", binary)).toBe("/tmp/ünicode dir");
+    expect(rustShortPath("/tmp/ascii", binary)).toBe("/tmp/ascii");
+  });
 });

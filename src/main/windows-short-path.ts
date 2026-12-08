@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { createCodeBotLogger, toLogValue } from "@codebot/logging";
 import type * as Koffi from "koffi";
+import { rustRemoteEnabled, rustShortPath } from "./rust-bridge/remote";
 
 const logger = createCodeBotLogger("windows-short-path");
 const requireModule = createRequire(import.meta.url);
@@ -24,6 +25,10 @@ function isAscii(value: string): boolean {
 
 export function windowsShortPath(path: string): string {
   if (process.platform !== "win32" || isAscii(path)) return path;
+  if (rustRemoteEnabled()) {
+    const short = rustShortPath(path);
+    if (short !== null) return short;
+  }
   try {
     const query = loadGetShortPathName();
     const size = query(path, null, 0);

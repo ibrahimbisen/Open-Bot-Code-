@@ -168,6 +168,7 @@ mod unix {
             ice_endpoint: "http://127.0.0.1:1/ice".into(),
             selected_display_id: None,
             extra_env: Default::default(),
+            software_encoder: false,
             ready_timeout: Duration::from_millis(600),
             poll: Duration::from_millis(20),
         }
@@ -198,6 +199,38 @@ mod unix {
         assert!(launcher.child_ended().is_none());
         launcher.stop(Duration::from_secs(2)).await;
         assert!(launcher.running().is_none());
+    }
+
+    #[tokio::test]
+    async fn restart_sunshine_rewrites_the_display_and_keeps_the_ports() {
+        let dir = tempfile::tempdir().unwrap();
+        let spawner = Arc::new(FakeSpawner(vec!["sleep 30".into()], Default::default()));
+        let (tx, _rx) = mpsc::channel(64);
+        let mut launcher = Launcher::new(options(dir.path()), spawner.clone(), Arc::new(|_| Box::pin(async { true })), tx);
+        assert!(launcher.restart_sunshine(Some("2".into())).await.is_err(), "not running yet");
+        let running = launcher.start().await.unwrap();
+        assert!(!std::fs::read_to_string(dir.path().join("sunshine.conf")).unwrap().contains("output_name"));
+        launcher.restart_sunshine(Some("2".into())).await.unwrap();
+        let conf = std::fs::read_to_string(dir.path().join("sunshine.conf")).unwrap();
+        assert!(conf.contains("output_name = 2"), "{conf}");
+        assert!(conf.contains(&format!("port = {}", running.sunshine_base_port)));
+        assert_eq!(*spawner.1.lock().unwrap(), 3, "sunshine, moonlight, sunshine again");
+        assert_eq!(launcher.running(), Some(&running));
+        launcher.stop(Duration::from_secs(2)).await;
+    }
+
+    #[tokio::test]
+    async fn software_encoder_marker_reaches_the_windows_config_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let spawner = Arc::new(FakeSpawner(vec!["sleep 30".into()], Default::default()));
+        let (tx, _rx) = mpsc::channel(64);
+        let mut opts = options(dir.path());
+        opts.platform = "win32".into();
+        opts.software_encoder = true;
+        let mut launcher = Launcher::new(opts, spawner, Arc::new(|_| Box::pin(async { true })), tx);
+        launcher.start().await.unwrap();
+        assert!(std::fs::read_to_string(dir.path().join("sunshine.conf")).unwrap().contains("encoder = software"));
+        launcher.stop(Duration::from_secs(2)).await;
     }
 
     #[tokio::test]

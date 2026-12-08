@@ -5,6 +5,8 @@ use crate::{
     Res, download, err,
     input::{Button, Point},
     launch::LaunchOpts,
+    profiles::{self, ProxyConnection, ProxyPlan, TabSession},
+    relay::{self, Relay},
     screencast::{Screencast, ScreencastOpts},
     snapshot::{self, SemanticTarget},
     tab::{
@@ -23,6 +25,7 @@ pub struct Host {
     casts: Mutex<HashMap<String, Screencast>>,
     out: mpsc::Sender<Value>,
     forwarder: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    relay: Mutex<Option<Relay>>,
 }
 
 /// Event line: `{"event":"browser","payload":{"kind":"tab.created",...}}` (same shape as the remote host).
@@ -66,6 +69,7 @@ impl Host {
             casts: Mutex::default(),
             out,
             forwarder: Mutex::new(None),
+            relay: Mutex::new(None),
         })
     }
 
@@ -111,9 +115,31 @@ impl Host {
                     }
                     false => download::find_chrome(&root).ok_or("Chrome is not installed (pass download:true to fetch it).")?,
                 };
-                let profile = PathBuf::from(need(&p, "profile")?);
+                // Profile: an explicit folder, or a tab session (`{"kind":"agent","key"}` / `{"kind":"profile","profileId"}`) under `profilesRoot`.
+                let profile = match p["session"]["kind"].as_str() {
+                    Some(kind) => {
+                        let sess = if kind == "profile" { TabSession::Profile { profile_id: s(&p["session"], "profileId") } } else { TabSession::Agent { key: s(&p["session"], "key") } };
+                        profiles::profile_dir(&PathBuf::from(need(&p, "profilesRoot")?), &sess).ok_or("The browser session id is not valid.")?
+                    }
+                    None => PathBuf::from(need(&p, "profile")?),
+                };
+                // Proxy: a ready `--proxy-server` value, or a stored address text (`proxyAddress`).
+                let (mut proxy, mut proxy_sign_in) = (p["proxy"].as_str().map(String::from), None);
+                if let Some(text) = p["proxyAddress"].as_str() {
+                    let address = profiles::parse_proxy_address(text).ok_or("The proxy address is not valid.")?;
+                    match profiles::proxy_plan(&ProxyConnection::Address { proxy_id: String::new(), address: address.clone() }) {
+                        ProxyPlan::Direct { rules, sign_in } => (proxy, proxy_sign_in) = (Some(rules), sign_in),
+                        ProxyPlan::NeedsRelay => {
+                            let exit = relay::socks_exit(&address.host, address.port, address.username.as_deref().unwrap_or(""), address.password.as_deref().unwrap_or(""))?;
+                            let r = Relay::open(Arc::new(exit)).await?;
+                            (proxy, proxy_sign_in) = (Some(r.rules()), Some((r.username.to_string(), r.password.clone())));
+                            *self.relay.lock().await = Some(r);
+                        }
+                    }
+                }
                 let launch = LaunchOpts {
-                    proxy: p["proxy"].as_str().map(Into::into),
+                    proxy,
+                    proxy_loopback: p["proxyLoopback"] == json!(true),
                     headless: p["headless"] != json!(false),
                     window: (p["width"].as_u64().unwrap_or(1280) as u32, p["height"].as_u64().unwrap_or(800) as u32),
                     ..LaunchOpts::default()
@@ -123,7 +149,7 @@ impl Host {
                     Some("dismiss") => DialogPolicy::Dismiss,
                     _ => DialogPolicy::Manual,
                 };
-                let b = Browser::launch(BrowserOpts { exe, profile, launch, download_dir: p["downloadDir"].as_str().map(Into::into), dialog_policy: policy }).await?;
+                let b = Browser::launch(BrowserOpts { exe, profile, launch, download_dir: p["downloadDir"].as_str().map(Into::into), dialog_policy: policy, proxy_sign_in }).await?;
                 let (mut rx, out) = (b.events(), self.out.clone());
                 let fwd = tokio::spawn(async move {
                     while let Ok(e) = rx.recv().await {
@@ -297,6 +323,11 @@ impl Host {
                 Ok(json!({"ok": true}))
             }
             "downloads" => Ok(json!(self.browser().await?.downloads().iter().map(|d| json!({"guid": d.guid, "url": d.url, "filename": d.suggested_filename, "state": d.state, "path": d.path})).collect::<Vec<_>>())),
+            "relayFailure" => Ok(json!({"failure": self.relay.lock().await.as_ref().and_then(|r| r.exit_failure()).map(|f| match f {
+                relay::RelayExitFailure::Unreachable => "unreachable",
+                relay::RelayExitFailure::SignIn => "signIn",
+                relay::RelayExitFailure::Address => "address",
+            })})),
             "close" => {
                 self.shutdown().await;
                 Ok(json!({"ok": true}))
@@ -312,6 +343,9 @@ impl Host {
             c.stop().await;
         }
         self.tabs.lock().await.clear();
+        if let Some(r) = self.relay.lock().await.take() {
+            r.close();
+        }
         let b = self.browser.lock().await.take();
         if let Some(b) = b {
             b.close().await;

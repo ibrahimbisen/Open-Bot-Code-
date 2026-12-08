@@ -23,6 +23,8 @@ import { listenLoopback } from "./listen-loopback";
 import { desktopCall, desktopFailure, desktopSync, type RemoteDesktopOperationError } from "./remote-desktop-effects";
 import type { RemoteDesktopRuntimePaths } from "./remote-desktop-runtime-artifact";
 import { forwardDiagnosticLines, stopRemoteProcess } from "./remote-diagnostics";
+import { rustRemoteEnabled, sharedRemoteHost } from "./rust-bridge/remote";
+import { type RemoteDesktopHost, RustRemoteDesktop, RustRemoteDesktopStartError } from "./rust-bridge/remote-runtime";
 import { windowsShortPath } from "./windows-short-path";
 
 export class SunshineApiError extends Schema.TaggedError<SunshineApiError>()("SunshineApiError", {
@@ -328,6 +330,12 @@ interface SunshineMoonlightRuntimeOptions {
   allocateSunshineBasePort?: () => Effect.Effect<number, RemoteDesktopOperationError>;
   allocateMoonlightPort?: () => Effect.Effect<number, RemoteDesktopOperationError>;
   allocateWebRtcPortRange?: () => Effect.Effect<MoonlightWebRtcPortRange, RemoteDesktopOperationError>;
+  /**
+   * Launch and talk to Sunshine and Moonlight Web through `codebot-remote-host` (the Rust crate `remote`). Default: on when
+   * CODEBOT_RUST_REMOTE=1, off otherwise. `null` forces the TypeScript code. With the Rust host the host picks the ports, so the
+   * `allocate*` options and `spawnProcess` are not used.
+   */
+  rustHost?: RemoteDesktopHost | null;
 }
 
 export class SunshineMoonlightRuntime {
@@ -351,10 +359,49 @@ export class SunshineMoonlightRuntime {
   #moonlightPort: number | null = null;
   #webRtcRange: MoonlightWebRtcPortRange | null = null;
   #ownsWebRtcRange = false;
+  readonly #rust: RustRemoteDesktop | null;
 
   constructor(options: SunshineMoonlightRuntimeOptions) {
     this.#options = options;
     this.#spawn = options.spawnProcess ?? nodeSpawn;
+    const rustHost =
+      options.rustHost === undefined ? (rustRemoteEnabled() ? sharedRemoteHost() : null) : options.rustHost;
+    this.#rust = rustHost
+      ? new RustRemoteDesktop({
+          host: rustHost,
+          paths: options.paths,
+          stateDirectory: options.stateDirectory,
+          platform: options.platform,
+          credentials: options.credentials,
+          pairingName: this.#pairingName,
+          header: this.#moonlightHeader,
+          env: { ...agentDisplayEnvironment(options.platform) },
+          getDisplays: options.getDisplays,
+          getDisplayScreenOrigin: options.getDisplayScreenOrigin,
+          onDiagnostic: (source, message) => this.#rustDiagnostic(source, message),
+          onExit: (source, code) => this.#rustExited(source, code),
+        })
+      : null;
+  }
+
+  readonly #rustPhrases = {
+    screen: createOutputPhraseWatcher(SUNSHINE_SCREEN_CAPTURE_DENIED),
+    windows: createOutputPhraseWatcher(SUNSHINE_WINDOWS_CAPTURE_DENIED),
+  };
+
+  #rustDiagnostic(source: "sunshine" | "moonlight", message: string): void {
+    if (source === "sunshine") {
+      if (this.#rustPhrases.screen(message)) this.#screenCaptureDenied = true;
+      if (this.#rustPhrases.windows(message)) this.#windowsCaptureDenied = true;
+    }
+    this.#options.onDiagnostic?.(source, message.replaceAll(this.#moonlightHeader, "[REDACTED]"));
+  }
+
+  #rustExited(source: "sunshine" | "moonlight", code: number | null): void {
+    if (!this.#state) return;
+    this.#state = null;
+    this.#options.onDiagnostic?.(source, `CodeBot: ${source} exited unexpectedly (code ${code}).\n`);
+    this.#options.onExit?.(source);
   }
 
   get sunshineBasePort(): number | null {
@@ -406,6 +453,8 @@ export class SunshineMoonlightRuntime {
     >,
     RemoteDesktopOperationError
   > {
+    const rust = this.#rust;
+    if (rust) return yield* desktopCall(() => rust.setup());
     return yield* sunshineJsonEffect(
       yield* desktopSync(() => this.#requireSunshineHttpsPort()),
       "/api/codebot/setup",
@@ -419,6 +468,8 @@ export class SunshineMoonlightRuntime {
     this: SunshineMoonlightRuntime,
     action: "start" | "status" | "stop",
   ): Effect.fn.Return<RemoteDesktopTestStatus, RemoteDesktopOperationError> {
+    const rust = this.#rust;
+    if (rust) return yield* desktopCall(() => rust.test(action));
     const port = yield* desktopSync(() => this.#requireSunshineHttpsPort());
     const certificate = join(this.#options.stateDirectory, "sunshine-cert.pem");
     if (action !== "status")
@@ -444,6 +495,12 @@ export class SunshineMoonlightRuntime {
   ): Effect.fn.Return<void, RemoteDesktopOperationError> {
     this.#selectedDisplayId = displayId;
     if (!this.#state) return;
+    const rust = this.#rust;
+    if (rust) {
+      yield* desktopCall(() => rust.selectDisplay(displayId));
+      if (this.#state) this.#state = { ...this.#state, selectedDisplayId: displayId };
+      return;
+    }
     yield* this.#writeSunshineConfigEffect();
     const sunshine = this.#sunshine;
     this.#sunshine = null;
@@ -456,6 +513,21 @@ export class SunshineMoonlightRuntime {
     this: SunshineMoonlightRuntime,
     displayId: string,
   ): Effect.fn.Return<boolean, RemoteDesktopOperationError> {
+    const rust = this.#rust;
+    if (rust) {
+      if (!this.#state) return false;
+      const done = yield* desktopCall(() => rust.switchDisplayLive(displayId));
+      if (!done) {
+        this.#options.onDiagnostic?.(
+          "sunshine",
+          "CodeBot: Sunshine did not switch the display while streaming. CodeBot restarts Sunshine on the new display.\n",
+        );
+        return false;
+      }
+      this.#selectedDisplayId = displayId;
+      if (this.#state) this.#state = { ...this.#state, selectedDisplayId: displayId };
+      return true;
+    }
     if (!this.#state || childEnded(this.#sunshine)) return false;
     const switched = yield* Effect.result(
       sunshineRequestEffect(
@@ -579,6 +651,8 @@ export class SunshineMoonlightRuntime {
     this.#stopRequested = false;
     yield* desktopCall(() => mkdir(this.#options.stateDirectory, { recursive: true, mode: 0o700 }));
     let completed = false;
+    const rust = this.#rust;
+    if (rust) return yield* this.#startRustEffect(rust);
     return yield* Effect.gen({ self: this }, function* () {
       try {
         if (this.#sunshineBasePort === null) {
@@ -657,9 +731,75 @@ export class SunshineMoonlightRuntime {
     );
   });
 
+  /** The Rust host starts and pairs; the ICE helper server (TURN credentials) and the lifecycle stay here. */
+  readonly #startRustEffect = Effect.fn("SunshineMoonlightRuntime.startRust")(function* (
+    this: SunshineMoonlightRuntime,
+    rust: RustRemoteDesktop,
+  ): Effect.fn.Return<SunshineMoonlightRuntimeState, RemoteDesktopOperationError> {
+    let completed = false;
+    return yield* Effect.gen({ self: this }, function* () {
+      try {
+        const iceEndpoint = yield* this.#startIceServerEffect();
+        yield* desktopSync(() => this.#throwIfStopRequested());
+        this.#softwareEncoder = this.#options.platform === "win32" && (yield* this.#softwareEncoderActiveEffect());
+        this.#screenCaptureDenied = false;
+        this.#windowsCaptureDenied = false;
+        const started = yield* desktopCall(() =>
+          rust.start({
+            iceEndpoint,
+            iceToken: this.#iceToken,
+            selectedDisplayId: this.#selectedDisplayId,
+            softwareEncoder: this.#softwareEncoder,
+          }),
+        ).pipe(
+          Effect.mapError((error) => {
+            const cause = error.cause;
+            if (!(cause instanceof RustRemoteDesktopStartError)) return error;
+            if (cause.denied.screen) this.#screenCaptureDenied = true;
+            if (cause.denied.windows) this.#windowsCaptureDenied = true;
+            return this.#stopRequested ? error : desktopFailure(new RemoteRuntimeStartError(cause.stage, cause));
+          }),
+        );
+        yield* desktopSync(() => this.#throwIfStopRequested());
+        this.#sunshineBasePort = started.running.sunshineBasePort;
+        this.#moonlightPort = started.running.moonlightPort;
+        this.#webRtcRange = { ...started.running.webrtc };
+        this.#ownsSunshineAllocation = false;
+        this.#ownsWebRtcRange = false;
+        this.#selectedDisplayId = started.selectedDisplayId;
+        this.#options.onDiagnostic?.("moonlight", "CodeBot: Moonlight Web is ready.\n");
+        this.#state = {
+          baseUrl: `http://127.0.0.1:${started.running.moonlightPort}`,
+          authHeader: this.#moonlightHeader,
+          ...started.paired,
+          displays: started.displays,
+          selectedDisplayId: this.#selectedDisplayId,
+        };
+        completed = true;
+        return { ...this.#state };
+      } catch (error) {
+        return yield* desktopFailure(error);
+      }
+    }).pipe(
+      Effect.ensuring(
+        Effect.gen({ self: this }, function* () {
+          if (completed) return;
+          yield* this.#stopChildrenEffect();
+          this.#releasePortClaims();
+        }).pipe(Effect.orDie),
+      ),
+    );
+  });
+
   readonly #stopChildrenEffect = Effect.fn("SunshineMoonlightRuntime.stopChildren")(function* (
     this: SunshineMoonlightRuntime,
   ): Effect.fn.Return<void, RemoteDesktopOperationError> {
+    const rust = this.#rust;
+    if (rust) {
+      rust.markDown();
+      yield* desktopCall(() => rust.stop());
+      return;
+    }
     const moonlight = this.#moonlight;
     const sunshine = this.#sunshine;
     this.#moonlight = null;

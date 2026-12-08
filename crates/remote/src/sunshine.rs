@@ -340,6 +340,8 @@ pub struct LaunchOptions {
     pub selected_display_id: Option<String>,
     /// Extra environment for children (the TS passes the agent display environment).
     pub extra_env: HashMap<String, String>,
+    /// The caller found the 7-day software-encoder marker (Windows only, TS `softwareEncoderActive`).
+    pub software_encoder: bool,
     pub ready_timeout: Duration,
     pub poll: Duration,
 }
@@ -390,8 +392,9 @@ impl Launcher {
         self.flags.screen.load(Ordering::SeqCst)
     }
 
+    /// The state directory as Sunshine and Moonlight see it (8.3 form on Windows when the real one is not ASCII).
     fn state_dir(&self) -> String {
-        self.opts.state_dir.to_string_lossy().into_owned()
+        crate::short_path::short_path(&self.opts.state_dir.to_string_lossy())
     }
 
     fn write_sunshine_files(&self, base: u32) -> Result<(), RemoteError> {
@@ -401,7 +404,7 @@ impl Launcher {
             platform: &self.opts.platform,
             base_port: base,
             selected_display_id: self.opts.selected_display_id.as_deref(),
-            software_encoder: false,
+            software_encoder: self.opts.software_encoder && self.opts.platform == "win32",
         });
         write_private(&self.opts.state_dir.join("sunshine.conf"), &conf)?;
         write_private(&self.opts.state_dir.join("sunshine-apps.json"), &sunshine_apps_json())?;
@@ -471,6 +474,38 @@ impl Launcher {
         }
     }
 
+    /// Write the Sunshine files, start the process and wait until it answers (`startSunshineOnce`).
+    async fn launch_sunshine(&mut self, base: u32) -> Result<(), RemoteError> {
+        self.write_sunshine_files(base)?;
+        let tx = self.pump(true);
+        let sunshine_program = crate::short_path::short_path(&self.opts.paths.sunshine);
+        let conf = Path::new(&self.state_dir()).join("sunshine.conf").to_string_lossy().into_owned();
+        let spec = self.spawn_spec(&sunshine_program, vec![conf], &[("CODEBOT_REMOTE_SETUP", "1")]);
+        self.flags.screen.store(false, Ordering::SeqCst);
+        self.flags.windows.store(false, Ordering::SeqCst);
+        self.sunshine = Some(Supervised::start("sunshine", &*self.spawner, &spec, tx).map_err(|e| RemoteError::Start { stage: "sunshine", reason: e.to_string() })?);
+        self.wait_ready("sunshine", https_port(base), true).await
+    }
+
+    /// `selectDisplay` while running: rewrite the config for the new display, stop Sunshine and start it once more on the
+    /// same ports (no retry, like TS).
+    pub async fn restart_sunshine(&mut self, display_id: Option<String>) -> Result<(), RemoteError> {
+        let Some(base) = self.running.as_ref().map(|r| r.sunshine_base_port) else {
+            return Err(RemoteError::Start { stage: "sunshine", reason: "the remote desktop runtime is not running".into() });
+        };
+        self.opts.selected_display_id = display_id;
+        self.write_sunshine_files(base)?;
+        if let Some(s) = self.sunshine.take() {
+            s.stop(Duration::from_secs(3)).await;
+        }
+        self.launch_sunshine(base).await
+    }
+
+    /// Windows: Sunshine was denied the screen (needs a new start with the desktop unlocked).
+    pub fn windows_capture_denied(&self) -> bool {
+        self.flags.windows.load(Ordering::SeqCst)
+    }
+
     fn spawn_spec(&self, program: &str, args: Vec<String>, extra: &[(&str, &str)]) -> SpawnSpec {
         let mut env = self.opts.extra_env.clone();
         for (k, v) in extra {
@@ -500,15 +535,7 @@ impl Launcher {
         let mut last = String::new();
         let mut started = false;
         for attempt in 0..START_ATTEMPTS {
-            self.write_sunshine_files(base)?;
-            let tx = self.pump(true);
-            let sunshine_program = self.opts.paths.sunshine.clone();
-            let conf = self.opts.state_dir.join("sunshine.conf").to_string_lossy().into_owned();
-            let spec = self.spawn_spec(&sunshine_program, vec![conf], &[("CODEBOT_REMOTE_SETUP", "1")]);
-            self.flags.screen.store(false, Ordering::SeqCst);
-            self.flags.windows.store(false, Ordering::SeqCst);
-            self.sunshine = Some(Supervised::start("sunshine", &*self.spawner, &spec, tx).map_err(|e| RemoteError::Start { stage: "sunshine", reason: e.to_string() })?);
-            match self.wait_ready("sunshine", https_port(base), true).await {
+            match self.launch_sunshine(base).await {
                 Ok(()) => {
                     started = true;
                     break;

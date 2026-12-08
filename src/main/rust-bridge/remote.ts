@@ -1,4 +1,4 @@
-import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { type ChildProcessWithoutNullStreams, spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -55,6 +55,8 @@ export interface RemoteStartParams {
   iceEndpoint: string;
   selectedDisplayId?: string | null;
   env?: Record<string, string>;
+  /** The 7-day software-encoder marker is active (Windows). */
+  softwareEncoder?: boolean;
 }
 
 export interface RemoteRunning {
@@ -82,7 +84,27 @@ export type RemoteProcessEvent =
   | { kind: "exited"; name: "sunshine" | "moonlight"; code: number | null }
   | { kind: "cuaState"; state: RemoteComputerUseState }
   | { kind: "cuaMcpServer"; server: RemoteMcpServer | null }
-  | { kind: "cuaDiagnostic"; line: string };
+  | { kind: "cuaDiagnostic"; line: string }
+  | { kind: "cuaRunning"; running: boolean; mcpConfig: RemoteMcpServer | null }
+  | { kind: "cuaToolCall" }
+  | { kind: "cuaAction"; action: RemoteObservedAction | null }
+  | { kind: "cuaPointer"; pointer: RemoteObservedPointer | null };
+
+/** Same shapes as `ObservedAction` / `ObservedPointer` in cua-driver-action-tap.ts (`at` is epoch milliseconds). */
+export interface RemoteObservedAction {
+  tool: string;
+  pid: number | null;
+  windowId: number | null;
+  at: number;
+}
+export interface RemoteObservedPointer {
+  tool: string;
+  windowId: number | null;
+  screenshotWidth: number | null;
+  x: number;
+  y: number;
+  at: number;
+}
 
 export interface RemoteSuperviseParams {
   executable: string | null;
@@ -93,12 +115,21 @@ export interface RemoteSuperviseParams {
   platform: "darwin" | "win32" | "linux";
   /** Agent display environment added to the parent environment of the driver. */
   env?: Record<string, string>;
+  /** Linux without a separate agent display: the tap forces `delivery_mode: foreground` (TS `computerUseForegroundInput`). */
+  foregroundInput?: boolean;
 }
 
 export interface RemoteCuaSnapshot {
   state: RemoteComputerUseState;
   running: boolean;
+  /** The server providers should use (only while the state is `ready`). */
   mcpServer: RemoteMcpServer | null;
+  /** The server whenever the driver runs (TS `mcpServerConfig`). */
+  mcpConfig?: RemoteMcpServer | null;
+  missingPermissions?: RemoteMacPermissionId[];
+  waylandInputRefused?: boolean;
+  /** Where providers connect: the tap when it listens, else the driver socket. */
+  tapAddress?: string | null;
 }
 
 export interface RemoteSunshineSetup {
@@ -142,6 +173,7 @@ export class RustRemoteHost {
   readonly #pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   readonly #listeners: ((event: RemoteProcessEvent) => void)[] = [];
   #next = 1;
+  #alive = true;
 
   constructor(binary = resolveRemoteHostBinary()) {
     this.#child = spawn(binary, [], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
@@ -165,10 +197,16 @@ export class RustRemoteHost {
       else waiter.reject(new RemoteHostError(message.error?.code ?? "INTERNAL", message.error?.message ?? "failed"));
     });
     this.#child.once("exit", () => {
+      this.#alive = false;
       for (const waiter of this.#pending.values())
         waiter.reject(new RemoteHostError("EXITED", "codebot-remote-host exited"));
       this.#pending.clear();
     });
+  }
+
+  /** False after the child exited (the shared host is then replaced on next use). */
+  get alive(): boolean {
+    return this.#alive;
   }
 
   call<T = unknown>(method: string, params: Record<string, unknown> = {}): Promise<T> {
@@ -274,6 +312,21 @@ export class RustRemoteHost {
     return this.call("remote.stop");
   }
 
+  /** Restart Sunshine on another display while the runtime runs (TS `selectDisplay`). */
+  restartSunshine(displayId: string): Promise<null> {
+    return this.call("remote.restartSunshine", { displayId });
+  }
+  flags(): Promise<{ screenCaptureDenied: boolean; windowsCaptureDenied: boolean }> {
+    return this.call("remote.flags");
+  }
+  /** Tap state: the last action / pointer the tap saw (null when none or older than `maxAgeMs`). */
+  lastAction(maxAgeMs: number): Promise<RemoteObservedAction | null> {
+    return this.call("cua.lastAction", { maxAgeMs });
+  }
+  lastPointer(maxAgeMs: number): Promise<RemoteObservedPointer | null> {
+    return this.call("cua.lastPointer", { maxAgeMs });
+  }
+
   // Sunshine REST and Moonlight pairing, after `start` (credentials and ports stay inside the host).
   setup(): Promise<RemoteSunshineSetup> {
     return this.call("remote.setup");
@@ -292,5 +345,33 @@ export class RustRemoteHost {
   /** Moonlight Web: one paired local host per streamer slot, then the Desktop app. Pairing progress arrives as `moonlight` output lines. */
   bootstrap(): Promise<{ hostId: number; hostIds: number[]; desktopAppId: number }> {
     return this.call("remote.bootstrap");
+  }
+}
+
+let sharedHost: RustRemoteHost | null = null;
+
+/** One `codebot-remote-host` for the whole process: Computer Use and the remote desktop share it. Replaced if it died. */
+export function sharedRemoteHost(): RustRemoteHost {
+  if (!sharedHost || !sharedHost.alive) sharedHost = new RustRemoteHost();
+  return sharedHost;
+}
+
+/** Test and shutdown hook: close the shared host. */
+export function closeSharedRemoteHost(): void {
+  sharedHost?.close();
+  sharedHost = null;
+}
+
+/**
+ * Synchronous Windows short path through `codebot-remote-host --short-path <path>` (the TS caller is synchronous, so it
+ * cannot use the line-JSON host). `null` means the host could not answer: the caller then uses its own code.
+ */
+export function rustShortPath(path: string, binary = resolveRemoteHostBinary()): string | null {
+  try {
+    const result = spawnSync(binary, ["--short-path", path], { encoding: "utf8", timeout: 5_000, windowsHide: true });
+    if (result.error || result.status !== 0 || typeof result.stdout !== "string") return null;
+    return result.stdout;
+  } catch {
+    return null;
   }
 }

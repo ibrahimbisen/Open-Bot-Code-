@@ -88,6 +88,8 @@ pub enum Event {
     /// The MCP server providers should use changed (`None`: no server any more).
     McpServer(Option<McpServer>),
     Diagnostic(String),
+    /// The driver process started (`true`) or ended (`false`), with the MCP server config while it runs.
+    Running { running: bool, config: Option<McpServer> },
 }
 
 struct Running {
@@ -269,6 +271,7 @@ impl Supervisor {
         let child = self.data().child.take();
         if let Some(running) = child {
             running.sup.stop(self.inner.opts.stop_grace).await;
+            let _ = self.inner.events.send(Event::Running { running: false, config: None }).await;
         }
         self.remove_socket().await;
         self.data().announced = String::new();
@@ -313,6 +316,8 @@ impl Supervisor {
             }
         };
         self.data().child = Some(Running { sup, generation });
+        let config = self.mcp_server_config();
+        let _ = self.inner.events.send(Event::Running { running: true, config }).await;
         let this = self.clone();
         tokio::spawn(async move {
             while let Some(event) = rx.recv().await {
@@ -341,6 +346,7 @@ impl Supervisor {
             }
         }
         let code = code.map_or("unknown".to_string(), |c| c.to_string());
+        let _ = self.inner.events.send(Event::Running { running: false, config: None }).await;
         self.diag(format!("CodeBot: the Computer Use driver stopped with code {code}.\n")).await;
         self.announce_mcp().await;
         self.publish(error_state(&self.inner.opts.platform, "status.computerUse.driverStopped")).await;
@@ -534,7 +540,14 @@ impl Supervisor {
     }
 
     pub fn snapshot(&self) -> Value {
-        json!({ "state": self.last_state(), "running": self.running(), "mcpServer": self.mcp_server_for_providers() })
+        json!({
+            "state": self.last_state(),
+            "running": self.running(),
+            "mcpServer": self.mcp_server_for_providers(),
+            "mcpConfig": self.mcp_server_config(),
+            "missingPermissions": self.missing_permissions(),
+            "waylandInputRefused": self.wayland_input_refused(),
+        })
     }
 }
 

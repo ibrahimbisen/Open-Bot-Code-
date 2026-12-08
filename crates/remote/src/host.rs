@@ -58,6 +58,8 @@ impl From<sunshine::RemoteError> for HostError {
             sunshine::RemoteError::ScreenCaptureDenied => "SCREEN_CAPTURE_DENIED",
             sunshine::RemoteError::WindowsCaptureDenied => "WINDOWS_CAPTURE_DENIED",
             sunshine::RemoteError::SunshinePortsUnavailable | sunshine::RemoteError::MoonlightPortsUnavailable => "PORTS_UNAVAILABLE",
+            sunshine::RemoteError::Start { stage: "moonlight", .. } => "MOONLIGHT_START_FAILED",
+            sunshine::RemoteError::Start { stage: "sunshine", .. } => "SUNSHINE_START_FAILED",
             _ => "START_FAILED",
         };
         HostError { code, message: e.to_string() }
@@ -102,6 +104,8 @@ struct StartParams {
     selected_display_id: Option<String>,
     #[serde(default)]
     env: HashMap<String, String>,
+    #[serde(default)]
+    software_encoder: bool,
 }
 
 fn not_running() -> HostError {
@@ -314,6 +318,7 @@ impl Host {
                             supervisor::Event::State(state) => json!({ "kind": "cuaState", "state": state }),
                             supervisor::Event::McpServer(server) => json!({ "kind": "cuaMcpServer", "server": server }),
                             supervisor::Event::Diagnostic(line) => json!({ "kind": "cuaDiagnostic", "line": line }),
+                            supervisor::Event::Running { running, config } => json!({ "kind": "cuaRunning", "running": running, "mcpConfig": config }),
                         };
                         if out.send(json!({ "event": "remote", "payload": payload })).await.is_err() {
                             break;
@@ -398,6 +403,7 @@ impl Host {
                         ice_endpoint: p.ice_endpoint,
                         selected_display_id: p.selected_display_id,
                         extra_env: p.env,
+                        software_encoder: p.software_encoder,
                         ready_timeout: Duration::from_secs(20),
                         poll: Duration::from_millis(200),
                     },
@@ -442,6 +448,21 @@ impl Host {
                 session.sunshine.switch_display(id).await?;
                 session.selected_display_id = Some(id.to_string());
                 Ok(Value::Null)
+            }
+            "remote.restartSunshine" => {
+                let id = text("displayId").ok_or_else(|| bad("displayId"))?.to_string();
+                let mut guard = self.launcher.lock().await;
+                let launcher = guard.as_mut().ok_or_else(not_running)?;
+                launcher.restart_sunshine(Some(id.clone())).await?;
+                if let Some(session) = self.session.lock().await.as_mut() {
+                    session.selected_display_id = Some(id);
+                }
+                Ok(Value::Null)
+            }
+            "remote.flags" => {
+                let guard = self.launcher.lock().await;
+                let launcher = guard.as_ref().ok_or_else(not_running)?;
+                Ok(json!({ "screenCaptureDenied": launcher.screen_capture_denied(), "windowsCaptureDenied": launcher.windows_capture_denied() }))
             }
             "remote.bootstrap" => {
                 let session = self.session().await?;

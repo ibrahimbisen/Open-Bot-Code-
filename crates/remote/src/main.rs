@@ -9,8 +9,20 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::mpsc;
 use tokio::task::JoinSet;
 
+fn main() {
+    // `codebot-remote-host --short-path <path>`: print the Windows short path and exit (for the synchronous TS caller).
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let [flag, path] = args.as_slice()
+        && flag == "--short-path"
+    {
+        print!("{}", codebot_remote::short_path::short_path(path));
+        return;
+    }
+    run();
+}
+
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
-async fn main() {
+async fn run() {
     let (events_tx, mut events_rx) = mpsc::channel(256);
     let (out_tx, mut out_rx) = mpsc::channel::<String>(256);
     let host = Arc::new(Host::new(events_tx));
