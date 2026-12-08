@@ -33,6 +33,7 @@ function reply(text) {
 const child = spawn(workerData.binary, [], { stdio: ["pipe", "pipe", "inherit"], windowsHide: true, env: { ...process.env, ...workerData.env } });
 child.stdin.on("error", () => {});
 let waiting = false;
+let dead = null;
 createInterface({ input: child.stdout }).on("line", (line) => {
   let message;
   try { message = JSON.parse(line); } catch { return; }
@@ -40,11 +41,15 @@ createInterface({ input: child.stdout }).on("line", (line) => {
   waiting = false;
   reply(line);
 });
-const fail = (why) => () => { if (waiting) { waiting = false; reply(JSON.stringify({ error: { code: -32603, message: why } })); } };
+const fail = (why) => () => {
+  dead = why;
+  if (waiting) { waiting = false; reply(JSON.stringify({ error: { code: -32603, message: why } })); }
+};
 child.once("exit", fail("The database helper stopped."));
 child.once("error", fail("The database helper could not start."));
 parentPort.on("message", (message) => {
   if (message.stop) { child.kill(); process.exit(0); }
+  if (dead) { reply(JSON.stringify({ error: { code: -32603, message: dead } })); return; }
   waiting = true;
   child.stdin.write(JSON.stringify(message) + "\\n");
 });
