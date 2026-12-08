@@ -1,0 +1,1 @@
+{"format":1,"name":"parse-check-ok","method":"services:agents.parseCheck","params":{"input":{"command":"agent","args":["a"],"env":[{"name":"K","value":null}],"savedAgentId":"my-agent"}},"source":"recorded","outcome":{"result":{"command":"agent","args":["a"],"env":[{"name":"K","value":null}],"savedAgentId":"my-agent"}},"events":[]}

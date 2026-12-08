@@ -1,0 +1,1 @@
+{"format":1,"name":"prometheus-comments-and-blank","method":"services:models.prometheus","params":{"text":"# HELP a x\n# TYPE a gauge\n\n  a 1  \n"},"source":"recorded","outcome":{"result":[{"name":"a","labels":{},"value":1}]},"events":[]}

@@ -1,0 +1,1 @@
+{"format":1,"name":"assert-args-newline","method":"services:agents.assertArgs","params":{"args":["a\r"]},"source":"recorded","outcome":{"error":{"code":-32000,"message":"An argument cannot contain a line break. Use at most 32 arguments."}},"events":[]}

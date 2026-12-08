@@ -1,0 +1,1 @@
+{"format":1,"name":"prometheus-space-around-equals","method":"services:models.prometheus","params":{"text":"m{a = \"x\" , b=\"y\"} 1\n"},"source":"recorded","outcome":{"result":[{"name":"m","labels":{"a":"x","b":"y"},"value":1}]},"events":[]}

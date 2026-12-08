@@ -1,0 +1,1 @@
+{"format":1,"name":"host-scan-bare-ip","method":"services:models.hostScan","params":{"input":"192.168.1.20"},"source":"recorded","outcome":{"result":["http://192.168.1.20:11434/v1","http://192.168.1.20:1234/v1","http://192.168.1.20:8000/v1"]},"events":[]}

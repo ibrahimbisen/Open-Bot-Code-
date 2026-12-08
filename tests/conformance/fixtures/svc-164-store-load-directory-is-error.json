@@ -1,0 +1,1 @@
+{"format":1,"name":"store-load-directory-is-error","method":"services:agents.store","params":{"known":{"my-agent":"/usr/bin/my-agent"},"files":{"custom-agents.json/x":"1"},"ops":[{"op":"load"}]},"source":"recorded","outcome":{"result":{"results":[{"error":"EISDIR: illegal operation on a directory, read"}],"tree":{"custom-agents.json/":"","custom-agents.json/x":"1"}}},"events":[]}

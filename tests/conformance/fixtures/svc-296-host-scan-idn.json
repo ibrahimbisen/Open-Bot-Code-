@@ -1,0 +1,1 @@
+{"format":1,"name":"host-scan-idn","method":"services:models.hostScan","params":{"input":"http://bücher.example"},"source":"recorded","outcome":{"result":["http://xn--bcher-kva.example:11434/v1","http://xn--bcher-kva.example:1234/v1","http://xn--bcher-kva.example:8000/v1"]},"events":[]}

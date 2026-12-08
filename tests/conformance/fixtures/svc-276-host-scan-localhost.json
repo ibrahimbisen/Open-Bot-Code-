@@ -1,0 +1,1 @@
+{"format":1,"name":"host-scan-localhost","method":"services:models.hostScan","params":{"input":"localhost"},"source":"recorded","outcome":{"result":["http://localhost:11434/v1","http://localhost:1234/v1","http://localhost:8000/v1"]},"events":[]}

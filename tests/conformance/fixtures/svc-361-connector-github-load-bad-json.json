@@ -1,0 +1,1 @@
+{"format":1,"name":"connector-github-load-bad-json","method":"services:connectors.store","params":{"kind":"github","files":{"connector.json":"{"},"ops":[{"op":"load"},{"op":"read"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":"The GitHub connection file is unreadable."},{"ok":null}],"tree":{"connector.json":"{"}}},"events":[]}

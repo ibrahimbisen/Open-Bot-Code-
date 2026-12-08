@@ -1,0 +1,1 @@
+{"format":1,"name":"prometheus-labels","method":"services:models.prometheus","params":{"text":"m{a=\"x\",b=\"y z\"} 3\n"},"source":"recorded","outcome":{"result":[{"name":"m","labels":{"a":"x","b":"y z"},"value":3}]},"events":[]}

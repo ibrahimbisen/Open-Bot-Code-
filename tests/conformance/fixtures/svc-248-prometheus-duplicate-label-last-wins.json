@@ -1,0 +1,1 @@
+{"format":1,"name":"prometheus-duplicate-label-last-wins","method":"services:models.prometheus","params":{"text":"m{a=\"1\",a=\"2\"} 1\n"},"source":"recorded","outcome":{"result":[{"name":"m","labels":{"a":"2"},"value":1}]},"events":[]}

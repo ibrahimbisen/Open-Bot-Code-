@@ -1,0 +1,1 @@
+{"format":1,"name":"parse-save-array","method":"services:agents.parseSave","params":{"input":[]},"source":"recorded","outcome":{"error":{"code":-32000,"message":"The command must be a full path, a path that starts with ~/, or a command name with no spaces."}},"events":[]}

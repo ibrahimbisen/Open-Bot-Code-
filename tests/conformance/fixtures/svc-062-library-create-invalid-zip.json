@@ -1,0 +1,1 @@
+{"format":1,"name":"library-create-invalid-zip","method":"services:skills.localLibrary","params":{"files":{},"links":{},"ops":[{"op":"create","b64":"enp6"}]},"source":"recorded","outcome":{"result":{"results":[{"error":"The selected ZIP is invalid."}],"tree":{}}},"events":[]}

@@ -1,0 +1,1 @@
+{"format":1,"name":"command-form-4","method":"services:agents.commandForm","params":{"command":"C:/x/y.exe","platform":"win32"},"source":"recorded","outcome":{"result":"path"},"events":[]}

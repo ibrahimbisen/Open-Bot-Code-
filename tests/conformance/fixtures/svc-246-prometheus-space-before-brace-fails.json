@@ -1,0 +1,1 @@
+{"format":1,"name":"prometheus-space-before-brace-fails","method":"services:models.prometheus","params":{"text":"m {a=\"x\"} 1\n"},"source":"recorded","outcome":{"result":[]},"events":[]}

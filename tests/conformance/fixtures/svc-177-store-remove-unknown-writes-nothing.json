@@ -1,0 +1,1 @@
+{"format":1,"name":"store-remove-unknown-writes-nothing","method":"services:agents.store","params":{"known":{"my-agent":"/usr/bin/my-agent"},"files":{},"ops":[{"op":"remove","id":"my-agent"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":null}],"tree":{}}},"events":[]}

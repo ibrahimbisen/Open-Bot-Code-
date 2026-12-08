@@ -1,0 +1,1 @@
+{"format":1,"name":"windows-script-bat-ok","method":"services:agents.assertWindowsScript","params":{"executable":"C:\\x\\a.BAT","args":["--a=1","c:/d"],"platform":"win32"},"source":"recorded","outcome":{"result":null},"events":[]}

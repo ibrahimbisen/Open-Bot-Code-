@@ -1,0 +1,1 @@
+{"format":1,"name":"connector-github-load-record-not-string","method":"services:connectors.store","params":{"kind":"github","files":{"connector.json":"{\"version\":1,\"record\":5}"},"ops":[{"op":"load"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":"The GitHub connection file is unreadable."}],"tree":{"connector.json":"{\"version\":1,\"record\":5}"}}},"events":[]}

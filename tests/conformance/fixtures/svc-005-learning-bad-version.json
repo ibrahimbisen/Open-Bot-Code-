@@ -1,0 +1,1 @@
+{"format":1,"name":"learning-bad-version","method":"services:skills.learning","params":{"files":{"pref.json":"{\"version\":2,\"mode\":\"ask\"}"},"ops":[{"op":"load"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":"automatic"}],"tree":{"pref.json":"{\"version\":2,\"mode\":\"ask\"}"}}},"events":[]}

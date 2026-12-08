@@ -1,0 +1,1 @@
+{"format":1,"name":"prometheus-escapes","method":"services:models.prometheus","params":{"text":"m{a=\"q\\\"uote\",b=\"n\\nl\",c=\"back\\\\slash\"} 1\n"},"source":"recorded","outcome":{"result":[{"name":"m","labels":{"a":"q\"uote","b":"n\nl","c":"back\\slash"},"value":1}]},"events":[]}

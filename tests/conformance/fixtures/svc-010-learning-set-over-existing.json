@@ -1,0 +1,1 @@
+{"format":1,"name":"learning-set-over-existing","method":"services:skills.learning","params":{"files":{"pref.json":"{\"version\":1,\"mode\":\"off\"}\n"},"ops":[{"op":"set","mode":"automatic"},{"op":"load"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":"automatic"},{"ok":"automatic"}],"tree":{"pref.json":"{\"version\":1,\"mode\":\"automatic\"}\n"}}},"events":[]}

@@ -1,0 +1,1 @@
+{"format":1,"name":"parse-save-minimal","method":"services:agents.parseSave","params":{"input":{"id":"a","name":"A","command":"/usr/bin/a"}},"source":"recorded","outcome":{"result":{"id":"a","name":"A","command":"/usr/bin/a","args":[],"env":[],"usagePrompt":null}},"events":[]}

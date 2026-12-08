@@ -1,0 +1,1 @@
+{"format":1,"name":"parse-check-saved-null","method":"services:agents.parseCheck","params":{"input":{"command":"agent","savedAgentId":null}},"source":"recorded","outcome":{"error":{"code":-32000,"message":"An agent ID must be lowercase letters, digits or `-`, and cannot be the ID of a built-in provider."}},"events":[]}

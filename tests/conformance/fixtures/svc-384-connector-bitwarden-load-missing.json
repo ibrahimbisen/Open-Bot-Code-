@@ -1,0 +1,1 @@
+{"format":1,"name":"connector-bitwarden-load-missing","method":"services:connectors.store","params":{"kind":"bitwarden","files":{},"ops":[{"op":"load"},{"op":"read"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":null},{"ok":null}],"tree":{}}},"events":[]}

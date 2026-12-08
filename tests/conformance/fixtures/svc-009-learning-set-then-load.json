@@ -1,0 +1,1 @@
+{"format":1,"name":"learning-set-then-load","method":"services:skills.learning","params":{"files":{},"ops":[{"op":"set","mode":"ask"},{"op":"load"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":"ask"},{"ok":"ask"}],"tree":{"pref.json":"{\"version\":1,\"mode\":\"ask\"}\n"}}},"events":[]}

@@ -1,0 +1,1 @@
+{"format":1,"name":"gpu-dcgm-free-only","method":"services:models.gpu","params":{"body":"DCGM_FI_DEV_FB_FREE{gpu=\"3\"} 100\n"},"source":"recorded","outcome":{"result":{"format":"dcgm","gpus":[{"index":3,"name":null,"utilizationPercent":null,"memoryUsedBytes":null,"memoryTotalBytes":null}]}},"events":[]}

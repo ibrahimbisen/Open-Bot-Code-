@@ -1,0 +1,1 @@
+{"format":1,"name":"learning-valid-ask","method":"services:skills.learning","params":{"files":{"pref.json":"{\"version\":1,\"mode\":\"ask\"}\n"},"ops":[{"op":"load"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":"ask"}],"tree":{"pref.json":"{\"version\":1,\"mode\":\"ask\"}\n"}}},"events":[]}

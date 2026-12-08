@@ -1,0 +1,1 @@
+{"format":1,"name":"parse-check-bad-command","method":"services:agents.parseCheck","params":{"input":{"command":"a b"}},"source":"recorded","outcome":{"error":{"code":-32000,"message":"The command must be a full path, a path that starts with ~/, or a command name with no spaces."}},"events":[]}

@@ -1,0 +1,1 @@
+{"format":1,"name":"windows-script-empty-arg","method":"services:agents.assertWindowsScript","params":{"executable":"a.cmd","args":[""],"platform":"win32"},"source":"recorded","outcome":{"error":{"code":-32000,"message":"A .cmd or .bat command can take only letters, numbers and - _ . , : = @ + / \\ in its arguments."}},"events":[]}

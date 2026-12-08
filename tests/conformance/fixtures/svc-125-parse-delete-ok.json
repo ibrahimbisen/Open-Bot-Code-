@@ -1,0 +1,1 @@
+{"format":1,"name":"parse-delete-ok","method":"services:agents.parseDelete","params":{"input":{"id":"my-agent"}},"source":"recorded","outcome":{"result":{"id":"my-agent"}},"events":[]}

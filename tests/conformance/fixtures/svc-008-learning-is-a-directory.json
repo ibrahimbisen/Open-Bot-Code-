@@ -1,0 +1,1 @@
+{"format":1,"name":"learning-is-a-directory","method":"services:skills.learning","params":{"files":{"pref.json/x":"1"},"ops":[{"op":"load"}]},"source":"recorded","outcome":{"result":{"results":[{"error":"EISDIR: illegal operation on a directory, read"}],"tree":{"pref.json/":"","pref.json/x":"1"}}},"events":[]}

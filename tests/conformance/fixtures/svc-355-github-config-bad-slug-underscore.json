@@ -1,0 +1,1 @@
+{"format":1,"name":"github-config-bad-slug-underscore","method":"services:connectors.githubConfig","params":{"env":{"CODEBOT_GITHUB_APP_SLUG":"my_app"}},"source":"recorded","outcome":{"result":null},"events":[]}

@@ -1,0 +1,1 @@
+{"format":1,"name":"learning-missing-file","method":"services:skills.learning","params":{"files":{},"ops":[{"op":"load"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":"automatic"}],"tree":{}}},"events":[]}

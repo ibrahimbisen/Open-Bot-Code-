@@ -1,0 +1,1 @@
+{"format":1,"name":"models-parsers-has-vllm-series","method":"services:models.parsers","params":{"which":"hasVllmSeries","body":"  vllm:x 1\n"},"source":"sample","events":[],"outcome":{"result":true}}

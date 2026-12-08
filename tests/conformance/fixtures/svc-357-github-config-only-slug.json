@@ -1,0 +1,1 @@
+{"format":1,"name":"github-config-only-slug","method":"services:connectors.githubConfig","params":{"env":{"CODEBOT_GITHUB_APP_SLUG":"other"}},"source":"recorded","outcome":{"result":{"clientId":"Iv23lik5pzHz70cb0RUL","slug":"other"}},"events":[]}

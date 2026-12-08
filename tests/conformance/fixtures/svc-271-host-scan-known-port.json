@@ -1,0 +1,1 @@
+{"format":1,"name":"host-scan-known-port","method":"services:models.hostScan","params":{"input":"gpu-box:11434"},"source":"recorded","outcome":{"result":["http://gpu-box:11434/v1","http://gpu-box:1234/v1","http://gpu-box:8000/v1"]},"events":[]}

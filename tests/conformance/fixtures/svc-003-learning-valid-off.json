@@ -1,0 +1,1 @@
+{"format":1,"name":"learning-valid-off","method":"services:skills.learning","params":{"files":{"pref.json":"{\"version\":1,\"mode\":\"off\"}"},"ops":[{"op":"load"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":"off"}],"tree":{"pref.json":"{\"version\":1,\"mode\":\"off\"}"}}},"events":[]}

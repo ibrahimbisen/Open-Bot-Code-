@@ -1,0 +1,1 @@
+{"format":1,"name":"assert-args-ok","method":"services:agents.assertArgs","params":{"args":["a","b"]},"source":"recorded","outcome":{"result":null},"events":[]}

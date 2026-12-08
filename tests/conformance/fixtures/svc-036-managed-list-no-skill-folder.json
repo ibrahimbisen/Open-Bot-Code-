@@ -1,0 +1,1 @@
+{"format":1,"name":"managed-list-no-skill-folder","method":"services:skills.managedList","params":{"files":{"ws/keep.txt":"x"},"links":{},"provider":"claude","reads":[".claude/skills"]},"source":"recorded","outcome":{"result":{"skills":[]}},"events":[]}

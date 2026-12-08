@@ -1,0 +1,1 @@
+{"format":1,"name":"host-scan-ftp","method":"services:models.hostScan","params":{"input":"ftp://gpu-box"},"source":"recorded","outcome":{"result":null},"events":[]}

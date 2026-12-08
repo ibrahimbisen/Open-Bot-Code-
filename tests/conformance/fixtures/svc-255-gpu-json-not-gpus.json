@@ -1,0 +1,1 @@
+{"format":1,"name":"gpu-json-not-gpus","method":"services:models.gpu","params":{"body":"{\"x\":1}"},"source":"recorded","outcome":{"result":null},"events":[]}

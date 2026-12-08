@@ -1,0 +1,1 @@
+{"format":1,"name":"library-empty-list","method":"services:skills.localLibrary","params":{"files":{},"links":{},"ops":[{"op":"list"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":{"skills":[],"unreadable":[]}}],"tree":{"library/":""}}},"events":[]}

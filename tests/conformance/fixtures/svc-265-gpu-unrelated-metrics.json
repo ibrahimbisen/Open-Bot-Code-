@@ -1,0 +1,1 @@
+{"format":1,"name":"gpu-unrelated-metrics","method":"services:models.gpu","params":{"body":"node_load1 1\n"},"source":"recorded","outcome":{"result":null},"events":[]}

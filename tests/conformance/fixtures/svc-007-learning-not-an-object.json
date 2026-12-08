@@ -1,0 +1,1 @@
+{"format":1,"name":"learning-not-an-object","method":"services:skills.learning","params":{"files":{"pref.json":"[1]"},"ops":[{"op":"load"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":"automatic"}],"tree":{"pref.json":"[1]"}}},"events":[]}

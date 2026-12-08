@@ -1,0 +1,1 @@
+{"format":1,"name":"prometheus-bad-labels","method":"services:models.prometheus","params":{"text":"m{a=x} 1\nn{a=\"x\" 2\no{=\"x\"} 3\np{a=\"x\",} 4\n"},"source":"recorded","outcome":{"result":[{"name":"p","labels":{"a":"x"},"value":4}]},"events":[]}

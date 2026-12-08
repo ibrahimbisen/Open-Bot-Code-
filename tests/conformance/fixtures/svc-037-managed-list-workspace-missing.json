@@ -1,0 +1,1 @@
+{"format":1,"name":"managed-list-workspace-missing","method":"services:skills.managedList","params":{"files":{},"links":{},"provider":"claude","reads":[".claude/skills"]},"source":"recorded","outcome":{"result":{"workspaceFailure":true}},"events":[]}

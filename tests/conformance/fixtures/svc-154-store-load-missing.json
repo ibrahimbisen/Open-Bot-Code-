@@ -1,0 +1,1 @@
+{"format":1,"name":"store-load-missing","method":"services:agents.store","params":{"known":{"my-agent":"/usr/bin/my-agent"},"files":{},"ops":[{"op":"load"},{"op":"list"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":null},{"ok":[]}],"tree":{}}},"events":[]}

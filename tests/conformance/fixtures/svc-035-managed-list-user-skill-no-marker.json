@@ -1,0 +1,1 @@
+{"format":1,"name":"managed-list-user-skill-no-marker","method":"services:skills.managedList","params":{"files":{"ws/.claude/skills/mine/SKILL.md":"---\nname: mine\ndescription: x\n---\n"},"links":{},"provider":"claude","reads":[".claude/skills"]},"source":"recorded","outcome":{"result":{"skills":[]}},"events":[]}

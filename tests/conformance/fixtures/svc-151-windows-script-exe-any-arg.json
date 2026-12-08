@@ -1,0 +1,1 @@
+{"format":1,"name":"windows-script-exe-any-arg","method":"services:agents.assertWindowsScript","params":{"executable":"C:\\x\\a.exe","args":["a b"],"platform":"win32"},"source":"recorded","outcome":{"result":null},"events":[]}

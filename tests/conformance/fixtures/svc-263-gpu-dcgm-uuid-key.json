@@ -1,0 +1,1 @@
+{"format":1,"name":"gpu-dcgm-uuid-key","method":"services:models.gpu","params":{"body":"DCGM_FI_DEV_GPU_UTIL{UUID=\"GPU-x\"} 12.34\n"},"source":"recorded","outcome":{"result":{"format":"dcgm","gpus":[{"index":0,"name":null,"utilizationPercent":12.3,"memoryUsedBytes":null,"memoryTotalBytes":null}]}},"events":[]}

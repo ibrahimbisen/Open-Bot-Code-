@@ -1,0 +1,1 @@
+{"format":1,"name":"host-scan-file","method":"services:models.hostScan","params":{"input":"file:///etc"},"source":"recorded","outcome":{"result":null},"events":[]}

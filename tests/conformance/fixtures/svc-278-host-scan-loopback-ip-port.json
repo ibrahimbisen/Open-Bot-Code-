@@ -1,0 +1,1 @@
+{"format":1,"name":"host-scan-loopback-ip-port","method":"services:models.hostScan","params":{"input":"127.0.0.1:1234/v1"},"source":"recorded","outcome":{"result":["http://127.0.0.1:1234/v1","http://127.0.0.1:11434/v1","http://127.0.0.1:8000/v1"]},"events":[]}

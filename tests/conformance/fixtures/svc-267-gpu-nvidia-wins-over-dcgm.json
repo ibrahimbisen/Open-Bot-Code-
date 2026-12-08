@@ -1,0 +1,1 @@
+{"format":1,"name":"gpu-nvidia-wins-over-dcgm","method":"services:models.gpu","params":{"body":"nvidia_smi_memory_used_bytes{gpu=\"0\"} 5\nDCGM_FI_DEV_GPU_UTIL{gpu=\"0\"} 9\n"},"source":"recorded","outcome":{"result":{"format":"nvidia-smi","gpus":[{"index":0,"name":null,"utilizationPercent":null,"memoryUsedBytes":5,"memoryTotalBytes":null}]}},"events":[]}

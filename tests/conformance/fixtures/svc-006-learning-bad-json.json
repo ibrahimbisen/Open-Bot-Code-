@@ -1,0 +1,1 @@
+{"format":1,"name":"learning-bad-json","method":"services:skills.learning","params":{"files":{"pref.json":"{nope"},"ops":[{"op":"load"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":"automatic"}],"tree":{"pref.json":"{nope"}}},"events":[]}

@@ -1,0 +1,1 @@
+{"format":1,"name":"host-scan-https-with-path","method":"services:models.hostScan","params":{"input":"https://gpu-box/api/v1/"},"source":"recorded","outcome":{"result":["https://gpu-box/api/v1","https://gpu-box:11434/v1","https://gpu-box:1234/v1","https://gpu-box:8000/v1"]},"events":[]}

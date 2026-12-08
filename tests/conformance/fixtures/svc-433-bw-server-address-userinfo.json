@@ -1,0 +1,1 @@
+{"format":1,"name":"bw-server-address-userinfo","method":"services:bw.serverAddress","params":{"value":"https://u@v.example.com"},"source":"sample","events":[],"outcome":{"result":null}}

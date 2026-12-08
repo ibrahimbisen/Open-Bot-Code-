@@ -1,0 +1,1 @@
+{"format":1,"name":"prometheus-wanted-filter","method":"services:models.prometheus","params":{"text":"a 1\nb 2\nc 3\n","names":["b","c"]},"source":"recorded","outcome":{"result":[{"name":"b","labels":{},"value":2},{"name":"c","labels":{},"value":3}]},"events":[]}

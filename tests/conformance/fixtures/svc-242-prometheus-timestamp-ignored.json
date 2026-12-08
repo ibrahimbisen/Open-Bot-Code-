@@ -1,0 +1,1 @@
+{"format":1,"name":"prometheus-timestamp-ignored","method":"services:models.prometheus","params":{"text":"a 7 1700000000\n"},"source":"recorded","outcome":{"result":[{"name":"a","labels":{},"value":7}]},"events":[]}

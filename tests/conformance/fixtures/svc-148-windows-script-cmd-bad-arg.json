@@ -1,0 +1,1 @@
+{"format":1,"name":"windows-script-cmd-bad-arg","method":"services:agents.assertWindowsScript","params":{"executable":"C:\\x\\a.cmd","args":["a b"],"platform":"win32"},"source":"recorded","outcome":{"error":{"code":-32000,"message":"A .cmd or .bat command can take only letters, numbers and - _ . , : = @ + / \\ in its arguments."}},"events":[]}

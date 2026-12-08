@@ -1,0 +1,1 @@
+{"format":1,"name":"managed-list-stray-file-in-folder","method":"services:skills.managedList","params":{"files":{"ws/.claude/skills/readme.txt":"hi"},"links":{},"provider":"claude","reads":[".claude/skills"]},"source":"recorded","outcome":{"result":{"skills":[]}},"events":[]}

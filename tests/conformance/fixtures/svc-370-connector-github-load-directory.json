@@ -1,0 +1,1 @@
+{"format":1,"name":"connector-github-load-directory","method":"services:connectors.store","params":{"kind":"github","files":{"connector.json/x":"1"},"ops":[{"op":"load"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":"EISDIR: illegal operation on a directory, read"}],"tree":{"connector.json/":"","connector.json/x":"1"}}},"events":[]}

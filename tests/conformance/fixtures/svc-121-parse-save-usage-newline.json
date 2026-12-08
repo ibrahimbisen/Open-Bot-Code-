@@ -1,0 +1,1 @@
+{"format":1,"name":"parse-save-usage-newline","method":"services:agents.parseSave","params":{"input":{"id":"my-agent","name":"  My Agent ","command":"my-agent","args":["--acp"],"env":[{"name":"API_KEY","value":"k"}],"usagePrompt":"a\nb"}},"source":"recorded","outcome":{"error":{"code":-32000,"message":"A usage command must be one line of at most 256 characters."}},"events":[]}

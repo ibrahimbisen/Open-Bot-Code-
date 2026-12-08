@@ -1,0 +1,1 @@
+{"format":1,"name":"prometheus-tab-separator","method":"services:models.prometheus","params":{"text":"a\t4\n"},"source":"recorded","outcome":{"result":[{"name":"a","labels":{},"value":4}]},"events":[]}

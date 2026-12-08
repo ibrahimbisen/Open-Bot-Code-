@@ -1,0 +1,1 @@
+{"format":1,"name":"learning-bad-mode","method":"services:skills.learning","params":{"files":{"pref.json":"{\"version\":1,\"mode\":\"sometimes\"}"},"ops":[{"op":"load"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":"automatic"}],"tree":{"pref.json":"{\"version\":1,\"mode\":\"sometimes\"}"}}},"events":[]}

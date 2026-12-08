@@ -1,0 +1,1 @@
+{"format":1,"name":"bw-logins-without-connection","method":"services:bw.scenario","params":{"script":[],"ops":[{"op":"logins","origin":"https://example.com"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":null}],"calls":[],"tree":{}}},"events":[]}

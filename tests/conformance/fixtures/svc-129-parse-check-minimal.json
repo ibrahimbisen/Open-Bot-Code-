@@ -1,0 +1,1 @@
+{"format":1,"name":"parse-check-minimal","method":"services:agents.parseCheck","params":{"input":{"command":"agent"}},"source":"recorded","outcome":{"result":{"command":"agent","args":[],"env":[]}},"events":[]}

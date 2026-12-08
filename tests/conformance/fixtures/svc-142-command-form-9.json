@@ -1,0 +1,1 @@
+{"format":1,"name":"command-form-9","method":"services:agents.commandForm","params":{"command":"a+b_c-d.e","platform":"darwin"},"source":"recorded","outcome":{"result":"name"},"events":[]}

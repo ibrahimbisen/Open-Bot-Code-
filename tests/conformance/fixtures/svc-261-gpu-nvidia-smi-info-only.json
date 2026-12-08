@@ -1,0 +1,1 @@
+{"format":1,"name":"gpu-nvidia-smi-info-only","method":"services:models.gpu","params":{"body":"nvidia_smi_gpu_info{uuid=\"u1\",name=\"Tesla\"} 1\n"},"source":"recorded","outcome":{"result":null},"events":[]}

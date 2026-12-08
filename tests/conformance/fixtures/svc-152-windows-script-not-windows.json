@@ -1,0 +1,1 @@
+{"format":1,"name":"windows-script-not-windows","method":"services:agents.assertWindowsScript","params":{"executable":"/x/a.cmd","args":["a b"],"platform":"linux"},"source":"recorded","outcome":{"result":null},"events":[]}

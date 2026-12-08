@@ -1,0 +1,1 @@
+{"format":1,"name":"github-config-client-id-dash-rejected","method":"services:connectors.githubConfig","params":{"env":{"CODEBOT_GITHUB_CLIENT_ID":"a-b"}},"source":"recorded","outcome":{"result":null},"events":[]}

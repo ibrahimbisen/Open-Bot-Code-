@@ -1,0 +1,1 @@
+{"format":1,"name":"prometheus-name-starting-digit","method":"services:models.prometheus","params":{"text":"1a 5\n_ok 1\n"},"source":"recorded","outcome":{"result":[{"name":"_ok","labels":{},"value":1}]},"events":[]}
