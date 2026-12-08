@@ -29,6 +29,7 @@ import {
 } from "../../../../packages/team-client/src/routine-schedule";
 import { projectInstructionLines, projectWorkingDirectoryText } from "../../../../src/backend/projects/project-prompt";
 import { signWebhookBody, verifyStandardWebhookSignature, verifyWebhookSignature } from "../../../../src/main/webhook-security";
+import { webhookReceiptCutoff } from "../../../../src/backend/webhook-route-store";
 import { createHmac } from "node:crypto";
 
 type Case = { name: string; method: string; params: unknown; outcome: { result: unknown } | { error: { message: string } } };
@@ -304,6 +305,9 @@ for (const [si, secret] of secrets.entries()) {
       }, (e) => (e as { code: string }).code);
     }
   }
+}
+for (const receivedAt of ["2026-01-01T00:00:00.000Z", "2026-03-08T07:00:00Z", "2024-02-29T12:30:15.123Z", "1970-01-03T00:00:00.000Z", "2026-06-01", "not a date", ""]) {
+  record(webhook, `receiptCutoff ${receivedAt}`, "workflows:webhook.receiptCutoff", { receivedAt }, () => webhookReceiptCutoff(receivedAt), (e) => ((e as Error).message === "Invalid Date" ? "Invalid time value" : (e as Error).message)); // Bun (JSC) says "Invalid Date"; Electron (V8) says "Invalid time value"
 }
 writeFileSync(join(out, "webhook.json"), `${JSON.stringify(webhook)}\n`);
 

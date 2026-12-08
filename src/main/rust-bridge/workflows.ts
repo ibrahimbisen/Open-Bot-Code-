@@ -149,6 +149,8 @@ export function workflowsApi(client: Pick<RustWorkflowsClient, "request">) {
         deliveryId,
         bodyBase64: Buffer.from(body).toString("base64"),
       }) as Promise<string>,
+    receiptCutoff: (receivedAt: string) =>
+      client.request("workflows:webhook.receiptCutoff", { receivedAt }) as Promise<string>,
     folderInside: (root: string, path: string) =>
       client.request("workflows:project.folderInside", { root, path }) as Promise<boolean>,
     planProjectCopy: (template: string[], existing: string[]) =>

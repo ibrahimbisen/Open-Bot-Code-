@@ -20,6 +20,7 @@ pub const METHODS: &[&str] = &[
     "workflows:nodes.withoutIds",
     "workflows:webhook.sign",
     "workflows:webhook.verify",
+    "workflows:webhook.receiptCutoff",
     "workflows:project.folderInside",
     "workflows:project.insideFolders",
     "workflows:project.agentWorkspace",
@@ -205,6 +206,10 @@ pub fn call(method: &str, params: &Value) -> Result<Value, WorkflowError> {
             };
             result.map_err(|e| WorkflowError::failed(e.code()))?;
             Ok(json!(true))
+        }
+        "workflows:webhook.receiptCutoff" => {
+            let at = params.get("receivedAt").and_then(Value::as_str).ok_or_else(|| WorkflowError::invalid("receivedAt must be a string."))?;
+            crate::receipts::receipt_cutoff(at).map(Value::from).map_err(WorkflowError::failed)
         }
         "workflows:project.folderInside" => {
             let p: RootPath = decode(params)?;
