@@ -8,13 +8,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
+import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { ClaudeAgentClient } from "../../backend/claude-client";
 import { claudeWorkspaceSandbox } from "../../backend/claude-workspace-sandbox";
 import { claudeLockSandbox } from "../../backend/lock/claude-lock";
 import { resolveClaudeHostBinary, serializeClaudeOptions } from "./claude";
 import { RustBridgeClient } from "./client";
 
+// biome-ignore lint/plugin: JSON from the Rust host / SDK options has no static type; shapes are checked by the tests.
 type Dict = Record<string, unknown>;
 const hostBinary = resolveClaudeHostBinary();
 const SDK_ONLY_ENV = new Set(["OTEL_TRACEPARENT", "TRACEPARENT"]);
@@ -84,6 +87,7 @@ async function sdkPlan(options: Dict): Promise<Captured> {
   return { ...spawned, initialize };
 }
 
+// biome-ignore lint/plugin: JSON from the Rust host / SDK options has no static type; shapes are checked by the tests.
 const normalize = (value: unknown): unknown => JSON.parse(JSON.stringify(value ?? null));
 
 function cleanEnv(env: Record<string, string | undefined>): Record<string, string> {
@@ -139,6 +143,7 @@ describe.skipIf(!existsSync(hostBinary))("Rust spawn plan equals the Node SDK", 
     expect(normalize(rust.initialize)).toEqual(normalize(sdk.initialize));
   }
 
+  // biome-ignore lint/plugin: JSON from the Rust host / SDK options has no static type; shapes are checked by the tests.
   const allow = async (_name: string, input: unknown): Promise<unknown> => ({ behavior: "allow", updatedInput: input });
   const disallowed = ["CronCreate", "ReportFindings", "Agent(claude)"];
 
@@ -301,5 +306,66 @@ describe.skipIf(!existsSync(hostBinary))("Rust spawn plan equals the Node SDK", 
         CLAUDE_CODE_ENTRYPOINT: "sdk-ts",
       },
     });
+  });
+  // The options come from the real ClaudeAgentClient (its constructor takes the query factory, so no source change is
+  // needed): `thread/start` builds them and hands them to the factory, which here only records them.
+  async function clientOptions(params: Dict, stateDirectory: string): Promise<Dict> {
+    let captured: Dict | undefined;
+    const emptyQuery = {
+      [Symbol.asyncIterator]() {
+        return { next: async () => ({ done: true as const, value: undefined }) };
+      },
+      close() {},
+      interrupt: async () => undefined,
+    };
+    const client = new ClaudeAgentClient(
+      { executable: "/opt/claude/bin/claude", version: "2.1.336", source: "system" } as never,
+      ((q: { options: Dict }) => {
+        captured = q.options;
+        return emptyQuery;
+      }) as never,
+      undefined,
+      30_000,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      stateDirectory,
+    );
+    client.start();
+    try {
+      await Effect.runPromise(client.request("thread/start", params, (value: unknown) => value as never));
+    } finally {
+      await Effect.runPromise(client.stop());
+    }
+    if (!captured) throw new Error("The client did not create a query.");
+    return captured;
+  }
+
+  it("6: options built by the real ClaudeAgentClient (plain, workspace-only, profile generation)", async () => {
+    const state = join(root, "state");
+    mkdirSync(state, { recursive: true });
+    mkdirSync(join(root, "claude-config"), { recursive: true });
+    const previous = process.env.CLAUDE_CONFIG_DIR;
+    process.env.CLAUDE_CONFIG_DIR = join(root, "claude-config");
+    try {
+      const cwd = join(root, "work");
+      for (const params of [
+        { cwd, model: "claude-sonnet-4-5", developerInstructions: "Be brief." },
+        { cwd, workspaceOnly: true, excludedFolders: [join(cwd, "secret")], developerInstructions: "Scoped." },
+        {
+          cwd,
+          profileGeneration: true,
+          outputSchema: { type: "object", properties: { name: { type: "string" } } },
+          developerInstructions: "Profile.",
+        },
+      ]) {
+        const options = await clientOptions(params, state);
+        await expectSame(options);
+      }
+    } finally {
+      if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+      else process.env.CLAUDE_CONFIG_DIR = previous;
+    }
   });
 });

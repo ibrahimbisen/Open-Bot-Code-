@@ -70,6 +70,7 @@ export function resolveClaudeHostBinary(env: NodeJS.ProcessEnv = process.env): s
 }
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+// biome-ignore lint/plugin: JSON from the Rust host / SDK options has no static type; shapes are checked by the tests.
 type Dict = Record<string, unknown>;
 type HookFunction = (input: unknown, toolUseId: string | undefined, context: { signal: AbortSignal }) => unknown;
 
@@ -333,6 +334,7 @@ export function createRustClaudeQueryFactory(
       .catch(() => undefined);
   };
 
+  // biome-ignore lint/plugin: JSON from the Rust host / SDK options has no static type; shapes are checked by the tests.
   const runCallback = async (entry: Live, event: CallbackEvent): Promise<unknown> => {
     const { serialized } = entry;
     const controller = new AbortController();

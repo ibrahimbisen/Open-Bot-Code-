@@ -32,6 +32,7 @@ const golden = (name: string): string =>
     `${name}.jsonl`,
   );
 
+// biome-ignore lint/plugin: JSON from the Rust host / SDK options has no static type; shapes are checked by the tests.
 type Dict = Record<string, unknown>;
 
 async function* oneTurn(text: string): AsyncGenerator<Dict> {

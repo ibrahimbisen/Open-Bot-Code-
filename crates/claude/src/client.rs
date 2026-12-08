@@ -325,6 +325,9 @@ impl ClaudeSession {
         // Own process group, so `close` can stop the CLI and everything it started (like the app's process-group spawn).
         #[cfg(unix)]
         cmd.process_group(0);
+        // Windows: no console window. std/tokio run `.cmd`/`.bat` shims (the npm launcher) through cmd.exe with safe quoting.
+        #[cfg(windows)]
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         match &env {
             EnvMode::Inherit(extra) => {
                 for (k, v) in extra {
@@ -486,7 +489,7 @@ impl ClaudeSession {
         self.end_input();
         {
             let mut child = self.child.lock().await;
-            #[cfg(unix)]
+            #[cfg(any(unix, windows))]
             if let Some(pid) = child.id() {
                 kill_group(pid);
             }
@@ -496,6 +499,17 @@ impl ClaudeSession {
             t.abort();
         }
     }
+}
+
+/// Windows: `taskkill /T /F` ends the CLI and the processes it started (the tree kill of the app's launcher).
+#[cfg(windows)]
+fn kill_group(pid: u32) {
+    let _ = std::process::Command::new("taskkill")
+        .args(["/PID", &pid.to_string(), "/T", "/F"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
 }
 
 /// Kills the process group led by `pid`. Safe Rust has no `killpg`, so this runs `kill`.

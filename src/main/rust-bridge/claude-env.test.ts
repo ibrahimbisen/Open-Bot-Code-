@@ -10,6 +10,7 @@ import { RustBridgeClient } from "./client";
 const captured = vi.hoisted(() => ({
   environment: undefined as undefined | ((inherited?: NodeJS.ProcessEnv) => Record<string, string>),
 }));
+// biome-ignore lint/plugin: JSON from the Rust host / SDK options has no static type; shapes are checked by the tests.
 vi.mock("../../backend/claude-client", () => ({
   ClaudeAgentClient: class {
     constructor(...args: unknown[]) {
