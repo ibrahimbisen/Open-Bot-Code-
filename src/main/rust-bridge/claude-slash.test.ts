@@ -24,7 +24,7 @@ const FIXTURE = join(__dirname, "../../../crates/claude/tests/fixtures/slash.jso
 vi.setConfig({ testTimeout: 60_000 });
 
 const long = (n: number, c = "x") => c.repeat(n);
-const ROW_INPUTS: Json[] = [
+const ROW_INPUTS: unknown[] = [
   [],
   "not a list",
   [
@@ -77,7 +77,7 @@ const HOST = [
   { project: true, user: false },
   { project: false, user: true },
 ];
-const FOLD_SCENARIOS: { steps: { op: string; value?: Json; thread?: string; host?: number }[] }[] = [
+const FOLD_SCENARIOS: { steps: { op: string; value?: unknown; thread?: string; host?: number }[] }[] = [
   {
     steps: [
       { op: "report", thread: "t1", host: 0 },
@@ -200,7 +200,7 @@ async function recordCustom() {
   return out;
 }
 
-const CONTEXT_INPUTS: Json[] = [
+const CONTEXT_INPUTS: unknown[] = [
   null,
   {},
   { totalTokens: 100, categories: [] },
@@ -265,8 +265,8 @@ function recordContext() {
 }
 
 const UUID = (n: number) => `${String(n).padStart(8, "0")}-1111-2222-3333-444444444444`;
-const line = (value: Json) => JSON.stringify(value);
-const user = (text: Json, extra: object = {}) =>
+const line = (value: unknown) => JSON.stringify(value);
+const user = (text: unknown, extra: object = {}) =>
   line({ type: "user", message: { role: "user", content: text }, ...extra });
 interface SessionFile {
   name: string;
