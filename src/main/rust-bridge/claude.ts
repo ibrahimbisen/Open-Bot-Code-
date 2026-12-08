@@ -1,6 +1,9 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: JSON from the Rust host and SDK option objects have no static type; shapes are checked by the tests.
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { RustBridgeClient } from "./client";
 
 /** Off by default. Set CODEBOT_RUST_CLAUDE=1 to use the Rust Claude client (crate codebot-claude). */
 export function rustClaudeEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -12,7 +15,9 @@ export function resolveClaudeProbeBinary(env: NodeJS.ProcessEnv = process.env): 
   if (env.CODEBOT_CLAUDE_PROBE_BIN) return env.CODEBOT_CLAUDE_PROBE_BIN;
   const name = process.platform === "win32" ? "claude-probe.exe" : "claude-probe";
   const candidates = [
-    ...(env.CARGO_TARGET_DIR ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)] : []),
+    ...(env.CARGO_TARGET_DIR
+      ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)]
+      : []),
     join(process.cwd(), "target", "release", name),
     join(process.cwd(), "target", "debug", name),
   ];
@@ -36,6 +41,548 @@ export function runClaudeProbe(
       out += chunk.toString("utf8");
     });
     child.once("error", reject);
-    child.once("close", (code) => (code === 0 ? resolve(out) : reject(new Error(`claude-probe exited with code ${code}: ${out}`))));
+    child.once("close", (code) =>
+      code === 0 ? resolve(out) : reject(new Error(`claude-probe exited with code ${code}: ${out}`)),
+    );
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Rust-backed Claude query (flag CODEBOT_RUST_CLAUDE). The app's ClaudeAgentClient talks to the SDK through a
+// `QueryFactory` (`createQuery`). `createRustClaudeQueryFactory` is a drop-in factory: it keeps every line of
+// ClaudeAgentClient (message mapping, approvals, restarts) and moves only the CLI process, the control protocol
+// and the stream-json framing to the `claude-host` sidecar (crates/claude).
+// ---------------------------------------------------------------------------------------------------------------
+
+export function resolveClaudeHostBinary(env: NodeJS.ProcessEnv = process.env): string {
+  if (env.CODEBOT_CLAUDE_HOST_BIN) return env.CODEBOT_CLAUDE_HOST_BIN;
+  const name = process.platform === "win32" ? "claude-host.exe" : "claude-host";
+  const candidates = [
+    ...(env.CARGO_TARGET_DIR
+      ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)]
+      : []),
+    join(process.cwd(), "target", "release", name),
+    join(process.cwd(), "target", "debug", name),
+  ];
+  return candidates.find((candidate) => existsSync(candidate)) ?? candidates[0] ?? name;
+}
+
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+type Dict = Record<string, unknown>;
+type HookFunction = (input: unknown, toolUseId: string | undefined, context: { signal: AbortSignal }) => unknown;
+
+/** The part of an SDK `Query` that the app uses (see `ClaudeQuery` in src/backend/claude-client.ts). */
+export interface RustClaudeQuery extends AsyncGenerator<Dict, void> {
+  interrupt(): Promise<unknown>;
+  supportedModels(): Promise<unknown[]>;
+  getContextUsage(options?: Dict): Promise<unknown>;
+  initializationResult(): Promise<unknown>;
+  supportedCommands(): Promise<unknown>;
+  mcpServerStatus(): Promise<unknown>;
+  setModel(model?: string): Promise<void>;
+  setPermissionMode(mode: string): Promise<void>;
+  applyFlagSettings(settings: Dict): Promise<void>;
+  usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET(options?: { skipBehaviors?: boolean }): Promise<unknown>;
+  close(): void;
+}
+
+export interface RustClaudeQueryParams {
+  prompt: string | AsyncIterable<unknown>;
+  options?: Dict;
+}
+
+/** A JSON-RPC peer of an in-process MCP server (the MCP SDK `Transport` shape). */
+interface McpTransportLike {
+  onmessage?: (message: unknown) => void;
+  onclose?: () => void;
+  onerror?: (error: Error) => void;
+  start(): Promise<void>;
+  send(message: unknown): Promise<void>;
+  close(): Promise<void>;
+}
+
+/** Connects an MCP SDK `McpServer` instance (what `createSdkMcpServer` makes) to the control channel. */
+export class InProcessMcpPeer {
+  readonly transport: McpTransportLike;
+  private readonly waiting = new Map<string | number, (reply: unknown) => void>();
+
+  constructor(readonly server: { connect(transport: McpTransportLike): Promise<void>; close?(): Promise<void> }) {
+    const waiting = this.waiting;
+    this.transport = {
+      start: async () => undefined,
+      send: async (message) => {
+        const id = (message as { id?: string | number }).id;
+        if (id !== undefined) waiting.get(id)?.(message);
+      },
+      close: async () => {
+        this.transport.onclose?.();
+      },
+    };
+  }
+
+  connect(): Promise<void> {
+    return this.server.connect(this.transport);
+  }
+
+  /** Same answers as the SDK: a request gets the server's reply, a notification gets an empty result. */
+  async handle(message: { id?: string | number; method?: string }): Promise<unknown> {
+    if (message.id === undefined || message.method === undefined) {
+      this.transport.onmessage?.(message);
+      return { jsonrpc: "2.0", result: {}, id: 0 };
+    }
+    const id = message.id;
+    return new Promise((resolve, reject) => {
+      this.waiting.set(id, (reply) => {
+        this.waiting.delete(id);
+        resolve(reply);
+      });
+      try {
+        this.transport.onmessage?.(message);
+      } catch (error) {
+        this.waiting.delete(id);
+        reject(error);
+      }
+    });
+  }
+
+  async manifest(): Promise<{ initializeResult: unknown; toolsListResult: unknown }> {
+    const initialize = (await this.handle({
+      jsonrpc: "2.0",
+      id: "manifest-init",
+      method: "initialize",
+      params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "claude-code", version: "0" } },
+    } as never)) as { result?: unknown };
+    this.transport.onmessage?.({ jsonrpc: "2.0", method: "notifications/initialized" });
+    const tools = (await this.handle({ jsonrpc: "2.0", id: "manifest-tools", method: "tools/list" } as never)) as {
+      result?: unknown;
+    };
+    return { initializeResult: initialize.result, toolsListResult: tools.result };
+  }
+}
+
+interface SerializedOptions {
+  /** Plain JSON for `claude:plan`. */
+  readonly options: Json;
+  readonly hooks: ReadonlyMap<string, HookFunction>;
+  readonly canUseTool: ((toolName: string, input: unknown, context: Dict) => Promise<unknown>) | undefined;
+  readonly onElicitation:
+    | ((request: Dict, context: { signal: AbortSignal; requestId: string }) => Promise<unknown>)
+    | undefined;
+  readonly mcpPeers: ReadonlyMap<string, InProcessMcpPeer>;
+}
+
+function isSdkServerWithInstance(
+  value: unknown,
+): value is { type: "sdk"; name: string; instance: InProcessMcpPeer["server"] } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as Dict).type === "sdk" &&
+    typeof (value as Dict).instance === "object" &&
+    (value as Dict).instance !== null
+  );
+}
+
+/**
+ * Turns SDK `Options` (with callbacks) into JSON for the host. Functions stay here: hooks get the ids the SDK
+ * would give them (`hook_0`, `hook_1`, ...), `canUseTool` becomes `true`, in-process MCP servers are connected
+ * to a local peer and listed in `sdkMcpServers` with the manifests the SDK sends in `initialize`.
+ */
+export async function serializeClaudeOptions(options: Dict): Promise<SerializedOptions> {
+  const out: Dict = {};
+  const hooks = new Map<string, HookFunction>();
+  const mcpPeers = new Map<string, InProcessMcpPeer>();
+  let nextHook = 0;
+  for (const [key, value] of Object.entries(options)) {
+    if (value === undefined || typeof value === "function") continue;
+    if (
+      key === "spawnClaudeCodeProcess" ||
+      key === "hostSpawnable" ||
+      key === "abortController" ||
+      key === "stderr" ||
+      key === "onElicitation"
+    )
+      continue;
+    if (key === "hooks") {
+      const payload: Dict = {};
+      for (const [event, matchers] of Object.entries(value as Record<string, Dict[]>)) {
+        if (matchers.length === 0) continue;
+        payload[event] = matchers.map((matcher) => {
+          const ids: string[] = [];
+          for (const fn of matcher.hooks as HookFunction[]) {
+            const id = `hook_${nextHook++}`;
+            hooks.set(id, fn);
+            ids.push(id);
+          }
+          return { matcher: matcher.matcher, hookCallbackIds: ids, timeout: matcher.timeout };
+        });
+      }
+      out.hooks = payload;
+      continue;
+    }
+    if (key === "mcpServers") {
+      const plain: Dict = {};
+      for (const [name, server] of Object.entries(value as Dict)) {
+        if (isSdkServerWithInstance(server)) mcpPeers.set(name, new InProcessMcpPeer(server.instance));
+        else plain[name] = server;
+      }
+      out.mcpServers = plain;
+      continue;
+    }
+    out[key] = value;
+  }
+  if (mcpPeers.size > 0) {
+    const manifests: Dict = {};
+    for (const [name, peer] of mcpPeers) {
+      await peer.connect();
+      manifests[name] = await peer.manifest();
+    }
+    out.sdkMcpServers = [...mcpPeers.keys()];
+    out.sdkMcpServerManifests = manifests;
+  }
+  if (typeof options.canUseTool === "function") out.canUseTool = true;
+  return {
+    options: JSON.parse(JSON.stringify(out)) as Json,
+    hooks,
+    canUseTool: options.canUseTool as SerializedOptions["canUseTool"],
+    onElicitation: options.onElicitation as SerializedOptions["onElicitation"],
+    mcpPeers,
+  };
+}
+
+/** What the host needs of the bridge client (`RustBridgeClient`). */
+export type ClaudeHostBridge = Pick<RustBridgeClient, "request" | "onEvent"> &
+  Partial<Pick<RustBridgeClient, "onStatus" | "start">>;
+
+export interface RustClaudeFactoryOptions {
+  /** Used when `shouldFallback` says so (for example a launcher or a container the host cannot start). */
+  readonly fallback?: (params: RustClaudeQueryParams) => RustClaudeQuery;
+  readonly shouldFallback?: (params: RustClaudeQueryParams) => boolean;
+  readonly onDiagnostic?: (message: string, queryId: string) => void;
+}
+
+class AsyncQueue<T> {
+  private readonly items: T[] = [];
+  private waiter: ((result: IteratorResult<T, void>) => void) | undefined;
+  private failure: Error | undefined;
+  private done = false;
+
+  push(item: T): void {
+    if (this.done) return;
+    if (this.waiter) {
+      const waiter = this.waiter;
+      this.waiter = undefined;
+      waiter({ value: item, done: false });
+    } else this.items.push(item);
+  }
+
+  finish(error?: Error): void {
+    if (this.done) return;
+    this.done = true;
+    this.failure = error;
+    if (this.waiter) {
+      const waiter = this.waiter;
+      this.waiter = undefined;
+      waiter({ value: undefined, done: true });
+    }
+  }
+
+  next(): Promise<IteratorResult<T, void>> {
+    const item = this.items.shift();
+    if (item !== undefined) return Promise.resolve({ value: item, done: false });
+    if (this.done)
+      return this.failure ? Promise.reject(this.failure) : Promise.resolve({ value: undefined, done: true });
+    return new Promise((resolve, reject) => {
+      this.waiter = (result) => {
+        if (result.done && this.failure) reject(this.failure);
+        else resolve(result);
+      };
+    });
+  }
+}
+
+interface CallbackEvent {
+  readonly queryId: string;
+  readonly callbackId: string;
+  readonly kind: "can_use_tool" | "hook_callback" | "elicitation" | "mcp_tool" | "mcp_message";
+  readonly payload: Dict;
+}
+
+/**
+ * A drop-in `createQuery` for ClaudeAgentClient. Call it once per app run; it listens to the bridge events and
+ * routes them by `queryId`. All sessions share one `claude-host` process.
+ */
+export function createRustClaudeQueryFactory(
+  bridge: ClaudeHostBridge,
+  factoryOptions: RustClaudeFactoryOptions = {},
+): (params: RustClaudeQueryParams) => RustClaudeQuery {
+  interface Live {
+    readonly messages: AsyncQueue<Dict>;
+    readonly serialized: SerializedOptions;
+    readonly aborts: Map<string, AbortController>;
+    closed: boolean;
+  }
+  const live = new Map<string, Live>();
+  const callbackOwner = new Map<string, Live>();
+
+  const answer = (callbackId: string, result: unknown, error?: string): void => {
+    void bridge
+      .request("claude:callback.reply", error === undefined ? { callbackId, result } : { callbackId, error })
+      .catch(() => undefined);
+  };
+
+  const runCallback = async (entry: Live, event: CallbackEvent): Promise<unknown> => {
+    const { serialized } = entry;
+    const controller = new AbortController();
+    entry.aborts.set(event.callbackId, controller);
+    try {
+      const p = event.payload;
+      switch (event.kind) {
+        case "can_use_tool": {
+          if (!serialized.canUseTool) throw new Error("canUseTool callback is not provided.");
+          const mcp = p.mcp_server as { name?: string; source?: string } | undefined;
+          const result = (await serialized.canUseTool(String(p.tool_name), p.input, {
+            signal: controller.signal,
+            suggestions: p.permission_suggestions,
+            blockedPath: p.blocked_path,
+            ...(mcp ? { mcpServer: { name: mcp.name, source: mcp.source } } : {}),
+            decisionReason: p.decision_reason,
+            title: p.title,
+            displayName: p.display_name,
+            description: p.description,
+            toolUseID: p.tool_use_id,
+            agentID: p.agent_id,
+            requestId: event.callbackId,
+          })) as Dict | null;
+          if (result === null) return { behavior: "deny", message: "No answer." };
+          return { ...result, toolUseID: p.tool_use_id };
+        }
+        case "hook_callback": {
+          const fn = serialized.hooks.get(String(p.callbackId));
+          if (!fn) throw new Error(`No hook callback found for ID: ${String(p.callbackId)}`);
+          const input = p.input as Dict;
+          return (await fn(input, input?.tool_use_id as string | undefined, { signal: controller.signal })) ?? {};
+        }
+        case "elicitation": {
+          if (!serialized.onElicitation) return { action: "decline" };
+          const result = await serialized.onElicitation(
+            {
+              serverName: p.mcp_server_name,
+              message: p.message,
+              mode: p.mode,
+              url: p.url,
+              elicitationId: p.elicitation_id,
+              requestedSchema: p.requested_schema,
+              title: p.title,
+              displayName: p.display_name,
+              description: p.description,
+            },
+            { signal: controller.signal, requestId: event.callbackId },
+          );
+          return result ?? { action: "cancel" };
+        }
+        case "mcp_message": {
+          const peer = serialized.mcpPeers.get(String(p.server));
+          if (!peer) throw new Error(`SDK MCP server not found: ${String(p.server)}`);
+          return await peer.handle(p.message as never);
+        }
+        default:
+          throw new Error(`Unsupported callback ${event.kind}.`);
+      }
+    } finally {
+      entry.aborts.delete(event.callbackId);
+    }
+  };
+
+  // A restarted or stopped host has lost every session: end the iterators with an error so the app restarts its queries.
+  bridge.onStatus?.((status) => {
+    if (status === "ready" || status === "starting") return;
+    for (const [id, entry] of [...live]) {
+      live.delete(id);
+      entry.messages.finish(new Error(`The Claude host is ${status}.`));
+    }
+  });
+
+  bridge.onEvent((name, payload) => {
+    if (name === "claude:callback") {
+      const event = payload as CallbackEvent;
+      const entry = live.get(event.queryId);
+      if (!entry) return answer(event.callbackId, null, "The query is closed.");
+      callbackOwner.set(event.callbackId, entry);
+      runCallback(entry, event).then(
+        (result) => {
+          callbackOwner.delete(event.callbackId);
+          answer(event.callbackId, result ?? {});
+        },
+        (error: unknown) => {
+          callbackOwner.delete(event.callbackId);
+          answer(event.callbackId, null, error instanceof Error ? error.message : String(error));
+        },
+      );
+    } else if (name === "claude:callback.cancel") {
+      const id = (payload as { callbackId: string }).callbackId;
+      callbackOwner.get(id)?.aborts.get(id)?.abort();
+    } else if (name === "claude:message") {
+      const event = payload as { queryId: string; message: Dict };
+      live.get(event.queryId)?.messages.push(event.message);
+    } else if (name === "claude:diagnostic") {
+      const event = payload as { queryId: string; message: string };
+      factoryOptions.onDiagnostic?.(event.message, event.queryId);
+    } else if (name === "claude:exit") {
+      const event = payload as { queryId: string; code: number | null; stderr: string };
+      const entry = live.get(event.queryId);
+      if (!entry) return;
+      live.delete(event.queryId);
+      if (entry.closed || event.code === 0 || event.code === null) entry.messages.finish();
+      else {
+        const tail = event.stderr.trim();
+        entry.messages.finish(
+          new Error(`Claude Code process exited with code ${event.code}${tail ? `\n${tail}` : ""}`),
+        );
+      }
+    }
+  });
+
+  return (params) => {
+    if (factoryOptions.fallback && (factoryOptions.shouldFallback?.(params) ?? false))
+      return factoryOptions.fallback(params);
+    const queryId = randomUUID();
+    const messages = new AsyncQueue<Dict>();
+    let entry: Live | undefined;
+    let initResult: Dict | undefined;
+    const started = (async () => {
+      await bridge.start?.();
+      const serialized = await serializeClaudeOptions(params.options ?? {});
+      entry = { messages, serialized, aborts: new Map(), closed: false };
+      live.set(queryId, entry);
+      const forward = [...serialized.mcpPeers.keys()];
+      try {
+        const reply = (await bridge.request(
+          "claude:query.start",
+          { queryId, optionsJson: JSON.stringify(serialized.options), processEnv: process.env, mcpForward: forward },
+          { timeoutMs: 120_000 },
+        )) as { initialize: Dict };
+        initResult = reply.initialize;
+      } catch (error) {
+        live.delete(queryId);
+        throw error;
+      }
+      // User messages: forward as the SDK would write them.
+      void (async () => {
+        try {
+          if (typeof params.prompt === "string") {
+            await bridge.request("claude:query.send", {
+              queryId,
+              message: {
+                type: "user",
+                session_id: "",
+                message: { role: "user", content: params.prompt },
+                parent_tool_use_id: null,
+              },
+            });
+          } else {
+            for await (const message of params.prompt) {
+              if (entry?.closed) break;
+              await bridge.request("claude:query.send", { queryId, message });
+            }
+          }
+          if (!entry?.closed) await bridge.request("claude:query.endInput", { queryId });
+        } catch (error) {
+          if (!entry?.closed) messages.finish(error instanceof Error ? error : new Error(String(error)));
+        }
+      })();
+    })();
+    started.catch((error: unknown) => messages.finish(error instanceof Error ? error : new Error(String(error))));
+
+    const control = async (request: Dict): Promise<Dict> => {
+      await started;
+      return (await bridge.request("claude:query.control", { queryId, request })) as Dict;
+    };
+    const init = async (): Promise<Dict> => {
+      await started;
+      return initResult ?? {};
+    };
+    const query: RustClaudeQuery = {
+      next: () => messages.next(),
+      return: async () => {
+        query.close();
+        return { value: undefined, done: true };
+      },
+      throw: async (error: unknown) => {
+        query.close();
+        throw error;
+      },
+      [Symbol.asyncIterator]() {
+        return query;
+      },
+      async [Symbol.asyncDispose]() {
+        query.close();
+      },
+      async interrupt() {
+        await control({ subtype: "interrupt" });
+        return undefined;
+      },
+      async supportedModels() {
+        return ((await init()).models as unknown[]) ?? [];
+      },
+      async getContextUsage(options) {
+        return await control({ subtype: "get_context_usage", ...options });
+      },
+      initializationResult: init,
+      async supportedCommands() {
+        return (await init()).commands;
+      },
+      async mcpServerStatus() {
+        return (await control({ subtype: "mcp_status" })).mcpServers;
+      },
+      async setModel(model) {
+        await control({ subtype: "set_model", model });
+      },
+      async setPermissionMode(mode) {
+        await control({ subtype: "set_permission_mode", mode });
+      },
+      async applyFlagSettings(settings) {
+        await control({ subtype: "apply_flag_settings", settings });
+      },
+      async usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET(options) {
+        return await control({ subtype: "get_usage", ...(options?.skipBehaviors ? { skip_behaviors: true } : {}) });
+      },
+      close() {
+        if (entry) entry.closed = true;
+        messages.finish();
+        live.delete(queryId);
+        void started.then(() => bridge.request("claude:query.close", { queryId })).catch(() => undefined);
+      },
+    };
+    return query;
+  };
+}
+
+/**
+ * True for queries the host cannot start: Windows (`.cmd` wrappers and tree kill are not ported yet) and queries
+ * that the app starts through a container or a launcher. The app marks those with `hostSpawnable: false`.
+ */
+export function hostCannotRun(params: RustClaudeQueryParams): boolean {
+  return process.platform === "win32" || params.options?.hostSpawnable === false;
+}
+
+/**
+ * The factory the app passes as `createQuery` when `CODEBOT_RUST_CLAUDE` is on, else `undefined` (the app keeps the
+ * SDK `query`). The host starts on the first query and restarts on a crash (see `RustBridgeClient`).
+ * `fallback` is used for queries the host cannot run (see `shouldFallback`).
+ */
+export function rustClaudeQueryFactory(
+  env: NodeJS.ProcessEnv = process.env,
+  factoryOptions: RustClaudeFactoryOptions = {},
+  bridge: ClaudeHostBridge = new RustBridgeClient({
+    command: resolveClaudeHostBinary(env),
+    env,
+    requestTimeoutMs: 120_000,
+  }),
+): ((params: RustClaudeQueryParams) => RustClaudeQuery) | undefined {
+  if (!rustClaudeEnabled(env)) return undefined;
+  return createRustClaudeQueryFactory(bridge, {
+    shouldFallback: hostCannotRun,
+    ...factoryOptions,
   });
 }

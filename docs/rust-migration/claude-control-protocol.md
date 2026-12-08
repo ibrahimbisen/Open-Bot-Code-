@@ -21,7 +21,8 @@ Flags used (same order as the SDK): `--max-turns=N --model=M [--resume=ID] [--pe
 | `initialize` | first message. Fields used: `hooks` (`{Event:[{matcher?,hookCallbackIds:[..]}]}`), `sdkMcpServers`, `sdkMcpServerManifests` (`{name:{initializeResult,toolsListResult}}`), `systemPrompt` (`[""]` when none), `appendSystemPrompt`. Response carries `commands, agents, models, account, claude_code_version, ...` | verified |
 | `interrupt` | stop the running turn; response `{still_queued:[]}`; the CLI then emits a user text "[Request interrupted by user...]" and a `result` with `error_during_execution` | verified |
 | `get_context_usage` | context breakdown (`categories, totalTokens, maxTokens, percentage`) | verified |
-| `set_model` `{model}`, `set_permission_mode` `{mode}`, `apply_flag_settings` `{settings}` | implemented in the client, not yet run live | typed only |
+| `set_model` `{model}`, `set_permission_mode` `{mode}` | answers `{model}` / `{mode}`; the CLI then emits `system/status` with the new `permissionMode`. Golden traces `set_model`, `set_permission_mode` | verified live (haiku, 2026-12-08) |
+| `apply_flag_settings` `{settings}` | implemented in the client | typed only |
 | all others in `protocol::HOST_TO_CLI` (`mcp_status, list_models, get_usage, rewind_files, stop_task, ...`) | accepted by the guard list; no wrapper yet; send with `ClaudeSession::request(subtype, json)` | listed |
 
 ## Control requests CLI to host (all must be answered or the CLI waits)
@@ -48,3 +49,9 @@ These pass through as `Event::Message(Value)` unmodelled on purpose: the app lay
 ## Differences from the SDK client (accepted)
 - This client waits for the `initialize` answer before the first user message; the SDK does not. The comparator treats both orders as equal.
 - In-process MCP is routed over the control channel (`mcp_message`), like `createSdkMcpServer`. The plan's loopback `rmcp` server (stdio/HTTP with `--mcp-config`) is NOT built yet; it is only needed for tools that must be visible to other processes.
+
+## Compaction (verified live, golden `compaction`)
+User message `/compact` makes the CLI emit: `session_state_changed idle/running`, `system/status {status:"compacting"}`, `system/status {status:null, compact_result:"success"}`, a second `system/init`, then `system/compact_boundary {compact_metadata:{trigger:"manual", pre_tokens, ...}}`, and a `result`. No control request is involved.
+
+## Host sidecar (`claude-host`, crate `codebot-claude`)
+The app does not link the Node SDK path any more when `CODEBOT_RUST_CLAUDE=1`: `createRustClaudeQueryFactory` (src/main/rust-bridge/claude.ts) is a drop-in `createQuery` for `ClaudeAgentClient`. The adapter serializes the SDK `Options` (functions become markers: `canUseTool: true`, hooks get the ids `hook_0..`, in-process MCP servers are connected to a local peer), the host (`spawn_plan.rs`) turns them into the exact command line, environment and `initialize` request of the SDK (checked against the real SDK by `claude-spawn.test.ts`), spawns the CLI in its own process group and speaks the control protocol. Endpoints and events are listed at the top of `crates/claude/src/host.rs`. Questions of the CLI to the app (`can_use_tool`, `hook_callback`, `elicitation`, MCP) are events `claude:callback` answered with `claude:callback.reply`; the SDK callback code (permission UI, lock hooks, MCP tool handlers) stays in TypeScript.

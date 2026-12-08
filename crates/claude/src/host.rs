@@ -1,9 +1,9 @@
 //! The service behind the `claude-host` sidecar: runs Claude CLI sessions for the app.
 //!
 //! Endpoints (all params and results are JSON):
-//! - `claude:plan` `{options, processEnv?}` returns the spawn plan the Node SDK would build (command, args, env, initialize).
+//! - `claude:plan` `{optionsJson, processEnv?}` (`optionsJson` is a string, to keep the key order) returns the spawn plan the Node SDK would build (command, args, env, initialize).
 //! - `claude:agentEnvironment`, `claude:queryEnvironment`, `claude:lockSandbox`: the app environment and sandbox ports.
-//! - `claude:query.start` `{queryId, options, processEnv?, mcpServers?}` starts a session and answers with the
+//! - `claude:query.start` `{queryId, optionsJson, processEnv?, mcpForward?, mcpServers?}` starts a session and answers with the
 //!   `initialize` response. Then the host emits events:
 //!   - `claude:message` `{queryId, message}` one per conversation message of the CLI (SDK message shapes);
 //!   - `claude:callback` `{queryId, callbackId, kind, payload}` when the CLI asks the app something. `kind` is
@@ -14,7 +14,10 @@
 //!   sends a control request (`{subtype, ...}`) and answers with the CLI response; `claude:query.endInput`;
 //!   `claude:query.close`; `claude:callback.reply` `{callbackId, result?, error?}`.
 //!
-//! In-process MCP over the control channel: the app lists its servers in `mcpServers`
+//! In-process MCP over the control channel, form 1 (`mcpForward: [names]`): every JSON-RPC message the CLI sends
+//! for these servers goes to the app as a `mcp_message` callback `{server, message}`; the reply is the JSON-RPC answer.
+//! The app serves it with the MCP SDK `McpServer` instance it already has (like `createSdkMcpServer`).
+//! Form 2: the app lists its servers in `mcpServers`
 //! (`[{name, version?, tools:[{name, description, inputSchema}]}]`). The host answers `initialize` and `tools/list`
 //! itself and forwards every `tools/call` to the app as a `mcp_tool` callback (`{server, tool, arguments}`);
 //! the reply is the MCP `CallToolResult`. The tool code stays in TypeScript.
@@ -73,6 +76,8 @@ struct Forwarder {
     query_id: String,
     host: Host,
     events: EventSink,
+    /// In-process MCP servers whose JSON-RPC traffic goes to the app untouched (`mcpForward`).
+    forward_servers: Arc<Vec<String>>,
 }
 
 impl Forwarder {
@@ -126,6 +131,17 @@ impl Handler for Forwarder {
     async fn elicitation(&self, request: Value) -> Value {
         self.ask("elicitation", request).await.unwrap_or_else(|_| json!({"action": "cancel"}))
     }
+
+    async fn mcp_message(&self, server: &str, message: &Value) -> Option<Value> {
+        if !self.forward_servers.iter().any(|s| s == server) {
+            return None;
+        }
+        Some(
+            self.ask("mcp_message", json!({"server": server, "message": message}))
+                .await
+                .unwrap_or_else(|e| json!({"jsonrpc": "2.0", "id": message.get("id").cloned().unwrap_or(json!(0)), "error": {"code": -32603, "message": e}})),
+        )
+    }
 }
 
 struct ForwardTool {
@@ -167,8 +183,12 @@ fn plan_json(plan: &spawn_plan::SpawnPlan) -> Value {
 }
 
 fn make_plan(params: &Value) -> Result<spawn_plan::SpawnPlan, RpcError> {
-    let options = params.get("options").ok_or_else(|| RpcError::invalid_params("options is missing"))?;
-    let options = J::parse(&options.to_string()).map_err(|e| RpcError::invalid_params(e.to_string()))?;
+    // `optionsJson` keeps the key order of the JS object (it shows up in the command line); `options` is the fallback.
+    let text = match params.get("optionsJson").and_then(Value::as_str) {
+        Some(text) => text.to_string(),
+        None => params.get("options").ok_or_else(|| RpcError::invalid_params("optionsJson is missing"))?.to_string(),
+    };
+    let options = J::parse(&text).map_err(|e| RpcError::invalid_params(e.to_string()))?;
     spawn_plan::plan(&options, &env_pairs(params.get("processEnv"))).map_err(RpcError::invalid_params)
 }
 
@@ -258,7 +278,12 @@ impl Host {
     async fn start(&self, params: Value, events: EventSink) -> Result<Value, RpcError> {
         let query_id = param_str(&params, "queryId")?.to_string();
         let plan = make_plan(&params)?;
-        let forwarder = Forwarder { query_id: query_id.clone(), host: self.clone(), events: events.clone() };
+        let forward_servers: Vec<String> = params
+            .get("mcpForward")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+            .unwrap_or_default();
+        let forwarder = Forwarder { query_id: query_id.clone(), host: self.clone(), events: events.clone(), forward_servers: Arc::new(forward_servers) };
         let servers = mcp_servers(&params, &forwarder);
         let strict = params.get("strict").and_then(Value::as_bool).unwrap_or(false);
         let mut session = ClaudeSession::start_plan(&plan, servers, strict, Arc::new(forwarder), None)

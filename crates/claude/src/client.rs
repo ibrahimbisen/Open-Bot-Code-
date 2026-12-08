@@ -67,6 +67,11 @@ pub trait Handler: Send + Sync {
             }
         }
     }
+    /// A JSON-RPC message for an in-process MCP server that the app owns. `Some(reply)` is the `mcp_response`;
+    /// `None` means the host has no such server and `SdkMcpServer` entries are tried.
+    async fn mcp_message(&self, _server: &str, _message: &Value) -> Option<Value> {
+        None
+    }
     /// Result of a hook callback (e.g. `{"decision":"block","reason":"..."}`); `{}` means no opinion.
     async fn hook(&self, _callback_id: &str, _input: Value) -> Value {
         json!({})
@@ -317,6 +322,9 @@ impl ClaudeSession {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
+        // Own process group, so `close` can stop the CLI and everything it started (like the app's process-group spawn).
+        #[cfg(unix)]
+        cmd.process_group(0);
         match &env {
             EnvMode::Inherit(extra) => {
                 for (k, v) in extra {
@@ -476,11 +484,29 @@ impl ClaudeSession {
 
     pub async fn close(&self) {
         self.end_input();
-        let _ = self.child.lock().await.start_kill();
+        {
+            let mut child = self.child.lock().await;
+            #[cfg(unix)]
+            if let Some(pid) = child.id() {
+                kill_group(pid);
+            }
+            let _ = child.start_kill();
+        }
         for t in &self.tasks {
             t.abort();
         }
     }
+}
+
+/// Kills the process group led by `pid`. Safe Rust has no `killpg`, so this runs `kill`.
+#[cfg(unix)]
+fn kill_group(pid: u32) {
+    let _ = std::process::Command::new("kill")
+        .args(["-KILL", "--", &format!("-{pid}")])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
 }
 
 struct ReaderCtx {
@@ -600,6 +626,9 @@ async fn handle_cli_request(
         "mcp_message" => {
             let name = req.get("server_name").and_then(Value::as_str).unwrap_or("");
             let msg = req.get("message").cloned().unwrap_or(Value::Null);
+            if let Some(reply) = handler.mcp_message(name, &msg).await {
+                return Ok(json!({"mcp_response": reply}));
+            }
             match servers.iter().find(|s| s.name == name) {
                 Some(s) => Ok(json!({"mcp_response": s.handle(&msg).await})),
                 None => Err(format!("unknown sdk MCP server {name}")),
