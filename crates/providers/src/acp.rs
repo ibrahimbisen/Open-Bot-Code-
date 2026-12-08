@@ -239,12 +239,23 @@ impl AcpClient {
     // ----- ACP methods -----
 
     pub async fn initialize(&self, client_name: &str, version: &str) -> Result<Value, ClientError> {
+        self.initialize_as(client_name, client_name, version).await
+    }
+
+    /// Same capabilities as the TS client (`acp-connection.ts`): no fs, no terminal, form
+    /// elicitation, boolean config options.
+    pub async fn initialize_as(&self, name: &str, title: &str, version: &str) -> Result<Value, ClientError> {
         self.request(
             "initialize",
             json!({
                 "protocolVersion": PROTOCOL_VERSION,
-                "clientCapabilities": { "fs": { "readTextFile": false, "writeTextFile": false }, "terminal": false },
-                "clientInfo": { "name": client_name, "title": client_name, "version": version },
+                "clientCapabilities": {
+                    "fs": { "readTextFile": false, "writeTextFile": false },
+                    "terminal": false,
+                    "elicitation": { "form": {} },
+                    "session": { "configOptions": { "boolean": {} } },
+                },
+                "clientInfo": { "name": name, "title": title, "version": version },
             }),
         )
         .await
