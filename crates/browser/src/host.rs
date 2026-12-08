@@ -237,6 +237,11 @@ impl Host {
                 Ok(json!({"ok": true}))
             }
             "scrubText" => Ok(json!({"text": self.tab(&p).await?.scrub().text(need(&p, "text")?)})),
+            "paneInput" => {
+                self.tab(&p).await?.pane_input(&crate::pane::PaneInput::parse(&p["input"])?).await?;
+                Ok(json!({"ok": true}))
+            }
+            "selectionText" => Ok(json!({"text": self.tab(&p).await?.selection_text(p["max"].as_u64().unwrap_or(10_000) as usize).await?})),
             "drag" => Ok(outcome(self.tab(&p).await?.drag(need(&p, "from")?, need(&p, "to")?).await?)),
             "uploadFiles" => {
                 let paths: Vec<String> = p["paths"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();

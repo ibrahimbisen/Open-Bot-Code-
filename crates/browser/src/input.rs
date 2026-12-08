@@ -305,6 +305,18 @@ fn alias(key: &str) -> Option<Alias> {
     })
 }
 
+/// `namedKey`: key codes (and Enter/Space text) for an exact special key name, nothing otherwise.
+pub fn named_key(key: &str) -> Option<KeyInfo> {
+    let a = alias(key).filter(|a| a.0 == key)?;
+    Some(KeyInfo {
+        key: a.0.into(),
+        code: a.1.into(),
+        vk: a.2,
+        native: mac_native(a.0),
+        text: a.3.map(Into::into),
+    })
+}
+
 fn mac_native(key: &str) -> Option<u32> {
     if cfg!(target_os = "macos") {
         match key {

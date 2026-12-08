@@ -12,6 +12,7 @@ pub mod host;
 pub mod input;
 pub mod launch;
 pub mod pacing;
+pub mod pane;
 pub mod policy;
 pub mod profiles;
 pub mod relay;

@@ -129,6 +129,8 @@ pub(crate) struct TabState {
     revision: AtomicU64,
     pointer: Mutex<Option<Point>>,
     scrub: Mutex<crate::scrub::CardValueScrub>,
+    /// Pointer button held by the pane (user view).
+    view_button: Mutex<Option<Button>>,
     /// `performance.timeOrigin` of documents that already had their empty-page wait / busy timeout.
     empty_waited: Mutex<Option<f64>>,
     settle_timed_out: Mutex<Option<f64>>,
@@ -342,6 +344,7 @@ impl Browser {
             revision: AtomicU64::new(0),
             pointer: Mutex::new(None),
             scrub: Mutex::default(),
+            view_button: Mutex::new(None),
             empty_waited: Mutex::new(None),
             settle_timed_out: Mutex::new(None),
         });
@@ -1147,6 +1150,36 @@ impl Tab {
     /// The card/secret scrub of this tab (shared with the host, which applies it to snapshots and titles).
     pub fn scrub(&self) -> std::sync::MutexGuard<'_, crate::scrub::CardValueScrub> {
         self.st.scrub.lock().unwrap()
+    }
+
+    /// One pointer, key, paste, cut or IME input from the pane (user view). Runs in order with the
+    /// caller; it does not wait for dialogs like agent actions do.
+    pub async fn pane_input(&self, input: &crate::pane::PaneInput) -> Res<()> {
+        use crate::pane::{PaneInput, PointerAction};
+        self.live()?;
+        let held = *self.st.view_button.lock().unwrap();
+        if let PaneInput::Pointer {
+            action,
+            x,
+            y,
+            button,
+            ..
+        } = input
+        {
+            *self.st.pointer.lock().unwrap() = Some(Point { x: *x, y: *y });
+            match action {
+                PointerAction::Down => *self.st.view_button.lock().unwrap() = Some(*button),
+                PointerAction::Up => *self.st.view_button.lock().unwrap() = None,
+                _ => {}
+            }
+        }
+        crate::pane::dispatch(&self.sess(), input, held).await
+    }
+
+    /// Selected text of the focused field (None when longer than `max` or a password).
+    pub async fn selection_text(&self, max: usize) -> Res<Option<String>> {
+        self.live()?;
+        crate::pane::selection_text(&self.sess(), max).await
     }
 
     pub async fn drag(&self, from_ref: &str, to_ref: &str) -> Res<ActionOutcome> {
