@@ -25,7 +25,7 @@ pub const MSG_AGENT_VIEW_ONLY: &str = "You can only view this agent.";
 pub const MSG_AGENT_MANAGE_DENIED: &str = "You cannot change this agent.";
 pub const MSG_TOO_MANY_SIGN_IN_ATTEMPTS: &str = "Too many sign-in attempts. Try again later.";
 pub const MSG_SERVER_AUDIT_UNSUPPORTED: &str = "The audit log is not supported by this connection.";
-pub const MSG_REQUEST_TOO_LARGE: &str = "Request too large.";
+pub const MSG_REQUEST_TOO_LARGE: &str = "Request body is too large.";
 
 /// `bearerToken`: `Bearer ` and 20 to 512 characters of `A-Za-z0-9_-`.
 pub fn bearer_token(header: Option<&str>) -> Option<String> {
