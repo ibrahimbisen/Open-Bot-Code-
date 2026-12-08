@@ -15,8 +15,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use codebot_bridge::protocol::RpcError;
-use codebot_bridge::server::{Registry, ServerConfig, serve};
-use codebot_workspace::{Workspace, WorkspaceConfig};
+use codebot_bridge::server::{ServerConfig, serve};
+use codebot_core::{Services, ServicesConfig};
+use codebot_workspace::Workspace;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
 use tokio::runtime::Runtime;
@@ -38,8 +39,16 @@ pub struct Core {
     methods: Vec<String>,
 }
 
-/// Folders every agent scope resolves to. The shell has no agent list yet (it stays in TypeScript / mock), so all
-/// scopes share the folders in `CODEBOT_TAURI_FOLDERS` (path list), else the current directory.
+/// Folders for the in-process core. Order: the real agents of the app data in `CODEBOT_USER_DATA` (a copy or a test
+/// profile, read only; see `codebot_core::app_config`); else every scope shares the folders in
+/// `CODEBOT_TAURI_FOLDERS` (path list, test setting); else the current directory.
+pub fn services_config() -> ServicesConfig {
+    if codebot_core::app_config::user_data_from_env().is_some() {
+        return ServicesConfig::from_env();
+    }
+    ServicesConfig::with_shared_folders(configured_folders())
+}
+
 pub fn configured_folders() -> Vec<String> {
     match std::env::var_os("CODEBOT_TAURI_FOLDERS") {
         Some(list) => std::env::split_paths(&list).map(|p| p.to_string_lossy().into_owned()).filter(|p| !p.is_empty()).collect(),
@@ -47,60 +56,18 @@ pub fn configured_folders() -> Vec<String> {
     }
 }
 
-fn build_registry(workspace: Arc<Workspace>) -> (Registry, Vec<String>) {
-    let mut registry = Registry::with_builtin();
-    codebot_workspace::register(&mut registry, workspace);
-    let mut methods: Vec<String> = ["ping", "echo"].map(String::from).to_vec();
-    for method in ["explorer:roots", "explorer:list", "explorer:stat", "explorer:read", "explorer:write", "explorer:create",
-        "explorer:rename", "explorer:trash", "explorer:reveal", "explorer:watch", "explorer:unwatch", "explorer:git-status",
-        "explorer:git-log", "explorer:git-commit-files", "explorer:git-diff", "workspace:file-map.refresh",
-        "workspace:file-map.build", "workspace:port.free", "workspace:port.open"]
-    {
-        methods.push(method.to_owned());
-    }
-    for method in codebot_catalog::dispatch::METHODS {
-        methods.push((*method).to_owned());
-        registry.register(method, move |call| async move {
-            let method = call.method.clone();
-            tokio::task::spawn_blocking(move || codebot_catalog::dispatch::call(&method, &call.params))
-                .await
-                .map_err(|e| RpcError::internal(e.to_string()))?
-                .map_err(|e| RpcError::new(e.code, e.message))
-        });
-    }
-    registry.register("os:notify.show", |call| async move {
-        let request: codebot_os::notify::NotificationRequest =
-            serde_json::from_value(call.params).map_err(|e| RpcError::invalid_params(e.to_string()))?;
-        tokio::task::spawn_blocking(move || codebot_os::notify::show(&request))
-            .await
-            .map_err(|e| RpcError::internal(e.to_string()))?
-            .map_err(|e| RpcError::internal(e.to_string()))?;
-        Ok(Value::Null)
-    });
-    registry.register("os:notify.supported", |_| async { Ok(json!(codebot_os::notify::is_supported())) });
-    registry.register("os:idle.seconds", |_| async {
-        tokio::task::spawn_blocking(codebot_os::idle::idle_seconds)
-            .await
-            .map_err(|e| RpcError::internal(e.to_string()))?
-            .map(|s| json!(s))
-            .map_err(|e| RpcError::internal(e.to_string()))
-    });
-    methods.extend(["os:notify.show", "os:notify.supported", "os:idle.seconds"].map(String::from));
-    (registry, methods)
-}
-
 impl Core {
-    pub fn start(folders: Vec<String>, on_event: EventHandler) -> Arc<Self> {
+    pub fn start(config: ServicesConfig, on_event: EventHandler) -> Arc<Self> {
         let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().thread_name("codebot-core").build().expect("tokio runtime");
         let (client, server) = tokio::io::duplex(1 << 20);
         let stop = CancellationToken::new();
         let pending: Pending = Arc::default();
         let (workspace, registry, methods) = {
             let _guard = runtime.enter();
-            let source: codebot_workspace::handlers::FolderSource = Arc::new(move |_agent| Some(folders.clone()));
-            let workspace = Workspace::new(WorkspaceConfig { folders: Some(source), ..WorkspaceConfig::default() });
-            let (registry, methods) = build_registry(workspace.clone());
-            (workspace, registry, methods)
+            let services = Services::register_with(config);
+            // The renderer may call every registered method except the debug ones.
+            let methods = services.registry.methods().into_iter().filter(|m| !m.starts_with("debug.")).collect();
+            (services.workspace, services.registry, methods)
         };
         let (server_read, server_write) = tokio::io::split(server);
         let token = stop.clone();
@@ -178,7 +145,7 @@ mod tests {
     use super::*;
 
     fn core_for(dir: &std::path::Path) -> Arc<Core> {
-        Core::start(vec![dir.to_string_lossy().into_owned()], Arc::new(|_, _| {}))
+        Core::start(ServicesConfig::with_shared_folders(vec![dir.to_string_lossy().into_owned()]), Arc::new(|_, _| {}))
     }
 
     #[test]
@@ -197,7 +164,6 @@ mod tests {
         let names: Vec<&str> = listing["entries"].as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
         assert_eq!(names, ["src", "readme.md"]);
         assert!(core.has_method("catalog:skills.slugify"));
-        assert!(!core.has_method("workspace:local-server.start"));
         let slug = handle.block_on(core.request("catalog:skills.slugify", json!({ "name": "My Skill" }))).unwrap();
         assert!(slug.is_string() || slug.is_object(), "{slug}");
         let missing = handle.block_on(core.request("explorer:nope", json!({}))).unwrap_err();

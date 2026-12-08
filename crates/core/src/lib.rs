@@ -10,8 +10,34 @@
 use codebot_bridge::protocol::{RpcError, code};
 use codebot_bridge::server::{EventSink, Registry};
 use codebot_workspace::handlers::{Workspace, WorkspaceConfig};
+
+pub mod app_config;
 use serde_json::Value;
 use std::sync::Arc;
+
+/// What differs between hosts. Everything else (which services, which method names) is the same.
+pub struct ServicesConfig {
+    pub workspace: WorkspaceConfig,
+}
+
+impl ServicesConfig {
+    /// Every agent scope resolves to the same folders (a test setting).
+    pub fn with_shared_folders(folders: Vec<String>) -> Self {
+        let source: codebot_workspace::handlers::FolderSource = Arc::new(move |_agent| Some(folders.clone()));
+        Self { workspace: WorkspaceConfig { folders: Some(source), ..WorkspaceConfig::default() } }
+    }
+
+    /// Folders for each agent come from the app data folder named by `CODEBOT_USER_DATA` (read only; use a copy).
+    /// Without it the workspace service only answers requests that carry their own `folders` (the TypeScript app
+    /// sends them).
+    pub fn from_env() -> Self {
+        let mut workspace = WorkspaceConfig::default();
+        if let Some(dir) = app_config::user_data_from_env() {
+            workspace.folders = Some(app_config::folder_source(dir));
+        }
+        Self { workspace }
+    }
+}
 
 pub struct Services {
     pub registry: Registry,
@@ -21,8 +47,13 @@ pub struct Services {
 impl Services {
     /// Must be called inside a tokio runtime.
     pub fn register() -> Self {
+        Self::register_with(ServicesConfig::from_env())
+    }
+
+    /// The one setup used by the sidecar and the Tauri shell. Must be called inside a tokio runtime.
+    pub fn register_with(config: ServicesConfig) -> Self {
         let mut registry = Registry::with_builtin();
-        let workspace = Workspace::new(WorkspaceConfig::default());
+        let workspace = Workspace::new(config.workspace);
         codebot_workspace::handlers::register(&mut registry, workspace.clone());
         register_catalog(&mut registry);
         register_os(&mut registry);

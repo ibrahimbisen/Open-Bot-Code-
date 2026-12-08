@@ -76,6 +76,13 @@ impl Registry {
         self.fallback = Some(Arc::new(move |call| Box::pin(handler(call))));
     }
 
+    /// Names of all registered methods, sorted. A host can use this as its allow-list.
+    pub fn methods(&self) -> Vec<String> {
+        let mut names: Vec<String> = self.handlers.keys().cloned().collect();
+        names.sort();
+        names
+    }
+
     fn find(&self, method: &str) -> Option<Handler> {
         self.handlers.get(method).or(self.fallback.as_ref()).cloned()
     }

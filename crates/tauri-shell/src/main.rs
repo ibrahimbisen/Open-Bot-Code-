@@ -83,7 +83,7 @@ fn main() {
             let handle = app.handle().clone();
             let events = handle.clone();
             let core = Core::start(
-                core::configured_folders(),
+                core::services_config(),
                 Arc::new(move |channel, value| {
                     let _ = events.emit("codebot://ipc", json!({ "channel": channel, "value": value }));
                 }),
