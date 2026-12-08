@@ -1,5 +1,5 @@
 import type { ChannelSummary } from "@codebot/contracts/ipc";
-import { ContextMenu, Hash, Pin, PinOff, RotateCcw } from "@codebot/ui";
+import { Archive, ContextMenu, Hash, Pin, PinOff, RotateCcw } from "@codebot/ui";
 import { Show } from "solid-js";
 import { useText } from "../../text";
 import { DeleteIcon, EditIcon } from "./SidebarIcons";
@@ -34,6 +34,14 @@ export function SidebarChannelContextMenu(menuProps: { channel: ChannelSummary; 
           <EditIcon />
           <span>{t("sidebar.channelMenu.edit")}</span>
         </ContextMenu.Item>
+        <Show when={props.onArchiveChannel}>
+          {(archive) => (
+            <ContextMenu.Item onSelectAfterClose={() => archive()(menuProps.channel.id)}>
+              <Archive class="agent-context-icon size-4" aria-hidden="true" />
+              <span>{t("sidebar.channelMenu.archive")}</span>
+            </ContextMenu.Item>
+          )}
+        </Show>
         <Show when={props.onDeleteChannel}>
           <ContextMenu.Separator />
           <ContextMenu.Item

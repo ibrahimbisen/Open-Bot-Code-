@@ -25,6 +25,68 @@ import { SidebarSectionEditor } from "./SidebarSectionEditor";
 import { sidebarArchivedInSection } from "./sidebar-archived";
 import { useSidebarScope } from "./sidebar-scope";
 
+function SidebarArchivedSubmenu(menuProps: {
+  title: string;
+  chats: readonly { id: string; name: string }[];
+  unarchiveLabel: string;
+  onOpen: ((chatId: string) => void) | undefined;
+  onUnarchive: ((chatId: string) => void) | undefined;
+}) {
+  const { t } = useText();
+  return (
+    <Show when={menuProps.chats.length > 0}>
+      <ContextMenu.Sub>
+        <ContextMenu.SubTrigger>
+          <Archive class="agent-context-icon size-4" aria-hidden="true" />
+          <span>{menuProps.title}</span>
+          <span class="ui-menu-trailing">{menuProps.chats.length}</span>
+          <ChevronRight class="agent-context-submenu-chevron size-4" aria-hidden="true" />
+        </ContextMenu.SubTrigger>
+        <ContextMenu.Portal>
+          <ContextMenu.SubContent
+            class="ui-action-menu agent-context-menu agent-context-submenu"
+            aria-label={menuProps.title}
+          >
+            <For each={menuProps.chats}>
+              {(chat) => (
+                <ContextMenu.Sub>
+                  <ContextMenu.SubTrigger>
+                    <span>{chat.name}</span>
+                    <ChevronRight class="agent-context-submenu-chevron size-4" aria-hidden="true" />
+                  </ContextMenu.SubTrigger>
+                  <ContextMenu.Portal>
+                    <ContextMenu.SubContent
+                      class="ui-action-menu agent-context-menu agent-context-submenu"
+                      aria-label={chat.name}
+                    >
+                      <Show when={menuProps.onOpen}>
+                        {(open) => (
+                          <ContextMenu.Item onSelectAfterClose={() => open()(chat.id)}>
+                            <MessageCircle class="agent-context-icon size-4" aria-hidden="true" />
+                            <span>{t("sidebar.archived.open")}</span>
+                          </ContextMenu.Item>
+                        )}
+                      </Show>
+                      <Show when={menuProps.onUnarchive}>
+                        {(unarchive) => (
+                          <ContextMenu.Item onSelectAfterClose={() => unarchive()(chat.id)}>
+                            <ArchiveRestore class="agent-context-icon size-4" aria-hidden="true" />
+                            <span>{menuProps.unarchiveLabel}</span>
+                          </ContextMenu.Item>
+                        )}
+                      </Show>
+                    </ContextMenu.SubContent>
+                  </ContextMenu.Portal>
+                </ContextMenu.Sub>
+              )}
+            </For>
+          </ContextMenu.SubContent>
+        </ContextMenu.Portal>
+      </ContextMenu.Sub>
+    </Show>
+  );
+}
+
 export function SidebarSectionHeader(headerProps: { sectionId: string; name: string; depth?: number }) {
   const {
     customSectionById,
@@ -64,6 +126,9 @@ export function SidebarSectionHeader(headerProps: { sectionId: string; name: str
   const locked = () => props.lockedSectionIds?.has(headerProps.sectionId) ?? false;
   const extraItems = () => props.sectionMenu?.(headerProps.sectionId) ?? [];
   const archivedHere = () => sidebarArchivedInSection(props.archivedAgents, props.layout, headerProps.sectionId);
+  const archivedChannelsHere = () =>
+    sidebarArchivedInSection(props.archivedChannels, props.layout, headerProps.sectionId);
+  const anyArchivedHere = () => archivedHere().length > 0 || archivedChannelsHere().length > 0;
   const sibling = () => sectionSiblingIndex(headerProps.sectionId);
   const depth = () => headerProps.depth ?? 0;
   const parentId = () => sectionParent(headerProps.sectionId);
@@ -152,7 +217,7 @@ export function SidebarSectionHeader(headerProps: { sectionId: string; name: str
               <span class="sr-only">{t("sidebar.folder.working", { count: working() })}</span>
             </Show>
           </ContextMenu.Trigger>
-          <Show when={(layoutMutable() && !locked()) || extraItems().length > 0 || archivedHere().length > 0}>
+          <Show when={(layoutMutable() && !locked()) || extraItems().length > 0 || anyArchivedHere()}>
             <ContextMenu.Portal>
               <ContextMenu.Content class="agent-context-menu" aria-label={t("sidebar.section.actions")}>
                 <For each={extraItems()}>
@@ -163,54 +228,22 @@ export function SidebarSectionHeader(headerProps: { sectionId: string; name: str
                     </ContextMenu.Item>
                   )}
                 </For>
-                <Show when={archivedHere().length > 0}>
-                  <ContextMenu.Sub>
-                    <ContextMenu.SubTrigger>
-                      <Archive class="agent-context-icon size-4" aria-hidden="true" />
-                      <span>{t("sidebar.archived.title")}</span>
-                      <span class="ui-menu-trailing">{archivedHere().length}</span>
-                      <ChevronRight class="agent-context-submenu-chevron size-4" aria-hidden="true" />
-                    </ContextMenu.SubTrigger>
-                    <ContextMenu.Portal>
-                      <ContextMenu.SubContent
-                        class="ui-action-menu agent-context-menu agent-context-submenu"
-                        aria-label={t("sidebar.archived.title")}
-                      >
-                        <For each={archivedHere()}>
-                          {(agent) => (
-                            <ContextMenu.Sub>
-                              <ContextMenu.SubTrigger>
-                                <span>{agent.name}</span>
-                                <ChevronRight class="agent-context-submenu-chevron size-4" aria-hidden="true" />
-                              </ContextMenu.SubTrigger>
-                              <ContextMenu.Portal>
-                                <ContextMenu.SubContent
-                                  class="ui-action-menu agent-context-menu agent-context-submenu"
-                                  aria-label={agent.name}
-                                >
-                                  <ContextMenu.Item onSelectAfterClose={() => props.onSelectAgent(agent.id)}>
-                                    <MessageCircle class="agent-context-icon size-4" aria-hidden="true" />
-                                    <span>{t("sidebar.archived.open")}</span>
-                                  </ContextMenu.Item>
-                                  <Show when={props.onUnarchiveAgent}>
-                                    {(unarchive) => (
-                                      <ContextMenu.Item onSelectAfterClose={() => unarchive()(agent.id)}>
-                                        <ArchiveRestore class="agent-context-icon size-4" aria-hidden="true" />
-                                        <span>{t("sidebar.agentMenu.unarchive")}</span>
-                                      </ContextMenu.Item>
-                                    )}
-                                  </Show>
-                                </ContextMenu.SubContent>
-                              </ContextMenu.Portal>
-                            </ContextMenu.Sub>
-                          )}
-                        </For>
-                      </ContextMenu.SubContent>
-                    </ContextMenu.Portal>
-                  </ContextMenu.Sub>
-                </Show>
+                <SidebarArchivedSubmenu
+                  title={t("sidebar.archived.title")}
+                  chats={archivedHere()}
+                  unarchiveLabel={t("sidebar.agentMenu.unarchive")}
+                  onOpen={props.onSelectAgent}
+                  onUnarchive={props.onUnarchiveAgent}
+                />
+                <SidebarArchivedSubmenu
+                  title={t("sidebar.archived.channels")}
+                  chats={archivedChannelsHere()}
+                  unarchiveLabel={t("sidebar.channelMenu.unarchive")}
+                  onOpen={props.onSelectChannel}
+                  onUnarchive={props.onUnarchiveChannel}
+                />
                 <Show when={layoutMutable() && !locked()}>
-                  <Show when={extraItems().length > 0 || archivedHere().length > 0}>
+                  <Show when={extraItems().length > 0 || anyArchivedHere()}>
                     <ContextMenu.Separator />
                   </Show>
                   <Show when={custom()}>

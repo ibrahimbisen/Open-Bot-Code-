@@ -67,6 +67,9 @@ export interface SidebarProps {
   onEditChannel?: ((channelId: string) => void) | undefined;
   onDeleteChannel?: ((channelId: string) => Promise<void>) | undefined;
   onRestoreChannel?: ((channelId: string) => void) | undefined;
+  archivedChannels?: ChannelSummary[] | undefined;
+  onArchiveChannel?: ((channelId: string) => void) | undefined;
+  onUnarchiveChannel?: ((channelId: string) => void) | undefined;
   serverName: string;
   onOpenServerSettings?: ((trigger: HTMLElement) => void) | undefined;
   serverMenu?: Omit<ServerMenuProps, "serverName" | "compact"> | undefined;
