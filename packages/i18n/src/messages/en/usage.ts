@@ -90,6 +90,7 @@ export const messages = defineMessages("usage", {
   "usage.leftover.loadFailed": "Could not load leftover limits.",
   "usage.leftover.saveFailed": "Could not save. Try again.",
   "usage.leftover.settings.title": "Your reminder",
+  "usage.leftover.settings.open": "Reminder",
   "usage.leftover.settings.minLeft": "Remind me when more than this is left",
   "usage.leftover.settings.resetWithin": "and the limit resets within",
   "usage.leftover.settings.hours": { one: "{count} hour", other: "{count} hours" },
@@ -100,6 +101,7 @@ export const messages = defineMessages("usage", {
   "usage.leftover.settings.hide": "Hide my numbers",
   "usage.leftover.settings.hideDescription": "The server owner does not see your leftover limits.",
   "usage.leftover.jobs.title": "Use it or lose it",
+  "usage.leftover.jobs.open": "Jobs",
   "usage.leftover.jobs.description":
     "Low-priority jobs, such as tests, cleanup or docs. A job starts on your own account when your reminder rule matches.",
   "usage.leftover.jobs.empty": "No jobs yet.",

@@ -1,66 +1,162 @@
 .leftover-section {
   display: flex;
   flex-direction: column;
-  gap: var(--codebot-space-4);
+  gap: var(--codebot-space-3);
 }
 
-.leftover-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--codebot-space-6);
+.leftover-section .ui-settings-section-header {
+  align-items: center;
 }
 
 .leftover-people,
 .leftover-accounts,
 .leftover-job-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--codebot-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .leftover-people {
-  grid-row: span 2;
+  display: grid;
+  max-block-size: 22rem;
+  padding: var(--codebot-space-1) var(--codebot-space-4);
+  overflow-y: auto;
+  grid-template-columns:
+    auto fit-content(18rem)
+    max-content minmax(var(--codebot-space-8), 1.4fr) max-content max-content
+    var(--codebot-space-3)
+    max-content minmax(var(--codebot-space-8), 1.4fr) max-content max-content;
+  column-gap: var(--codebot-space-2);
 }
 
 .leftover-person,
-.leftover-own,
-.leftover-jobs {
-  display: flex;
-  flex-direction: column;
-  gap: var(--codebot-space-3);
-  padding: var(--codebot-space-4);
-  background: var(--codebot-bg-surface);
-  border-radius: var(--codebot-radius-md);
+.leftover-accounts,
+.leftover-account,
+.leftover-window,
+.leftover-window .account-usage-windows {
+  display: grid;
+  min-width: 0;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 
-.leftover-person-header,
-.leftover-account-name {
+.leftover-person {
+  row-gap: var(--codebot-space-1-5);
+  padding-block: var(--codebot-space-3);
+}
+
+.leftover-person + .leftover-person {
+  border-top: 1px solid var(--codebot-border);
+}
+
+.leftover-person-header {
   display: flex;
+  min-width: 0;
+  grid-column: 1 / -1;
   align-items: center;
   gap: var(--codebot-space-2);
 }
 
-.leftover-account {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: var(--codebot-space-2) var(--codebot-space-3);
+.leftover-person-name {
+  color: var(--codebot-text-secondary);
+  font-size: var(--codebot-text-sm);
+  font-weight: var(--codebot-weight-medium);
+  line-height: var(--codebot-leading-sm);
 }
 
-.leftover-account .account-usage-windows {
+.leftover-accounts {
+  row-gap: var(--codebot-space-1-5);
+}
+
+.leftover-account {
+  align-items: center;
+  font-size: var(--codebot-text-sm);
+  line-height: var(--codebot-leading-sm);
+}
+
+.leftover-account-logo {
+  grid-column: 1;
+  inline-size: var(--codebot-icon-md);
+  block-size: var(--codebot-icon-md);
+  fill: var(--codebot-provider-current);
+}
+
+.leftover-account-name {
+  display: flex;
+  min-width: 0;
   grid-column: 2;
+  align-items: center;
+  gap: var(--codebot-space-2);
+}
+
+.leftover-account-name .z-badge {
+  flex-shrink: 0;
+}
+
+.leftover-account-label {
+  overflow: hidden;
+  color: var(--codebot-text-primary);
+  font-weight: var(--codebot-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leftover-window {
+  grid-column: 3 / span 4;
+}
+
+.leftover-window + .leftover-window {
+  grid-column: 8 / span 4;
+}
+
+.leftover-window-missing {
+  grid-column: 2 / -1;
+  color: var(--codebot-text-muted);
+  white-space: nowrap;
+}
+
+.leftover-people .account-usage-window-pace {
+  display: none;
 }
 
 .leftover-account[data-matches] .account-usage-window {
   --account-usage-window-tone: var(--codebot-success);
 }
 
-.leftover-account-logo {
-  inline-size: var(--codebot-icon-md);
-  block-size: var(--codebot-icon-md);
+.leftover-panel {
+  display: grid;
+  padding: 0 var(--codebot-space-4);
+}
+
+.leftover-panel > * {
+  padding-block: var(--codebot-space-3);
+}
+
+.leftover-panel > * + * {
+  border-top: 1px solid var(--codebot-border);
+}
+
+.leftover-panel-copy,
+.leftover-started {
+  display: grid;
+  gap: var(--codebot-space-1);
+}
+
+.leftover-panel-title {
+  font-size: var(--codebot-text-md);
+  line-height: var(--codebot-leading-md);
+}
+
+.leftover-sliders {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--codebot-space-6);
+}
+
+.leftover-job-list {
+  display: grid;
+  gap: var(--codebot-space-3);
 }
 
 .leftover-job {
@@ -69,47 +165,84 @@
   gap: var(--codebot-space-2);
 }
 
+.leftover-panel > .leftover-job-list {
+  gap: 0;
+  padding-block: 0;
+}
+
+.leftover-panel > .leftover-job-list > .leftover-job {
+  padding-block: var(--codebot-space-3);
+}
+
+.leftover-panel > .leftover-job-list > .leftover-job + .leftover-job {
+  border-top: 1px solid var(--codebot-border);
+}
+
 .leftover-job-copy {
   display: flex;
   flex: 1;
   min-width: 0;
   flex-direction: column;
-  gap: var(--codebot-space-1);
+  gap: var(--codebot-space-0-5);
 }
 
 .leftover-job-prompt {
+  color: var(--codebot-text-primary);
+  font-size: var(--codebot-text-md);
+  line-height: var(--codebot-leading-md);
   overflow-wrap: anywhere;
 }
 
 .leftover-job-form {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: var(--codebot-space-2);
+}
+
+.leftover-job-form .ui-textarea {
+  min-height: calc(var(--codebot-leading-sm) * 2 + var(--codebot-space-2) * 2 + 2px);
+  font-size: var(--codebot-text-sm);
+  line-height: var(--codebot-leading-sm);
 }
 
 .leftover-job-form-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--codebot-space-2);
+}
+
+.leftover-job-form-row .ui-select {
+  width: auto;
+  min-width: 12rem;
 }
 
 .leftover-muted {
   margin: 0;
-  color: var(--codebot-text-secondary);
+  color: var(--codebot-text-muted);
+  font-size: var(--codebot-text-sm);
+  line-height: var(--codebot-leading-sm);
 }
 
 .leftover-error {
   margin: 0;
   color: var(--codebot-danger);
+  font-size: var(--codebot-text-sm);
+  line-height: var(--codebot-leading-sm);
 }
 
 @container (max-width: 760px) {
-  .leftover-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .leftover-people {
+    grid-template-columns: auto max-content minmax(var(--codebot-space-8), 1fr) max-content max-content;
   }
 
-  .leftover-people {
-    grid-row: auto;
+  .leftover-account-name,
+  .leftover-window,
+  .leftover-window + .leftover-window {
+    grid-column: 2 / -1;
+  }
+
+  .leftover-sliders {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--codebot-space-4);
   }
 }

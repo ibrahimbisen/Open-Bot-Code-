@@ -3,8 +3,10 @@ import { UsageMachineMeter } from "@codebot/ui/features/usage/UsageMachineMeter"
 import { onCleanup } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { LeftoverSection } from "../src/features/leftover/LeftoverSection";
 import { AgentUsagePanel } from "../src/features/usage/AgentUsagePanel";
 import { mockHostAnalytics } from "../src/preview/mock-agent-analytics";
+import { StoryAppProviders } from "./conversation-story-support";
 import { createMockCodeBot } from "./mock-codebot";
 
 function UsageStory(props: {
@@ -12,6 +14,7 @@ function UsageStory(props: {
   narrow?: boolean;
   agentId?: string;
   machine?: "normal" | "high";
+  leftover?: "all" | "weekly-only";
 }) {
   const previous = window.codebot;
   const mock = createMockCodeBot();
@@ -50,6 +53,19 @@ function UsageStory(props: {
       return { ...data, totals: { ...data.totals, missingUsageTurns: 3, unpricedRecords: 2 } };
     return data;
   };
+  if (props.leftover === "weekly-only") {
+    const overview = mock.api.leftover.overview;
+    mock.api.leftover.overview = async (serverId) => {
+      const current = await overview(serverId);
+      return {
+        ...current,
+        people: current.people.map((person) => ({
+          ...person,
+          accounts: person.accounts.map((account) => ({ ...account, fiveHour: null })),
+        })),
+      };
+    };
+  }
   onCleanup(() => {
     mock.dispose();
     if (window.codebot === mock.api) window.codebot = previous;
@@ -58,7 +74,7 @@ function UsageStory(props: {
     const load = props.machine;
     return load && <UsageMachineMeter metrics={machineMetrics(load)} onOpenStorage={fn()} />;
   };
-  return (
+  const panel = () => (
     <main
       style={{
         width: props.narrow ? "390px" : "100%",
@@ -73,9 +89,11 @@ function UsageStory(props: {
         agentId={props.agentId}
         onBack={fn()}
         machine={machine()}
+        leftover={props.leftover ? <LeftoverSection serverId="local" port={mock.api} /> : undefined}
       />
     </main>
   );
+  return props.leftover ? <StoryAppProviders>{panel()}</StoryAppProviders> : panel();
 }
 const GB = 1024 ** 3;
 
@@ -116,3 +134,6 @@ export const SingleAgent: Story = { args: { agentId: "chief" } };
 export const Machine: Story = { args: { machine: "normal" } };
 export const MachineHigh: Story = { args: { machine: "high" } };
 export const MachineNarrow: Story = { args: { machine: "normal", narrow: true } };
+
+export const Leftover: Story = { args: { state: "partial", leftover: "all" } };
+export const LeftoverWeeklyOnly: Story = { args: { state: "partial", leftover: "weekly-only" } };
