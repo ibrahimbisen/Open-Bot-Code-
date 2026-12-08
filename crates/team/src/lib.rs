@@ -14,3 +14,5 @@ pub mod support;
 pub mod jsdate;
 pub mod wire;
 pub mod wire_native;
+pub mod v1_adapter;
+pub mod v1_http;

@@ -43,3 +43,126 @@ pub fn expect_result(label: &str, recorded: &Value, actual: Result<Value, String
 pub fn strings(value: &Value) -> Vec<String> {
     value.as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect()
 }
+
+// ---- adapter fixtures (recorded by tests/ts/adapter-lib.ts) ------------------------------------------------
+
+use serde_json::Map;
+use sha2::{Digest, Sha256};
+
+pub struct AdapterSample {
+    pub method: String,
+    pub path: String,
+    pub kind: String,
+    pub status: u16,
+    pub current: Value,
+    pub wire: Value,
+}
+
+pub fn adapter_samples(data: &Value) -> Vec<AdapterSample> {
+    data["samples"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| AdapterSample {
+            method: s["method"].as_str().unwrap().to_string(),
+            path: s["path"].as_str().unwrap().to_string(),
+            kind: s["kind"].as_str().unwrap().to_string(),
+            status: s["status"].as_u64().unwrap() as u16,
+            current: s["c"].clone(),
+            wire: s["w"].clone(),
+        })
+        .collect()
+}
+
+/// `{ "$pad": n }` is the original text cut or padded with `x` to n units; other values are plain JSON.
+fn expand(set: &Value, original: Option<&Value>) -> Value {
+    match set {
+        Value::Object(map) if map.contains_key("$pad") => {
+            let length = map["$pad"].as_u64().unwrap() as usize;
+            let text = original.and_then(Value::as_str).unwrap_or("");
+            let mut units: Vec<u16> = text.encode_utf16().collect();
+            units.truncate(length);
+            while units.len() < length {
+                units.push(u16::from(b'x'));
+            }
+            Value::String(String::from_utf16_lossy(&units))
+        }
+        Value::Object(map) => Value::Object(map.iter().map(|(k, v)| (k.clone(), expand(v, None))).collect::<Map<_, _>>()),
+        Value::Array(items) => Value::Array(items.iter().map(|v| expand(v, None)).collect()),
+        other => other.clone(),
+    }
+}
+
+/// The base value changed as the recorded mutation says (`p` path, `del` or `set`).
+pub fn apply_mutation(base: &Value, case: &Value) -> Value {
+    let path = case["p"].as_array().unwrap();
+    if path.is_empty() {
+        return expand(&case["set"], Some(base));
+    }
+    let mut root = base.clone();
+    let mut node = &mut root;
+    for key in &path[..path.len() - 1] {
+        node = match key {
+            Value::String(k) => node.get_mut(k.as_str()).unwrap(),
+            other => node.get_mut(other.as_u64().unwrap() as usize).unwrap(),
+        };
+    }
+    let last = &path[path.len() - 1];
+    let delete = case.get("del").is_some();
+    match (node, last) {
+        (Value::Object(map), Value::String(k)) => {
+            if delete {
+                map.shift_remove(k.as_str());
+            } else {
+                let original = map.get(k.as_str()).cloned();
+                map.insert(k.clone(), expand(&case["set"], original.as_ref()));
+            }
+        }
+        (Value::Array(items), index) => {
+            let i = index.as_u64().unwrap() as usize;
+            if delete {
+                items.remove(i);
+            } else {
+                let original = items[i].clone();
+                items[i] = expand(&case["set"], Some(&original));
+            }
+        }
+        _ => panic!("bad mutation path"),
+    }
+    root
+}
+
+/// Compares one Rust result (the exact JSON text, or an error) with the recorded SHA-256 / error message.
+pub fn same_result(label: &str, recorded: &Value, actual: Result<String, String>) {
+    if let Some(hash) = recorded.get("h").and_then(Value::as_str) {
+        let text = actual.unwrap_or_else(|e| panic!("{label}: expected ok, got error {e}"));
+        assert_eq!(text.encode_utf16().count() as u64, recorded["n"].as_u64().unwrap(), "{label}: length of {text}");
+        let digest = Sha256::digest(text.as_bytes());
+        let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(hex, hash, "{label}: {text}");
+    } else {
+        let message = recorded["e"].as_str().unwrap();
+        match actual {
+            Ok(text) => panic!("{label}: expected error {message:?}, got {text}"),
+            Err(error) => assert_eq!(error, message, "{label}"),
+        }
+    }
+}
+
+/// Runs every recorded case; `run(fn_name, sample, input)` is the Rust function of that name.
+pub fn replay_adapter(file: &str, run: impl Fn(&str, &AdapterSample, &Value) -> Result<String, String>) -> usize {
+    let data = fixture(file);
+    let samples = adapter_samples(&data);
+    let mut count = 0;
+    for case in data["cases"].as_array().unwrap() {
+        let sample = &samples[case["s"].as_u64().unwrap() as usize];
+        let base = if case["f"] == "c" { &sample.current } else { &sample.wire };
+        let input = if case["p"].as_array().unwrap().is_empty() && case.get("set").is_none() { base.clone() } else { apply_mutation(base, case) };
+        for (name, recorded) in case["r"].as_object().unwrap() {
+            let label = format!("{file} {} {} {name} input {input}", sample.method, sample.path);
+            same_result(&label, recorded, run(name, sample, &input));
+            count += 1;
+        }
+    }
+    count
+}
