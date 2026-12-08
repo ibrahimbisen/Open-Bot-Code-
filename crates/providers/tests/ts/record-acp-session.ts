@@ -624,4 +624,80 @@ await run({
     if (list.steersTurns !== true) throw new Error("steersTurns missing");
   },
 });
+
+// ---- developer instructions, turn context, release, computer use ----
+const ok = (text = "ok") => ({ updates: [{ sessionUpdate: "agent_message_chunk", content: { type: "text", text } }] });
+const usage = (used: number) => ({ sessionUpdate: "usage_update", used, size: 5000 });
+const context = (stored: number, texts: string[]) => ({ memoryContext: { memories: texts.map((text, i) => ({ id: `m${i}`, text, origin: "manual" })), storedCount: stored, limit: 100 } });
+await run({
+  name: "instructions",
+  script: settings,
+  agent: {
+    newResult: listed,
+    promptSeq: [
+      { updates: [...ok().updates, usage(1000)] },
+      { ...ok(), late: [usage(100)] },
+      ok(),
+      { error: { code: -32603, message: "boom" } },
+      ok(),
+      ok(),
+      ok(),
+      ok(),
+    ],
+  },
+  run: async (c) => {
+    await init(c);
+    const open = { developerInstructions: "be brief", turnStyleReminder: true, savedLogins: true, ...context(2, ["likes tea", "no coffee"]) };
+    const thread = await start(c, open);
+    await turn(c, thread, {}, "one");
+    await done(c, 1);
+    await turn(c, thread, {}, "two");
+    await done(c, 2);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await turn(c, thread, {}, "three after compaction");
+    await done(c, 3);
+    await quiet(turn(c, thread, {}, "four fails"));
+    await done(c, 4);
+    await turn(c, thread, {}, "five after failure");
+    await done(c, 5);
+    await turn(c, thread, {}, "/help me");
+    await done(c, 6);
+    await turn(c, thread, {}, "seven after command");
+    await done(c, 7);
+    await c.request("thread/resume", { threadId: thread, cwd: c.workspace, runtimeWorkspaceRoots: [c.workspace], ...open, developerInstructions: "be long", ...context(3, ["likes tea", "no coffee", "new"]) });
+    await turn(c, thread, {}, "eight after resume");
+    await done(c, 8);
+    await c.sessionSettings("codebot/releaseThread", { threadId: thread }, () => runCauseEffect(c.client.releaseThread(thread)).then(() => ({})));
+  },
+});
+
+await run({
+  name: "instructions-refresh",
+  script: settings,
+  agent: { newResult: listed, prompts: { "*": ok() } },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c, { developerInstructions: "stay" });
+    for (let i = 1; i <= 12; i += 1) {
+      await turn(c, thread, {}, `p${i}`);
+      await done(c, i);
+    }
+  },
+});
+
+await run({
+  name: "computer-use-change",
+  script: settings,
+  agent: { newResult: listed, capabilities: { loadSession: true, sessionCapabilities: { close: {} } }, prompts: { "*": ok() } },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c, { developerInstructions: "x" });
+    await turn(c, thread, {}, "one");
+    await done(c, 1);
+    await c.request("thread/resume", { threadId: thread, cwd: c.workspace, runtimeWorkspaceRoots: [c.workspace], computerUse: false, developerInstructions: "x" });
+    await turn(c, thread, {}, "two");
+    await done(c, 2);
+    await c.sessionSettings("codebot/releaseThread", { threadId: thread }, () => runCauseEffect(c.client.releaseThread(thread)).then(() => ({})));
+  },
+});
 process.exit(0);

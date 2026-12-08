@@ -10,6 +10,7 @@
 pub mod acp;
 pub mod acp_callbacks;
 pub mod acp_config;
+pub mod acp_context;
 pub mod acp_facade;
 pub mod acp_failure;
 pub mod acp_flavor;

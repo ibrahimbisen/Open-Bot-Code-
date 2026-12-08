@@ -42,7 +42,7 @@ impl Run {
             Ok(result) => json!({"method": method, "ok": true, "result": result}),
             Err(error) => json!({"method": method, "ok": false, "error": error.to_string()}),
         };
-        if method.starts_with("codebot/sessionSettings") {
+        if method.starts_with("codebot/sessionSettings") || method == "codebot/releaseThread" {
             // The recorder keeps the arguments of these client methods next to the method name.
             let mut with = json!({"method": method, "params": params});
             with.as_object_mut().unwrap().extend(answer.as_object().unwrap().iter().filter(|(k, _)| *k != "method").map(|(k, v)| (k.clone(), v.clone())));
@@ -129,6 +129,7 @@ async fn play(trace: &'static str, agent_io: tokio::io::DuplexStream, hide_mcp: 
     let (read, mut write) = tokio::io::split(agent_io);
     let mut lines = BufReader::new(read).lines();
     let mut ids: std::collections::HashMap<String, Value> = Default::default();
+    let mut answered_before = false;
     for line in trace.lines().filter(|l| !l.trim().is_empty()) {
         let entry: Value = serde_json::from_str(line).unwrap();
         let mut msg = entry["msg"].clone();
@@ -152,6 +153,12 @@ async fn play(trace: &'static str, agent_io: tokio::io::DuplexStream, hide_mcp: 
                 assert_eq!(normalize(&got), normalize(&msg), "the facade wrote another line than the TS client");
             }
             "in" => {
+                // An update that follows an answer came later (the scripted agent waits 60 ms): the
+                // facade must have finished the turn when it arrives.
+                if msg.get("method").is_some() && answered_before {
+                    tokio::time::sleep(Duration::from_millis(60)).await;
+                }
+                answered_before = msg.get("method").is_none();
                 if msg.get("method").is_none() {
                     msg["id"] = ids.get(&msg["id"].to_string()).cloned().unwrap_or_else(|| msg["id"].clone());
                 }
@@ -589,4 +596,62 @@ async fn lost_sign_in_ends_the_agent_process() {
     tokio::time::sleep(Duration::from_millis(300)).await;
     turn(&mut run, &thread, json!({}), "hi").await;
     finish("signin-lost", run, agent).await;
+}
+
+fn context_params(stored: u32, texts: &[&str]) -> Value {
+    let memories: Vec<Value> = texts.iter().enumerate().map(|(i, text)| json!({"id": format!("m{i}"), "text": text, "origin": "manual"})).collect();
+    json!({"memoryContext": {"memories": memories, "storedCount": stored, "limit": 100}})
+}
+
+#[tokio::test]
+async fn developer_instructions_and_turn_context_are_sent_like_the_ts_client() {
+    let (mut run, agent) = open_scenario("instructions", custom_agent_flavor("fake"), options()).await;
+    let open = merge(json!({"developerInstructions": "be brief", "turnStyleReminder": true, "savedLogins": true}), context_params(2, &["likes tea", "no coffee"]));
+    let thread = start(&mut run, open.clone()).await;
+    turn(&mut run, &thread, json!({}), "one").await;
+    run.done(1).await;
+    turn(&mut run, &thread, json!({}), "two").await;
+    run.done(2).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    // The usage drop after turn two is a compaction: everything goes out again.
+    turn(&mut run, &thread, json!({}), "three after compaction").await;
+    run.done(3).await;
+    turn(&mut run, &thread, json!({}), "four fails").await;
+    run.done(4).await;
+    turn(&mut run, &thread, json!({}), "five after failure").await;
+    run.done(5).await;
+    turn(&mut run, &thread, json!({}), "/help me").await;
+    run.done(6).await;
+    turn(&mut run, &thread, json!({}), "seven after command").await;
+    run.done(7).await;
+    let resume = merge(merge(json!({"threadId": thread, "cwd": "/w", "runtimeWorkspaceRoots": ["/w"]}), open), merge(json!({"developerInstructions": "be long"}), context_params(3, &["likes tea", "no coffee", "new"])));
+    run.call("thread/resume", resume).await;
+    turn(&mut run, &thread, json!({}), "eight after resume").await;
+    run.done(8).await;
+    run.call("codebot/releaseThread", json!({"threadId": thread})).await;
+    finish("instructions", run, agent).await;
+}
+
+#[tokio::test]
+async fn instructions_are_refreshed_after_ten_prompts_without_a_context_size() {
+    let (mut run, agent) = open_scenario("instructions-refresh", custom_agent_flavor("fake"), options()).await;
+    let thread = start(&mut run, json!({"developerInstructions": "stay"})).await;
+    for i in 1..=12 {
+        turn(&mut run, &thread, json!({}), &format!("p{i}")).await;
+        run.done(i).await;
+    }
+    finish("instructions-refresh", run, agent).await;
+}
+
+#[tokio::test]
+async fn a_changed_computer_use_closes_the_held_thread_and_opens_it_again() {
+    let (mut run, agent) = open_scenario("computer-use-change", custom_agent_flavor("fake"), options()).await;
+    let thread = start(&mut run, json!({"developerInstructions": "x"})).await;
+    turn(&mut run, &thread, json!({}), "one").await;
+    run.done(1).await;
+    run.call("thread/resume", json!({"threadId": thread, "cwd": "/w", "runtimeWorkspaceRoots": ["/w"], "computerUse": false, "developerInstructions": "x"})).await;
+    turn(&mut run, &thread, json!({}), "two").await;
+    run.done(2).await;
+    run.call("codebot/releaseThread", json!({"threadId": thread})).await;
+    finish("computer-use-change", run, agent).await;
 }

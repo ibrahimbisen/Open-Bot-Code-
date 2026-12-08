@@ -1,0 +1,668 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "2f39cf2e-0af8-4fde-940e-7629756c3db5",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "2f39cf2e-0af8-4fde-940e-7629756c3db5",
+    "item": {
+     "id": "2f39cf2e-0af8-4fde-940e-7629756c3db5:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "ok"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "2f39cf2e-0af8-4fde-940e-7629756c3db5",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "e5fc38ca-d5f4-425b-92bb-0aeb261aa9ea",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "e5fc38ca-d5f4-425b-92bb-0aeb261aa9ea",
+    "item": {
+     "id": "e5fc38ca-d5f4-425b-92bb-0aeb261aa9ea:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "ok"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "e5fc38ca-d5f4-425b-92bb-0aeb261aa9ea",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "b54eddc8-9c9c-489b-b22a-a0928c93a673",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "b54eddc8-9c9c-489b-b22a-a0928c93a673",
+    "item": {
+     "id": "b54eddc8-9c9c-489b-b22a-a0928c93a673:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "ok"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "b54eddc8-9c9c-489b-b22a-a0928c93a673",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "62972abb-dc3b-4aad-8922-64d9885a7a07",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "62972abb-dc3b-4aad-8922-64d9885a7a07",
+    "item": {
+     "id": "62972abb-dc3b-4aad-8922-64d9885a7a07:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "ok"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "62972abb-dc3b-4aad-8922-64d9885a7a07",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "56b10161-8df2-4791-9063-eaf535a1194d",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "56b10161-8df2-4791-9063-eaf535a1194d",
+    "item": {
+     "id": "56b10161-8df2-4791-9063-eaf535a1194d:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "ok"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "56b10161-8df2-4791-9063-eaf535a1194d",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "e9ee38ab-39d0-400c-8003-3248e97e53ea",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "e9ee38ab-39d0-400c-8003-3248e97e53ea",
+    "item": {
+     "id": "e9ee38ab-39d0-400c-8003-3248e97e53ea:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "ok"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "e9ee38ab-39d0-400c-8003-3248e97e53ea",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "54fe8695-374d-428e-8e54-d2e2e33da181",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "54fe8695-374d-428e-8e54-d2e2e33da181",
+    "item": {
+     "id": "54fe8695-374d-428e-8e54-d2e2e33da181:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "ok"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "54fe8695-374d-428e-8e54-d2e2e33da181",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "ff89e024-7d09-4d09-9e87-8adf3d987382",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "ff89e024-7d09-4d09-9e87-8adf3d987382",
+    "item": {
+     "id": "ff89e024-7d09-4d09-9e87-8adf3d987382:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "ok"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "ff89e024-7d09-4d09-9e87-8adf3d987382",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "5ceb99d3-a087-4fc3-98f9-051ddb4b5e84",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "5ceb99d3-a087-4fc3-98f9-051ddb4b5e84",
+    "item": {
+     "id": "5ceb99d3-a087-4fc3-98f9-051ddb4b5e84:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "ok"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "5ceb99d3-a087-4fc3-98f9-051ddb4b5e84",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "0bd265f5-b216-4012-b2b9-26c5e70468cc",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "0bd265f5-b216-4012-b2b9-26c5e70468cc",
+    "item": {
+     "id": "0bd265f5-b216-4012-b2b9-26c5e70468cc:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "ok"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "0bd265f5-b216-4012-b2b9-26c5e70468cc",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "41a9e003-3b33-4121-a4cc-b2a6c793b2ee",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "41a9e003-3b33-4121-a4cc-b2a6c793b2ee",
+    "item": {
+     "id": "41a9e003-3b33-4121-a4cc-b2a6c793b2ee:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "ok"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "41a9e003-3b33-4121-a4cc-b2a6c793b2ee",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "7205f1c2-0256-4c63-a5a5-edc587a5f19f",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "7205f1c2-0256-4c63-a5a5-edc587a5f19f",
+    "item": {
+     "id": "7205f1c2-0256-4c63-a5a5-edc587a5f19f:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "ok"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "7205f1c2-0256-4c63-a5a5-edc587a5f19f",
+     "status": "completed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "2f39cf2e-0af8-4fde-940e-7629756c3db5",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "e5fc38ca-d5f4-425b-92bb-0aeb261aa9ea",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "b54eddc8-9c9c-489b-b22a-a0928c93a673",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "62972abb-dc3b-4aad-8922-64d9885a7a07",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "56b10161-8df2-4791-9063-eaf535a1194d",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "e9ee38ab-39d0-400c-8003-3248e97e53ea",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "54fe8695-374d-428e-8e54-d2e2e33da181",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "ff89e024-7d09-4d09-9e87-8adf3d987382",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "5ceb99d3-a087-4fc3-98f9-051ddb4b5e84",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "0bd265f5-b216-4012-b2b9-26c5e70468cc",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "41a9e003-3b33-4121-a4cc-b2a6c793b2ee",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "7205f1c2-0256-4c63-a5a5-edc587a5f19f",
+     "status": "inProgress"
+    }
+   }
+  }
+ ]
+}

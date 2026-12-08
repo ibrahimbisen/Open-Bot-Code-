@@ -5,12 +5,14 @@
 //   logNew (file that gets the params of each session/new), newResult (session/new result), newErrors [error or null per session/new call], afterNew [updates sent after the new answer],
 //   generic (set_config_option changes currentValue of the session's own options), noConfigMethod (set_config_option -> -32601),
 //   setModelError (error for session/set_model), steerResult (answer of _session/steering),
-//   prompts { <first text>: { updates, silent, result, permission { toolCall, options } } }, "*" is the default.
+//   prompts { <first text>: { updates, silent, result, error, late, permission { toolCall, options } } }, "*" is the default,
+//   promptSeq [scenario per session/prompt in order; wins over prompts]; late = updates sent 60 ms after the answer, error = JSON-RPC error answer.
 const fs = require("node:fs");
 const config = JSON.parse(fs.readFileSync(process.env.AGENT_CONFIG, "utf8"));
 const write = (value) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...value })}\n`);
 let sessions = 0;
 let newCalls = 0;
+let promptCount = 0;
 const open = new Map();
 const options = new Map();
 const waiting = new Map();
@@ -48,11 +50,15 @@ function handle(message) {
     case "_session/steering":
       return write({ id, result: config.steerResult ?? {} });
     case "session/prompt": {
-      const scenario = (config.prompts ?? {})[firstText(params)] ?? (config.prompts ?? {})["*"] ?? {};
+      const scenario = (config.promptSeq ?? [])[promptCount++] ?? (config.prompts ?? {})[firstText(params)] ?? (config.prompts ?? {})["*"] ?? {};
       for (const update of scenario.updates ?? []) write({ method: "session/update", params: { sessionId: params.sessionId, update } });
       const finish = () => {
         if (scenario.silent) return open.set(params.sessionId, id);
-        write({ id, result: scenario.result ?? { stopReason: "end_turn" } });
+        write(scenario.error ? { id, error: scenario.error } : { id, result: scenario.result ?? { stopReason: "end_turn" } });
+        if (scenario.late)
+          setTimeout(() => {
+            for (const update of scenario.late) write({ method: "session/update", params: { sessionId: params.sessionId, update } });
+          }, 60);
       };
       if (scenario.permission) {
         const requestId = `perm-${id}`;

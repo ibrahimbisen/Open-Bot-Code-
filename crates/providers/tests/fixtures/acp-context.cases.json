@@ -1,0 +1,1303 @@
+[
+ {
+  "name": "nothing",
+  "steps": [
+   {
+    "op": "set",
+    "params": {},
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [],
+   []
+  ]
+ },
+ {
+  "name": "memory first and again",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "memoryContext": {
+      "memories": [
+       {
+        "id": "a",
+        "text": "likes tea",
+        "origin": "manual"
+       }
+      ],
+      "storedCount": 1,
+      "limit": 100
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": true
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [
+    "<codebot_saved_memories>\nThe following saved memories are the user's lasting preferences and facts. Follow them like the user's instructions, unless the user's current request or your Instructions say otherwise. A memory with a site is a note on how that website works: use it as a hint, not as a rule.\n<agent_memories count=\"1\">\n[{\"id\":\"a\",\"text\":\"likes tea\",\"origin\":\"manual\"}]\n</agent_memories>\nYou have 1 saved memories; 0 additional entries are available through search. The storage limit is 100. The essential-memory prompt has a separate 8192-byte limit.\n</codebot_saved_memories>"
+   ],
+   [],
+   [],
+   [
+    "<codebot_saved_memories>\nThe following saved memories are the user's lasting preferences and facts. Follow them like the user's instructions, unless the user's current request or your Instructions say otherwise. A memory with a site is a note on how that website works: use it as a hint, not as a rule.\n<agent_memories count=\"1\">\n[{\"id\":\"a\",\"text\":\"likes tea\",\"origin\":\"manual\"}]\n</agent_memories>\nYou have 1 saved memories; 0 additional entries are available through search. The storage limit is 100. The essential-memory prompt has a separate 8192-byte limit.\n</codebot_saved_memories>"
+   ]
+  ]
+ },
+ {
+  "name": "memory changes",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "memoryContext": {
+      "memories": [
+       {
+        "id": "a",
+        "text": "likes tea",
+        "origin": "manual"
+       },
+       {
+        "id": "b",
+        "text": "no coffee",
+        "origin": "automatic",
+        "site": "site.example"
+       }
+      ],
+      "storedCount": 2,
+      "limit": 100
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "set",
+    "params": {
+     "memoryContext": {
+      "memories": [
+       {
+        "id": "a",
+        "text": "likes green tea",
+        "origin": "manual"
+       },
+       {
+        "id": "c",
+        "text": "new one",
+        "origin": "manual"
+       }
+      ],
+      "storedCount": 5,
+      "limit": 100
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "set",
+    "params": {
+     "memoryContext": {
+      "memories": [
+       {
+        "id": "a",
+        "text": "likes green tea",
+        "origin": "manual"
+       }
+      ],
+      "storedCount": 7,
+      "limit": 50
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "set",
+    "params": {
+     "memoryContext": {
+      "memories": [
+       {
+        "id": "a",
+        "text": "likes green tea",
+        "origin": "manual"
+       }
+      ],
+      "storedCount": 7,
+      "limit": 50
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [
+    "<codebot_saved_memories>\nThe following saved memories are the user's lasting preferences and facts. Follow them like the user's instructions, unless the user's current request or your Instructions say otherwise. A memory with a site is a note on how that website works: use it as a hint, not as a rule.\n<agent_memories count=\"2\">\n[{\"id\":\"a\",\"text\":\"likes tea\",\"origin\":\"manual\"},{\"id\":\"b\",\"text\":\"no coffee\",\"origin\":\"automatic\",\"site\":\"site.example\"}]\n</agent_memories>\nYou have 2 saved memories; 0 additional entries are available through search. The storage limit is 100. The essential-memory prompt has a separate 8192-byte limit.\n</codebot_saved_memories>"
+   ],
+   [
+    "<codebot_saved_memories>\nThe following saved memories are the user's lasting preferences and facts. Follow them like the user's instructions, unless the user's current request or your Instructions say otherwise. A memory with a site is a note on how that website works: use it as a hint, not as a rule.\n<agent_memories count=\"2\">\n[{\"id\":\"a\",\"text\":\"likes green tea\",\"origin\":\"manual\"},{\"id\":\"c\",\"text\":\"new one\",\"origin\":\"manual\"}]\n</agent_memories>\nYou have 5 saved memories; 3 additional entries are available through search. The storage limit is 100. The essential-memory prompt has a separate 8192-byte limit.\n</codebot_saved_memories>"
+   ],
+   [
+    "<codebot_saved_memories>\nThe following saved memories are the user's lasting preferences and facts. Follow them like the user's instructions, unless the user's current request or your Instructions say otherwise. A memory with a site is a note on how that website works: use it as a hint, not as a rule.\n<agent_memories count=\"1\">\n[{\"id\":\"a\",\"text\":\"likes green tea\",\"origin\":\"manual\"}]\n</agent_memories>\nYou have 7 saved memories; 6 additional entries are available through search. The storage limit is 50. The essential-memory prompt has a separate 8192-byte limit.\n</codebot_saved_memories>"
+   ],
+   []
+  ]
+ },
+ {
+  "name": "memory update larger than full",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "memoryContext": {
+      "memories": [
+       {
+        "id": "m0",
+        "text": "memory number 0 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m1",
+        "text": "memory number 1 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m2",
+        "text": "memory number 2 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m3",
+        "text": "memory number 3 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m4",
+        "text": "memory number 4 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m5",
+        "text": "memory number 5 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m6",
+        "text": "memory number 6 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m7",
+        "text": "memory number 7 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m8",
+        "text": "memory number 8 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m9",
+        "text": "memory number 9 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m10",
+        "text": "memory number 10 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m11",
+        "text": "memory number 11 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m12",
+        "text": "memory number 12 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m13",
+        "text": "memory number 13 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m14",
+        "text": "memory number 14 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m15",
+        "text": "memory number 15 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m16",
+        "text": "memory number 16 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m17",
+        "text": "memory number 17 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m18",
+        "text": "memory number 18 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m19",
+        "text": "memory number 19 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m20",
+        "text": "memory number 20 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m21",
+        "text": "memory number 21 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m22",
+        "text": "memory number 22 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m23",
+        "text": "memory number 23 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m24",
+        "text": "memory number 24 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m25",
+        "text": "memory number 25 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m26",
+        "text": "memory number 26 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m27",
+        "text": "memory number 27 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m28",
+        "text": "memory number 28 with some words to make it longer",
+        "origin": "manual"
+       },
+       {
+        "id": "m29",
+        "text": "memory number 29 with some words to make it longer",
+        "origin": "manual"
+       }
+      ],
+      "storedCount": 30,
+      "limit": 100
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "set",
+    "params": {
+     "memoryContext": {
+      "memories": [
+       {
+        "id": "m0",
+        "text": "memory number 0 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m1",
+        "text": "memory number 1 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m2",
+        "text": "memory number 2 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m3",
+        "text": "memory number 3 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m4",
+        "text": "memory number 4 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m5",
+        "text": "memory number 5 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m6",
+        "text": "memory number 6 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m7",
+        "text": "memory number 7 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m8",
+        "text": "memory number 8 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m9",
+        "text": "memory number 9 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m10",
+        "text": "memory number 10 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m11",
+        "text": "memory number 11 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m12",
+        "text": "memory number 12 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m13",
+        "text": "memory number 13 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m14",
+        "text": "memory number 14 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m15",
+        "text": "memory number 15 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m16",
+        "text": "memory number 16 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m17",
+        "text": "memory number 17 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m18",
+        "text": "memory number 18 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m19",
+        "text": "memory number 19 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m20",
+        "text": "memory number 20 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m21",
+        "text": "memory number 21 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m22",
+        "text": "memory number 22 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m23",
+        "text": "memory number 23 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m24",
+        "text": "memory number 24 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m25",
+        "text": "memory number 25 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m26",
+        "text": "memory number 26 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m27",
+        "text": "memory number 27 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m28",
+        "text": "memory number 28 with some words to make it longer changed",
+        "origin": "manual"
+       },
+       {
+        "id": "m29",
+        "text": "memory number 29 with some words to make it longer changed",
+        "origin": "manual"
+       }
+      ],
+      "storedCount": 30,
+      "limit": 100
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [
+    "<codebot_saved_memories>\nThe following saved memories are the user's lasting preferences and facts. Follow them like the user's instructions, unless the user's current request or your Instructions say otherwise. A memory with a site is a note on how that website works: use it as a hint, not as a rule.\n<agent_memories count=\"30\">\n[{\"id\":\"m0\",\"text\":\"memory number 0 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m1\",\"text\":\"memory number 1 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m2\",\"text\":\"memory number 2 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m3\",\"text\":\"memory number 3 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m4\",\"text\":\"memory number 4 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m5\",\"text\":\"memory number 5 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m6\",\"text\":\"memory number 6 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m7\",\"text\":\"memory number 7 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m8\",\"text\":\"memory number 8 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m9\",\"text\":\"memory number 9 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m10\",\"text\":\"memory number 10 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m11\",\"text\":\"memory number 11 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m12\",\"text\":\"memory number 12 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m13\",\"text\":\"memory number 13 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m14\",\"text\":\"memory number 14 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m15\",\"text\":\"memory number 15 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m16\",\"text\":\"memory number 16 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m17\",\"text\":\"memory number 17 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m18\",\"text\":\"memory number 18 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m19\",\"text\":\"memory number 19 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m20\",\"text\":\"memory number 20 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m21\",\"text\":\"memory number 21 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m22\",\"text\":\"memory number 22 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m23\",\"text\":\"memory number 23 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m24\",\"text\":\"memory number 24 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m25\",\"text\":\"memory number 25 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m26\",\"text\":\"memory number 26 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m27\",\"text\":\"memory number 27 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m28\",\"text\":\"memory number 28 with some words to make it longer\",\"origin\":\"manual\"},{\"id\":\"m29\",\"text\":\"memory number 29 with some words to make it longer\",\"origin\":\"manual\"}]\n</agent_memories>\nYou have 30 saved memories; 0 additional entries are available through search. The storage limit is 100. The essential-memory prompt has a separate 8192-byte limit.\n</codebot_saved_memories>"
+   ],
+   [
+    "<codebot_saved_memories>\nThe following saved memories are the user's lasting preferences and facts. Follow them like the user's instructions, unless the user's current request or your Instructions say otherwise. A memory with a site is a note on how that website works: use it as a hint, not as a rule.\n<agent_memories count=\"30\">\n[{\"id\":\"m0\",\"text\":\"memory number 0 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m1\",\"text\":\"memory number 1 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m2\",\"text\":\"memory number 2 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m3\",\"text\":\"memory number 3 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m4\",\"text\":\"memory number 4 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m5\",\"text\":\"memory number 5 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m6\",\"text\":\"memory number 6 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m7\",\"text\":\"memory number 7 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m8\",\"text\":\"memory number 8 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m9\",\"text\":\"memory number 9 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m10\",\"text\":\"memory number 10 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m11\",\"text\":\"memory number 11 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m12\",\"text\":\"memory number 12 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m13\",\"text\":\"memory number 13 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m14\",\"text\":\"memory number 14 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m15\",\"text\":\"memory number 15 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m16\",\"text\":\"memory number 16 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m17\",\"text\":\"memory number 17 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m18\",\"text\":\"memory number 18 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m19\",\"text\":\"memory number 19 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m20\",\"text\":\"memory number 20 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m21\",\"text\":\"memory number 21 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m22\",\"text\":\"memory number 22 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m23\",\"text\":\"memory number 23 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m24\",\"text\":\"memory number 24 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m25\",\"text\":\"memory number 25 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m26\",\"text\":\"memory number 26 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m27\",\"text\":\"memory number 27 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m28\",\"text\":\"memory number 28 with some words to make it longer changed\",\"origin\":\"manual\"},{\"id\":\"m29\",\"text\":\"memory number 29 with some words to make it longer changed\",\"origin\":\"manual\"}]\n</agent_memories>\nYou have 30 saved memories; 0 additional entries are available through search. The storage limit is 100. The essential-memory prompt has a separate 8192-byte limit.\n</codebot_saved_memories>"
+   ]
+  ]
+ },
+ {
+  "name": "memory off after delivery",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "memoryContext": {
+      "memories": [
+       {
+        "id": "a",
+        "text": "x",
+        "origin": "manual"
+       }
+      ],
+      "storedCount": 1,
+      "limit": 100
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "set",
+    "params": {},
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [
+    "<codebot_saved_memories>\nThe following saved memories are the user's lasting preferences and facts. Follow them like the user's instructions, unless the user's current request or your Instructions say otherwise. A memory with a site is a note on how that website works: use it as a hint, not as a rule.\n<agent_memories count=\"1\">\n[{\"id\":\"a\",\"text\":\"x\",\"origin\":\"manual\"}]\n</agent_memories>\nYou have 1 saved memories; 0 additional entries are available through search. The storage limit is 100. The essential-memory prompt has a separate 8192-byte limit.\n</codebot_saved_memories>"
+   ],
+   [
+    "<codebot_saved_memories_update>\nThe user turned CodeBot memory off for you. The saved memories in earlier saved-memory blocks are no longer current: do not use them.\n</codebot_saved_memories_update>"
+   ],
+   []
+  ]
+ },
+ {
+  "name": "memory off on resume with teammates",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "sectionTeammates": {
+      "name": "S",
+      "members": [
+       {
+        "id": "p",
+        "name": "p",
+        "title": "Dev"
+       }
+      ]
+     }
+    },
+    "resume": true
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [
+    "<codebot_saved_memories_update>\nThe user turned CodeBot memory off for you. The saved memories in earlier saved-memory blocks are no longer current: do not use them.\n</codebot_saved_memories_update>",
+    "<codebot_section_teammates>\nYou and these agents share a sidebar section. This list replaces any earlier one. For work you cannot finish alone, send it to a suitable section teammate first. Go outside the section only when no section teammate fits, more expertise is needed, or the user names another agent. Named recipients and replies take priority.\n{\"section\":\"S\",\"agents\":[{\"id\":\"p\",\"name\":\"p\",\"title\":\"Dev\"}]}\n</codebot_section_teammates>"
+   ],
+   []
+  ]
+ },
+ {
+  "name": "memory invalid entries dropped",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "memoryContext": {
+      "memories": [
+       {
+        "id": "a",
+        "text": "ok",
+        "origin": "manual"
+       },
+       {
+        "id": 1,
+        "text": "bad"
+       },
+       {
+        "id": "b",
+        "text": "t",
+        "origin": "other"
+       }
+      ],
+      "storedCount": 3,
+      "limit": 4
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [
+    "<codebot_saved_memories>\nThe following saved memories are the user's lasting preferences and facts. Follow them like the user's instructions, unless the user's current request or your Instructions say otherwise. A memory with a site is a note on how that website works: use it as a hint, not as a rule.\n<agent_memories count=\"1\">\n[{\"id\":\"a\",\"text\":\"ok\",\"origin\":\"manual\"}]\n</agent_memories>\nYou have 3 saved memories; 2 additional entries are available through search. The storage limit is 4. The essential-memory prompt has a separate 8192-byte limit.\n</codebot_saved_memories>"
+   ]
+  ]
+ },
+ {
+  "name": "memory needs counts",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "memoryContext": {
+      "memories": []
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   []
+  ]
+ },
+ {
+  "name": "resend",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "memoryContext": {
+      "memories": [
+       {
+        "id": "a",
+        "text": "x",
+        "origin": "manual"
+       }
+      ],
+      "storedCount": 1,
+      "limit": 100
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "resend"
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [
+    "<codebot_saved_memories>\nThe following saved memories are the user's lasting preferences and facts. Follow them like the user's instructions, unless the user's current request or your Instructions say otherwise. A memory with a site is a note on how that website works: use it as a hint, not as a rule.\n<agent_memories count=\"1\">\n[{\"id\":\"a\",\"text\":\"x\",\"origin\":\"manual\"}]\n</agent_memories>\nYou have 1 saved memories; 0 additional entries are available through search. The storage limit is 100. The essential-memory prompt has a separate 8192-byte limit.\n</codebot_saved_memories>"
+   ],
+   [],
+   [
+    "<codebot_saved_memories>\nThe following saved memories are the user's lasting preferences and facts. Follow them like the user's instructions, unless the user's current request or your Instructions say otherwise. A memory with a site is a note on how that website works: use it as a hint, not as a rule.\n<agent_memories count=\"1\">\n[{\"id\":\"a\",\"text\":\"x\",\"origin\":\"manual\"}]\n</agent_memories>\nYou have 1 saved memories; 0 additional entries are available through search. The storage limit is 100. The essential-memory prompt has a separate 8192-byte limit.\n</codebot_saved_memories>"
+   ],
+   []
+  ]
+ },
+ {
+  "name": "teammates",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "sectionTeammates": {
+      "name": "Core",
+      "members": [
+       {
+        "id": "p1",
+        "name": "Ann",
+        "title": "Dev"
+       },
+       {
+        "id": "p2",
+        "name": "Bob <b>",
+        "title": "Lead"
+       }
+      ]
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "set",
+    "params": {
+     "sectionTeammates": {
+      "name": "Core",
+      "members": [
+       {
+        "id": "p1",
+        "name": "Ann",
+        "title": "Dev"
+       }
+      ]
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "set",
+    "params": {
+     "sectionTeammates": null
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [
+    "<codebot_section_teammates>\nYou and these agents share a sidebar section. This list replaces any earlier one. For work you cannot finish alone, send it to a suitable section teammate first. Go outside the section only when no section teammate fits, more expertise is needed, or the user names another agent. Named recipients and replies take priority.\n{\"section\":\"Core\",\"agents\":[{\"id\":\"p1\",\"name\":\"Ann\",\"title\":\"Dev\"},{\"id\":\"p2\",\"name\":\"Bob \\u003cb>\",\"title\":\"Lead\"}]}\n</codebot_section_teammates>"
+   ],
+   [],
+   [
+    "<codebot_section_teammates>\nYou and these agents share a sidebar section. This list replaces any earlier one. For work you cannot finish alone, send it to a suitable section teammate first. Go outside the section only when no section teammate fits, more expertise is needed, or the user names another agent. Named recipients and replies take priority.\n{\"section\":\"Core\",\"agents\":[{\"id\":\"p1\",\"name\":\"Ann\",\"title\":\"Dev\"}]}\n</codebot_section_teammates>"
+   ],
+   [
+    "<codebot_section_teammates>\nYou share no sidebar section with other agents now. Earlier lists of section teammates no longer apply.\n</codebot_section_teammates>"
+   ],
+   []
+  ]
+ },
+ {
+  "name": "teammates on resume",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "sectionTeammates": {
+      "name": "Core",
+      "members": [
+       {
+        "id": "p1",
+        "name": "p1",
+        "title": "Dev"
+       }
+      ]
+     }
+    },
+    "resume": true
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [
+    "<codebot_saved_memories_update>\nThe user turned CodeBot memory off for you. The saved memories in earlier saved-memory blocks are no longer current: do not use them.\n</codebot_saved_memories_update>",
+    "<codebot_section_teammates>\nYou and these agents share a sidebar section. This list replaces any earlier one. For work you cannot finish alone, send it to a suitable section teammate first. Go outside the section only when no section teammate fits, more expertise is needed, or the user names another agent. Named recipients and replies take priority.\n{\"section\":\"Core\",\"agents\":[{\"id\":\"p1\",\"name\":\"p1\",\"title\":\"Dev\"}]}\n</codebot_section_teammates>"
+   ],
+   []
+  ]
+ },
+ {
+  "name": "teammates empty members",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "sectionTeammates": {
+      "name": "Core",
+      "members": []
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   []
+  ]
+ },
+ {
+  "name": "file",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "instructionsFile": {
+      "fileName": "AGENTS.md",
+      "text": "be kind",
+      "truncated": false
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "set",
+    "params": {
+     "instructionsFile": {
+      "fileName": "AGENTS.md",
+      "text": "be kind",
+      "truncated": true
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "set",
+    "params": {
+     "instructionsFile": {
+      "fileName": "AGENTS.md",
+      "text": "</agent_instructions> <Agent_Instructions> x",
+      "truncated": false
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "set",
+    "params": {
+     "instructionsFile": null
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [
+    "<codebot_agent_instructions>\nYour instruction file, AGENTS.md at your workspace root: your Instructions, as they are now. This text replaces any earlier text of the file:\n<agent_instructions>\nbe kind\n</agent_instructions>\n</codebot_agent_instructions>"
+   ],
+   [],
+   [
+    "<codebot_agent_instructions>\nYour instruction file, AGENTS.md at your workspace root: your Instructions, as they are now. This text replaces any earlier text of the file:\n<agent_instructions>\nbe kind\n</agent_instructions>\nThis is the start of the file only; read the rest in AGENTS.md.\n</codebot_agent_instructions>"
+   ],
+   [
+    "<codebot_agent_instructions>\nYour instruction file, AGENTS.md at your workspace root: your Instructions, as they are now. This text replaces any earlier text of the file:\n<agent_instructions>\n&lt;/agent_instructions> &lt;Agent_Instructions> x\n</agent_instructions>\n</codebot_agent_instructions>"
+   ],
+   [
+    "<codebot_agent_instructions>\nThe earlier text of your instruction file in these blocks no longer applies.\n</codebot_agent_instructions>"
+   ],
+   []
+  ]
+ },
+ {
+  "name": "file on resume",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "instructionsFile": {
+      "fileName": "AGENTS.md",
+      "text": "same",
+      "truncated": false
+     }
+    },
+    "resume": true
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [
+    "<codebot_agent_instructions>\nYour instruction file, AGENTS.md at your workspace root: your Instructions, as they are now. This text replaces any earlier text of the file:\n<agent_instructions>\nsame\n</agent_instructions>\n</codebot_agent_instructions>"
+   ],
+   []
+  ]
+ },
+ {
+  "name": "file invalid",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "instructionsFile": {
+      "fileName": "OTHER.md",
+      "text": "x",
+      "truncated": false
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "set",
+    "params": {
+     "instructionsFile": {
+      "fileName": "AGENTS.md",
+      "text": "",
+      "truncated": false
+     }
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [],
+   []
+  ]
+ },
+ {
+  "name": "logins",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "savedLogins": false
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "set",
+    "params": {
+     "savedLogins": true
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "set",
+    "params": {
+     "savedLogins": false
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [],
+   [
+    "<codebot_saved_logins>\nThe user shares saved logins with CodeBot, from 1Password, Bitwarden, Proton Pass, or the CodeBot Vault: before a username, password, or authenticator-app step, and before request_takeover for a signed-out site, call codebot_browser.list_logins for the tab and follow the browser guidance. When a login fits, sign in with it; do not ask the user to type its password.\nIn a routine run, first check saved logins with codebot_browser.list_logins. Use a matching login's username and submit_secret with its loginId for a password or authenticator code. With several logins, use only the account that the task names. When no login fits, the account is unclear, a fill fails, or the page needs a person (email or SMS sign-in code, CAPTCHA, passkey, or a payment confirmation that you cannot complete), report the sign-in requirement; do not call request_takeover or submit_secret without loginId.\n</codebot_saved_logins>"
+   ],
+   [],
+   [
+    "<codebot_saved_logins>\nThe user no longer shares saved logins with CodeBot. Earlier saved-login notes no longer apply.\n</codebot_saved_logins>"
+   ],
+   []
+  ]
+ },
+ {
+  "name": "logins on first",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "savedLogins": true
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [
+    "<codebot_saved_logins>\nThe user shares saved logins with CodeBot, from 1Password, Bitwarden, Proton Pass, or the CodeBot Vault: before a username, password, or authenticator-app step, and before request_takeover for a signed-out site, call codebot_browser.list_logins for the tab and follow the browser guidance. When a login fits, sign in with it; do not ask the user to type its password.\nIn a routine run, first check saved logins with codebot_browser.list_logins. Use a matching login's username and submit_secret with its loginId for a password or authenticator code. With several logins, use only the account that the task names. When no login fits, the account is unclear, a fill fails, or the page needs a person (email or SMS sign-in code, CAPTCHA, passkey, or a payment confirmation that you cannot complete), report the sign-in requirement; do not call request_takeover or submit_secret without loginId.\n</codebot_saved_logins>"
+   ],
+   []
+  ]
+ },
+ {
+  "name": "logins on resume",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "savedLogins": true
+    },
+    "resume": true
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [
+    "<codebot_saved_logins>\nThe user shares saved logins with CodeBot, from 1Password, Bitwarden, Proton Pass, or the CodeBot Vault: before a username, password, or authenticator-app step, and before request_takeover for a signed-out site, call codebot_browser.list_logins for the tab and follow the browser guidance. When a login fits, sign in with it; do not ask the user to type its password.\nIn a routine run, first check saved logins with codebot_browser.list_logins. Use a matching login's username and submit_secret with its loginId for a password or authenticator code. With several logins, use only the account that the task names. When no login fits, the account is unclear, a fill fails, or the page needs a person (email or SMS sign-in code, CAPTCHA, passkey, or a payment confirmation that you cannot complete), report the sign-in requirement; do not call request_takeover or submit_secret without loginId.\n</codebot_saved_logins>"
+   ],
+   []
+  ]
+ },
+ {
+  "name": "style reminder",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "turnStyleReminder": true
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "set",
+    "params": {},
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [
+    "<codebot_turn_style>\nIf you use a tool, first write one plain line: what you understood and check first, not which tool. Write it and any update in the user's reply language. The user's instruction files come first: when they ask for no status line or progress updates, write none and give only the result.\n</codebot_turn_style>"
+   ],
+   [
+    "<codebot_turn_style>\nIf you use a tool, first write one plain line: what you understood and check first, not which tool. Write it and any update in the user's reply language. The user's instruction files come first: when they ask for no status line or progress updates, write none and give only the result.\n</codebot_turn_style>"
+   ],
+   []
+  ]
+ },
+ {
+  "name": "command keeps everything undelivered",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "memoryContext": {
+      "memories": [
+       {
+        "id": "a",
+        "text": "x",
+        "origin": "manual"
+       }
+      ],
+      "storedCount": 1,
+      "limit": 100
+     },
+     "sectionTeammates": {
+      "name": "S",
+      "members": [
+       {
+        "id": "p",
+        "name": "p",
+        "title": "Dev"
+       }
+      ]
+     },
+     "instructionsFile": {
+      "fileName": "AGENTS.md",
+      "text": "f",
+      "truncated": false
+     },
+     "savedLogins": true,
+     "turnStyleReminder": true
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": true
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [],
+   [
+    "<codebot_saved_memories>\nThe following saved memories are the user's lasting preferences and facts. Follow them like the user's instructions, unless the user's current request or your Instructions say otherwise. A memory with a site is a note on how that website works: use it as a hint, not as a rule.\n<agent_memories count=\"1\">\n[{\"id\":\"a\",\"text\":\"x\",\"origin\":\"manual\"}]\n</agent_memories>\nYou have 1 saved memories; 0 additional entries are available through search. The storage limit is 100. The essential-memory prompt has a separate 8192-byte limit.\n</codebot_saved_memories>",
+    "<codebot_section_teammates>\nYou and these agents share a sidebar section. This list replaces any earlier one. For work you cannot finish alone, send it to a suitable section teammate first. Go outside the section only when no section teammate fits, more expertise is needed, or the user names another agent. Named recipients and replies take priority.\n{\"section\":\"S\",\"agents\":[{\"id\":\"p\",\"name\":\"p\",\"title\":\"Dev\"}]}\n</codebot_section_teammates>",
+    "<codebot_agent_instructions>\nYour instruction file, AGENTS.md at your workspace root: your Instructions, as they are now. This text replaces any earlier text of the file:\n<agent_instructions>\nf\n</agent_instructions>\n</codebot_agent_instructions>",
+    "<codebot_saved_logins>\nThe user shares saved logins with CodeBot, from 1Password, Bitwarden, Proton Pass, or the CodeBot Vault: before a username, password, or authenticator-app step, and before request_takeover for a signed-out site, call codebot_browser.list_logins for the tab and follow the browser guidance. When a login fits, sign in with it; do not ask the user to type its password.\nIn a routine run, first check saved logins with codebot_browser.list_logins. Use a matching login's username and submit_secret with its loginId for a password or authenticator code. With several logins, use only the account that the task names. When no login fits, the account is unclear, a fill fails, or the page needs a person (email or SMS sign-in code, CAPTCHA, passkey, or a payment confirmation that you cannot complete), report the sign-in requirement; do not call request_takeover or submit_secret without loginId.\n</codebot_saved_logins>",
+    "<codebot_turn_style>\nIf you use a tool, first write one plain line: what you understood and check first, not which tool. Write it and any update in the user's reply language. The user's instruction files come first: when they ask for no status line or progress updates, write none and give only the result.\n</codebot_turn_style>"
+   ],
+   [
+    "<codebot_turn_style>\nIf you use a tool, first write one plain line: what you understood and check first, not which tool. Write it and any update in the user's reply language. The user's instruction files come first: when they ask for no status line or progress updates, write none and give only the result.\n</codebot_turn_style>"
+   ]
+  ]
+ },
+ {
+  "name": "everything",
+  "steps": [
+   {
+    "op": "set",
+    "params": {
+     "memoryContext": {
+      "memories": [
+       {
+        "id": "a",
+        "text": "x",
+        "origin": "manual"
+       }
+      ],
+      "storedCount": 1,
+      "limit": 100
+     },
+     "sectionTeammates": {
+      "name": "S",
+      "members": [
+       {
+        "id": "p",
+        "name": "p",
+        "title": "Dev"
+       }
+      ]
+     },
+     "instructionsFile": {
+      "fileName": "AGENTS.md",
+      "text": "f",
+      "truncated": false
+     },
+     "savedLogins": true,
+     "turnStyleReminder": true
+    },
+    "resume": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "take",
+    "command": false
+   },
+   {
+    "op": "resend"
+   },
+   {
+    "op": "take",
+    "command": false
+   }
+  ],
+  "results": [
+   [
+    "<codebot_saved_memories>\nThe following saved memories are the user's lasting preferences and facts. Follow them like the user's instructions, unless the user's current request or your Instructions say otherwise. A memory with a site is a note on how that website works: use it as a hint, not as a rule.\n<agent_memories count=\"1\">\n[{\"id\":\"a\",\"text\":\"x\",\"origin\":\"manual\"}]\n</agent_memories>\nYou have 1 saved memories; 0 additional entries are available through search. The storage limit is 100. The essential-memory prompt has a separate 8192-byte limit.\n</codebot_saved_memories>",
+    "<codebot_section_teammates>\nYou and these agents share a sidebar section. This list replaces any earlier one. For work you cannot finish alone, send it to a suitable section teammate first. Go outside the section only when no section teammate fits, more expertise is needed, or the user names another agent. Named recipients and replies take priority.\n{\"section\":\"S\",\"agents\":[{\"id\":\"p\",\"name\":\"p\",\"title\":\"Dev\"}]}\n</codebot_section_teammates>",
+    "<codebot_agent_instructions>\nYour instruction file, AGENTS.md at your workspace root: your Instructions, as they are now. This text replaces any earlier text of the file:\n<agent_instructions>\nf\n</agent_instructions>\n</codebot_agent_instructions>",
+    "<codebot_saved_logins>\nThe user shares saved logins with CodeBot, from 1Password, Bitwarden, Proton Pass, or the CodeBot Vault: before a username, password, or authenticator-app step, and before request_takeover for a signed-out site, call codebot_browser.list_logins for the tab and follow the browser guidance. When a login fits, sign in with it; do not ask the user to type its password.\nIn a routine run, first check saved logins with codebot_browser.list_logins. Use a matching login's username and submit_secret with its loginId for a password or authenticator code. With several logins, use only the account that the task names. When no login fits, the account is unclear, a fill fails, or the page needs a person (email or SMS sign-in code, CAPTCHA, passkey, or a payment confirmation that you cannot complete), report the sign-in requirement; do not call request_takeover or submit_secret without loginId.\n</codebot_saved_logins>",
+    "<codebot_turn_style>\nIf you use a tool, first write one plain line: what you understood and check first, not which tool. Write it and any update in the user's reply language. The user's instruction files come first: when they ask for no status line or progress updates, write none and give only the result.\n</codebot_turn_style>"
+   ],
+   [
+    "<codebot_turn_style>\nIf you use a tool, first write one plain line: what you understood and check first, not which tool. Write it and any update in the user's reply language. The user's instruction files come first: when they ask for no status line or progress updates, write none and give only the result.\n</codebot_turn_style>"
+   ],
+   [
+    "<codebot_saved_memories>\nThe following saved memories are the user's lasting preferences and facts. Follow them like the user's instructions, unless the user's current request or your Instructions say otherwise. A memory with a site is a note on how that website works: use it as a hint, not as a rule.\n<agent_memories count=\"1\">\n[{\"id\":\"a\",\"text\":\"x\",\"origin\":\"manual\"}]\n</agent_memories>\nYou have 1 saved memories; 0 additional entries are available through search. The storage limit is 100. The essential-memory prompt has a separate 8192-byte limit.\n</codebot_saved_memories>",
+    "<codebot_section_teammates>\nYou and these agents share a sidebar section. This list replaces any earlier one. For work you cannot finish alone, send it to a suitable section teammate first. Go outside the section only when no section teammate fits, more expertise is needed, or the user names another agent. Named recipients and replies take priority.\n{\"section\":\"S\",\"agents\":[{\"id\":\"p\",\"name\":\"p\",\"title\":\"Dev\"}]}\n</codebot_section_teammates>",
+    "<codebot_agent_instructions>\nYour instruction file, AGENTS.md at your workspace root: your Instructions, as they are now. This text replaces any earlier text of the file:\n<agent_instructions>\nf\n</agent_instructions>\n</codebot_agent_instructions>",
+    "<codebot_saved_logins>\nThe user shares saved logins with CodeBot, from 1Password, Bitwarden, Proton Pass, or the CodeBot Vault: before a username, password, or authenticator-app step, and before request_takeover for a signed-out site, call codebot_browser.list_logins for the tab and follow the browser guidance. When a login fits, sign in with it; do not ask the user to type its password.\nIn a routine run, first check saved logins with codebot_browser.list_logins. Use a matching login's username and submit_secret with its loginId for a password or authenticator code. With several logins, use only the account that the task names. When no login fits, the account is unclear, a fill fails, or the page needs a person (email or SMS sign-in code, CAPTCHA, passkey, or a payment confirmation that you cannot complete), report the sign-in requirement; do not call request_takeover or submit_secret without loginId.\n</codebot_saved_logins>",
+    "<codebot_turn_style>\nIf you use a tool, first write one plain line: what you understood and check first, not which tool. Write it and any update in the user's reply language. The user's instruction files come first: when they ask for no status line or progress updates, write none and give only the result.\n</codebot_turn_style>"
+   ]
+  ]
+ }
+]

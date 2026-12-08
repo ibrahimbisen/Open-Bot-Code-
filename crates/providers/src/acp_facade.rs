@@ -133,6 +133,10 @@ pub struct OpenParams {
     pub mcp_servers: Option<Vec<Value>>,
     /// The app's own MCP bridge servers (`{type:"http", name, url, headers}`), sent after the other servers.
     pub bridge_servers: Vec<Value>,
+    /// `developerInstructions`: sent in front of a prompt (see `acp_context`).
+    pub developer_instructions: Option<String>,
+    /// `computerUse === false`: a held thread opened with the other value is closed and opened again.
+    pub computer_use_off: bool,
 }
 
 /// What a turn needs besides its prompt blocks.
@@ -180,6 +184,9 @@ struct Thread {
     opening: bool,
     /// Tool calls of the app's own MCP bridge that run now (`codebotToolCalls`).
     bridge_calls: usize,
+    /// Developer instructions and how far they were sent (`developerInstructions`, `instructionsSent`).
+    instructions: crate::acp_context::Instructions,
+    computer_use_off: bool,
 }
 
 enum Pending {
@@ -203,6 +210,8 @@ struct Inner {
     answered_efforts: Mutex<HashMap<String, Reasoning>>,
     threads: Mutex<HashMap<String, Arc<Mutex<Thread>>>>,
     replays: Mutex<HashMap<String, Replay>>,
+    /// Turn context of each thread (`TurnContext`); it outlives a closed thread record like in TS.
+    contexts: Mutex<HashMap<String, crate::acp_context::TurnContext>>,
     pending: Mutex<HashMap<String, Pending>>,
     signed_in: Mutex<bool>,
     account: Mutex<Option<Value>>,
@@ -276,6 +285,7 @@ impl AcpFacade {
             answered_efforts: Mutex::new(HashMap::new()),
             threads: Mutex::new(HashMap::new()),
             replays: Mutex::new(HashMap::new()),
+            contexts: Mutex::new(HashMap::new()),
             pending: Mutex::new(HashMap::new()),
             out,
             barrier,
@@ -312,6 +322,24 @@ impl AcpFacade {
         let _ = self.inner.out.send(event);
     }
 
+    /// Events of one thread's turn: a failed turn or a compaction makes the instructions and the turn context
+    /// go out again with the next prompt (`#compacted`, `#completeTurn`).
+    fn emit_thread(&self, session: &str, notes: Vec<Notification>) {
+        let again = notes.iter().any(|n| {
+            n.method == "codebot/context-compaction"
+                || (n.method == "turn/completed" && n.params.pointer("/turn/status").and_then(Value::as_str) == Some("failed"))
+        });
+        if again {
+            if let Some(thread) = self.thread(session) {
+                thread.lock().unwrap().instructions.forget_sent();
+            }
+            if let Some(context) = self.inner.contexts.lock().unwrap().get_mut(session) {
+                context.resend();
+            }
+        }
+        self.emit_all(notes);
+    }
+
     fn emit_all(&self, notes: Vec<Notification>) {
         for note in notes {
             self.emit(FacadeEvent::Notification(note));
@@ -339,10 +367,29 @@ impl AcpFacade {
                 if let Some(mapper) = thread.mapper.as_mut() {
                     let notes = mapper.update(&update);
                     drop(thread);
-                    self.emit_all(notes);
+                    self.emit_thread(&session_id, notes);
                 } else {
-                    drop(thread);
-                    self.announce_commands(&session_id, &update);
+                    let kind = update.get("sessionUpdate").and_then(Value::as_str).unwrap_or("");
+                    if matches!(kind, "usage_update" | "compaction_update" | "config_option_update") {
+                        // Between turns the same updates count (context size, compaction, settings).
+                        let mut idle = TurnMapper::new(TurnOptions {
+                            thread_id: session_id.clone(),
+                            turn_id: String::new(),
+                            flavor: self.inner.flavor,
+                            label: self.inner.label.clone(),
+                            config_options: thread.config_options.clone(),
+                            context_used: thread.context_used,
+                            answer_optional: false,
+                        });
+                        let notes = idle.update(&update);
+                        thread.config_options = idle.config_options().to_vec();
+                        thread.context_used = idle.context_used();
+                        drop(thread);
+                        self.emit_thread(&session_id, notes);
+                    } else {
+                        drop(thread);
+                        self.announce_commands(&session_id, &update);
+                    }
                 }
             }
             AcpEvent::Request { id, method, params } => self.handle_request(id, &method, params),
@@ -914,6 +961,8 @@ impl AcpFacade {
             workspace_roots: open.workspace_roots.clone(),
             opening: false,
             bridge_calls: 0,
+            instructions: crate::acp_context::Instructions { text: open.developer_instructions.clone().unwrap_or_default(), ..Default::default() },
+            computer_use_off: open.computer_use_off,
         }))
     }
 
@@ -978,12 +1027,22 @@ impl AcpFacade {
         self.initialize().await?;
         self.require_signed_in()?;
         if let Some(held) = self.thread(thread_id) {
-            let same = {
+            // `#startThread`: an idle thread whose computer use or folders changed is closed and opened again;
+            // any other held thread (also one with a running turn) is kept and only gets its settings.
+            let (reopen, keep) = {
                 let guard = held.lock().unwrap();
                 let roots_changed = self.accepts_additional_directories() && guard.workspace_roots.join("\n") != open.workspace_roots.join("\n");
-                guard.mapper.is_none() && !guard.opening && !roots_changed
+                let idle = guard.mapper.is_none() && !guard.opening;
+                let changed = idle && (guard.computer_use_off != open.computer_use_off || roots_changed);
+                (changed, !changed)
             };
-            if same {
+            if reopen {
+                self.close_thread(thread_id).await;
+            }
+            if keep {
+                if let Some(text) = &open.developer_instructions {
+                    held.lock().unwrap().instructions.text = text.clone();
+                }
                 return match self.apply_config(&held, thread_id, open.model.as_deref(), open.effort.as_deref(), false).await {
                     Ok(()) => Ok(thread_id.to_string()),
                     Err(error) => Err(self.open_failed(error)),
@@ -991,6 +1050,32 @@ impl AcpFacade {
             }
         }
         self.open_session(Some(thread_id), open).await.map_err(|error| self.open_failed(error))
+    }
+
+    /// `forcedClose`: Devin closes a session only when told to.
+    fn forced_close(&self) -> Value {
+        let meta = self.capability(&["agentCapabilities", "sessionCapabilities", "close", "_meta", "cognition.ai/force"]);
+        if meta == Some(json!(true)) { json!({"_meta": {"cognition.ai/force": true}}) } else { json!({}) }
+    }
+
+    /// `#closeSession` through the thread pool: forget the thread and ask the agent to close the session.
+    /// The answer (also an error) is not waited for longer than a normal request.
+    async fn close_thread(&self, thread_id: &str) {
+        let removed = self.inner.threads.lock().unwrap().remove(thread_id);
+        if removed.is_none() || !self.inner.client.is_running() {
+            return;
+        }
+        let mut params = json!({"sessionId": thread_id});
+        if let Some(extra) = self.forced_close().as_object() {
+            params.as_object_mut().unwrap().extend(extra.clone());
+        }
+        let _ = self.inner.client.request("session/close", params).await;
+    }
+
+    /// `releaseThread`: the app is done with the thread; its turn context and session go.
+    pub async fn release_thread(&self, thread_id: &str) {
+        self.inner.contexts.lock().unwrap().remove(thread_id);
+        self.close_thread(thread_id).await;
     }
 
     async fn restore(&self, thread_id: &str, open: &OpenParams) -> Result<Value, ClientError> {
@@ -1075,7 +1160,8 @@ impl AcpFacade {
                 answer_optional: params.answer_optional,
             });
             let start = mapper.start();
-            let prompt = json!({"sessionId": thread_id, "prompt": params.blocks});
+            let blocks = self.with_turn_context(thread_id, &mut guard, &params.blocks);
+            let prompt = json!({"sessionId": thread_id, "prompt": blocks});
             let reply = self.inner.client.send_request("session/prompt", prompt)?;
             guard.mapper = Some(mapper);
             guard.last_activity = Instant::now();
@@ -1089,6 +1175,21 @@ impl AcpFacade {
         let turn = turn_id.clone();
         tokio::spawn(async move { facade.finish_turn(session, turn, reply).await });
         Ok(turn_id)
+    }
+
+    /// The text blocks in front of the prompt: developer instructions, then the turn context (`#prepareTurn`).
+    fn with_turn_context(&self, thread_id: &str, thread: &mut Thread, blocks: &Value) -> Value {
+        let command = blocks
+            .get(0)
+            .filter(|b| b.get("type").and_then(Value::as_str) == Some("text"))
+            .and_then(|b| b.get("text").and_then(Value::as_str))
+            .is_some_and(crate::acp_context::is_slash_command);
+        let mut contexts = self.inner.contexts.lock().unwrap();
+        let context = contexts.entry(thread_id.to_string()).or_default();
+        let prefix = crate::acp_context::prompt_prefix(&mut thread.instructions, context, command, thread.context_used, false);
+        let mut all: Vec<Value> = prefix.into_iter().map(|text| json!({"type": "text", "text": text})).collect();
+        all.extend(blocks.as_array().cloned().unwrap_or_default());
+        Value::Array(all)
     }
 
     /// The prompt blocks for the `input` of a request (`promptBlocks`).
@@ -1156,7 +1257,7 @@ impl AcpFacade {
             guard.context_used = mapper.context_used();
             (notes, mapper.sign_in_lost())
         };
-        self.emit_all(notes.0);
+        self.emit_thread(&session, notes.0);
         if notes.1 {
             // `#endAgentProcess`: the agent lost its sign-in; the process ends and the app starts it again.
             self.emit(FacadeEvent::Exit { message: text::with_provider(text::ACP_SIGN_IN_LOST, &self.inner.label), detail: None });
@@ -1247,6 +1348,8 @@ impl AcpFacade {
                 dynamic_tools: list("dynamicTools").unwrap_or_default().into_iter().filter(is_dynamic_namespace).collect(),
                 mcp_servers: list("codebotMcpServers"),
                 bridge_servers: list("codebotBridgeServers").unwrap_or_default(),
+                developer_instructions: text_of("developerInstructions"),
+                computer_use_off: params.get("computerUse").and_then(Value::as_bool) == Some(false),
             })
         };
         let input = || params.get("input").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -1278,10 +1381,13 @@ impl AcpFacade {
             "thread/start" => {
                 self.initialize().await?;
                 let id = self.thread_start_with(&open()?).await?;
+                self.set_turn_context(&id, params, false);
                 Ok(json!({"thread": {"id": id}}))
             }
             "thread/resume" => {
-                let id = self.thread_resume(&required("threadId")?, &open()?).await?;
+                let asked = required("threadId")?;
+                let id = self.thread_resume(&asked, &open()?).await?;
+                self.set_turn_context(&id, params, id == asked);
                 Ok(json!({"thread": {"id": id}}))
             }
             "thread/read" => {
@@ -1323,8 +1429,17 @@ impl AcpFacade {
                 let value = params.get("value").cloned().unwrap_or(Value::Null);
                 self.session_setting_set(&required("threadId")?, &required("configId")?, &value).await
             }
+            "codebot/releaseThread" => {
+                self.release_thread(&required("threadId")?).await;
+                Ok(json!({}))
+            }
             other => Err(message_error(format!("The Rust ACP facade does not serve {other}."))),
         }
+    }
+
+    /// `TurnContext.set` after a thread opened.
+    fn set_turn_context(&self, thread_id: &str, params: &Value, resumed: bool) {
+        self.inner.contexts.lock().unwrap().entry(thread_id.to_string()).or_default().set(params, resumed);
     }
 
     // ----- stall clock -----
@@ -1388,7 +1503,7 @@ impl AcpFacade {
                             guard.steer_replies.clear();
                             notes
                         };
-                        facade.emit_all(notes);
+                        facade.emit_thread(&session, notes);
                         return;
                     }
                     Some(silence) => tokio::time::sleep((silence - silent).min(limit)).await,
