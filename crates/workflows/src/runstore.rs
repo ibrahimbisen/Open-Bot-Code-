@@ -151,7 +151,7 @@ impl MemoryRunStore {
     fn step_mut(&mut self, id: &str) -> Option<&mut StepRow> {
         self.steps.iter_mut().find(|t| t.id == id)
     }
-    fn sorted_steps<'a>(mut list: Vec<&'a StepRow>) -> Vec<&'a StepRow> {
+    fn sorted_steps(mut list: Vec<&StepRow>) -> Vec<&StepRow> {
         list.sort_by(|a, b| (&a.created_at, a.attempt, &a.id).cmp(&(&b.created_at, b.attempt, &b.id)));
         list
     }
