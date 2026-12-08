@@ -16,13 +16,8 @@
       "item": ""
     }
   ],
-  "visibleBuy": [
-    "Buy red mug",
-    "Buy blue mug"
-  ],
-  "visibleExact": [
-    "id,solo"
-  ],
+  "visibleBuy": ["Buy red mug", "Buy blue mug"],
+  "visibleExact": ["id,solo"],
   "semantic": [
     {
       "role": "button",
