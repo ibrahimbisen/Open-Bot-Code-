@@ -40,6 +40,7 @@ fn sched<T>(result: Result<T, schedule::ScheduleError>) -> Result<T, WorkflowErr
 #[serde(rename_all = "camelCase")]
 struct ScheduleParams {
     schedule: Value,
+    #[serde(default)]
     timezone: String,
     #[serde(default)]
     stored: bool,
