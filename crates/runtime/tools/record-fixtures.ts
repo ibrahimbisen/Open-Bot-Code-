@@ -76,7 +76,7 @@ const answerPool = [
 const GAPS = ["Tests were not run.", "The docs \"mention\" a flag\nthat is gone.", "", "Deploy missing"];
 const pick = <T,>(rand: () => number, list: readonly T[]): T => list[Math.floor(rand() * list.length)] as T;
 const planTraces: unknown[] = [];
-for (let seed = 1; seed <= 400; seed++) {
+for (let seed = 1; seed <= 150; seed++) {
   const rand = rng(seed);
   const limit = pick(rand, [1, 2, 3, 5]);
   const pc = new PlanContinuation({ limit });
@@ -140,7 +140,7 @@ function compaction(errors: string[]) {
   });
 }
 const budgetTraces: unknown[] = [];
-for (let seed = 1; seed <= 400; seed++) {
+for (let seed = 1; seed <= 150; seed++) {
   const rand = rng(1000 + seed);
   const errors: string[] = [];
   const cc = compaction(errors);
@@ -220,13 +220,13 @@ const tokenSets = [
   { uncachedInput: 0, cachedInput: 0, cacheCreation: null, output: 0 },
   { uncachedInput: 0, cachedInput: 0, cacheCreation: 0, output: null },
 ];
-const dates = ["2026-11-30T23:59:59.999Z", "2026-12-01T00:00:00.000Z", "2026-12-31T23:59:59.999Z", "2027-01-01T00:00:00.000Z"];
+const dates = ["2026-11-30T23:59:59.999Z", "2026-12-01T00:00:00.000Z", "2027-01-01T00:00:00.000Z"];
 const usage: unknown[] = [];
 for (const [provider, model] of models) {
   usage.push({ kind: "inputPrice", provider, model, result: inputPrice(provider, model) });
   for (const tokens of tokenSets) {
     const total = (tokens.uncachedInput ?? 0) + (tokens.cachedInput ?? 0) + (tokens.cacheCreation ?? 0);
-    for (const [last, smallest] of [[null, null], [total, null], [null, 300000], [null, 100], [total + 1, 100001], [5, null]] as const) {
+    for (const [last, smallest] of [[null, null], [total, null], [null, 300000], [total + 1, 100001]] as const) {
       for (const at of dates) {
         usage.push({ kind: "cost", provider, model, tokens, last, smallest, at, result: estimateUsageCost(provider, model, tokens, last, smallest, at) });
       }

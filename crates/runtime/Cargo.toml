@@ -4,7 +4,7 @@ edition.workspace = true
 version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Agent runtime pure sub-modules (S6): plan continuation, context-compaction budget, usage pricing"
+description = "Agent runtime (S6): prompts, plan continuation and context budget state (Rust-owned), usage pricing and collection"
 
 [lib]
 name = "codebot_runtime"
@@ -16,8 +16,12 @@ workspace = true
 [features]
 # Off by default: nothing in the app calls this crate until the adapter is wired.
 default = []
+# The `runtime:*` endpoints for the sidecar (needs codebot-bridge). codebot-core turns it on once the wiring is applied.
+rpc = ["dep:codebot-bridge"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 fancy-regex = "0.14"
+sha2 = "0.10"
+codebot-bridge = { path = "../bridge", optional = true }

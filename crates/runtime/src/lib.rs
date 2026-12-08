@@ -7,4 +7,10 @@
 pub mod context_budget;
 pub mod js_text;
 pub mod plan_continuation;
+pub mod prompts;
+pub mod service;
+pub mod static_text;
+pub mod usage_collection;
 pub mod usage_pricing;
+#[cfg(feature = "rpc")]
+pub mod rpc;
