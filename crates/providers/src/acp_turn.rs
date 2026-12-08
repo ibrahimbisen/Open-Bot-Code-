@@ -700,6 +700,20 @@ impl TurnMapper {
         out
     }
 
+    /// The prompt failed without an ACP error (the process ended, the request timed out).
+    pub fn finish_failure(&mut self, message: &str) -> Vec<Notification> {
+        let mut out = Vec::new();
+        if self.completing {
+            return out;
+        }
+        if self.stopped {
+            self.complete_turn("interrupted", None, &mut out);
+        } else {
+            self.complete_turn("failed", Some(TurnError::Text(message.to_string())), &mut out);
+        }
+        out
+    }
+
     fn complete_turn(&mut self, status: &str, error: Option<TurnError>, out: &mut Vec<Notification>) {
         if self.completing {
             return;
@@ -744,6 +758,11 @@ impl TurnMapper {
                 .find(|(k, _)| k == tool_call_id)
                 .and_then(|(_, item)| item.get("arguments").cloned()),
         }
+    }
+
+    /// The turn id.
+    pub fn turn_id(&self) -> &str {
+        &self.options.turn_id
     }
 
     /// True once the turn is ending (permission requests are then cancelled).

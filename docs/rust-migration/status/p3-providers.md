@@ -43,3 +43,14 @@ export CARGO_TARGET_DIR=/Users/ibrahimbisen/CodeBot/cargo-target/p3-providers CA
 export PATH=~/.nvm/versions/node/v24.22.2/bin:$PATH   # vitest needs Node 24
 # re-record fixtures: bun crates/providers/tests/ts/record-{codex-trace,acp-trace,model-catalog}.ts
 ```
+
+## ACP translation layer port (steps a-d, library level)
+Done, each checked against outputs recorded from the real TS client (scripted fake agents; fixtures in `crates/providers/tests/fixtures/acp-*.cases.json`, recorders in `tests/ts/record-acp-*.ts`, run with bun):
+- a: `acp_config`, `acp_slash`, `acp_flavor`, `acp_failure` (flavor tables, config options, slash commands, model rules, failure classification).
+- b: `acp_turn` (`TurnMapper`: session/update to Codex-style events; 77 recorded scenarios).
+- c: `acp_callbacks` (permission, approval, elicitation; fs/terminal are off in TS too).
+- d: `acp_steering`, `acp_sign_in` (state machine, no I/O).
+- extra: `acp_facade` (live glue: client + mapper + callbacks, thread_start/turn_start/turn_interrupt/respond, ordering barrier in `acp.rs`). `tests/acp_facade.rs` replays the recorded scenarios through it.
+Not modeled: Antigravity sdkHarness, wake/echo turns, subagent folding, media tools, approved-edit sweeps, retry progress lines, background watching, OpenCode turnFailure text table, bridge-tool auto-allow, model discovery/probe session, resume/history, config writes, steering by prompt, MCP servers, stall clocks, restart after lost sign-in.
+NOT done: the TS thin adapter behind `CODEBOT_RUST_PROVIDERS`. TS `AcpAgentClient` is unchanged (only its process runs in the Rust host). Switching is unsafe until the Rust facade covers the list above.
+Own JSON-RPC transport is used, not the agent-client-protocol crate (needs user OK). Cargo.lock is shared and left uncommitted.
