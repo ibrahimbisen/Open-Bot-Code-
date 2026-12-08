@@ -44,6 +44,9 @@ export const fields = (required: any, optional: any = {}) => tag((value: any) =>
 export const variant = (cases: any) => tag((value: any) => { const decode = isDynamicRecord(value) && isString(value.kind) ? new Map(Object.entries(cases)).get(value.kind) : undefined; if (!decode) throw new Error("Invalid admin variant."); return (decode as any)(value); }, { op: "variant", cases });
 export const leaf = (spec: any, fn: any) => tag(fn, { op: "check", spec });
 export const exact = (names: string[], decode: any, message: string, fn: any) => tag(fn, { op: "exactKeys", names, message, inner: decode });
+export const dispatch = (key: string, cases: Map<string, any>, message: string, fn: any) => tag(fn, { op: "dispatch", key, cases, message });
+export const recordOf = (keyDecode: any, valueDecode: any, limit: number, notObject: string, tooMany: string, fn: any) => tag(fn, { op: "record", keyDecode, valueDecode, limit, notObject, tooMany });
+export const listMsg = (decode: any, maximum: number, message: string, fn: any) => tag(fn, { op: "list", inner: decode, max: maximum, message });
 export const empty = fields({});
 const errorEnvelope = fields({ error: string(100_000) }, { code: string(128) });
 export function adminRoute(request: any, response: any) { return { request, response: (status: number, value: any) => (status >= 400 ? errorEnvelope(value) : response(value)), reqD: request, resD: response }; }
@@ -73,32 +76,35 @@ const leafByFn = new RealMap<any, object>();
 const fnOf = new WeakMap<object, (value: unknown) => unknown>();
 const missing: string[] = [];
 const pending: string[] = [];
+const missingSource = new RealMap<string, string>();
 const customRoutes: string[] = [];
 function toSchema(d: any, path: string): any {
   const s = d?.schema;
   if (!s) {
     const known = leafByFn.get(d) ?? LEAVES[path];
-    if (!known) { missing.push(path); return { op: "missing" }; }
+    if (!known) { missing.push(path); missingSource.set(path, String(d).replace(/\s+/g, " ")); return { op: "missing" }; }
     leafByFn.set(d, known);
     fnOf.set(known, d);
     return known;
   }
   switch (s.op) {
     case "nullable": return { op: "nullable", inner: toSchema(s.inner, path + "[]") };
-    case "list": return { op: "list", inner: toSchema(s.inner, path + "[]"), max: s.max };
+    case "list": return { op: "list", inner: toSchema(s.inner, path + "[]"), max: s.max, ...(s.message ? { message: s.message } : {}) };
     case "fields": {
       const conv = (m: any, mark: string) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, toSchema(v, path + mark + k)]));
       return { op: "fields", required: conv(s.required, "."), optional: conv(s.optional, "?") };
     }
     case "variant": return { op: "variant", cases: Object.fromEntries(Object.entries(s.cases).map(([k, v]) => [k, toSchema(v, path + "|" + k)])) };
     case "exactKeys": return { op: "exactKeys", names: s.names, message: s.message, inner: toSchema(s.inner, path + "{}") };
+    case "dispatch": return { op: "dispatch", key: s.key, message: s.message, cases: Object.fromEntries([...s.cases.entries()].map(([k, v]: any) => [k, toSchema(v, path + "|" + k)])) };
+    case "record": return { op: "record", limit: s.limit, notObject: s.notObject, tooMany: s.tooMany, key: toSchema(s.keyDecode, path + "{key}"), value: toSchema(s.valueDecode, path + "{}") };
     case "check": { const c = checkSchema(s.spec, path); fnOf.set(c, d); return c; }
     default: return s;
   }
 }
 function checkSchema(spec: any, path: string): any {
   const out: any = { op: "check", kind: spec.kind, message: spec.message };
-  for (const key of ["numeric", "min", "minExclusive", "max", "absMax", "maxLength"]) if (spec[key] !== undefined) out[key] = spec[key];
+  for (const key of ["numeric", "min", "minExclusive", "max", "absMax", "maxLength", "choices"]) if (spec[key] !== undefined) out[key] = spec[key];
   if (spec.minExclusiveIf && spec.minExclusiveIf[0]) out.minExclusive = spec.minExclusiveIf[1];
   if (spec.nonEmpty) out.nonEmpty = true;
   if (spec.nonBlank) out.nonBlank = true;
@@ -119,7 +125,7 @@ const EXTRA_POOL: unknown[] = ["0123456789abcdef".repeat(4), "12:30", "23:59", "
 function accepts(fn: (v: unknown) => unknown, v: unknown): boolean { try { fn(v); return true; } catch { return false; } }
 function validPool(s: any): unknown[] {
   const fn = fnOf.get(s);
-  const candidates = [...VALID_POOL, ...EXTRA_POOL];
+  const candidates = [...VALID_POOL, ...EXTRA_POOL, ...(s.kind === "true" ? [true, false] : []), ...(s.choices ?? [])];
   for (const k of ["min", "max", "minExclusive", "absMax"]) if (typeof s[k] === "number") candidates.push(s[k], s[k] + 1, s[k] - 1, -s[k]);
   if (!fn) return candidates.slice(0, 12);
   const ok = candidates.filter((c) => accepts(fn, c));
@@ -158,6 +164,8 @@ function sample(s: any, depth = 0): unknown[] {
     case "literalOr": return [s.literal, ...sample(s.inner, depth)];
     case "exactKeys": return sample(s.inner, depth);
     case "check": return validPool(s);
+    case "dispatch": return Object.entries(s.cases).flatMap(([k, v]) => sample(v, depth + 1).slice(0, 2).map((x) => (x && typeof x === "object" ? { ...(x as object), [s.key]: k } : x)));
+    case "record": { const ks = sample(s.key, depth + 1).filter((k) => typeof k === "string").slice(0, 2); const vs = sample(s.value, depth + 1).slice(0, 3); return [{}, ...vs.map((v) => Object.fromEntries(ks.map((k) => [k as string, v]))), ...(ks.length > 1 ? [Object.fromEntries(ks.map((k, i) => [k as string, vs[i % vs.length]]))] : [])]; }
     default: return VALID_POOL;
   }
 }
@@ -188,6 +196,10 @@ function mutations(s: any, v: any, depth = 0): unknown[] {
       break;
     case "exactKeys": out.push(...mutations(s.inner, v, depth)); if (v && typeof v === "object") out.push({ ...v, zzz: 1 }); break;
     case "literalOr": out.push(...mutations(s.inner, v, depth)); break;
+    case "dispatch": if (v && typeof v === "object") { out.push({ ...v, [s.key]: "future-kind" }, { ...v, [s.key]: 7 }); const w = { ...v }; delete w[s.key]; out.push(w); for (const [k, c] of Object.entries(s.cases) as [string, any][]) if (v[s.key] === k) out.push(...mutations(c, v, depth + 1).slice(0, 60)); } break;
+    case "record":
+      if (v && typeof v === "object") { const entries = Object.entries(v); if (entries.length) { const [k0, v0] = entries[0]; for (const m of mutations(s.value, v0, depth + 1).slice(0, 30)) out.push({ ...v, [k0]: m }); for (const m of mutations(s.key, k0, depth + 1).filter((x) => typeof x === "string").slice(0, 8)) out.push({ [m as string]: v0 }); out.push({ ...v, "1": v0, "0": v0 }); if (s.limit <= 200) out.push(Object.fromEntries(Array.from({ length: s.limit + 1 }, (_, i) => [`k${i}`, v0])), Object.fromEntries(Array.from({ length: s.limit }, (_, i) => [`k${i}`, v0]))); } }
+      break;
     case "string": out.push("y".repeat(s.max + 1), "y".repeat(s.max)); break;
     case "identifier": out.push("x".repeat(129)); break;
     default: break;
@@ -250,7 +262,7 @@ if (customRoutes.length) console.log("hand-written codecs (not table driven):", 
 if (missing.length) {
   console.log(`${pending.length} routes wait for hand descriptions in wire-leaves.ts (leaf, first path):`);
   const seen = new Set<string>();
-  for (const path of missing) { const key = path.replace(/ .*/, ""); if (!seen.has(key) || process.env.ALL) console.log("  ", path); seen.add(key); }
+  for (const path of missing) { const key = path.replace(/ .*/, ""); if (!seen.has(key) || process.env.ALL) console.log("  ", path, "::", process.env.SRC ? missingSource.get(path) : ""); seen.add(key); }
   writeFileSync(join(root, "crates/team/data/wire-pending.txt"), `${pending.join("\n")}\n`);
 }
 writeFileSync(dataOut, `${JSON.stringify(schemas)}\n`);

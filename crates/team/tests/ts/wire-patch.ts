@@ -37,10 +37,12 @@ const balanced = (t: string) => { let d = 0; for (const c of t) { if (c === "(")
 function leafSpec(v: string, cond: string, message: string): string | null {
   const clauses = splitTop(cond, "||").map(strip);
   const spec: string[] = [`message: ${message}`];
-  let kind: "num" | "str" | null = null;
+  let kind: "num" | "str" | "true" | null = null;
   const esc = (s: string) => s;
   for (let clause of clauses) {
     let m: RegExpMatchArray | null;
+    if (clause === `${v} !== true`) { kind = "true"; continue; }
+    if ((m = clause.match(new RegExp(`^!(\\[[^\\]]*\\])\\.includes\\(${v}\\)$`)))) { spec.push(`choices: (${m[1]})`); continue; }
     if (clause === `typeof ${v} !== "number"`) { kind = "num"; continue; }
     if (clause === `typeof ${v} !== "string"` || clause === `!isString(${v})`) { kind = "str"; continue; }
     if ((m = clause.match(new RegExp(`^!Number\\.(isInteger|isSafeInteger|isFinite)\\(${v}\\)$`)))) { spec.push(`numeric: "${m[1]}"`); continue; }
@@ -69,11 +71,22 @@ export function patchSource(text: string): string {
     const close = matchBrace(text, open);
     if (close < 0) continue;
     const v = m[1];
-    const body = text.slice(open + 1, close).replace(/\/\/[^\n]*/g, "").trim();
+    const body = text.slice(open + 1, close).replace(/\/\/[^\n]*/g, "").replace(/\s+/g, " ").trim();
     const fn = text.slice(m.index, close + 1);
     // exact-keys wrapper
     let b = body.match(new RegExp(`^if \\(!isDynamicRecord\\(${v}\\) \\|\\| Object\\.keys\\(${v}\\)\\.some\\(\\(key\\) => !(\\w+|\\[[^\\]]*\\])\\.includes\\(key\\)\\)\\)\\s*throw new Error\\(("[^"]*"|\\w+)\\);\\s*return (\\w+)\\(${v}\\);$`));
     if (b) { edits.push({ start: m.index, end: close + 1, replacement: `__W.exact(${b[1]}, ${b[3]}, ${b[2]}, ${fn})` }); continue; }
+    // dispatch on a text field through a map of decoders
+    b = body.match(new RegExp(`^const decode = isDynamicRecord\\(${v}\\) && typeof ${v}\\.(\\w+) === "string" \\? (.+)\\.get\\(${v}\\.\\1\\) : undefined;\\s*if \\(!decode\\)\\s*throw new Error\\(("[^"]*")\\);\\s*return decode\\(${v}\\);$`, "s"));
+    if (b) { edits.push({ start: m.index, end: close + 1, replacement: `__W.dispatch("${b[1]}", (${b[2]}), ${b[3]}, ${fn})` }); continue; }
+    b = body.match(new RegExp(`^if \\(!Array\\.isArray\\(${v}\\) \\|\\| ${v}\\.length > (\\w+)\\)\\s*throw new Error\\(("[^"]*")\\);\\s*return ${v}\\.map\\((\\w+)\\);$`));
+    if (b) { edits.push({ start: m.index, end: close + 1, replacement: `__W.listMsg(${b[3]}, ${b[1]}, ${b[2]}, ${fn})` }); continue; }
+    // record of decoded keys and values
+    const keyValue = `\\(\\[(\\w+), (\\w+)\\]\\) => \\[(\\w+)\\((\\w+)\\), (\\w+)\\((\\w+)\\)\\]`;
+    b = body.match(new RegExp(`^if \\(!isDynamicRecord\\(${v}\\) \\|\\| Object\\.keys\\(${v}\\)\\.length > (\\w+)\\)\\s*throw new Error\\(("[^"]*")\\);\\s*return Object\\.fromEntries\\(Object\\.entries\\(${v}\\)\\.map\\(${keyValue}\\)\\);$`, "s"));
+    if (b && b[6] === b[3] && b[8] === b[4]) { edits.push({ start: m.index, end: close + 1, replacement: `__W.recordOf(${b[5]}, ${b[7]}, ${b[1]}, ${b[2]}, ${b[2]}, ${fn})` }); continue; }
+    b = body.match(new RegExp(`^if \\(!isDynamicRecord\\(${v}\\)\\)\\s*throw new Error\\(("[^"]*")\\);\\s*const entries = Object\\.entries\\(${v}\\);\\s*if \\(entries\\.length > (\\w+)\\)\\s*throw new Error\\(("[^"]*")\\);\\s*return Object\\.fromEntries\\(entries\\.map\\(${keyValue}\\)\\);$`, "s"));
+    if (b && b[7] === b[4] && b[9] === b[5]) { edits.push({ start: m.index, end: close + 1, replacement: `__W.recordOf(${b[6]}, ${b[8]}, ${b[2]}, ${b[1]}, ${b[3]}, ${fn})` }); continue; }
     b = body.match(new RegExp(`^if \\((.+)\\)\\s*throw new Error\\(("[^"]*"|\\w+)\\);\\s*return ${v};$`, "s"));
     if (b) {
       const spec = leafSpec(v, b[1].replace(/\s+/g, " "), b[2]);

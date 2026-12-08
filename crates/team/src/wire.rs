@@ -24,6 +24,10 @@ fn fail(message: &str) -> ProtocolError {
 #[derive(Debug, Default)]
 pub struct Check {
     pub text: bool,
+    /// The value must be `true`.
+    pub literal_true: bool,
+    /// A number from this list.
+    pub choices: Option<Vec<f64>>,
     pub message: String,
     /// `isInteger`, `isSafeInteger` or `isFinite`.
     pub numeric: Option<String>,
@@ -44,6 +48,9 @@ fn js_space(c: char) -> bool {
 
 impl Check {
     fn run(&self, value: Option<&Value>) -> bool {
+        if self.literal_true {
+            return matches!(value, Some(Value::Bool(true)));
+        }
         if self.text {
             let Some(text) = value.and_then(Value::as_str) else { return false };
             if self.regex.as_ref().is_some_and(|r| !r.is_match(text)) {
@@ -65,6 +72,7 @@ impl Check {
             _ => true,
         };
         class_ok
+            && self.choices.as_ref().is_none_or(|list| list.contains(&n))
             && self.min.is_none_or(|m| n >= m)
             && self.min_exclusive.is_none_or(|m| n > m)
             && self.max.is_none_or(|m| n <= m)
@@ -109,6 +117,16 @@ fn js_regex(source: &str, flags: &str) -> std::result::Result<Regex, String> {
     Regex::new(&text).map_err(|e| e.to_string())
 }
 
+/// The entries of an object in JavaScript order: integer-like keys (ascending) first, then the rest as inserted.
+fn js_entries(map: &Map<String, Value>) -> Vec<(&String, &Value)> {
+    let index = |name: &str| -> Option<u32> { (name == "0" || (!name.starts_with('0') && !name.is_empty() && name.bytes().all(|b| b.is_ascii_digit()))).then(|| name.parse().ok()).flatten().filter(|n| *n < u32::MAX) };
+    let mut numbered: Vec<(u32, &String, &Value)> = map.iter().filter_map(|(k, v)| index(k).map(|n| (n, k, v))).collect();
+    numbered.sort_by_key(|(n, _, _)| *n);
+    let mut out: Vec<(&String, &Value)> = numbered.into_iter().map(|(_, k, v)| (k, v)).collect();
+    out.extend(map.iter().filter(|(k, _)| index(k).is_none()));
+    out
+}
+
 /// One check of a decoder tree.
 #[derive(Debug)]
 pub enum Schema {
@@ -121,7 +139,12 @@ pub enum Schema {
     Count,
     OneOf(Vec<String>),
     Nullable(Box<Schema>),
-    List(Box<Schema>, usize),
+    /// A list up to a limit; the text of the failure when the closure has its own.
+    List(Box<Schema>, usize, Option<String>),
+    /// An object whose `key` field names the decoder to run.
+    Dispatch { key: String, cases: Vec<(String, Schema)>, message: String },
+    /// An object of at most `limit` entries; every key and value is decoded.
+    Record { key: Box<Schema>, value: Box<Schema>, limit: usize, not_object: String, too_many: String },
     Fields { required: Vec<(String, Schema)>, optional: Vec<(String, Schema)> },
     Variant(Vec<(String, Schema)>),
     /// A text that matches a pattern (`typeof` string and `regex.test`).
@@ -160,7 +183,15 @@ fn parse(value: &Value) -> std::result::Result<Schema, String> {
             value.get("choices").and_then(Value::as_array).ok_or("choices")?.iter().filter_map(|c| c.as_str().map(str::to_string)).collect(),
         ),
         "nullable" => Schema::Nullable(sub("inner")?),
-        "list" => Schema::List(sub("inner")?, limit("max").ok_or("list max")? as usize),
+        "list" => Schema::List(sub("inner")?, limit("max").ok_or("list max")? as usize, value.get("message").and_then(Value::as_str).map(str::to_string)),
+        "dispatch" => Schema::Dispatch { key: value.get("key").and_then(Value::as_str).ok_or("key")?.to_string(), cases: pairs("cases")?, message: message() },
+        "record" => Schema::Record {
+            key: sub("key")?,
+            value: sub("value")?,
+            limit: limit("limit").ok_or("record limit")? as usize,
+            not_object: value.get("notObject").and_then(Value::as_str).unwrap_or_default().to_string(),
+            too_many: value.get("tooMany").and_then(Value::as_str).unwrap_or_default().to_string(),
+        },
         "fields" => Schema::Fields { required: pairs("required")?, optional: pairs("optional")? },
         "variant" => Schema::Variant(pairs("cases")?),
         "regex" => Schema::Pattern {
@@ -171,6 +202,8 @@ fn parse(value: &Value) -> std::result::Result<Schema, String> {
         "num" => Schema::Number { min: limit("min").unwrap_or(f64::NEG_INFINITY), max: limit("max").unwrap_or(f64::INFINITY), message: message() },
         "check" => Schema::Check(Box::new(Check {
             text: value.get("kind").and_then(Value::as_str) == Some("str"),
+            literal_true: value.get("kind").and_then(Value::as_str) == Some("true"),
+            choices: value.get("choices").and_then(Value::as_array).map(|list| list.iter().filter_map(Value::as_f64).collect()),
             message: message(),
             numeric: value.get("numeric").and_then(Value::as_str).map(str::to_string),
             min: limit("min"),
@@ -224,10 +257,30 @@ impl Schema {
                 Some(Value::Null) => Ok(Value::Null),
                 other => inner.decode(other),
             },
-            Schema::List(inner, max) => match value.and_then(Value::as_array) {
+            Schema::List(inner, max, message) => match value.and_then(Value::as_array) {
                 Some(items) if items.len() <= *max => Ok(Value::Array(items.iter().map(|item| inner.decode(Some(item))).collect::<Result<_>>()?)),
-                _ => Err(fail("Invalid admin list.")),
+                _ => Err(fail(message.as_deref().unwrap_or("Invalid admin list."))),
             },
+            Schema::Dispatch { key, cases, message } => {
+                let name = value.and_then(Value::as_object).and_then(|map| map.get(key)).and_then(Value::as_str);
+                match name.and_then(|name| cases.iter().find(|(case, _)| case == name)) {
+                    Some((_, schema)) => schema.decode(value),
+                    None => Err(fail(message)),
+                }
+            }
+            Schema::Record { key, value: item, limit, not_object, too_many } => {
+                let Some(map) = value.and_then(Value::as_object) else { return Err(fail(not_object)) };
+                if map.len() > *limit {
+                    return Err(fail(too_many));
+                }
+                let mut out = Map::new();
+                for (name, entry) in js_entries(map) {
+                    let key_text = key.decode(Some(&Value::String(name.clone())))?;
+                    let decoded = item.decode(Some(entry))?;
+                    out.insert(key_text.as_str().unwrap_or(name).to_string(), decoded);
+                }
+                Ok(Value::Object(out))
+            }
             Schema::Fields { required, optional } => {
                 let Some(map) = value.and_then(Value::as_object) else { return Err(fail("Invalid admin record.")) };
                 let mut out = Map::new();
