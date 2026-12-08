@@ -38,3 +38,7 @@ export CARGO_TARGET_DIR=/Users/ibrahimbisen/CodeBot/cargo-target/p2-catalog
 # regenerate recorded fixtures from the TS code:
 CATALOG_WRITE_FIXTURES=1 /Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh node node_modules/vitest/vitest.mjs run src/main/rust-bridge/catalog.test.ts
 ```
+
+## Coordination note from p4-db (memory area)
+- `AgentMemoryReader::search` / `list_page` (and `list`, `get`, `count`, `list_for_sites`) in `crates/catalog/src/memory.rs` now have a tested twin in `crates/db/src/memory.rs` (`AgentMemoryStore`, served as `db:memory.*`; parity fixtures in `crates/db/tests/slices/fixtures.json`). With `CODEBOT_RUST_DB_MEMORY` on, the app already uses the db version (no caller uses the catalog copy; only `crates/catalog/tests/behavior.rs` does).
+- Planned: delete the reader (keep `plan_save`/text helpers only if still used) and point `behavior.rs` at `codebot_db::memory::AgentMemoryStore`. BLOCKED on p4-core: it needs `codebot-db = { path = "../db" }` in `crates/catalog/Cargo.toml`, which changes `Cargo.lock` (the `codebot-catalog` entry gains `codebot-db`). p4-db may not edit the lock. Until p4-core adds the dependency and commits the lock, the catalog copy stays. After that, p2-catalog (or p4-db with the lock change in hand) removes it.

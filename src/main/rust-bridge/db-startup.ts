@@ -4,6 +4,7 @@
 // (then TS owns everything, as without the switches).
 import { anyRustDbArea, type RustDbArea, rustDbAreaEnabled, rustDbAreaEnv } from "./db";
 import { useRustMemoryBackend } from "./db-memory";
+import { useRustRosterBackend } from "./db-roster";
 import { createSyncRustDb, resolveMainDbBinary, type SyncRustDb } from "./db-sync";
 
 export interface RustMainDbHandle {
@@ -42,6 +43,7 @@ export function startRustMainDb(options: {
   const started = db;
   const areas = (["memory", "roster", "usage", "threads"] as const).filter((area) => rustDbAreaEnabled(area, env));
   if (areas.includes("memory")) useRustMemoryBackend(started);
+  if (areas.includes("roster")) useRustRosterBackend(started);
   options.logger?.info(`Rust database areas on: ${areas.join(", ")}.`);
   return { db: started, areas, close: () => started.close() };
 }

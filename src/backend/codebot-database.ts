@@ -15,6 +15,7 @@ import type {
 } from "@codebot/contracts/ipc";
 import { AgentHistoryQueries, type AgentHistorySelection } from "./database/agent-history-queries";
 import { type AgentModelChange, AgentRoster } from "./database/agent-roster";
+import { type AgentRosterBackend, createAgentRosterBackend } from "./database/agent-roster-backend";
 import { AgentUsage } from "./database/agent-usage";
 import { type ConversationMarkerExclusions, ConversationQueries } from "./database/conversation-queries";
 import { ConversationWriter } from "./database/conversation-writer";
@@ -93,6 +94,7 @@ export class CodeBotDatabase {
   readonly usage: AgentUsage;
   readonly #conversations: ConversationQueries;
   readonly #roster: AgentRoster;
+  readonly #rosterBackend: AgentRosterBackend;
   readonly #conversationWrites: ConversationWriter;
   readonly #replay: ThreadReplay;
   readonly #hostedSiteEvents: HostedSiteEventLog;
@@ -111,6 +113,7 @@ export class CodeBotDatabase {
     this.usage = new AgentUsage(this.#core);
     this.#conversations = new ConversationQueries({ core: this.#core });
     this.#roster = new AgentRoster({ core: this.#core });
+    this.#rosterBackend = createAgentRosterBackend(this.#roster);
     this.#conversationWrites = new ConversationWriter({ core: this.#core, roster: this.#roster });
     this.#replay = new ThreadReplay({ core: this.#core, conversations: this.#conversations });
     this.#hostedSiteEvents = new HostedSiteEventLog({ core: this.#core });
@@ -187,23 +190,23 @@ export class CodeBotDatabase {
   }
 
   listAgents(): AgentSummary[] {
-    return this.#roster.listAgents();
+    return this.#rosterBackend.listAgents();
   }
 
   unclaimedThreads(): { threadId: string; agentId: string }[] {
-    return this.#roster.unclaimedThreads();
+    return this.#rosterBackend.unclaimedThreads();
   }
 
   latestRosterAgents(): unknown[] {
-    return this.#roster.latestRosterAgents();
+    return this.#rosterBackend.latestRosterAgents();
   }
 
   replaceAgents(commandId: string, agents: AgentSummary[], eventType: string, modelChange?: AgentModelChange): void {
-    this.#roster.replaceAgents(commandId, agents, eventType, modelChange);
+    this.#rosterBackend.replaceAgents(commandId, agents, eventType, modelChange);
   }
 
   hardDeleteAgent(commandId: string, agentId: string, threadId: string | null, remainingAgents: AgentSummary[]): void {
-    this.#roster.hardDeleteAgent(commandId, agentId, threadId, remainingAgents);
+    this.#rosterBackend.hardDeleteAgent(commandId, agentId, threadId, remainingAgents);
   }
 
   readConversation(agentId: string, threadId: string | null): ConversationSnapshot {
