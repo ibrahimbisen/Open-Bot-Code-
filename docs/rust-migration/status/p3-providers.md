@@ -19,7 +19,7 @@
 ## Done in the third run
 - Item 2 (sandbox and private temp on the Rust path): `rustAcpAgent` now builds the same launch as the TS connection (`cliSpawnTarget`, then `confine`, then a private temp folder via new `createProviderTemp` in `provider-temp.ts`; `spawnWithProviderTemp` uses it too). The host `pipe` open takes `prepared` (executable/args are final, value = Windows verbatim flag; Rust `SpawnSpec.prepared`). The temp folder is removed on exit/close/failed start. `createRustAcpClient` now returns null only for a custom `inProcessAgent` (OpenCode remote). Tests: vitest (confine + temp, mac/linux), `pipe.rs prepared_command_runs_as_given`.
 - Item 3 (resend turn context after a stopped turn): the host marks the synthetic `turn/completed` of an abandoned turn with `codebotAbandoned: true`; `RustCodexClient` resends the context on it and strips the mark before emitting. Test: `fake_cli.rs unanswered_interrupt_abandons_turn` checks the mark.
-- Item 1 (port the ACP translation layer `acp-client.ts` to Rust) NOT DONE. Reasons: 5300 lines plus flavors (632+472+381), configuration (871), sign-in, steering; this tree has no TS vitest tests for acp/provider-drivers/app-server (only the traces) so there is no oracle for a full port in one run. Proposed split for the next run: (a) pure helpers first (flavor tables, config option mapping in acp-configuration.ts, slash-command parsing, model name rules) with conformance JSON recorded from TS; (b) session/update to Codex-style event mapping with replay of `ts-acp-*.events.json`; (c) permission/fs/terminal callbacks; (d) steering and sign-in; then thin the TS adapter.
+- Item 1 (port the ACP translation layer `acp-client.ts` to Rust) NOT DONE. Reasons: 5300 lines plus flavors (632+472+381), configuration (871), sign-in, steering; this tree has no TS vitest test files for acp-client, provider-drivers or app-server (they do not exist here; earlier notes that said they passed were wrong). The oracle is the TS code itself, recorded by scripts in tests/ts. Proposed split for the next run: (a) pure helpers first (flavor tables, config option mapping in acp-configuration.ts, slash-command parsing, model name rules) with conformance JSON recorded from TS; (b) session/update to Codex-style event mapping with replay of `ts-acp-*.events.json`; (c) permission/fs/terminal callbacks; (d) steering and sign-in; then thin the TS adapter.
 
 ## Not done / next (ordered)
 0. Item 1 above (the ACP translation layer in Rust).
@@ -54,3 +54,33 @@ Done, each checked against outputs recorded from the real TS client (scripted fa
 Not modeled: Antigravity sdkHarness, wake/echo turns, subagent folding, media tools, approved-edit sweeps, retry progress lines, background watching, OpenCode turnFailure text table, bridge-tool auto-allow, model discovery/probe session, resume/history, config writes, steering by prompt, MCP servers, stall clocks, restart after lost sign-in.
 NOT done: the TS thin adapter behind `CODEBOT_RUST_PROVIDERS`. TS `AcpAgentClient` is unchanged (only its process runs in the Rust host). Switching is unsafe until the Rust facade covers the list above.
 Own JSON-RPC transport is used, not the agent-client-protocol crate (needs user OK). Cargo.lock is shared and left uncommitted.
+
+
+## Correction (fourth run)
+Earlier notes said ACP, provider-drivers and app-server TS vitest tests passed. Those test files do NOT exist in this tree (`src/backend` has no `acp-client.test.ts`, `provider-drivers.test.ts` or `app-server-client.test.ts`). The only vitest file for this package is `src/main/rust-bridge/providers.test.ts`. Conformance comes from fixtures recorded from the TS code (bun recorders in `crates/providers/tests/ts`).
+
+## Fourth run: the 5 missing ACP facade parts (library + host + adapter)
+Done, each replayed against the TS `AcpAgentClient` (recorder `tests/ts/record-acp-session.ts`, fixtures `tests/fixtures/ts-session-*.jsonl|json`, test `tests/acp_session.rs`: every wire line the Rust facade writes equals the TS line, events and answers equal):
+1. Model discovery/lists: `AcpFacade::discover_models/model_list` (probe `session/new`, effort sweep with per-request budgets, probe close/delete, retry while the agent still starts, `noModelsAfterRetry`, `steersTurns` flag). Pure helpers `sweep_plan`, `model_with_efforts` in `acp_config.rs`. Scenarios: config sweep, listed models, empty.
+2. Resume and history: `thread_resume` (`session/resume` or `session/load`, "Unknown ACP session", "ACP session not found" via flavor + generic -32002 rules), `thread_read` (replay of `session/load` updates, `acp_history.rs` = port of `#historyUpdate`, turn-context stripping, newest turn first). Scenarios: load, resume, missing, unsupported, history, history of missing.
+3. MCP: `acp_mcp.rs` (`acpMcpServers`: names, own-name renaming, limit, drops, env, headers; 19 recorded cases, `tests/acp_mcp.rs`) and `FacadeOptions.mcp_servers` sent with new/resume/load. The app resolves servers (command lookup, endpoint proxy) before; that stays in TS.
+4. Steering: by prompt (capability `_meta`, extra `session/prompt` in the running turn, usage reporting rule with run id) and by the agent extension `_session/steering`. Scenario `steer` (Devin fake): steer ok, late steer refused. Extension path is covered by the earlier helper tests only (no live scenario).
+5. Stall: per-turn silence clock (flavor/option limit, open tools, waiting on user, OpenCode grace), cancel + failed turn with cause `stalled`. Scenario `stall`.
+Also: `AcpFacade::request` serves Codex-shaped requests (initialize, model/list, thread/start|resume|read, turn/start|steer|interrupt, text input only). Host kind `acp-facade` in `provider-host`. TS `RustAcpFacadeClient` + `createRustAcpFacadeClient` in `rust-bridge/providers.ts`; `provider-drivers.ts` `acpClient()` uses it for provider `acp` (custom agents) only when BOTH `CODEBOT_RUST_PROVIDERS=1` and `CODEBOT_RUST_ACP_FACADE=1` (default off).
+
+Not done in the facade (still TS only; the adapter fails these requests, so do not enable the flag for real use yet):
+- account/read, rate limits, sign-in flows, slash-command list, config writes (model/effort on thread/start), session settings writes.
+- image/non-text input, background wake turns, unprompted turns, subagent folding, restart after lost sign-in, OpenCode restore recovery (list-sessions retries), Antigravity sdkHarness, `unreadSteers` on `turn/completed`, the app's own MCP bridge (codebot, codebot_browser tools: needs a thread-scoped bridge, TS `mcp` object), confine/private temp (adapter falls back to the pipe client then), history persistence store (`history.append/read/complete`).
+- Decision needed from the user: enable the facade only after those are ported or keep the pipe client as the default Rust path.
+
+## Tests (fourth run)
+```
+export CARGO_TARGET_DIR=/Users/ibrahimbisen/CodeBot/cargo-target/shared CARGO_PROFILE_DEV_DEBUG=line-tables-only CARGO_PROFILE_TEST_DEBUG=line-tables-only
+/Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh cargo test -p codebot-providers   # 59 passed
+/Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh cargo clippy -p codebot-providers --all-targets   # clean
+/Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh cargo build -p codebot-providers --bins
+export PATH=~/.nvm/versions/node/v24.22.2/bin:$PATH
+/Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh node node_modules/vitest/vitest.mjs run src/main/rust-bridge/providers.test.ts   # 8 passed, 0 skipped (binary was built)
+# re-record: bun crates/providers/tests/ts/record-acp-session.ts [scenario]; record-acp-mcp.ts
+```
+tsc (`tsconfig.rust-bridge.json`, `tsconfig.node.json`): no errors in providers.ts, providers.test.ts, provider-drivers.ts (other files in the tree have unrelated errors).
