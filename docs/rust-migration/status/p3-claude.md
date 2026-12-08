@@ -10,24 +10,6 @@ Branch `rust-rewrite`. Everything is behind `CODEBOT_RUST_CLAUDE` (off). Nothing
 3. **In-process MCP over the control channel**, generic: the host forwards every `mcp_message` of a listed server (`mcpForward`) to the app (event `claude:callback`, kind `mcp_message`); the app answers with the MCP SDK `McpServer` it already has (`InProcessMcpPeer`, same as `createSdkMcpServer`). Second form: `mcpServers` with tool lists, host answers `initialize`/`tools/list` and forwards `tools/call` (kind `mcp_tool`). Tested with a real `createSdkMcpServer` (`claude-host.test.ts`).
 4. **Real client**: `src/main/rust-bridge/claude.ts` keeps the probe runner and adds `createRustClaudeQueryFactory` / `rustClaudeQueryFactory` (drop-in `createQuery`: implements the `ClaudeQuery` the agent runtime uses: iterator, interrupt, setModel, setPermissionMode, applyFlagSettings, getContextUsage, initializationResult, supportedModels/Commands, mcpServerStatus, usage, close; canUseTool, hooks, onElicitation, MCP; host crash ends iterators with an error so the app restarts the query). New binary `claude-host` (sidecar on the bridge protocol, `bridge::sidecar::run`). Live check: one haiku turn through the host works (`CLAUDE_LIVE=1`).
 
-## Wiring patch (not applied: files are not mine)
-```diff
---- a/src/backend/provider-drivers.ts   (interface ProviderClientContext)
-+  readonly claudeQuery?: ConstructorParameters<typeof ClaudeAgentClient>[1];
---- a/src/backend/provider-drivers.ts   (claude driver createClient)
--        cli,
--        undefined,
-+        cli,
-+        context.claudeQuery,
---- a/src/backend/claude-client.ts      (the createQuery call in #startThread, options object)
-+          hostSpawnable: !lockContainer && !this.#launchProcess,
---- a/src/main/index.ts                 (where the ProviderClientContext is built)
-+import { rustClaudeQueryFactory } from "./rust-bridge/claude";
-+import { query } from "@anthropic-ai/claude-agent-sdk";
-+  claudeQuery: rustClaudeQueryFactory(process.env, { fallback: query }),   // undefined when the flag is off
-```
-`hostSpawnable: false` (container or launcher) and Windows make the factory call the SDK `query` instead. Also add `claude-host` to the sidecar packaging next to `codebot-core`, and set `CODEBOT_CLAUDE_HOST_BIN` in dev.
-
 5. **Slash commands, sessions, context categories** (`crates/claude/src/slash.rs`): `decodeClaudeSlashCommands`, `claudeSlashCommandNames`, the session fold (`foldClaudeInitialization/CommandList/InitMessage`, `claudeSessionReport` with its dedupe signature), `readClaudeCustomCommands` (skills + commands, YAML front matter via `serde_yaml_ng`), `claudeContextCategories`, and the folder session reader `readSessionFolder` (what `listClaudeSessions` does when the config dir is not the SDK one). Golden: `crates/claude/tests/fixtures/slash.json` recorded from the TS code by `src/main/rust-bridge/claude-slash.test.ts` (`RECORD_CLAUDE_SLASH=1` rewrites it; otherwise the test fails if TS drifts). Rust side: `cargo test -p codebot-claude --test slash` (5 tests).
 6. **History, pure part** (`history.rs`): `historyFragments` (messages to turn fragments, both `items: full` and `none`), message text/thinking/tool helpers, `claudeTaskTurnId` (SHA-256), `isClaudeNoResponsePlaceholder`, the transcript predicates (interrupt marker, compaction summary, local command, task notification, turn-context block). Golden `tests/fixtures/history.json` from `claude-history.test.ts` (`RECORD_CLAUDE_HISTORY=1`). `cargo test --test history` (2 tests).
 7. **Windows spawn**: the host starts the CLI with `CREATE_NO_WINDOW` and kills the tree with `taskkill /T /F` (`client.rs`). Written for Windows but only compiled on macOS here (no Windows target installed): untested. `.cmd` shims go through std's batch-file handling.
