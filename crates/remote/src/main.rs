@@ -1,0 +1,72 @@
+//! `codebot-remote-host`: line-JSON host for Computer Use and the remote desktop launcher. Logs go to stderr.
+//! Exits when stdin closes; the runtime and the driver connection are stopped first.
+
+use codebot_remote::host::{Host, Request};
+use serde_json::json;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::sync::mpsc;
+use tokio::task::JoinSet;
+
+#[tokio::main(flavor = "multi_thread", worker_threads = 2)]
+async fn main() {
+    let (events_tx, mut events_rx) = mpsc::channel(256);
+    let (out_tx, mut out_rx) = mpsc::channel::<String>(256);
+    let host = Arc::new(Host::new(events_tx));
+
+    let writer = tokio::spawn(async move {
+        let mut stdout = tokio::io::stdout();
+        while let Some(line) = out_rx.recv().await {
+            if stdout.write_all(line.as_bytes()).await.is_err() || stdout.write_all(b"\n").await.is_err() || stdout.flush().await.is_err() {
+                break;
+            }
+        }
+    });
+    let forward_out = out_tx.clone();
+    let forwarder = tokio::spawn(async move {
+        while let Some(event) = events_rx.recv().await {
+            if forward_out.send(event.to_string()).await.is_err() {
+                break;
+            }
+        }
+    });
+
+    let mut requests = JoinSet::new();
+    let mut lines = BufReader::new(tokio::io::stdin()).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let out = out_tx.clone();
+        match serde_json::from_str::<Request>(&line) {
+            Ok(request) => {
+                let host = host.clone();
+                let id = request.id.clone();
+                // Own task per request: a panic becomes an INTERNAL reply and the host lives on.
+                let handle = tokio::spawn(async move { host.respond(request).await });
+                requests.spawn(async move {
+                    let reply = match handle.await {
+                        Ok(reply) => reply,
+                        Err(_) => json!({ "id": id, "ok": false, "error": { "code": "INTERNAL", "message": "handler panicked" } }),
+                    };
+                    let _ = out.send(reply.to_string()).await;
+                });
+            }
+            Err(error) => {
+                let reply = json!({ "id": null, "ok": false, "error": { "code": "INVALID_REQUEST", "message": error.to_string() } });
+                let _ = out.send(reply.to_string()).await;
+            }
+        }
+        while requests.try_join_next().is_some() {}
+    }
+
+    let _ = tokio::time::timeout(Duration::from_secs(2), async { while requests.join_next().await.is_some() {} }).await;
+    requests.abort_all();
+    let _ = tokio::time::timeout(Duration::from_secs(8), host.shutdown()).await;
+    drop(host);
+    let _ = tokio::time::timeout(Duration::from_secs(1), forwarder).await;
+    drop(out_tx);
+    let _ = tokio::time::timeout(Duration::from_secs(1), writer).await;
+    std::process::exit(0);
+}

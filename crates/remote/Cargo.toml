@@ -1,0 +1,30 @@
+[package]
+name = "codebot-remote"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Computer Use (cua-driver) daemon client and Sunshine/Moonlight remote desktop launcher, behind a line-JSON host"
+
+[lib]
+name = "codebot_remote"
+path = "src/lib.rs"
+
+[[bin]]
+name = "codebot-remote-host"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "io-std", "sync", "time", "net"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+sha2 = "0.10"
+rand = "0.9"
+
+[dev-dependencies]
+tempfile = "3"
