@@ -49,6 +49,24 @@ pub enum PermissionDecision {
 #[async_trait]
 pub trait Handler: Send + Sync {
     async fn can_use_tool(&self, req: CanUseToolRequest) -> PermissionDecision;
+    /// The raw answer to a `can_use_tool` request (`{"behavior":"allow"|"deny",...}`). The default converts
+    /// `can_use_tool`; a host that gets the answer from another process overrides this one.
+    async fn can_use_tool_raw(&self, req: CanUseToolRequest) -> Value {
+        let tool_use_id = req.tool_use_id.clone();
+        let input = req.input.clone();
+        match self.can_use_tool(req).await {
+            PermissionDecision::Allow { updated_input } => {
+                json!({"behavior":"allow","updatedInput":updated_input.unwrap_or(input),"toolUseID":tool_use_id})
+            }
+            PermissionDecision::Deny { message, interrupt } => {
+                let mut v = json!({"behavior":"deny","message":message,"toolUseID":tool_use_id});
+                if interrupt {
+                    v["interrupt"] = json!(true);
+                }
+                v
+            }
+        }
+    }
     /// Result of a hook callback (e.g. `{"decision":"block","reason":"..."}`); `{}` means no opinion.
     async fn hook(&self, _callback_id: &str, _input: Value) -> Value {
         json!({})
@@ -205,6 +223,23 @@ enum Out {
     CloseInput,
 }
 
+enum EnvMode {
+    /// The parent environment plus these variables.
+    Inherit(Vec<(String, String)>),
+    /// Exactly these variables.
+    Exact(Vec<(String, String)>),
+}
+
+struct Launch {
+    command: PathBuf,
+    args: Vec<String>,
+    cwd: Option<PathBuf>,
+    env: EnvMode,
+    initialize: Value,
+    servers: Vec<SdkMcpServer>,
+    strict: bool,
+}
+
 pub struct ClaudeSession {
     tx: mpsc::UnboundedSender<Out>,
     pending: Pending,
@@ -223,22 +258,77 @@ impl ClaudeSession {
         trace: Option<Arc<TraceSink>>,
     ) -> Result<Self, ClientError> {
         let exe = opts.executable.clone().unwrap_or_else(|| PathBuf::from("claude"));
-        let args = opts.args();
+        let launch = Launch {
+            command: exe,
+            args: opts.args(),
+            cwd: Some(opts.cwd.clone()),
+            // Same switches the Node SDK sets: session state events (running / requires_action / idle) and the entrypoint label.
+            env: EnvMode::Inherit(
+                [("CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS", "1"), ("CLAUDE_CODE_ENTRYPOINT", "sdk-ts")]
+                    .into_iter()
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .chain(opts.env.iter().cloned())
+                    .collect(),
+            ),
+            initialize: opts.initialize_request(),
+            servers: opts.sdk_mcp_servers.clone(),
+            strict: opts.strict,
+        };
+        Self::launch(launch, handler, trace).await
+    }
+
+    /// Spawns the exact command, arguments and environment of a `SpawnPlan` (the same the Node SDK would run),
+    /// sends the plan's `initialize` request and waits for its answer. `servers` serve `mcp_message` requests.
+    pub async fn start_plan(
+        plan: &crate::spawn_plan::SpawnPlan,
+        servers: Vec<SdkMcpServer>,
+        strict: bool,
+        handler: Arc<dyn Handler>,
+        trace: Option<Arc<TraceSink>>,
+    ) -> Result<Self, ClientError> {
+        let launch = Launch {
+            command: PathBuf::from(&plan.command),
+            args: plan.args.clone(),
+            cwd: plan.cwd.as_ref().map(PathBuf::from),
+            env: EnvMode::Exact(plan.env.clone()),
+            initialize: plan.initialize.clone(),
+            servers,
+            strict,
+        };
+        Self::launch(launch, handler, trace).await
+    }
+
+    async fn launch(
+        launch: Launch,
+        handler: Arc<dyn Handler>,
+        trace: Option<Arc<TraceSink>>,
+    ) -> Result<Self, ClientError> {
+        let Launch { command: exe, args, cwd, env, initialize, servers, strict } = launch;
         if let Some(t) = &trace {
             t.record("args", &serde_json::to_string(&args).unwrap_or_default());
         }
         let mut cmd = Command::new(&exe);
-        cmd.args(&args)
-            .current_dir(&opts.cwd)
+        cmd.args(&args);
+        if let Some(cwd) = &cwd {
+            cmd.current_dir(cwd);
+        }
+        cmd
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-        // Same switches the Node SDK sets: session state events (running / requires_action / idle) and the entrypoint label.
-        cmd.env("CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS", "1");
-        cmd.env("CLAUDE_CODE_ENTRYPOINT", "sdk-ts");
-        for (k, v) in &opts.env {
-            cmd.env(k, v);
+        match &env {
+            EnvMode::Inherit(extra) => {
+                for (k, v) in extra {
+                    cmd.env(k, v);
+                }
+            }
+            EnvMode::Exact(all) => {
+                cmd.env_clear();
+                for (k, v) in all {
+                    cmd.env(k, v);
+                }
+            }
         }
         let mut child = cmd.spawn().map_err(ClientError::Spawn)?;
         let mut stdin = child.stdin.take().ok_or(ClientError::Closed)?;
@@ -292,19 +382,19 @@ impl ClaudeSession {
             pending: pending.clone(),
             ev_tx: ev_tx.clone(),
             handler,
-            servers: Arc::new(opts.sdk_mcp_servers.clone()),
+            servers: Arc::new(servers),
             trace: trace.clone(),
-            strict: opts.strict,
+            strict,
             child: child.clone(),
         };
         tasks.push(tokio::spawn(read_loop(stdout, ctx)));
 
         let mut session = Self { tx, pending, events, child, tasks, init_response: Value::Null, stderr_tail };
-        let init = session.request_value(opts.initialize_request(), Duration::from_secs(60)).await?;
+        let init = session.request_value(initialize, Duration::from_secs(60)).await?;
         if let Some(v) = init.get("claude_code_version").and_then(Value::as_str)
             && !protocol::is_verified_version(v) {
                 let _ = ev_tx.send(Event::VersionUnverified(v.to_string()));
-                if opts.strict {
+                if strict {
                     session.close().await;
                     return Err(ClientError::Control(format!("CLI version {v} is not verified")));
                 }
@@ -348,6 +438,11 @@ impl ClaudeSession {
         self.tx.send(Out::Line(line)).map_err(|_| ClientError::Closed)
     }
 
+    /// Writes one raw stream-json line (a complete user message as the SDK builds it).
+    pub fn send_raw(&self, message: &Value) -> Result<(), ClientError> {
+        self.tx.send(Out::Line(message.to_string())).map_err(|_| ClientError::Closed)
+    }
+
     pub async fn interrupt(&self) -> Result<Value, ClientError> {
         self.request("interrupt", json!({})).await
     }
@@ -369,11 +464,17 @@ impl ClaudeSession {
         let _ = self.tx.send(Out::CloseInput);
     }
 
+    /// Hands the event stream to a pump task, so the session can be shared (`Arc`) for control requests.
+    pub fn take_events(&mut self) -> mpsc::UnboundedReceiver<Event> {
+        let (_tx, rx) = mpsc::unbounded_channel();
+        std::mem::replace(&mut self.events, rx)
+    }
+
     pub async fn next_event(&mut self) -> Option<Event> {
         self.events.recv().await
     }
 
-    pub async fn close(&mut self) {
+    pub async fn close(&self) {
         self.end_input();
         let _ = self.child.lock().await.start_kill();
         for t in &self.tasks {
@@ -481,27 +582,16 @@ async fn handle_cli_request(
         "can_use_tool" => {
             let tool_use_id = req.get("tool_use_id").and_then(Value::as_str).unwrap_or("").to_string();
             let input = req.get("input").cloned().unwrap_or(Value::Null);
-            let d = handler
-                .can_use_tool(CanUseToolRequest {
+            let _ = &input;
+            Ok(handler
+                .can_use_tool_raw(CanUseToolRequest {
                     request_id: request_id.to_string(),
                     tool_name: req.get("tool_name").and_then(Value::as_str).unwrap_or("").to_string(),
-                    input: input.clone(),
-                    tool_use_id: tool_use_id.clone(),
+                    input,
+                    tool_use_id,
                     raw: req.clone(),
                 })
-                .await;
-            Ok(match d {
-                PermissionDecision::Allow { updated_input } => {
-                    json!({"behavior":"allow","updatedInput":updated_input.unwrap_or(input),"toolUseID":tool_use_id})
-                }
-                PermissionDecision::Deny { message, interrupt } => {
-                    let mut v = json!({"behavior":"deny","message":message,"toolUseID":tool_use_id});
-                    if interrupt {
-                        v["interrupt"] = json!(true);
-                    }
-                    v
-                }
-            })
+                .await)
         }
         "hook_callback" => {
             let id = req.get("callback_id").and_then(Value::as_str).unwrap_or("");
