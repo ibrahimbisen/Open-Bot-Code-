@@ -10,9 +10,9 @@
   Do not edit other crates or shared files (`src/main/rust-bridge/index.ts`, `package.json`) unless your brief says so.
 - This Mac has 8 GB RAM and runs many agents. Run EVERY heavy command (cargo build/check/test/clippy, vitest, typecheck, tauri dev/build,
   browsers) through `/Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh <command...>`, one at a time.
-  Use your own target dir outside the repo: `export CARGO_TARGET_DIR=/Users/ibrahimbisen/CodeBot/cargo-target/<your-id>`.
+  Use the ONE shared target dir outside the repo (builds are serialized by the lock, so sharing is safe and saves disk): `export CARGO_TARGET_DIR=/Users/ibrahimbisen/CodeBot/cargo-target/shared`.
   The disk is nearly full: also `export CARGO_PROFILE_DEV_DEBUG=line-tables-only CARGO_PROFILE_TEST_DEBUG=line-tables-only`,
-  never build release unless your brief asks, and delete your target dir (`rm -rf $CARGO_TARGET_DIR`) after your final checks.
+  never build release unless your brief asks. Never delete the shared target dir. If the disk has under 3 GB free (`df -h ~`), stop building and report it.
 - Everything new stays behind a feature flag that is off by default. Cross-platform code only (macOS, Windows, Linux).
   No calls to upstream servers. Spend no real model tokens except tiny haiku smoke tests your brief allows.
 - Use Haiku subagents (Agent tool, model "haiku") only for mechanical work: reading/summarizing many files, repetitive conversions,
