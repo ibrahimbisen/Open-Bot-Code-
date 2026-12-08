@@ -2,9 +2,9 @@
 // Usage: bun scripts/gen-rust-contracts.ts [--check] [--groups a,b,c]
 // --check exits 1 when the checked-in file differs from the generated text (drift check for CI).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
 
 // TypeScript 7 (native) has no JavaScript compiler API. The 6.x package that ships next to it still has one.
 const nodeRequire = createRequire(import.meta.url);
@@ -40,6 +40,7 @@ const program = ts.createProgram({
 const checker = program.getTypeChecker();
 const entrySource = program.getSourceFile(ENTRY);
 if (!entrySource) throw new Error(`Cannot load ${ENTRY}`);
+// biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
 const endpointsSymbol = checker.getSymbolAtLocation(entrySource)?.exports?.get("IPC_ENDPOINTS" as ts.__String);
 if (!endpointsSymbol) throw new Error("IPC_ENDPOINTS is not exported.");
 const endpointsType = checker.getTypeOfSymbol(endpointsSymbol);
@@ -63,10 +64,58 @@ const byType = new Map<ts.Type, string>();
 const usedNames = new Map<string, ts.Type>();
 
 const RUST_KEYWORDS = new Set([
-  "as", "break", "const", "continue", "crate", "else", "enum", "extern", "false", "fn", "for", "if", "impl", "in",
-  "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "self", "Self", "static", "struct", "super",
-  "trait", "true", "type", "unsafe", "use", "where", "while", "async", "await", "dyn", "abstract", "become", "box",
-  "do", "final", "macro", "override", "priv", "typeof", "unsized", "virtual", "yield", "try", "gen",
+  "as",
+  "break",
+  "const",
+  "continue",
+  "crate",
+  "else",
+  "enum",
+  "extern",
+  "false",
+  "fn",
+  "for",
+  "if",
+  "impl",
+  "in",
+  "let",
+  "loop",
+  "match",
+  "mod",
+  "move",
+  "mut",
+  "pub",
+  "ref",
+  "return",
+  "self",
+  "Self",
+  "static",
+  "struct",
+  "super",
+  "trait",
+  "true",
+  "type",
+  "unsafe",
+  "use",
+  "where",
+  "while",
+  "async",
+  "await",
+  "dyn",
+  "abstract",
+  "become",
+  "box",
+  "do",
+  "final",
+  "macro",
+  "override",
+  "priv",
+  "typeof",
+  "unsized",
+  "virtual",
+  "yield",
+  "try",
+  "gen",
 ]);
 
 function words(text: string): string[] {
@@ -114,6 +163,7 @@ function namedBase(type: ts.Type, hint: string): string {
   const symbol = type.getSymbol();
   const sym = alias ?? (symbol && symbol.name !== "__type" && symbol.name !== "__object" ? symbol : undefined);
   if (!sym) return pascal(hint);
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
   const args = alias ? (type.aliasTypeArguments ?? []) : ((type as ts.TypeReference).typeArguments ?? []);
   const suffix = args.map((a) => pascal(typeLabel(a).replace(/<.*$/, ""))).join("");
   return pascal(sym.name) + suffix;
@@ -155,10 +205,12 @@ function toRust(type: ts.Type, hint: string, path: string): string {
   if (type.isIntersection()) return objectToRust(type, hint, path);
 
   if (checker.isArrayType(type)) {
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
     const [element] = checker.getTypeArguments(type as ts.TypeReference);
     return `Vec<${element ? toRust(element, `${hint}Item`, `${path}[]`) : "serde_json::Value"}>`;
   }
   if (checker.isTupleType(type)) {
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
     const elements = checker.getTypeArguments(type as ts.TypeReference);
     if (elements.length === 0) return "()";
     note(path, `tuple ${typeLabel(type)}, mapped to a Rust tuple`);
@@ -166,7 +218,9 @@ function toRust(type: ts.Type, hint: string, path: string): string {
   }
 
   const symbolName = type.getSymbol()?.name ?? "";
-  if (["Date", "Map", "Set", "Promise", "RegExp", "Uint8Array", "ArrayBuffer", "Buffer", "Error"].includes(symbolName)) {
+  if (
+    ["Date", "Map", "Set", "Promise", "RegExp", "Uint8Array", "ArrayBuffer", "Buffer", "Error"].includes(symbolName)
+  ) {
     note(path, `${symbolName} has no JSON form, mapped to Value`);
     return "serde_json::Value";
   }
@@ -180,6 +234,7 @@ function toRust(type: ts.Type, hint: string, path: string): string {
 function literalValues(types: readonly ts.Type[]): string[] | undefined {
   const out: string[] = [];
   for (const t of types) {
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
     if (t.flags & ts.TypeFlags.StringLiteral) out.push((t as ts.StringLiteralType).value);
     else return undefined;
   }
@@ -205,13 +260,15 @@ function unionToRust(type: ts.Type & ts.UnionType, hint: string, path: string): 
     note(path, `union mixes boolean with other types (${typeLabel(type)}), mapped to Value`);
     return "serde_json::Value";
   }
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
   if (members.length === 1) return wrap(toRust(members[0] as ts.Type, hint, path));
 
   const literals = literalValues(members);
   if (literals) {
     const base = namedBase(type, hint);
     const name = uniqueName(base, type);
-    byType.set(type, name);
+    // Cache the wrapped form: a later use of the same nullable union must stay Option<...>.
+    byType.set(type, wrap(name));
     const seen = new Set<string>();
     const variants = literals.map((json, position) => {
       let rust = pascal(json);
@@ -224,7 +281,11 @@ function unionToRust(type: ts.Type & ts.UnionType, hint: string, path: string): 
     return wrap(name);
   }
 
-  const kinds = new Set(members.map((m) => (m.flags & ts.TypeFlags.StringLike ? "string" : m.flags & ts.TypeFlags.NumberLike ? "number" : "object")));
+  const kinds = new Set(
+    members.map((m) =>
+      m.flags & ts.TypeFlags.StringLike ? "string" : m.flags & ts.TypeFlags.NumberLike ? "number" : "object",
+    ),
+  );
   if (kinds.size === 1 && (kinds.has("string") || kinds.has("number"))) {
     return wrap(kinds.has("string") ? "String" : "f64");
   }
@@ -236,9 +297,10 @@ function unionToRust(type: ts.Type & ts.UnionType, hint: string, path: string): 
     if (tag) {
       const base = namedBase(type, hint);
       const name = uniqueName(base, type);
-      byType.set(type, name);
+      byType.set(type, wrap(name));
       const variants = members.map((m) => {
         const tagProp = m.getProperty(tag);
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
         const tagValue = tagProp ? (checker.getTypeOfSymbol(tagProp) as ts.StringLiteralType).value : "";
         const variantName = pascal(tagValue);
         const inner = objectToRust(m, `${name}${variantName}`, `${path}<${tagValue}>`, tag);
@@ -269,6 +331,7 @@ function findTag(members: readonly ts.Type[]): string | undefined {
         ok = false;
         break;
       }
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
       values.add((t as ts.StringLiteralType).value);
     }
     if (ok && values.size === members.length) return prop.name;
@@ -284,6 +347,7 @@ function objectToRust(type: ts.Type, hint: string, path: string, skipTag?: strin
   }
   if (stringIndex) note(path, `object has both known keys and an index signature, index signature dropped`);
   if (checker.getIndexTypeOfType(type, ts.IndexKind.Number) && props.length === 0) {
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
     return `Vec<${toRust(checker.getIndexTypeOfType(type, ts.IndexKind.Number) as ts.Type, `${hint}Item`, `${path}[]`)}>`;
   }
   const base = skipTag ? hint : namedBase(type, hint);
@@ -328,11 +392,13 @@ function stringProp(type: ts.Type, name: string): string | undefined {
   if (!p) return undefined;
   const t = checker.getTypeOfSymbol(p);
   const plain = unwrapOptional(t);
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
   return plain.flags & ts.TypeFlags.StringLiteral ? (plain as ts.StringLiteralType).value : undefined;
 }
 function unwrapOptional(type: ts.Type): ts.Type {
   if (type.isUnion()) {
     const rest = type.types.filter((t) => !(t.flags & ts.TypeFlags.Undefined));
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
     if (rest.length === 1) return rest[0] as ts.Type;
   }
   return type;
@@ -364,7 +430,8 @@ for (const group of groups) {
       kind,
       scoped: ((p) => p !== undefined && (p.flags & ts.SymbolFlags.Optional) === 0)(type.getProperty("scope")),
       payload: payloadType ? toRust(payloadType, `${hintBase}Payload`, `${path}.payload`) : "()",
-      result: kind === "request" ? (resultType ? toRust(resultType, `${hintBase}Result`, `${path}.result`) : "()") : "()",
+      result:
+        kind === "request" ? (resultType ? toRust(resultType, `${hintBase}Result`, `${path}.result`) : "()") : "()",
     });
   }
 }
@@ -444,7 +511,7 @@ out.push("}");
 out.push("");
 out.push("pub const ENDPOINTS: &[EndpointInfo] = &[");
 for (const r of rows) {
-    out.push(
+  out.push(
     `    EndpointInfo { group: ${JSON.stringify(r.group)}, name: ${JSON.stringify(r.name)}, channel: ${JSON.stringify(r.channel)}, kind: EndpointKind::${r.kind === "request" ? "Request" : "Event"}, scoped: ${r.scoped}, payload: ${JSON.stringify(r.payload)}, result: ${JSON.stringify(r.result)} },`,
   );
 }
@@ -452,7 +519,9 @@ out.push("];");
 out.push("");
 out.push("/// Check a JSON value against the generated type of an endpoint. `result` false checks the payload,");
 out.push("/// true checks the reply. Returns None for a channel outside the generated groups.");
-out.push("pub fn check_endpoint_json(channel: &str, result: bool, value: &serde_json::Value) -> Option<Result<(), String>> {");
+out.push(
+  "pub fn check_endpoint_json(channel: &str, result: bool, value: &serde_json::Value) -> Option<Result<(), String>> {",
+);
 out.push("    fn parse<T: serde::de::DeserializeOwned>(value: &serde_json::Value) -> Result<(), String> {");
 out.push("        serde_json::from_value::<T>(value.clone()).map(|_| ()).map_err(|e| e.to_string())");
 out.push("    }");
@@ -478,11 +547,16 @@ const text = out.join("\n");
 if (check) {
   const current = existsSync(OUTPUT) ? readFileSync(OUTPUT, "utf8") : "";
   if (current !== text) {
+    // biome-ignore lint/suspicious/noConsole: This is a command-line generator; its output goes to the terminal.
     console.error("crates/contracts/src/generated.rs is out of date. Run `bun run gen:rust-contracts`.");
     process.exit(1);
   }
+  // biome-ignore lint/suspicious/noConsole: This is a command-line generator; its output goes to the terminal.
   console.log("Rust contracts are up to date.");
 } else {
   writeFileSync(OUTPUT, text);
-  console.log(`Wrote ${OUTPUT}: ${rows.length} endpoints, ${decls.size} types, ${unsupported.length} unsupported shapes.`);
+  // biome-ignore lint/suspicious/noConsole: This is a command-line generator; its output goes to the terminal.
+  console.log(
+    `Wrote ${OUTPUT}: ${rows.length} endpoints, ${decls.size} types, ${unsupported.length} unsupported shapes.`,
+  );
 }

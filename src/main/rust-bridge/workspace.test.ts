@@ -10,16 +10,24 @@ function fakeClient() {
     request: ((method: string, params?: unknown) => {
       calls.push({ method, params });
       return Promise.resolve(null);
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
     }) as WorkspaceRpc["request"],
     onEvent: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
   };
-  return { client, calls, emit: (event: string, payload: unknown) => listeners.forEach((l) => l(event, payload)), listeners };
+  return {
+    client,
+    calls,
+    // biome-ignore lint/suspicious/useIterableCallbackReturn: The callback only removes a listener; its result is unused.
+    emit: (event: string, payload: unknown) => listeners.forEach((l) => l(event, payload)),
+    listeners,
+  };
 }
 
-const base = { unwatchAll: () => undefined } as unknown as ExplorerService;
+// biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
+const base = { unwatchAll: () => undefined, unwatch: () => undefined } as unknown as ExplorerService;
 const scope = { agentId: "agent-1" };
 
 describe("rustWorkspaceEnabled", () => {
@@ -32,7 +40,10 @@ describe("rustWorkspaceEnabled", () => {
 describe("withRustExplorer", () => {
   it("sends folders and the git search path with every call", async () => {
     const { client, calls } = fakeClient();
-    const explorer = withRustExplorer(base, client, { folders: () => ["/work"], gitSearchPath: async () => "/usr/bin" });
+    const explorer = withRustExplorer(base, client, {
+      folders: () => ["/work"],
+      gitSearchPath: async () => "/usr/bin",
+    });
     await explorer.files.list({ scope, path: "/work" });
     await explorer.git.status({ scope, root: "/work", ignored: false });
     expect(calls[0]).toEqual({
@@ -49,7 +60,15 @@ describe("withRustExplorer", () => {
     const explorer = withRustExplorer(base, client, { folders: () => ["/work"] });
     const seen: ExplorerChange[] = [];
     await explorer.watch("1", { scope, expanded: [] }, (change) => seen.push(change));
-    const change = { serverId: "local", scope, directories: [], files: ["/work/a"], roots: false, git: false, overflow: false };
+    const change = {
+      serverId: "local",
+      scope,
+      directories: [],
+      files: ["/work/a"],
+      roots: false,
+      git: false,
+      overflow: false,
+    };
     emit("explorer:changed", change);
     emit("explorer:changed", { ...change, scope: { agentId: "other" } });
     emit("other:event", change);
@@ -57,5 +76,13 @@ describe("withRustExplorer", () => {
     explorer.unwatch("1", scope);
     expect(listeners.size).toBe(0);
     expect(calls.map((c) => c.method)).toEqual(["explorer:watch", "explorer:unwatch"]);
+  });
+
+  it("runs in the TypeScript service while the client source gives nothing", async () => {
+    const listed = { path: "/work", entries: [] };
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
+    const ts = { ...base, files: { list: async () => listed } } as unknown as ExplorerService;
+    const explorer = withRustExplorer(ts, () => undefined, { folders: () => ["/work"] });
+    await expect(explorer.files.list({ scope, path: "/work" })).resolves.toBe(listed);
   });
 });

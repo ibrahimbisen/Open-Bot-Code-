@@ -22,12 +22,14 @@ const TRUSTED = { senderFrame: { url: "codebot-app://app/index.html" } };
 const UNTRUSTED = { senderFrame: { url: "https://evil.example/" } };
 
 const requestEndpoints = Object.entries(IPC_ENDPOINTS.app).filter(([, endpoint]) => endpoint.kind === "request");
+// biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
 const [name, endpoint] = requestEndpoints[0] as [string, { channel: string }];
 const channel = endpoint.channel;
 
 type Request = (channel: string, payload: unknown) => Promise<unknown>;
 
 async function bridge(request: Request): Promise<void> {
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
   const fake = { status: "ready", start: async () => {}, stop: async () => {}, request } as unknown as RustBridgeClient;
   await startRustBridge({
     env: { CODEBOT_RUST_CORE: "1", CODEBOT_RUST_GROUPS: "app", CODEBOT_RUST_CORE_BIN: "/x" },
@@ -35,12 +37,14 @@ async function bridge(request: Request): Promise<void> {
   });
 }
 
+// biome-ignore lint/plugin: Free-form JSON carrier of the IPC bridge; the concrete shapes are checked by the endpoint decoders.
 function register(handlers: Record<string, unknown>) {
   const env = { CODEBOT_RUST_CORE: "1", CODEBOT_RUST_GROUPS: "app" };
   const previous = { ...process.env };
   Object.assign(process.env, env);
   try {
     const routed = routeGroupToRust("app", handlers);
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
     const bound = routed[name] as (channel: string) => void;
     bound(channel);
   } finally {

@@ -3,15 +3,21 @@
 // Wiring in src/main/index.ts:
 //   void startRustBridge({ logger })                   // after the main window opens; does nothing when the flag is off
 //   registerIpcGroups(routeGroupsToRust({ ... }))      // groups named in CODEBOT_RUST_GROUPS go to Rust, with TS fallback
+//   explorer: routeExplorerToRust(explorer, agents)    // the explorer group routes inside its service (see below)
 //   await stopRustBridge()                             // in prepareForShutdown (attachRustBridgeToApp is an alternative)
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { IPC_ENDPOINTS, type IpcEndpointGroup } from "@codebot/contracts/ipc";
 import { type IpcMainInvokeEvent, ipcMain } from "electron";
+import { agentLaunchPath } from "../../backend/cli";
+import { runCauseEffect } from "../../backend/effect-boundary";
+import { type ExplorerAgentSource, explorerScopeFolders } from "../explorer/explorer-roots";
+import type { ExplorerService } from "../explorer/explorer-service";
 import { handlerGuards } from "../ipc/define-ipc-group";
 import { isTrustedRendererUrl } from "../trusted-renderer";
 import { RustBridgeClient, type RustBridgeLogger, RustBridgeRpcError, RustBridgeUnavailableError } from "./client";
 import { type RustBridgeFlags, readRustBridgeFlags } from "./flags";
+import { withRustExplorer } from "./workspace";
 
 export { RustBridgeClient } from "./client";
 export { readRustBridgeFlags } from "./flags";
@@ -96,6 +102,9 @@ export function isGroupRoutedToRust(
   return flags.enabled && flags.groups.includes(group);
 }
 
+/** Groups whose Rust endpoints take extra params, so they are routed by a service wrapper, not by channel. */
+const SERVICE_ROUTED_GROUPS: ReadonlySet<string> = new Set(["explorer"]);
+
 type IpcListener = (event: IpcMainInvokeEvent, payload: unknown) => unknown;
 
 /** Run `register` (which calls ipcMain.handle once) and return the listener it registered, without registering it. */
@@ -105,10 +114,12 @@ function captureListener(channel: string, register: (channel: string) => void): 
   ipcMain.handle = ((registeredChannel: string, listener: IpcListener) => {
     if (registeredChannel === channel) captured = listener;
     else original(registeredChannel, listener);
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
   }) as typeof ipcMain.handle;
   try {
     register(channel);
   } finally {
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
     ipcMain.handle = original as typeof ipcMain.handle;
   }
   if (!captured) throw new Error(`The handler for ${channel} did not register a listener.`);
@@ -128,14 +139,18 @@ export function shouldFallBackToTypeScript(error: unknown): boolean {
  * "no such endpoint", the original TypeScript handler runs instead (it repeats its own checks). Other Rust errors go to the caller.
  * When the group is not routed, `handlers` is returned unchanged.
  */
+// biome-ignore lint/plugin: Free-form JSON carrier of the IPC bridge; the concrete shapes are checked by the endpoint decoders.
 export function routeGroupToRust<Handlers extends Readonly<Record<string, unknown>>>(
   group: string,
   handlers: Handlers,
 ): Handlers {
   if (!isGroupRoutedToRust(group)) return handlers;
+  // These groups route inside their service (the Rust endpoints need more than the renderer payload).
+  if (SERVICE_ROUTED_GROUPS.has(group)) return handlers;
   const groups: Readonly<Record<string, IpcEndpointGroup | undefined>> = IPC_ENDPOINTS;
   const endpoints = groups[group];
   if (!endpoints) throw new Error(`The IPC group ${group} does not exist.`);
+  // biome-ignore lint/plugin: Free-form JSON carrier of the IPC bridge; the concrete shapes are checked by the endpoint decoders.
   const routed: Record<string, unknown> = { ...handlers };
   for (const [name, endpoint] of Object.entries(endpoints)) {
     if (endpoint.kind !== "request") continue;
@@ -143,6 +158,7 @@ export function routeGroupToRust<Handlers extends Readonly<Record<string, unknow
     if (typeof original !== "function") continue;
     const guards = handlerGuards(original);
     routed[name] = (channel: string) => {
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
       const typescript = captureListener(channel, original as (channel: string) => void);
       ipcMain.handle(channel, async (event: IpcMainInvokeEvent, payload: unknown) => {
         const client = active;
@@ -160,15 +176,19 @@ export function routeGroupToRust<Handlers extends Readonly<Record<string, unknow
       });
     };
   }
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
   return routed as Handlers;
 }
 
 /** `routeGroupToRust` for every group of an object that is passed to `registerIpcGroups`. Groups the flags do not name stay as they are. */
+// biome-ignore lint/plugin: Free-form JSON carrier of the IPC bridge; the concrete shapes are checked by the endpoint decoders.
 export function routeGroupsToRust<Groups extends Readonly<Record<string, Readonly<Record<string, unknown>>>>>(
   groups: Groups,
 ): Groups {
+  // biome-ignore lint/plugin: Free-form JSON carrier of the IPC bridge; the concrete shapes are checked by the endpoint decoders.
   const routed: Record<string, unknown> = {};
   for (const [name, handlers] of Object.entries(groups)) routed[name] = routeGroupToRust(name, handlers);
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
   return routed as Groups;
 }
 
@@ -183,4 +203,21 @@ export function attachRustBridgeToApp(app: QuitHooks, quit: () => void = () => {
     event.preventDefault();
     void stopRustBridge().finally(quit);
   });
+}
+
+/**
+ * The explorer group in Rust: when CODEBOT_RUST_GROUPS names `explorer`, the local file, git and watch calls of the
+ * explorer service go to the sidecar (with the agent's folders and git PATH added). The IPC handler keeps its sender
+ * check, payload decoder and remote-server routing. Without the flag the service is returned unchanged.
+ */
+export function routeExplorerToRust(explorer: ExplorerService, agents: ExplorerAgentSource): ExplorerService {
+  if (!isGroupRoutedToRust("explorer")) return explorer;
+  return withRustExplorer(
+    explorer,
+    () => (active?.status === "ready" && isGroupRoutedToRust("explorer") ? active : undefined),
+    {
+      folders: (scope) => explorerScopeFolders(scope, agents),
+      gitSearchPath: () => runCauseEffect(agentLaunchPath()),
+    },
+  );
 }

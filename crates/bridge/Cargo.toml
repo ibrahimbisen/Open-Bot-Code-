@@ -22,7 +22,3 @@ codebot-contracts = { path = "../contracts" }
 [lib]
 name = "codebot_bridge"
 path = "src/lib.rs"
-
-[[bin]]
-name = "codebot-core"
-path = "src/main.rs"

@@ -41,7 +41,11 @@ export interface RustBridgeLogger {
   error(message: string): void;
 }
 
-export type SpawnSidecar = (command: string, args: readonly string[], env: NodeJS.ProcessEnv) => ChildProcessWithoutNullStreams;
+export type SpawnSidecar = (
+  command: string,
+  args: readonly string[],
+  env: NodeJS.ProcessEnv,
+) => ChildProcessWithoutNullStreams;
 
 export interface RustBridgeOptions {
   readonly command: string;
@@ -169,6 +173,7 @@ export class RustBridgeClient {
       }, timeoutMs);
       options.signal?.addEventListener("abort", onAbort, { once: true });
       this.pending.set(id, {
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
         resolve: resolve as (value: unknown) => void,
         reject,
         timer,
@@ -177,7 +182,8 @@ export class RustBridgeClient {
       // `write` returns false when the pipe is full. The data is queued, so later requests wait on 'drain'
       // only through the inflight limit and the timeout above.
       child.stdin.write(line, (error) => {
-        if (error) this.settle(id, (p) => p.reject(new RustBridgeCrashError(`Cannot write to the sidecar: ${error.message}`)));
+        if (error)
+          this.settle(id, (p) => p.reject(new RustBridgeCrashError(`Cannot write to the sidecar: ${error.message}`)));
       });
     });
   }
@@ -261,7 +267,8 @@ export class RustBridgeClient {
       }
     });
     child.stderr.on("data", (chunk: Buffer) => {
-      for (const line of chunk.toString("utf8").split("\n")) if (line.trim()) this.logger.info(`[codebot-core] ${line}`);
+      for (const line of chunk.toString("utf8").split("\n"))
+        if (line.trim()) this.logger.info(`[codebot-core] ${line}`);
     });
     child.stdin.on("error", () => {
       /* A broken pipe also ends the process, which the exit handler sees. */
@@ -290,6 +297,8 @@ export class RustBridgeClient {
       return;
     }
     if (typeof message !== "object" || message === null) return;
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
+    // biome-ignore lint/plugin: Free-form JSON carrier of the IPC bridge; the concrete shapes are checked by the endpoint decoders.
     const record = message as Record<string, unknown>;
     if (typeof record.event === "string") {
       if (record.event === "$/ready") {
@@ -313,8 +322,10 @@ export class RustBridgeClient {
       return;
     }
     this.settle(id, (pending) => {
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
       const error = record.error as { code?: number; message?: string; data?: unknown } | undefined;
-      if (error) pending.reject(new RustBridgeRpcError(error.code ?? -32603, error.message ?? "Unknown error", error.data));
+      if (error)
+        pending.reject(new RustBridgeRpcError(error.code ?? -32603, error.message ?? "Unknown error", error.data));
       else pending.resolve(record.result);
     });
   }

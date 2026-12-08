@@ -171,7 +171,7 @@ import { createRendererForwarders } from "./renderer-forwarders";
 import { sendToRenderer } from "./renderer-ipc";
 import { RoutineWake } from "./routine-wake";
 import { RunMarker, type UncleanExitProperties } from "./run-marker";
-import { routeGroupsToRust, startRustBridge, stopRustBridge } from "./rust-bridge";
+import { routeExplorerToRust, routeGroupsToRust, startRustBridge, stopRustBridge } from "./rust-bridge";
 import { memberAuditName } from "./server-audit-store";
 import { takeServerModeEnvironment } from "./server-mode";
 import { type ServerSafeMode, safeModeMarkerDirectory, startServerSafeMode } from "./server-safe-mode";
@@ -980,7 +980,7 @@ function registerIpcHandlers({
       ...routineFeedIpcHandlers({ routineFeed }),
       ...eventsIpcHandlers({ events, remoteServers }),
       ...explorerIpcHandlers({
-        explorer,
+        explorer: routeExplorerToRust(explorer, service),
         remoteServers,
         windowOf: (contents) => BrowserWindow.fromWebContents(contents),
       }),

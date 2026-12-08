@@ -1,0 +1,27 @@
+[package]
+name = "codebot-core"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The codebot-core sidecar binary: the bridge server plus the workspace, catalog and os services"
+
+[lints]
+workspace = true
+
+[dependencies]
+codebot-bridge = { path = "../bridge" }
+codebot-workspace = { path = "../workspace" }
+codebot-catalog = { path = "../catalog" }
+codebot-os = { path = "../os" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+serde_json = "1"
+tracing = "0.1"
+
+[lib]
+name = "codebot_core"
+path = "src/lib.rs"
+
+[[bin]]
+name = "codebot-core"
+path = "src/main.rs"

@@ -1210,7 +1210,7 @@ pub struct ExplorerGitFile {
     #[serde(rename = "relativePath")]
     pub relative_path: String,
     pub index: Option<ExplorerGitFileIndex>,
-    pub worktree: ExplorerGitFileIndex,
+    pub worktree: Option<ExplorerGitFileIndex>,
     #[serde(rename = "originalPath")]
     pub original_path: Option<String>,
     pub directory: bool,
