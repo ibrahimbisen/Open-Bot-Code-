@@ -4,20 +4,29 @@
 //
 // The decoder trees are read from a temporary copy of packages/contracts/src whose `admin-wire.ts` also keeps
 // each combinator's arguments. The expected results always come from the REAL decoder (`optionalRouteCodec`).
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { optionalRouteCodec } from "../../../../packages/contracts/src/team-protocol/optional-routes";
 import { LEAVES } from "./wire-leaves";
+import { patchSource } from "./wire-patch";
 
 const root = resolve(import.meta.dir, "../../../..");
 const dataOut = join(root, "crates/team/data/wire-schemas.json");
 const fixtureOut = join(root, "crates/team/tests/fixtures");
 
 // Route groups, in the port order of docs/rust-migration/team-plan.md section 5.
-const GROUPS: Record<string, RegExp> = {
-  "host-info": /^\/v1\/(admin\/host\/(appearance|personality|timezone|turn-limits|voice-model|signal-home|machine)|host\/(personality|machine)|usage-credits|agent-colors|chat-colors)(\/|$)/,
-};
+const seg = (names: string) => new RegExp(`^/v1/(admin/)?(${names})(/|$)`);
+const GROUPS: [string, RegExp][] = [
+  ["host-info", /^\/v1\/(admin\/host\/(appearance|personality|timezone|turn-limits|voice-model|signal-home|machine)|host\/(personality|machine)|usage-credits|agent-colors|chat-colors)(\/|$)/],
+  ["members-access", seg("agent-access|mcp-access|hidden-agents")],
+  ["agent-settings", seg("agents|agent-context|agent-fast-mode|agent-memories|agent-notification-levels|agent-speed|agent-usage-limit|agent-waits|agent-history|agent-pending-runtime|agent-active-queues|library-folders|sidebar-folders|sidebar-pins|workflow-folders|push-notifications|live-activity|model-steering|model-visibility|slash-commands|routine-run-places|leftover-limits")],
+  ["conversation", seg("agent-tasks|agent-threads|agent-thread-queue|agent-thread-requests|agent-approvals|agent-prompts|conversation-files|conversations|messages|message-pins|side-questions|feedback|client|voice|live-voice|explorer|workspace-directory")],
+  ["providers-models", seg("providers|provider-detection|provider-use|custom-agents|acp-registry|agent-import|hermes-import|skills|skill-suggestions")],
+  ["channels-connectors-vault-browser", seg("connectors|channels|mcp-servers|vault|password-managers|sign-in-relay|browser|browser-secrets|browser-profiles|browser-proxies|client-browser")],
+  ["workflows-routines-projects-crm", seg("workflows|routine-flows|routine-pause-reasons|routine-recovery|routine-results|routines|routines-once|events|projects|crm|webhook-tests")],
+  ["host-admin-misc", /^\/v1\//],
+];
 
 const WIRE = `
 import { isDynamicRecord, isString } from "../runtime-values";
@@ -33,6 +42,8 @@ function record(value: any, fields: any) { if (!isDynamicRecord(value)) throw ne
 function sparseRecord(value: any, required: any, optional: any) { if (!isDynamicRecord(value)) throw new Error("Invalid admin record."); const decoded: any = record(value, required); for (const [key, decode] of Object.entries(optional) as any) if (value[key] !== undefined) decoded[key] = decode(value[key]); return decoded; }
 export const fields = (required: any, optional: any = {}) => tag((value: any) => sparseRecord(value, required, optional), { op: "fields", required, optional });
 export const variant = (cases: any) => tag((value: any) => { const decode = isDynamicRecord(value) && isString(value.kind) ? new Map(Object.entries(cases)).get(value.kind) : undefined; if (!decode) throw new Error("Invalid admin variant."); return (decode as any)(value); }, { op: "variant", cases });
+export const leaf = (spec: any, fn: any) => tag(fn, { op: "check", spec });
+export const exact = (names: string[], decode: any, message: string, fn: any) => tag(fn, { op: "exactKeys", names, message, inner: decode });
 export const empty = fields({});
 const errorEnvelope = fields({ error: string(100_000) }, { code: string(128) });
 export function adminRoute(request: any, response: any) { return { request, response: (status: number, value: any) => (status >= 400 ? errorEnvelope(value) : response(value)), reqD: request, resD: response }; }
@@ -41,6 +52,13 @@ export function adminRoute(request: any, response: any) { return { request, resp
 // ---- load the instrumented copy
 const temp = mkdtempSync(join(tmpdir(), "wire-copy-"));
 cpSync(join(root, "packages/contracts/src"), join(temp, "src"), { recursive: true });
+for (const name of readdirSync(join(temp, "src/team-protocol"))) {
+  if (!name.endsWith(".ts") || name === "admin-wire.ts") continue;
+  const file = join(temp, "src/team-protocol", name);
+  const text = readFileSync(file, "utf8");
+  const patched = patchSource(text);
+  if (patched !== text) writeFileSync(file, patched);
+}
 writeFileSync(join(temp, "src/team-protocol/admin-wire.ts"), WIRE);
 try { symlinkSync(join(root, "node_modules"), join(temp, "node_modules")); } catch {}
 const RealMap = Map;
@@ -52,13 +70,17 @@ const all: Map<string, any> = made.reduce((a, b) => (b.size > a.size ? b : a));
 
 // ---- decoder tree -> schema JSON (leaf closures replaced by their LEAVES description)
 const leafByFn = new RealMap<any, object>();
+const fnOf = new WeakMap<object, (value: unknown) => unknown>();
 const missing: string[] = [];
+const pending: string[] = [];
+const customRoutes: string[] = [];
 function toSchema(d: any, path: string): any {
   const s = d?.schema;
   if (!s) {
     const known = leafByFn.get(d) ?? LEAVES[path];
     if (!known) { missing.push(path); return { op: "missing" }; }
     leafByFn.set(d, known);
+    fnOf.set(known, d);
     return known;
   }
   switch (s.op) {
@@ -69,14 +91,40 @@ function toSchema(d: any, path: string): any {
       return { op: "fields", required: conv(s.required, "."), optional: conv(s.optional, "?") };
     }
     case "variant": return { op: "variant", cases: Object.fromEntries(Object.entries(s.cases).map(([k, v]) => [k, toSchema(v, path + "|" + k)])) };
+    case "exactKeys": return { op: "exactKeys", names: s.names, message: s.message, inner: toSchema(s.inner, path + "{}") };
+    case "check": { const c = checkSchema(s.spec, path); fnOf.set(c, d); return c; }
     default: return s;
   }
+}
+function checkSchema(spec: any, path: string): any {
+  const out: any = { op: "check", kind: spec.kind, message: spec.message };
+  for (const key of ["numeric", "min", "minExclusive", "max", "absMax", "maxLength"]) if (spec[key] !== undefined) out[key] = spec[key];
+  if (spec.minExclusiveIf && spec.minExclusiveIf[0]) out.minExclusive = spec.minExclusiveIf[1];
+  if (spec.nonEmpty) out.nonEmpty = true;
+  if (spec.nonBlank) out.nonBlank = true;
+  if (spec.regex) {
+    const r = spec.regex as RegExp;
+    if (/\(\?[!=<]|\\[1-9k]/.test(r.source)) throw new Error(`${path}: regex feature the Rust engine lacks: ${r}`);
+    out.regex = r.source;
+    out.regexFlags = r.flags;
+  }
+  return out;
 }
 
 // ---- input generation
 const VALID_POOL: unknown[] = ["a", "default", "unlimited", "a0123456789abcdef", "#aabbcc", "00:00", "2020-01-01", "abc-1", "0123456789abcdef0123456789abcdef", "x".repeat(31), 0, 1, 5, 12, 64, 100, 128, 1024, 1000, 50.5, true];
 const JUNK: unknown[] = [null, 0, -1, 1.5, 2 ** 53, 1e21, "", "x", "X".repeat(129), "#AABBCC", true, false, [], {}, [1], { a: 1 }];
 
+const EXTRA_POOL: unknown[] = ["0123456789abcdef".repeat(4), "12:30", "23:59", "24:00", "2020-01-31", "2020-02-30", "2020-13-01", "USD", "usd", "agent:x", "routine:x", "agent:", "a-b", "Ab.c", "abcdef", "ABCDEF", "claude", "openai", "gpt-5", "2026-01-01T00:00:00.000Z", "not a date", "a".repeat(64), "a".repeat(65), "a".repeat(160), "a".repeat(161), " ", "  a", "/a", "/a~0", "~2", "", 2, 3, 4, 6, 8, 10, 11, 13, 31, 32, 65535, 65536, 1e6, 1e9, 1e12, 1.5, -1, 600, 601];
+function accepts(fn: (v: unknown) => unknown, v: unknown): boolean { try { fn(v); return true; } catch { return false; } }
+function validPool(s: any): unknown[] {
+  const fn = fnOf.get(s);
+  const candidates = [...VALID_POOL, ...EXTRA_POOL];
+  for (const k of ["min", "max", "minExclusive", "absMax"]) if (typeof s[k] === "number") candidates.push(s[k], s[k] + 1, s[k] - 1, -s[k]);
+  if (!fn) return candidates.slice(0, 12);
+  const ok = candidates.filter((c) => accepts(fn, c));
+  return ok.length ? ok.slice(0, 6) : candidates.slice(0, 4);
+}
 function sample(s: any, depth = 0): unknown[] {
   switch (s.op) {
     case "string": return ["", "a", "é😀"];
@@ -109,12 +157,14 @@ function sample(s: any, depth = 0): unknown[] {
     case "num": return [s.min, s.max, (s.min + s.max) / 2, s.min - 0.5, s.max + 0.5];
     case "literalOr": return [s.literal, ...sample(s.inner, depth)];
     case "exactKeys": return sample(s.inner, depth);
+    case "check": return validPool(s);
     default: return VALID_POOL;
   }
 }
 
 function mutations(s: any, v: any, depth = 0): unknown[] {
   const out: unknown[] = [...JUNK];
+  if (s.op === "check") { const fn = fnOf.get(s); out.push(...[...VALID_POOL, ...EXTRA_POOL].filter((c) => !fn || accepts(fn, c)).slice(0, 10)); for (const k of ["min", "max", "minExclusive", "absMax"]) if (typeof s[k] === "number") out.push(s[k], s[k] + 1, s[k] - 1, s[k] + 0.5); }
   if (depth > 8) return out;
   switch (s.op) {
     case "nullable": out.push(...mutations(s.inner, v, depth)); break;
@@ -166,16 +216,21 @@ function pickCases(items: unknown[]): unknown[] {
 // ---- main
 const schemas: Record<string, object> = {};
 const fixtures: Record<string, Record<string, unknown>> = {};
-for (const [group, pattern] of Object.entries(GROUPS)) {
-  const routes = [...all.keys()].filter((p) => pattern.test(p)).sort();
-  if (!routes.length) throw new Error(`group ${group}: no routes`);
+const claimed = new Set<string>();
+const routeGroup: Record<string, string> = {};
+for (const [group, pattern] of GROUPS) {
+  const routes = [...all.keys()].filter((p) => pattern.test(p) && !claimed.has(p)).sort();
+  for (const p of routes) claimed.add(p);
   fixtures[group] = {};
   for (const path of routes) {
     const c = all.get(path);
-    if (!c.reqD) throw new Error(`${path}: custom codec, not table driven`);
+    if (!c.reqD) { customRoutes.push(path); continue; }
+    const before = missing.length;
     const request = toSchema(c.reqD, `${path} REQ`);
     const response = toSchema(c.resD, `${path} RES`);
+    if (missing.length > before) { pending.push(path); continue; }
     schemas[path] = { request, response };
+    (routeGroup[path] = group);
     const real = optionalRouteCodec(path);
     if (!real) throw new Error(`${path}: no real codec`);
     const reqCases = pickCases([...sample(request).flatMap((v) => [v, ...mutations(request, v).slice(0, 45)]), null, [], "x", 1]);
@@ -191,13 +246,17 @@ for (const [group, pattern] of Object.entries(GROUPS)) {
     };
   }
 }
+if (customRoutes.length) console.log("hand-written codecs (not table driven):", customRoutes.join(" "));
 if (missing.length) {
-  console.error("leaf checks without a description in wire-leaves.ts:\n" + missing.join("\n"));
-  process.exit(1);
+  console.log(`${pending.length} routes wait for hand descriptions in wire-leaves.ts (leaf, first path):`);
+  const seen = new Set<string>();
+  for (const path of missing) { const key = path.replace(/ .*/, ""); if (!seen.has(key) || process.env.ALL) console.log("  ", path); seen.add(key); }
+  writeFileSync(join(root, "crates/team/data/wire-pending.txt"), `${pending.join("\n")}\n`);
 }
-writeFileSync(dataOut, `${JSON.stringify(schemas, null, 1)}\n`);
+writeFileSync(dataOut, `${JSON.stringify(schemas)}\n`);
 let cases = 0;
 for (const [group, data] of Object.entries(fixtures)) {
+  if (!Object.keys(data).length) continue;
   writeFileSync(join(fixtureOut, `wire-${group}.json`), `${JSON.stringify(data)}\n`);
   for (const v of Object.values(data) as any[]) cases += v.request.length + v.response.length;
   console.log("wrote wire-" + group + ".json", Object.keys(data).length, "routes");

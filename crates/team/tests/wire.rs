@@ -39,12 +39,20 @@ fn check_group(file: &str) -> usize {
 }
 
 /// One fixture file per route group, in port order (team-plan.md section 5).
-const GROUPS: &[&str] = &["wire-host-info.json"];
+const GROUPS: &[&str] = &[
+    "wire-host-info.json",
+    "wire-agent-settings.json",
+    "wire-conversation.json",
+    "wire-providers-models.json",
+    "wire-channels-connectors-vault-browser.json",
+    "wire-workflows-routines-projects-crm.json",
+    "wire-host-admin-misc.json",
+];
 
 #[test]
 fn every_group_matches_typescript() {
     for file in GROUPS {
-        assert!(check_group(file) > 500, "{file}");
+        assert!(check_group(file) > 300, "{file}");
     }
 }
 

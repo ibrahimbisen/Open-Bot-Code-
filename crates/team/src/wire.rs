@@ -20,6 +20,95 @@ fn fail(message: &str) -> ProtocolError {
     ProtocolError::new(message)
 }
 
+/// A leaf check: the checks of `if (...) throw` in the TypeScript closure, all with one message.
+#[derive(Debug, Default)]
+pub struct Check {
+    pub text: bool,
+    pub message: String,
+    /// `isInteger`, `isSafeInteger` or `isFinite`.
+    pub numeric: Option<String>,
+    pub min: Option<f64>,
+    pub min_exclusive: Option<f64>,
+    pub max: Option<f64>,
+    pub abs_max: Option<f64>,
+    pub regex: Option<Regex>,
+    pub non_empty: bool,
+    pub non_blank: bool,
+    pub max_length: Option<usize>,
+}
+
+/// `String.prototype.trim` white space (differs from `char::is_whitespace`: no U+0085, with U+FEFF).
+fn js_space(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
+}
+
+impl Check {
+    fn run(&self, value: Option<&Value>) -> bool {
+        if self.text {
+            let Some(text) = value.and_then(Value::as_str) else { return false };
+            if self.regex.as_ref().is_some_and(|r| !r.is_match(text)) {
+                return false;
+            }
+            if self.non_empty && text.is_empty() {
+                return false;
+            }
+            if self.non_blank && text.trim_matches(js_space).is_empty() {
+                return false;
+            }
+            return self.max_length.is_none_or(|max| utf16_len(text) <= max);
+        }
+        let Some(n) = value.and_then(as_number) else { return false };
+        let class_ok = match self.numeric.as_deref() {
+            Some("isInteger") => n.is_finite() && n.fract() == 0.0,
+            Some("isSafeInteger") => is_safe_integer(n),
+            Some("isFinite") => n.is_finite(),
+            _ => true,
+        };
+        class_ok
+            && self.min.is_none_or(|m| n >= m)
+            && self.min_exclusive.is_none_or(|m| n > m)
+            && self.max.is_none_or(|m| n <= m)
+            && self.abs_max.is_none_or(|m| n.abs() <= m)
+    }
+}
+
+/// A JavaScript regular expression source in the Rust dialect (`\d` is ASCII only in JavaScript).
+fn js_regex(source: &str, flags: &str) -> std::result::Result<Regex, String> {
+    let mut text = String::new();
+    let (mut in_class, mut chars) = (false, source.chars());
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => match chars.next() {
+                Some('d') => text.push_str(if in_class { "0-9" } else { "[0-9]" }),
+                Some('/') => text.push('/'),
+                Some(next) => {
+                    text.push('\\');
+                    text.push(next);
+                }
+                None => text.push('\\'),
+            },
+            '[' if in_class => text.push_str("\\["),
+            '[' => {
+                in_class = true;
+                text.push('[');
+            }
+            ']' if in_class => {
+                in_class = false;
+                text.push(']');
+            }
+            '&' | '~' if in_class => {
+                text.push('\\');
+                text.push(c);
+            }
+            other => text.push(other),
+        }
+    }
+    if flags.contains('i') {
+        text = format!("(?i){text}");
+    }
+    Regex::new(&text).map_err(|e| e.to_string())
+}
+
 /// One check of a decoder tree.
 #[derive(Debug)]
 pub enum Schema {
@@ -43,6 +132,8 @@ pub enum Schema {
     Number { min: f64, max: f64, message: String },
     /// A fixed text, else the inner check.
     LiteralOr(String, Box<Schema>),
+    /// A leaf check recorded from the TypeScript source (`typeof`, numeric class, limits, pattern, length).
+    Check(Box<Check>),
     /// An object whose keys are all in the list, then the inner check.
     ExactKeys { names: Vec<String>, message: String, inner: Box<Schema> },
 }
@@ -78,6 +169,23 @@ fn parse(value: &Value) -> std::result::Result<Schema, String> {
         },
         "int" => Schema::Int { min: limit("min").unwrap_or(f64::NEG_INFINITY), max: limit("max").unwrap_or(f64::INFINITY), message: message() },
         "num" => Schema::Number { min: limit("min").unwrap_or(f64::NEG_INFINITY), max: limit("max").unwrap_or(f64::INFINITY), message: message() },
+        "check" => Schema::Check(Box::new(Check {
+            text: value.get("kind").and_then(Value::as_str) == Some("str"),
+            message: message(),
+            numeric: value.get("numeric").and_then(Value::as_str).map(str::to_string),
+            min: limit("min"),
+            min_exclusive: limit("minExclusive"),
+            max: limit("max"),
+            abs_max: limit("absMax"),
+            regex: value
+                .get("regex")
+                .and_then(Value::as_str)
+                .map(|source| js_regex(source, value.get("regexFlags").and_then(Value::as_str).unwrap_or_default()))
+                .transpose()?,
+            non_empty: value.get("nonEmpty").and_then(Value::as_bool).unwrap_or(false),
+            non_blank: value.get("nonBlank").and_then(Value::as_bool).unwrap_or(false),
+            max_length: limit("maxLength").map(|n| n as usize),
+        })),
         "literalOr" => Schema::LiteralOr(value.get("literal").and_then(Value::as_str).ok_or("literal")?.to_string(), sub("inner")?),
         "exactKeys" => Schema::ExactKeys {
             names: value.get("names").and_then(Value::as_array).ok_or("names")?.iter().filter_map(|c| c.as_str().map(str::to_string)).collect(),
@@ -152,6 +260,13 @@ impl Schema {
                 Some(n) if n.is_finite() && n >= *min && n <= *max => Ok(value.cloned().unwrap_or(Value::Null)),
                 _ => Err(fail(message)),
             },
+            Schema::Check(check) => {
+                if check.run(value) {
+                    Ok(value.cloned().unwrap_or(Value::Null))
+                } else {
+                    Err(fail(&check.message))
+                }
+            }
             Schema::LiteralOr(literal, inner) => match value.and_then(Value::as_str) {
                 Some(text) if text == literal => Ok(text.into()),
                 _ => inner.decode(value),
