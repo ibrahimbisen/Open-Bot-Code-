@@ -344,6 +344,8 @@ pub mod text {
     pub const GROK_CONNECTION_FAILED: &str = "Grok cannot connect to its service. Check your internet connection, then send the message again.";
     pub const GROK_SERVICE_FAILURE: &str = "The Grok service is busy or has an error. Try again in a few minutes, or choose another model.";
     pub const ACP_SIGN_IN_LOST: &str = "{provider} lost its sign-in, so OpenBot Code ended its process. Send your message again.";
+    pub const TURN_STALLED: &str = "{provider} stopped responding, so OpenBot Code ended this turn. Send the message again, or choose another model.";
+    pub const STEER_UNSUPPORTED: &str = "This provider cannot steer a running turn. Your message stays in the queue.";
     pub const STEER_TURN_CHANGED: &str = "The active turn changed before this message could be steered.";
     pub const PLAN_UNANSWERED: &str = "The user did not answer the plan approval, so plan mode is off. Do not edit files yet. Show the plan to the user and wait for their reply.";
     pub const PLAN_APPROVE: &str = "Approve";

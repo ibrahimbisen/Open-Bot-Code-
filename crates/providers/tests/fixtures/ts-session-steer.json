@@ -1,0 +1,130 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "devin-0-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "devin-0-2",
+    "turn": {
+     "id": "4e0851cc-a9f3-4622-858e-1c48c46ebf6f",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "devin-0-2",
+    "turnId": "4e0851cc-a9f3-4622-858e-1c48c46ebf6f",
+    "item": {
+     "id": "tool-1",
+     "type": "toolCall",
+     "name": "sleep 25",
+     "toolKind": "execute",
+     "status": "in_progress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "devin-0-2",
+    "turnId": "4e0851cc-a9f3-4622-858e-1c48c46ebf6f",
+    "item": {
+     "id": "tool-1",
+     "type": "toolCall",
+     "name": "sleep 25",
+     "toolKind": "execute",
+     "status": "in_progress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/usage",
+   "params": {
+    "threadId": "devin-0-2",
+    "turnId": "4e0851cc-a9f3-4622-858e-1c48c46ebf6f",
+    "promptId": "adf9bcc6-0f4d-45aa-909e-59436a967230",
+    "usage": {
+     "inputTokens": 100,
+     "outputTokens": 1,
+     "totalTokens": 101
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "devin-0-2",
+    "turnId": "4e0851cc-a9f3-4622-858e-1c48c46ebf6f",
+    "item": {
+     "id": "4e0851cc-a9f3-4622-858e-1c48c46ebf6f:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "steered: go left"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "devin-0-2",
+    "turn": {
+     "id": "4e0851cc-a9f3-4622-858e-1c48c46ebf6f",
+     "status": "completed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "devin-0-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "4e0851cc-a9f3-4622-858e-1c48c46ebf6f",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/steer",
+   "ok": true,
+   "result": {
+    "turnId": "4e0851cc-a9f3-4622-858e-1c48c46ebf6f"
+   }
+  },
+  {
+   "method": "turn/steer",
+   "ok": false,
+   "error": "The active turn changed before this message could be steered."
+  }
+ ]
+}

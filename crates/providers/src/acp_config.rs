@@ -145,14 +145,15 @@ fn is_effort_option(option: &Value, categories: &[&str]) -> bool {
     cat == "thought_level" || select_values(option).iter().all(|value| normalize_effort(value).is_some())
 }
 
-struct Reasoning {
-    default: String,
-    supported: Vec<String>,
-    configurable: bool,
-    wire: Vec<(String, String)>,
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reasoning {
+    pub default: String,
+    pub supported: Vec<String>,
+    pub configurable: bool,
+    pub wire: Vec<(String, String)>,
 }
 
-fn reasoning_from_config(options: &[Value], categories: &[&str]) -> Reasoning {
+pub fn reasoning_from_config(options: &[Value], categories: &[&str]) -> Reasoning {
     let thought = options.iter().find(|option| is_effort_option(option, categories));
     let raw: Vec<String> = match thought {
         Some(option) if is_select(option) => select_values(option).into_iter().map(str::to_string).collect(),
@@ -426,4 +427,65 @@ pub fn session_settings_snapshot(options: &[Value], categories: &[&str]) -> Valu
         })
         .collect();
     json!({ "options": rows })
+}
+
+/// How `session/new` setup answers need the model sweep (`modelReasoningEfforts` in TS): every model is
+/// selected in turn on the probe session to read the effort options the agent offers for it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SweepPlan {
+    /// The model config option to set.
+    pub option_id: String,
+    /// The value to restore afterwards.
+    pub opening: String,
+    /// Models are listed, but the agent offers no effort names for them.
+    pub without_efforts: bool,
+}
+
+fn lists_models_without_efforts(response: &Value, option: &Value) -> bool {
+    let listed = available_models(response);
+    if listed.iter().any(|m| m.supported.is_some() || m.uses_model_effort.is_some()) {
+        return false;
+    }
+    if config_options(response).iter().any(|o| category(o) == Some("thought_level") && is_select(o)) {
+        return false;
+    }
+    let values: HashSet<&str> = select_values(option).into_iter().collect();
+    listed.iter().all(|m| values.contains(m.id.as_str()))
+}
+
+/// `Some(plan)` when the probe `response` needs the sweep, `None` when `models_from_session_setup` is final.
+pub fn sweep_plan(response: &Value, process_wide_model: bool) -> Option<SweepPlan> {
+    let selects = config_options(response);
+    let option = selects.iter().find(|o| category(o) == Some("model") && is_select(o))?;
+    let grouped = grouped_model_option(response).is_some();
+    let listed = !available_models(response).is_empty() && !grouped;
+    let without_efforts = listed && !process_wide_model && lists_models_without_efforts(response, option);
+    if listed && !without_efforts {
+        return None;
+    }
+    let current = str_of(option, "currentValue").unwrap_or("");
+    let listed_current = non_blank(response.get("models").and_then(|m| m.get("currentModelId")));
+    let opening = if grouped { listed_current.unwrap_or_else(|| current.to_string()) } else { current.to_string() };
+    Some(SweepPlan { option_id: str_of(option, "id").unwrap_or("").to_string(), opening, without_efforts })
+}
+
+/// `{...model, ...efforts}` for a model whose sweep answer (or an earlier answer) is `efforts`.
+pub fn model_with_efforts(model: &AcpModel, efforts: Option<&Reasoning>, without_efforts: bool) -> AcpModel {
+    let mut out = model.clone();
+    match efforts {
+        Some(r) => {
+            out.default_reasoning_effort = r.default.clone();
+            out.supported_reasoning_efforts = r.supported.clone();
+            out.reasoning_effort_configurable = r.configurable;
+            out.reasoning_effort_wire_values = r.wire.clone();
+        }
+        None if without_efforts => {}
+        None => out.reasoning_effort_configurable = true,
+    }
+    out
+}
+
+/// The `configOptions` of a `session/set_config_option` answer.
+pub fn answer_config_options(response: &Value) -> Vec<Value> {
+    config_options(response)
 }

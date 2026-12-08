@@ -1,0 +1,24 @@
+{
+ "events": [],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "thread/resume",
+   "ok": false,
+   "error": "Unknown ACP session: old-1"
+  }
+ ]
+}

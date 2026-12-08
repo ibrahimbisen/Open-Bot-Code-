@@ -18,6 +18,18 @@ use crate::rpc::{Incoming, RpcError, RpcPeer};
 
 pub const PROTOCOL_VERSION: u32 = 1;
 
+/// The answer to a request sent with [`AcpClient::send_request`].
+pub type Reply = oneshot::Receiver<Result<Value, RpcError>>;
+
+/// Wait for a [`Reply`] for at most `timeout`.
+pub async fn await_reply(reply: Reply, label: &str, method: &str, timeout: Duration) -> Result<Value, ClientError> {
+    match tokio::time::timeout(timeout, reply).await {
+        Ok(Ok(result)) => Ok(result?),
+        Ok(Err(_)) => Err(RpcError::Closed("closed".into()).into()),
+        Err(_) => Err(RpcError::Timeout { provider: label.to_string(), method: method.into() }.into()),
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct AcpConfig {
     pub executable: String,
@@ -267,6 +279,12 @@ impl AcpClient {
 
     pub async fn request_with_timeout(&self, method: &str, params: Value, timeout: Duration) -> Result<Value, ClientError> {
         Ok(self.peer()?.request(method, params, timeout).await?)
+    }
+
+    /// Writes a request now and returns its reply channel (the line is on the wire when this returns,
+    /// so the order of calls is the order on the wire). Await it with [`await_reply`].
+    pub fn send_request(&self, method: &str, params: Value) -> Result<Reply, ClientError> {
+        Ok(self.peer()?.send_request(method, params)?.1)
     }
 
     pub fn notify(&self, method: &str, params: Value) -> Result<(), ClientError> {

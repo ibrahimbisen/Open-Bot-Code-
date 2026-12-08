@@ -1,0 +1,66 @@
+{
+ "events": [],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "model/list",
+   "ok": true,
+   "result": {
+    "data": [
+     {
+      "model": "m-a",
+      "displayName": "Model A",
+      "description": "Model discovered from ACP CLI through ACP.",
+      "defaultReasoningEffort": "medium",
+      "supportedReasoningEfforts": [
+       {
+        "reasoningEffort": "low"
+       },
+       {
+        "reasoningEffort": "medium"
+       },
+       {
+        "reasoningEffort": "high"
+       }
+      ]
+     },
+     {
+      "model": "m-b",
+      "displayName": "Model B",
+      "description": "Model discovered from ACP CLI through ACP.",
+      "defaultReasoningEffort": "low",
+      "supportedReasoningEfforts": [
+       {
+        "reasoningEffort": "low"
+       },
+       {
+        "reasoningEffort": "medium"
+       }
+      ]
+     },
+     {
+      "model": "m-c",
+      "displayName": "Model C",
+      "description": "Model discovered from ACP CLI through ACP.",
+      "defaultReasoningEffort": "high",
+      "supportedReasoningEfforts": [
+       {
+        "reasoningEffort": "high"
+       },
+       {
+        "reasoningEffort": "xhigh"
+       },
+       {
+        "reasoningEffort": "none"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

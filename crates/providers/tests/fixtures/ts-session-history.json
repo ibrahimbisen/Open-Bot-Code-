@@ -1,0 +1,122 @@
+{
+ "events": [],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/read",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "old-1",
+     "turns": [
+      {
+       "id": "old-1:history:000000000003",
+       "items": [
+        {
+         "id": "old-1:history:000000000003:user_message_chunk",
+         "type": "userMessage",
+         "content": [
+          {
+           "type": "text",
+           "text": "real third"
+          }
+         ],
+         "text": "real third"
+        },
+        {
+         "id": "u3",
+         "type": "userMessage",
+         "content": [
+          {
+           "type": "text",
+           "text": "third q"
+          }
+         ],
+         "text": "third q"
+        },
+        {
+         "id": "t9",
+         "type": "toolCall",
+         "name": "never done",
+         "toolKind": "read",
+         "status": "in_progress"
+        }
+       ]
+      },
+      {
+       "id": "old-1:history:000000000002",
+       "items": [
+        {
+         "id": "u2",
+         "type": "userMessage",
+         "content": [
+          {
+           "type": "text",
+           "text": "second q"
+          }
+         ],
+         "text": "second q"
+        },
+        {
+         "id": "old-1:history:000000000002:agent_message_chunk",
+         "type": "agentMessage",
+         "phase": "final_answer",
+         "text": "second a"
+        }
+       ]
+      },
+      {
+       "id": "old-1:history:000000000001",
+       "items": [
+        {
+         "id": "u1",
+         "type": "userMessage",
+         "content": [
+          {
+           "type": "text",
+           "text": "first q"
+          }
+         ],
+         "text": "first q"
+        },
+        {
+         "id": "old-1:history:000000000001:thought",
+         "type": "agentMessage",
+         "phase": "commentary",
+         "text": "hmm"
+        },
+        {
+         "id": "a1",
+         "type": "agentMessage",
+         "phase": "final_answer",
+         "text": "first answer"
+        },
+        {
+         "id": "t1",
+         "type": "toolCall",
+         "name": "ls",
+         "toolKind": "execute",
+         "status": "completed",
+         "arguments": {
+          "cmd": "ls"
+         },
+         "result": "a.txt"
+        },
+        {
+         "id": "a2",
+         "type": "agentMessage",
+         "phase": "final_answer",
+         "text": "listed"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

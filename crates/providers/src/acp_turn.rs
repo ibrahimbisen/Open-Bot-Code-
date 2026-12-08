@@ -620,6 +620,35 @@ impl TurnMapper {
         }
     }
 
+    /// Usage of one prompt answer as a `codebot/usage` event (a steered turn reports each prompt).
+    pub fn prompt_usage_notes(&self, response: &Value) -> Vec<Notification> {
+        let mut out = Vec::new();
+        self.report_prompt_usage(response, &mut out);
+        out
+    }
+
+    /// Whether the agent showed any sign of work in this turn (`markAnswered` in TS).
+    pub fn answered(&self) -> bool {
+        self.answered
+    }
+
+    /// Number of tool calls still open.
+    pub fn open_tool_count(&self) -> usize {
+        self.tool_items.len()
+    }
+
+    /// The agent sent nothing for too long: end the turn as failed with cause `stalled`.
+    pub fn finish_stalled(&mut self) -> Vec<Notification> {
+        let mut out = Vec::new();
+        if self.completing {
+            return out;
+        }
+        self.failure_cause = Some("stalled");
+        let message = text::with_provider(text::TURN_STALLED, &self.options.label);
+        self.complete_turn("failed", Some(TurnError::Text(message)), &mut out);
+        out
+    }
+
     fn report_prompt_usage(&self, response: &Value, out: &mut Vec<Notification>) {
         let usage = if self.options.flavor == Flavor::Grok {
             prompt_usage(self.options.flavor, response)

@@ -1,0 +1,17 @@
+{
+ "events": [],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "model/list",
+   "ok": true,
+   "result": {
+    "data": []
+   }
+  }
+ ]
+}

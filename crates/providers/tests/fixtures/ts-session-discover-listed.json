@@ -1,0 +1,44 @@
+{
+ "events": [],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "model/list",
+   "ok": true,
+   "result": {
+    "data": [
+     {
+      "model": "x/one",
+      "displayName": "One",
+      "description": "First",
+      "defaultReasoningEffort": "high",
+      "supportedReasoningEfforts": [
+       {
+        "reasoningEffort": "low"
+       },
+       {
+        "reasoningEffort": "high"
+       }
+      ]
+     },
+     {
+      "model": "x/two",
+      "displayName": "Two",
+      "description": "Model discovered from ACP CLI through ACP.",
+      "defaultReasoningEffort": "medium",
+      "supportedReasoningEfforts": [
+       {
+        "reasoningEffort": "medium"
+       }
+      ],
+      "reasoningEffortConfigurable": false
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "events": [],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/read",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "gone-1",
+     "turns": []
+    }
+   }
+  }
+ ]
+}

@@ -4,30 +4,97 @@
 //! (`src/backend/acp-client.ts`).
 //!
 //! Done here: new thread, prompt turn with all mapped events, interrupt, permission and elicitation
-//! requests (the app answers with [`AcpFacade::respond`]), ordering of updates and the prompt answer.
-//! Left to the TS client (not ported): model discovery and the probe session, resume and history,
-//! config option writes, steering by prompt, MCP servers, background wake turns, stall clocks,
-//! process restart after a lost sign-in, and unprompted turns.
+//! requests (the app answers with [`AcpFacade::respond`]), ordering of updates and the prompt answer,
+//! model discovery (probe session, effort sweep, `model/list`), resume/load of stored sessions and
+//! their history (`thread/read`), MCP servers handed to sessions, steering (by prompt, or by the
+//! agent's steering extension), and the stall clock of a turn.
+//! Left to the TS client (not ported): config option writes (model/effort on `thread/start`),
+//! background wake turns, process restart after a lost sign-in, unprompted turns, restore recovery
+//! per flavor (OpenCode list-sessions retries), the MCP bridge of the app's own tools, and
+//! `unreadSteers` bookkeeping.
 //! Conformance: `tests/acp_facade.rs` replays `tests/fixtures/acp-updates.cases.json` through a live
-//! facade against a scripted in-process agent.
+//! facade against a scripted in-process agent; `tests/acp_session.rs` replays the TS client's wire
+//! traces (`tests/fixtures/ts-session-*.jsonl`) for discovery, resume, history, MCP, steering, stall.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 
-use crate::acp::{AcpClient, AcpEvent};
+use crate::acp::{AcpClient, AcpEvent, Reply, await_reply};
 use crate::acp_callbacks::{
     PermissionContext, approval_request, elicitation_questions, elicitation_response, permission_outcome,
     user_input_request,
 };
-use crate::acp_flavor::{Flavor, RequestError};
+use crate::acp_config::{
+    AcpModel, EFFORT_CATEGORIES, Reasoning, model_with_efforts,
+    models_from_session_setup, reasoning_from_config, sweep_plan,
+};
+use crate::acp_flavor::{
+    Flavor, FlavorError, RequestError, flavor_flag, flavor_value, no_models_after_retry, prompt_run, session_not_found,
+    still_starting, text,
+};
+use crate::acp_history::{Fragment, HistoryReplay, assemble_turns};
+use crate::acp_steering::{session_steers, steer_outcome, steer_request};
 use crate::acp_turn::{Notification, TurnMapper, TurnOptions};
 use crate::codex::ClientError;
 use crate::rpc::RpcError;
+
+/// Default time without any agent message before a turn is ended (`ACP_TURN_STALL_MS`).
+const DEFAULT_TURN_STALL: Duration = Duration::from_secs(5 * 60);
+/// `ACP_MODEL_RETRY_GRACE` for flavors that report model retries.
+const MODEL_RETRY_GRACE: f64 = 1.2;
+const DISCOVERY_RETURN: Duration = Duration::from_millis(250);
+const SWEEP_BUDGET: Duration = Duration::from_millis(5_000);
+const SWEEP_REQUEST: Duration = Duration::from_millis(1_000);
+const SWEEP_CLEANUP: Duration = Duration::from_millis(1_000);
+const PROBE_START_RETRY: Duration = Duration::from_millis(1_000);
+const STEER_FIRST_UPDATE_WAIT: Duration = Duration::from_secs(10);
+
+/// Settings of one facade.
+#[derive(Debug, Clone)]
+pub struct FacadeOptions {
+    /// Folder of the model discovery probe session (`discoveryCwd`).
+    pub discovery_cwd: String,
+    /// Silence limit of a turn; `None` uses the flavor's limit, then five minutes.
+    pub turn_stall: Option<Duration>,
+    /// `mcpServers` for new, resumed and loaded sessions, already in ACP form
+    /// (see [`crate::acp_mcp::acp_mcp_servers`], plus the app's own bridge servers).
+    pub mcp_servers: Vec<Value>,
+    /// The agent may offer the steering extension (`_session/steering`); custom agents do.
+    pub steer_extension: bool,
+    /// Time allowed for model discovery (`requestTimeoutMs`).
+    pub discovery_timeout: Duration,
+    /// Longest wait for the first sign of work before a steer is refused.
+    pub steer_first_update: Duration,
+    /// Name shown for the provider.
+    pub label: String,
+}
+
+impl Default for FacadeOptions {
+    fn default() -> Self {
+        Self {
+            discovery_cwd: ".".into(),
+            turn_stall: None,
+            mcp_servers: Vec::new(),
+            steer_extension: true,
+            discovery_timeout: Duration::from_secs(30),
+            steer_first_update: Duration::from_secs(3 * 60),
+            label: String::new(),
+        }
+    }
+}
+
+/// What a thread needs to be opened.
+#[derive(Debug, Clone, Default)]
+pub struct OpenParams {
+    pub cwd: String,
+    /// `runtimeWorkspaceRoots`.
+    pub workspace_roots: Vec<String>,
+}
 
 /// What the app receives.
 #[derive(Debug, Clone, PartialEq)]
@@ -44,18 +111,35 @@ struct Thread {
     config_options: Vec<Value>,
     context_used: Option<f64>,
     mapper: Option<TurnMapper>,
+    /// When the agent last sent anything for this thread (`lastActivityAt`).
+    last_activity: Instant,
+    /// Open questions for the user (`waitingOnUser`).
+    waiting: usize,
+    /// Answers of steering prompts still to come.
+    steer_replies: VecDeque<Reply>,
 }
 
 enum Pending {
     Permission { acp_id: Value, session: String, options: Value },
-    Elicitation { acp_id: Value, params: Value },
+    Elicitation { acp_id: Value, session: Option<String>, params: Value },
+}
+
+struct Replay {
+    state: HistoryReplay,
+    fragments: Vec<Fragment>,
 }
 
 struct Inner {
     client: AcpClient,
     flavor: Flavor,
     label: String,
+    options: FacadeOptions,
+    initialization: Mutex<Option<Value>>,
+    models: Mutex<Vec<AcpModel>>,
+    /// Efforts the agent reported per model id (`answeredEfforts`).
+    answered_efforts: Mutex<HashMap<String, Reasoning>>,
     threads: Mutex<HashMap<String, Arc<Mutex<Thread>>>>,
+    replays: Mutex<HashMap<String, Replay>>,
     pending: Mutex<HashMap<String, Pending>>,
     out: mpsc::UnboundedSender<FacadeEvent>,
     barrier: mpsc::UnboundedSender<oneshot::Sender<()>>,
@@ -68,6 +152,17 @@ pub struct AcpFacade {
     inner: Arc<Inner>,
 }
 
+fn message_error(text: impl Into<String>) -> ClientError {
+    ClientError::History(text.into())
+}
+
+fn request_error(error: &ClientError) -> Option<RequestError> {
+    match error {
+        ClientError::Rpc(RpcError::Remote { code, message, data }) => Some(RequestError::new(*code, message.clone(), data.clone())),
+        _ => None,
+    }
+}
+
 impl AcpFacade {
     /// Wrap a client whose event stream is `events` (from [`AcpClient::new`]).
     pub fn new(
@@ -76,13 +171,27 @@ impl AcpFacade {
         flavor: Flavor,
         label: &str,
     ) -> (AcpFacade, mpsc::UnboundedReceiver<FacadeEvent>) {
+        Self::with_options(client, events, flavor, FacadeOptions { label: label.to_string(), ..FacadeOptions::default() })
+    }
+
+    pub fn with_options(
+        client: AcpClient,
+        events: mpsc::UnboundedReceiver<AcpEvent>,
+        flavor: Flavor,
+        options: FacadeOptions,
+    ) -> (AcpFacade, mpsc::UnboundedReceiver<FacadeEvent>) {
         let (out, out_rx) = mpsc::unbounded_channel();
         let (barrier, barrier_rx) = mpsc::unbounded_channel();
         let inner = Arc::new(Inner {
             client,
             flavor,
-            label: label.to_string(),
+            label: options.label.clone(),
+            options,
+            initialization: Mutex::new(None),
+            models: Mutex::new(Vec::new()),
+            answered_efforts: Mutex::new(HashMap::new()),
             threads: Mutex::new(HashMap::new()),
+            replays: Mutex::new(HashMap::new()),
             pending: Mutex::new(HashMap::new()),
             out,
             barrier,
@@ -132,8 +241,14 @@ impl AcpFacade {
     fn handle(&self, event: AcpEvent) {
         match event {
             AcpEvent::Update { session_id, update } => {
+                if let Some(replay) = self.inner.replays.lock().unwrap().get_mut(&session_id) {
+                    let fragments = replay.state.update(&session_id, &update);
+                    replay.fragments.extend(fragments);
+                    return;
+                }
                 let Some(thread) = self.thread(&session_id) else { return };
                 let mut thread = thread.lock().unwrap();
+                thread.last_activity = Instant::now();
                 if let Some(mapper) = thread.mapper.as_mut() {
                     let notes = mapper.update(&update);
                     drop(thread);
@@ -152,14 +267,22 @@ impl AcpFacade {
         match method {
             "session/request_permission" => {
                 let session = params.get("sessionId").and_then(Value::as_str).unwrap_or("").to_string();
+                if self.inner.replays.lock().unwrap().contains_key(&session) {
+                    let _ = client.respond(acp_id, json!({"outcome": {"outcome": "cancelled"}}));
+                    return;
+                }
                 let request = self.thread(&session).and_then(|thread| {
-                    let thread = thread.lock().unwrap();
+                    let mut thread = thread.lock().unwrap();
+                    thread.last_activity = Instant::now();
+                    let cwd = thread.cwd.clone();
                     let mapper = thread.mapper.as_ref().filter(|m| !m.is_stopped() && !m.is_completing())?;
                     let id = params.get("toolCall").and_then(|c| c.get("toolCallId")).and_then(Value::as_str).unwrap_or("");
-                    Some(approval_request(
+                    let request = approval_request(
                         &params,
-                        &PermissionContext { turn_id: mapper.turn_id(), facts: mapper.tool_facts(id), cwd: Some(&thread.cwd), confine: false },
-                    ))
+                        &PermissionContext { turn_id: mapper.turn_id(), facts: mapper.tool_facts(id), cwd: Some(&cwd), confine: false },
+                    );
+                    thread.waiting += 1;
+                    Some(request)
                 });
                 let Some(request) = request else {
                     let _ = client.respond(acp_id, json!({"outcome": {"outcome": "cancelled"}}));
@@ -172,13 +295,18 @@ impl AcpFacade {
             }
             "elicitation/create" => {
                 let session = params.get("sessionId").and_then(Value::as_str).map(str::to_string);
-                let turn = session.as_deref().and_then(|s| self.thread(s)).and_then(|t| t.lock().unwrap().mapper.as_ref().map(|m| m.turn_id().to_string()));
+                let turn = session.as_deref().and_then(|s| self.thread(s)).and_then(|t| {
+                    let mut thread = t.lock().unwrap();
+                    thread.last_activity = Instant::now();
+                    thread.waiting += 1;
+                    thread.mapper.as_ref().map(|m| m.turn_id().to_string())
+                });
                 let mut asked = params.as_object().cloned().unwrap_or_default();
                 asked.insert("questions".into(), Value::Array(elicitation_questions(&params)));
                 let turn_id = turn.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
                 let request = user_input_request("session/elicitation", &Value::Object(asked), session.as_deref(), &turn_id);
                 let id = self.new_request_id();
-                self.inner.pending.lock().unwrap().insert(id.clone(), Pending::Elicitation { acp_id, params });
+                self.inner.pending.lock().unwrap().insert(id.clone(), Pending::Elicitation { acp_id, session, params });
                 self.emit(FacadeEvent::Request { id, method: "item/tool/requestUserInput".into(), params: request });
             }
             _ => {
@@ -191,6 +319,14 @@ impl AcpFacade {
         format!("acp-request-{}", self.inner.next_request.fetch_add(1, Ordering::Relaxed))
     }
 
+    fn answered_question(&self, session: Option<&str>) {
+        if let Some(thread) = session.and_then(|s| self.thread(s)) {
+            let mut thread = thread.lock().unwrap();
+            thread.waiting = thread.waiting.saturating_sub(1);
+            thread.last_activity = Instant::now();
+        }
+    }
+
     /// Answer a [`FacadeEvent::Request`]. The result has the shape of the matching app answer
     /// (`{decision}` or `{permissions}` for approvals, `{answers}` for questions).
     pub fn respond(&self, request_id: &str, result: &Value) -> Result<(), ClientError> {
@@ -199,11 +335,15 @@ impl AcpFacade {
         };
         match pending {
             Pending::Permission { acp_id, session, options } => {
+                self.answered_question(Some(&session));
                 let stopped = self.thread(&session).is_none_or(|t| t.lock().unwrap().mapper.as_ref().is_none_or(|m| m.is_stopped() || m.is_completing()));
                 let outcome = if stopped { json!({"outcome": {"outcome": "cancelled"}}) } else { permission_outcome(&options, Some(result)) };
                 self.inner.client.respond(acp_id, outcome)
             }
-            Pending::Elicitation { acp_id, params } => self.inner.client.respond(acp_id, elicitation_response(&params, result)),
+            Pending::Elicitation { acp_id, session, params } => {
+                self.answered_question(session.as_deref());
+                self.inner.client.respond(acp_id, elicitation_response(&params, result))
+            }
         }
     }
 
@@ -214,25 +354,340 @@ impl AcpFacade {
         }
     }
 
+    /// Everything the agent sent so far has been handled.
+    async fn settle(&self) {
+        self.inner.client.barrier().await;
+        self.local_barrier().await;
+    }
+
+    // ----- capabilities -----
+
+    fn initialization(&self) -> Option<Value> {
+        self.inner.initialization.lock().unwrap().clone()
+    }
+
+    fn capability(&self, path: &[&str]) -> Option<Value> {
+        let mut value = self.initialization()?;
+        for key in path {
+            value = value.get(*key)?.clone();
+        }
+        (!value.is_null()).then_some(value)
+    }
+
+    fn supports_session_resume(&self) -> bool {
+        self.capability(&["agentCapabilities", "sessionCapabilities", "resume"]).is_some()
+    }
+
+    fn loads_sessions(&self) -> bool {
+        self.capability(&["agentCapabilities", "loadSession"]) == Some(json!(true))
+    }
+
+    fn accepts_additional_directories(&self) -> bool {
+        flavor_flag(self.inner.flavor, "workspaceAsAdditionalDirectory") == json!(true)
+            || self.capability(&["agentCapabilities", "sessionCapabilities", "additionalDirectories"]).is_some()
+    }
+
+    /// `#steersByPrompt`: the agent says in `initialize` that it takes a prompt in a running turn.
+    pub fn steers_by_prompt(&self) -> bool {
+        let Some(capability) = flavor_value(self.inner.flavor, "steerByPromptCapability").as_str().map(str::to_string) else {
+            return false;
+        };
+        self.capability(&["agentCapabilities", "_meta", &capability]) == Some(json!(true))
+    }
+
+    fn steer_extension(&self) -> bool {
+        self.inner.options.steer_extension && self.initialization().is_some_and(|init| session_steers(&init))
+    }
+
+    fn categories(&self) -> Vec<String> {
+        match flavor_value(self.inner.flavor, "effortCategories").as_array() {
+            Some(list) => list.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
+            None => EFFORT_CATEGORIES.iter().map(|s| (*s).to_string()).collect(),
+        }
+    }
+
+    // ----- start and model discovery -----
+
+    /// `initialize` and the first model discovery. Safe to call again; does nothing once initialized.
+    pub async fn initialize(&self) -> Result<(), ClientError> {
+        if self.initialization().is_some() {
+            return Ok(());
+        }
+        let init = self.inner.client.initialize_as("codebot", "CodeBot", "0.1.0").await?;
+        *self.inner.initialization.lock().unwrap() = Some(init);
+        let mut discovered = self.discover_models().await;
+        if matches!(&discovered, Ok(models) if models.is_empty()) && no_models_after_retry(self.inner.flavor).is_some() {
+            discovered = self.discover_models().await;
+        }
+        *self.inner.models.lock().unwrap() = discovered?;
+        Ok(())
+    }
+
+    /// The models of the last discovery.
+    pub fn models(&self) -> Vec<AcpModel> {
+        self.inner.models.lock().unwrap().clone()
+    }
+
+    /// `AcpConfiguration.discoverModels`: a probe session, the effort sweep when the agent needs it, then
+    /// the probe is closed (or deleted).
+    pub async fn discover_models(&self) -> Result<Vec<AcpModel>, ClientError> {
+        let timeout = self.inner.options.discovery_timeout;
+        let work = self.discover_inner(timeout);
+        match tokio::time::timeout(timeout, work).await {
+            Ok(result) => result,
+            Err(_) => Err(message_error(format!(
+                "{} did not list its models within {} s. The computer may be busy.",
+                self.inner.label,
+                (timeout.as_secs_f64()).round() as u64
+            ))),
+        }
+    }
+
+    async fn open_probe(&self, deadline: Instant) -> Result<Value, ClientError> {
+        let params = json!({"cwd": self.inner.options.discovery_cwd, "mcpServers": []});
+        let mut longest = Duration::ZERO;
+        loop {
+            let started = Instant::now();
+            match self.inner.client.request("session/new", params.clone()).await {
+                Ok(response) => return Ok(response),
+                Err(error) => {
+                    longest = longest.max(started.elapsed());
+                    let flavor_error = request_error(&error);
+                    let starting = flavor_error.as_ref().is_some_and(|e| still_starting(self.inner.flavor, &FlavorError::Request(e)));
+                    if starting && Instant::now() + longest + PROBE_START_RETRY < deadline {
+                        tokio::time::sleep(PROBE_START_RETRY).await;
+                        continue;
+                    }
+                    return Err(error);
+                }
+            }
+        }
+    }
+
+    async fn discover_inner(&self, timeout: Duration) -> Result<Vec<AcpModel>, ClientError> {
+        let deadline = Instant::now() + timeout.saturating_sub(DISCOVERY_RETURN);
+        let probe = self.open_probe(deadline).await?;
+        let session = probe.get("sessionId").and_then(Value::as_str).unwrap_or("").to_string();
+        let result = self.sweep(&probe, &session, deadline).await;
+        self.release_probe(&session);
+        Ok(result)
+    }
+
+    async fn sweep(&self, probe: &Value, session: &str, deadline: Instant) -> Vec<AcpModel> {
+        let categories = self.categories();
+        let refs: Vec<&str> = categories.iter().map(String::as_str).collect();
+        let models = models_from_session_setup(probe, &refs);
+        let process_wide = flavor_flag(self.inner.flavor, "processWideModel") == json!(true);
+        let Some(plan) = sweep_plan(probe, process_wide) else { return models };
+        let sweep_end = (Instant::now() + SWEEP_BUDGET).min(deadline.checked_sub(SWEEP_CLEANUP).unwrap_or_else(Instant::now));
+        let mut selected = plan.opening.clone();
+        let mut probed = Vec::new();
+        for model in &models {
+            let until = (Instant::now() + SWEEP_REQUEST).min(sweep_end);
+            let response = self.request_before(session, &plan.option_id, &model.id, until).await;
+            let efforts = match &response {
+                Some(answer) => {
+                    selected = model.id.clone();
+                    let options = answer.get("configOptions").and_then(Value::as_array).cloned().unwrap_or_default();
+                    let efforts = reasoning_from_config(&options, &refs);
+                    self.inner.answered_efforts.lock().unwrap().insert(model.id.clone(), efforts.clone());
+                    Some(efforts)
+                }
+                None => self.inner.answered_efforts.lock().unwrap().get(&model.id).cloned(),
+            };
+            probed.push(model_with_efforts(model, efforts.as_ref(), plan.without_efforts));
+        }
+        if selected != plan.opening {
+            let until = (Instant::now() + SWEEP_CLEANUP).min(deadline);
+            let _ = self.request_before(session, &plan.option_id, &plan.opening, until).await;
+        }
+        probed
+    }
+
+    /// `requestBefore`: a config write that gives up at `until`; `None` when it failed or ran out of time.
+    async fn request_before(&self, session: &str, option: &str, value: &str, until: Instant) -> Option<Value> {
+        let remaining = until.checked_duration_since(Instant::now()).filter(|d| !d.is_zero())?;
+        let params = json!({"sessionId": session, "configId": option, "value": value});
+        self.inner.client.request_with_timeout("session/set_config_option", params, remaining).await.ok()
+    }
+
+    /// Close the probe session without waiting (`#releaseProbe`).
+    fn release_probe(&self, session: &str) {
+        let client = self.inner.client.clone();
+        let params = json!({"sessionId": session});
+        let deletes = self.capability(&["agentCapabilities", "sessionCapabilities", "delete"]).is_some();
+        if deletes {
+            if let Ok(reply) = client.send_request("session/delete", params.clone()) {
+                tokio::spawn(async move {
+                    if !matches!(await_reply(reply, "", "session/delete", Duration::from_secs(30)).await, Ok(_)) {
+                        let _ = client.send_request("session/close", params);
+                    }
+                });
+            }
+        } else {
+            let _ = client.send_request("session/close", params);
+        }
+    }
+
+    /// `model/list`: a fresh discovery, then the app's model list.
+    pub async fn model_list(&self) -> Result<Value, ClientError> {
+        self.initialize().await?;
+        let models = self.discover_models().await?;
+        *self.inner.models.lock().unwrap() = models;
+        Ok(self.model_list_value())
+    }
+
+    /// The `model/list` answer for the models known now.
+    pub fn model_list_value(&self) -> Value {
+        let data: Vec<Value> = self
+            .models()
+            .iter()
+            .map(|model| {
+                let mut entry = json!({
+                    "model": model.id,
+                    "displayName": model.name,
+                    "description": model.description,
+                    "defaultReasoningEffort": model.default_reasoning_effort,
+                    "supportedReasoningEfforts": model.supported_reasoning_efforts.iter().map(|e| json!({"reasoningEffort": e})).collect::<Vec<_>>(),
+                });
+                if !model.reasoning_effort_configurable {
+                    entry["reasoningEffortConfigurable"] = json!(false);
+                }
+                entry
+            })
+            .collect();
+        let mut out = json!({});
+        if self.steer_extension() || self.steers_by_prompt() {
+            out["steersTurns"] = json!(true);
+        }
+        out["data"] = Value::Array(data);
+        out
+    }
+
+    // ----- threads -----
+
+    fn session_params(&self, session: Option<&str>, open: &OpenParams) -> Value {
+        let mut params = serde_json::Map::new();
+        if let Some(id) = session {
+            params.insert("sessionId".into(), json!(id));
+        }
+        params.insert("cwd".into(), json!(open.cwd));
+        if self.accepts_additional_directories() {
+            let roots: Vec<&String> = if flavor_flag(self.inner.flavor, "workspaceAsAdditionalDirectory") == json!(true) {
+                std::iter::once(&open.cwd).chain(open.workspace_roots.iter().filter(|r| **r != open.cwd)).collect()
+            } else {
+                open.workspace_roots.iter().collect()
+            };
+            params.insert("additionalDirectories".into(), json!(roots));
+        }
+        params.insert("mcpServers".into(), Value::Array(self.inner.options.mcp_servers.clone()));
+        Value::Object(params)
+    }
+
+    fn not_found(&self, error: &ClientError, session: &str) -> bool {
+        let Some(error) = request_error(error) else { return false };
+        if let Some(known) = session_not_found(self.inner.flavor, &error, session) {
+            return known;
+        }
+        if error.code != -32002 {
+            return false;
+        }
+        let data = error.data.as_ref().filter(|d| d.is_object());
+        let field = |key: &str| data.and_then(|d| d.get(key)).and_then(Value::as_str);
+        field("sessionId") == Some(session) || field("uri") == Some(session) || error.message.contains(session)
+    }
+
+    fn register_thread(&self, id: &str, cwd: &str, response: &Value) {
+        let thread = Thread {
+            cwd: cwd.to_string(),
+            config_options: response.get("configOptions").and_then(Value::as_array).cloned().unwrap_or_default(),
+            context_used: None,
+            mapper: None,
+            last_activity: Instant::now(),
+            waiting: 0,
+            steer_replies: VecDeque::new(),
+        };
+        self.inner.threads.lock().unwrap().insert(id.to_string(), Arc::new(Mutex::new(thread)));
+    }
+
     /// `thread/start`: a new ACP session in `cwd`. Returns the thread (session) id.
     pub async fn thread_start(&self, cwd: &str) -> Result<String, ClientError> {
-        let result = self.inner.client.request("session/new", json!({"cwd": cwd, "mcpServers": []})).await?;
+        self.thread_start_with(&OpenParams { cwd: cwd.to_string(), workspace_roots: Vec::new() }).await
+    }
+
+    pub async fn thread_start_with(&self, open: &OpenParams) -> Result<String, ClientError> {
+        let result = self.inner.client.request("session/new", self.session_params(None, open)).await?;
         let id = result
             .get("sessionId")
             .and_then(Value::as_str)
             .map(str::to_string)
             .ok_or_else(|| ClientError::History("ACP session/new returned no sessionId.".into()))?;
-        let config_options = result.get("configOptions").and_then(Value::as_array).cloned().unwrap_or_default();
-        let thread = Thread { cwd: cwd.to_string(), config_options, context_used: None, mapper: None };
-        self.inner.threads.lock().unwrap().insert(id.clone(), Arc::new(Mutex::new(thread)));
+        self.register_thread(&id, &open.cwd, &result);
         Ok(id)
     }
 
+    /// `thread/resume`: open a stored session again (`session/resume`, or `session/load` when the agent
+    /// only loads). A session the agent does not know is reported as `ACP session not found: <id>`.
+    pub async fn thread_resume(&self, thread_id: &str, open: &OpenParams) -> Result<String, ClientError> {
+        self.initialize().await?;
+        let response = self.restore(thread_id, open).await?;
+        self.register_thread(thread_id, &open.cwd, &response);
+        Ok(thread_id.to_string())
+    }
+
+    async fn restore(&self, thread_id: &str, open: &OpenParams) -> Result<Value, ClientError> {
+        let resumes = self.supports_session_resume();
+        if !resumes && !self.loads_sessions() {
+            return Err(message_error(format!("Unknown ACP session: {thread_id}")));
+        }
+        let method = if resumes { "session/resume" } else { "session/load" };
+        match self.inner.client.request(method, self.session_params(Some(thread_id), open)).await {
+            Ok(response) => Ok(response),
+            Err(error) if self.not_found(&error, thread_id) => Err(message_error(format!("ACP session not found: {thread_id}"))),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// `thread/read` with `includeTurns`: the stored conversation, newest turn first. Agents that resume
+    /// sessions (instead of loading them) replay nothing, so the list is empty for them.
+    pub async fn thread_read(&self, thread_id: &str, open: Option<&OpenParams>) -> Result<Value, ClientError> {
+        let empty = || json!({"thread": {"id": thread_id, "turns": []}});
+        let Some(open) = open.filter(|o| !o.cwd.is_empty()) else { return Ok(empty()) };
+        self.initialize().await?;
+        if self.supports_session_resume() || !self.loads_sessions() {
+            return Ok(empty());
+        }
+        if self.thread(thread_id).is_some_and(|t| t.lock().unwrap().mapper.is_some()) {
+            return Ok(empty());
+        }
+        self.inner.replays.lock().unwrap().insert(thread_id.to_string(), Replay { state: HistoryReplay::new(true), fragments: Vec::new() });
+        let loaded = self.restore(thread_id, open).await;
+        self.settle().await;
+        let replay = self.inner.replays.lock().unwrap().remove(thread_id);
+        let response = match loaded {
+            Ok(response) => response,
+            Err(error) if error.to_string().starts_with("ACP session not found") => return Ok(empty()),
+            Err(error) => return Err(error),
+        };
+        let Some(mut replay) = replay else { return Ok(empty()) };
+        let last = replay.state.finish_turn();
+        replay.fragments.extend(last);
+        self.register_thread(thread_id, &open.cwd, &response);
+        Ok(assemble_turns(thread_id, &replay.fragments))
+    }
+
+    // ----- turns -----
+
     /// `turn/start`: send `text` as a prompt. Returns the turn id; the events follow on the stream.
     pub async fn turn_start(&self, thread_id: &str, text: &str) -> Result<String, ClientError> {
+        self.turn_start_blocks(thread_id, json!([{"type": "text", "text": text}])).await
+    }
+
+    /// `turn/start` with ACP content blocks.
+    pub async fn turn_start_blocks(&self, thread_id: &str, blocks: Value) -> Result<String, ClientError> {
         let thread = self.thread(thread_id).ok_or_else(|| ClientError::NotRunning(format!("Unknown ACP session: {thread_id}")))?;
         let turn_id = uuid::Uuid::new_v4().to_string();
-        let start = {
+        let (start, reply) = {
             let mut guard = thread.lock().unwrap();
             if guard.mapper.is_some() {
                 return Err(ClientError::SessionBusy);
@@ -247,36 +702,83 @@ impl AcpFacade {
                 answer_optional: false,
             });
             let start = mapper.start();
+            let prompt = json!({"sessionId": thread_id, "prompt": blocks});
+            let reply = self.inner.client.send_request("session/prompt", prompt)?;
             guard.mapper = Some(mapper);
-            start
+            guard.last_activity = Instant::now();
+            guard.steer_replies.clear();
+            (start, reply)
         };
         self.emit_all(start);
+        self.watch_stall(thread_id, &turn_id);
         let facade = self.clone();
         let session = thread_id.to_string();
-        let prompt = json!({"sessionId": thread_id, "prompt": [{"type": "text", "text": text}]});
-        tokio::spawn(async move {
-            let result = facade.inner.client.request_with_timeout("session/prompt", prompt, facade.inner.prompt_timeout).await;
-            // Updates sent before the answer must be mapped first.
-            facade.inner.client.barrier().await;
-            facade.local_barrier().await;
-            let Some(thread) = facade.thread(&session) else { return };
-            let notes = {
-                let mut guard = thread.lock().unwrap();
-                let Some(mut mapper) = guard.mapper.take() else { return };
-                let notes = match result {
-                    Ok(response) => mapper.finish_response(&response),
-                    Err(ClientError::Rpc(RpcError::Remote { code, message, data })) => {
-                        mapper.finish_error(RequestError::new(code, message, data))
-                    }
-                    Err(other) => mapper.finish_failure(&other.to_string()),
-                };
-                guard.config_options = mapper.config_options().to_vec();
-                guard.context_used = mapper.context_used();
-                notes
-            };
-            facade.emit_all(notes);
-        });
+        let turn = turn_id.clone();
+        tokio::spawn(async move { facade.finish_turn(session, turn, reply).await });
         Ok(turn_id)
+    }
+
+    /// True while `turn` is still the open turn of `thread` and not ending.
+    fn turn_is_open(&self, thread: &Arc<Mutex<Thread>>, turn: &str) -> bool {
+        thread.lock().unwrap().mapper.as_ref().is_some_and(|m| m.turn_id() == turn && !m.is_completing())
+    }
+
+    async fn finish_turn(&self, session: String, turn: String, reply: Reply) {
+        let label = self.inner.label.clone();
+        let mut result = await_reply(reply, &label, "session/prompt", self.inner.prompt_timeout).await;
+        // Updates sent before the answer must be mapped first.
+        self.settle().await;
+        let Some(thread) = self.thread(&session) else { return };
+        // Messages sent into the running turn (steering by prompt): the turn ends with the last answer.
+        while let Ok(response) = &result {
+            let next = {
+                let mut guard = thread.lock().unwrap();
+                if !guard.mapper.as_ref().is_some_and(|m| m.turn_id() == turn && !m.is_completing()) {
+                    return;
+                }
+                guard.steer_replies.pop_front()
+            };
+            let Some(steer) = next else { break };
+            let run = prompt_run(self.inner.flavor, response);
+            if run.is_none() {
+                self.report_usage(&thread, response);
+            }
+            let again = await_reply(steer, &label, "session/prompt", self.inner.prompt_timeout).await;
+            self.settle().await;
+            if let Some(run) = &run {
+                let same = again.as_ref().is_ok_and(|r| prompt_run(self.inner.flavor, r).as_ref() == Some(run));
+                if !same {
+                    self.report_usage(&thread, response);
+                }
+            }
+            if !self.turn_is_open(&thread, &turn) {
+                return;
+            }
+            result = again;
+        }
+        let notes = {
+            let mut guard = thread.lock().unwrap();
+            if !guard.mapper.as_ref().is_some_and(|m| m.turn_id() == turn) {
+                return;
+            }
+            let Some(mut mapper) = guard.mapper.take() else { return };
+            let notes = match result {
+                Ok(response) => mapper.finish_response(&response),
+                Err(error) => match request_error(&error) {
+                    Some(error) => mapper.finish_error(error),
+                    None => mapper.finish_failure(&error.to_string()),
+                },
+            };
+            guard.config_options = mapper.config_options().to_vec();
+            guard.context_used = mapper.context_used();
+            notes
+        };
+        self.emit_all(notes);
+    }
+
+    fn report_usage(&self, thread: &Arc<Mutex<Thread>>, response: &Value) {
+        let notes = thread.lock().unwrap().mapper.as_ref().map(|m| m.prompt_usage_notes(response)).unwrap_or_default();
+        self.emit_all(notes);
     }
 
     /// `turn/interrupt`: stop the running turn of `thread_id`.
@@ -287,5 +789,190 @@ impl AcpFacade {
             mapper.mark_stopped();
         }
         self.inner.client.cancel(thread_id)
+    }
+
+    /// `turn/steer`: add a message to the running turn `expected_turn`. Agents that steer through the
+    /// extension use it; agents that take a prompt in a running turn get one. Refused with the
+    /// "active turn changed" text when the turn ended, was stopped, waits for the user, or is another.
+    pub async fn turn_steer(&self, thread_id: &str, expected_turn: &str, blocks: Value) -> Result<String, ClientError> {
+        let extension = self.steer_extension();
+        if !extension && !self.steers_by_prompt() {
+            return Err(message_error(text::STEER_UNSUPPORTED));
+        }
+        let changed = || message_error(text::STEER_TURN_CHANGED);
+        let thread = self.thread(thread_id).ok_or_else(changed)?;
+        let check = |thread: &Arc<Mutex<Thread>>| -> Result<Option<bool>, ClientError> {
+            let guard = thread.lock().unwrap();
+            let mapper = guard.mapper.as_ref().ok_or_else(changed)?;
+            if mapper.turn_id() != expected_turn || mapper.is_stopped() || mapper.is_completing() || (!extension && guard.waiting > 0) {
+                return Err(changed());
+            }
+            Ok(Some(mapper.answered()))
+        };
+        let answered = check(&thread)?.unwrap_or(false);
+        if !extension && !answered {
+            let limit = self.inner.options.steer_first_update.min(STEER_FIRST_UPDATE_WAIT);
+            let started = Instant::now();
+            while started.elapsed() < limit && !thread.lock().unwrap().mapper.as_ref().is_some_and(|m| m.answered()) {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        }
+        let answered = check(&thread)?.unwrap_or(false);
+        if !extension && !answered {
+            return Err(changed());
+        }
+        if extension {
+            let (method, params) = steer_request(thread_id, &blocks);
+            let answer = self.inner.client.request(method, params).await?;
+            steer_outcome(&answer).map_err(message_error)?;
+            check(&thread)?;
+        } else {
+            let reply = self.inner.client.send_request("session/prompt", json!({"sessionId": thread_id, "prompt": blocks}))?;
+            thread.lock().unwrap().steer_replies.push_back(reply);
+        }
+        thread.lock().unwrap().last_activity = Instant::now();
+        Ok(expected_turn.to_string())
+    }
+
+    // ----- app-server style requests -----
+
+    /// One request in the app's Codex-shaped protocol (what `AcpAgentClient.request` serves): `initialize`,
+    /// `model/list`, `thread/start`, `thread/resume`, `thread/read`, `turn/start`, `turn/steer`,
+    /// `turn/interrupt`. Other methods are refused with an error so the caller can use its own client.
+    pub async fn request(&self, method: &str, params: &Value) -> Result<Value, ClientError> {
+        let text_of = |key: &str| params.get(key).and_then(Value::as_str).map(str::to_string);
+        let required = |key: &str| text_of(key).ok_or_else(|| message_error(format!("{method} needs {key}.")));
+        let open = || -> Result<OpenParams, ClientError> {
+            Ok(OpenParams {
+                cwd: required("cwd")?,
+                workspace_roots: params
+                    .get("runtimeWorkspaceRoots")
+                    .and_then(Value::as_array)
+                    .map(|list| list.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+                    .unwrap_or_default(),
+            })
+        };
+        let blocks = || -> Result<Value, ClientError> {
+            let mut out = Vec::new();
+            for item in params.get("input").and_then(Value::as_array).into_iter().flatten() {
+                if item.get("type").and_then(Value::as_str) != Some("text") {
+                    return Err(message_error("The Rust ACP facade takes text input only."));
+                }
+                out.push(json!({"type": "text", "text": item.get("text").and_then(Value::as_str).unwrap_or("")}));
+            }
+            Ok(Value::Array(out))
+        };
+        match method {
+            "initialize" => {
+                self.initialize().await?;
+                Ok(json!({}))
+            }
+            "model/list" => {
+                if params.get("codebotStartModels").and_then(Value::as_bool) == Some(true) {
+                    self.initialize().await?;
+                    return Ok(self.model_list_value());
+                }
+                self.model_list().await
+            }
+            "thread/start" => {
+                self.initialize().await?;
+                let id = self.thread_start_with(&open()?).await?;
+                Ok(json!({"thread": {"id": id}}))
+            }
+            "thread/resume" => {
+                let id = self.thread_resume(&required("threadId")?, &open()?).await?;
+                Ok(json!({"thread": {"id": id}}))
+            }
+            "thread/read" => {
+                let id = required("threadId")?;
+                if params.get("includeTurns").and_then(Value::as_bool) == Some(true) {
+                    let cwd = text_of("cwd").map(|cwd| OpenParams { cwd, workspace_roots: Vec::new() });
+                    self.thread_read(&id, cwd.as_ref()).await
+                } else {
+                    Ok(json!({"thread": {"id": id, "turns": []}}))
+                }
+            }
+            "turn/start" => {
+                let id = self.turn_start_blocks(&required("threadId")?, blocks()?).await?;
+                Ok(json!({"turn": {"id": id, "status": "inProgress"}}))
+            }
+            "turn/steer" => {
+                let id = self.turn_steer(&required("threadId")?, &required("expectedTurnId")?, blocks()?).await?;
+                Ok(json!({"turnId": id}))
+            }
+            "turn/interrupt" => {
+                self.turn_interrupt(&required("threadId")?)?;
+                Ok(json!({}))
+            }
+            other => Err(message_error(format!("The Rust ACP facade does not serve {other}."))),
+        }
+    }
+
+    // ----- stall clock -----
+
+    fn stall_limit(&self) -> Duration {
+        let flavor = self.inner.flavor;
+        let own = self.inner.options.turn_stall;
+        let base = own
+            .or_else(|| flavor_value(flavor, "turnStallMs").as_u64().map(Duration::from_millis))
+            .unwrap_or(DEFAULT_TURN_STALL);
+        if flavor == Flavor::OpenCode { base.mul_f64(MODEL_RETRY_GRACE) } else { base }
+    }
+
+    /// `#silenceLimit`: how long the turn may stay silent; `None` means never (it waits for the user, or
+    /// runs a tool and the flavor sets no limit for that).
+    fn silence_limit(&self, waiting: usize, open_tools: usize, limit: Duration) -> Option<Duration> {
+        if waiting > 0 {
+            return None;
+        }
+        if open_tools == 0 {
+            return Some(limit);
+        }
+        flavor_value(self.inner.flavor, "openToolStallMs").as_u64().map(|ms| limit.max(Duration::from_millis(ms)))
+    }
+
+    fn watch_stall(&self, thread_id: &str, turn_id: &str) {
+        let facade = self.clone();
+        let session = thread_id.to_string();
+        let turn = turn_id.to_string();
+        tokio::spawn(async move {
+            loop {
+                let limit = facade.stall_limit();
+                let Some(thread) = facade.thread(&session) else { return };
+                let (silent, silence) = {
+                    let guard = thread.lock().unwrap();
+                    let Some(mapper) = guard.mapper.as_ref().filter(|m| m.turn_id() == turn && !m.is_completing() && !m.is_stopped()) else {
+                        return;
+                    };
+                    (guard.last_activity.elapsed(), facade.silence_limit(guard.waiting, mapper.open_tool_count(), limit))
+                };
+                match silence {
+                    Some(silence) if silent >= silence => {
+                        facade.emit(FacadeEvent::Diagnostic(format!(
+                            "{} sent nothing for {} ms; ending turn {turn}.",
+                            facade.inner.label,
+                            silent.as_millis()
+                        )));
+                        let _ = facade.inner.client.cancel(&session);
+                        let notes = {
+                            let mut guard = thread.lock().unwrap();
+                            if !guard.mapper.as_ref().is_some_and(|m| m.turn_id() == turn) {
+                                return;
+                            }
+                            let Some(mut mapper) = guard.mapper.take() else { return };
+                            let notes = mapper.finish_stalled();
+                            guard.config_options = mapper.config_options().to_vec();
+                            guard.context_used = mapper.context_used();
+                            guard.steer_replies.clear();
+                            notes
+                        };
+                        facade.emit_all(notes);
+                        return;
+                    }
+                    Some(silence) => tokio::time::sleep((silence - silent).min(limit)).await,
+                    None => tokio::time::sleep(limit).await,
+                }
+            }
+        });
     }
 }

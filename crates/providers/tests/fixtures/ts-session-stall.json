@@ -1,0 +1,88 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "d733acb6-6b47-4e5c-9191-05bcb30b73a0",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "diagnostic",
+   "message": "fake sent nothing for 400 ms; ending turn d733acb6-6b47-4e5c-9191-05bcb30b73a0."
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "d733acb6-6b47-4e5c-9191-05bcb30b73a0",
+    "item": {
+     "id": "d733acb6-6b47-4e5c-9191-05bcb30b73a0:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "partial"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "d733acb6-6b47-4e5c-9191-05bcb30b73a0",
+    "message": "fake stopped responding, so OpenBot Code ended this turn. Send the message again, or choose another model.",
+    "causeCode": "stalled"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "d733acb6-6b47-4e5c-9191-05bcb30b73a0",
+     "status": "failed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "d733acb6-6b47-4e5c-9191-05bcb30b73a0",
+     "status": "inProgress"
+    }
+   }
+  }
+ ]
+}
