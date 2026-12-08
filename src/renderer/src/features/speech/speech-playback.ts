@@ -84,6 +84,10 @@ export function speechReading(): SpeechReading | null {
   return state.reading;
 }
 
+export function speechBusy(): boolean {
+  return reading !== undefined || upcoming !== undefined || heldAgent !== undefined || state.reading !== null;
+}
+
 export function recordingSummary(url: string): VoiceRecordingSummary | undefined {
   return state.recordings[url];
 }

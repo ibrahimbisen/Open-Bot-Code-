@@ -26,7 +26,7 @@ import { incomingAgentExchange } from "../conversation-snapshots";
 import { causeHelpers } from "../effect-boundary";
 import { channelLane, type DeliveryContext, laneChannelId, type MailboxStore, MESSAGING_LANE } from "../mailbox-store";
 import type { MessagingThreads } from "../messaging/messaging-threads";
-import { chatRuntimeOverride } from "../projects/project-context";
+import { chatRuntimeOverride, projectProviderUse } from "../projects/project-context";
 import { decodeTurnResponse } from "../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
 import type { ContextCompaction } from "./context-compaction";
@@ -47,6 +47,7 @@ import { handoffHasHistory } from "./handoff-history";
 import type { LiveVoiceRelayed } from "./live-voice";
 import type { MailboxSync } from "./mailbox-sync";
 import type { MemoryHold } from "./memory-hold";
+import { accountBlock, personAccounts } from "./person-accounts";
 import type { PlanContinuation } from "./plan-continuation";
 import type { ProfileSave } from "./profile-save";
 import { isPlanLimitDiagnostic, providerResetDelayMs } from "./provider-diagnostics";
@@ -385,6 +386,7 @@ export class DrainScheduler {
   #heldBy(lane: Lane): string | null {
     const { agentId, taskId } = lane;
     if (this.#hooks.isDeleting(agentId)) return "deleting";
+    if (!personAccounts().mayStart(agentId) && !this.#laneTurnActive(lane)) return "borrow-wait";
     if (this.#settingsHolds.has(agentId)) return "session-settings";
     if (this.#laneTurnActive(lane)) return "active-turn";
     if (this.#providerTurnHolds.has(laneKey(lane))) return "provider-turn";
@@ -876,6 +878,12 @@ export class DrainScheduler {
           throw new Error(REMOVED_ENDPOINT_MESSAGE);
       };
       yield* drainStep(requireServedModel(null));
+      yield* drainStep(() => {
+        const blocked =
+          projectProviderUse().block(agent.id, providerForAgent(agent), agent.providerAccountId) ??
+          accountBlock(agent.id, providerForAgent(agent), agent.providerAccountId);
+        if (blocked) throw new Error(blocked);
+      });
       yield* this.#threads.applyPendingRuntimeRefresh(agent, new Set(batch.map((item) => item.delivery.id)));
       releaseRuntimeRefresh = this.#threads.holdRuntimeRefresh(agent.id, laneId !== null && laneId !== MESSAGING_LANE);
       const providerRunning = this.#providers.agentClientRunning(agent);

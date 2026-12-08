@@ -3,9 +3,7 @@ import type { HourCycle } from "@codebot/contracts/ipc";
 import {
   type AppTranslate,
   formatLocale,
-  loadLocale,
   localeDirection,
-  localeLoaded,
   resolveLocale,
   type TranslatedLocale,
   translateFor,
@@ -28,39 +26,8 @@ export interface I18nValue {
   language: () => AppLanguage;
   locale: () => TranslatedLocale;
   t: AppTranslate;
-  changeLanguage: (next: AppLanguage) => void;
   hourCycle: () => HourCycle | undefined;
   ready: () => boolean;
-}
-
-interface LoadedLocale {
-  shown: () => TranslatedLocale;
-  ready: () => boolean;
-}
-
-function createLoadedLocale(requested: () => TranslatedLocale): LoadedLocale {
-  const [loads, setLoads] = createSignal(0);
-  const [failed, setFailed] = createSignal<TranslatedLocale | null>(null);
-  createEffect(requested, (next) => {
-    if (localeLoaded(next)) return;
-    void loadLocale(next).then(
-      () => setLoads((count) => count + 1),
-      () => setFailed(next),
-    );
-  });
-  const shown = createMemo<TranslatedLocale>((previous) => {
-    loads();
-    const next = requested();
-    return localeLoaded(next) ? next : (previous ?? "en");
-  });
-  return {
-    shown,
-    ready: () => {
-      loads();
-      const next = requested();
-      return localeLoaded(next) || failed() === next;
-    },
-  };
 }
 
 function createI18nValue(): I18nValue {
@@ -68,11 +35,7 @@ function createI18nValue(): I18nValue {
   const [hourCycle, setHourCycle] = createSignal<HourCycle | undefined>(undefined);
   const [hourCycleRead, setHourCycleRead] = createSignal(false);
   const [preferenceRead, setPreferenceRead] = createSignal(false);
-  let confirmed: AppLanguage = DEFAULT_APP_LANGUAGE;
-  let latestRequest = 0;
-  let pending = 0;
-  const loaded = createLoadedLocale(() => resolveLocale(language(), navigator.language));
-  const locale = loaded.shown;
+  const locale = createMemo(() => resolveLocale(language(), navigator.language));
   const translate = createMemo(() => translateFor(locale()));
   const t: AppTranslate = (key, ...params) => translate()(key, ...params);
 
@@ -85,27 +48,8 @@ function createI18nValue(): I18nValue {
   );
 
   function confirm(next: AppLanguage): void {
-    confirmed = next;
-    if (pending === 0) setLanguage(next);
-    setPreferenceRead(true);
-  }
-
-  function changeLanguage(next: AppLanguage): void {
-    const request = ++latestRequest;
-    pending += 1;
     setLanguage(next);
-    void appPort()
-      .setAppLanguagePreference({ language: next })
-      .then((preference) => {
-        confirmed = preference.language;
-        if (request === latestRequest) setLanguage(preference.language);
-      })
-      .catch(() => {
-        if (request === latestRequest) setLanguage(confirmed);
-      })
-      .finally(() => {
-        pending -= 1;
-      });
+    setPreferenceRead(true);
   }
 
   onSettled(() => {
@@ -127,9 +71,8 @@ function createI18nValue(): I18nValue {
     language,
     locale,
     t,
-    changeLanguage,
     hourCycle,
-    ready: () => preferenceRead() && hourCycleRead() && loaded.ready(),
+    ready: () => preferenceRead() && hourCycleRead(),
   };
 }
 
@@ -137,7 +80,6 @@ const FALLBACK: I18nValue = {
   language: () => DEFAULT_APP_LANGUAGE,
   locale: () => resolveLocale(DEFAULT_APP_LANGUAGE, navigator.language),
   t: translateFor(resolveLocale(DEFAULT_APP_LANGUAGE, navigator.language)),
-  changeLanguage: () => undefined,
   hourCycle: () => undefined,
   ready: () => true,
 };
@@ -162,15 +104,13 @@ export function I18nProvider(props: ParentProps<{ waitForLanguage?: boolean }>):
 export function StaticI18nProvider(
   props: ParentProps<{ locale: TranslatedLocale; formatLocale?: string }>,
 ): JSX.Element {
-  const loaded = createLoadedLocale(() => props.locale);
-  const locale = loaded.shown;
+  const locale = () => props.locale;
   const value: I18nValue = {
     language: () => props.locale,
     locale,
     t: (key, ...params) => translateFor(locale())(key, ...params),
-    changeLanguage: () => undefined,
     hourCycle: () => undefined,
-    ready: loaded.ready,
+    ready: () => true,
   };
   createEffect(locale, (shown) => {
     const previous = document.documentElement.lang;

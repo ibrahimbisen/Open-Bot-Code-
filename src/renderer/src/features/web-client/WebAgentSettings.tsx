@@ -1,6 +1,7 @@
 import { isKnownAgentProvider } from "@codebot/contracts/agent-providers";
 import type { AccountUsage, AgentStatus, ClientAgentModelOption, CustomProviderSummary } from "@codebot/contracts/ipc";
 import { AGENT_WELCOME_CAPABILITY, TEAM_AGENT_CREATE_MODEL_CAPABILITY } from "@codebot/contracts/team-protocol/current";
+import { preferredLanguageName } from "@codebot/i18n/languages";
 import { type CreationPreference, resolveCreationModel } from "@codebot/ui/features/agents/agent-creation-model";
 import { createAgentInitialMessage } from "@codebot/ui/features/agents/agent-initial-message";
 import {
@@ -11,9 +12,13 @@ import {
 } from "@codebot/ui/features/agents/FirstAgentSetup";
 import { useText } from "@codebot/ui/text";
 import { createEffect, createStore, onSettled } from "solid-js";
+import { confirmModelChoice, withOpusRuntime } from "../model-confirm/model-confirm-state";
+import { rememberModelConfirmed } from "../model-confirm/model-confirm-storage";
+import { savedWebLanguage } from "./web-language-preference";
 import type { WebWorkspaceRuntime } from "./web-runtime";
 
 export function WebAgentSettings(props: {
+  serverId: string;
   runtime: WebWorkspaceRuntime;
   capabilities: string[];
   first: boolean;
@@ -120,8 +125,34 @@ export function WebAgentSettings(props: {
     };
   });
 
-  async function save(value: FirstAgentDraft) {
+  async function confirmModel(value: FirstAgentDraft): Promise<{ draft: FirstAgentDraft; kept: boolean } | null> {
+    const serverId = props.serverId;
+    const model = state.models.find((option) => option.provider === value.provider && option.id === value.model);
+    if (!supportsModelSelection() || !model) return { draft: value, kept: false };
+    const choice = await confirmModelChoice({
+      kind: "create",
+      serverId,
+      agentName: value.name.trim() || t("agent.setup.nameFallback"),
+      next: value,
+      nextName: model.name,
+    });
+    if (!choice || disposed || serverId !== props.serverId) return null;
+    if (choice.kind === "keep") return { draft: value, kept: true };
+    const draft = withOpusRuntime(value, choice.opus);
+    if (draft.provider !== value.provider) draft.providerAccountId = undefined;
+    setState((current) => {
+      current.modelTouched = true;
+      current.draft = draft;
+    });
+    props.onDraftChange?.(draft);
+    return { draft, kept: false };
+  }
+
+  async function save(submitted: FirstAgentDraft) {
     if (state.busy || state.uncertain) return;
+    const confirmed = await confirmModel(submitted);
+    if (!confirmed || state.busy || state.uncertain) return;
+    const value = confirmed.draft;
     setState((draft) => {
       draft.busy = true;
       draft.error = null;
@@ -132,7 +163,11 @@ export function WebAgentSettings(props: {
       const agent = await props.runtime.createAgent({
         name: value.name,
         description: value.purpose,
-        initialMessage: createAgentInitialMessage(value, props.capabilities.includes(AGENT_WELCOME_CAPABILITY)),
+        initialMessage: createAgentInitialMessage(
+          value,
+          props.capabilities.includes(AGENT_WELCOME_CAPABILITY),
+          preferredLanguageName(savedWebLanguage(), navigator.language),
+        ),
         avatarSeed: value.avatarSeed,
         avatarHue: value.avatarHue,
         ...(supportsModelSelection() && selectedModel && isKnownAgentProvider(selectedModel.provider)
@@ -147,6 +182,7 @@ export function WebAgentSettings(props: {
           : {}),
       });
       created = true;
+      if (confirmed.kept) rememberModelConfirmed(props.serverId, agent.id, agent);
       if (!disposed) {
         await props.onSaved(agent.id);
         props.onClose();

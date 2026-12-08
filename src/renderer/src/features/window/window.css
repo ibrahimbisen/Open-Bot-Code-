@@ -773,6 +773,18 @@
     grid-template-rows: var(--left-header-height) minmax(0, 1fr);
   }
 
+  .app-frame-edge[data-window-page-kind="titled"]
+    > .window-page
+    > .skills-marketplace-page
+    > :not(.skills-marketplace-topbar),
+  .app-frame-edge[data-window-page-kind="titled"]
+    > .window-page
+    > .skills-marketplace-page
+    > .skills-marketplace-topbar
+    > * {
+    pointer-events: auto;
+  }
+
   .app-window > .app-frame-edge > .window-page .skills-marketplace-topbar {
     min-height: 0;
     padding: 0;

@@ -122,6 +122,7 @@
   background:
     radial-gradient(circle, var(--codebot-accent) 0 1px, var(--codebot-transparent) 1.5px) 0 50% / 8px 2px repeat-x;
   animation: integration-wizard-flow 0.6s linear infinite;
+  animation-play-state: var(--codebot-ambient-play-state);
 }
 
 @keyframes integration-wizard-flow {
@@ -149,6 +150,7 @@
 
 .integration-wizard-logos[data-link="connecting"] .integration-wizard-target {
   animation: integration-wizard-pulse 1.8s var(--codebot-ease-out) infinite;
+  animation-play-state: var(--codebot-ambient-play-state);
 }
 
 .integration-wizard-logos[data-link="connected"] .integration-wizard-target {

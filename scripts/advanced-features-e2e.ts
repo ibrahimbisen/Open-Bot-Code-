@@ -9,6 +9,7 @@ import {
   type AdvancedFeatureSettings,
   DEFAULT_ADVANCED_FEATURES,
   decodeAdvancedFeatureSettings,
+  WORKING_STYLE_LIMIT,
 } from "@codebot/contracts/ipc";
 import { isDynamicRecord } from "@codebot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@codebot/contracts/team-api-routes";
@@ -18,8 +19,14 @@ import {
   ADVANCED_FEATURES_CODECS,
   ADVANCED_FEATURES_ROUTES,
 } from "@codebot/contracts/team-protocol/advanced-features-v1";
+import { BROWSER_SWITCH_CAPABILITY, BROWSER_SWITCH_ROUTES } from "@codebot/contracts/team-protocol/browser-switch-v1";
+import {
+  BROWSER_TAB_LIMIT_CAPABILITY,
+  BROWSER_TAB_LIMIT_ROUTES,
+} from "@codebot/contracts/team-protocol/browser-tab-limit-v1";
 import { teamCapabilitiesForProtocol, teamCapabilityHeaders } from "@codebot/contracts/team-protocol/current";
 import { TEAM_PROTOCOL_V10 } from "@codebot/contracts/team-protocol/v10";
+import { WORKING_STYLE_CAPABILITY, WORKING_STYLE_ROUTES } from "@codebot/contracts/team-protocol/working-style-v1";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -68,6 +75,12 @@ plugin({
 const { TeamApiServer } = await import("../src/main/team-api-server");
 const { AGENT_ACCESS_FILE, AgentAccessStore } = await import("../src/main/agent-access-store");
 const { TeamStore } = await import("../src/main/team-store");
+const { createWorkingStylePreferenceStore, WORKING_STYLE_PREFERENCE_FILE } = await import(
+  "../src/main/working-style-preference-store"
+);
+const { browserSwitchControl, createBrowserSwitchPreferenceStore } = await import("../src/main/browser-switch-store");
+const { BROWSER_TAB_LIMIT_PREFERENCE_FILE, browserTabLimitControl, createBrowserTabLimitPreferenceStore } =
+  await import("../src/main/browser-tab-limit-store");
 const { advancedFeaturesControl, createAdvancedFeaturesPreferenceStore } = await import(
   "../src/main/advanced-features-store"
 );
@@ -157,6 +170,9 @@ const root = await mkdtemp(join(tmpdir(), "codebot-advanced-features-"));
 const userData = join(root, "user-data");
 const home = join(root, "home");
 const preferencePath = join(userData, "codebot-advanced-features-v1.json");
+const browserSwitchPath = join(userData, "codebot-browser-switch-v1.json");
+const workingStylePath = join(userData, WORKING_STYLE_PREFERENCE_FILE);
+const browserTabLimitPath = join(userData, BROWSER_TAB_LIMIT_PREFERENCE_FILE);
 
 type Host = {
   database: CodeBotDatabase;
@@ -168,6 +184,8 @@ type Host = {
 };
 
 let host: Host | null = null;
+let closedAllTabs = 0;
+let appliedTabLimits = 0;
 
 async function startHost(): Promise<Host> {
   const database = new CodeBotDatabase(userData);
@@ -187,6 +205,24 @@ async function startHost(): Promise<Host> {
   await Effect.runPromise(store.load());
   const control = advancedFeaturesControl(store);
   gate.configureAdvancedFeatureGate(() => control.get());
+  const switchStore = createBrowserSwitchPreferenceStore(browserSwitchPath);
+  await Effect.runPromise(switchStore.load());
+  const browserSwitch = browserSwitchControl(switchStore, {
+    closeAll: () =>
+      Effect.sync(() => {
+        closedAllTabs += 1;
+      }),
+  });
+  const tabLimitStore = createBrowserTabLimitPreferenceStore(browserTabLimitPath);
+  await Effect.runPromise(tabLimitStore.load());
+  const browserTabLimit = browserTabLimitControl(tabLimitStore, {
+    applyAgentTabLimit: () =>
+      Effect.sync(() => {
+        appliedTabLimits += 1;
+      }),
+  });
+  const workingStyle = createWorkingStylePreferenceStore(workingStylePath);
+  await Effect.runPromise(workingStyle.load());
   const server = new TeamApiServer({
     store: team,
     agents,
@@ -196,7 +232,8 @@ async function startHost(): Promise<Host> {
     appVersion: HOST_VERSION,
     hiddenAgents: agents,
     agentAccess: access,
-    admin: { advancedFeatures: control },
+    admin: { advancedFeatures: control, browserSwitch, browserTabLimit },
+    workingStyle,
   });
   const port = await Effect.runPromise(server.start());
   return { database, agents, server, team, port, control };
@@ -274,11 +311,12 @@ try {
     return login(MEMBER);
   });
 
-  await step("default: every switch is off and the host offers the capability", async () => {
+  await step("default: only remote desktop is on and the host offers the capability", async () => {
     const read = await call(ADVANCED_FEATURES_ROUTES.settings, { token: ownerToken });
     assert.equal(read.status, 200, JSON.stringify(read.body));
     assert.deepEqual(settingsOf(read.body), { ...DEFAULT_ADVANCED_FEATURES });
-    assert.ok(Object.values(DEFAULT_ADVANCED_FEATURES).every((value) => value === false));
+    for (const feature of ADVANCED_FEATURE_IDS)
+      assert.equal(DEFAULT_ADVANCED_FEATURES[feature], feature === "remoteDesktop", `${feature} default`);
     assert.ok(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).includes(ADVANCED_FEATURES_CAPABILITY));
   });
 
@@ -321,15 +359,109 @@ try {
       assert.equal(on.status, 200, JSON.stringify(on.body));
       const onSettings = settingsOf(on.body);
       assert.equal(onSettings[feature], true);
-      for (const other of ADVANCED_FEATURE_IDS) if (other !== feature) assert.equal(onSettings[other], false);
+      for (const other of ADVANCED_FEATURE_IDS)
+        if (other !== feature) assert.equal(onSettings[other], DEFAULT_ADVANCED_FEATURES[other]);
       const tools = GATED_TOOLS.get(feature) ?? [];
       for (const tool of tools) assert.equal(gate.toolHiddenByAdvancedFeature(tool), false, `${tool} still hidden.`);
       const off = await call(ADVANCED_FEATURES_ROUTES.update, { token: ownerToken, body: { feature, enabled: false } });
       assert.equal(off.status, 200);
-      assert.deepEqual(settingsOf(off.body), { ...DEFAULT_ADVANCED_FEATURES });
+      assert.deepEqual(settingsOf(off.body), { ...DEFAULT_ADVANCED_FEATURES, [feature]: false });
       for (const tool of tools) assert.ok(gate.toolHiddenByAdvancedFeature(tool), `${tool} not hidden again.`);
+      if (feature === "remoteDesktop") {
+        await stopHost();
+        host = await startHost();
+        const token = await login(OWNER);
+        const read = await call(ADVANCED_FEATURES_ROUTES.settings, { token });
+        assert.equal(
+          settingsOf(read.body).remoteDesktop,
+          false,
+          "The owner's choice to turn remote desktop off did not stay.",
+        );
+        const back = await call(ADVANCED_FEATURES_ROUTES.update, { token, body: { feature, enabled: true } });
+        assert.equal(back.status, 200, JSON.stringify(back.body));
+      }
     });
   }
+
+  await step("upgrade: a saved file from before turns remote desktop on once, and later choices stay", async () => {
+    const before = readFileSync(preferencePath, "utf8");
+    await stopHost();
+    writeFileSync(
+      preferencePath,
+      `${JSON.stringify({ version: 1, ...DEFAULT_ADVANCED_FEATURES, routines: true, remoteDesktop: false })}\n`,
+    );
+    host = await startHost();
+    let token = await login(OWNER);
+    const upgraded = settingsOf((await call(ADVANCED_FEATURES_ROUTES.settings, { token })).body);
+    assert.deepEqual(upgraded, { ...DEFAULT_ADVANCED_FEATURES, routines: true, remoteDesktop: true });
+    const off = await call(ADVANCED_FEATURES_ROUTES.update, {
+      token,
+      body: { feature: "remoteDesktop", enabled: false },
+    });
+    assert.equal(off.status, 200, JSON.stringify(off.body));
+    await stopHost();
+    host = await startHost();
+    token = await login(OWNER);
+    const kept = settingsOf((await call(ADVANCED_FEATURES_ROUTES.settings, { token })).body);
+    assert.deepEqual(kept, { ...DEFAULT_ADVANCED_FEATURES, routines: true, remoteDesktop: false });
+    await stopHost();
+    writeFileSync(preferencePath, before);
+    host = await startHost();
+  });
+
+  await step("browser: the owner turns the browser off and on through the team API", async () => {
+    assert.ok(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).includes(BROWSER_SWITCH_CAPABILITY));
+    const memberRead = await call(BROWSER_SWITCH_ROUTES.settings, { token: memberToken });
+    assert.deepEqual(memberRead, { status: 200, body: { enabled: true } });
+    const old = await call(BROWSER_SWITCH_ROUTES.settings, {
+      token: ownerToken,
+      capabilities: teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).filter(
+        (capability) => capability !== BROWSER_SWITCH_CAPABILITY,
+      ),
+    });
+    assert.equal(old.status, 400);
+    const refused = await call(BROWSER_SWITCH_ROUTES.update, { token: memberToken, body: { enabled: false } });
+    assert.equal(refused.status, 403);
+    const invalid = await call(BROWSER_SWITCH_ROUTES.update, { token: ownerToken, body: { enabled: "no" } });
+    assert.equal(invalid.status, 400);
+    assert.equal(closedAllTabs, 0);
+    const off = await call(BROWSER_SWITCH_ROUTES.update, { token: ownerToken, body: { enabled: false } });
+    assert.deepEqual(off, { status: 200, body: { enabled: false } });
+    assert.equal(closedAllTabs, 1);
+    const on = await call(BROWSER_SWITCH_ROUTES.update, { token: ownerToken, body: { enabled: true } });
+    assert.deepEqual(on, { status: 200, body: { enabled: true } });
+    assert.equal(closedAllTabs, 1);
+  });
+
+  await step("browser tab limit: only an admin sets a whole number from 1 to 20, and it stays", async () => {
+    assert.ok(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).includes(BROWSER_TAB_LIMIT_CAPABILITY));
+    const member = memberToken;
+    assert.deepEqual(await call(BROWSER_TAB_LIMIT_ROUTES.settings, { token: member }), {
+      status: 200,
+      body: { limit: 3 },
+    });
+    const old = await call(BROWSER_TAB_LIMIT_ROUTES.settings, {
+      token: ownerToken,
+      capabilities: teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).filter(
+        (capability) => capability !== BROWSER_TAB_LIMIT_CAPABILITY,
+      ),
+    });
+    assert.equal(old.status, 400);
+    const update = (token: string, limit: unknown) => call(BROWSER_TAB_LIMIT_ROUTES.update, { token, body: { limit } });
+    assert.equal((await update(member, 5)).status, 403);
+    for (const invalid of [0, 21, 2.5, "5", null]) assert.equal((await update(ownerToken, invalid)).status, 400);
+    assert.equal(appliedTabLimits, 0);
+    assert.deepEqual(await update(ownerToken, 5), { status: 200, body: { limit: 5 } });
+    assert.equal(appliedTabLimits, 1);
+    const saved = createBrowserTabLimitPreferenceStore(browserTabLimitPath);
+    await Effect.runPromise(saved.load());
+    assert.equal(saved.get().limit, 5);
+    assert.deepEqual(await call(BROWSER_TAB_LIMIT_ROUTES.settings, { token: member }), {
+      status: 200,
+      body: { limit: 5 },
+    });
+    assert.deepEqual(await update(ownerToken, 3), { status: 200, body: { limit: 3 } });
+  });
 
   await step("persist: the switches survive a host restart", async () => {
     const turnOn = await call(ADVANCED_FEATURES_ROUTES.update, {
@@ -346,6 +478,28 @@ try {
     assert.deepEqual(settingsOf(read.body), { ...DEFAULT_ADVANCED_FEATURES, marketplace: true });
     assert.equal(gate.toolHiddenByAdvancedFeature("suggest_marketplace_app"), false);
     assert.equal(gate.toolHiddenByAdvancedFeature("list_routines"), true);
+  });
+
+  await step("working style: only an admin changes it, and it stays after a restart", async () => {
+    let token = await login(OWNER);
+    const member = await login(MEMBER);
+    const others = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).filter((one) => one !== WORKING_STYLE_CAPABILITY);
+    assert.deepEqual(await call(WORKING_STYLE_ROUTES.settings, { token: member }), {
+      status: 200,
+      body: { style: null },
+    });
+    assert.equal((await call(WORKING_STYLE_ROUTES.settings, { token, capabilities: others })).status, 400);
+    const update = (as: string, style: unknown) => call(WORKING_STYLE_ROUTES.update, { token: as, body: { style } });
+    assert.equal((await update(member, "Mine")).status, 403);
+    assert.equal((await update(token, 7)).status, 400);
+    assert.equal((await update(token, "x".repeat(WORKING_STYLE_LIMIT + 1))).status, 400);
+    for (const style of ["Stay free.", "x".repeat(WORKING_STYLE_LIMIT), "", null]) {
+      assert.deepEqual(await update(token, style), { status: 200, body: { style } });
+      await stopHost();
+      host = await startHost();
+      token = await login(OWNER);
+      assert.deepEqual(await call(WORKING_STYLE_ROUTES.settings, { token }), { status: 200, body: { style } });
+    }
   });
 
   report.passed = true;

@@ -61,10 +61,12 @@
 
 .app-logo[data-animation="look-around"] .app-logo-eye {
   animation: app-logo-look-around 6s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+  animation-play-state: var(--codebot-ambient-play-state);
 }
 
 .app-logo[data-animation="surprised"] .app-logo-eye {
   animation: app-logo-surprised 5.4s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+  animation-play-state: var(--codebot-ambient-play-state);
 }
 
 .app-logo[data-click-reaction="wink"] .app-logo-eye-left {

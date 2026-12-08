@@ -110,7 +110,7 @@ because each one uses much memory:
 | `bun run typecheck:renderer` | Type check of the screen |
 | `bun run lint` | Biome check of the whole repository |
 | `bun run check:ui` | UI rules: primitives, tokens and no hard-coded text |
-| `bun run i18n:check` | Check of the translation catalogs |
+| `bun run i18n:check` | Check of the English text catalogs |
 | `bun run build` | Build of the main process, the preload bridge and the screen into `out/` |
 | `bun run test:desktop` | All unit tests (Vitest) |
 | `bun run test:<name>` | One feature test, for example `test:folder-lock`, `test:app-update` or `test:themes`. It writes `.codebot-build/<name>/report.json` |
@@ -209,7 +209,7 @@ Use `bun run dev` for the desktop app. Use `bun run storybook` for shared UI tes
 | `bun run check:doc-links` | Fail when a link in a tracked Markdown file names a Markdown file that does not exist, or an anchor that the file does not have. |
 | `bun run verify:preload` | After `bun run build`, run the built preload with a fake Electron. Fail when it loads a module that a sandboxed preload cannot load, uses `import()`, or exposes a method that `IPC_ENDPOINTS` does not name. |
 | `bun run types:ratchet` | Hold each TypeScript option in `tools/typescript/type-baseline.json` to its error count per file in every project that extends `tsconfig.base.json`. A new error fails. Add `--write` after a fix to lower the baseline, or `--add=<option>` to start an option at its current counts. |
-| `bun run i18n:check` | Check the translation catalogs: key prefixes, placeholders, plural forms, ambiguous source text, unused keys, and new untranslated keys that `packages/i18n/untranslated.json` does not list. `--fix` puts translated keys in the English order and removes translated keys from `untranslated.json`. `--json` writes `.codebot-build/i18n-report.json`. See [docs/i18n.md](docs/i18n.md). |
+| `bun run i18n:check` | Check the English text catalogs: key prefixes, ambiguous source text, unused keys, and no catalog folder other than `en`. `--json` writes `.codebot-build/i18n-report.json`. See [docs/i18n.md](docs/i18n.md). |
 | `bun run test:backend` | Run backend tests only. |
 | `bun run test:changed` | Run, on one worker, only the desktop and mobile test files that import a file changed since `origin/main`, including staged, unstaged and untracked files. It stops with an error when `origin/main` is missing. A change to a vitest config, a setup file or `package.json` selects no test. See [docs/development-checks.md](docs/development-checks.md#focused-tests). |
 | `bun run test:related -- <source>...` | Run, on one worker, only the test files that import the named source files. |

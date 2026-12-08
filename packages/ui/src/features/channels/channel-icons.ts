@@ -21,7 +21,7 @@ import {
   Store,
   Workflow,
   Zap,
-} from "@codebot/ui";
+} from "../../icons";
 
 export const CHANNEL_ICONS = {
   megaphone: { component: Megaphone, label: "channel.picture.icon.megaphone" },

@@ -19,16 +19,20 @@ function BackdropVideo(props: { url: string }) {
   const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
   const sync = () => {
     if (!video) return;
-    if (reducedMotion.matches || document.hidden) video.pause();
+    if (reducedMotion.matches || document.hidden || !document.hasFocus()) video.pause();
     else void video.play().catch(() => undefined);
   };
   onSettled(() => {
     reducedMotion.addEventListener("change", sync);
     document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    window.addEventListener("blur", sync);
     sync();
     return () => {
       reducedMotion.removeEventListener("change", sync);
       document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("blur", sync);
     };
   });
   return (

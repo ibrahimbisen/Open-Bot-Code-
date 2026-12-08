@@ -71,7 +71,7 @@ export interface AgentRouteDependencies {
   sidebarLayout: Pick<TeamApiSidebarLayout, "getSnapshot" | "mutate" | "removeAgent" | "withProfileAssignment">;
   libraryFolders?: Pick<TeamApiLibraryFolders, "removeAgent"> | undefined;
   duplicateAgent: (agentId: string, operationId: string) => Effect.Effect<DuplicateAgentResult, AgentDuplicationFailed>;
-  visibleModels?: Pick<ModelVisibility, "picker">;
+  visibleModels?: Pick<ModelVisibility, "picker" | "named">;
 }
 
 export async function routeAgents(
@@ -203,7 +203,7 @@ export async function routeAgents(
         200,
         models.map(({ listing: _listing, ...model }) => model),
       );
-    const listed = await runCauseEffect(visibleModels.picker(models));
+    const listed = visibleModels.named(await runCauseEffect(visibleModels.picker(models)));
     return json(
       200,
       listed.map(({ listing: _listing, ...model }) => model),
@@ -220,7 +220,14 @@ export async function routeAgents(
     const input = agentCreate(await readJson(request));
     requireVisibleProvider(input);
     const welcome = capabilities.has(AGENT_WELCOME_CAPABILITY);
-    const claim = (agent: AgentSummary) => Effect.promise(() => context.claimAgents([agent.id])).pipe(Effect.as(agent));
+    const claimed = (agent: AgentSummary) =>
+      Effect.promise(() => context.claimAgents([agent.id])).pipe(Effect.as(agent));
+    const claim = (agent: AgentSummary) =>
+      canAdministerServer(member.role)
+        ? claimed(agent)
+        : claimed(agent).pipe(
+            Effect.andThen(agents.updateAgent({ agentId: agent.id, access: "workspace" }, undefined, false)),
+          );
     return json(201, await runCauseEffect(agents.createAgent(input, claim, undefined, memberSender(member), welcome)));
   }
 
@@ -253,6 +260,8 @@ export async function routeAgents(
     if (method === "PATCH" && !action) {
       const input = agentUpdate(await readJson(request), agentId);
       if (input.provider !== undefined) requireVisibleProvider({ provider: input.provider });
+      if (input.access === "full" && !canAdministerServer(member.role))
+        throw new HttpError(403, sourceText("error.host.borrowMemberFullAccess"));
       return json(200, await runCauseEffect(agents.updateAgent(input, undefined, false)));
     }
     if (method === "POST" && action === "duplicate") {

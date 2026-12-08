@@ -8,4 +8,5 @@ export interface ExplorerDiffTarget {
   hash: string | null;
   change: ExplorerGitChange;
   label: string | null;
+  repository?: string | undefined;
 }

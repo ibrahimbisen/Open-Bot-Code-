@@ -1,4 +1,5 @@
 import type { RoutineSchedule } from "@codebot/contracts/ipc";
+import { Button } from "@codebot/ui";
 import {
   RoutineCalendar,
   type RoutineCalendarAgent,
@@ -214,6 +215,38 @@ export const EmptyOneAgent: Story = { args: { routines: [], runs: [], agents: ST
 export const Loading: Story = { args: { state: "loading" } };
 
 export const LoadError: Story = { args: { state: "error" } };
+
+export const InWindow: Story = {
+  args: {
+    create: {
+      fields: { onceSchedule: true, limitPolicy: true, missedPolicy: true, runIn: true },
+      save: fn(async () => undefined),
+    },
+  },
+  render: (args) => (
+    <div class="app-window" style={{ height: "100vh" }}>
+      <div
+        class="app-frame app-frame-edge app-frame-platform-darwin app-frame-page-open"
+        data-window-page-kind="titled"
+        style="--left-panel-width: 280px"
+      >
+        <aside class="sidebar">
+          <div class="window-drag sidebar-topbar">
+            <Button variant="ghost" size="sm" class="no-drag">
+              CodeBot
+            </Button>
+          </div>
+        </aside>
+        <div class="app-frame-panes" inert />
+        <div class="conversation-panel window-page">
+          <div class="schedule-pane">
+            <RoutineCalendar {...args} frame="window" />
+          </div>
+        </div>
+      </div>
+    </div>
+  ),
+};
 
 export const Narrow: Story = {
   render: (args) => (

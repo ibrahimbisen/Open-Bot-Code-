@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { connectChannelE2e } from "./channel-e2e-support";
 import { FAKE_CODEX_MODEL, writeFakeCodex } from "./dev-automation/bench-fake-codex";
 import { readDevInstanceRecords } from "./dev-automation/instance-registry";
+import { findAvailablePort } from "./dev-services";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const RUNNER_FLAGS = [
@@ -14,6 +15,8 @@ const RUNNER_FLAGS = [
   "--markdown",
   "--steps",
   "--slash-commands",
+  "--inspect",
+  "--island",
 ] as const;
 type RunnerFlag = (typeof RUNNER_FLAGS)[number];
 const isRunnerFlag = (value: string): value is RunnerFlag => RUNNER_FLAGS.some((flag) => flag === value);
@@ -26,20 +29,29 @@ if (!requested)
   throw new Error(`Usage: bun scripts/fake-codex-app-run.ts [${RUNNER_FLAGS.join("] [")}] <script> [arguments]`);
 const script: string = requested;
 const OUT = resolve(ROOT, ".codebot-build/fake-codex-app");
+const INSPECTOR_PORT = 9_350;
+const inspectorPort = runFlags.has("--inspect") ? await findAvailablePort(INSPECTOR_PORT, new Set()) : null;
 
 async function finishFirstRun(): Promise<void> {
   if (!process.argv.includes("--allow-mutations")) process.argv.push("--allow-mutations");
   const session = await connectWhenRendererIsUp();
   try {
     await session.page.evaluate((model) => {
-      window.localStorage.setItem("codebot:language-step-done", "true");
       return window.codebot.saveSetup({ preferredProvider: "codex", preferredModel: model });
     }, FAKE_CODEX_MODEL);
+    if (runFlags.has("--island")) await turnOnDynamicIsland(session.page);
   } finally {
     await session.close();
   }
 }
 const START_TIMEOUT_MS = 240_000;
+
+async function turnOnDynamicIsland(page: Awaited<ReturnType<typeof connectChannelE2e>>["page"]): Promise<void> {
+  await page.evaluate(async () => {
+    const preference = await window.codebot.dynamicIsland.getPreference();
+    await window.codebot.dynamicIsland.setPreference({ ...preference, enabled: true });
+  });
+}
 
 async function connectWhenRendererIsUp(): Promise<Awaited<ReturnType<typeof connectChannelE2e>>> {
   const deadline = Date.now() + START_TIMEOUT_MS;
@@ -117,6 +129,7 @@ function startDevStack(): { isExited: () => boolean } {
       ...fake.environment,
       ...(runFlags.has("--codex-limits") ? { CODEBOT_BENCH_CODEX_LIMITS: "1" } : {}),
       CODEBOT_DEV_REMOTE_ROLE: "none",
+      ...(inspectorPort === null ? {} : { V8_INSPECTOR_PORT: String(inspectorPort) }),
     },
     stdio: ["ignore", log, log],
     shell: process.platform === "win32",
@@ -135,8 +148,13 @@ async function waitForStop(): Promise<void> {
   }
 }
 
+function appArguments(): string[] {
+  if (inspectorPort === null) return ["--allow-mutations"];
+  return [`--debug-port=${appInstances()[0]?.remoteDebuggingPort}`, `--inspector-port=${inspectorPort}`];
+}
+
 function runScript(phase: string[]): number {
-  const result = spawnSync("bun", [script, "--allow-mutations", ...phase, ...scriptArguments], {
+  const result = spawnSync("bun", [script, ...appArguments(), ...phase, ...scriptArguments], {
     cwd: ROOT,
     stdio: "inherit",
     shell: process.platform === "win32",

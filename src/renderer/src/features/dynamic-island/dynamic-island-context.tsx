@@ -7,6 +7,8 @@ import { usePlatform } from "../../platform";
 import { createSimpleContext } from "../../simple-context";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
+import { archivedAgentIds } from "../sidebar/archived-agents";
+import { startsAfterRestart } from "../window/restarted-start";
 import { dynamicIslandPort } from "./dynamic-island-port";
 
 const PUBLISH_INTERVAL_MS = 100;
@@ -17,12 +19,13 @@ const DynamicIsland = createSimpleContext({
     const platform = usePlatform();
     const { servers, activeServerId } = useServers();
     const { generalSettings } = useSettings();
-    const coordinator = new DynamicIslandCoordinator(islandText);
+    const coordinator = new DynamicIslandCoordinator(islandText, archivedAgentIds);
     const connectedServers = new Set(["local"]);
     let presentationScheduled = false;
     let publishedPresentation: string | undefined;
     let lastPublishedAt = Number.NEGATIVE_INFINITY;
     let publishTimer: ReturnType<typeof setTimeout> | undefined;
+    let heldUntilSeeded = startsAfterRestart();
 
     function serverOrder(): string[] {
       const activeId = activeServerId();
@@ -49,12 +52,16 @@ const DynamicIsland = createSimpleContext({
     function publishPresentation(): void {
       if (platform.landingPreview || platform.chatWindow || presentationScheduled) return;
       if (!untrack(islandCanShow)) return;
+      if (heldUntilSeeded) {
+        if (coordinator.serverState(untrack(activeServerId)) === null) return;
+        heldUntilSeeded = false;
+      }
       presentationScheduled = true;
       const send = () => {
         presentationScheduled = false;
         publishTimer = undefined;
         lastPublishedAt = performance.now();
-        const presentation = coordinator.presentation(serverOrder());
+        const presentation = coordinator.presentation(serverOrder(), { board: true });
         const serialized = JSON.stringify(presentation);
         if (serialized === publishedPresentation) return;
         publishedPresentation = serialized;
@@ -99,6 +106,12 @@ const DynamicIsland = createSimpleContext({
       { defer: true },
     );
 
+    createEffect(
+      () => servers().map((server) => archivedAgentIds(server.id)),
+      () => publishPresentation(),
+      { defer: true },
+    );
+
     onSettled(() =>
       dynamicIslandPort().agent.onScopedEvent((event) => {
         flush(() => {
@@ -125,6 +138,8 @@ function islandText(): DynamicIslandText {
   const { t, errorMessage } = currentText();
   return {
     taskWorking: t("island.task.working"),
+    subagentsRunning: (count) => t("island.task.subagents", { count }),
+    backgroundRunning: (count) => t("island.board.background", { count }),
     questionHeader: t("island.question.defaultHeader"),
     questionText: t("island.question.defaultText"),
     optionFallback: (number) => t("island.question.optionFallback", { number }),

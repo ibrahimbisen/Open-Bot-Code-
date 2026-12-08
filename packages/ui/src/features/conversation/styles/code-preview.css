@@ -5,9 +5,20 @@
   gap: var(--codebot-space-0-5);
 }
 
-.message-preview-expand svg {
+.message-preview-expand svg,
+.message-preview-browser svg {
   width: var(--codebot-icon-xs);
   height: var(--codebot-icon-xs);
+}
+
+.message-preview .message-code-header {
+  container: message-preview-header / inline-size;
+}
+
+@container message-preview-header (max-width: 460px) {
+  .message-code-action-label {
+    display: none;
+  }
 }
 
 .ui-sliding-tabs.message-preview-switch {
@@ -127,6 +138,12 @@
   padding-block: var(--codebot-space-2);
   padding-inline: var(--codebot-space-4) var(--codebot-space-2);
   border-bottom: 1px solid var(--codebot-border);
+}
+
+.message-preview-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--codebot-space-1);
 }
 
 .message-preview-dialog-title {

@@ -176,7 +176,7 @@
 | `messaging/slack/` | `SlackConnect`, `slackDriver`, `SlackEventsTransport`, `slackInboundMessage`, `SlackWebApi`, `slackMrkdwn`, `slack-orchestrator.ts`. |
 | `messaging/discord/` | `discord-connect.ts`, `discord-driver.ts`, `discord-transport.ts`, `discord-orchestrator.ts`, `discord-events.ts`. |
 | `messaging/telegram/` | `telegramDriver`, `TelegramChats`, `telegramLinkUrl`, `telegramHtml`, `telegram-updates.ts`, `telegram-orchestrator.ts`. |
-| `messaging/whatsapp/` | `whatsapp-session.ts`, `whatsapp-runtime.ts` (imports `@codebot/whatsapp/baileys`), `whatsapp-driver.ts`, `whatsapp-senders.ts`, `whatsapp-loop-guard.ts`, `whatsapp-archive.ts`, `whatsapp-media.ts`. |
+| `messaging/whatsapp/` | `whatsapp-library.ts` (the only way to `@codebot/whatsapp` values; loads after a number is linked), `whatsapp-runtime.ts`, `whatsapp-driver.ts`, `whatsapp-adapter.ts`, `whatsapp-session.ts`, `whatsapp-senders.ts`, `whatsapp-loop-guard.ts`, `whatsapp-archive.ts`, `whatsapp-media.ts`. |
 | `src/main/ipc/messaging-handlers.ts`, `src/main/ipc/messaging-inputs.ts` | IPC group `messaging`. Overview, connect, disconnect, reconnect, enable, orchestrator and access calls per platform. |
 
 ### Other backend modules in this scope

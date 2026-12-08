@@ -4,9 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createCodeBotLogger } from "@codebot/logging";
-import { newStoreKey } from "@codebot/whatsapp/auth-store";
-import { makeWASocket, type WAMessage } from "@codebot/whatsapp/baileys";
-import { makeCodeBotSignalRepository } from "@codebot/whatsapp/signal-repository";
+import type { WAMessage } from "@codebot/whatsapp/baileys";
 import { Effect } from "effect";
 import QRCode from "qrcode";
 import { WhatsAppRuntime } from "../src/backend/messaging/whatsapp/whatsapp-runtime";
@@ -28,11 +26,7 @@ interface LiveReport {
 }
 const report: LiveReport = { stages: {}, passed: false };
 
-const runtime = new WhatsAppRuntime({
-  root,
-  createSocket: (config) => makeWASocket(config),
-  makeSignalRepository: makeCodeBotSignalRepository,
-});
+const runtime = new WhatsAppRuntime({ root });
 
 function waitFor<T>(subscribe: (done: (value: T) => void) => () => void, label: string, timeoutMs: number) {
   return new Promise<T>((resolvePromise, reject) => {
@@ -54,6 +48,7 @@ function textOf(message: WAMessage): string {
 
 try {
   const storeId = "live";
+  const { newStoreKey } = await Effect.runPromise(runtime.load());
   const key = newStoreKey();
   const handle = runtime.open(storeId, key, true);
   handle.session.start();

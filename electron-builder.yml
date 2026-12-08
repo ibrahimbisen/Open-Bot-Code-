@@ -49,6 +49,12 @@ extraResources:
     to: cli
   - from: resources/agent-runtime
     to: agent-runtime
+  - from: vendor/live-editor
+    to: live-editor
+    filter:
+      - live-editor.html
+      - live-editor.js
+      - live-editor.css
   - from: build/icon-production.png
     to: icons/icon-production.png
   - from: build/icon-dev.png
@@ -61,6 +67,8 @@ extraResources:
     to: licenses/Electron-LICENSE
   - from: node_modules/electron/dist/LICENSES.chromium.html
     to: licenses/LICENSES.chromium.html
+  - from: vendor/live-editor/LICENSES.txt
+    to: licenses/live-editor-LICENSES.txt
   - from: build/licenses/sherpa-onnx-LICENSE
     to: licenses/sherpa-onnx-LICENSE
   - from: build/licenses/onnxruntime-LICENSE
@@ -115,6 +123,7 @@ mac:
     NSLocationUsageDescription: OpenBot Code shares the location of this Mac with a page in the OpenBot Code browser only when you allow it.
     NSLocationWhenInUseUsageDescription: OpenBot Code shares the location of this Mac with a page in the OpenBot Code browser only when you allow it.
     NSScreenCaptureUsageDescription: OpenBot Code captures the screen so an agent can see the app windows you ask it to control.
+    NSAudioCaptureUsageDescription: OpenBot Code sends the sound of this computer to the people that you let use remote desktop.
     NSAppleEventsUsageDescription: OpenBot Code sends Automation events so an agent can control the apps you ask it to control.
     NSCalendarsFullAccessUsageDescription: OpenBot Code lets the commands that an agent runs read and change your calendar events.
     NSCalendarsWriteOnlyAccessUsageDescription: OpenBot Code lets the commands that an agent runs add events to your calendars.
@@ -131,6 +140,8 @@ win:
       to: voice/runtime
     - from: build/remote-desktop-runtime
       to: remote-desktop-runtime
+    - from: build/remote-desktop-service
+      to: remote-desktop-service
     - from: build/cua-driver/win32/x64
       to: cua-driver/win32/x64
   target:

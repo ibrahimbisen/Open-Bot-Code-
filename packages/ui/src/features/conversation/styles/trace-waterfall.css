@@ -386,6 +386,7 @@
   flex: 0 0 auto;
   color: var(--codebot-text-muted);
   animation: ui-spin 1s linear infinite;
+  animation-play-state: var(--codebot-progress-play-state);
 }
 
 .trace-span-name {
@@ -445,6 +446,7 @@
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   animation: trace-shine 2s linear infinite;
+  animation-play-state: var(--codebot-ambient-play-state);
 }
 
 @keyframes trace-shine {
@@ -598,6 +600,7 @@
   background-repeat: no-repeat;
   background-size: 50% 100%;
   animation: trace-bar-shine 1.6s linear infinite;
+  animation-play-state: var(--codebot-ambient-play-state);
 }
 
 @keyframes trace-bar-shine {

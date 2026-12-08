@@ -1,4 +1,3 @@
-import { appTranslation } from "./app-catalogs";
 import type { TranslatedLocale } from "./locale";
 import { createTranslate, type MessageParams, type Translate } from "./message";
 import { type AppMessages, en } from "./messages/en/index";
@@ -14,19 +13,16 @@ export {
   type TranslatedLocale,
   withHourCycle,
 } from "./locale";
-export { loadLocale, localeLoaded } from "./locale-loading";
 export {
   createTranslate,
   type Message,
   type MessageCatalog,
   type MessageParams,
-  type PartialTranslation,
   type PluralMessage,
   type Translate,
 } from "./message";
 export type { AppMessages } from "./messages/en/index";
 export {
-  localizeSourceText,
   matchingSourceKeys,
   type SourceMessages,
   sourceText,
@@ -40,14 +36,14 @@ export type AppTextKey = {
   [Key in keyof AppMessages]: Record<never, never> extends MessageParams<AppMessages[Key]> ? Key : never;
 }[keyof AppMessages];
 
+const catalogs: Record<TranslatedLocale, AppMessages> = { en };
+
 const translators = new Map<TranslatedLocale, AppTranslate>();
 
 export function translateFor(locale: TranslatedLocale): AppTranslate {
   const cached = translators.get(locale);
   if (cached) return cached;
-  const translation = appTranslation(locale);
-  if (!translation) return translateFor("en");
-  const translate = createTranslate({ source: en, translation, locale, sourceLocale: "en" });
+  const translate = createTranslate({ source: catalogs[locale], locale });
   translators.set(locale, translate);
   return translate;
 }

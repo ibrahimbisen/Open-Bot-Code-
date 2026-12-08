@@ -16,6 +16,8 @@ interface SettingLinkEntry {
 const APP = "CodeBot Settings";
 const AGENT = "agent settings (side panel of the agent's chat)";
 
+const OFFERED_SETTING_LINK_IDS = SETTING_LINK_IDS.filter((id) => id !== "appearance.language");
+
 const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
   "general.send-shortcut": {
     title: "Send shortcut",
@@ -427,7 +429,7 @@ function rank<T>(
 }
 
 export function searchSettingLinks(query: string, limit = 5): SettingLinkSummary[] {
-  return rank(SETTING_LINK_IDS, (id) => SETTING_LINKS[id], terms(query), limit, true).map(settingLinkSummary);
+  return rank(OFFERED_SETTING_LINK_IDS, (id) => SETTING_LINKS[id], terms(query), limit, true).map(settingLinkSummary);
 }
 
 const SERVER_LIST = "On a computer: in the server list on the left, right-click the server";

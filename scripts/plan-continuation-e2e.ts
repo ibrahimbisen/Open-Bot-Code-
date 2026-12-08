@@ -389,7 +389,7 @@ try {
     const note = turns[1]?.text ?? "";
     assert.ok(note.includes("[pending] Run the tests"), "The note names the open step.");
     assert.ok(!note.includes("Write the code"), "The note does not name the done step.");
-    assert.ok(note.includes("Automatic continuation 1 of 8."));
+    assert.ok(note.includes("Automatic continuation 1 of 5."));
     assert.equal(continuationLines(agent.id).length, 1, "One continuation line shows.");
     assert.equal(stopLines(agent.id).length, 0, "A plan that is done shows no stop line.");
     assert.equal(errorsFor(agent.id, since).length, 0, "No error shows.");
@@ -420,7 +420,7 @@ try {
     return { turns: turns.length, line: continuationLines(agent.id)[0]?.id, shown };
   });
 
-  await check("a request continues at most 8 times", async () => {
+  await check("a request continues at most 5 times", async () => {
     const agent = await createAgent("Capped");
     const mark = loggedTurns().length;
     const names = ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
@@ -433,11 +433,11 @@ try {
     const turns = turnsSince(mark);
     assert.deepEqual(
       turns.map((turn) => turn.note),
-      [false, true, true, true, true, true, true, true, true],
-      "Eight continuation turns run.",
+      [false, true, true, true, true, true],
+      "Five continuation turns run.",
     );
-    assert.ok(turns[8]?.text.includes("Automatic continuation 8 of 8."));
-    assert.equal(continuationLines(agent.id).length, 8, "Eight continuation lines show.");
+    assert.ok(turns[5]?.text.includes("Automatic continuation 5 of 5."));
+    assert.equal(continuationLines(agent.id).length, 5, "Five continuation lines show.");
     assert.equal(stopLines(agent.id).length, 1, "The chat says that the agent stopped at the limit.");
     return { turns: turns.length };
   });

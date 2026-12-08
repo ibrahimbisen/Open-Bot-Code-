@@ -1,7 +1,8 @@
 import type { AppTextKey } from "@codebot/i18n";
 import { type CalendarDay, calendarDayDate, calendarMonthStart } from "@codebot/team-client/routine-calendar-dates";
 import { Button, buttonVariants, Check, DropdownMenu } from "@codebot/ui";
-import { createMemo, createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
+import { useAmbientMotion } from "../../ambient-motion";
 import { useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
 import { AgentAvatar } from "../agents/AgentAvatar";
@@ -92,15 +93,21 @@ export function RoutineCalendarEmpty(props: RoutineCalendarEmptyProps) {
   const { t } = useText();
   const [step, setStep] = createSignal(0);
   const [still, setStill] = createSignal(false);
+  const ambientMotion = useAmbientMotion();
   onSettled(() => {
     if (prefersReducedMotion()) {
       setStill(true);
       setStep(LIFE - 1);
-      return;
     }
-    const timer = window.setInterval(() => setStep((value) => value + 1), STEP_MS);
-    return () => window.clearInterval(timer);
   });
+  createEffect(
+    () => ambientMotion() && !prefersReducedMotion(),
+    (playing) => {
+      if (!playing) return;
+      const timer = window.setInterval(() => setStep((value) => value + 1), STEP_MS);
+      return () => window.clearInterval(timer);
+    },
+  );
 
   const title = () => {
     const marker = "\u0000";

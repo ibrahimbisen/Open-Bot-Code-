@@ -64,6 +64,13 @@ export function createMockStorage(onFoldersChanged: () => void = () => undefined
       cpuMillicores: 10_000,
       checkedAt: new Date().toISOString(),
     }),
+    getMachineLoad: async () => ({
+      cpuPercent: 42,
+      cpuMillicores: 10_000,
+      memoryAvailableBytes: Math.round(4.8 * GB),
+      memoryTotalBytes: 16 * GB,
+      gpuPercent: null,
+    }),
     deleteFile: async ({ fileId }) => {
       if (!files.some((file) => file.id === fileId)) throw new Error("The file does not exist or is already deleted.");
       files = files.filter((file) => file.id !== fileId);

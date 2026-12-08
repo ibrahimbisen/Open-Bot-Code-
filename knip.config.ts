@@ -65,6 +65,11 @@ const config: KnipConfig = {
     "gdbus",
     "import",
     "nvidia-smi",
+    "rustc",
+    "cygpath",
+    "pacman",
+    "dpkg",
+    "dpkg-query",
   ],
   workspaces: {
     ".": {
@@ -127,10 +132,6 @@ const config: KnipConfig = {
     "remote/api": {
       entry: ["src/index.ts"],
       project: ["src/**/*.ts"],
-    },
-    "packages/i18n": {
-      entry: ["src/lazy-catalogs.ts", "src/mobile-catalogs.native.ts"],
-      project: ["src/**/*.{ts,tsx,css}"],
     },
     "packages/whatsapp": {
       entry: ["src/*.ts", "scripts/*.ts"],

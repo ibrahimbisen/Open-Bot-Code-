@@ -1,6 +1,7 @@
-import { Button, FileText, MessageSquareText } from "@codebot/ui";
 import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack } from "solid-js";
+import { Button } from "../../button";
 import type { ComposerAgent } from "../../data";
+import { FileText, MessageSquareText } from "../../icons";
 import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
 

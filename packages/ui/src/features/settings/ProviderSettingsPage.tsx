@@ -4,6 +4,7 @@ import {
   isManagedRuntimeProvider,
   type ManagedProviderId,
 } from "@codebot/contracts/agent-providers";
+import { INPUT_LIMITS } from "@codebot/contracts/input-limits";
 import {
   type AgentModelId,
   type AgentProviderId,
@@ -15,18 +16,16 @@ import {
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   isProviderEnvironmentProvider,
+  isProviderInstanceProvider,
   MAX_PROVIDER_ACCOUNTS,
   PROMPT_CACHE_TTLS,
   type PromptCacheTtl,
   type ProviderAccountPool,
   type ProviderAccountState,
-  type ProviderEnvironment,
-  type ProviderEnvironmentVariableInput,
   type ProviderModelVisibility,
   type ProviderRuntimeDownload,
   type ProviderUsageResetOutcome,
   type ProviderUsageResets,
-  providerEnvironmentProblem,
 } from "@codebot/contracts/ipc";
 import type { AppFormat, AppMessages, AppTextKey, AppTranslate } from "@codebot/i18n";
 import {
@@ -43,7 +42,6 @@ import {
   Ellipsis,
   Gauge,
   Globe2,
-  IconButton,
   Input,
   Item,
   ItemActions,
@@ -78,7 +76,7 @@ import {
   X,
 } from "@codebot/ui";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, createStore, For, onCleanup, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, createStore, For, onCleanup, Show } from "solid-js";
 import { ProviderAccountRenameField } from "../../components/ProviderAccountList";
 import type { ProviderPickerOption } from "../../components/ProviderPicker";
 import {
@@ -109,11 +107,16 @@ import type { AccountUsageProviderRow, AccountUsageWindowRow } from "../account/
 import { providerUpdateAvailable, providerVersionLabel } from "../provider-updates/provider-update";
 import { DangerZone, DetailHeader, type IntegrationStatus } from "./IntegrationLayout";
 import { type KeyDialogText, OpenCodeKeyDialog, type ProviderKeyApi } from "./OpenCodeKeyDialog";
+import { type OpenCodeServerControl, OpenCodeServerSection } from "./OpenCodeServerSection";
+import { EnvironmentSection, type ProviderEnvironmentControl } from "./ProviderEnvironmentSection";
+import { type ProviderInstanceControl, ProviderInstancesSection } from "./ProviderInstancesSection";
 
 export interface ProviderSettingsDetail {
   title: string;
   back: () => void;
 }
+
+export type { ProviderEnvironmentControl, ProviderInstanceControl };
 
 export type ProviderDefaultChoice = AgentProviderId | "custom";
 
@@ -140,13 +143,6 @@ export interface ProviderClaudeCompactWindow {
   onChange: (tokens: number | null) => void;
 }
 
-export interface ProviderEnvironmentControl {
-  value: ProviderEnvironment | null;
-  pending: boolean;
-  error: string | null;
-  onSave: (variables: ProviderEnvironmentVariableInput[]) => void;
-}
-
 export interface ProviderClaudeUserSetup {
   value: boolean | null;
   pending: boolean;
@@ -155,11 +151,14 @@ export interface ProviderClaudeUserSetup {
   onChange: (enabled: boolean) => void;
 }
 
+export type ProviderClaudeChrome = ProviderClaudeUserSetup;
+
 export interface ProviderModelVisibilityControl {
   list: ProviderModelVisibility | null;
   error: string | null;
   onChange: (shown: AgentModelId[]) => void;
   onReset: () => void;
+  onRename?: ((id: AgentModelId, name: string | null) => void) | undefined;
 }
 
 export interface ProviderSettingsPageProps extends ProviderRowHost {
@@ -188,9 +187,12 @@ export interface ProviderSettingsPageProps extends ProviderRowHost {
   onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
+  claudeChrome?: ProviderClaudeChrome | undefined;
   claudeCompactWindow?: ProviderClaudeCompactWindow | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
+  instances?: ((provider: AgentProviderId) => ProviderInstanceControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
+  openCodeServer?: OpenCodeServerControl | undefined;
   footer?: JSX.Element;
 }
 
@@ -592,6 +594,10 @@ function ProviderPage(props: PageProps) {
   const models = createMemo(() => modelVisibility()?.(provider()));
   const environmentControl = createMemo(() => props.environment);
   const environment = createMemo(() => environmentControl()?.(provider()));
+  const instanceControl = createMemo(() => props.instances);
+  const instances = createMemo(() =>
+    isProviderInstanceProvider(provider()) && accountsShown() ? instanceControl()?.(provider()) : undefined,
+  );
   return (
     <>
       <DetailHeader
@@ -607,6 +613,11 @@ function ProviderPage(props: PageProps) {
           fallback={<SignInSection {...props} row={row} keyShown={keyShown()} runtimeMissing={runtimeMissing()} />}
         >
           <AccountsSection {...props} row={row} />
+        </Show>
+        <Show when={props.option.id === "opencode" && props.openCodeServer}>
+          {(control) => (
+            <OpenCodeServerSection control={control()} disabled={props.disabled} menuMount={props.menuMount} />
+          )}
         </Show>
       </Show>
       <Show when={!(row.off() || runtimeMissing())}>
@@ -627,16 +638,27 @@ function ProviderPage(props: PageProps) {
             <CompactWindowSection compaction={compaction()} disabled={props.disabled} menuMount={props.menuMount} />
           )}
         </Show>
-        <Show when={props.option.id === "claude" && props.claudeUserSetup}>
-          {(setup) => <ClaudeUserSetupSection setup={setup()} disabled={props.disabled} />}
+        <Show when={props.option.id === "claude" && (props.claudeUserSetup || props.claudeChrome)}>
+          <ClaudeUserSetupSection setup={props.claudeUserSetup} chrome={props.claudeChrome} disabled={props.disabled} />
         </Show>
-        <Show when={models()}>{(control) => <ModelsSection control={control()} />}</Show>
+        <Show when={models()}>{(control) => <ModelsSection control={control()} menuMount={props.menuMount} />}</Show>
         <Show when={isProviderEnvironmentProvider(props.option.id) && environment()}>
           {(control) => (
             <EnvironmentSection
               control={control()}
               provider={props.option.id}
               name={props.option.name}
+              disabled={props.disabled}
+            />
+          )}
+        </Show>
+        <Show when={instances()}>
+          {(control) => (
+            <ProviderInstancesSection
+              control={control()}
+              provider={props.option.id}
+              name={props.option.name}
+              accounts={props.option.accounts ?? []}
               disabled={props.disabled}
             />
           )}
@@ -1954,296 +1976,88 @@ function CompactWindowSection(props: {
   );
 }
 
-function ClaudeUserSetupSection(props: { setup: ProviderClaudeUserSetup; disabled: boolean | undefined }) {
-  const { t } = useText();
-  function claudeUserSetupDescription(): string {
-    if (props.setup.remote === true) return t("provider.settings.claudeUserSetupServerDescription");
-    return t("provider.settings.claudeUserSetupDescription");
-  }
-  return (
-    <SettingsSection title={t("provider.settings.claudeSetup")}>
-      <ItemGroup class="settings-modal-card">
-        <Item class="settings-modal-row">
-          <ItemContent>
-            <ItemTitle id="provider-settings-claude-setup-label">{t("provider.settings.claudeUserSetup")}</ItemTitle>
-            <Show when={props.setup.error} fallback={<ItemDescription>{claudeUserSetupDescription()}</ItemDescription>}>
-              {(message) => (
-                <ItemDescription class="provider-settings-error" role="alert">
-                  {message()}
-                </ItemDescription>
-              )}
-            </Show>
-          </ItemContent>
-          <Show when={props.setup.value !== null}>
-            <ItemActions>
-              <Switch
-                checked={props.setup.value === true}
-                disabled={Boolean(props.disabled || props.setup.pending)}
-                aria-busy={props.setup.pending ? "true" : "false"}
-                aria-labelledby="provider-settings-claude-setup-label"
-                onChange={(enabled: boolean) => props.setup.onChange(enabled)}
-              />
-            </ItemActions>
-          </Show>
-        </Item>
-      </ItemGroup>
-    </SettingsSection>
-  );
-}
-
-interface EnvironmentRow {
-  id: number;
-  name: string;
-  value: string;
-  sensitive: boolean;
-  stored: boolean;
-}
-
-function EnvironmentSection(props: {
-  control: ProviderEnvironmentControl;
-  provider: AgentProviderId;
-  name: string;
+function ClaudeUserSetupSection(props: {
+  setup: ProviderClaudeUserSetup | undefined;
+  chrome: ProviderClaudeChrome | undefined;
   disabled: boolean | undefined;
 }) {
   const { t } = useText();
-  let nextId = 0;
-  const rowsOf = (environment: ProviderEnvironment | null): EnvironmentRow[] =>
-    (environment?.variables ?? []).map((variable) => ({ ...variable, id: nextId++ }));
-  const [draft, setDraft] = createSignal<EnvironmentRow[]>([]);
-  const [baseline, setBaseline] = createSignal<string>("[]");
-  const [leaving, setLeaving] = createSignal<ReadonlySet<number>>(new Set());
-  const [saved, setSaved] = createSignal(false);
-  const removeButtons = new Map<number, HTMLButtonElement>();
-  let addButton: HTMLButtonElement | undefined;
-  const snapshot = (rows: readonly Omit<EnvironmentRow, "id">[]) =>
-    JSON.stringify(rows.map(({ name, value, sensitive, stored }) => ({ name, value, sensitive, stored })));
-  const kept = () => draft().filter((row) => !leaving().has(row.id));
-  const dirty = () => snapshot(kept()) !== baseline();
-  const reset = (environment: ProviderEnvironment | null) => {
-    const rows = rowsOf(environment);
-    setLeaving(new Set<number>());
-    setDraft(rows);
-    setBaseline(snapshot(rows));
-  };
-  createEffect(
-    () => props.control.value,
-    (environment) => {
-      const keep = untrack(() => dirty() && !(saved() && !props.control.error));
-      if (keep) return;
-      reset(environment);
-    },
-  );
-  const busy = () => Boolean(props.disabled || props.control.pending || props.control.value === null);
-  const keptNames = () => kept().map((row) => row.name.trim());
-  const problem = (row: EnvironmentRow): string | null => {
-    if (!isProviderEnvironmentProvider(props.provider)) return null;
-    const name = row.name.trim();
-    if (name === "" && row.value === "") return null;
-    const found = providerEnvironmentProblem(props.provider, name, keptNames());
-    if (found === "name") return t("error.provider.environmentNameInvalid", { name: name || "…" });
-    if (found === "reserved") return t("error.provider.environmentNameReserved", { name });
-    if (found === "duplicate") return t("error.provider.environmentNameDuplicate", { name });
-    return null;
-  };
-  const invalid = () => kept().some((row) => problem(row) !== null);
-  const update = (id: number, change: Partial<EnvironmentRow>) => {
-    setSaved(false);
-    setDraft((rows) => rows.map((row) => (row.id === id ? { ...row, ...change } : row)));
-  };
-  const drop = (id: number) => {
-    setLeaving((current) => {
-      const next = new Set(current);
-      next.delete(id);
-      return next;
-    });
-    setDraft((rows) => rows.filter((row) => row.id !== id));
-    removeButtons.delete(id);
-  };
-  const remove = (id: number) => {
-    if (leaving().has(id)) return;
-    setSaved(false);
-    const rows = draft();
-    const index = rows.findIndex((row) => row.id === id);
-    const staying = rows.filter((row) => row.id !== id && !leaving().has(row.id));
-    const next = staying.find((row) => rows.indexOf(row) > index) ?? staying.at(-1) ?? null;
-    if (removeButtons.get(id)?.matches(":focus-visible"))
-      (next ? removeButtons.get(next.id) : addButton)?.focus({ preventScroll: true });
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      drop(id);
-      return;
-    }
-    setLeaving((current) => new Set(current).add(id));
-    setTimeout(() => {
-      if (leaving().has(id)) drop(id);
-    }, 260);
-  };
-  const save = () => {
-    const variables: ProviderEnvironmentVariableInput[] = kept()
-      .filter((row) => row.name.trim() !== "" || row.value !== "")
-      .map((row) => ({
-        name: row.name.trim(),
-        value: row.sensitive && row.stored && row.value === "" ? null : row.value,
-        sensitive: row.sensitive,
-      }));
-    setSaved(true);
-    props.control.onSave(variables);
-  };
-  const label = (row: EnvironmentRow, index: number) =>
-    row.name.trim() || t("provider.settings.environmentUnnamed", { index: index + 1 });
   return (
-    <SettingsSection title={t("provider.settings.environment")}>
+    <SettingsSection title={t("provider.settings.claudeSetup")}>
       <ItemGroup class="settings-modal-card">
-        <Item class="settings-modal-row">
-          <ItemContent>
-            <ItemTitle>{t("provider.settings.environmentVariables")}</ItemTitle>
-            <Show
-              when={props.control.error}
-              fallback={
-                <ItemDescription>
-                  {t("provider.settings.environmentDescription", { name: props.name })}{" "}
-                  {props.provider === "codex" ? `${t("provider.settings.environmentCodexHint")} ` : ""}
-                  {t("provider.settings.environmentShellNote")}
-                </ItemDescription>
+        <Show when={props.setup}>
+          {(setup) => (
+            <ClaudeSwitchRow
+              id="provider-settings-claude-setup-label"
+              title={t("provider.settings.claudeUserSetup")}
+              description={
+                setup().remote === true
+                  ? t("provider.settings.claudeUserSetupServerDescription")
+                  : t("provider.settings.claudeUserSetupDescription")
               }
-            >
-              {(message) => (
-                <ItemDescription class="provider-settings-error" role="alert">
-                  {message()}
-                </ItemDescription>
-              )}
-            </Show>
-          </ItemContent>
-          <ItemActions>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={busy()}
-              ref={(element: HTMLButtonElement) => {
-                addButton = element;
-              }}
-              onClick={() => {
-                setSaved(false);
-                setDraft((rows) => [...rows, { id: nextId++, name: "", value: "", sensitive: false, stored: false }]);
-              }}
-            >
-              <Plus />
-              {t("provider.settings.environmentAdd")}
-            </Button>
-          </ItemActions>
-        </Item>
-        <For each={draft()} keyed={(row) => row.id}>
-          {(row, index) => (
-            <div
-              class="provider-environment-fold"
-              data-leaving={leaving().has(row().id) ? "" : undefined}
-              inert={leaving().has(row().id)}
-              onTransitionEnd={(event) => {
-                if (event.target === event.currentTarget && event.propertyName === "grid-template-rows") drop(row().id);
-              }}
-            >
-              <Item class="settings-modal-row provider-environment-row">
-                <div class="provider-environment-fields">
-                  <Input
-                    size="sm"
-                    class="provider-environment-mono"
-                    spellcheck={false}
-                    autocomplete="off"
-                    placeholder={t("provider.settings.environmentNamePlaceholder")}
-                    aria-label={t("provider.settings.environmentNameLabel", { index: index() + 1 })}
-                    disabled={busy()}
-                    value={row().name}
-                    onValueChange={(value) => update(row().id, { name: value, stored: false })}
-                  />
-                  <Input
-                    size="sm"
-                    class="provider-environment-mono"
-                    type={row().sensitive ? "password" : "text"}
-                    spellcheck={false}
-                    autocomplete="off"
-                    placeholder={
-                      row().stored
-                        ? t("provider.settings.environmentSaved")
-                        : t("provider.settings.environmentValuePlaceholder")
-                    }
-                    aria-label={t("provider.settings.environmentValueLabel", { name: label(row(), index()) })}
-                    disabled={busy()}
-                    value={row().value}
-                    onValueChange={(value) => update(row().id, { value })}
-                  />
-                  <Show when={problem(row())}>
-                    {(message) => <ItemDescription class="provider-settings-error">{message()}</ItemDescription>}
-                  </Show>
-                </div>
-                <ItemActions>
-                  <div class="provider-environment-sensitive">
-                    <Switch
-                      size="sm"
-                      checked={row().sensitive}
-                      disabled={busy()}
-                      aria-label={t("provider.settings.environmentSensitiveLabel", { name: label(row(), index()) })}
-                      onChange={(on: boolean) => update(row().id, { sensitive: on, stored: on && row().stored })}
-                    />
-                    <span aria-hidden="true">{t("provider.settings.environmentSensitive")}</span>
-                  </div>
-                  <IconButton
-                    variant="ghost"
-                    size="icon-sm"
-                    label={t("provider.settings.environmentRemoveLabel", { name: label(row(), index()) })}
-                    disabled={busy()}
-                    ref={(element: HTMLButtonElement) => {
-                      removeButtons.set(row().id, element);
-                    }}
-                    onClick={() => remove(row().id)}
-                  >
-                    <Trash2 />
-                  </IconButton>
-                </ItemActions>
-              </Item>
-            </div>
+              control={setup()}
+              disabled={props.disabled}
+            />
           )}
-        </For>
-        <Show when={dirty() || (saved() && !props.control.pending && !props.control.error)}>
-          <Item class="settings-modal-row">
-            <ItemContent>
-              <ItemDescription>
-                {dirty()
-                  ? t("provider.settings.environmentPending", { name: props.name })
-                  : t("provider.settings.environmentDone", { name: props.name })}
-              </ItemDescription>
-            </ItemContent>
-            <Show when={dirty()}>
-              <ItemActions>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={props.control.pending}
-                  onClick={() => reset(props.control.value)}
-                >
-                  {t("provider.settings.environmentDiscard")}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  loading={props.control.pending}
-                  disabled={busy() || invalid()}
-                  onClick={save}
-                >
-                  {t("provider.settings.environmentSave")}
-                </Button>
-              </ItemActions>
-            </Show>
-          </Item>
+        </Show>
+        <Show when={props.chrome}>
+          {(chrome) => (
+            <ClaudeSwitchRow
+              id="provider-settings-claude-chrome-label"
+              title={t("provider.settings.claudeChrome")}
+              description={
+                chrome().remote === true
+                  ? t("provider.settings.claudeChromeServerDescription")
+                  : t("provider.settings.claudeChromeDescription")
+              }
+              control={chrome()}
+              disabled={props.disabled}
+            />
+          )}
         </Show>
       </ItemGroup>
     </SettingsSection>
   );
 }
 
-function ModelsSection(props: { control: ProviderModelVisibilityControl }) {
+function ClaudeSwitchRow(props: {
+  id: string;
+  title: string;
+  description: string;
+  control: ProviderClaudeUserSetup;
+  disabled: boolean | undefined;
+}) {
+  return (
+    <Item class="settings-modal-row">
+      <ItemContent>
+        <ItemTitle id={props.id}>{props.title}</ItemTitle>
+        <Show when={props.control.error} fallback={<ItemDescription>{props.description}</ItemDescription>}>
+          {(message) => (
+            <ItemDescription class="provider-settings-error" role="alert">
+              {message()}
+            </ItemDescription>
+          )}
+        </Show>
+      </ItemContent>
+      <Show when={props.control.value !== null}>
+        <ItemActions>
+          <Switch
+            checked={props.control.value === true}
+            disabled={Boolean(props.disabled || props.control.pending)}
+            aria-busy={props.control.pending ? "true" : "false"}
+            aria-labelledby={props.id}
+            onChange={(enabled: boolean) => props.control.onChange(enabled)}
+          />
+        </ItemActions>
+      </Show>
+    </Item>
+  );
+}
+
+function ModelsSection(props: { control: ProviderModelVisibilityControl; menuMount: HTMLElement | undefined }) {
   const { t } = useText();
   const [query, setQuery] = createSignal("");
+  const [renaming, setRenaming] = createSignal<AgentModelId | null>(null);
   const order = createMemo<readonly AgentModelId[]>((previous = []) => {
     const list = props.control.list;
     if (!list) return previous;
@@ -2254,14 +2068,24 @@ function ModelsSection(props: { control: ProviderModelVisibilityControl }) {
     const added = list.models.map((model) => model.id).filter((id) => !placed.has(id));
     return [...kept, ...added.filter((id) => shown.has(id)), ...added.filter((id) => !shown.has(id))];
   });
-  const names = createMemo(() => new Map((props.control.list?.models ?? []).map((model) => [model.id, model.name])));
+  const entries = createMemo(() => new Map((props.control.list?.models ?? []).map((model) => [model.id, model])));
   const shown = createMemo(() => new Set(props.control.list?.shown ?? []));
   const rows = createMemo(() => {
     const needle = query().trim().toLowerCase();
     return order()
-      .map((id) => ({ id, name: names().get(id) ?? id }))
-      .filter((model) => !needle || `${model.name} ${model.id}`.toLowerCase().includes(needle));
+      .map((id) => {
+        const entry = entries().get(id);
+        return { id, name: entry?.name ?? id, customName: entry?.customName };
+      })
+      .filter(
+        (model) => !needle || `${model.customName ?? ""} ${model.name} ${model.id}`.toLowerCase().includes(needle),
+      );
   });
+  const rename = (id: AgentModelId, current: string | undefined, value: string | null) => {
+    setRenaming(null);
+    if (value === null || value === (current ?? "")) return;
+    props.control.onRename?.(id, value || null);
+  };
   const total = () => props.control.list?.models.length ?? 0;
   const set = (id: AgentModelId, on: boolean) => {
     const next = order().filter((candidate) => (candidate === id ? on : shown().has(candidate)));
@@ -2315,23 +2139,62 @@ function ModelsSection(props: { control: ProviderModelVisibilityControl }) {
             >
               <ul class="provider-settings-models-list">
                 <For each={rows()} keyed={(model) => model.id}>
-                  {(model) => (
-                    <li class="provider-settings-models-row">
-                      <span class="provider-settings-models-name">
-                        <Text as="span" variant="body-sm">
-                          {model().name}
-                        </Text>
-                        <Text as="span" variant="caption" tone="muted" class="provider-settings-models-id">
-                          {model().id}
-                        </Text>
-                      </span>
-                      <Switch
-                        checked={shown().has(model().id)}
-                        aria-label={t("provider.settings.modelShow", { name: model().name, id: model().id })}
-                        onChange={(on: boolean) => set(model().id, on)}
-                      />
-                    </li>
-                  )}
+                  {(model) => {
+                    const label = () => model().customName ?? model().name;
+                    return (
+                      <li class="provider-settings-models-row">
+                        <Show
+                          when={renaming() === model().id}
+                          fallback={
+                            <span class="provider-settings-models-name">
+                              <Text as="span" variant="body-sm">
+                                {label()}
+                              </Text>
+                              <Text as="span" variant="caption" tone="muted" class="provider-settings-models-id">
+                                {model().customName
+                                  ? t("provider.settings.modelOriginal", { name: model().name, id: model().id })
+                                  : model().id}
+                              </Text>
+                            </span>
+                          }
+                        >
+                          <span class="provider-settings-models-name">
+                            <ProviderAccountRenameField
+                              value={model().customName ?? ""}
+                              placeholder={model().name}
+                              label={t("provider.settings.modelRenameLabel", { name: model().name, id: model().id })}
+                              maxLength={INPUT_LIMITS.modelName}
+                              onDone={(value) => rename(model().id, model().customName, value)}
+                            />
+                          </span>
+                        </Show>
+                        <Show when={props.control.onRename}>
+                          <DropdownMenu.Root placement="bottom-end" gutter={4} modal={false}>
+                            <MenuTrigger label={t("provider.settings.modelActions", { name: label() })} />
+                            <DropdownMenu.Portal mount={props.menuMount ?? document.body}>
+                              <DropdownMenu.Content>
+                                <DropdownMenu.Item onSelect={() => setRenaming(model().id)}>
+                                  <Pencil aria-hidden="true" />
+                                  {t("common.rename")}
+                                </DropdownMenu.Item>
+                                <Show when={model().customName}>
+                                  <DropdownMenu.Item onSelect={() => props.control.onRename?.(model().id, null)}>
+                                    <RotateCcw aria-hidden="true" />
+                                    {t("provider.settings.modelResetName")}
+                                  </DropdownMenu.Item>
+                                </Show>
+                              </DropdownMenu.Content>
+                            </DropdownMenu.Portal>
+                          </DropdownMenu.Root>
+                        </Show>
+                        <Switch
+                          checked={shown().has(model().id)}
+                          aria-label={t("provider.settings.modelShow", { name: label(), id: model().id })}
+                          onChange={(on: boolean) => set(model().id, on)}
+                        />
+                      </li>
+                    );
+                  }}
                 </For>
               </ul>
             </Show>

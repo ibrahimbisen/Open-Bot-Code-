@@ -249,6 +249,8 @@ import type {
   SetBrowserProfileProxyInput,
 } from "./ipc-browser-proxies";
 import type { LocalBrowserSecretResponse } from "./ipc-browser-secret";
+import type { HostBrowserSwitch } from "./ipc-browser-switch";
+import type { HostBrowserTabLimit } from "./ipc-browser-tab-limit";
 import type { CacheExpiryCompactionSetting } from "./ipc-cache-expiry-compaction";
 import type {
   BrowseChannelFoldersInput,
@@ -280,8 +282,10 @@ import type {
   DeleteChannelMessageInput,
   SetChannelImageInput,
 } from "./ipc-chat-channels";
+import type { ClaudeChromeSetting } from "./ipc-claude-chrome";
 import type { ClaudeCompactWindowSetting } from "./ipc-claude-compact-window";
 import type { ClaudeUserSetupSetting } from "./ipc-claude-user-setup";
+import type { CloudSyncConnectInput, CloudSyncStatus } from "./ipc-cloud-sync";
 import type {
   CancelMessageLinkInput,
   ConversationFileSearchPage,
@@ -393,7 +397,16 @@ import type { GitHubConnectorRepositories, GitHubConnectorStatus } from "./ipc-g
 import type { GithubSkillSource } from "./ipc-github-skills";
 import type { ApplyHermesImportInput, HermesImportPreview } from "./ipc-hermes-import";
 import type { HiddenAgentsSnapshot, SetAgentHiddenInput } from "./ipc-hidden-agents";
+import type { HiddenReloadAnswer, HiddenReloadRequest } from "./ipc-hidden-reload";
 import type { HostAnalytics, HostAnalyticsInput } from "./ipc-host-analytics";
+import type {
+  HostBorrowAccountInput,
+  HostBorrowOverview,
+  HostBorrowSettings,
+  HostBorrowStatus,
+  HostBorrowStopResult,
+  PersonPoolInput,
+} from "./ipc-host-borrow";
 import type { HostPersonality } from "./ipc-host-personality";
 import type { HostReleaseStatus } from "./ipc-host-release";
 import type { HostSignalHomeSettings } from "./ipc-host-signal-home";
@@ -409,7 +422,25 @@ import type {
   InstanceTransferSummary,
   InstanceTransferUploadProgress,
 } from "./ipc-instance-transfer";
+import type { AddLeftoverJobInput, LeftoverJobInput, LeftoverOverview, LeftoverSettings } from "./ipc-leftover-limits";
 import type { LibraryFolderAction, LibraryFoldersSnapshot } from "./ipc-library-folders";
+import type {
+  LivePagePeopleInput,
+  LivePagePerson,
+  LivePageShare,
+  LivePageShareAddInput,
+  LivePageShareChangeInput,
+  LivePageShareRemoveInput,
+  LivePageSharesInput,
+} from "./ipc-live-page-shares";
+import type {
+  LivePageOpenInput,
+  LivePagePlacement,
+  LivePagePreview,
+  LivePagePreviewInput,
+  LivePageState,
+  LivePagesList,
+} from "./ipc-live-pages";
 import type {
   LocalModelServerCandidate,
   LocalModelServerRefreshInput,
@@ -420,7 +451,7 @@ import type {
   LocalModelServerWatchInput,
   SaveLocalModelServerSettingsInput,
 } from "./ipc-local-model-servers";
-import type { MachineAlertSettings, MachineMetrics } from "./ipc-machine-resources";
+import type { MachineAlertSettings, MachineLoadReading, MachineMetrics } from "./ipc-machine-resources";
 import type {
   AgentPublicationPreview,
   AgentSubmission,
@@ -488,7 +519,11 @@ import type {
   WhatsAppOverview,
   WhatsAppSenderInput,
 } from "./ipc-messaging";
-import type { ProviderModelVisibility, ProviderModelVisibilityChange } from "./ipc-model-visibility";
+import type {
+  ProviderModelNameChange,
+  ProviderModelVisibility,
+  ProviderModelVisibilityChange,
+} from "./ipc-model-visibility";
 import type {
   NotificationOpenedEvent,
   NotificationPreference,
@@ -499,6 +534,12 @@ import type {
   OnePasswordConnectorStatus,
   OnePasswordHostConnectInput,
 } from "./ipc-onepassword-connector";
+import type {
+  OpenCodeServerCheck,
+  OpenCodeServerCheckInput,
+  OpenCodeServerSettings,
+  OpenCodeServerUpdate,
+} from "./ipc-opencode-server";
 import type { PasswordManagerConnectInput, PasswordManagerId, PasswordManagerStatus } from "./ipc-password-managers";
 import type {
   ChooseProjectFolderInput,
@@ -524,6 +565,7 @@ import type {
   SetProjectChatArchivedInput,
   SetProjectChatPinnedInput,
   SetProjectChatRuntimeInput,
+  SetProjectProviderUseInput,
   StartProjectChatInput,
   UpdateProjectAgentInput,
   UpdateProjectInput,
@@ -540,6 +582,7 @@ import type {
   ProviderEnvironmentProvider,
   ProviderEnvironmentUpdate,
 } from "./ipc-provider-environment";
+import type { ProviderInstanceRef, ProviderInstanceSetup, ProviderInstanceUpdate } from "./ipc-provider-instances";
 import type {
   AcknowledgeFailedTurnInput,
   BusyMessageModePreference,
@@ -639,6 +682,7 @@ import type {
   InvitePreview,
   InviteSummary,
   JoinServerInput,
+  LockedScreenAccessStatus,
   LoginServerInput,
   MarkDirectReadInput,
   ReadDirectConversationPageInput,
@@ -653,6 +697,7 @@ import type {
   ScopedTeamPresenceSnapshot,
   SendDirectMessageInput,
   ServerSummary,
+  SetLockedScreenAccessInput,
   SetServerHiddenInput,
   SetServerMutedInput,
   SetServerNotificationLevelInput,
@@ -729,6 +774,7 @@ import type {
   WorkflowVersionInput,
   WorkflowWebhookSecret,
 } from "./ipc-workflows";
+import type { WorkingStyleSettings } from "./ipc-working-style";
 import type { MarketplaceListingLink } from "./marketplace-links";
 import type { AccountSession, MobileConnectedDevice, MobileConnectLink, MobileConnectTicket } from "./mobile-connect";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "./owner-transfer";
@@ -854,6 +900,7 @@ export const IPC_ENDPOINTS = {
     openExternal: request<ExternalDestination, void>()("app:open-external"),
     getSentMessageStats: request<undefined, SentMessageStats>()("app:get-sent-message-stats"),
     openUrl: request<string, void>()("app:open-url"),
+    openHtmlInBrowser: request<string, void>()("app:open-html-in-browser"),
     getExternalLinkPreference: request<undefined, ExternalLinkPreference>()("app:get-external-link-preference"),
     setExternalLinkPreference: request<ExternalLinkPreference, ExternalLinkPreference>()(
       "app:set-external-link-preference",
@@ -901,6 +948,9 @@ export const IPC_ENDPOINTS = {
     signOutProvider: request<AgentProviderId, AgentStatus>()("app:sign-out-provider"),
     providerUsageResets: request<AgentProviderId, ProviderUsageResets[]>()("app:provider-usage-resets"),
     resetProviderUsage: request<ResetProviderUsageInput, ProviderUsageResetOutcome>()("app:reset-provider-usage"),
+    getOpenCodeServer: request<undefined, OpenCodeServerSettings>()("app:get-opencode-server"),
+    setOpenCodeServer: request<OpenCodeServerUpdate, OpenCodeServerSettings>()("app:set-opencode-server"),
+    checkOpenCodeServer: request<OpenCodeServerCheckInput, OpenCodeServerCheck>()("app:check-opencode-server"),
   },
   providerRuntimes: {
     getStatus: request<undefined, ProviderRuntimeSnapshot>()("provider-runtimes:get-status"),
@@ -990,6 +1040,10 @@ export const IPC_ENDPOINTS = {
     drag: request<AgentDockDragPhase, void>()("agent-dock:drag"),
     moved: event<AgentDockOffset>()("agent-dock:moved"),
   },
+  hiddenReload: {
+    request: event<HiddenReloadRequest>()("hidden-reload:request"),
+    answer: request<HiddenReloadAnswer, void>()("hidden-reload:answer"),
+  },
   computerUse: {
     getState: request<undefined, ComputerUseState>()("computer-use:get-state"),
     openPermissionPane: request<MacPermissionId, ComputerUseState>()("computer-use:open-permission-pane"),
@@ -1005,6 +1059,13 @@ export const IPC_ENDPOINTS = {
   backgroundProcesses: {
     list: scopedQuery<BackgroundProcess[] | null, "required">()("background-processes:list"),
     stop: scopedRequest<string, void, "required">()("background-processes:stop"),
+  },
+  leftover: {
+    overview: scopedQuery<LeftoverOverview, "required">()("leftover:overview"),
+    saveSettings: scopedRequest<LeftoverSettings, LeftoverOverview, "required">()("leftover:save-settings"),
+    addJob: scopedRequest<AddLeftoverJobInput, LeftoverOverview, "required">()("leftover:add-job"),
+    removeJob: scopedRequest<LeftoverJobInput, LeftoverOverview, "required">()("leftover:remove-job"),
+    startJob: scopedRequest<LeftoverJobInput, LeftoverOverview, "required">()("leftover:start-job"),
   },
   slashCommands: {
     list: scopedRequest<SlashCommandChatInput, SlashCommandList, "required">()("slash-commands:list"),
@@ -1128,6 +1189,9 @@ export const IPC_ENDPOINTS = {
     ),
     signOut: scopedRequest<AgentProviderId, void, "required">()("provider-admin:sign-out"),
     startRelaySignIn: scopedRequest<AgentProviderId, void, "required">()("provider-admin:start-relay-sign-in"),
+    startOwnAccountRelaySignIn: scopedRequest<AgentProviderId, void, "required">()(
+      "provider-admin:start-own-account-relay-sign-in",
+    ),
     startAccountRelaySignIn: scopedRequest<ConnectProviderAccountInput, void, "required">()(
       "provider-admin:start-account-relay-sign-in",
     ),
@@ -1294,6 +1358,10 @@ export const IPC_ENDPOINTS = {
     setAdvancedFeature: scopedRequest<SetAdvancedFeatureInput, AdvancedFeatureSettings, "required">()(
       "host-admin:set-advanced-feature",
     ),
+    getBrowserSwitch: scopedQuery<HostBrowserSwitch, "required">()("host-admin:get-browser-switch"),
+    setBrowserSwitch: scopedRequest<boolean, HostBrowserSwitch, "required">()("host-admin:set-browser-switch"),
+    getBrowserTabLimit: scopedQuery<HostBrowserTabLimit, "required">()("host-admin:get-browser-tab-limit"),
+    setBrowserTabLimit: scopedRequest<number, HostBrowserTabLimit, "required">()("host-admin:set-browser-tab-limit"),
     getTimezone: scopedQuery<HostTimezoneSettings, "required">()("host-admin:get-timezone"),
     setTimezone: scopedRequest<string | null, HostTimezoneSettings, "required">()("host-admin:set-timezone"),
     getSignalHome: scopedQuery<HostSignalHomeSettings, "required">()("host-admin:get-signal-home"),
@@ -1332,6 +1400,8 @@ export const IPC_ENDPOINTS = {
     setClaudeUserSetup: scopedRequest<boolean, ClaudeUserSetupSetting, "required">()(
       "host-admin:set-claude-user-setup",
     ),
+    getClaudeChrome: scopedQuery<ClaudeChromeSetting, "required">()("host-admin:get-claude-chrome"),
+    setClaudeChrome: scopedRequest<boolean, ClaudeChromeSetting, "required">()("host-admin:set-claude-chrome"),
     getClaudeCompactWindow: scopedQuery<ClaudeCompactWindowSetting, "required">()(
       "host-admin:get-claude-compact-window",
     ),
@@ -1344,15 +1414,47 @@ export const IPC_ENDPOINTS = {
     setProviderEnvironment: scopedRequest<ProviderEnvironmentUpdate, ProviderEnvironment, "required">()(
       "host-admin:set-provider-environment",
     ),
+    getProviderInstance: scopedRequest<ProviderInstanceRef, ProviderInstanceSetup, "required">()(
+      "host-admin:get-provider-instance",
+    ),
+    setProviderInstance: scopedRequest<ProviderInstanceUpdate, ProviderInstanceSetup, "required">()(
+      "host-admin:set-provider-instance",
+    ),
     getModelVisibility: scopedRequest<AgentProviderRef, ProviderModelVisibility, "required">()(
       "host-admin:get-model-visibility",
     ),
     setModelVisibility: scopedRequest<ProviderModelVisibilityChange, ProviderModelVisibility, "required">()(
       "host-admin:set-model-visibility",
     ),
+    setModelName: scopedRequest<ProviderModelNameChange, ProviderModelVisibility, "required">()(
+      "host-admin:set-model-name",
+    ),
     getAgentAccess: scopedQuery<AgentAccessSnapshot, "required">()("host-admin:get-agent-access"),
     setAgentAccess: scopedRequest<AgentAccessChange, AgentAccessSnapshot, "required">()("host-admin:set-agent-access"),
     getAuditLog: scopedQuery<ServerAuditLog, "required">()("host-admin:get-audit-log"),
+  },
+  cloudSync: {
+    status: request<undefined, CloudSyncStatus>()("cloud-sync:status"),
+    connect: request<CloudSyncConnectInput, CloudSyncStatus>()("cloud-sync:connect"),
+    cancel: request<undefined, CloudSyncStatus>()("cloud-sync:cancel"),
+    disconnect: request<undefined, CloudSyncStatus>()("cloud-sync:disconnect"),
+    changed: event<CloudSyncStatus>()("cloud-sync:changed"),
+  },
+  livePages: {
+    list: request<undefined, LivePagesList>()("live-pages:list"),
+    preview: request<LivePagePreviewInput, LivePagePreview>()("live-pages:preview"),
+    open: request<LivePageOpenInput, LivePageState>()("live-pages:open"),
+    close: request<undefined, void>()("live-pages:close"),
+    reload: request<undefined, void>()("live-pages:reload"),
+    place: request<LivePagePlacement, void>()("live-pages:place"),
+    changed: event<LivePageState>()("live-pages:changed"),
+  },
+  livePageShares: {
+    list: request<LivePageSharesInput, LivePageShare[]>()("live-page-shares:list"),
+    people: request<LivePagePeopleInput, LivePagePerson[]>()("live-page-shares:people"),
+    add: request<LivePageShareAddInput, LivePageShare[]>()("live-page-shares:add"),
+    change: request<LivePageShareChangeInput, LivePageShare[]>()("live-page-shares:change"),
+    remove: request<LivePageShareRemoveInput, LivePageShare[]>()("live-page-shares:remove"),
   },
   githubConnector: {
     status: request<undefined, GitHubConnectorStatus>()("github-connector:status"),
@@ -1745,6 +1847,7 @@ export const IPC_ENDPOINTS = {
     get: scopedRequest<string, ProjectDetail>()("projects:get"),
     create: scopedRequest<CreateProjectInput, ProjectDetail>()("projects:create"),
     update: scopedRequest<UpdateProjectInput, ProjectDetail>()("projects:update"),
+    setProviderUse: scopedRequest<SetProjectProviderUseInput, ProjectDetail>()("projects:set-provider-use"),
     archive: scopedRequest<string, ProjectSummary>()("projects:archive"),
     restore: scopedRequest<string, ProjectSummary>()("projects:restore"),
     delete: scopedRequest<string, void>()("projects:delete"),
@@ -2010,6 +2113,7 @@ export const IPC_ENDPOINTS = {
     getUsage: scopedRequest<GetStorageUsageInput, StorageUsage | null, "required">()("storage:get-usage"),
     getDisk: scopedQuery<StorageDisk | null, "required">()("storage:get-disk"),
     getMachineMetrics: scopedQuery<MachineMetrics | null, "required">()("storage:get-machine-metrics"),
+    getMachineLoad: scopedQuery<MachineLoadReading | null, "required">()("storage:get-machine-load"),
     deleteFile: scopedRequest<DeleteStoredFileInput, void, "required">()("storage:delete-file"),
     clear: scopedRequest<ClearStorageInput, void, "required">()("storage:clear"),
     openFile: scopedRequest<OpenStoredFileInput, void, "required">()("storage:open-file"),
@@ -2070,6 +2174,10 @@ export const IPC_ENDPOINTS = {
     getRemoteControlPolicy: request<undefined, RemoteControlPolicy>()("host:get-remote-control-policy"),
     setRemoteControlPolicy: request<RemoteControlPolicy, RemoteControlPolicy>()("host:set-remote-control-policy"),
     stopRemoteControl: request<undefined, HostStatus>()("host:stop-remote-control"),
+    getLockedScreenAccess: request<undefined, LockedScreenAccessStatus>()("host:get-locked-screen-access"),
+    setLockedScreenAccess: request<SetLockedScreenAccessInput, LockedScreenAccessStatus>()(
+      "host:set-locked-screen-access",
+    ),
     event: event<HostStatus>()("host:event"),
   },
   events: {
@@ -2121,7 +2229,17 @@ export const IPC_ENDPOINTS = {
   replies: {
     getRule: scopedQuery<ReplyRuleSettings>()("replies:get-rule"),
     setRule: scopedRequest<ReplyRuleSettings, ReplyRuleSettings>()("replies:set-rule"),
+    getWorkingStyle: scopedQuery<WorkingStyleSettings>()("replies:get-working-style"),
+    setWorkingStyle: scopedRequest<WorkingStyleSettings, WorkingStyleSettings>()("replies:set-working-style"),
     readTurnSteps: scopedRequest<TurnStepDetailsInput, TurnStepDetails>()("replies:read-turn-steps"),
+  },
+  hostBorrow: {
+    getStatus: scopedQuery<HostBorrowStatus, "required">()("host-borrow:get-status"),
+    setPool: scopedRequest<PersonPoolInput, HostBorrowStatus, "required">()("host-borrow:set-pool"),
+    removeAccount: scopedRequest<HostBorrowAccountInput, HostBorrowStatus, "required">()("host-borrow:remove-account"),
+    getOverview: scopedQuery<HostBorrowOverview, "required">()("host-borrow:get-overview"),
+    setSettings: scopedRequest<HostBorrowSettings, HostBorrowOverview, "required">()("host-borrow:set-settings"),
+    stopAll: scopedQuery<HostBorrowStopResult, "required">()("host-borrow:stop-all"),
   },
 } as const;
 
@@ -2136,9 +2254,11 @@ export const IPC_GROUP_PATHS = {
   dynamicIsland: "dynamicIsland",
   browserDock: "browserDock",
   agentDock: "agentDock",
+  hiddenReload: "hiddenReload",
   computerUse: "computerUse",
   macAutomation: "macAutomation",
   backgroundProcesses: "backgroundProcesses",
+  leftover: "leftover",
   skills: "skills",
   slashCommands: "slashCommands",
   customProviders: "customProviders",
@@ -2149,6 +2269,9 @@ export const IPC_GROUP_PATHS = {
   providerAdmin: "providerAdmin",
   messaging: "messaging",
   hostAdmin: "hostAdmin",
+  cloudSync: "cloudSync",
+  livePages: "livePages",
+  livePageShares: "livePageShares",
   githubConnector: "githubConnector",
   onePasswordConnector: "onePasswordConnector",
   bitwardenConnector: "bitwardenConnector",
@@ -2192,6 +2315,7 @@ export const IPC_GROUP_PATHS = {
   remoteDesktop: "remoteDesktop",
   explorer: "explorer",
   replies: "replies",
+  hostBorrow: "hostBorrow",
 } as const satisfies { readonly [Group in keyof IpcEndpoints]: string | null };
 
 export type IpcGroupName = keyof IpcEndpoints;

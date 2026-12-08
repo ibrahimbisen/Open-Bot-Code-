@@ -4,6 +4,6 @@ import { landingHead } from "../../lib/landing-route";
 import { loadSitePage } from "../../lib/site-locale";
 
 export const Route = createFileRoute("/_home/he")({
-  loader: () => loadSitePage("he", landingPageText),
-  head: ({ match, loaderData }) => landingHead(match.context.siteUrl, "/he", loaderData),
+  loader: () => loadSitePage(landingPageText),
+  head: ({ match, loaderData }) => landingHead(match.context.siteUrl, loaderData),
 });

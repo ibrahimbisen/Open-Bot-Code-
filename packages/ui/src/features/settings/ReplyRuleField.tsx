@@ -3,10 +3,19 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, Show, untrack } from "solid-js";
 import { useText } from "../../text";
 
+export interface ReplyRuleFieldText {
+  label: string;
+  save: string;
+  reset: string;
+  empty: string;
+}
+
 export interface ReplyRuleFieldProps {
   value: string | null;
   defaultRule: string;
   maxLength: number;
+  rows?: number | undefined;
+  text?: ReplyRuleFieldText | undefined;
   disabled?: boolean | undefined;
   onSave: (rule: string | null) => void | Promise<void>;
 }
@@ -36,9 +45,9 @@ export function ReplyRuleField(props: ReplyRuleFieldProps): JSX.Element {
     <div class="reply-rule-field">
       <Textarea
         class="reply-rule-input"
-        rows={3}
+        rows={props.rows ?? 6}
         maxlength={props.maxLength}
-        aria-label={t("reply.rule.label")}
+        aria-label={props.text?.label ?? t("reply.rule.label")}
         disabled={props.disabled}
         value={draft()}
         onValueChange={setDraft}
@@ -47,13 +56,13 @@ export function ReplyRuleField(props: ReplyRuleFieldProps): JSX.Element {
       <div class="reply-rule-footer">
         <span class="reply-rule-hint">
           {draft().trim() === ""
-            ? t("reply.rule.empty")
+            ? (props.text?.empty ?? t("reply.rule.empty"))
             : t("reply.rule.count", { count: draft().length, max: props.maxLength })}
         </span>
         <div class="reply-rule-actions">
           <Show when={props.value !== null}>
             <Button type="button" variant="ghost" size="sm" disabled={saving()} onClick={() => void save(null)}>
-              {t("reply.rule.reset")}
+              {props.text?.reset ?? t("reply.rule.reset")}
             </Button>
           </Show>
           <Button
@@ -62,7 +71,7 @@ export function ReplyRuleField(props: ReplyRuleFieldProps): JSX.Element {
             disabled={!dirty() || saving() || props.disabled}
             onClick={() => void submit()}
           >
-            {t("reply.rule.save")}
+            {props.text?.save ?? t("reply.rule.save")}
           </Button>
         </div>
       </div>

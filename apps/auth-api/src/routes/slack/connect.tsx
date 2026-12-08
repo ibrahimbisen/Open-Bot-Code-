@@ -4,7 +4,7 @@ import { messagingConnectText } from "../../components/transactional/page-text";
 import { loadPageText } from "../../lib/page-text";
 
 export const Route = createFileRoute("/slack/connect")({
-  loader: ({ context }) => loadPageText(context.locale, (t) => messagingConnectText(t, "slack")),
+  loader: () => loadPageText((t) => messagingConnectText(t, "slack")),
   head: ({ loaderData }) => ({
     meta: [
       ...(loaderData ? [{ title: loaderData.text.title }] : []),

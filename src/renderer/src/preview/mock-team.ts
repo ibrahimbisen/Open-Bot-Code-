@@ -12,6 +12,7 @@ import type {
   HostStatus,
   InviteSummary,
   JoinServerInput,
+  LockedScreenAccessStatus,
   RemoteControlPolicy,
   RemoteDesktopSession,
   SendDirectMessageInput,
@@ -71,6 +72,7 @@ export function createMockTeam(
   let sessions = clone(options.sessions ?? STORY_SESSIONS);
   const ownerTransfers = new Map(Object.entries(clone(options.ownerTransfers ?? {})));
   let remoteControlPolicy: RemoteControlPolicy = { ...DEFAULT_REMOTE_CONTROL_POLICY };
+  let lockedScreenAccess: LockedScreenAccessStatus = { state: "off", platform: "darwin" };
   let remoteDesktopSessions = clone(options.remoteDesktopSessions ?? [STORY_REMOTE_DESKTOP_SESSION]);
   let directMessageCounter = 10;
   const serverListeners = new Set<Listener<ServerSummary[]>>();
@@ -441,6 +443,13 @@ export function createMockTeam(
     setRemoteControlPolicy: async (policy) => {
       remoteControlPolicy = { access: policy.access, askOnHost: policy.askOnHost };
       return clone(remoteControlPolicy);
+    },
+    getLockedScreenAccess: async () => clone(lockedScreenAccess),
+    setLockedScreenAccess: async (input) => {
+      lockedScreenAccess = { ...lockedScreenAccess, state: input.enabled ? "on" : "off" };
+      hostStatus = { ...hostStatus, remoteDesktopUnattended: input.enabled };
+      emitHostStatus(hostStatus);
+      return clone(lockedScreenAccess);
     },
     stopRemoteControl: async () => {
       hostStatus = { ...hostStatus, remoteDesktopActiveSessions: 0 };

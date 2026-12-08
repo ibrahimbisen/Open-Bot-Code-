@@ -182,7 +182,8 @@ These files keep their comments: vendored code, fixtures, released schemas, rele
 
 Text that a user reads comes from `@codebot/i18n` catalog keys, on desktop, web and mobile. Do not
 write a literal. Errors that the main process, backend or team client send use `sourceText(key)`.
-Read [docs/i18n.md](docs/i18n.md) before adding a key or a language.
+The app is English only: do not add translations or another interface language. Read
+[docs/i18n.md](docs/i18n.md) before adding a key.
 
 ## Checks
 
@@ -380,6 +381,27 @@ risks since the last release.
   Do not add `data-testid` hooks; `check:ui` allows none.
 - `*.test.ts` uses Node; `*.test.tsx` uses JSX and jsdom; `*.dom.test.ts` uses DOM without a
   component.
+
+### E2E on GitHub
+
+Run E2E scripts and broad checks on GitHub, not on this computer.
+
+1. Push your branch as `test/<name>`: `git push codebot HEAD:refs/heads/test/<name>`. Never push
+   to `main` for a test: a push to `main` starts a release.
+2. The push starts `CI` (types, lint, unit tests) and `E2E` (`.github/workflows/e2e.yml`). To run
+   only some scripts, run `gh workflow run E2E -R ibrahimbisen/Open-Bot-Code- --ref test/<name>
+   -f scripts=<names>`; `bun scripts/ci-e2e.ts --list` prints the names and groups.
+3. Watch with `gh run list -R ibrahimbisen/Open-Bot-Code- --branch test/<name>` and
+   `gh run watch <id> -R ibrahimbisen/Open-Bot-Code-`. The job summary has one row per script.
+4. Read the artifacts: `gh run download <id> -R ibrahimbisen/Open-Bot-Code- -D <folder>`.
+   `e2e-reports-*` holds each `report.json` and screenshot of `.codebot-build/`; `e2e-logs-*` holds the
+   log of each script when a job fails.
+5. Delete the branch when your work is merged or dropped: `git push codebot --delete test/<name>`.
+
+To add a script to the E2E run, add it to `scripts/ci-e2e-suites.ts`. It must need no real provider
+account and no other computer: use the fakes of `scripts/provider-fakes/` or
+`scripts/dev-automation/bench-fake-codex.ts`. `scripts/fake-codex-app-run.ts` starts a dev app with its
+own profile for a script that drives the app.
 
 ### Check rules
 

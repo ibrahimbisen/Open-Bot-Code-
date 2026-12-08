@@ -1,9 +1,4 @@
-import {
-  localizeSourceText,
-  type SourceMessages,
-  sourceTranslateFor,
-  type TranslatedLocale,
-} from "@codebot/i18n/source";
+import { type SourceMessages, sourceText } from "@codebot/i18n/source";
 import { redactText } from "@codebot/logging";
 import { errnoCode, errorReference, NETWORK_MESSAGE, normalizeMessage } from "./reference";
 
@@ -92,9 +87,9 @@ export function classifyUserError(error: unknown): UserErrorKind {
   return "unknown";
 }
 
-export function userErrorMessage(error: unknown, fallback: string, locale: TranslatedLocale = "en"): string {
+export function userErrorMessage(error: unknown, fallback: string): string {
   const kind = classifyUserError(error);
-  if (kind !== "unknown") return sourceTranslateFor(locale)(USER_ERROR_COPY[kind]);
+  if (kind !== "unknown") return sourceText(USER_ERROR_COPY[kind]);
 
   const message = normalizeMessage(error);
   if (
@@ -109,7 +104,7 @@ export function userErrorMessage(error: unknown, fallback: string, locale: Trans
   ) {
     return fallback;
   }
-  return redactText(localizeSourceText(message, locale));
+  return redactText(message);
 }
 
 export interface UserErrorDetails {
@@ -117,6 +112,6 @@ export interface UserErrorDetails {
   reference: string | null;
 }
 
-export function userErrorDetails(error: unknown, fallback: string, locale: TranslatedLocale = "en"): UserErrorDetails {
-  return { message: userErrorMessage(error, fallback, locale), reference: errorReference(error) };
+export function userErrorDetails(error: unknown, fallback: string): UserErrorDetails {
+  return { message: userErrorMessage(error, fallback), reference: errorReference(error) };
 }

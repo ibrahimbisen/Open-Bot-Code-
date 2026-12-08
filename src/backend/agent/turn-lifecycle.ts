@@ -2,6 +2,7 @@ import { type AgentProviderId, agentProviderName, KEY_ONLY_PROVIDERS } from "@co
 import { isNarrationItemId } from "@codebot/contracts/conversation-narration";
 import { INPUT_LIMITS } from "@codebot/contracts/input-limits";
 import {
+  type AgentBackgroundProcess,
   type AgentEvent,
   type AgentStepActivity,
   type AgentSummary,
@@ -64,6 +65,11 @@ import type { TurnStepDetailRecord } from "../turn-step-details-store";
 import type { AgentMemories } from "./agent-memories";
 import { answerFilePaths } from "./answer-file-paths";
 import type { AttentionBrowserHost, AttentionRegistry, CodexSubagentParent } from "./attention-registry";
+import {
+  AgentBackgroundProcesses,
+  BACKGROUND_PROCESS_UPDATED_METHOD,
+  backgroundProcessFromNotification,
+} from "./background-processes";
 import type { BrowserUploadTarget } from "./browser-uploads";
 import { type ContextCompaction, compactsOnRequest } from "./context-compaction";
 import type { ConversationRuntime } from "./conversation-runtime";
@@ -276,7 +282,7 @@ export interface TurnHooks {
   turnModel(agentId: string, turnId: string): string | null;
   mayFailOver(agentId: string): boolean;
   backupReadyAt(agentId: string): number | null;
-  backupsAtLimit(agentId: string): boolean;
+  backupsAtLimit(agentId: string): "limited" | "haiku" | null;
   poolHasOtherAccount(agentId: string): boolean;
   mayContinueOnBackup(agentId: string): boolean;
   requeueChannelDelivery(deliveryId: string, continueWork?: boolean): Effect.Effect<boolean>;
@@ -447,7 +453,9 @@ export class TurnLifecycle {
   readonly #lastEventAt = new Map<string, number>();
   readonly #codexChildren = new Map<string, CodexSubagentParent>();
   readonly #codexChildTurns = new Map<string, { turnId: string; client: AgentClient }>();
-  readonly #subagentTurns = new Map<string, Set<string>>();
+  readonly #subagentTurns = new Map<string, Map<string, { running: number; since: number }>>();
+  readonly #backgroundProcesses = new AgentBackgroundProcesses();
+  readonly #resumedSubagents = new Set<string>();
   readonly #waitingThreads = new Map<string, { agentId: string; client: AgentClient; since: number }>();
   readonly #archivableRoutineSessions = new Set<string>();
 
@@ -474,13 +482,21 @@ export class TurnLifecycle {
     return this.#failedTurns;
   }
 
-  subagentTurns(agentIds: ReadonlySet<string>): Array<{ agentId: string; turnId: string }> {
-    const turns: Array<{ agentId: string; turnId: string }> = [];
-    for (const [agentId, turnIds] of this.#subagentTurns) {
-      const turnId = [...turnIds].at(-1);
-      if (turnId && agentIds.has(agentId)) turns.push({ agentId, turnId });
+  subagentTurns(
+    agentIds: ReadonlySet<string>,
+  ): Array<{ agentId: string; turnId: string; running: number; since: number }> {
+    const turns: Array<{ agentId: string; turnId: string; running: number; since: number }> = [];
+    for (const [agentId, counts] of this.#subagentTurns) {
+      const turnId = [...counts.keys()].at(-1);
+      const running = [...counts.values()].reduce((sum, count) => sum + count.running, 0);
+      const since = Math.min(...[...counts.values()].map((count) => count.since));
+      if (turnId && agentIds.has(agentId)) turns.push({ agentId, turnId, running, since });
     }
     return turns;
+  }
+
+  backgroundProcesses(agentIds: ReadonlySet<string>): AgentBackgroundProcess[] {
+    return this.#backgroundProcesses.list(agentIds);
   }
 
   backgroundWork(agentIds: ReadonlySet<string>): Array<{ agentId: string; taskId: string | null; since: number }> {
@@ -500,6 +516,7 @@ export class TurnLifecycle {
     this.fileHistory.forgetAgent(agentId);
     this.#failedTurns.delete(agentId);
     this.#subagentTurns.delete(agentId);
+    this.#backgroundProcesses.forget(agentId);
     for (const [threadId, work] of this.#waitingThreads)
       if (work.agentId === agentId) this.#waitingThreads.delete(threadId);
     this.#lastEventAt.delete(agentId);
@@ -1644,6 +1661,13 @@ export class TurnLifecycle {
         this.#hooks.scheduleDrain(agentId);
         return;
       }
+      case BACKGROUND_PROCESS_UPDATED_METHOD: {
+        const process = agentId ? backgroundProcessFromNotification(agentId, params) : null;
+        if (!threadId || !process) return;
+        this.#backgroundProcesses.note(process);
+        this.#hooks.emitRuntimeSnapshot();
+        return;
+      }
       case "codebot/background-work": {
         if (!threadId || !agentId) return;
         const runs = isRecord(params) && params.running === true;
@@ -1906,10 +1930,9 @@ export class TurnLifecycle {
         const taskId =
           notification.method === "error" && agentId && threadId ? this.#taskForThread(agentId, threadId) : null;
         const backupsAtLimit =
-          notification.method === "error" &&
-          context.causeCode === "usage_limit" &&
-          agentId !== undefined &&
-          this.#hooks.backupsAtLimit(agentId);
+          notification.method === "error" && context.causeCode === "usage_limit" && agentId !== undefined
+            ? this.#hooks.backupsAtLimit(agentId)
+            : null;
         if (backupsAtLimit)
           logger.warn("A usage limit stopped an agent, and no backup model can take over.", {
             agentId,
@@ -1917,7 +1940,12 @@ export class TurnLifecycle {
             model: context.model,
             message: this.#hooks.redactMcp(message),
           });
-        const shown = backupsAtLimit ? sourceText("error.agent.backupModelsAtLimit") : shownMessage;
+        const shown =
+          backupsAtLimit === null
+            ? shownMessage
+            : sourceText(
+                backupsAtLimit === "haiku" ? "error.agent.backupModelsOnlyHaiku" : "error.agent.backupModelsAtLimit",
+              );
         if (taskId !== null) {
           this.#hooks.emitFailure?.({ code: "agent_error", ...(agentId ? { agentId } : {}), ...context });
           this.#hooks.taskFailed(taskId, shown);
@@ -3506,6 +3534,11 @@ export class TurnLifecycle {
       this.#itemTurns.set(id, turnId);
     }
     const previous = message.subagents;
+    for (const subagent of subagents) {
+      const before = previous?.find((candidate) => candidate.id === subagent.id);
+      if (subagent.status === "running" && before && before.status !== "running")
+        this.#resumedSubagents.add(subagent.id);
+    }
     if (
       ![...this.#runningTurns.values()].some(
         (running) =>
@@ -3518,10 +3551,12 @@ export class TurnLifecycle {
         if (
           subagent.background &&
           subagent.status !== "running" &&
+          !this.#resumedSubagents.has(subagent.id) &&
           previous?.find((candidate) => candidate.id === subagent.id)?.status === "running"
         )
           this.#unreadReports.set(key, (this.#unreadReports.get(key) ?? new Map()).set(subagent.id, turnId));
     }
+    for (const subagent of subagents) if (subagent.status !== "running") this.#resumedSubagents.delete(subagent.id);
     message.itemType = CONVERSATION_SUBAGENTS_ITEM_TYPE;
     message.text = conversationSubagentsText(subagents);
     message.subagents = subagents;
@@ -3547,10 +3582,13 @@ export class TurnLifecycle {
   }
 
   #trackSubagents(agentId: string, turnId: string, subagents: readonly ConversationSubagent[] | undefined): boolean {
-    const running = subagents?.some((subagent) => subagent.status === "running") === true;
+    const runningSubagents = subagents?.filter((subagent) => subagent.status === "running") ?? [];
+    const running = runningSubagents.length;
     const turns = this.#subagentTurns.get(agentId);
-    if (running === (turns?.has(turnId) === true)) return false;
-    if (running) this.#subagentTurns.set(agentId, (turns ?? new Set()).add(turnId));
+    const known = turns?.get(turnId);
+    const since = oldestStart(runningSubagents, known?.since ?? Date.now());
+    if (running === (known?.running ?? 0) && (running === 0 || since === known?.since)) return false;
+    if (running > 0) this.#subagentTurns.set(agentId, (turns ?? new Map()).set(turnId, { running, since }));
     else if (turns) {
       turns.delete(turnId);
       if (turns.size === 0) this.#subagentTurns.delete(agentId);
@@ -3948,6 +3986,11 @@ function showsOutput(message: ConversationMessage): boolean {
       message.questionPrompt !== undefined ||
       message.uiBlock !== undefined)
   );
+}
+
+function oldestStart(subagents: readonly ConversationSubagent[], fallback: number): number {
+  const starts = subagents.map((subagent) => Date.parse(subagent.startedAt)).filter(Number.isFinite);
+  return starts.length > 0 ? Math.min(...starts) : fallback;
 }
 
 function subagentStates(subagents: readonly ConversationSubagent[]): string {

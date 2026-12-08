@@ -1,13 +1,8 @@
-import { DEFAULT_APP_LANGUAGE } from "@codebot/contracts/app-language";
-import { loadLocale, resolveLocale } from "@codebot/i18n";
 import { createLazyFileRoute } from "@tanstack/solid-router";
 import { createSignal, lazy, onSettled, Show } from "solid-js";
 
 const CodeBotPlayground = lazy(() =>
-  Promise.all([
-    import("@codebot/renderer-preview"),
-    loadLocale(resolveLocale(DEFAULT_APP_LANGUAGE, navigator.language)).catch(() => undefined),
-  ]).then(([module]) => ({ default: module.CodeBotPlayground })),
+  import("@codebot/renderer-preview").then((module) => ({ default: module.CodeBotPlayground })),
 );
 
 export const Route = createLazyFileRoute("/app-preview")({ component: AppPreviewPage });

@@ -8,6 +8,7 @@ import type {
   AgentProviderRef,
   AgentSummary,
   CustomProviderSummary,
+  ProviderModelNameChange,
   ProviderModelVisibility,
   ProviderModelVisibilityChange,
 } from "@codebot/contracts/ipc";
@@ -22,6 +23,7 @@ import { isDynamicRecord, isString } from "@codebot/contracts/runtime-values";
 import { Clock, Effect, Result, Semaphore } from "effect";
 import { isMissingFileError } from "../backend/file-errors";
 import { OPENCODE_CONFINED_ENV } from "../backend/process-confinement";
+import type { ModelNames } from "./model-names";
 import { type PreferenceFileFailure, readPreferenceFile, writePreferenceFile } from "./preference-file";
 
 const SHORT_LIST = 12;
@@ -354,6 +356,7 @@ export interface ModelVisibilityOptions {
   listAgents(): AgentSummary[];
   customEndpoints(): readonly CustomProviderSummary[];
   modelsChanged(): void;
+  names?: Pick<ModelNames, "named" | "annotate" | "rename">;
 }
 
 export class ModelVisibility {
@@ -381,6 +384,16 @@ export class ModelVisibility {
 
   set(change: ProviderModelVisibilityChange): Effect.Effect<ProviderModelVisibility, PreferenceFileFailure> {
     return this.#set(change);
+  }
+
+  rename(change: ProviderModelNameChange): Effect.Effect<ProviderModelVisibility, PreferenceFileFailure> {
+    const names = this.#options.names;
+    if (!names) return this.#settings(change.provider);
+    return names.rename(change).pipe(Effect.andThen(this.#settings(change.provider)));
+  }
+
+  named<Model extends { provider: string; id: string; name: string }>(models: readonly Model[]): Model[] {
+    return this.#options.names?.named(models) ?? [...models];
   }
 
   hiddenIn(provider: string): ReadonlySet<string> | undefined {
@@ -455,7 +468,7 @@ export class ModelVisibility {
       shown: models.filter((model) => !hidden?.has(model.id)).map((model) => model.id),
       changed: hidden !== undefined && hidden.size > 0,
     };
-    return visibility;
+    return this.#options.names?.annotate(visibility) ?? visibility;
   });
 
   readonly #set = Effect.fn("ModelVisibility.set")(function* (

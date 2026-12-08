@@ -8,6 +8,7 @@ import {
 } from "@codebot/contracts/ipc";
 import {
   PROJECT_AGENT_PLACEMENT_CAPABILITY,
+  PROJECT_PROVIDER_USE_CAPABILITY,
   PROJECTS_V1_CAPABILITY,
   PROJECTS_V1_ROUTES,
 } from "@codebot/contracts/team-protocol/projects-v1";
@@ -29,6 +30,7 @@ import {
   parseSetProjectChatArchived,
   parseSetProjectChatPinned,
   parseSetProjectChatRuntime,
+  parseSetProjectProviderUse,
   parseStartProjectChat,
   parseUpdateProject,
   parseUpdateProjectAgent,
@@ -130,6 +132,7 @@ export async function routeProjects(
       const create = parse(parseCreateProject, input);
       if (!admin) {
         refuseOpenAccess(create.accessLevel);
+        create.accessLevel ??= "strict";
         create.mainFolder = await memberFolder(root, member.id, create.mainFolder);
         const extra: string[] = [];
         for (const folder of create.additionalFolders ?? []) extra.push(await memberFolder(root, member.id, folder));
@@ -144,6 +147,11 @@ export async function routeProjects(
         if (update.mainFolder !== undefined) update.mainFolder = await memberFolder(root, member.id, update.mainFolder);
       }
       return json(200, await run(() => projects.update(update)));
+    }
+    case PROJECTS_V1_ROUTES.setProviderUse: {
+      if (!capabilities.has(PROJECT_PROVIDER_USE_CAPABILITY))
+        throw new HttpError(400, sourceText("error.project.serverTooOld"));
+      return json(200, await run(() => projects.setProviderUse(own(parse(parseSetProjectProviderUse, input)))));
     }
     case PROJECTS_V1_ROUTES.archive:
       return json(200, await run(() => projects.archive(ownId(parse(parseProjectId, input)))));

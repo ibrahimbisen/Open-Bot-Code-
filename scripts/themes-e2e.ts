@@ -469,13 +469,6 @@ const address = server.address();
 assert.ok(address && typeof address === "object");
 const pageUrl = `http://127.0.0.1:${address.port}/`;
 
-async function passOnboarding() {
-  const next = page.locator(".language-wheel-continue");
-  if (!(await next.isVisible())) return;
-  await next.click();
-  await next.waitFor({ state: "hidden", timeout: WAIT_MS });
-}
-
 function builtInText(palette: AppThemePalette): string {
   return `${JSON.stringify({ name: palette.name, appearance: palette.scheme, colors: palette.colors }, null, 2)}\n`;
 }
@@ -514,7 +507,6 @@ async function refreshBuiltInFiles() {
 
 let completed = false;
 let failure: string | undefined;
-await passOnboarding();
 await refreshBuiltInFiles();
 const original = await page.evaluate(() => window.codebot.getAppAppearancePreference());
 const viewport = await page.context().newCDPSession(page);

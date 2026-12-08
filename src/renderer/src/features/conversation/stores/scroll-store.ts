@@ -1,4 +1,3 @@
-import { createScrollFades } from "@codebot/ui/components/createScrollFades";
 import type { AgentMessage } from "@codebot/ui/data";
 import type { RoutineRunToggleMarkerModel } from "@codebot/ui/features/conversation/ChatActionMarker";
 import {
@@ -21,6 +20,7 @@ import {
 import { currentText } from "@codebot/ui/text";
 import type { VirtualItem } from "@tanstack/virtual-core";
 import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
+import { holdHiddenReload } from "../../window/hidden-reload";
 import { groupAgentMessageMarkers, markOpenAgentMessages, teammateTurnAnswers } from "../agent-message-timeline";
 import type { ConversationProps, ConversationTarget } from "../conversation-types";
 import { summarizeHostedSiteMessages } from "../hosted-site-timeline";
@@ -69,9 +69,9 @@ export interface ScrollStoreDeps {
 }
 
 export function createScrollStore(deps: ScrollStoreDeps) {
-  const scrollFades = createScrollFades();
   const [virtualScrollMargin, setVirtualScrollMargin] = createSignal(0);
   const [showScrollToLatest, setShowScrollToLatest] = createSignal(false);
+  onCleanup(holdHiddenReload("scroll", showScrollToLatest));
   const [atHistoryBoundary, setAtHistoryBoundary] = createSignal(false);
   const [unreadDividerVisible, setUnreadDividerVisible] = createSignal(false);
   const [newMessageCount, setNewMessageCount] = createSignal(0);
@@ -392,7 +392,6 @@ export function createScrollStore(deps: ScrollStoreDeps) {
 
   function updateScrollFade(element = deps.elements.scrollElement()) {
     if (!element) return;
-    scrollFades.measure();
     updateHistoryBoundary(element);
     const remaining = element.scrollHeight - element.scrollTop - element.clientHeight;
     setShowScrollToLatest(remaining > 80 && !deps.sticky.getStickToLatest());
@@ -485,7 +484,6 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   }
 
   return {
-    scrollFades,
     shownMessages,
     virtualScrollMargin,
     showScrollToLatest,

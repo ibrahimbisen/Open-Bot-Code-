@@ -14,6 +14,9 @@ const ExplorerTree = lazy(() =>
   import("../explorer/ExplorerTree").then((module) => ({ default: module.ExplorerTree })),
 );
 const GitPanel = lazy(() => import("../explorer/GitPanel").then((module) => ({ default: module.GitPanel })));
+const ChatChangesPanel = lazy(() =>
+  import("../explorer/ChatChangesPanel").then((module) => ({ default: module.ChatChangesPanel })),
+);
 const FilePanel = lazy(() => import("../explorer/FilePanel").then((module) => ({ default: module.FilePanel })));
 const DiffViewer = lazy(() => import("../explorer/DiffViewer").then((module) => ({ default: module.DiffViewer })));
 
@@ -88,6 +91,7 @@ function ProjectGitSlot(props: { project: ProjectSummary }) {
       <Show when={target.scope()}>
         {(scope) => (
           <Loading fallback={<Waiting />}>
+            <ChatChangesPanel serverId={target.serverId()} scope={scope()} since={null} onOpenDiff={target.openDiff} />
             <GitPanel
               serverId={target.serverId()}
               scope={scope()}
@@ -146,6 +150,7 @@ const diffTargetSchema = z.object({
   hash: z.string().nullable(),
   change: z.enum(EXPLORER_GIT_CHANGES),
   label: z.string().nullable(),
+  repository: z.string().optional(),
 });
 
 function parseDiff(value: string | undefined): ExplorerDiffTarget | null {

@@ -4,13 +4,13 @@ import { creditsPageText } from "../components/credits/credits-page-text";
 import { readCreditsCatalog } from "../lib/credits-catalog";
 import { CREDITS_ROUTE } from "../lib/credits-page";
 import { loadPageText } from "../lib/page-text";
-import { loadSiteChrome, siteLocale } from "../lib/site-locale";
+import { loadSiteChrome } from "../lib/site-locale";
 
 export const Route = createFileRoute("/credits")({
-  loader: async ({ context }) => {
+  loader: async () => {
     const [page, site, catalog] = await Promise.all([
-      loadPageText(context.locale, creditsPageText),
-      loadSiteChrome(siteLocale(context.locale)),
+      loadPageText(creditsPageText),
+      loadSiteChrome(),
       readCreditsCatalog(),
     ]);
     return { ...page, site, catalog };

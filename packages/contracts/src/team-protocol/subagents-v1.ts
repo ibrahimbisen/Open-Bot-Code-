@@ -17,7 +17,8 @@ export function withConversationSubagents(
   for (const message of [...[...fromMessages].reverse(), ...fromReferences]) {
     if (!isDynamicRecord(message) || message.subagents === undefined) continue;
     if (!isConversationSubagents(message.subagents)) throw new Error("Invalid conversation subagents.");
-    const json = JSON.stringify(clampConversationSubagents(message.subagents) ?? []);
+    const subagents = clampConversationSubagents(message.subagents) ?? [];
+    const json = JSON.stringify(subagents.map(({ taskId: _, ...subagent }) => subagent));
     if (isString(message.id)) candidates.push({ id: message.id, subagents: JSON.parse(json), size: json.length });
   }
   if (candidates.length === 0) return projected;

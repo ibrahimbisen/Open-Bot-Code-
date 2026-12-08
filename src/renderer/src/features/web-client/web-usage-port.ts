@@ -27,6 +27,7 @@ export function createWebUsagePort(
           ),
         ),
       listAgents: () => workspace.runtime.listAgents(),
+      listModels: () => workspace.runtime.models(),
       onScopedEvent: (listener) =>
         workspace.onHostEvent((event) => {
           if (event.type === "turn-completed") listener({ serverId: workspace.state.host?.hostId ?? "", event });

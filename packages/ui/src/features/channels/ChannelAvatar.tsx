@@ -1,8 +1,8 @@
 import type { AvatarHue, ChannelIcon, ChannelIconName, ChannelMember } from "@codebot/contracts/ipc";
-import { UsersRound } from "@codebot/ui";
 import { avatarHueSwatch } from "@codebot/ui/bloub-avatar";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import type { ComposerAgent } from "../../data";
+import { UsersRound } from "../../icons";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { CHANNEL_ICONS, knownChannelIcon } from "./channel-icons";
 

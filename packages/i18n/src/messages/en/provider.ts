@@ -175,6 +175,7 @@ export const messages = defineMessages("provider", {
   "provider.effort.xhigh": "Extra high",
   "provider.effort.max": "Max",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.ultracode": "Ultracode",
 
   "provider.museKey.title": "Meta API key for Muse",
   "provider.museKey.description": "Save a Meta API key on the host, or use the Muse CLI to sign in.",
@@ -357,6 +358,12 @@ export const messages = defineMessages("provider", {
   "provider.settings.claudeUserSetupServerDescription":
     "Agents load the CLAUDE.md, skills, agents, hooks and plugins from ~/.claude on the server. Off, each turn sends a shorter prompt. Workspace files still load.",
   "provider.settings.claudeUserSetupLoadFailed": "Could not load the Claude Code setting.",
+  "provider.settings.claudeChrome": "Claude in Chrome",
+  "provider.settings.claudeChromeDescription":
+    "Agents can use your Chrome through Anthropic's Claude in Chrome extension. It needs the extension and a Claude plan that you signed in to with your claude.ai account, not an API key. It is off for agents in a locked project folder. Applies to new chats.",
+  "provider.settings.claudeChromeServerDescription":
+    "Agents can use Chrome on the server through Anthropic's Claude in Chrome extension. It needs the extension and a Claude plan that you signed in to with your claude.ai account, not an API key. It is off for agents in a locked project folder. Applies to new chats.",
+  "provider.settings.claudeChromeLoadFailed": "Could not load the Claude in Chrome setting.",
   "provider.settings.context": "Context",
   "provider.settings.compactWindow": "Compact chats at",
   "provider.settings.compactWindowDescription":
@@ -364,6 +371,33 @@ export const messages = defineMessages("provider", {
   "provider.settings.compactWindowDefault": "Claude Code default",
   "provider.settings.compactWindowTokens": "{size} tokens",
   "provider.settings.compactWindowLoadFailed": "Could not load the compaction size of this server.",
+  "provider.settings.openCodeServer": "Where OpenCode runs",
+  "provider.settings.openCodeServerLocal": "Start OpenCode on this computer",
+  "provider.settings.openCodeServerLocalDescription": "CodeBot starts and stops OpenCode for you. Recommended.",
+  "provider.settings.openCodeServerRemote": "Connect to an OpenCode server",
+  "provider.settings.openCodeServerRemoteDescription":
+    "Use OpenCode that already runs on another computer or a home server, started with `opencode serve`.",
+  "provider.settings.openCodeServerUrl": "Server address",
+  "provider.settings.openCodeServerUrlPlaceholder": "http://192.168.1.20:4096",
+  "provider.settings.openCodeServerUsername": "Username",
+  "provider.settings.openCodeServerUsernamePlaceholder": "opencode",
+  "provider.settings.openCodeServerPassword": "Password",
+  "provider.settings.openCodeServerPasswordPlaceholder": "OPENCODE_SERVER_PASSWORD of the server",
+  "provider.settings.openCodeServerPasswordSaved": "Saved. Type to replace it.",
+  "provider.settings.openCodeServerPasswordClear": "Remove the saved password",
+  "provider.settings.openCodeServerFolder": "Folder on the server",
+  "provider.settings.openCodeServerFolderPlaceholder": "Empty: the folder where the server started",
+  "provider.settings.openCodeServerFolderDescription":
+    "Agents work in this folder on the server, not in their folder on this computer.",
+  "provider.settings.openCodeServerWarning":
+    "OpenCode runs on the other computer. It reads and changes files there, not on this computer. Workspace only, the folder lock and the sandbox of CodeBot do not protect that computer, and CodeBot tools such as memory and teammates are not available to OpenCode. Use a password, and do not open the port to the internet.",
+  "provider.settings.openCodeServerCheck": "Test connection",
+  "provider.settings.openCodeServerSave": "Save",
+  "provider.settings.openCodeServerDiscard": "Discard",
+  "provider.settings.openCodeServerSaved": "Saved. OpenCode restarts when its current turns end.",
+  "provider.settings.openCodeServerLoadFailed": "Could not load the OpenCode server setting.",
+  "provider.settings.openCodeServerConnected": "Connected to OpenCode {version}.",
+  "provider.settings.openCodeServerChecking": "Testing the connection…",
   "provider.settings.environment": "Environment",
   "provider.settings.environmentVariables": "Variables",
   "provider.settings.environmentDescription":
@@ -387,6 +421,27 @@ export const messages = defineMessages("provider", {
   "provider.settings.environmentDiscard": "Discard",
   "provider.settings.environmentSave": "Save",
   "provider.settings.environmentLoadFailed": "Could not load the variables of {name}.",
+  "provider.settings.instances": "Instances",
+  "provider.settings.instancesDescription":
+    "An instance is an account of {name} with its own variables, CLI and launch arguments. Agents and projects choose an instance like an account, and the account pool uses every instance.",
+  "provider.settings.instanceDefault": "The default instance uses the settings above.",
+  "provider.settings.instanceAdd": "Add instance",
+  "provider.settings.instanceNameLabel": "Name of the new instance",
+  "provider.settings.instanceNamePlaceholder": "Name, like Work or Staging",
+  "provider.settings.instanceChoose": "Instance to edit",
+  "provider.settings.instanceCliPath": "CLI path",
+  "provider.settings.instanceCliPathDescription":
+    "The full path of the {name} CLI that this instance runs. Leave it empty to use the CLI of the app.",
+  "provider.settings.instanceArguments": "Launch arguments",
+  "provider.settings.instanceArgumentsDescription":
+    "One argument per line, like --flag value. This instance starts with them.",
+  "provider.settings.instanceVariables": "Variables of {instance}",
+  "provider.settings.instanceVariablesDescription":
+    "API keys, base URLs and other settings for this instance only. They replace provider variables with the same name.",
+  "provider.settings.instanceSave": "Save launch settings",
+  "provider.settings.instanceSaved": "Saved. {instance} restarts when its current turns end.",
+  "provider.settings.instanceAdded": "{instance} was added. Sign it in from the account list.",
+  "provider.settings.instanceLoadFailed": "Could not load the settings of {instance}.",
   "provider.settings.models": "Models",
   "provider.settings.modelsDescription": {
     one: "{shown} of {count} model shows in the model picker.",
@@ -397,6 +452,11 @@ export const messages = defineMessages("provider", {
   "provider.settings.modelsReset": "Reset to default",
   "provider.settings.modelsShowAll": "Show all",
   "provider.settings.modelShow": "Show {name} ({id}) in the model picker",
+  "provider.settings.modelActions": "More actions for {name}",
+  "provider.settings.modelRenameLabel": "Name for {name} ({id})",
+  "provider.settings.modelOriginal": "{name} · {id}",
+  "provider.settings.modelResetName": "Reset to original name",
+  "provider.settings.modelRenameFailed": "Could not change the model name.",
   "provider.settings.modelsNoMatch": "No models match your search.",
   "provider.settings.modelsLoadFailed": "Could not load the models of this server.",
   "provider.settings.use": "Use",

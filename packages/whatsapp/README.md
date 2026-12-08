@@ -3,6 +3,8 @@
 The WhatsApp client of the WhatsApp connector: a fork of Baileys without its copyleft parts, CodeBot's
 own Signal-protocol code, and the encrypted store of one linked device. The connector itself
 (`src/backend/messaging/whatsapp/`) uses this package; see [docs/messaging.md](../../docs/messaging.md).
+Only `whatsapp-library.ts` of the connector and the modules behind it import values from this package,
+so the app loads it only after a number is linked. Other modules import only types from it.
 
 | Path | What it is | License |
 | --- | --- | --- |
@@ -47,6 +49,7 @@ notes first. This is not legal advice: get a legal review before a release that 
 - `bun scripts/whatsapp-signal-e2e.ts`: the vectors, conversations between in-process parties, and,
   when `CODEBOT_WA_ORACLE` names the black-box oracle of the spec author, conversations with it.
 - `bun scripts/messaging-whatsapp-e2e.ts`: the connector against a fake WhatsApp socket.
+- `bun scripts/whatsapp-off-by-default-e2e.ts`: no WhatsApp code loads until a number is linked.
 
 Only a live test with real phones proves that the Signal code works with WhatsApp. Run one before a
 release that changes `src/signal/` or updates the vendor.

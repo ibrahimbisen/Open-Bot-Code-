@@ -108,6 +108,32 @@ the metric furthest above its level in place of the storage card, which then doe
 above the level (95%, or 10 points above a higher level) it is red and cannot be closed. A closed card
 stays closed for that metric and level until the use goes below every level.
 
+The optional `machine-load-v1` capability (`team-protocol/machine-load-v1.ts`, protocol 10) adds
+`POST /v1/host/machine/load` (`src/main/team-api/route-machine-load.ts`). It answers only the five
+load fields of the Auto computer choice: `cpuPercent`, `cpuMillicores`, `memoryAvailableBytes`,
+`memoryTotalBytes` and `gpuPercent` (null when the host cannot read the GPU). It has no disk, no
+time, no host name, no path, no process and no alert data. An owner or admin always gets it. A member
+gets it only while `HostBorrowService.isBorrowableFor(memberId)` is true, so only while the Sharing
+rule lets that member use the computer; otherwise the host answers 403
+(`error.host.borrowLoadNotShared`) and does not read the machine. A host advertises it when it has
+both the machine metrics and computer sharing. The read is a passive route. The client reads it with
+`storage.getMachineLoad`: from a host without `machine-load-v1`, it uses the admin metrics route and
+keeps only the same five fields, so a member of an older host still gets no load.
+
+The "My computers" page of the left rail (`src/renderer/src/features/computers/`) lists every server
+in the server list: this computer, the servers on this computer, joined servers and the computers of
+the account. It reads the same metrics route for each online server where the user is an owner or
+admin, every 10 seconds while the page is open and the window is visible; a member sees no use. The
+system of a joined server is the `platform` of its `GET /v1/remote-screen/capabilities` answer, which
+the client already reads to check remote desktop. The client keeps it as `hostPlatform` in
+`codebot-remote-servers-v1.json` and sends it as `ServerSummary.platform`, so an offline computer
+still shows its system. The page adds no Team API route. Its "Remote desktop" button opens the
+existing remote desktop view. It is off, with the reason next to it, for this computer and the
+servers on it, while the Remote desktop switch is off, for an offline or signed-out server, a host
+or client that needs an update, and a host whose remote desktop is not ready. The client cannot read
+the remote control policy of a joined server, so a host that refuses the role of the user shows the
+refusal in the remote desktop view.
+
 ### Hosted sites per server
 
 A hosted site belongs to the server that published it (`hosted_sites.server_id`, D1 `0024`). The user
@@ -1120,6 +1146,62 @@ for 5 minutes, so a host without a phone of the member does not learn when the m
 computer. The web client cannot read the idle time of the computer and does not send it. The owner of
 the host computer needs no report: the host reads `powerMonitor` itself (`hostComputerInUse`).
 
+### Computer sharing and own accounts
+
+`host-borrow-v1` (`team-protocol/host-borrow-v1.ts`, protocol 10) lets the owner share the host
+computer with members by a rule, and lets each member use only their own Claude and Codex accounts.
+`HostBorrowService` (`src/main/host-borrow-service.ts`) keeps the state in
+`codebot-host-borrow-v1.json`: the rule, the owner of each member account, the pool setting of each
+member and the pool rule of the host. The account store file does not change. An account with no
+owner in this file belongs to the host, so the pool of the host before this change is the owner's
+pool, with no migration.
+
+Routes:
+
+| Route | Who | Use |
+| --- | --- | --- |
+| `POST /v1/host/borrow/status` | Any member | The rule, whether the computer is free for the caller now and why, own accounts, own pools |
+| `POST /v1/host/borrow/pool/update` | Any member | Own pool on or off per provider, with an optional rule `{ minLeftPercent, resetWithinHours }`. An admin sets the rule of the host pool |
+| `POST /v1/host/borrow/accounts/sign-in` | Member | Starts a sign-in relay for a new own account. The next account that the store makes for that provider within 15 minutes belongs to the member |
+| `POST /v1/host/borrow/accounts/remove` | Account owner or admin | Removes a member account |
+| `POST /v1/admin/host/borrow` | Admin | The rule, the idle time, the members with their accounts (names and states only, never a token) and running agents |
+| `POST /v1/admin/host/borrow/update` | Admin | The rule: `always`, `idle` (no input for N minutes, default 10; the default rule) or `never`, optional allowed hours, and the members that may use the host accounts (fallback, default none) |
+| `POST /v1/admin/host/borrow/stop-all` | Admin | Stops the running turns of member agents now and holds new member work for one hour. A new rule ends the hold |
+
+The person of an agent is the member who made it (`AgentAccessStore` owners). Owners and admins are
+the host. The backend asks `person-accounts.ts` through a source that `HostBorrowService` installs:
+
+- `accountAllowed` keeps each person to their own accounts: a member agent uses only the member's
+  accounts (or the host accounts with fallback on), a host agent never uses a member account. The
+  pool pick (`AgentService.#readyPoolMembers`) and the drain block use it, so a turn on a wrong
+  account stops with a clear message.
+- Each person has up to 20 accounts per provider. Member accounts do not show in the host account
+  lists, so those lists keep the wire limit of 20.
+- The drain holds new work of a member agent (`borrow-wait`) while the rule does not allow it.
+  Running turns end normally. The service tells the drain when the state changes (a 30 second
+  check).
+- A member pool rotates between the member's accounts only. With a rule, the pool first takes the
+  accounts with more than `minLeftPercent` left and a reset within `resetWithinHours` (default 50 and
+  36), and all own accounts when none fits.
+
+On the host, `HostBorrowService.isBorrowableFor(memberId)` says whether a member may use the computer
+now. The Auto computer choice (`machine-pick.ts`) asks each joined host where the user is a member
+through the status route (`MachinePickPort.borrowable`) and skips a host that does not share now
+(`not-shared`). It reads the CPU, memory and GPU load of each host through `machine-load-v1`, which a
+member can read while the host shares with them, so Auto compares member hosts by load too. A member
+host without `machine-load-v1` sends no load, and Auto uses it only as a fallback (`no-load`). Leftover limits use the same own accounts (`personHoldsOwnAccounts`) and the own pool
+of each member (`docs/codebot/leftover-limits.md`). The local owner sees a notice with the names of members
+that use the computer and a Stop all button (`ServerSharingNotice.tsx`). Until the owner saves a rule, the overview has `ruleChosen: false`, and
+the Sharing section of a host with members says that member work now waits while the owner is active.
+A member sees "Waiting: the owner is using this computer" in the status bar of a joined host while new
+work waits (`ServerSharingWaitNotice.tsx`), and the reason in the Sharing section.
+
+Isolation: member agents run as the same OS user as the owner. A member agent gets workspace access
+(not full access), and a new member project gets the strict folder lock. The folder lock blocks the
+file tools outside the allowed folders. A shell command is kept in only by the provider sandbox, and
+the strict lock refuses Codex. Do not share a computer with people that you do not trust with the
+files of its OS user.
+
 ### Library folder events
 
 `library-folders-events-v1` (`team-protocol/library-folders-events-v1.ts`, protocol 9 only) adds one
@@ -1203,6 +1285,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `sidebar-pins-v1` | Read, replace and seed the member's own ordered list of pinned agents and channels | none: each member, own pins only |
 | `live-voice-v1` | Start and stop Codex live voice with an agent, with the host's Codex sign-in; the `live-voice` event goes to the member who started it. Protocol 9 only | none: each member who can chat with the agent |
 | `machine-resources-v1` | Read the disk, memory and CPU use of the host machine; read and set the alert levels and the owner or admin who gets the `machine-alert` event | `storage`, `hostAdmin` |
+| `machine-load-v1` | Read only the CPU, memory and GPU load of the host machine for the Auto computer choice. An owner or admin always; a member only while the Sharing rule of `host-borrow-v1` lets that member use the computer. Protocol 10 only | `storage.getMachineLoad` |
 | `prompt-cache-ttl-v1` | Read and set how long Claude keeps the prompt cache of the host's agents | `hostAdmin` |
 | `claude-compact-window-v1` | Read and set the size at which Claude Code compacts the chats of the host's agents. Protocol 9 only | `hostAdmin` |
 | `media-approval-credits-v1` | Read and set the CodeBot credits that one `generate_image` or `generate_video` call of the host's agents can spend before the user must approve it, and the default image and video model. Protocol 10 only | `hostAdmin` |

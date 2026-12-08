@@ -324,7 +324,7 @@ import type {
 } from "@/features/workspace/model/workspace-types";
 import * as LockedKeychain from "@/shared/lib/locked-keychain";
 import { isAndroid } from "@/shared/lib/platform";
-import { currentText } from "@/shared/lib/text";
+import { currentText, currentWelcomeLanguage } from "@/shared/lib/text";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 
 export {
@@ -2260,7 +2260,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           initialMessage: agentInitialMessage(
             input.description,
             firstTask,
-            welcome ? { locale: currentText().locale } : null,
+            welcome ? { language: currentWelcomeLanguage() } : null,
           ),
           ...(input.provider &&
           input.model &&

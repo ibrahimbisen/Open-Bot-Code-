@@ -1,5 +1,6 @@
 import type {
   AgentApproval,
+  AgentBackgroundProcess,
   AgentContextState,
   AgentEvent,
   AgentModelChoice,
@@ -54,7 +55,9 @@ const Turns = createSimpleContext({
     const [threadContextStates, setThreadContextStates] = createSignal<Record<string, AgentContextState>>({});
     const [usageLimits, setUsageLimits] = createSignal<Record<string, number | null>>({});
     const [subagentTurns, setSubagentTurns] = createSignal<Record<string, string>>({});
+    const [subagentCounts, setSubagentCounts] = createSignal<Record<string, number>>({});
     const [backgroundWork, setBackgroundWork] = createSignal<Record<string, number>>({});
+    const [backgroundProcesses, setBackgroundProcesses] = createSignal<Record<string, AgentBackgroundProcess[]>>({});
     const [usageLimitedModels, setUsageLimitedModels] = createSignal<AgentModelChoice[]>([]);
     const [failedModels, setFailedModels] = createSignal<AgentModelChoice[]>([]);
     const [waitedUsageLimits, setWaitedUsageLimits] = createSignal<Record<string, number | null>>({});
@@ -421,13 +424,13 @@ const Turns = createSimpleContext({
         .catch((error) => appendUiError(agent.id, error, currentText().t("app.errorStatus.waitCancel"), serverId));
     }
 
-    function steerQueuedMessage(deliveryId: string) {
+    function steerQueuedMessage(deliveryId: string): Promise<void> | undefined {
       const agent = activeAgent();
       const turnId = agent ? activeTurns()[agent.id] : null;
-      if (!agent || !turnId) return;
+      if (!agent || !turnId) return undefined;
       const serverId = activeServerId();
       const analytics = desktopAnalytics.scope();
-      void turnsPort()
+      return turnsPort()
         .agent.steerQueuedMessage({ agentId: agent.id, deliveryId, expectedTurnId: turnId })
         .then(() => analytics.track("queue_action", { action: "steer", result: "succeeded" }))
         .catch((error) => {
@@ -577,8 +580,12 @@ const Turns = createSimpleContext({
       setUsageLimits,
       subagentTurns,
       setSubagentTurns,
+      subagentCounts,
+      setSubagentCounts,
       backgroundWork,
       setBackgroundWork,
+      backgroundProcesses,
+      setBackgroundProcesses,
       usageLimitedModels,
       setUsageLimitedModels,
       failedModels,

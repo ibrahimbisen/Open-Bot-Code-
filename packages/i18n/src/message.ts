@@ -26,12 +26,6 @@ type ParamsArgument<M extends Message> =
 
 export type MessageCatalog = Readonly<Record<string, Message>>;
 
-export type PartialTranslation<Source extends MessageCatalog> = {
-  readonly [Key in keyof Source]?: TranslatedMessage<Source[Key]>;
-};
-
-type TranslatedMessage<M extends Message> = M extends string ? string : PluralMessage;
-
 export function defineMessages<const Prefix extends string, const Messages extends MessageCatalog>(
   _prefix: Prefix,
   messages: Messages & { readonly [Key in keyof Messages]: Key extends `${Prefix}.${string}` ? Message : never },
@@ -65,18 +59,14 @@ function countOf(values: ReadonlyMap<string, MessageValue> | undefined): number 
 
 export function createTranslate<Source extends MessageCatalog>(input: {
   source: Source;
-  translation?: PartialTranslation<Source> | undefined;
   locale: string;
-  sourceLocale: string;
 }): Translate<Source> {
   return function translate<Key extends keyof Source & string>(key: Key, ...args: ParamsArgument<Source[Key]>): string {
     const params = args[0];
     const values = params ? new Map<string, MessageValue>(Object.entries(params)) : undefined;
-    const translated = input.translation?.[key];
-    const message = translated ?? input.source[key];
+    const message = input.source[key];
     if (message === undefined) return key;
-    const locale = translated === undefined ? input.sourceLocale : input.locale;
-    const text = typeof message === "string" ? message : selectForm(message, countOf(values), locale);
+    const text = typeof message === "string" ? message : selectForm(message, countOf(values), input.locale);
     return values ? interpolate(text, values) : text;
   };
 }

@@ -5,6 +5,10 @@ with a SQLite database. Nextcloud is the identity provider. Signal and TURN (`re
 services that remote access needs. Nothing here calls a server that the upstream project runs, and no part
 of it needs Cloudflare.
 
+For a home server with Docker, `remote/compose.home.yaml` runs the account service, Signal and TURN together
+(with Tailscale or a Cloudflare Tunnel in front). The short guide is
+[remote-desktop-setup.md](remote-desktop-setup.md); this page explains each part.
+
 Decision D8 sets this design. PRD items: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6 (service part), 3.7 (service
 part) and 20.9 (service part).
 

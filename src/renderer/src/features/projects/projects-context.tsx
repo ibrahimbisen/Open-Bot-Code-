@@ -7,6 +7,7 @@ import type {
   ProjectChatRef,
   ProjectDetail,
   ProjectFolderChange,
+  ProjectProviderUse,
   ProjectRuntime,
   ProjectSummary,
   UpdateProjectAgentInput,
@@ -304,6 +305,16 @@ const Projects = createSimpleContext({
       return detail;
     }
 
+    async function setProviderUse(projectId: string, providerUse: ProjectProviderUse): Promise<ProjectDetail> {
+      const detail = await port.setProviderUse({ projectId, providerUse });
+      setState((current) => {
+        current.details[detail.project.id] = detail;
+        const index = current.projects.findIndex((entry) => entry.id === detail.project.id);
+        if (index >= 0) current.projects[index] = detail.project;
+      });
+      return detail;
+    }
+
     async function archiveProject(projectId: string): Promise<void> {
       try {
         await port.archive(projectId);
@@ -419,7 +430,12 @@ const Projects = createSimpleContext({
       runtime: ProjectRuntime | null;
     }): Promise<ProjectChat | null> {
       try {
-        const chat = await port.startChat({ projectId: input.projectId, agentId: input.agentId, text: input.text });
+        const chat = await port.startChat({
+          projectId: input.projectId,
+          agentId: input.agentId,
+          text: input.text,
+          ...(input.runtime ? { runtime: input.runtime } : {}),
+        });
         const withRuntime = input.runtime
           ? await port.setChatRuntime({ agentId: chat.agentId, taskId: chat.taskId, runtime: input.runtime })
           : chat;
@@ -435,8 +451,10 @@ const Projects = createSimpleContext({
       try {
         const updated = await port.setChatRuntime({ agentId: chat.agentId, taskId: chat.taskId, runtime });
         applyChats(chat.projectId, [updated], []);
+        return true;
       } catch (error) {
         report("project.error.action", error);
+        return false;
       }
     }
 
@@ -519,6 +537,7 @@ const Projects = createSimpleContext({
       setPickerOpen,
       createProject,
       updateProject,
+      setProviderUse,
       archiveProject,
       restoreProject,
       deleteProject,

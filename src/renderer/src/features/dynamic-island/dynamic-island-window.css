@@ -1,0 +1,18 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/inter/wght-italic.css";
+@import "tailwindcss";
+@import "@codebot/brand/tokens.css";
+@import "@codebot/brand/tokens-light.css";
+@import "@codebot/brand/logo.css";
+@import "@codebot/ui/styles.css";
+@import "@codebot/ui/features/dynamic-island/dynamic-island.css";
+@import "@codebot/ui/features/dynamic-island/dynamic-island-surface.css";
+@import "@codebot/ui/features/dynamic-island/dynamic-island-board.css";
+@import "../../styles/base.css";
+@import "@codebot/ui/styles/sr-only.css";
+@import "@codebot/ui/styles/app-globals.css";
+@import "../../styles/app-shell-shared.css";
+@import "@codebot/ui/styles/scroll-edges.css";
+@import "../../styles/root-variables.css";
+
+@source "../../../../../packages/ui/src";

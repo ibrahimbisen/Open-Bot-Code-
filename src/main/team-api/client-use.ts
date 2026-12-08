@@ -35,6 +35,8 @@ import { BROWSER_HTTP_SIGN_IN_ROUTES } from "@codebot/contracts/team-protocol/br
 import { BROWSER_PAGE_STATE_ROUTES } from "@codebot/contracts/team-protocol/browser-page-state-v1";
 import { BROWSER_PERMISSIONS_ROUTES } from "@codebot/contracts/team-protocol/browser-permissions-v1";
 import { BROWSER_PROFILES_ROUTES } from "@codebot/contracts/team-protocol/browser-profiles-v1";
+import { BROWSER_SWITCH_ROUTES } from "@codebot/contracts/team-protocol/browser-switch-v1";
+import { BROWSER_TAB_LIMIT_ROUTES } from "@codebot/contracts/team-protocol/browser-tab-limit-v1";
 import { BROWSER_USER_CONTROL_ROUTES } from "@codebot/contracts/team-protocol/browser-user-control-v1";
 import { BROWSING_MEMORY_ROUTES } from "@codebot/contracts/team-protocol/browsing-memory-v1";
 import { CACHE_EXPIRY_COMPACTION_ROUTES } from "@codebot/contracts/team-protocol/cache-expiry-compaction-v1";
@@ -65,10 +67,12 @@ import { LIBRARY_FOLDERS_ROUTES } from "@codebot/contracts/team-protocol/library
 import { LIVE_ACTIVITY_PUSH_ROUTES } from "@codebot/contracts/team-protocol/live-activity-push-v1";
 import { LIVE_VOICE_ACCOUNT_ROUTES } from "@codebot/contracts/team-protocol/live-voice-account-v1";
 import { LOCAL_SERVERS_ROUTES } from "@codebot/contracts/team-protocol/local-servers-v1";
+import { MACHINE_LOAD_ROUTES } from "@codebot/contracts/team-protocol/machine-load-v1";
 import { MACHINE_RESOURCES_ROUTES } from "@codebot/contracts/team-protocol/machine-resources-v1";
 import { MCP_SIGN_IN_ROUTES } from "@codebot/contracts/team-protocol/mcp-sign-in-v1";
 import { MEMORY_REVIEW_ROUTES } from "@codebot/contracts/team-protocol/memory-review-v1";
 import { MESSAGE_PINS_ROUTES } from "@codebot/contracts/team-protocol/message-pins-v1";
+import { MODEL_NAMES_ROUTES } from "@codebot/contracts/team-protocol/model-names-v1";
 import { MODEL_STEERING_ROUTES } from "@codebot/contracts/team-protocol/model-steering-v1";
 import { MODEL_VISIBILITY_KEPT_ROUTES } from "@codebot/contracts/team-protocol/model-visibility-kept-v1";
 import { MODEL_VISIBILITY_ROUTES } from "@codebot/contracts/team-protocol/model-visibility-v1";
@@ -82,6 +86,7 @@ import { PROVIDER_ACCOUNT_POOL_ROUTES } from "@codebot/contracts/team-protocol/p
 import { PROVIDER_ACCOUNTS_ROUTES } from "@codebot/contracts/team-protocol/provider-accounts-v1";
 import { PROVIDER_DEFAULT_ROUTES } from "@codebot/contracts/team-protocol/provider-default-v1";
 import { PROVIDER_ENVIRONMENT_ROUTES } from "@codebot/contracts/team-protocol/provider-environment-v1";
+import { PROVIDER_INSTANCES_ROUTES } from "@codebot/contracts/team-protocol/provider-instances-v1";
 import { PROVIDER_MODEL_SOURCE_ROUTES } from "@codebot/contracts/team-protocol/provider-model-source-v1";
 import { PROVIDER_USE_ROUTES } from "@codebot/contracts/team-protocol/provider-use-v1";
 import { PROVIDERS_ADMIN_ROUTES } from "@codebot/contracts/team-protocol/providers-v1";
@@ -122,6 +127,7 @@ import { WORKFLOWS_MEDIA_SERVICE_ACCOUNT_ROUTES } from "@codebot/contracts/team-
 import { WORKFLOWS_STEP_SETTINGS_ROUTES } from "@codebot/contracts/team-protocol/workflows-step-settings-v1";
 import { WORKFLOWS_SUNRA_ROUTES } from "@codebot/contracts/team-protocol/workflows-sunra-v1";
 import { WORKFLOWS_ROUTES } from "@codebot/contracts/team-protocol/workflows-v1";
+import { WORKING_STYLE_ROUTES } from "@codebot/contracts/team-protocol/working-style-v1";
 
 const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   TEAM_API_ROUTES.browser.preview,
@@ -143,6 +149,9 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   HOST_MEMBER_UPDATE_ROUTES.status,
   HOST_TIMEZONE_ROUTES.settings,
   ADVANCED_FEATURES_ROUTES.settings,
+  BROWSER_SWITCH_ROUTES.settings,
+  BROWSER_TAB_LIMIT_ROUTES.settings,
+  WORKING_STYLE_ROUTES.settings,
   HOST_VOICE_MODEL_ROUTES.settings,
   HOST_SIGNAL_HOME_ROUTES.settings,
   HOST_TURN_LIMITS_ROUTES.settings,
@@ -155,9 +164,11 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   CLAUDE_COMPACT_WINDOW_ROUTES.settings,
   CACHE_EXPIRY_COMPACTION_ROUTES.settings,
   PROVIDER_ENVIRONMENT_ROUTES.settings,
+  PROVIDER_INSTANCES_ROUTES.settings,
   MODEL_VISIBILITY_ROUTES.settings,
   MODEL_VISIBILITY_ROUTES.listing,
   MODEL_VISIBILITY_KEPT_ROUTES.list,
+  MODEL_NAMES_ROUTES.settings,
   MODEL_STEERING_ROUTES.list,
   PROVIDER_MODEL_SOURCE_ROUTES.list,
   PROVIDER_ACCOUNT_MODELS_ROUTES.list,
@@ -191,6 +202,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   STORAGE_CHANNEL_ROUTES.files,
   MACHINE_RESOURCES_ROUTES.metrics,
   MACHINE_RESOURCES_ROUTES.alerts,
+  MACHINE_LOAD_ROUTES.load,
   BACKGROUND_PROCESSES_ROUTES.list,
   AGENT_WAITS_ROUTES.list,
   PENDING_APPROVAL_ROUTES.read,

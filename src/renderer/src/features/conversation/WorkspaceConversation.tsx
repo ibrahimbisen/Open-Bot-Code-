@@ -5,6 +5,7 @@ import {
   agentPermissionUpdate,
   type CentralAuthUser,
   DEFAULT_AGENT_ACCESS,
+  LOCAL_SERVER_ID,
   projectAgentWorkspace,
   projectFolders,
   sameAgentModelChoice,
@@ -40,12 +41,14 @@ import { useAdvancedFeatures } from "../advanced/advanced-features-context";
 import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import { conversationThreads } from "../agent-threads/conversation-threads";
+import { AgentBackgroundActivity } from "../agents/AgentBackgroundActivity";
 import { useAgentActions } from "../agents/agent-actions";
 import { useSubagentLists } from "../agents/agent-activity";
 import { attentionKey } from "../agents/agent-runtime-snapshot";
 import { agentTakeoverTabIds, agentThreadAttention } from "../agents/agent-thread-attention";
 import { useAgents } from "../agents/agents-context";
 import { agentsPort } from "../agents/agents-port";
+import { runningProcessCounts } from "../agents/background-activity";
 import { withHostAccountUsage } from "../agents/host-provider-accounts";
 import { createRemoteAgentAdmin, updateRemoteAgent } from "../agents/remote-agent-admin";
 import { runningSubagentCounts } from "../agents/running-subagents";
@@ -163,7 +166,9 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     stopActiveTurn,
     stoppableSubagentTurn,
     subagentTurns,
+    subagentCounts,
     backgroundWork,
+    backgroundProcesses,
     usageLimits,
     usageLimitedModels,
     waitedUsageLimits,
@@ -203,9 +208,16 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
   const runningSubagents = createMemo(() => {
     const agentId = activeAgent()?.id;
     if (!agentId) return undefined;
-    return runningSubagentCounts({ agentIds: [agentId], subagentTurns: subagentTurns(), lists: subagentLists })[
-      agentId
-    ];
+    return runningSubagentCounts({
+      agentIds: [agentId],
+      subagentTurns: subagentTurns(),
+      reported: subagentCounts(),
+      lists: subagentLists,
+    })[agentId];
+  });
+  const runningProcesses = createMemo(() => {
+    const agentId = activeAgent()?.id;
+    return agentId ? runningProcessCounts(backgroundProcesses())[agentId] : undefined;
   });
   const remoteLoading = () =>
     activeServer()?.kind === "remote" && (!serverScope.loaded() || !conversations[activeAgent()?.id ?? ""]?.loaded);
@@ -475,6 +487,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
   });
   const usageLimitsShown = () => serverSupportsCapability(activeServer(), "agent-usage-limit-v1");
   const usageLimitAskFor = usageLimitAskFrom({
+    serverId: () => activeServer()?.id ?? LOCAL_SERVER_ID,
     available: (agentId) =>
       usageLimitsShown() && (activeServer()?.kind !== "remote" || deletesAnyAgentMessage(agentId)),
     rememberable: () => serverCanAdminister(activeServer(), "agent-backup-models-v1"),
@@ -619,7 +632,10 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         currentUserChatColor={props.account().chatColor}
         isOwnSender={isOwnSender}
         browserEnabled={
-          !platform.landingPreview && !platform.chatWindow && activeServerSupportsCapability("browser-control")
+          advanced.browserEnabled() &&
+          !platform.landingPreview &&
+          !platform.chatWindow &&
+          activeServerSupportsCapability("browser-control")
         }
         openLinksInBrowser={generalSettings().externalLinkTarget.kind === "codebot"}
         remoteDesktopSessionActive={Boolean(activeRemoteDesktopSession())}
@@ -640,6 +656,11 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         activeTurnId={activeAgent() ? activeTurns()[activeAgent()?.id ?? ""] : null}
         subagentTurnId={stoppableSubagentTurn(activeAgent())}
         runningSubagents={runningSubagents()}
+        runningProcesses={runningProcesses()}
+        backgroundActivity={() => {
+          const agentId = activeAgent()?.id;
+          return agentId ? <AgentBackgroundActivity agentId={agentId} /> : null;
+        }}
         activityDetail={activeAgent() ? turnProgress()[activeAgent()?.id ?? ""]?.detail : undefined}
         activityRunning={activeAgent() ? turnProgress()[activeAgent()?.id ?? ""]?.running : undefined}
         activityKind={activeAgent() ? turnProgress()[activeAgent()?.id ?? ""]?.activity : undefined}

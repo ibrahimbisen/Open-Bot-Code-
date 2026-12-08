@@ -24,6 +24,10 @@ export const messages = defineMessages("error.remote", {
     "The Windows session on the host is disconnected, so it has no screen to share. Sign in to Windows at the screen of the host, then try again.",
   "error.remote.windowsCaptureDenied":
     "Windows on the host does not let OpenBot Code record its screen. Unlock Windows at the screen of the host and close any administrator prompt, then try again. If this continues, restart the host.",
+  "error.remote.lockedAccessUnsupported": "This computer cannot give remote desktop access while it is locked.",
+  "error.remote.lockedAccessBusy": "A change to locked-screen access is already in progress.",
+  "error.remote.lockedAccessChangeFailed":
+    "The change to locked-screen access did not complete. If the computer asked for administrator approval, approve it, then try again.",
   "error.remote.macScreenLocked":
     "The Mac is locked, so it cannot share its screen. Unlock the Mac at its screen, then try again.",
   "error.remote.streamTooSlowLowerQuality":

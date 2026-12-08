@@ -51,6 +51,46 @@ export function notificationForUsageLimit(
   };
 }
 
+export function notificationForLeftover(
+  event: Extract<AgentEvent, { type: "leftover-reminder" }>,
+  translate: AppTranslate,
+  format: AppFormat,
+  now = new Date(),
+): { title: string; body: string } {
+  const left = Math.round(event.leftPercent);
+  const job = event.job ?? "";
+  const title = translate("notification.leftover.title", { provider: agentProviderName(event.provider) });
+  if (event.kind === "job-ask") return { title, body: translate("notification.leftover.jobAsk", { job }) };
+  if (event.kind === "job-started")
+    return { title, body: translate("notification.leftover.jobStarted", { job, left }) };
+  const reset = leftoverResetText(event.resetsAt, translate, format, now);
+  return {
+    title,
+    body: reset
+      ? translate("notification.leftover.reminder", { left, reset })
+      : translate("notification.leftover.reminderNoReset", { left }),
+  };
+}
+
+function leftoverResetText(
+  resetsAt: number | null,
+  translate: AppTranslate,
+  format: AppFormat,
+  now: Date,
+): string | null {
+  if (resetsAt === null) return null;
+  const reset = new Date(resetsAt * 1_000);
+  const time = format.date(reset, { hour: "numeric", minute: "2-digit" });
+  if (reset.toDateString() === now.toDateString()) return translate("notification.leftover.resetToday", { time });
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  if (reset.toDateString() === tomorrow.toDateString())
+    return translate("notification.leftover.resetTomorrow", { time });
+  return translate("notification.leftover.resetLater", {
+    day: format.date(reset, { weekday: "long", hour: "numeric", minute: "2-digit" }),
+  });
+}
+
 export interface ProviderSignInWaitNotice {
   type: "provider-sign-in-wait";
   agentId: string;

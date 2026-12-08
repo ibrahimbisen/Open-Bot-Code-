@@ -13,13 +13,15 @@ function countRunningSubagents(lists: Iterable<SubagentList>): number {
 export interface RunningSubagentsInput {
   agentIds: readonly string[];
   subagentTurns: Record<string, string>;
+  reported: Record<string, number>;
   lists: (agentId: string) => Iterable<SubagentList>;
 }
 
 export function runningSubagentCounts(input: RunningSubagentsInput): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const agentId of input.agentIds) {
-    if (input.subagentTurns[agentId]) counts[agentId] = countRunningSubagents(input.lists(agentId));
+    if (input.subagentTurns[agentId])
+      counts[agentId] = input.reported[agentId] ?? countRunningSubagents(input.lists(agentId));
   }
   return counts;
 }

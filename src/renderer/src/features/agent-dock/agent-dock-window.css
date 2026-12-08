@@ -1,0 +1,34 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/inter/wght-italic.css";
+@import "tailwindcss";
+@import "@codebot/brand/tokens.css";
+@import "@codebot/brand/tokens-light.css";
+@import "@codebot/brand/logo.css";
+@import "@codebot/ui/styles.css";
+@import "../../styles/transitions.css";
+@import "@codebot/ui/styles/action-menu.css";
+@import "../../styles/base.css";
+@import "@codebot/ui/styles/sr-only.css";
+@import "@codebot/ui/styles/app-globals.css";
+@import "../../styles/app-shell-shared.css";
+@import "@codebot/ui/features/sidebar/sidebar-working-badge.css";
+@import "@codebot/ui/features/sidebar/sidebar-felt-badges.css";
+@import "@codebot/ui/features/sidebar/sidebar-tooltips.css";
+@import "@codebot/ui/features/agent-dock/agent-dock.css";
+@import "./agent-dock.css";
+@import "@codebot/ui/styles/scroll-edges.css";
+@import "@codebot/ui/features/channels/channel-avatar.css";
+@import "../../styles/window-glass.css";
+@import "../../styles/chat-background.css";
+@import "../../styles/root-variables.css";
+
+@source "../../../../../packages/ui/src";
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-row-thinking-dots i,
+  .agent-row-agent-status-responded,
+  .agent-row-agent-status-unread {
+    animation: none;
+    transition: none;
+  }
+}

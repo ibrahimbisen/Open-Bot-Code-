@@ -33,7 +33,7 @@ import {
   GEMINI_DIR_FLAG,
   geminiSavedKeyLimitFailure,
 } from "./acp-flavor-antigravity";
-import { OPENCODE_ACP_FLAVOR } from "./acp-flavor-opencode";
+import { OPENCODE_ACP_FLAVOR, OPENCODE_REMOTE_ACP_FLAVOR } from "./acp-flavor-opencode";
 import { acpSessionSteers, steerAcpSession } from "./acp-session-steering";
 import type { AcpArgv, AcpExtensionMethod } from "./acp-sign-in";
 import { CODEX_VARIABLE_PROVIDER, readCodexModelSource } from "./agent/codex-model-source";
@@ -99,6 +99,8 @@ import {
   openCodeModelName,
   openCodeSignInMessage,
 } from "./opencode-config";
+import { startOpenCodeRemoteAgent } from "./opencode-remote-agent";
+import { OpenCodeRemoteHttp, type OpenCodeServerConnection } from "./opencode-remote-server";
 import {
   hasOpenCodeProviderKey,
   readOpenCodeGoUsage,
@@ -463,15 +465,26 @@ export interface ProviderClientContext {
   readonly customAgents?: CustomAgentSource;
   readonly promptCacheTtl?: () => PromptCacheTtl;
   readonly claudeUserSetup?: () => boolean;
+  readonly claudeChrome?: () => boolean;
   readonly launchProcess?: ProcessLaunch;
   readonly claudeCompactWindow?: () => number | null;
   readonly codexTurnContext?: TurnContext;
   readonly providerEnvironment?: (provider: ProviderEnvironmentProvider) => Readonly<Record<string, string>>;
+  readonly providerInstance?: (provider: AgentProviderId, accountId: string) => ProviderInstanceLaunch | null;
+  readonly providerInstanceRemoved?: (provider: AgentProviderId, accountId: string) => Effect.Effect<void>;
   readonly systemProxyFetch?: (url: string, init: RequestInit) => Promise<Response>;
   readonly fitImage?: ImageFitter | null;
+  readonly openCodeServer?: () => OpenCodeServerConnection | null;
 }
 
 export type AgentGitConfigForm = "parameters" | "count";
+
+export interface ProviderInstanceLaunch {
+  readonly variables: Readonly<Record<string, string>>;
+  readonly cliPath: string | null;
+  readonly launchArguments: readonly string[];
+  readonly revision: string;
+}
 
 const CODEX_ADDRESS_VARIABLE = "OPENAI_BASE_URL";
 
@@ -499,14 +512,23 @@ function claudeAgentEnvironment(
   const environment = withAccountEnvironment(context);
   return (inherited) => {
     const compactWindow = context.claudeCompactWindow?.() ?? null;
+    const own = { ...environment?.(inherited, "count"), ...context.providerEnvironment?.("claude") };
     return {
       ...((context.promptCacheTtl?.() ?? DEFAULT_PROMPT_CACHE_TTL.ttl) === "1h"
         ? { ENABLE_PROMPT_CACHING_1H: "1" }
         : {}),
       ...(compactWindow === null ? {} : { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(compactWindow) }),
-      ...environment?.(inherited, "count"),
-      ...context.providerEnvironment?.("claude"),
+      ...claudeSubagentDefaults({ ...(inherited ?? process.env), ...own }),
+      ...own,
     };
+  };
+}
+
+function claudeSubagentDefaults(environment: NodeJS.ProcessEnv): Readonly<Record<string, string>> {
+  const modelChosen = Boolean(environment.CLAUDE_CODE_SUBAGENT_MODEL?.trim() || environment.ANTHROPIC_BASE_URL?.trim());
+  return {
+    ...(modelChosen ? {} : { CLAUDE_CODE_SUBAGENT_MODEL: "opus" }),
+    ...(environment.CLAUDE_CODE_SUBAGENT_EFFORT?.trim() ? {} : { CLAUDE_CODE_SUBAGENT_EFFORT: "medium" }),
   };
 }
 
@@ -614,6 +636,35 @@ function piKeyProvider(provider: "pi" | KeyOnlyProviderId, context: ProviderClie
   return provider === "pi"
     ? { customEndpoints: customProvidersOn(context.customProviders, "pi") }
     : { keyProvider: { id: provider, apiKey: () => context.apiKey(provider) } };
+}
+
+function openCodeRemoteClient(
+  cli: AgentCliInfo,
+  timeout: number,
+  context: ProviderClientContext,
+  server: OpenCodeServerConnection,
+  workspaceOnly: boolean,
+  profileGeneration = false,
+): AgentClient {
+  const http = new OpenCodeRemoteHttp(server);
+  return new AcpAgentClient(cli, timeout, {
+    provider: "opencode",
+    flavor: OPENCODE_REMOTE_ACP_FLAVOR,
+    argv: [],
+    env: {},
+    ...(profileGeneration ? { profileGeneration: true } : {}),
+    inProcessAgent: (stream) => {
+      if (workspaceOnly) throw new Error(sourceText("error.provider.opencodeRemoteWorkspaceOnly"));
+      return startOpenCodeRemoteAgent(stream, http, server);
+    },
+    redactValues: () => (server.password ? [server.password] : []),
+    signInMessage: sourceText("error.provider.opencodeRemoteNoModels"),
+    modelName: (id, name) => openCodeModelName(id, name, () => []),
+    servesModel: context.servesModel,
+    steer: steerAcpSession,
+    steers: acpSessionSteers,
+    history: context.history?.("opencode"),
+  });
 }
 
 function openCodeEndpoints(context: ProviderClientContext): CustomProviderSource {
@@ -748,6 +799,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         context.codexTurnContext,
         overrides,
         overrides.length > 0 ? CODEX_ADDRESS_VARIABLE : undefined,
+        cli.launchArguments ?? [],
       );
     },
     authState: (account) => ({ kind: "chatgpt", email: account?.email ?? null }),
@@ -785,6 +837,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         claudeFallbackApiKey(context),
         context.claudeUserSetup,
         context.launchProcess,
+        context.claudeChrome,
       ),
     authState: (account) => ({ kind: "claude", email: account?.email ?? null }),
     validateAccount: () => undefined,
@@ -872,8 +925,10 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       fallback: modelsAfterOpenCodeDiscoveryFailure,
     },
     resolveCli: resolveOpencodeCli,
-    createClient: (cli, timeout, context, confinement) =>
-      new AcpAgentClient(cli, timeout, {
+    createClient: (cli, timeout, context, confinement) => {
+      const server = context.openCodeServer?.() ?? null;
+      if (server) return openCodeRemoteClient(cli, timeout, context, server, confinement !== undefined);
+      return new AcpAgentClient(cli, timeout, {
         provider: "opencode",
         flavor: OPENCODE_ACP_FLAVOR,
         argv: ["acp"],
@@ -937,9 +992,12 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         steer: steerAcpSession,
         steers: acpSessionSteers,
         history: context.history?.("opencode"),
-      }),
-    createProfileClient: (cli, timeout, context) =>
-      new AcpAgentClient(cli, timeout, {
+      });
+    },
+    createProfileClient: (cli, timeout, context) => {
+      const server = context.openCodeServer?.() ?? null;
+      if (server) return openCodeRemoteClient(cli, timeout, context, server, false, true);
+      return new AcpAgentClient(cli, timeout, {
         provider: "opencode",
         flavor: OPENCODE_ACP_FLAVOR,
         argv: ["acp"],
@@ -953,7 +1011,8 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         signInMessage: openCodeSignInMessage(openCodeEndpoints(context)().length),
         modelName: (id, name) => openCodeModelName(id, name, openCodeEndpoints(context)),
         servesModel: context.servesModel,
-      }),
+      });
+    },
     authState: (account) => ({ kind: "opencode", email: account?.email ?? null }),
     validateAccount: () => undefined,
   },

@@ -44,6 +44,7 @@ import { notifyTeamTyping } from "./features/team/team-typing";
 import { UpdatesProvider } from "./features/updates/updates-context";
 import { WhatsNewProvider } from "./features/updates/whats-new-context";
 import { UsageProvider } from "./features/usage/usage-context";
+import { HiddenReloadBridge } from "./features/window/HiddenReloadBridge";
 import { WindowPageProvider } from "./features/window/window-page-context";
 import { I18nProvider } from "./i18n-context";
 import { LayoutProvider } from "./layout";
@@ -175,6 +176,7 @@ function ScopedProviders(props: ParentProps<ScopedConversationProps>): JSX.Eleme
                                     <AgentEventBridge />
                                     <Show when={!platform.chatWindow}>
                                       <DynamicIslandBridge />
+                                      <HiddenReloadBridge />
                                       <ServerBrowserWindowBridge />
                                     </Show>
                                     <ProjectsScope>{props.children}</ProjectsScope>

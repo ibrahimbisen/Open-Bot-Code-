@@ -14,6 +14,7 @@ interface DynamicIslandDisplayComparisonProps {
   state?: Accessor<DynamicIslandViewState>;
   onStateChange?: (state: DynamicIslandViewState) => void;
   controls?: JSX.Element;
+  tall?: boolean;
   renderIsland: (context: DynamicIslandStoryPreviewContext) => JSX.Element;
 }
 
@@ -26,7 +27,12 @@ export function DynamicIslandDisplayComparison(props: DynamicIslandDisplayCompar
     <main class="dynamic-island-story-stage dynamic-island-story-stage-comparison">
       {props.controls}
       <div class="dynamic-island-story-display-grid">
-        <DisplayPreview title="Built-in display" detail="Physical MacBook notch" label="Built-in display preview">
+        <DisplayPreview
+          title="Built-in display"
+          detail="Physical MacBook notch"
+          label="Built-in display preview"
+          tall={props.tall}
+        >
           {props.renderIsland({
             displayMode: "notch",
             state: props.state ?? notchState,
@@ -36,7 +42,13 @@ export function DynamicIslandDisplayComparison(props: DynamicIslandDisplayCompar
             },
           })}
         </DisplayPreview>
-        <DisplayPreview title="External display" detail="Floating island" label="External display preview" external>
+        <DisplayPreview
+          title="External display"
+          detail="Floating island"
+          label="External display preview"
+          external
+          tall={props.tall}
+        >
           {props.renderIsland({
             displayMode: "island",
             state: props.state ?? islandState,
@@ -57,6 +69,7 @@ function DisplayPreview(props: {
   detail: string;
   label: string;
   external?: boolean;
+  tall?: boolean | undefined;
 }): JSX.Element {
   return (
     <section
@@ -64,6 +77,7 @@ function DisplayPreview(props: {
         "dynamic-island-story-screen",
         "dynamic-island-story-comparison-screen",
         props.external ? "dynamic-island-story-external-screen" : undefined,
+        props.tall ? "dynamic-island-story-tall-screen" : undefined,
       ]
         .filter(Boolean)
         .join(" ")}

@@ -25,6 +25,7 @@
 
 .context-meter-ring[data-compacting] .ui-radial-progress-chart {
   animation: ui-spin 900ms linear infinite;
+  animation-play-state: var(--codebot-progress-play-state);
 }
 
 @media (prefers-reduced-motion: reduce) {

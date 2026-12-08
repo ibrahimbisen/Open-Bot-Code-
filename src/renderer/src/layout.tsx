@@ -1,11 +1,6 @@
 import type { AppInfo } from "@codebot/contracts/ipc";
 import type { ServerView } from "@codebot/ui/features/servers/ServerMenu";
-import {
-  SIDEBAR_CHAT_ORDERS,
-  SIDEBAR_ROW_SIZES,
-  type SidebarChatOrder,
-  type SidebarRowSize,
-} from "@codebot/ui/features/sidebar/sidebar-types";
+import { SIDEBAR_CHAT_ORDERS, type SidebarChatOrder } from "@codebot/ui/features/sidebar/sidebar-types";
 import {
   PAGE_RAIL_HIDEABLE_ITEMS,
   PAGE_RAIL_PINNABLE_PAGES,
@@ -55,6 +50,9 @@ const RAIL_PINNED_BY_DEFAULT: ReadonlySet<PageRailPinnablePage> = new Set([
   "workflows",
   "usage",
   "library",
+  "livePages",
+  "browsers",
+  "computers",
   "crm",
 ]);
 
@@ -85,17 +83,6 @@ function readSidebarChatOrder(): SidebarChatOrder {
     return SIDEBAR_CHAT_ORDERS.find((order) => order === saved) ?? "unread-group";
   } catch {
     return "unread-group";
-  }
-}
-
-const SIDEBAR_ROW_SIZE_STORAGE_KEY = "codebot:sidebar-row-size";
-
-function readSidebarRowSize(): SidebarRowSize {
-  try {
-    const saved = window.localStorage.getItem(SIDEBAR_ROW_SIZE_STORAGE_KEY);
-    return SIDEBAR_ROW_SIZES.find((size) => size === saved) ?? "large";
-  } catch {
-    return "large";
   }
 }
 
@@ -176,14 +163,6 @@ const Layout = createSimpleContext({
       window.localStorage.setItem(SERVER_VIEW_STORAGE_KEY, view);
     }
 
-    const [sidebarRowSize, setSidebarRowSizeSignal] = createSignal<SidebarRowSize>(readSidebarRowSize());
-    function setSidebarRowSize(size: SidebarRowSize): void {
-      setSidebarRowSizeSignal(size);
-      try {
-        window.localStorage.setItem(SIDEBAR_ROW_SIZE_STORAGE_KEY, size);
-      } catch {}
-    }
-
     function setSidebarChatOrder(order: SidebarChatOrder): void {
       setSidebarChatOrderSignal(order);
       try {
@@ -227,8 +206,6 @@ const Layout = createSimpleContext({
       serverRailVisible,
       sidebarChatOrder,
       setSidebarChatOrder,
-      sidebarRowSize,
-      setSidebarRowSize,
       railPinned,
       setRailPinned,
       railHidden,

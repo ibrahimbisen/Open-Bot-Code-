@@ -9,10 +9,12 @@ import {
   type ExplorerSeparator,
   explorerScopeKey,
 } from "@codebot/contracts/ipc";
+import { isDynamicRecord } from "@codebot/contracts/runtime-values";
 import { createStore, flush } from "solid-js";
 import { type ExplorerPort, explorerPort } from "./explorer-port";
 
 const EXPANDED_STORAGE_PREFIX = "codebot:explorer-expanded:";
+const GIT_CHOICE_STORAGE_PREFIX = "codebot:explorer-git-choice:";
 const EXPANDED_STORAGE_LIMIT = 300;
 const WATCH_SYNC_MS = 80;
 const GIT_REFRESH_MS = 450;
@@ -35,7 +37,19 @@ export interface ExplorerSessionState {
   directories: Record<string, ExplorerDirectoryState | undefined>;
   expanded: Record<string, boolean | undefined>;
   git: Record<string, ExplorerGitStatus | undefined>;
+  gitErrors: Record<string, ExplorerGitFailure | undefined>;
   gitLoaded: boolean;
+  gitBusy: boolean;
+  gitChoice: ExplorerGitChoice;
+}
+
+interface ExplorerGitFailure {
+  error: unknown;
+}
+
+interface ExplorerGitChoice {
+  root: string | null;
+  repositories: Record<string, string | undefined>;
 }
 
 type ExplorerChangeListener = (change: ExplorerChange) => void;
@@ -53,6 +67,7 @@ export interface ExplorerSession {
   reload(): Promise<void>;
   loadMore(path: string): Promise<void>;
   refreshGit(): void;
+  chooseGit(root: string, repository: string | null): void;
   createEntry(parent: string, name: string, kind: ExplorerEntryKind): Promise<ExplorerEntry>;
   renameEntry(path: string, name: string): Promise<ExplorerEntry>;
   trashEntry(path: string): Promise<void>;
@@ -72,6 +87,24 @@ function readExpanded(key: string): string[] {
   }
 }
 
+function readGitChoice(key: string): ExplorerGitChoice {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(key) ?? "null");
+    if (!isDynamicRecord(stored)) return { root: null, repositories: {} };
+    const chosen: Record<string, string> = {};
+    if (isDynamicRecord(stored.repositories))
+      for (const [folder, repository] of Object.entries(stored.repositories))
+        if (typeof repository === "string") chosen[folder] = repository;
+    return { root: typeof stored.root === "string" ? stored.root : null, repositories: chosen };
+  } catch {
+    return { root: null, repositories: {} };
+  }
+}
+
+export function explorerGitRepository(status: ExplorerGitStatus | undefined): string | undefined {
+  return status?.repositories?.length && status.repository !== null ? status.repository : undefined;
+}
+
 function emptyDirectory(): ExplorerDirectoryState {
   return { entries: [], total: 0, more: false, loading: false, loaded: false, error: null };
 }
@@ -79,6 +112,7 @@ function emptyDirectory(): ExplorerDirectoryState {
 function createSession(serverId: string, scope: ExplorerScope, port: ExplorerPort, onIdle: () => void) {
   const scopeKey = explorerScopeKey(scope);
   const storageKey = `${EXPANDED_STORAGE_PREFIX}${serverId}:${scopeKey}`;
+  const gitChoiceKey = `${GIT_CHOICE_STORAGE_PREFIX}${serverId}:${scopeKey}`;
   const [state, setState] = createStore<ExplorerSessionState>({
     status: "idle",
     error: null,
@@ -87,7 +121,10 @@ function createSession(serverId: string, scope: ExplorerScope, port: ExplorerPor
     directories: {},
     expanded: {},
     git: {},
+    gitErrors: {},
     gitLoaded: false,
+    gitBusy: false,
+    gitChoice: readGitChoice(gitChoiceKey),
   });
   const listeners = new Set<ExplorerChangeListener>();
   const kept = new Map<string, number>();
@@ -227,22 +264,41 @@ function createSession(serverId: string, scope: ExplorerScope, port: ExplorerPor
       return;
     }
     gitRunning = true;
+    setState((draft) => {
+      draft.gitBusy = true;
+    });
     try {
       const roots = [...state.roots];
       const found = await Promise.all(
-        roots.map((root) => port.gitStatus({ scope, root: root.path, ignored: true }, serverId).catch(() => undefined)),
+        roots.map((root) =>
+          port
+            .gitStatus(
+              { scope, root: root.path, ignored: true, repository: state.gitChoice.repositories[root.path] },
+              serverId,
+            )
+            .then(
+              (status) => ({ status, error: null }),
+              (error: unknown) => ({ status: undefined, error }),
+            ),
+        ),
       );
       if (disposed) return;
       setState((draft) => {
         draft.git = {};
+        draft.gitErrors = {};
         roots.forEach((root, index) => {
-          const status = found[index];
-          if (status) draft.git[root.path] = status;
+          const result = found[index];
+          if (result?.status) draft.git[root.path] = result.status;
+          else if (result) draft.gitErrors[root.path] = { error: result.error };
         });
         draft.gitLoaded = true;
       });
     } finally {
       gitRunning = false;
+      if (!disposed)
+        setState((draft) => {
+          draft.gitBusy = false;
+        });
       if (gitAgain && !disposed) {
         gitAgain = false;
         void runGit();
@@ -257,6 +313,20 @@ function createSession(serverId: string, scope: ExplorerScope, port: ExplorerPor
       gitTimer = undefined;
       void runGit();
     }, GIT_REFRESH_MS);
+  }
+
+  function chooseGit(root: string, repository: string | null): void {
+    const repositories = { ...state.gitChoice.repositories };
+    if (repository === null) delete repositories[root];
+    else repositories[root] = repository;
+    const choice: ExplorerGitChoice = { root, repositories };
+    setState((draft) => {
+      draft.gitChoice = choice;
+    });
+    try {
+      window.localStorage.setItem(gitChoiceKey, JSON.stringify(choice));
+    } catch {}
+    refreshGit();
   }
 
   function reloadLoaded(paths: readonly string[]): void {
@@ -346,6 +416,7 @@ function createSession(serverId: string, scope: ExplorerScope, port: ExplorerPor
       });
     },
     refreshGit,
+    chooseGit,
     async createEntry(parent, name, kind) {
       const entry = await port.create({ scope, parent, name, kind }, serverId);
       await afterMutation(parent);

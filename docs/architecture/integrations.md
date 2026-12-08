@@ -342,7 +342,7 @@ other places.
    does not know it shows it disabled with "Update CodeBot to use {name}". Do not edit the frozen
    lists of a released capability. A `paste` or `link` code sign-in, or the sign-in relay, on a
    joined server needs a new capability.
-9. **Text and docs.** Error keys in `error/provider.ts` and onboarding text in all languages
+9. **Text and docs.** Error keys in `error/provider.ts` and onboarding text in the English catalogs
    ([docs/i18n.md](../i18n.md)). A section in [Providers](providers.md), and a
    `changelog.d/<branch>.md` file.
 
@@ -517,7 +517,7 @@ To add a connector:
    `connect` is the one-click Connect of a Marketplace card; leave it out when the panel must ask
    for input first. `watch` follows a state that changes with no event from main. The type checker
    names each place that still misses the new id.
-7. Add the text keys in all languages and a `changelog.d/<branch>.md` file. Update `PRIVACY.md`
+7. Add the English text keys and a `changelog.d/<branch>.md` file. Update `PRIVACY.md`
    when the connector sends new data out.
 
 [`connectors-context.tsx`](../../src/renderer/src/features/connectors/connectors-context.tsx) makes
@@ -744,7 +744,7 @@ Team API adapters stay while a release in the support window speaks them (see [T
    [`team-admin-requests.ts`](../../packages/team-client/src/team-admin-requests.ts), and gate them
    on the host's capabilities in the web client.
 8. **Bootstrap.** Make sure that the capability is not in bootstrap.
-9. **Text.** Error messages use `sourceText(key)` with keys in all languages of `@codebot/i18n`.
+9. **Text.** Error messages use `sourceText(key)` with keys in the English catalogs of `@codebot/i18n`.
 
 ## Test a sign-in through a joined server
 

@@ -20,6 +20,7 @@ export interface RemoteApiConfig {
   maximumConnectionsPerUser: number;
   maximumConnectionsPerIp: number;
   maximumMessagesPerMinute: number;
+  signalIdleSeconds: number;
   trustProxy: boolean;
   sourceCommit: string;
   slackSigningSecrets: SlackSigningSecret[];
@@ -155,6 +156,7 @@ export function readRemoteApiConfig(environment: Record<string, string | undefin
     maximumConnectionsPerUser: positiveInteger(environment.REMOTE_MAX_CONNECTIONS_PER_USER, 32),
     maximumConnectionsPerIp: positiveInteger(environment.REMOTE_MAX_CONNECTIONS_PER_IP, 32),
     maximumMessagesPerMinute: positiveInteger(environment.REMOTE_MAX_MESSAGES_PER_MINUTE, 600),
+    signalIdleSeconds: signalIdleSeconds(environment.REMOTE_SIGNAL_IDLE_SECONDS),
     trustProxy: environment.REMOTE_TRUST_PROXY === "true",
     sourceCommit: optional(environment.CODEBOT_SOURCE_COMMIT) ?? "unknown",
     slackSigningSecrets: readSlackSigningSecrets(environment.SLACK_SIGNING_SECRET),
@@ -231,6 +233,12 @@ function strongSecret(value: string | undefined, name: string): string {
   const secret = required(value, name);
   if (new TextEncoder().encode(secret).byteLength < 32) throw new Error(`${name} must contain at least 32 bytes.`);
   return secret;
+}
+
+function signalIdleSeconds(value: string | undefined): number {
+  const seconds = positiveInteger(value, 120);
+  if (seconds < 8 || seconds > 960) throw new Error("REMOTE_SIGNAL_IDLE_SECONDS must be from 8 to 960.");
+  return seconds;
 }
 
 function positiveInteger(value: string | undefined, fallback: number): number {

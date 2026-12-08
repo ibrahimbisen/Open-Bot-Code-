@@ -433,6 +433,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.browserUrlRequired": "A browser URL is required.",
   "error.backend.browserUrlTooLong": "The browser URL is too long.",
   "error.backend.browserTabLimit": "The browser can have up to {limit} open tabs.",
+  "error.backend.browserAgentTabLimit":
+    "The browser tab limit is reached: agents have {open} of {limit} tabs open, and each one is in use. Close a tab that you no longer need, or try again when a tab is free. The user can change the limit in Settings > General > Browser.",
   "error.backend.browserProfileMissing":
     "The browser profile of this agent no longer exists. Choose another profile in the agent settings.",
   "error.backend.browserProfileNotFound": "This browser profile no longer exists.",

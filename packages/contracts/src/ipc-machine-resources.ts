@@ -16,7 +16,26 @@ export interface MachineMetrics {
   memoryTotalBytes: number | null;
   cpuPercent: number | null;
   cpuMillicores: number;
+  gpuPercent?: number | null;
   checkedAt: string;
+}
+
+export interface MachineLoadReading {
+  cpuPercent: number | null;
+  cpuMillicores: number;
+  memoryAvailableBytes: number | null;
+  memoryTotalBytes: number | null;
+  gpuPercent: number | null;
+}
+
+export function machineLoadReading(metrics: MachineMetrics): MachineLoadReading {
+  return {
+    cpuPercent: metrics.cpuPercent,
+    cpuMillicores: metrics.cpuMillicores,
+    memoryAvailableBytes: metrics.memoryAvailableBytes,
+    memoryTotalBytes: metrics.memoryTotalBytes,
+    gpuPercent: metrics.gpuPercent ?? null,
+  };
 }
 
 export interface MachineAlertSettings {
@@ -64,6 +83,7 @@ export function machineMetricTone(percent: number | null, level: number | null):
 const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 const isNullableCount = (value: unknown): value is number | null => value === null || isCount(value);
+const isPercent = (value: unknown): value is number => isCount(value) && value <= 100;
 const isLevel = (value: unknown): value is number =>
   isCount(value) && value >= MACHINE_ALERT_LEVEL_MIN && value <= MACHINE_ALERT_LEVEL_MAX;
 
@@ -77,6 +97,7 @@ export function decodeMachineMetrics(value: unknown): MachineMetrics {
     !isNullableCount(value.memoryTotalBytes) ||
     !(value.cpuPercent === null || (isCount(value.cpuPercent) && value.cpuPercent <= 100)) ||
     !isCount(value.cpuMillicores) ||
+    !(value.gpuPercent === undefined || value.gpuPercent === null || isPercent(value.gpuPercent)) ||
     !isString(value.checkedAt) ||
     value.checkedAt.length > 64
   )
@@ -89,12 +110,36 @@ export function decodeMachineMetrics(value: unknown): MachineMetrics {
     memoryTotalBytes: value.memoryTotalBytes,
     cpuPercent: value.cpuPercent,
     cpuMillicores: value.cpuMillicores,
+    ...(value.gpuPercent === undefined ? {} : { gpuPercent: value.gpuPercent }),
     checkedAt: value.checkedAt,
   };
 }
 
 export function decodeOptionalMachineMetrics(value: unknown): MachineMetrics | null {
   return value === null ? null : decodeMachineMetrics(value);
+}
+
+export function decodeMachineLoadReading(value: unknown): MachineLoadReading {
+  if (
+    !isDynamicRecord(value) ||
+    !(value.cpuPercent === null || isPercent(value.cpuPercent)) ||
+    !isCount(value.cpuMillicores) ||
+    !isNullableCount(value.memoryAvailableBytes) ||
+    !isNullableCount(value.memoryTotalBytes) ||
+    !(value.gpuPercent === null || isPercent(value.gpuPercent))
+  )
+    throw new Error("Invalid machine load.");
+  return {
+    cpuPercent: value.cpuPercent,
+    cpuMillicores: value.cpuMillicores,
+    memoryAvailableBytes: value.memoryAvailableBytes,
+    memoryTotalBytes: value.memoryTotalBytes,
+    gpuPercent: value.gpuPercent,
+  };
+}
+
+export function decodeOptionalMachineLoadReading(value: unknown): MachineLoadReading | null {
+  return value === null ? null : decodeMachineLoadReading(value);
 }
 
 export function decodeMachineAlertSettings(value: unknown): MachineAlertSettings {

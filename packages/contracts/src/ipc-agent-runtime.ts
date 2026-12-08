@@ -1,4 +1,5 @@
 import { INPUT_LIMITS } from "./input-limits";
+import { type AgentBackgroundProcess, isAgentBackgroundProcesses } from "./ipc-agent-background-processes";
 import { type AvatarHue, isAvatarHue, isAvatarSeed } from "./ipc-agent-identity";
 import { type AgentModelChoice, isAgentModelChoice } from "./ipc-agents";
 import {
@@ -239,8 +240,9 @@ export interface AgentRuntimeSnapshot {
   usageLimits?: Array<{ agentId: string; resetsAt: number | null }>;
   usageLimitedModels?: AgentModelChoice[];
   failedModels?: AgentModelChoice[];
-  subagentTurns?: Array<{ agentId: string; turnId: string }>;
+  subagentTurns?: Array<{ agentId: string; turnId: string; running?: number; since?: number }>;
   backgroundWork?: Array<{ agentId: string; taskId: string | null; since: number }>;
+  backgroundProcesses?: AgentBackgroundProcess[];
 }
 
 export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSnapshot {
@@ -314,7 +316,13 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
       (Array.isArray(value.subagentTurns) &&
         value.subagentTurns.length <= INPUT_LIMITS.agents &&
         value.subagentTurns.every(
-          (turn) => isDynamicRecord(turn) && isIdentifier(turn.agentId) && isIdentifier(turn.turnId),
+          (turn) =>
+            isDynamicRecord(turn) &&
+            isIdentifier(turn.agentId) &&
+            isIdentifier(turn.turnId) &&
+            (turn.running === undefined ||
+              (isNumber(turn.running) && Number.isSafeInteger(turn.running) && turn.running >= 0)) &&
+            (turn.since === undefined || (isNumber(turn.since) && Number.isFinite(turn.since))),
         ))) &&
     (value.backgroundWork === undefined ||
       (Array.isArray(value.backgroundWork) &&
@@ -326,7 +334,8 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
             (work.taskId === null || isIdentifier(work.taskId)) &&
             typeof work.since === "number" &&
             Number.isFinite(work.since),
-        )))
+        ))) &&
+    (value.backgroundProcesses === undefined || isAgentBackgroundProcesses(value.backgroundProcesses))
   );
 }
 

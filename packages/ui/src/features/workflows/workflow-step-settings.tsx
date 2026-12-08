@@ -15,7 +15,7 @@ import { useText } from "../../text";
 import { PORT_NAME, useBoard, type WfnBoard, type WfnFields, type WfnResult } from "./workflow-board";
 import { optionNameKey, optionValueKey, readableName } from "./workflow-media-step";
 import type { WorkflowCatalogs } from "./workflow-model";
-import { EFFORT_LABEL, modelOption } from "./workflow-model-pills";
+import { effortLabelKey, modelOption } from "./workflow-model-pills";
 import { ClampedText, PortIcon, resultName, resultTime, ToolAction } from "./workflow-node-parts";
 
 interface SettingLine {
@@ -71,7 +71,7 @@ function settingLines(
         );
       case "effort": {
         const effort = AGENT_REASONING_EFFORTS.find((choice) => choice === value);
-        return line(key, t("provider.picker.effort"), effort ? t(EFFORT_LABEL[effort]) : value);
+        return line(key, t("provider.picker.effort"), effort ? t(effortLabelKey(effort, text("provider"))) : value);
       }
       case "account":
         return line(

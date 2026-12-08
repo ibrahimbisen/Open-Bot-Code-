@@ -97,8 +97,7 @@ Fact-checked 2026-11-26 against the code tree (paths, names, IPC groups, migrati
 | `packages/ui/src/features/workflows/` | Workflow canvas (props only, no app context) |
 | `packages/brand/src/tokens.css` | All global `--codebot-*` tokens (dark values); only allowed colour literal file |
 | `packages/brand/src/tokens-light.css` | Light token values (`data-codebot-color-scheme="light"`) |
-| `packages/i18n/src/messages/<locale>/<area>.ts` | Message catalogs, one file per area |
-| `packages/i18n/untranslated.json` | Keys a locale does not translate yet |
+| `packages/i18n/src/messages/en/<area>.ts` | English message catalogs, one file per area (the app is English only) |
 | `scripts/side-panel-panes-e2e.ts`, `scripts/web-side-panel-e2e.ts` | Side panel end-to-end checks |
 | `scripts/ui-foundation-check.ts` (`bun run check:ui`), `scripts/ui-foundation-check.test.ts` | UI foundation rules check and its test |
 | `scripts/dev-automation/instance-registry.ts`, `stack-registry.ts`, `port-allocation.ts`, `scripts/dev-stack.ts` | Dev instance and port registry (dev:status, dev:stop, dev:forget) |
@@ -259,11 +258,11 @@ Fact-checked 2026-11-26 against the code tree (paths, names, IPC groups, migrati
 
 ### i18n
 
-- Catalogs: `packages/i18n/src/messages/<locale>/<area>.ts`. English is the source. Locales (verified as directories): `ar`, `de`, `en`, `es`, `fr`, `he`, `it`, `ja`, `ko`, `nl`, `pl`, `pt`, `ru`, `tr`, `zh`.
+- Catalogs: `packages/i18n/src/messages/en/<area>.ts`. The app is English only; other interface languages were removed.
 - Areas: `common`, `format`, `language`, `error/*`, `status/*`, `mobile/*`, and screen areas (`settings`, `chat`, etc.) (doc; unverified).
 - Add a key: `defineMessages("<area>", { "<area>.<key>": "..." })`. Prefix must match the module (build fails otherwise; enforced in `scripts/i18n-check.ts`). Plurals use `{ one, other }`.
-- Missing translation shows English. Unlisted untranslated keys go in `packages/i18n/untranslated.json` (verified file, per-key locale lists).
-- Checks: `bun run i18n:check` (script `scripts/i18n-check.ts`; `--fix` verified; `--accept=<tag>` unverified); `bun run typecheck:i18n` (verified script).
+- A saved or system language other than English shows English (`resolveLocale`).
+- Checks: `bun run i18n:check` (script `scripts/i18n-check.ts`); `bun run typecheck:i18n`; `bun scripts/english-only-e2e.ts`.
 - Text from another process (`error/*`, `status/*`) is shown through catalog keys, not raw English.
 
 ### Glossary (naming rules)
@@ -328,7 +327,6 @@ Fact-checked 2026-11-26 against the code tree (paths, names, IPC groups, migrati
    - Run `bun run check:ui`. Add a Storybook story with the states in `ui-foundation.md`.
 9. **Add a user-visible string.**
    - Add the key to the English module of its area. Start the key with the module prefix.
-   - Add translations, or add the key to `packages/i18n/untranslated.json`.
    - Run `bun run i18n:check` and `bun run typecheck:i18n`.
 10. **Add a skill to the local library or a plugin.**
     - Local: `create_skill` / `revise_skill` publish a folder to `src/main/local-skill-library.ts` (the tool names are verified; the publish path is doc).
@@ -377,7 +375,7 @@ Fact-checked 2026-11-26 against the code tree (paths, names, IPC groups, migrati
 - **Kobalte alpha.** Only `@codebot/ui` may import it. Wrappers in `complex.tsx` compensate for lost focus after close.
 - **Glossary naming.** Do not add "bot", "teammate" or "group" as type names. "Task" is the code name for a side thread.
 - **i18n keys are literals.** Write each key as a string literal so `i18n:check` and search can find it.
-- **Short labels.** Button labels do not wrap. Pick the shortest natural translation (`i18n.md`).
+- **Short labels.** Button labels do not wrap. Keep the label short (`i18n.md`).
 
 ## Unverified points
 
@@ -397,4 +395,4 @@ Fact-checked 2026-11-26 against the code tree (paths, names, IPC groups, migrati
 - `docs/architecture/servers.md` (2,299 lines), `integrations.md` (921 lines), `channels-and-messaging.md` (1,008 lines), `computer-use.md`, `analytics.md`, and the body of `agents.md` (1,654 lines) were not read in full. Only their headings and cited paths were checked. Use each doc's own text before you rely on any detail from them.
 - `bun run check:ui` covers `tools/ui-foundation/*.grit` rules too (the doc describes the check; the GritQL rule set was not read). The `tools/ui-foundation` directory exists.
 - Storybook `test: "error"` a11y gate and the `Foundations` story path: from `ui-foundation.md` only.
-- Control scale, motion limits, primitive export names (partly checked), and `i18n:check --accept=<tag>`: from docs only.
+- Control scale, motion limits, and primitive export names (partly checked): from docs only.

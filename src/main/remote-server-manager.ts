@@ -151,7 +151,7 @@ import { decodeRemoteDesktopSetupFromHost, decodeRemoteDesktopTestFromHost } fro
 import { decodeRemoteDesktopSession } from "./remote-device-decoding";
 import { acceptEmpty, decodeComputerActivityReply, decodeVoid, type ResponseDecoder } from "./remote-host-decoding";
 import { type RemotePicture, RemotePictureCache } from "./remote-picture-cache";
-import { type RemoteRequestInit, RemoteServerClient } from "./remote-server-client";
+import { NO_REMOTE_DESKTOP, type RemoteRequestInit, RemoteServerClient } from "./remote-server-client";
 import { RemoteServerConnections } from "./remote-server-connections";
 import { RemoteProtocolError, RemoteRequestError } from "./remote-server-errors";
 import { RemoteEventRefresh } from "./remote-server-event-refresh";
@@ -469,10 +469,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
                 ),
                 server
                   ? Effect.gen({ self: this }, function* () {
-                      const remoteDesktopAvailable = yield* this.#client
+                      const probe = yield* this.#client
                         .probeRemoteDesktop(server)
-                        .pipe(Effect.catch(() => Effect.succeed(false)));
-                      yield* this.#store.update(serverId, { remoteDesktopAvailable });
+                        .pipe(Effect.catch(() => Effect.succeed(NO_REMOTE_DESKTOP)));
+                      yield* this.#store.update(serverId, probe);
                       this.#emitChanged();
                     }).pipe(Effect.catch(() => Effect.void))
                   : Effect.void,
@@ -1053,7 +1053,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this.#connections.setCompatibility(stored.id, verifiedIdentity.compatibility);
       this.#connections.clearIssue(stored.id);
       this.#connections.setState(stored.id, "online");
-      stored.remoteDesktopAvailable = yield* this.#client.probeRemoteDesktop(stored);
+      Object.assign(stored, yield* this.#client.probeRemoteDesktop(stored));
       yield* this.#store.adopt(stored);
       this.#events.syncScopes();
       this.#emitChanged();
@@ -1090,7 +1090,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this.#connections.setCompatibility(stored.id, verifiedIdentity.compatibility);
       this.#connections.clearIssue(stored.id);
       this.#connections.setState(stored.id, "online");
-      stored.remoteDesktopAvailable = yield* this.#client.probeRemoteDesktop(stored);
+      Object.assign(stored, yield* this.#client.probeRemoteDesktop(stored));
       yield* this.#store.adopt(stored);
       this.#events.syncScopes();
       this.#emitChanged();
@@ -1282,7 +1282,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         yield* this.#events.restart(server.id, true);
         if (signedIn) {
           yield* this.#client.probeRemoteDesktop(signedIn).pipe(
-            Effect.flatMap((remoteDesktopAvailable) => this.#store.update(server.id, { remoteDesktopAvailable })),
+            Effect.flatMap((probe) => this.#store.update(server.id, probe)),
             Effect.catch(() => Effect.void),
           );
         }

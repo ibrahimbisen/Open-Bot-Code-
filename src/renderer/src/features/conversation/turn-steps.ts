@@ -276,17 +276,19 @@ export function createTurnSteps(deps: {
     const stored = traces.get(turnId);
     const answerAt = Date.parse(answerTimes.get(turnId) ?? "");
     const startAt = Date.parse(startTimes.get(turnId) ?? "");
-    const ran = (subagents.get(turnId)?.subagents ?? []).map((subagent) => ({
-      subagent,
-      start: Date.parse(subagent.startedAt),
-      end: subagent.endedAt === null ? null : Date.parse(subagent.endedAt),
-    }));
+    const storedStart = Date.parse(stored?.startedAt ?? "");
+    const storedEnd = Date.parse(stored?.endedAt ?? "");
+    const ran = (subagents.get(turnId)?.subagents ?? [])
+      .map((subagent) => ({
+        subagent,
+        start: Date.parse(subagent.startedAt),
+        end: subagent.endedAt === null ? null : Date.parse(subagent.endedAt),
+      }))
+      .filter(({ start }) => !(start > storedEnd));
     const starts = [startAt, ...timed.map(({ at }) => at), ...ran.map(({ start }) => start)].filter(Number.isFinite);
     if (starts.length === 0) return undefined;
     const lastStepAt = timed.at(-1)?.at ?? Number.NaN;
     const ends = [answerAt, lastStepAt, ...ran.map(({ end }) => end ?? Number.NaN)].filter(Number.isFinite);
-    const storedStart = Date.parse(stored?.startedAt ?? "");
-    const storedEnd = Date.parse(stored?.endedAt ?? "");
     const turnStart = Number.isFinite(storedStart)
       ? Math.min(storedStart, ...starts.filter((at) => at !== startAt))
       : Math.min(...starts);

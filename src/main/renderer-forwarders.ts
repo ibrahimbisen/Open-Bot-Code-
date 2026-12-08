@@ -38,6 +38,7 @@ import {
   agentEventNeedsUser,
   agentEventRequestThread,
   notificationForAgentEvent,
+  notificationForLeftover,
   notificationForUsageLimit,
   notificationRequestKey,
   settledRequestKeys,
@@ -353,7 +354,18 @@ export function createRendererForwarders({
       withdrawRequestNotification(key);
   }
 
+  function notifyLeftover(serverId: string, event: Extract<AgentEvent, { type: "leftover-reminder" }>): void {
+    const server = getRemoteServerManager()
+      ?.list()
+      .find((candidate) => candidate.id === serverId);
+    if (!desktopNotificationsEnabled() || !server || server.notificationsMuted) return;
+    if (server.notificationLevel === "nothing" || !Notification.isSupported()) return;
+    const content = notificationForLeftover(event, getTranslate(), getFormat());
+    showRetainedNotification(new Notification({ title: content.title, body: content.body }));
+  }
+
   async function notifyAgentEvent(serverId: string, received: AgentEvent): Promise<void> {
+    if (received.type === "leftover-reminder") return notifyLeftover(serverId, received);
     withdrawResolvedNotification(serverId, received);
     if (received.type === "thread-turn-completed" && !received.routine) return;
     if (teammateTurnCompleted(received)) return;
@@ -584,6 +596,14 @@ export function createRendererForwarders({
     for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.providerRuntimes.event, snapshot);
   }
 
+  function forwardCloudSyncStatus(status: import("@codebot/contracts/ipc").CloudSyncStatus): void {
+    for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.cloudSync.changed, status);
+  }
+
+  function forwardLivePageState(state: import("@codebot/contracts/ipc").LivePageState): void {
+    sendToRenderer(getMainWindow(), IPC_ENDPOINTS.livePages.changed, state);
+  }
+
   function forwardGitHubConnectorStatus(status: import("@codebot/contracts/ipc").GitHubConnectorStatus): void {
     for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.githubConnector.changed, status);
   }
@@ -720,6 +740,8 @@ export function createRendererForwarders({
     forwardSpeechModelStatus,
     forwardVoiceServerSettings,
     forwardProviderRuntimeStatus,
+    forwardCloudSyncStatus,
+    forwardLivePageState,
     forwardGitHubConnectorStatus,
     forwardOnePasswordConnectorStatus,
     forwardBitwardenConnectorStatus,

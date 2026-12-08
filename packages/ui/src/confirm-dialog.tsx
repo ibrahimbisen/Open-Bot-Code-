@@ -23,6 +23,9 @@ export interface ConfirmDialogProps {
   confirmLabel: JSX.Element;
   pendingLabel?: string;
   cancelLabel?: string;
+  alternativeLabel?: JSX.Element;
+  onAlternative?: () => void;
+  actionsLayout?: "row" | "stacked";
   pending?: boolean;
   error?: JSX.Element;
   initialFocus?: "confirm" | "cancel" | "field";
@@ -58,6 +61,51 @@ export function ConfirmDialog(props: ConfirmDialogProps): JSX.Element {
     }
   }
 
+  const cancelAction = () => (
+    <Show when={!props.hideCancel}>
+      <Button
+        ref={(element: HTMLButtonElement) => {
+          cancelButton = element;
+        }}
+        variant="ghost"
+        type="button"
+        data-cuelume-tap="close"
+        disabled={cancelDisabled()}
+        onClick={() => props.onCancel()}
+      >
+        {props.cancelLabel ?? t("common.cancel")}
+      </Button>
+    </Show>
+  );
+  const alternativeAction = () => (
+    <Show when={props.alternativeLabel}>
+      <Button variant="outline" type="button" disabled={pending()} onClick={() => props.onAlternative?.()}>
+        {props.alternativeLabel}
+      </Button>
+    </Show>
+  );
+  const confirmAction = () => (
+    <Button
+      ref={(element: HTMLButtonElement) => {
+        confirmButton = element;
+        props.confirmRef?.(element);
+      }}
+      variant={tone() === "destructive" ? "destructive" : "default"}
+      type="button"
+      data-cuelume-tap={tone() === "destructive" ? "close" : ""}
+      data-cuelume-emphasis={tone() === "destructive" ? "strong" : undefined}
+      class="ui-confirm-dialog-confirm"
+      loading={pending()}
+      loadingLabel={props.pendingLabel}
+      onClick={() => void confirm()}
+    >
+      <Show when={tone() === "destructive"}>
+        <Trash2 aria-hidden="true" />
+      </Show>
+      {props.confirmLabel}
+    </Button>
+  );
+
   return (
     <AlertDialog.Root
       open={props.open}
@@ -70,6 +118,10 @@ export function ConfirmDialog(props: ConfirmDialogProps): JSX.Element {
           <AlertDialog.Content
             class={props.class ? `ui-confirm-dialog ${props.class}` : "ui-confirm-dialog"}
             data-tone={tone()}
+            onKeyDown={(event: KeyboardEvent) => {
+              if (event.repeat && event.key === "Enter" && event.target instanceof HTMLButtonElement)
+                event.preventDefault();
+            }}
             onOpenAutoFocus={(event) => {
               event.preventDefault();
               const opener = document.activeElement;
@@ -128,40 +180,21 @@ export function ConfirmDialog(props: ConfirmDialogProps): JSX.Element {
                 </Show>
               </div>
             </div>
-            <footer class="ui-confirm-dialog-actions">
-              <Show when={!props.hideCancel}>
-                <Button
-                  ref={(element: HTMLButtonElement) => {
-                    cancelButton = element;
-                  }}
-                  variant="ghost"
-                  type="button"
-                  data-cuelume-tap="close"
-                  disabled={cancelDisabled()}
-                  onClick={() => props.onCancel()}
-                >
-                  {props.cancelLabel ?? t("common.cancel")}
-                </Button>
-              </Show>
-              <Button
-                ref={(element: HTMLButtonElement) => {
-                  confirmButton = element;
-                  props.confirmRef?.(element);
-                }}
-                variant={tone() === "destructive" ? "destructive" : "default"}
-                type="button"
-                data-cuelume-tap={tone() === "destructive" ? "close" : ""}
-                data-cuelume-emphasis={tone() === "destructive" ? "strong" : undefined}
-                class="ui-confirm-dialog-confirm"
-                loading={pending()}
-                loadingLabel={props.pendingLabel}
-                onClick={() => void confirm()}
+            <footer class="ui-confirm-dialog-actions" data-layout={props.actionsLayout ?? "row"}>
+              <Show
+                when={props.actionsLayout === "stacked"}
+                fallback={
+                  <>
+                    {cancelAction()}
+                    {alternativeAction()}
+                    {confirmAction()}
+                  </>
+                }
               >
-                <Show when={tone() === "destructive"}>
-                  <Trash2 aria-hidden="true" />
-                </Show>
-                {props.confirmLabel}
-              </Button>
+                {confirmAction()}
+                {alternativeAction()}
+                {cancelAction()}
+              </Show>
             </footer>
           </AlertDialog.Content>
         </AlertDialog.Overlay>

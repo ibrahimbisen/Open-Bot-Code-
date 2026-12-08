@@ -51,11 +51,14 @@ import {
   OpenCodeKeyDialog,
   type ProviderKeyApi,
 } from "@codebot/ui/features/settings/OpenCodeKeyDialog";
+import type { OpenCodeServerControl } from "@codebot/ui/features/settings/OpenCodeServerSection";
 import {
+  type ProviderClaudeChrome,
   type ProviderClaudeCompactWindow,
   type ProviderClaudeUserSetup,
   type ProviderDefaultChoice,
   type ProviderEnvironmentControl,
+  type ProviderInstanceControl,
   type ProviderModelVisibilityControl,
   type ProviderPromptCache,
   type ProviderSettingsDetail,
@@ -67,6 +70,8 @@ import { createEffect, createMemo, createSignal, createStore, Show, untrack } fr
 import { ProviderSignInDialogs } from "../../components/ProviderSignInDialogs";
 import type { ProviderConnectionApi } from "../../components/provider-connection-api";
 import { createCustomProviderHostState } from "../custom-providers/custom-provider-host-state";
+import { createOpenCodeServer } from "./opencode-server";
+import { createProviderClaudeChrome, type ProviderClaudeChromeSource } from "./provider-claude-chrome";
 import {
   createProviderClaudeCompactWindow,
   type ProviderClaudeCompactWindowSource,
@@ -74,6 +79,7 @@ import {
 import { createProviderClaudeUserSetup, type ProviderClaudeUserSetupSource } from "./provider-claude-user-setup";
 import { createProviderEnvironment, type ProviderEnvironmentSource } from "./provider-environment";
 import { createHostDefaultProvider, type HostDefaultProviderSource } from "./provider-host-default";
+import { createProviderInstances, type ProviderInstanceSource } from "./provider-instances";
 import { createProviderModelVisibility, type ProviderModelVisibilitySource } from "./provider-model-visibility";
 import { createProviderPromptCache, type ProviderPromptCacheSource } from "./provider-prompt-cache";
 import { createSettingsGeneralStore, type SettingsGeneralStore } from "./stores/general-store";
@@ -116,9 +122,12 @@ interface ProviderSettingsSectionProps {
   onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
+  claudeChrome?: ProviderClaudeChrome | undefined;
   claudeCompactWindow?: ProviderClaudeCompactWindow | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
+  instances?: ((provider: AgentProviderId) => ProviderInstanceControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
+  openCodeServer?: OpenCodeServerControl | undefined;
 }
 
 function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
@@ -289,9 +298,12 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
         onDetailChange={props.onDetailChange}
         promptCache={props.promptCache}
         claudeUserSetup={props.claudeUserSetup}
+        claudeChrome={props.claudeChrome}
         claudeCompactWindow={props.claudeCompactWindow}
         environment={props.environment}
+        instances={props.instances}
         modelVisibility={props.modelVisibility}
+        openCodeServer={props.openCodeServer}
         footer={
           <>
             <Show when={props.providerDetection}>
@@ -530,10 +542,13 @@ export function HostProviderSettingsPanel(
     onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
     promptCache?: ProviderPromptCacheSource | undefined;
     claudeUserSetup?: ProviderClaudeUserSetupSource | undefined;
+    claudeChrome?: ProviderClaudeChromeSource | undefined;
     claudeCompactWindow?: ProviderClaudeCompactWindowSource | undefined;
     providerEnvironment?: ProviderEnvironmentSource | undefined;
+    providerInstances?: ProviderInstanceSource | undefined;
     modelVisibility?: ProviderModelVisibilitySource | undefined;
     hostDefaultProvider?: HostDefaultProviderSource | undefined;
+    openCodeServer?: boolean | undefined;
   },
 ) {
   const hostDefaultProvider = createHostDefaultProvider(() => props.hostDefaultProvider);
@@ -549,6 +564,10 @@ export function HostProviderSettingsPanel(
     () => props.claudeUserSetup,
     () => props.agentStatus,
   );
+  const claudeChrome = createProviderClaudeChrome(
+    () => props.claudeChrome,
+    () => props.agentStatus,
+  );
   const claudeCompactWindow = createProviderClaudeCompactWindow(
     () => props.claudeCompactWindow,
     () => props.agentStatus,
@@ -557,6 +576,11 @@ export function HostProviderSettingsPanel(
     () => props.providerEnvironment,
     () => props.agentStatus,
   );
+  const openCodeServer = createOpenCodeServer(
+    () => props.openCodeServer === true,
+    () => props.agentStatus,
+  );
+  const instances = createProviderInstances(() => props.providerInstances);
   const keys = createProviderKeyState({
     open: true,
     get providerKeys() {
@@ -627,9 +651,12 @@ export function HostProviderSettingsPanel(
         onDetailChange={props.onDetailChange}
         promptCache={promptCache()}
         claudeUserSetup={claudeUserSetup()}
+        claudeChrome={claudeChrome()}
         claudeCompactWindow={claudeCompactWindow()}
         environment={environment()}
+        instances={instances()}
         modelVisibility={modelVisibility()}
+        openCodeServer={openCodeServer()}
         detectionSettings={
           <Show when={props.detectionSettings}>
             {(value) => (

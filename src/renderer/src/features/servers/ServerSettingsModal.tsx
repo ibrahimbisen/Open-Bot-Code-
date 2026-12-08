@@ -1,12 +1,13 @@
-import type {
-  AvatarImageInput,
-  HostStatus,
-  InviteSummary,
-  ServerAppearance,
-  ServerSummary,
-  TeamInviteSummary,
-  TeamPresenceMember,
-  UpdateTeamMemberInput,
+import {
+  type AvatarImageInput,
+  canAdministerServer,
+  type HostStatus,
+  type InviteSummary,
+  type ServerAppearance,
+  type ServerSummary,
+  type TeamInviteSummary,
+  type TeamPresenceMember,
+  type UpdateTeamMemberInput,
 } from "@codebot/contracts/ipc";
 import { CRM_CAPABILITY } from "@codebot/contracts/team-protocol/crm-v1";
 import type { AppTextKey } from "@codebot/i18n";
@@ -41,6 +42,7 @@ import {
   Store,
   Tabs,
   Text,
+  UserCheck,
   UsersRound,
 } from "@codebot/ui";
 import type { ProviderSettingsDetail } from "@codebot/ui/features/settings/ProviderSettingsPage";
@@ -59,6 +61,7 @@ import { type ServerBrowserProfilesOptions, ServerBrowserProfilesPanel } from ".
 import type { CrmHost } from "../crm/crm-port";
 import { type ServerStorageOptions, ServerStoragePanel } from "../files/ServerStoragePanel";
 import { type HostProviderSettings, HostProviderSettingsPanel } from "../settings/ProviderSettingsSection";
+import type { HostClaudeChromeOptions, ProviderClaudeChromeSource } from "../settings/provider-claude-chrome";
 import type {
   HostClaudeCompactWindowOptions,
   ProviderClaudeCompactWindowSource,
@@ -66,6 +69,7 @@ import type {
 import type { HostClaudeUserSetupOptions, ProviderClaudeUserSetupSource } from "../settings/provider-claude-user-setup";
 import type { HostProviderEnvironmentOptions, ProviderEnvironmentSource } from "../settings/provider-environment";
 import type { HostDefaultProviderOptions, HostDefaultProviderSource } from "../settings/provider-host-default";
+import type { HostProviderInstanceOptions, ProviderInstanceSource } from "../settings/provider-instances";
 import type { HostModelVisibilityOptions, ProviderModelVisibilitySource } from "../settings/provider-model-visibility";
 import type { HostPromptCacheTtlOptions, ProviderPromptCacheSource } from "../settings/provider-prompt-cache";
 import { LocalModelServersSettings } from "../status-bar/LocalModelServersSettings";
@@ -91,6 +95,7 @@ import { createServerOwnerTransferSection, type OwnerTransferCalls } from "./Ser
 import { type ServerPersonalityOptions, ServerPersonalitySetting } from "./ServerPersonalitySetting";
 import { createServerRolesSection, type ServerAgentAccessOptions } from "./ServerRolesSection";
 import { type ServerRoutineFeedOptions, ServerRoutineFeedPanel } from "./ServerRoutineFeedPanel";
+import { ServerSharingPanel } from "./ServerSharingPanel";
 import type { ServerSignalHomeOptions } from "./ServerSignalHomeSetting";
 import type { ServerSkillLearningOptions } from "./ServerSkillLearningSetting";
 import type { ServerTimezoneOptions } from "./ServerTimezoneSetting";
@@ -98,7 +103,7 @@ import { type ServerTransferOptions, ServerTransferPanel } from "./ServerTransfe
 import type { ServerTurnLimitsOptions } from "./ServerTurnLimitsSetting";
 import { type ServerUpdateOptions, ServerUpdatePanel } from "./ServerUpdatePanel";
 import type { ServerVoiceModelOptions } from "./ServerVoiceModelSetting";
-import { PROVIDER_SEARCH_NAMES, serverCanAdminister } from "./server-capabilities";
+import { PROVIDER_SEARCH_NAMES, serverCanAdminister, serverSupportsCapability } from "./server-capabilities";
 import type { ServerSettingsSectionHost } from "./server-settings-section";
 
 export interface ServerSettingsModalProps {
@@ -145,8 +150,10 @@ export interface ServerSettingsModalProps {
   browsingMemory?: ServerBrowsingMemoryOptions | undefined;
   hostPromptCacheTtl?: HostPromptCacheTtlOptions | undefined;
   claudeUserSetup?: HostClaudeUserSetupOptions | undefined;
+  claudeChrome?: HostClaudeChromeOptions | undefined;
   claudeCompactWindow?: HostClaudeCompactWindowOptions | undefined;
   providerEnvironment?: HostProviderEnvironmentOptions | undefined;
+  providerInstances?: HostProviderInstanceOptions | undefined;
   hostModelVisibility?: HostModelVisibilityOptions | undefined;
   hostDefaultProvider?: HostDefaultProviderOptions | undefined;
   agentAccess?: ServerAgentAccessOptions | undefined;
@@ -173,6 +180,7 @@ export type ServerSettingsSection =
   | "memory"
   | "vault"
   | "members"
+  | "sharing"
   | "roles"
   | "audit"
   | "desktop"
@@ -194,6 +202,7 @@ const sections = {
   memory: { title: "server.settings.memoryTitle", description: "server.settings.memoryDescription" },
   vault: { title: "server.settings.vaultTitle", description: "server.settings.vaultDescription" },
   members: { title: "server.settings.membersTitle", description: "server.settings.membersDescription" },
+  sharing: { title: "server.sharing.title", description: "server.sharing.description" },
   roles: { title: "server.settings.rolesTitle", description: "server.settings.rolesDescription" },
   audit: { title: "server.settings.auditTitle", description: "server.settings.auditDescription" },
   desktop: { title: "server.settings.desktopTitle", description: "server.settings.desktopDescription" },
@@ -258,6 +267,7 @@ const NAV_SECTIONS: ReadonlyArray<{ value: Section; icon: typeof Settings; group
   { value: "browser-profiles", icon: AppWindow, group: "server.settings.group.agents" },
   { value: "routines", icon: CalendarClock, group: "server.settings.group.agents" },
   { value: "members", icon: UsersRound, group: "server.settings.group.people" },
+  { value: "sharing", icon: UserCheck, group: "server.settings.group.people" },
   { value: "roles", icon: ShieldCheck, group: "server.settings.group.people" },
   { value: "audit", icon: History, group: "server.settings.group.people" },
   { value: "storage", icon: HardDrive, group: "server.settings.group.server" },
@@ -317,6 +327,11 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "claude-user-setup-v1")) return undefined;
     return { ...options, serverId: props.server.id, remote: !local() };
   }
+  function claudeChromeSource(): ProviderClaudeChromeSource | undefined {
+    const options = props.claudeChrome;
+    if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "claude-chrome-v1")) return undefined;
+    return { ...options, serverId: props.server.id, remote: !local() };
+  }
   function claudeCompactWindowSource(): ProviderClaudeCompactWindowSource | undefined {
     const options = props.claudeCompactWindow;
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "claude-compact-window-v1"))
@@ -329,10 +344,16 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
       return undefined;
     return { ...options, serverId: props.server.id };
   }
+  function providerInstanceSource(): ProviderInstanceSource | undefined {
+    const options = props.providerInstances;
+    if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "provider-instances-v1"))
+      return undefined;
+    return { ...options, serverId: props.server.id };
+  }
   function modelVisibilitySource(): ProviderModelVisibilitySource | undefined {
     const options = props.hostModelVisibility;
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "model-visibility-v1")) return undefined;
-    return { ...options, serverId: props.server.id };
+    return { ...options, serverId: props.server.id, renames: serverCanAdminister(props.server, "model-names-v1") };
   }
   function hostDefaultProviderSource(): HostDefaultProviderSource | undefined {
     const options = props.hostDefaultProvider;
@@ -393,6 +414,9 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   const audit = createServerAuditSection(host, () => section() === "audit");
   const agents = createServerAgentsSection(host, () => section() === "agents");
   const memory = createServerMemorySection(host);
+  const sharingAdmin = () => local() || canAdministerServer(props.server.role);
+  const sharingAvailable = () =>
+    actionsAvailable() && (local() ? configured() : serverSupportsCapability(props.server, "host-borrow-v1"));
 
   const sectionSupported = (value: Section): boolean => {
     switch (value) {
@@ -407,6 +431,8 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
         return memory.available();
       case "vault":
         return Boolean(props.vault);
+      case "sharing":
+        return sharingAvailable();
       case "roles":
         return roles.available();
       case "audit":
@@ -598,6 +624,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
         value === "memory" ||
         value === "vault" ||
         value === "members" ||
+        value === "sharing" ||
         value === "roles" ||
         value === "audit" ||
         value === "desktop" ||
@@ -779,6 +806,17 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
             </Tabs.Content>
           )}
         </Show>
+        <Show when={sharingAvailable()}>
+          <Tabs.Content value="sharing" class="settings-modal-tab-panel server-settings-panel" data-tab="sharing">
+            <ServerSharingPanel
+              serverId={props.server.id}
+              admin={sharingAdmin()}
+              disabled={Boolean(busy())}
+              menuMount={modalElement()}
+              run={run}
+            />
+          </Tabs.Content>
+        </Show>
         <Tabs.Content value="members" class="settings-modal-tab-panel server-settings-panel" data-tab="members">
           <members.Panel />
           <companySignIn.Panel />
@@ -841,10 +879,13 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                   onDetailChange={setProviderDetail}
                   promptCache={promptCacheSource()}
                   claudeUserSetup={claudeUserSetupSource()}
+                  claudeChrome={claudeChromeSource()}
                   claudeCompactWindow={claudeCompactWindowSource()}
                   providerEnvironment={providerEnvironmentSource()}
+                  providerInstances={providerInstanceSource()}
                   modelVisibility={modelVisibilitySource()}
                   hostDefaultProvider={hostDefaultProviderSource()}
+                  openCodeServer={local()}
                 />
               )}
             </Show>

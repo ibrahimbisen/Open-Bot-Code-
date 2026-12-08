@@ -82,7 +82,11 @@
     .sidebar-agent-drag-preview,
     .sidebar-person-drag-preview,
     .sidebar-section-drag-preview,
-    .crm-drawer
+    .crm-drawer,
+    .live-pages-card,
+    .live-pages-toolbar,
+    .live-pages-notice,
+    .live-pages .file-list-message
   ) {
   --codebot-bg-canvas: var(--window-solid-canvas);
   --codebot-bg-sidebar: var(--window-solid-sidebar);

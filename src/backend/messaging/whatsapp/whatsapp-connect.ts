@@ -8,14 +8,12 @@ import type {
 } from "@codebot/contracts/ipc";
 import { MESSAGING_LIMITS } from "@codebot/contracts/ipc";
 import { sourceText } from "@codebot/i18n/source";
-import { newStoreKey } from "@codebot/whatsapp/auth-store";
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import type { MessagingHistoryStore } from "../messaging-history-store";
 import type { MessagingCredentials, MessagingOperationFailed } from "../messaging-service";
 import type { MessagingStore } from "../messaging-store";
 import type { WhatsAppHistory } from "./whatsapp-archive";
-import { maskedNumber, whatsAppCredentials, whatsAppIdentity } from "./whatsapp-driver";
-import { userJid } from "./whatsapp-events";
+import { maskedNumber, userJid, whatsAppCredentials, whatsAppIdentity } from "./whatsapp-number";
 import type { WhatsAppConnectionHandle, WhatsAppPolicy, WhatsAppRuntime } from "./whatsapp-runtime";
 import { WhatsAppPairingRequests, type WhatsAppSenderRules, whatsAppNumberForms } from "./whatsapp-senders";
 
@@ -58,6 +56,7 @@ export class WhatsAppConnect implements WhatsAppPolicy {
   readonly #hooks: WhatsAppConnectHooks;
   readonly #requests = new WhatsAppPairingRequests();
   #link: RunningLink | null = null;
+  #linkRequest: symbol | null = null;
   #state: WhatsAppLinkState = IDLE;
 
   constructor(options: WhatsAppConnectOptions) {
@@ -78,8 +77,18 @@ export class WhatsAppConnect implements WhatsAppPolicy {
     input: StartWhatsAppLinkInput,
   ) {
     yield* this.cancelLink();
+    const request = Symbol("link");
+    this.#linkRequest = request;
+    this.#state = { ...IDLE, status: "waiting" };
+    const loaded = yield* Effect.result(this.#runtime.load());
+    if (this.#linkRequest !== request) return this.#state;
+    this.#linkRequest = null;
+    if (Result.isFailure(loaded)) {
+      this.#state = { ...IDLE, status: "failed", error: "unavailable" };
+      return this.#state;
+    }
     const storeId = `link-${randomUUID()}`;
-    const key = newStoreKey();
+    const key = loaded.success.newStoreKey();
     let handle: WhatsAppConnectionHandle;
     try {
       handle = this.#runtime.open(storeId, key, true);
@@ -91,7 +100,6 @@ export class WhatsAppConnect implements WhatsAppPolicy {
     timer.unref?.();
     const link: RunningLink = { storeId, handle, timer, unsubscribe: [], finishing: false };
     this.#link = link;
-    this.#state = { ...IDLE, status: "waiting" };
     let codeRequested = false;
     link.unsubscribe.push(
       handle.session.onQr((qr) => {
@@ -127,6 +135,8 @@ export class WhatsAppConnect implements WhatsAppPolicy {
   });
 
   readonly cancelLink = Effect.fn("WhatsAppConnect.cancelLink")(function* (this: WhatsAppConnect) {
+    if (this.#linkRequest) this.#state = IDLE;
+    this.#linkRequest = null;
     const link = this.#link;
     if (!link || link.finishing) return;
     yield* this.#end(link, true);

@@ -169,6 +169,8 @@ export const messages = defineMessages("chat", {
   "chat.usageLimit.remember": "Next time, switch without asking",
   "chat.usageLimit.wait": "Wait for the reset",
   "chat.usageLimit.send": "Send to {model}",
+  "chat.usageLimit.haikuSkipped":
+    "The automatic backup does not use Haiku. The message waits until you choose a model or the limit ends.",
   "chat.usageLimit.failed": "The model could not be changed. Try again.",
   "chat.marker.marketplaceSuggestion": "Suggested a Marketplace app",
   "chat.marker.settingLink": "Showed a setting",
@@ -263,6 +265,8 @@ export const messages = defineMessages("chat", {
   "chat.preview.code": "Code",
   "chat.preview.preview": "Preview",
   "chat.preview.expandLabel": "Expand",
+  "chat.preview.openInBrowser": "Open in browser",
+  "chat.preview.openInBrowserFailed": "Could not open the page in your browser.",
   "chat.preview.htmlTitle": "HTML preview",
   "chat.preview.mermaidTitle": "Mermaid diagram",
   "chat.preview.drawing": "Drawing diagram…",

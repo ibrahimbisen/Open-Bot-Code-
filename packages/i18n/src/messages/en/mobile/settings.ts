@@ -2,11 +2,6 @@ import { defineMessages } from "../../../message";
 
 export const messages = defineMessages("mobile.settings", {
   "mobile.settings.saveFailed": "Could not save this setting. Try again.",
-  "mobile.settings.language.title": "Language",
-  "mobile.settings.language.row": "App language",
-  "mobile.settings.language.system": "System default",
-  "mobile.settings.language.footer":
-    "System default follows the first language in your phone settings. Text that is not translated yet shows in English.",
   "mobile.settings.language.restartTitle": "Restart OpenBot Code?",
   "mobile.settings.language.restartBody":
     "This language reads in the other direction. The screens change direction when OpenBot Code starts again. If the screens still look wrong after the restart, close OpenBot Code in the app switcher and open it again.",

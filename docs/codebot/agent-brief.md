@@ -68,8 +68,7 @@ PRD item IDs that you own, a worktree and a branch.
 - No comments in code or configuration (see `AGENTS.md`, "Comments").
 - All text that a user reads comes from the i18n catalogs. Each package has its own English module
   in `packages/i18n/src/messages/en/` (your task names it, for example `project.ts` with keys
-  `project.*`). **Add keys only to your English module.** Do not edit the other locales or
-  `packages/i18n/untranslated.json`; the lead updates them. Errors from the main process or backend
+  `project.*`). The app is English only: do not add other locales. Errors from the main process or backend
   use `sourceText(key)` with keys in your `en/error/<area>.ts` module.
 - UI: use the primitives of `@codebot/ui`, the `--codebot-*` design tokens, and the patterns in
   `src/renderer/AGENTS.md` and `docs/ui-foundation.md`. `bun run check:ui` has zero budgets.

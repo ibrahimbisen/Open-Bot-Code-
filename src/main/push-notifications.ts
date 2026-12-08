@@ -17,7 +17,7 @@ import {
 import { TEAM_CHANNEL_ATTENTION_CAPABILITY } from "@codebot/contracts/team-protocol/current";
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@codebot/contracts/team-protocol/push-notification-threads-v1";
 import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "@codebot/contracts/team-protocol/push-notification-workflows-v1";
-import { resolveLocale, translateFor } from "@codebot/i18n";
+import { createFormat, resolveLocale, translateFor } from "@codebot/i18n";
 import { redactText, toLogValue } from "@codebot/logging";
 import {
   type AgentNotificationChannel,
@@ -25,6 +25,7 @@ import {
   agentEventRequestThread,
   agentNotificationLevel,
   notificationForAgentEvent,
+  notificationForLeftover,
   notificationForSignInWait,
   type ProviderSignInWaitNotice,
   plainPreview,
@@ -248,6 +249,29 @@ export class PushNotificationService {
     this.#dropHeld(registration);
     this.#registrations.delete(sessionId);
     this.#save();
+  }
+
+  leftover(memberId: string, event: Extract<AgentEvent, { type: "leftover-reminder" }>): void {
+    if (!this.#running || !this.#options.memberActive(memberId)) return;
+    for (const registration of this.#registrations.values()) {
+      const { stored } = registration;
+      const { value } = stored;
+      if (stored.memberId !== memberId || (stored.platform !== "android" && value.token === null)) continue;
+      if ((this.#options.memberLevels?.(memberId).server ?? value.level) === "nothing") continue;
+      const locale = resolveLocale("system", value.locale);
+      const text = notificationForLeftover(event, translateFor(locale), createFormat(locale));
+      const content: PushNotificationContent = {
+        serverId: value.serverId,
+        agentId: "",
+        threadId: null,
+        kind: "leftover",
+        title: redactText(text.title),
+        body: redactText(text.body),
+      };
+      Effect.runFork(
+        this.#send(registration, content, content.body).pipe(Effect.forkIn(this.#scope, { startImmediately: true })),
+      );
+    }
   }
 
   readonly dispose = Effect.fn("PushNotifications.dispose")(function* (this: PushNotificationService) {

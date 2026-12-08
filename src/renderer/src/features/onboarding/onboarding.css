@@ -164,6 +164,7 @@
   transform-box: fill-box;
   transform-origin: center;
   animation: onboarding-computer-window-drag 4.6s var(--codebot-ease-in-out) infinite;
+  animation-play-state: var(--codebot-ambient-play-state);
 }
 
 .onboarding-computer-window-body {
@@ -218,6 +219,7 @@
   transform-box: fill-box;
   transform-origin: 0 0;
   animation: onboarding-computer-cursor-drag 4.6s var(--codebot-ease-in-out) infinite;
+  animation-play-state: var(--codebot-ambient-play-state);
 }
 
 .onboarding-computer-cursor path {
@@ -241,6 +243,7 @@
   place-items: center;
   pointer-events: none;
   animation: onboarding-computer-avatar-drag 4.6s var(--codebot-ease-in-out) infinite;
+  animation-play-state: var(--codebot-ambient-play-state);
 }
 
 .onboarding-computer-avatar .agent-avatar {
@@ -1069,6 +1072,7 @@ html:active-view-transition-type(open)::view-transition-new(*) {
 @media (prefers-reduced-motion: no-preference) {
   .first-run-launch-avatar {
     animation: first-run-launch-hop 1.8s var(--codebot-ease-in-out) infinite;
+    animation-play-state: var(--codebot-ambient-play-state);
   }
 
   .first-run-launch-member:nth-child(2) .first-run-launch-avatar {
@@ -1099,6 +1103,7 @@ html:active-view-transition-type(open)::view-transition-new(*) {
     stroke-dasharray: 0.35 1.2;
     transition: none;
     animation: first-run-launch-scribble 1.8s var(--codebot-ease-in-out) infinite;
+    animation-play-state: var(--codebot-ambient-play-state);
   }
 }
 

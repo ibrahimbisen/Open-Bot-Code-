@@ -1,6 +1,7 @@
 import type { AppMessages, AppTextKey } from "@codebot/i18n";
 import { Button, Plus, Trash2 } from "@codebot/ui";
-import { createMemo, createSignal, For, onSettled } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js";
+import { useAmbientMotion } from "../../ambient-motion";
 import { useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
 
@@ -41,15 +42,21 @@ export function AgentMemoriesEmpty(props: AgentMemoriesEmptyProps) {
   const { t } = useText();
   const [step, setStep] = createSignal(0);
   const [still, setStill] = createSignal(false);
+  const ambientMotion = useAmbientMotion();
   onSettled(() => {
     if (prefersReducedMotion()) {
       setStill(true);
       setStep(SAMPLE_MEMORIES.length - 1);
-      return;
     }
-    const timer = window.setInterval(() => setStep((value) => value + 1), STEP_MS);
-    return () => window.clearInterval(timer);
   });
+  createEffect(
+    () => ambientMotion() && !prefersReducedMotion(),
+    (playing) => {
+      if (!playing) return;
+      const timer = window.setInterval(() => setStep((value) => value + 1), STEP_MS);
+      return () => window.clearInterval(timer);
+    },
+  );
 
   const position = () => step() % CYCLE;
   const shown = createMemo(() => {

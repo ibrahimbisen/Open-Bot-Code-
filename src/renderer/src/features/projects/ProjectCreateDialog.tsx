@@ -183,6 +183,7 @@ export function ProjectCreateDialog(props: { onClose: () => void }) {
                   variant="field"
                   runtime={shownRuntime()}
                   label={t("project.field.model")}
+                  confirmName={trimmedName() || t("project.field.model")}
                   disabled={busy()}
                   onChange={setRuntime}
                 />

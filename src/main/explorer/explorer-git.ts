@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { readFile, stat } from "node:fs/promises";
+import { lstat, readdir, readFile, stat } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import {
   EXPLORER_LIMITS,
@@ -12,6 +12,7 @@ import {
   type ExplorerGitDiff,
   type ExplorerGitDiffInput,
   type ExplorerGitFile,
+  type ExplorerGitInput,
   type ExplorerGitLog,
   type ExplorerGitLogInput,
   type ExplorerGitState,
@@ -26,6 +27,27 @@ import { ExplorerRefused, isMissing, resolveInside, resolveNearest } from "./exp
 import { decodeText } from "./explorer-text";
 
 const GIT_TIMEOUT_MS = 20_000;
+const GIT_PROBE_TIMEOUT_MS = 8_000;
+const GIT_REFS_TIMEOUT_MS = 4_000;
+const SLOW_REFS_PAUSE_MS = 10 * 60_000;
+const GIT_KILL_GRACE_MS = 2_000;
+const DISCOVERY_BUDGET_MS = 1_500;
+const DISCOVERY_DEPTH = 2;
+const DISCOVERY_FOLDERS = 400;
+const DISCOVERY_BATCH = 16;
+const DISCOVERY_SKIPPED = new Set(["node_modules"]);
+const CLOUD_FOLDER = /[\\/]Library[\\/](?:CloudStorage|Mobile Documents)[\\/]/u;
+const GIT_SETTINGS = [
+  "-c",
+  "core.fsmonitor=false",
+  "-c",
+  "core.quotepath=false",
+  "-c",
+  "core.trustctime=false",
+  "-c",
+  "core.checkStat=minimal",
+];
+const ALL_BRANCHES = ["--branches", "--remotes", "--tags", "HEAD"];
 const GIT_OUTPUT_BYTES = 32 * 1_024 * 1_024;
 const BINARY_SNIFF_BYTES = 8_000;
 const FIELD = "\u001f";
@@ -35,15 +57,21 @@ export interface ExplorerGitDependencies {
   roots: (scope: ExplorerScope) => Promise<ExplorerRoot[]>;
   searchPath?: () => Promise<string | null>;
   command?: string;
+  timeoutMs?: number;
 }
 
 class GitUnavailable extends Error {
-  constructor(readonly state: Exclude<ExplorerGitState, "ready">) {
+  constructor(
+    readonly state: Exclude<ExplorerGitState, "ready">,
+    readonly repositories: readonly string[] = [],
+  ) {
     super(state);
   }
 }
 
 class GitOutputTooLarge extends Error {}
+
+class GitTimedOut extends Error {}
 
 interface GitResult {
   stdout: Buffer;
@@ -53,15 +81,94 @@ interface GitResult {
 
 interface Repository {
   root: string;
+  folder: string;
   top: string;
+  repositories: string[];
+}
+
+interface RunOptions {
+  maxBuffer?: number;
+  timeout?: number;
 }
 
 function gitText(value: string): string {
   return value.length > EXPLORER_LIMITS.gitText ? `${value.slice(0, EXPLORER_LIMITS.gitText - 1)}…` : value;
 }
 
+function repositoryList(repositories: readonly string[]): { repositories?: string[] } {
+  return repositories.length > 0 ? { repositories: [...repositories] } : {};
+}
+
 function slashed(path: string): string {
   return sep === "/" ? path : path.split(sep).join("/");
+}
+
+function samePath(first: string, second: string): boolean {
+  return relative(first, second) === "";
+}
+
+function isCloudFolder(path: string): boolean {
+  return CLOUD_FOLDER.test(path);
+}
+
+function beforeDeadline<Value>(work: Promise<Value>, deadline: number): Promise<Value | null> {
+  const left = deadline - Date.now();
+  if (left <= 0) return Promise.resolve(null);
+  return new Promise((done) => {
+    const timer = setTimeout(() => done(null), left);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        done(value);
+      },
+      () => {
+        clearTimeout(timer);
+        done(null);
+      },
+    );
+  });
+}
+
+async function subfolders(folder: string): Promise<string[]> {
+  const entries = await readdir(folder, { withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && !DISCOVERY_SKIPPED.has(entry.name))
+    .map((entry) => join(folder, entry.name))
+    .sort();
+}
+
+async function hasGitEntry(folder: string): Promise<boolean> {
+  try {
+    await lstat(join(folder, ".git"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function findGitRepositories(root: string, budgetMs = DISCOVERY_BUDGET_MS): Promise<string[]> {
+  const deadline = Date.now() + budgetMs;
+  const found: string[] = [];
+  let level = [root];
+  for (let depth = 1; depth <= DISCOVERY_DEPTH && found.length === 0 && level.length > 0; depth += 1) {
+    const next: string[] = [];
+    for (const folder of level) {
+      if (next.length >= DISCOVERY_FOLDERS) break;
+      const children = await beforeDeadline(subfolders(folder), deadline);
+      if (children === null) break;
+      next.push(...children.slice(0, DISCOVERY_FOLDERS - next.length));
+    }
+    for (let at = 0; at < next.length && found.length < EXPLORER_LIMITS.gitRepositories; at += DISCOVERY_BATCH) {
+      const batch = next.slice(at, at + DISCOVERY_BATCH);
+      const marked = await beforeDeadline(Promise.all(batch.map(hasGitEntry)), deadline);
+      if (marked === null) break;
+      batch.forEach((folder, index) => {
+        if (marked[index]) found.push(folder);
+      });
+    }
+    level = next;
+  }
+  return found.slice(0, EXPLORER_LIMITS.gitRepositories);
 }
 
 function isBinary(bytes: Uint8Array): boolean {
@@ -145,6 +252,23 @@ function parseGitStatus(output: string, top: string): { branch: ExplorerGitBranc
   return { branch, files };
 }
 
+function parseRefs(text: string): string[] {
+  return text
+    .split(", ")
+    .map((ref) => gitText(ref.trim()))
+    .filter(Boolean)
+    .slice(0, EXPLORER_LIMITS.gitRefs);
+}
+
+function parseGitRefs(output: string): Map<string, string[]> {
+  const refs = new Map<string, string[]>();
+  for (const record of output.split("\0")) {
+    const [hash, text] = record.replace(/^\n+/u, "").split(FIELD);
+    if (hash && text) refs.set(hash, parseRefs(text));
+  }
+  return refs;
+}
+
 function parseGitLog(output: string): ExplorerGitCommit[] {
   const commits: ExplorerGitCommit[] = [];
   for (const record of output.split("\0")) {
@@ -156,11 +280,7 @@ function parseGitLog(output: string): ExplorerGitCommit[] {
       subject: gitText(subject.join(FIELD)),
       author: gitText(author ?? ""),
       authoredAt: Number(seconds) * 1_000,
-      refs: refs
-        .split(", ")
-        .map((ref) => gitText(ref.trim()))
-        .filter(Boolean)
-        .slice(0, EXPLORER_LIMITS.gitRefs),
+      refs: parseRefs(refs),
       parents: parents.split(" ").filter(Boolean).slice(0, EXPLORER_LIMITS.gitParents),
     });
   }
@@ -201,18 +321,30 @@ function parseGitNameStatus(output: string, top: string): ExplorerGitCommitFile[
   return files;
 }
 
-export function createExplorerGit({ roots, searchPath, command = "git" }: ExplorerGitDependencies) {
-  async function run(cwd: string, args: readonly string[], maxBuffer = GIT_OUTPUT_BYTES): Promise<GitResult> {
+export function createExplorerGit({
+  roots,
+  searchPath,
+  command = "git",
+  timeoutMs = GIT_TIMEOUT_MS,
+}: ExplorerGitDependencies) {
+  const slowRefs = new Map<string, number>();
+  async function run(cwd: string, args: readonly string[], options: RunOptions = {}): Promise<GitResult> {
     const path = (await searchPath?.()) ?? null;
     return new Promise((done, fail) => {
-      execFile(
+      let settled = false;
+      const settle = (action: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        action();
+      };
+      const child = execFile(
         command,
-        ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", ...args],
+        ["--no-optional-locks", ...GIT_SETTINGS, ...args],
         {
           cwd,
           encoding: "buffer",
-          maxBuffer,
-          timeout: GIT_TIMEOUT_MS,
+          maxBuffer: options.maxBuffer ?? GIT_OUTPUT_BYTES,
           windowsHide: true,
           env: {
             ...process.env,
@@ -225,20 +357,33 @@ export function createExplorerGit({ roots, searchPath, command = "git" }: Explor
             LC_ALL: "C",
           },
         },
-        (error, stdout, stderr) => {
-          const message = stderr.toString("utf8");
-          if (!error) {
-            done({ stdout, stderr: message, code: 0 });
-            return;
-          }
-          if (error.code === "ENOENT") fail(new GitUnavailable("git-missing"));
-          else if (error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") fail(new GitOutputTooLarge());
-          else if (error.killed) fail(new Error(sourceText("error.explorer.gitTimeout")));
-          else if (typeof error.code === "number") done({ stdout, stderr: message, code: error.code });
-          else fail(error);
+        (error, stdout, stderr) =>
+          settle(() => {
+            const message = stderr.toString("utf8");
+            if (!error) done({ stdout, stderr: message, code: 0 });
+            else if (error.code === "ENOENT") fail(new GitUnavailable("git-missing"));
+            else if (error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") fail(new GitOutputTooLarge());
+            else if (typeof error.code === "number") done({ stdout, stderr: message, code: error.code });
+            else fail(error);
+          }),
+      );
+      const timer = setTimeout(
+        () => {
+          child.kill("SIGTERM");
+          setTimeout(() => {
+            if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+          }, GIT_KILL_GRACE_MS).unref();
+          settle(() => fail(timedOut(cwd)));
         },
+        Math.min(options.timeout ?? timeoutMs, timeoutMs),
       );
     });
+  }
+
+  function timedOut(cwd: string): GitTimedOut {
+    return new GitTimedOut(
+      sourceText(isCloudFolder(cwd) ? "error.explorer.gitCloudTimeout" : "error.explorer.gitTimeout"),
+    );
   }
 
   function failure(result: GitResult): Error {
@@ -253,22 +398,54 @@ export function createExplorerGit({ roots, searchPath, command = "git" }: Explor
     return result.stdout.toString("utf8");
   }
 
-  async function repository(scope: ExplorerScope, rootInput: string): Promise<Repository> {
-    const allowed = await roots(scope);
-    const { real } = await resolveInside(allowed, rootInput);
+  async function topLevel(folder: string): Promise<string | null> {
+    const result = await run(folder, ["rev-parse", "--show-toplevel"], { timeout: GIT_PROBE_TIMEOUT_MS });
+    if (result.code !== 0) {
+      const error = failure(result);
+      if (error instanceof GitUnavailable) return null;
+      throw error;
+    }
+    const top = result.stdout.toString("utf8").replace(/\r?\n$/u, "");
+    return top === "" ? null : resolve(top);
+  }
+
+  async function chosenFolder(scope: ExplorerScope, root: string, wanted: string): Promise<string> {
+    const { real } = await resolveInside(await roots(scope), wanted);
+    if (!isPathInside(root, real) || samePath(root, real)) {
+      throw new ExplorerRefused("outside", sourceText("error.explorer.outside"));
+    }
+    return real;
+  }
+
+  async function repository(input: ExplorerGitInput, discover = false): Promise<Repository> {
+    const allowed = await roots(input.scope);
+    const { real } = await resolveInside(allowed, input.root);
     if (!allowed.some((root) => root.path === real)) {
       throw new ExplorerRefused("outside", sourceText("error.explorer.outside"));
     }
-    const top = (await output(real, ["rev-parse", "--show-toplevel"])).replace(/\r?\n$/u, "");
-    if (top === "") throw new GitUnavailable("not-repository");
-    return { root: real, top: resolve(top) };
+    const own = await topLevel(real);
+    if (own !== null) return { root: real, folder: real, top: own, repositories: [] };
+    const repositories = discover ? await findGitRepositories(real) : [];
+    const folder = discover
+      ? (repositories.find((candidate) => candidate === input.repository) ?? repositories[0])
+      : input.repository === undefined
+        ? undefined
+        : await chosenFolder(input.scope, real, input.repository);
+    const top = folder === undefined ? null : await topLevel(folder);
+    if (folder === undefined || top === null || !samePath(top, folder)) {
+      throw new GitUnavailable("not-repository", repositories);
+    }
+    return { root: real, folder, top, repositories };
   }
 
-  async function guarded<Result>(read: () => Promise<Result>, unavailable: (state: ExplorerGitState) => Result) {
+  async function guarded<Result>(
+    read: () => Promise<Result>,
+    unavailable: (state: ExplorerGitState, repositories: readonly string[]) => Result,
+  ) {
     try {
       return await read();
     } catch (error) {
-      if (error instanceof GitUnavailable) return unavailable(error.state);
+      if (error instanceof GitUnavailable) return unavailable(error.state, error.repositories);
       throw error;
     }
   }
@@ -276,7 +453,7 @@ export function createExplorerGit({ roots, searchPath, command = "git" }: Explor
   async function blob(repo: Repository, revision: string, path: string): Promise<Buffer | null | "too-large"> {
     const object = `${revision}:${slashed(relative(repo.top, path))}`;
     try {
-      const result = await run(repo.top, ["cat-file", "blob", object], EXPLORER_LIMITS.gitDiffBytes);
+      const result = await run(repo.top, ["cat-file", "blob", object], { maxBuffer: EXPLORER_LIMITS.gitDiffBytes });
       return result.code === 0 ? result.stdout : null;
     } catch (error) {
       if (error instanceof GitOutputTooLarge) return "too-large";
@@ -296,6 +473,22 @@ export function createExplorerGit({ roots, searchPath, command = "git" }: Explor
     }
   }
 
+  async function commitRefs(repo: Repository, range: readonly string[]): Promise<Map<string, string[]>> {
+    if ((slowRefs.get(repo.top) ?? 0) > Date.now()) return new Map();
+    try {
+      const result = await run(
+        repo.folder,
+        ["log", "-z", "--no-show-signature", "--no-color", `--pretty=tformat:%H${FIELD}%D`, ...range],
+        { timeout: GIT_REFS_TIMEOUT_MS },
+      );
+      slowRefs.delete(repo.top);
+      return result.code === 0 ? parseGitRefs(result.stdout.toString("utf8")) : new Map();
+    } catch (error) {
+      if (error instanceof GitTimedOut) slowRefs.set(repo.top, Date.now() + SLOW_REFS_PAUSE_MS);
+      return new Map();
+    }
+  }
+
   async function parents(repo: Repository, hash: string): Promise<string[]> {
     const line = await output(repo.top, ["rev-list", "--parents", "-n", "1", hash, "--"]);
     return line.trim().split(" ").slice(1);
@@ -304,8 +497,8 @@ export function createExplorerGit({ roots, searchPath, command = "git" }: Explor
   async function status(input: ExplorerGitStatusInput): Promise<ExplorerGitStatus> {
     return guarded<ExplorerGitStatus>(
       async () => {
-        const repo = await repository(input.scope, input.root);
-        const text = await output(repo.root, [
+        const repo = await repository(input, true);
+        const text = await output(repo.folder, [
           "status",
           "--porcelain=v2",
           "-z",
@@ -316,7 +509,7 @@ export function createExplorerGit({ roots, searchPath, command = "git" }: Explor
           ".",
         ]);
         const parsed = parseGitStatus(text, repo.top);
-        const files = parsed.files.filter((file) => isPathInside(repo.root, file.path));
+        const files = parsed.files.filter((file) => isPathInside(repo.folder, file.path));
         return {
           state: "ready",
           root: repo.root,
@@ -324,33 +517,83 @@ export function createExplorerGit({ roots, searchPath, command = "git" }: Explor
           branch: parsed.branch,
           files: files.slice(0, EXPLORER_LIMITS.gitFiles),
           truncated: files.length > EXPLORER_LIMITS.gitFiles,
+          ...repositoryList(repo.repositories),
         };
       },
-      (state) => ({ state, root: input.root, repository: null, branch: null, files: [], truncated: false }),
+      (state, repositories) => ({
+        state,
+        root: input.root,
+        repository: null,
+        branch: null,
+        files: [],
+        truncated: false,
+        ...repositoryList(repositories),
+      }),
     );
+  }
+
+  function logRange(repo: Repository, input: ExplorerGitLogInput, allBranches: boolean): string[] {
+    return [
+      "--date-order",
+      "--parents",
+      `--skip=${input.skip}`,
+      `--max-count=${input.limit + 1}`,
+      ...(allBranches ? ALL_BRANCHES : []),
+      ...(samePath(repo.folder, repo.top) ? [] : ["--", "."]),
+    ];
+  }
+
+  function readLog(repo: Repository, range: readonly string[], timeout?: number): Promise<GitResult> {
+    return run(
+      repo.folder,
+      [
+        "log",
+        "-z",
+        "--no-show-signature",
+        "--no-color",
+        "--no-decorate",
+        `--pretty=tformat:%H${FIELD}%h${FIELD}%an${FIELD}%at${FIELD}${FIELD}%P${FIELD}%s`,
+        ...range,
+      ],
+      timeout === undefined ? {} : { timeout },
+    );
+  }
+
+  async function allBranchesLog(repo: Repository, input: ExplorerGitLogInput): Promise<GitResult | null> {
+    if (!input.allBranches || (slowRefs.get(repo.top) ?? 0) > Date.now()) return null;
+    try {
+      const result = await readLog(repo, logRange(repo, input, true), GIT_REFS_TIMEOUT_MS);
+      return result.code === 0 ? result : null;
+    } catch (error) {
+      if (!(error instanceof GitTimedOut)) throw error;
+      slowRefs.set(repo.top, Date.now() + SLOW_REFS_PAUSE_MS);
+      return null;
+    }
   }
 
   async function log(input: ExplorerGitLogInput): Promise<ExplorerGitLog> {
     return guarded<ExplorerGitLog>(
       async () => {
-        const repo = await repository(input.scope, input.root);
-        const result = await run(repo.root, [
-          "log",
-          "-z",
-          "--no-show-signature",
-          "--no-color",
-          `--skip=${input.skip}`,
-          `--max-count=${input.limit + 1}`,
-          `--pretty=tformat:%H${FIELD}%h${FIELD}%an${FIELD}%at${FIELD}%D${FIELD}%P${FIELD}%s`,
-          ...(repo.root === repo.top ? [] : ["--", "."]),
-        ]);
+        const repo = await repository(input);
+        const wide = await allBranchesLog(repo, input);
+        const allBranches = wide !== null;
+        const range = logRange(repo, input, allBranches);
+        const [result, refs] = await Promise.all([wide ?? readLog(repo, range), commitRefs(repo, range)]);
         if (result.code !== 0) {
           if (/does not have any commits yet|bad default revision|unknown revision/iu.test(result.stderr))
-            return { state: "ready", commits: [], more: false };
+            return { state: "ready", commits: [], more: false, allBranches };
           throw failure(result);
         }
-        const commits = parseGitLog(result.stdout.toString("utf8"));
-        return { state: "ready", commits: commits.slice(0, input.limit), more: commits.length > input.limit };
+        const commits = parseGitLog(result.stdout.toString("utf8")).map((commit) => ({
+          ...commit,
+          refs: refs.get(commit.hash) ?? [],
+        }));
+        return {
+          state: "ready",
+          commits: commits.slice(0, input.limit),
+          more: commits.length > input.limit,
+          allBranches,
+        };
       },
       (state) => ({ state, commits: [], more: false }),
     );
@@ -359,10 +602,10 @@ export function createExplorerGit({ roots, searchPath, command = "git" }: Explor
   async function commitFiles(input: ExplorerGitCommitInput): Promise<ExplorerGitCommitFiles> {
     return guarded<ExplorerGitCommitFiles>(
       async () => {
-        const repo = await repository(input.scope, input.root);
+        const repo = await repository(input);
         const first = (await parents(repo, input.hash))[0];
         const compared = first === undefined ? ["--root", input.hash] : [first, input.hash];
-        const text = await output(repo.root, [
+        const text = await output(repo.folder, [
           "diff-tree",
           "--no-commit-id",
           "--name-status",
@@ -373,7 +616,7 @@ export function createExplorerGit({ roots, searchPath, command = "git" }: Explor
           "--",
           ".",
         ]);
-        const files = parseGitNameStatus(text, repo.top).filter((file) => isPathInside(repo.root, file.path));
+        const files = parseGitNameStatus(text, repo.top).filter((file) => isPathInside(repo.folder, file.path));
         return {
           state: "ready",
           files: files.slice(0, EXPLORER_LIMITS.gitCommitFiles),
@@ -387,7 +630,7 @@ export function createExplorerGit({ roots, searchPath, command = "git" }: Explor
   async function diff(input: ExplorerGitDiffInput): Promise<ExplorerGitDiff> {
     return guarded<ExplorerGitDiff>(
       async () => {
-        const repo = await repository(input.scope, input.root);
+        const repo = await repository(input);
         const allowed = await roots(input.scope);
         const path = await resolveNearest(allowed, input.path);
         const original = input.originalPath === null ? path : await resolveNearest(allowed, input.originalPath);

@@ -1,5 +1,6 @@
 import type { ClientAgentSummary } from "@codebot/contracts/ipc";
 import { AGENT_WELCOME_CAPABILITY, TEAM_AGENT_CREATE_MODEL_CAPABILITY } from "@codebot/contracts/team-protocol/current";
+import { preferredLanguageName } from "@codebot/i18n/languages";
 import { classifyFailure } from "@codebot/telemetry";
 import { toast } from "@codebot/ui";
 import type { AgentProfile } from "@codebot/ui/data";
@@ -17,6 +18,7 @@ import { actionToast } from "../../action-toast";
 import { desktopAnalytics } from "../../analytics";
 import { toAgentProfile, withoutAgent } from "../../app-message-projection";
 import { createStoredProfile } from "../../app-stored-values";
+import { useI18n } from "../../i18n-context";
 import { useNavigation } from "../../navigation";
 import { usePlatform } from "../../platform";
 import { createScopeGuard } from "../../scope-lifetime";
@@ -37,6 +39,8 @@ const AgentActions = createSimpleContext({
   name: "Agent actions",
   init: () => {
     const { activeServer, activeServerId, activeServerSupportsCapability } = useServers();
+    const i18n = useI18n();
+    const welcomeLanguage = () => preferredLanguageName(i18n.language(), navigator.language);
     const scopeIsCurrent = createScopeGuard();
     const {
       agentList,
@@ -74,7 +78,9 @@ const AgentActions = createSimpleContext({
       const local = activeServer()?.kind !== "remote";
       const createModelSupported = local || activeServerSupportsCapability(TEAM_AGENT_CREATE_MODEL_CAPABILITY);
       const welcomeSupported = local || activeServerSupportsCapability(AGENT_WELCOME_CAPABILITY);
-      return agentsPort().agent.createAgent(newAgentInput(draft, createModelSupported, welcomeSupported));
+      return agentsPort().agent.createAgent(
+        newAgentInput(draft, createModelSupported, welcomeSupported, welcomeLanguage()),
+      );
     }
 
     function addNewAgent(stored: ClientAgentSummary): AgentProfile {
@@ -84,7 +90,7 @@ const AgentActions = createSimpleContext({
       return newAgent;
     }
 
-    async function createAgent(draft: FirstAgentDraft = agentSetupDraft()) {
+    async function createAgent(draft: FirstAgentDraft = agentSetupDraft()): Promise<string | undefined> {
       if (creatingAgent()) return;
       const analytics = desktopAnalytics.scope();
       const submitted = { ...draft };
@@ -95,6 +101,7 @@ const AgentActions = createSimpleContext({
         openCreatedAgent(newAgent.id);
         const properties = analyticsAgentProperties(newAgent.id);
         analytics.track("agent_action", { action: "create", result: "succeeded", ...(properties ?? {}) });
+        return newAgent.id;
       } catch (error) {
         analytics.track("agent_action", { action: "create", result: "failed", failure_code: "create_failed" });
         const { t, errorMessage } = currentText();

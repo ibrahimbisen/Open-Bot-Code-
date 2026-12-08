@@ -1,9 +1,10 @@
 import type { TeamInviteSummary } from "@codebot/contracts/ipc";
 import { Button, Heading } from "@codebot/ui";
+import { useAmbientMotion } from "@codebot/ui/ambient-motion";
 import { useText } from "@codebot/ui/text";
 import { prefersReducedMotion } from "@codebot/ui/utils";
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, For, onSettled } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js";
 
 const STEP_MS = 1600;
 const WORD_MARKER = "\u0000";
@@ -16,6 +17,7 @@ export function ServerInvitesEmpty(props: {
 }) {
   const { t } = useText();
   const [step, setStep] = createSignal(0);
+  const ambientMotion = useAmbientMotion();
   const length = () => props.samples.length + 2;
   const phase = () => step() % length();
   const cycle = () => Math.floor(step() / length());
@@ -29,11 +31,16 @@ export function ServerInvitesEmpty(props: {
   onSettled(() => {
     if (prefersReducedMotion()) {
       setStep(props.samples.length - 1);
-      return;
     }
-    const timer = window.setInterval(() => setStep((value) => value + 1), STEP_MS);
-    return () => window.clearInterval(timer);
   });
+  createEffect(
+    () => ambientMotion() && !prefersReducedMotion(),
+    (playing) => {
+      if (!playing) return;
+      const timer = window.setInterval(() => setStep((value) => value + 1), STEP_MS);
+      return () => window.clearInterval(timer);
+    },
+  );
 
   return (
     <div class="server-invites-empty">

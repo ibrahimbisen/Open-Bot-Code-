@@ -1,4 +1,4 @@
-import type { ProjectAccessLevel, ProjectRuntime } from "@codebot/contracts/ipc";
+import type { AgentProviderId, ProjectAccessLevel, ProjectRuntime } from "@codebot/contracts/ipc";
 
 export interface AgentProjectContext {
   projectId: string;
@@ -33,4 +33,26 @@ export function setChatRuntimeSource(source: ChatRuntimeSource): void {
 
 export function chatRuntimeOverride(agentId: string, taskId: string): ProjectRuntime | null {
   return chatRuntimeOf(agentId, taskId);
+}
+
+export interface ProjectProviderUseSource {
+  block(agentId: string, provider: AgentProviderId, accountId: string | undefined): string | null;
+  forcesOn(agentId: string, provider: AgentProviderId): boolean;
+  accountOn(agentId: string, provider: AgentProviderId, accountId: string): boolean;
+}
+
+const NO_PROJECT_PROVIDER_USE: ProjectProviderUseSource = {
+  block: () => null,
+  forcesOn: () => false,
+  accountOn: () => true,
+};
+
+let providerUseOf: ProjectProviderUseSource = NO_PROJECT_PROVIDER_USE;
+
+export function setProjectProviderUseSource(source: ProjectProviderUseSource | null): void {
+  providerUseOf = source ?? NO_PROJECT_PROVIDER_USE;
+}
+
+export function projectProviderUse(): ProjectProviderUseSource {
+  return providerUseOf;
 }

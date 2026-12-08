@@ -2,7 +2,6 @@ import { HelpMenu, type HelpMenuNews } from "@codebot/ui/features/updates/HelpMe
 import { whatsNewEntry } from "@codebot/ui/features/updates/whats-new";
 import { createSignal } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
-import { useI18n } from "../../i18n-context";
 import { compareReleaseVersions } from "../updates/whats-new-history";
 import { loadWhatsNewReleases } from "../updates/whats-new-releases";
 
@@ -16,24 +15,19 @@ export function RailHelpMenu(props: {
   onOpenLink: (destination: HelpLink) => void;
   onOpenUrl: (url: string) => Promise<void>;
 }) {
-  const i18n = useI18n();
   const [news, setNews] = createSignal<readonly HelpMenuNews[]>([]);
-  let newsLocale: string | null = null;
   const openLink = (destination: HelpLink) => {
     desktopAnalytics.track("help_link_opened", { destination });
     props.onOpenLink(destination);
   };
-  let loadingLocale: string | null = null;
+  let loadingNews = false;
 
   async function loadNews() {
-    const locale = i18n.locale();
-    if (loadingLocale === locale || (news().length > 0 && newsLocale === locale)) return;
-    loadingLocale = locale;
-    if (newsLocale !== locale) setNews([]);
+    if (loadingNews || news().length > 0) return;
+    loadingNews = true;
     try {
       const version = props.version;
-      const releases = await loadWhatsNewReleases(AbortSignal.timeout(10_000), locale);
-      if (loadingLocale !== locale) return;
+      const releases = await loadWhatsNewReleases(AbortSignal.timeout(10_000));
       setNews(
         releases
           .filter((release) => !version || compareReleaseVersions(release.version, version) <= 0)
@@ -44,10 +38,9 @@ export function RailHelpMenu(props: {
           })
           .slice(0, HELP_NEWS_COUNT),
       );
-      newsLocale = locale;
     } catch {
     } finally {
-      if (loadingLocale === locale) loadingLocale = null;
+      loadingNews = false;
     }
   }
 

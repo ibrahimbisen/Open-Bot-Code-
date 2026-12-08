@@ -13,6 +13,7 @@ import {
 import { guardedDecoder } from "@codebot/contracts/ipc-decoding";
 import {
   PROJECT_AGENT_PLACEMENT_CAPABILITY,
+  PROJECT_PROVIDER_USE_CAPABILITY,
   PROJECTS_V1_CAPABILITY,
   PROJECTS_V1_ROUTES,
   type ProjectsV1Operation,
@@ -42,6 +43,7 @@ import {
   parseSetProjectChatArchived,
   parseSetProjectChatPinned,
   parseSetProjectChatRuntime,
+  parseSetProjectProviderUse,
   parseStartProjectChat,
   parseUpdateProject,
   parseUpdateProjectAgent,
@@ -51,7 +53,10 @@ import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 interface ProjectRemoteServers {
   supportsCapability(
     serverId: string,
-    capability: typeof PROJECTS_V1_CAPABILITY | typeof PROJECT_AGENT_PLACEMENT_CAPABILITY,
+    capability:
+      | typeof PROJECTS_V1_CAPABILITY
+      | typeof PROJECT_AGENT_PLACEMENT_CAPABILITY
+      | typeof PROJECT_PROVIDER_USE_CAPABILITY,
   ): boolean;
   request<T>(
     serverId: string,
@@ -119,6 +124,14 @@ export function projectIpcHandlers({
       update: scopedHandler(parseUpdateProject, {
         local: (input) => runCauseEffect(projects.update(input)),
         remote: (input, serverId) => remote(serverId, "update", decodeDetail, input),
+      }),
+      setProviderUse: scopedHandler(parseSetProjectProviderUse, {
+        local: (input) => runCauseEffect(projects.setProviderUse(input)),
+        remote: (input, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, PROJECT_PROVIDER_USE_CAPABILITY))
+            throw new Error(sourceText("error.project.serverTooOld"));
+          return remote(serverId, "setProviderUse", decodeDetail, input);
+        },
       }),
       archive: scopedHandler(parseProjectId, {
         local: (projectId) => runCauseEffect(projects.archive(projectId)),

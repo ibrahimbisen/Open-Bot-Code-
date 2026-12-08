@@ -347,7 +347,7 @@ export interface AgentIpcDependencies {
   skills: SkillMarketplaceService;
   messageLinks: MessageLinkRelay;
   openExternal: (url: string) => Promise<void>;
-  modelVisibility: Pick<ModelVisibility, "picker">;
+  modelVisibility: Pick<ModelVisibility, "picker" | "named">;
   closeChatNotifications: (serverId: string, chat: NotificationChat) => void;
 }
 
@@ -501,7 +501,9 @@ export function agentIpcHandlers({
       listModels: scopedQueryHandler({
         local: async () =>
           withWorkspaceOnlyLimit(
-            await runCauseEffect(modelVisibility.picker(logRejectedModels(service.listModels(), "local"))),
+            modelVisibility.named(
+              await runCauseEffect(modelVisibility.picker(logRejectedModels(service.listModels(), "local"))),
+            ),
             !canConfineProcesses(),
           ),
         remote: (serverId) => {

@@ -118,6 +118,7 @@
   height: 24px;
   background: var(--codebot-text-primary);
   animation: otp-caret-blink 1s steps(1, end) infinite;
+  animation-play-state: var(--codebot-progress-play-state);
   transform: translateX(-50%);
 }
 

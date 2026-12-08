@@ -30,6 +30,7 @@ import type {
   SidebarFilePreview,
   SidePanelPane,
 } from "../conversation-types";
+import { type FileLinkTarget, routeFileOpen } from "../html-file-links";
 import { agentSkillsMode } from "../installed-skills-source";
 import { decodedPath, SHARED_FOLDER_PATH } from "../message-image-files";
 import { filePreviewQuoteId } from "../quoted-text";
@@ -509,11 +510,25 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
   const imageCopies = () => (deps.props.runtime ? deps.props.runtime.imageCopies : remoteImageCopies);
 
   function attachmentAction(attachment: AttachmentSummary, action: FileAction) {
-    if (action === "open" && previewsInsteadOfReveal(attachment)) {
-      void previewAttachment(attachment);
+    const openInApp = () => {
+      if (action === "open" && previewsInsteadOfReveal(attachment)) {
+        void previewAttachment(attachment);
+        return;
+      }
+      attachmentFileAction(attachment, action);
+    };
+    if (action !== "open") {
+      openInApp();
       return;
     }
-    attachmentFileAction(attachment, action);
+    routeFileOpen({
+      name: attachment.name,
+      serverId: deps.props.server?.id ?? "local",
+      hostedRuntime: Boolean(deps.props.runtime),
+      openInBrowser: () =>
+        conversationRuntime(deps.props).agent.openAttachment({ attachmentId: attachment.id, action: "open" }),
+      openInApp,
+    });
   }
 
   function previewsInsteadOfReveal(attachment: AttachmentSummary) {
@@ -623,6 +638,21 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
           },
         ),
     );
+  }
+
+  function openFileLink(target: FileLinkTarget, openInApp: () => void) {
+    routeFileOpen({
+      name: target.path,
+      serverId: deps.props.server?.id ?? "local",
+      hostedRuntime: Boolean(deps.props.runtime),
+      openInBrowser: () => {
+        const agent = conversationRuntime(deps.props).agent;
+        return target.kind === "shared"
+          ? agent.openSharedFile({ path: target.path, action: "open" })
+          : agent.openWorkspaceFile({ agentId: target.agentId, path: target.path, action: "open" });
+      },
+      openInApp,
+    });
   }
 
   function openThreadFile(kind: "shared" | "workspace", agentId: string | undefined, path: string, asWritten?: string) {
@@ -927,6 +957,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     attachmentDownloads,
     imageCopies,
     openSharedFile,
+    openFileLink,
     openThreadFile,
     openWorkspaceFile,
     openWorkspaceFolder,

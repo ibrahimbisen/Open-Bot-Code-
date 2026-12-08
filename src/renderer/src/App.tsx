@@ -1,6 +1,7 @@
 import { NotificationObserver, Toaster } from "@codebot/ui";
 import { AppAccessGate } from "./AppView";
 import { type AppProps, AppProviders } from "./app-providers";
+import { DesktopHtmlBrowserOpener } from "./desktop-html-browser-opener";
 import { reportNotification } from "./error-reports";
 import { nativeBrowserPageShown, nativeBrowserPageToastOffset } from "./native-browser-page";
 import { WindowAmbientMotion } from "./window-ambient-motion";
@@ -13,9 +14,11 @@ export function App(props: AppProps = {}) {
         peopleEnabled={props.peopleEnabled}
         chatWindow={props.chatWindow}
       >
-        <WindowAmbientMotion>
-          <AppAccessGate />
-        </WindowAmbientMotion>
+        <DesktopHtmlBrowserOpener>
+          <WindowAmbientMotion>
+            <AppAccessGate />
+          </WindowAmbientMotion>
+        </DesktopHtmlBrowserOpener>
       </AppProviders>
       <Toaster
         hidden={nativeBrowserPageShown()}

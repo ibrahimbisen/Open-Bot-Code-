@@ -17,6 +17,7 @@ import {
 } from "electron";
 import { providerProcessIds } from "../backend/provider-processes";
 import { AnalyticsOperationFailure, toAnalyticsOperationFailure } from "./analytics-effects";
+import { isExpectedRendererExit } from "./expected-renderer-exits";
 import {
   MainLoopProfiler,
   type MainLoopProfileSummary,
@@ -312,8 +313,10 @@ export class ResourceMonitor {
     this.#turnInLoopWindow = this.#activeTurns.size > 0;
   }
 
-  readonly #rendererGone = (_event: Event, contents: WebContents, details: RenderProcessGoneDetails) =>
+  readonly #rendererGone = (_event: Event, contents: WebContents, details: RenderProcessGoneDetails) => {
+    if (isExpectedRendererExit(contents)) return;
     this.#recordGone("renderer", details.reason, null, this.#options.appWindowContents?.().includes(contents) ?? false);
+  };
   readonly #childGone = (_event: Event, details: Details) => {
     if (details.type === "Utility" && details.reason === "killed") return;
     this.#recordGone("child", details.reason, childType(details));

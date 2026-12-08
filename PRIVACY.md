@@ -813,6 +813,17 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   the CodeBot GitHub App's installation tokens in plain text, with mode 0600, for `gh` and `git` in
   agent tools. CodeBot deletes that folder when you disconnect and when the app closes; after a crash
   it stays until the next start. The tokens are redacted from logs, exports and diagnostics.
+- The Cloud Sync sign-in (Settings › Cloud Sync) is kept in
+  `~/Library/Application Support/CodeBot/codebot-cloud-sync-v1.json`. It holds the server address, the
+  account name and the app password, encrypted by the operating system's secret storage. Sign out
+  deletes the file and asks the server to remove the app password.
+  Values that a live page stores for this computer only are kept in `codebot-live-page-keys-v1.json` in the
+  same folder, without encryption.
+  The preview pictures of the Live Pages list are kept in the folder `live-page-previews` in the same folder:
+  at most 200 files or 20 MB, encrypted by the operating system's secret storage. To make a picture, CodeBot
+  downloads the page from your Cloud Sync server and draws it in a hidden window without network access,
+  app data or sign-ins. Sign out deletes all pictures. A list refresh deletes the pictures of pages that you can no
+  longer open.
 - The Link payment account (Server settings › Vault › Cards) is kept in
   `~/Library/Application Support/CodeBot/codebot-link-account-v1.json`, encrypted by the operating
   system's secret storage. It holds the Link access and refresh tokens and the account email.
@@ -1016,7 +1027,8 @@ Google account requests retain the Electron version token for sign-in compatibil
 When the owner publishes CodeBot, the app starts an authenticated Team API on a localhost port. The
 client and host use a separate CodeBot Signal service to establish WebRTC. Signal carries only
 short-lived authentication, SDP, and ICE messages. Team API data uses WebRTC DataChannels. Remote
-Desktop media and input use a separate WebRTC connection. A paste in the Remote Desktop viewer
+Desktop media and input use a separate WebRTC connection. The media is the host's screen and the
+sound that the host plays; the viewer can mute the sound. A paste in the Remote Desktop viewer
 sends the member's clipboard text to the host, which puts it on the host's clipboard. The live browser view sends compressed
 images of the host's browser tab, and the watching member's pointer and key input, through the
 desktop DataChannel of the Team API connection. ICE uses a direct peer-to-peer path when possible. If a direct path is not possible, encrypted WebRTC traffic uses an CodeBot coturn relay.
@@ -1157,6 +1169,12 @@ Network traffic can also occur when:
   subscriptions, invoices and products of that Stripe account, when the key is connected,
   every 5 minutes, and on Sync now. CodeBot only reads: it sends no CRM data to Stripe, and the
   requests carry no other user data. Disconnect stops the requests;
+- the user signs in to a Cloud Sync (Nextcloud) server in **Settings → Cloud Sync**. CodeBot connects
+  only to the server that the user enters. The sign-in page opens in the system browser, and the server
+  returns an app password. Live Pages lists the user's live pages on that server, reads a page when the
+  user opens it, and saves the changes there. Sharing a page sends the search for a person and the
+  chosen rights to that server. An open live page can itself load content from public internet
+  addresses;
 - the user presses Install on the 1Password page. CodeBot downloads the 1Password CLI release that it
   pins from `cache.agilebits.com`, checks its SHA-256, and keeps it in
   `~/Library/Application Support/CodeBot/provider-state/1password-cli`. The request carries no user
@@ -1657,6 +1675,7 @@ that usage to its maintainer.
 A WhatsApp number links as a device of the computer that runs the agents, as WhatsApp Web does. The
 computer connects directly to WhatsApp's servers. No CodeBot service takes part: the account service
 and Signal do not know the number, the link or any message, and Meta gets no CodeBot business account.
+WhatsApp is off until the user links a number; before that, CodeBot does not connect to WhatsApp.
 To link, the user scans a QR code that CodeBot shows, or types a pairing code on the phone. Before each
 connection, CodeBot asks `web.whatsapp.com` for the current WhatsApp Web version, as a browser does.
 CodeBot uses an unofficial client (a modified copy of the open-source Baileys library), so WhatsApp can

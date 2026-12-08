@@ -8,6 +8,7 @@ import {
 } from "@codebot/contracts/ui-blocks";
 import type { AgentMessage as RendererAgentMessage, RoutineRunMarkerModel } from "@codebot/ui/data";
 import { BrowserTakeoverCard } from "@codebot/ui/features/conversation/ConversationPrompts";
+import { HtmlBrowserOpener } from "@codebot/ui/features/conversation/html-browser-opener";
 import type { VoicePhase } from "@codebot/ui/features/conversation/VoiceRecordingMorph";
 import { currentText } from "@codebot/ui/text";
 import { Portal } from "@solidjs/web";
@@ -497,6 +498,50 @@ const diagramMessages: RendererAgentMessage[] = [
       "```mermaid",
       "flowchart LR",
       "  Composer --> --> Agent",
+      "```",
+    ].join("\n"),
+    time: "10:03",
+    kind: "text",
+  },
+];
+
+const htmlPreviewMessages: RendererAgentMessage[] = [
+  {
+    id: "html-preview-user",
+    author: "you",
+    body: "Make a small status page for the launch.",
+    time: "10:02",
+    kind: "text",
+  },
+  {
+    id: "html-preview-agent",
+    author: "agent",
+    body: [
+      "Here is the status page:",
+      "",
+      "```html",
+      '<main style="display:grid;gap:12px;max-width:480px;font-family:system-ui">',
+      '  <h1 style="margin:0;font-size:20px">Launch status</h1>',
+      '  <p style="margin:0;color:#555">Updated today at 10:00</p>',
+      '  <ul style="margin:0;padding-left:18px">',
+      "    <li>QA: ready</li>",
+      "    <li>Evidence: in review</li>",
+      "    <li>Release notes: ready</li>",
+      "    <li>Store listing: ready</li>",
+      "    <li>Support team: briefed</li>",
+      "  </ul>",
+      '  <table style="border-collapse:collapse">',
+      "    <tr><th>Step</th><th>Owner</th></tr>",
+      "    <tr><td>Build</td><td>Release team</td></tr>",
+      "    <tr><td>Check</td><td>QA</td></tr>",
+      "    <tr><td>Publish</td><td>Release team</td></tr>",
+      "    <tr><td>Announce</td><td>Marketing</td></tr>",
+      "  </table>",
+      '  <p style="margin:0">',
+      '    <a href="https://codebot.example/docs">Release checklist</a>',
+      "  </p>",
+      '  <footer style="color:#777;font-size:12px">Next check at 14:00</footer>',
+      "</main>",
       "```",
     ].join("\n"),
     time: "10:03",
@@ -1578,6 +1623,32 @@ export const DiagramsInChat: Story = {
   },
 };
 
+export const HtmlPreviewInChat: Story = {
+  name: "HTML preview in chat",
+  args: {
+    messages: htmlPreviewMessages,
+  },
+  render: (storyArgs) => (
+    <HtmlBrowserOpener open={fn()}>
+      <MockedConversation args={storyArgs} />
+    </HtmlBrowserOpener>
+  ),
+};
+
+export const NarrowHtmlPreviewInChat: Story = {
+  name: "Narrow HTML preview in chat",
+  args: {
+    messages: htmlPreviewMessages,
+  },
+  render: (storyArgs) => (
+    <HtmlBrowserOpener open={fn()}>
+      <section style={{ width: "380px", height: "820px", overflow: "hidden" }}>
+        <MockedConversation args={storyArgs} />
+      </section>
+    </HtmlBrowserOpener>
+  ),
+};
+
 export const MarkdownImagesInChat: Story = {
   name: "Markdown images in chat",
   args: {
@@ -1688,6 +1759,57 @@ export const ReplyBurstWhileReadingLongHistory: Story = {
     firstUnreadMessageId: null,
   },
   render: (storyArgs) => <ReplyBurstConversation args={storyArgs} history={longReadingHistory} />,
+};
+
+function SearchableConversation(props: { args: Parameters<typeof Conversation>[0]; history: RendererAgentMessage[] }) {
+  const [focus, setFocus] = createSignal<Parameters<typeof Conversation>[0]["messageFocusRequest"]>(null);
+  const searchMessages = async (query: string) => {
+    const text = query.trim().toLocaleLowerCase();
+    const messageIds = props.history
+      .filter((message) => message.body.toLocaleLowerCase().includes(text))
+      .map((message) => message.id)
+      .reverse();
+    return { messageIds, total: messageIds.length };
+  };
+  const openMessage = async (messageId: string) => {
+    setFocus({ agentId: props.args.agent?.id ?? "", messageId, nonce: Date.now() });
+  };
+
+  return (
+    <MockedConversation
+      args={{
+        ...props.args,
+        messageFocusRequest: focus(),
+        onSearchMessages: searchMessages,
+        onOpenSearchMessage: openMessage,
+      }}
+      messages={props.history}
+    />
+  );
+}
+
+const searchInLongChatStory = (length: number): Story => {
+  const history = readingHistoryMessages(length);
+  return {
+    args: { messages: history, unreadCount: 0, firstUnreadMessageId: null },
+    render: (storyArgs) => <SearchableConversation args={storyArgs} history={history} />,
+  };
+};
+
+export const SearchIn60Messages = searchInLongChatStory(60);
+export const SearchIn80Messages = searchInLongChatStory(80);
+export const SearchIn150Messages = searchInLongChatStory(150);
+
+const eightyReadingHistory = readingHistoryMessages(80);
+
+export const StreamingWhileReadingHistoryOf80Messages: Story = {
+  args: {
+    messages: eightyReadingHistory,
+    activeTurnId: "reading-history-turn",
+    unreadCount: 0,
+    firstUnreadMessageId: null,
+  },
+  render: (storyArgs) => <StreamingWhileReadingHistoryConversation args={storyArgs} history={eightyReadingHistory} />,
 };
 
 export const ComparisonTableInChat: Story = {
@@ -2002,6 +2124,15 @@ export const ThreeQueuedMessages: Story = {
   args: { queue: queueWithItems(3), activeTurnId: "turn-active" },
 };
 
+export const QueueWithSendNow: Story = {
+  args: {
+    agent: { ...contextStoryAgent, provider: "cursor" },
+    queue: queueWithItems(3),
+    activeTurnId: "turn-active",
+    onSendQueuedMessageNow: fn(),
+  },
+};
+
 export const QueuedAfterSteerFallback: Story = {
   args: {
     activeTurnId: "turn-active",
@@ -2055,6 +2186,13 @@ export const SevenQueuedMessages: Story = {
     };
     const cancelQueuedMessage = (deliveryId: string) => {
       storyArgs.onCancelQueuedMessage(deliveryId);
+      setQueueState((current) => ({
+        ...current,
+        deliveries: normalizePositions(current.deliveries.filter((delivery) => delivery.id !== deliveryId)),
+      }));
+    };
+    const steerQueuedMessage = async (deliveryId: string) => {
+      await storyArgs.onSteerQueuedMessage(deliveryId);
       setQueueState((current) => ({
         ...current,
         deliveries: normalizePositions(current.deliveries.filter((delivery) => delivery.id !== deliveryId)),
@@ -2116,6 +2254,7 @@ export const SevenQueuedMessages: Story = {
           queue: queueState(),
           onSendMessage: sendMessage,
           onCancelQueuedMessage: cancelQueuedMessage,
+          onSteerQueuedMessage: steerQueuedMessage,
           onUpdateQueuedMessage: updateQueuedMessage,
           onReorderQueue: reorderQueue,
         }}

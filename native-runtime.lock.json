@@ -297,7 +297,7 @@
     }
   },
   "remoteDesktop": {
-    "recipeVersion": 18,
+    "recipeVersion": 21,
     "sunshine": {
       "sourceMode": "upstream-with-patch",
       "repository": "https://github.com/LizardByte/Sunshine.git",
@@ -313,7 +313,7 @@
       "licenseSha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
       "patch": {
         "path": "vendor/remote-desktop/patches/sunshine-v2026.516.143833-codebot.patch",
-        "sha256": "4ea91062099f401949cecc744ff7023b9b7d2f3d7335dacc70323709d9a6eb6c"
+        "sha256": "de6212a03c2b7c0d9dcc4eb88a2d0d63677734baefcd387b5b330454b8438ea9"
       },
       "overrides": [],
       "submodules": {
@@ -355,7 +355,7 @@
       "licenseSha256": "8b1ba204bb69a0ade2bfcf65ef294a920f6bb361b317dba43c7ef29d96332b9b",
       "patch": {
         "path": "vendor/remote-desktop/patches/moonlight-web-stream-v2.10.0-codebot.patch",
-        "sha256": "916fcf57ec3f3d5a7517d488d106d698dbc7f4c8c2d12acc6be9982510a05444"
+        "sha256": "130ca0ab56d58e47288b9a6e21cd7b01f354b777d62bf0dd75cf53abffb12618"
       },
       "overrides": [],
       "submodules": {}
@@ -369,27 +369,27 @@
     "releaseArtifacts": {
       "darwin-arm64": {
         "asset": "remote-desktop-runtime-darwin-arm64.tar.gz",
-        "sha256": "bc3dec7efe4d1fc8f0aa9a0ae76f013eedde751d5dec67233138938ac4c4c63a"
+        "sha256": "d315f42229f66a5b3a66ede87f7ca6383b22bc80a9b372a09333d4ba6d88cbab"
       },
       "darwin-x64": {
         "asset": "remote-desktop-runtime-darwin-x64.tar.gz",
-        "sha256": "9bd4f16fe6bc39b3c3da876729f3ab17473039856b59ac477564c78c619f7900"
+        "sha256": "60b1566498438fb254952f8050e5e514b5262e3dc9504ce939c5db04e4ca5c93"
       },
       "win32-x64": {
         "asset": "remote-desktop-runtime-win32-x64.tar.gz",
-        "sha256": "75b55c4163e8fde18fbcc34454e222aaf1001433d3c9962872618c4223763e38"
+        "sha256": "a519190f5e9df4017d90fde3caa64f1562ae26856c9496bff1a50a09f069371b"
       },
       "linux-x64": {
         "asset": "remote-desktop-runtime-linux-x64.tar.gz",
-        "sha256": "92d8235b681ee5e3e4ff88e968a2834736c0fd7738212a2ba2214cb86dbccb5d"
+        "sha256": "d76effee698f6e72cb15fdbde6d6ae04501eb111b9369a1b63537adbff0472cc"
       }
     },
     "artifactRelease": {
-      "repository": "your-org/codebot",
-      "tag": "remote-desktop-runtime-1a675ecdf05e7b581279162ec3ffc3fb235681acceb48450aaeb9421d43b1d2c",
-      "inputDigest": "1a675ecdf05e7b581279162ec3ffc3fb235681acceb48450aaeb9421d43b1d2c",
+      "repository": "ibrahimbisen/Open-Bot-Code-",
+      "tag": "remote-desktop-runtime-a9c3a7d6c3addff3773dc49e6a7b90de50654338ae4a0f4825d2d13fbc0afafe",
+      "inputDigest": "a9c3a7d6c3addff3773dc49e6a7b90de50654338ae4a0f4825d2d13fbc0afafe",
       "manifestAsset": "remote-desktop-runtime-manifest.json",
-      "manifestSha256": "4a66653f745d42272c1c1efa5f3b10257d3974967d1f5e1036173a1de82b765a"
+      "manifestSha256": "3ac7caedd50e85287e8fc67df1b867127c5cefe213d5c44a01cf244a63b233b9"
     }
   },
   "bun": {

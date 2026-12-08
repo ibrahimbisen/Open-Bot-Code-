@@ -36,6 +36,7 @@ import {
   type AvatarColor,
   type AvatarHue,
   type AvatarImageInput,
+  agentProviderDescriptor,
   type BusyMessageMode,
   type CreateAgentInput,
   DEFAULT_AGENT_ACCESS,
@@ -1914,6 +1915,10 @@ interface UnreadableStoredAgent {
   id: string | null;
 }
 
+function repairedProviderModel(provider: AgentProviderId): AgentModelId {
+  return agentProviderDescriptor(provider).newAgentModelFamily?.model ?? defaultProviderModel(provider);
+}
+
 function readStoredAgent(value: unknown): ReadStoredAgent | UnreadableStoredAgent {
   if (!isRecord(value)) return { unreadable: "profile", id: null };
   const id = value.id;
@@ -1932,7 +1937,7 @@ function readStoredAgent(value: unknown): ReadStoredAgent | UnreadableStoredAgen
       : reset("provider", undefined);
   const model = isAgentModel(value.model)
     ? value.model
-    : reset("model", provider === undefined ? DEFAULT_AGENT_MODEL : defaultProviderModel(provider));
+    : reset("model", provider === undefined ? DEFAULT_AGENT_MODEL : repairedProviderModel(provider));
   const access =
     value.access === undefined || isAgentAccess(value.access) ? value.access : reset("access", DEFAULT_AGENT_ACCESS);
   const additionalFolders =

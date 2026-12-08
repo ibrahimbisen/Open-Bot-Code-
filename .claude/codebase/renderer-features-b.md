@@ -109,7 +109,7 @@ One line per folder. Details are in the sections below.
 | `updates/scheduled-update-toast.ts`, `updates/idle-restart-toast.ts`, `updates/host-restart-toast.ts` | Toasts |
 | `updates/whats-new-context.tsx`, `updates/WhatsNewOverlay.tsx` | What's-new state and overlay |
 | `updates/whats-new-releases.ts`, `updates/whats-new-history.ts` | Loader and version history |
-| `updates/whats-new-releases.json` (2043 lines), `updates/whats-new/<locale>.json` (14 files) | Release notes: English and translated |
+| `updates/whats-new-releases.json` (2043 lines) | Release notes, in English only |
 
 ### Provider updates (`provider-updates/`)
 
@@ -283,7 +283,7 @@ Settings preference getters (`getAppBehaviorPreference`, `getExternalLinkPrefere
 - What's new:
   - `whats-new-context.tsx` decides when to open the overlay. It calls `load(automatic, version, from)`.
   - `whats-new-history.ts` keeps the last shown version in localStorage (`codebot:whats-new-version`). `claimWhatsNewVersion()` prevents a second display.
-  - `whats-new-releases.ts` loads the English JSON with Vite `?url&no-inline` imports. Translated JSON is fetched for other locales. A missing version falls back to English.
+  - `whats-new-releases.ts` loads the English JSON with a Vite `?url&no-inline` import.
   - Source notes live in `changelog.d/*.md` (see `changelog.d/README.md`).
 
 ### Provider updates
@@ -390,8 +390,7 @@ Settings preference getters (`getAppBehaviorPreference`, `getExternalLinkPrefere
 ### Add a release note
 
 - Add `changelog.d/<branch-name>.md` (`/` becomes `-`). Use the group rules in `docs/RELEASING.md`.
-- Translations: `updates/whats-new/<locale>.json`. Locales come from `TRANSLATED_LOCALES` in `packages/i18n/src/locale.ts`.
-- `scripts/whats-new-translations.ts` builds the locale files. `.github/workflows/ci.yml` and `.github/workflows/release.yml` run `bun scripts/whats-new-translations.ts`. There is no `package.json` script for it.
+- The dialog is English only. Do not add translated note files.
 
 ### Add a file preview kind
 

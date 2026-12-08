@@ -24,13 +24,13 @@ import {
   toast,
 } from "@codebot/ui";
 import { documentColorScheme } from "@codebot/ui/document-color-scheme";
+import { AgentRowSizeSelect } from "@codebot/ui/features/settings/AgentRowSizeSelect";
 import { AppearanceSelect } from "@codebot/ui/features/settings/AppearanceSelect";
 import type { GeneralSettingsValue } from "@codebot/ui/features/settings/app-settings";
 import { ChatBackgroundSetting } from "@codebot/ui/features/settings/ChatBackgroundSetting";
 import { ChatBubbleStyleSelect } from "@codebot/ui/features/settings/ChatBubbleStyleSelect";
 import { OwnChatColorTrigger } from "@codebot/ui/features/settings/ChatColorSetting";
 import { FontSelect } from "@codebot/ui/features/settings/FontSelect";
-import { LanguageSelect } from "@codebot/ui/features/settings/LanguageSelect";
 import { LogoColorPicker } from "@codebot/ui/features/settings/LogoColorPicker";
 import { ReplyViewSelect, replyViewOf } from "@codebot/ui/features/settings/ReplyViewSelect";
 import { SendShortcutSelect } from "@codebot/ui/features/settings/SendShortcutSelect";
@@ -38,16 +38,18 @@ import { SidebarChatOrderSelect } from "@codebot/ui/features/settings/SidebarCha
 import { useText } from "@codebot/ui/text";
 import { createUniqueId, Show } from "solid-js";
 import { useInstalledFonts } from "../../app-fonts";
-import { useAppearanceChoice } from "../../appearance-choice";
+import { changeAgentRowSize, useAgentRowSize, useAppearanceChoice } from "../../appearance-choice";
 import { setChatBubbleStyle, useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { useI18n } from "../../i18n-context";
 import { useInterfaceSizeChoice } from "../../interface-size";
 import { useLayout } from "../../layout";
 import { useLogoColorChoice } from "../../logo-color";
+import { BrowserSettingsSection } from "./BrowserSettingsSection";
 import { ChatBackdropSetting } from "./ChatBackdropSetting";
 import { ExternalLinkSelect } from "./ExternalLinkSelect";
 import { MotionSwitches } from "./MotionSwitches";
 import { ReplyRuleSetting } from "./ReplyRuleSetting";
+import { WorkingStyleSetting } from "./WorkingStyleSetting";
 
 const interfaceSizeOptions = [...APP_INTERFACE_SIZES];
 const quitGuardOptions = [...QUIT_GUARDS];
@@ -126,6 +128,7 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
               </ItemActions>
             </Item>
             <ReplyRuleSetting />
+            <WorkingStyleSetting />
             <SwitchField
               data-settings-row="settings.compactMessageActions.title"
               checked={props.value.compactMessageActions}
@@ -149,6 +152,7 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
             </Item>
           </ItemGroup>
         </SettingsSection>
+        <BrowserSettingsSection />
       </Show>
 
       <Show when={props.part === "app-behavior"}>
@@ -253,6 +257,7 @@ function AppearanceRows(props: SettingsGeneralTabProps) {
   const logoColor = useLogoColorChoice();
   const bubbleStyle = useChatBubbleStyle();
   const interfaceSize = useInterfaceSizeChoice();
+  const agentRowSize = useAgentRowSize();
   const installedFonts = useInstalledFonts();
   const interfaceFontTitleId = `settings-interface-font-${createUniqueId()}`;
   const codeFontTitleId = `settings-code-font-${createUniqueId()}`;
@@ -350,15 +355,6 @@ function AppearanceRows(props: SettingsGeneralTabProps) {
       </SettingsSection>
       <SettingsSection title={i18n.t("settings.appearance.textTitle")}>
         <ItemGroup class="settings-modal-card">
-          <Item data-settings-row="settings.language.title" class="settings-modal-row">
-            <ItemContent>
-              <ItemTitle>{i18n.t("settings.language.title")}</ItemTitle>
-              <ItemDescription>{i18n.t("settings.language.description")}</ItemDescription>
-            </ItemContent>
-            <ItemActions>
-              <LanguageSelect value={i18n.language()} onChange={i18n.changeLanguage} mount={props.selectMount} />
-            </ItemActions>
-          </Item>
           <Item data-settings-row="settings.interfaceSize.title" class="settings-modal-row">
             <ItemContent>
               <ItemTitle>{i18n.t("settings.interfaceSize.title")}</ItemTitle>
@@ -380,6 +376,15 @@ function AppearanceRows(props: SettingsGeneralTabProps) {
                 </SelectTrigger>
                 <SelectContent mount={props.selectMount} />
               </Select>
+            </ItemActions>
+          </Item>
+          <Item data-settings-row="sidebar.rowSize.title" class="settings-modal-row">
+            <ItemContent>
+              <ItemTitle>{i18n.t("sidebar.rowSize.title")}</ItemTitle>
+              <ItemDescription>{i18n.t("settings.agentRowSize.description")}</ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <AgentRowSizeSelect value={agentRowSize()} onChange={changeAgentRowSize} mount={props.selectMount} />
             </ItemActions>
           </Item>
           <Item data-settings-row="settings.interfaceFont.title" class="settings-modal-row">

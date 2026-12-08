@@ -4,6 +4,7 @@ import type { AppTextKey } from "@codebot/i18n";
 import {
   Bell,
   CircleArrowDown,
+  Cloud,
   Keyboard,
   Mic,
   MousePointer2,
@@ -30,6 +31,7 @@ export type SettingsTab =
   | "agent-dock"
   | "computer-use"
   | "profile"
+  | "cloud-sync"
   | "mobile-connect"
   | "updates"
   | "advanced-features";
@@ -68,6 +70,8 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
         descriptionKey: "settings.compactMessageActions.description",
       },
       { titleKey: "settings.externalLinks.title", descriptionKey: "settings.externalLinks.description" },
+      { titleKey: "settings.browser.agents.title", descriptionKey: "settings.browser.agents.description" },
+      { titleKey: "settings.browser.tabLimit.title", descriptionKey: "settings.browser.tabLimit.description" },
     ],
   },
   {
@@ -87,8 +91,8 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
       { titleKey: "settings.bubbleStyle.title", descriptionKey: "settings.bubbleStyle.description" },
       { titleKey: "settings.chatBackground.title", descriptionKey: "settings.chatBackground.description" },
       { titleKey: "settings.chatBackdrop.title", descriptionKey: "settings.chatBackdrop.description" },
-      { titleKey: "settings.language.title", descriptionKey: "settings.language.description" },
       { titleKey: "settings.interfaceSize.title", descriptionKey: "settings.interfaceSize.description" },
+      { titleKey: "sidebar.rowSize.title", descriptionKey: "settings.agentRowSize.description" },
       { titleKey: "settings.interfaceFont.title", descriptionKey: "settings.interfaceFont.description" },
       { titleKey: "settings.codeFont.title", descriptionKey: "settings.codeFont.description" },
       { titleKey: "settings.backgroundBlur.title", descriptionKey: "settings.backgroundBlur.description" },
@@ -148,6 +152,17 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
     rows: [
       { titleKey: "settings.profile.email.title", descriptionKey: "settings.profile.email.description" },
       { titleKey: "settings.profile.sessions.title", descriptionKey: "settings.profile.sessions.description" },
+    ],
+  },
+  {
+    value: "cloud-sync",
+    titleKey: "cloudSync.title",
+    descriptionKey: "cloudSync.description",
+    icon: Cloud,
+    group: "settings.sections.group.account",
+    rows: [
+      { titleKey: "cloudSync.address.title", descriptionKey: "cloudSync.address.description" },
+      { titleKey: "cloudSync.account.title", descriptionKey: "cloudSync.account.description" },
     ],
   },
   {
@@ -249,7 +264,10 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
     titleKey: "advanced.tab.title",
     descriptionKey: "advanced.tab.description",
     icon: SlidersHorizontal,
-    rows: ADVANCED_FEATURE_IDS.map((id) => ({ titleKey: ADVANCED_FEATURE_TEXT[id].title })),
+    rows: [
+      { titleKey: "advanced.browser.title" },
+      ...ADVANCED_FEATURE_IDS.map((id) => ({ titleKey: ADVANCED_FEATURE_TEXT[id].title })),
+    ],
   },
 ];
 

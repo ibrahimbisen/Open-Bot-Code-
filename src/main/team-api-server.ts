@@ -76,12 +76,15 @@ import {
 import { BROWSER_PROFILES_EVENTS_CAPABILITY } from "@codebot/contracts/team-protocol/browser-profiles-events-v1";
 import { BROWSER_PROFILES_CAPABILITY } from "@codebot/contracts/team-protocol/browser-profiles-v1";
 import { BROWSER_PROXIES_CAPABILITY } from "@codebot/contracts/team-protocol/browser-proxies-v1";
+import { BROWSER_SWITCH_CAPABILITY } from "@codebot/contracts/team-protocol/browser-switch-v1";
+import { BROWSER_TAB_LIMIT_CAPABILITY } from "@codebot/contracts/team-protocol/browser-tab-limit-v1";
 import { BROWSER_USER_CONTROL_CAPABILITY } from "@codebot/contracts/team-protocol/browser-user-control-v1";
 import { CACHE_EXPIRY_COMPACTION_CAPABILITY } from "@codebot/contracts/team-protocol/cache-expiry-compaction-v1";
 import { CHANNEL_COMPACT_AVAILABILITY_CAPABILITY } from "@codebot/contracts/team-protocol/channel-compact-availability-v1";
 import { CHANNEL_FOLDERS_CAPABILITY } from "@codebot/contracts/team-protocol/channel-folders-v1";
 import { CHAT_COLORS_CAPABILITY } from "@codebot/contracts/team-protocol/chat-colors-v1";
 import { CLAUDE_API_KEY_CAPABILITY } from "@codebot/contracts/team-protocol/claude-api-key-v1";
+import { CLAUDE_CHROME_CAPABILITY } from "@codebot/contracts/team-protocol/claude-chrome-v1";
 import { CLAUDE_COMPACT_WINDOW_CAPABILITY } from "@codebot/contracts/team-protocol/claude-compact-window-v1";
 import { CLAUDE_USER_SETUP_CAPABILITY } from "@codebot/contracts/team-protocol/claude-user-setup-v1";
 import {
@@ -235,6 +238,7 @@ import {
   HOST_APPEARANCE_EVENT,
   type HostAppearanceEvent,
 } from "@codebot/contracts/team-protocol/host-appearance-v1";
+import { HOST_BORROW_CAPABILITY } from "@codebot/contracts/team-protocol/host-borrow-v1";
 import { HOST_PERSONALITY_CAPABILITY } from "@codebot/contracts/team-protocol/host-personality-v1";
 import { HOST_SIGNAL_HOME_CAPABILITY } from "@codebot/contracts/team-protocol/host-signal-home-v1";
 import {
@@ -244,11 +248,13 @@ import {
 } from "@codebot/contracts/team-protocol/host-update-v1";
 import { HOST_VOICE_MODEL_CAPABILITY } from "@codebot/contracts/team-protocol/host-voice-model-v1";
 import { teamHttpCodec } from "@codebot/contracts/team-protocol/http-codecs";
+import { LEFTOVER_LIMITS_CAPABILITY } from "@codebot/contracts/team-protocol/leftover-limits-v1";
 import { LIBRARY_FOLDERS_EVENTS_CAPABILITY } from "@codebot/contracts/team-protocol/library-folders-events-v1";
 import { LIBRARY_FOLDERS_CAPABILITY } from "@codebot/contracts/team-protocol/library-folders-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@codebot/contracts/team-protocol/live-voice-account-v1";
 import { LIVE_VOICE_CAPABILITY } from "@codebot/contracts/team-protocol/live-voice-v1";
 import { MAC_APPS_LIMIT_CAPABILITY } from "@codebot/contracts/team-protocol/mac-apps-limit-v1";
+import { MACHINE_LOAD_CAPABILITY } from "@codebot/contracts/team-protocol/machine-load-v1";
 import {
   MACHINE_RESOURCES_CAPABILITY,
   type MachineAlertEvent,
@@ -257,12 +263,14 @@ import { MCP_ACCESS_CAPABILITY } from "@codebot/contracts/team-protocol/mcp-acce
 import { MCP_MANY_SERVERS_CAPABILITY } from "@codebot/contracts/team-protocol/mcp-many-servers-v1";
 import { MESSAGE_PINS_CAPABILITY } from "@codebot/contracts/team-protocol/message-pins-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "@codebot/contracts/team-protocol/mistral-code-sign-in-v1";
+import { MODEL_NAMES_CAPABILITY } from "@codebot/contracts/team-protocol/model-names-v1";
 import { MODEL_STEERING_CAPABILITY } from "@codebot/contracts/team-protocol/model-steering-v1";
 import { MODEL_VISIBILITY_KEPT_CAPABILITY } from "@codebot/contracts/team-protocol/model-visibility-kept-v1";
 import { type OptionalTeamEvent, optionalTeamEvent } from "@codebot/contracts/team-protocol/optional-events";
 import { OWNER_TRANSFER_CAPABILITY } from "@codebot/contracts/team-protocol/owner-transfer-v1";
 import {
   PROJECT_AGENT_PLACEMENT_CAPABILITY,
+  PROJECT_PROVIDER_USE_CAPABILITY,
   PROJECTS_V1_CAPABILITY,
   type ProjectsWireEvent,
 } from "@codebot/contracts/team-protocol/projects-v1";
@@ -276,6 +284,7 @@ import { PROVIDER_ACCOUNT_MODELS_CAPABILITY } from "@codebot/contracts/team-prot
 import { PROVIDER_ACCOUNT_POOL_CAPABILITY } from "@codebot/contracts/team-protocol/provider-account-pool-v1";
 import { PROVIDER_DETECTION_CAPABILITY } from "@codebot/contracts/team-protocol/provider-detection-v1";
 import { PROVIDER_ENVIRONMENT_CAPABILITY } from "@codebot/contracts/team-protocol/provider-environment-v1";
+import { PROVIDER_INSTANCES_CAPABILITY } from "@codebot/contracts/team-protocol/provider-instances-v1";
 import { PROVIDER_MANY_ACCOUNTS_CAPABILITY } from "@codebot/contracts/team-protocol/provider-many-accounts-v1";
 import { PROVIDER_USE_CAPABILITY } from "@codebot/contracts/team-protocol/provider-use-v1";
 import { PROVIDERS_V8_CAPABILITY } from "@codebot/contracts/team-protocol/providers-v8";
@@ -340,6 +349,7 @@ import { encodeTeamProtocolV8BaseCurrentEvent } from "@codebot/contracts/team-pr
 import { TEAM_PROTOCOL_V10, type TeamProtocolSupportV10 } from "@codebot/contracts/team-protocol/v10";
 import { VOICE_TRANSCRIPTION_CAPABILITY } from "@codebot/contracts/team-protocol/voice-transcription-v1";
 import { WHATSAPP_READ_ONLY_CAPABILITY } from "@codebot/contracts/team-protocol/whatsapp-read-only-v1";
+import { WORKING_STYLE_CAPABILITY } from "@codebot/contracts/team-protocol/working-style-v1";
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@codebot/contracts/team-protocol/workspace-only-process-limit-v1";
 import { isFixedSourceText, sourceText } from "@codebot/i18n/source";
 import { createCodeBotLogger, toLogValue } from "@codebot/logging";
@@ -436,12 +446,15 @@ import { routeBitwardenConnector } from "./team-api/route-bitwarden-connector";
 import { hiddenTabTest, routeBrowser, visibleControlState } from "./team-api/route-browser";
 import { routeBrowserProfiles } from "./team-api/route-browser-profiles";
 import { routeBrowserProxies } from "./team-api/route-browser-proxies";
+import { routeBrowserSwitch } from "./team-api/route-browser-switch";
+import { routeBrowserTabLimit } from "./team-api/route-browser-tab-limit";
 import { routeBrowsingMemory } from "./team-api/route-browsing-memory";
 import { routeCacheExpiryCompaction } from "./team-api/route-cache-expiry-compaction";
 import { routeChannelFolders } from "./team-api/route-channel-folders";
 import { routeChannels } from "./team-api/route-channels";
 import { chatColorsOf, routeChatColors, visibleChatColors } from "./team-api/route-chat-colors";
 import { routeChannelCompactAvailability, routeChatHistory } from "./team-api/route-chat-history";
+import { routeClaudeChrome } from "./team-api/route-claude-chrome";
 import { routeClaudeCompactWindow } from "./team-api/route-claude-compact-window";
 import { routeClaudeUserSetup } from "./team-api/route-claude-user-setup";
 import { routeClientBrowser } from "./team-api/route-client-browser";
@@ -464,6 +477,7 @@ import { routeGithubSkills } from "./team-api/route-github-skills";
 import { routeHermesImport } from "./team-api/route-hermes-import";
 import { routeHostAdmin } from "./team-api/route-host-admin";
 import { routeHostAppearance } from "./team-api/route-host-appearance";
+import { routeHostBorrow } from "./team-api/route-host-borrow";
 import { routeHostKeyRotation } from "./team-api/route-host-key-rotation";
 import { routeHostPersonality } from "./team-api/route-host-personality";
 import { routeHostRestart } from "./team-api/route-host-restart";
@@ -474,10 +488,12 @@ import { routeHostUpdate } from "./team-api/route-host-update";
 import { routeHostVoiceModel } from "./team-api/route-host-voice-model";
 import { routeInstanceTransfer } from "./team-api/route-instance-transfer";
 import { routeInstanceTransferChunks } from "./team-api/route-instance-transfer-chunks";
+import { routeLeftoverLimits } from "./team-api/route-leftover-limits";
 import { routeLibraryFolders } from "./team-api/route-library-folders";
 import { routeLiveActivityPush } from "./team-api/route-live-activity-push";
 import { liveVoiceWireEvent, routeLiveVoice, TeamLiveVoiceSessions } from "./team-api/route-live-voice";
 import { routeLocalServers } from "./team-api/route-local-servers";
+import { routeMachineLoad } from "./team-api/route-machine-load";
 import { routeMachineResources } from "./team-api/route-machine-resources";
 import { routeMcpServers } from "./team-api/route-mcp";
 import { routeMcpAccess } from "./team-api/route-mcp-access";
@@ -506,6 +522,7 @@ import { routeProviderDefault } from "./team-api/route-provider-default";
 import { routeProviderDetection } from "./team-api/route-provider-detection";
 import { routeProviderEnvironment } from "./team-api/route-provider-environment";
 import { routeProviderHostSignIn } from "./team-api/route-provider-host-sign-in";
+import { routeProviderInstances } from "./team-api/route-provider-instances";
 import { routeProviderSignOut } from "./team-api/route-provider-sign-out";
 import { routeProviderUsageReset } from "./team-api/route-provider-usage-reset";
 import { routeProviderUse } from "./team-api/route-provider-use";
@@ -542,6 +559,7 @@ import { routeWhatsAppStatusReactions } from "./team-api/route-whatsapp-status-r
 import { routeWhatsAppWorkingMessage } from "./team-api/route-whatsapp-working-message";
 import { routeWorkflowFolders } from "./team-api/route-workflow-folders";
 import { routeWorkflows } from "./team-api/route-workflows";
+import { routeWorkingStyle } from "./team-api/route-working-style";
 import { routeWorkspaceDirectory } from "./team-api/route-workspace-directory";
 import { UNSERVED_TEAM_CAPABILITIES } from "./team-api/unserved-capabilities";
 import { visibleWorkflowIds } from "./team-api/workflow-visibility";
@@ -1303,6 +1321,7 @@ export class TeamApiServer {
       )
         return;
       if ((await routeMachineResources(context, this.#options.machine)) === "handled") return;
+      if ((await routeMachineLoad(context, this.#options.machine, this.#options.hostBorrow)) === "handled") return;
       if ((await routeBackgroundProcesses(context, this.#options.backgroundProcesses, hidden)) === "handled") return;
       if ((await routeAgentAdmin(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeAgentHostSettings(context, this.#options.admin, hidden)) === "handled") return;
@@ -1396,6 +1415,7 @@ export class TeamApiServer {
       if ((await routeHostAppearance(context, this.#options.admin)) === "handled") return;
       if ((await routeHostUpdate(context, this.#options.admin)) === "handled") return;
       if ((await routeHostTimezone(context, this.#options.admin)) === "handled") return;
+      if ((await routeLeftoverLimits(context, this.#options.leftover)) === "handled") return;
       if ((await routeHostVoiceModel(context, this.#options.admin)) === "handled") return;
       if ((await routeHostSignalHome(context, this.#options.admin)) === "handled") return;
       if ((await routeHostTurnLimits(context, this.#options.admin)) === "handled") return;
@@ -1409,10 +1429,14 @@ export class TeamApiServer {
       if ((await routeBrowsingMemory(context, this.#options.admin)) === "handled") return;
       if ((await routePromptCacheTtl(context, this.#options.admin)) === "handled") return;
       if ((await routeClaudeUserSetup(context, this.#options.admin)) === "handled") return;
+      if ((await routeClaudeChrome(context, this.#options.admin)) === "handled") return;
       if ((await routeClaudeCompactWindow(context, this.#options.admin)) === "handled") return;
       if ((await routeCacheExpiryCompaction(context, this.#options.admin)) === "handled") return;
       if ((await routeAdvancedFeatures(context, this.#options.admin)) === "handled") return;
+      if ((await routeBrowserSwitch(context, this.#options.admin)) === "handled") return;
+      if ((await routeBrowserTabLimit(context, this.#options.admin)) === "handled") return;
       if ((await routeProviderEnvironment(context, this.#options.admin)) === "handled") return;
+      if ((await routeProviderInstances(context, this.#options.admin)) === "handled") return;
       if ((await routeProviderDetection(context, this.#options.admin)) === "handled") return;
       if ((await routeModelVisibility(context, this.#options.admin)) === "handled") return;
       if ((await routeProviderDefault(context, this.#options.admin)) === "handled") return;
@@ -1493,6 +1517,8 @@ export class TeamApiServer {
       if ((await routeExplorer(context, this.#options.explorer, this.#options.projects)) === "handled") return;
       if ((await routeSlashCommands(context, this.#options.slashCommands)) === "handled") return;
       if ((await routeReplies(context, this.#options.replies)) === "handled") return;
+      if ((await routeWorkingStyle(context, this.#options.workingStyle)) === "handled") return;
+      if ((await routeHostBorrow(context, this.#options.hostBorrow, this.#options.signInRelay)) === "handled") return;
       if ((await this.#routeEvents(context)) === "handled") return;
       if ((await routeAgentImport(context, this.#options.agentImport, newAgentHidden)) === "handled") return;
       if ((await routeHermesImport(context, this.#options.hermesImport, newAgentHidden)) === "handled") return;
@@ -2897,6 +2923,8 @@ export class TeamApiServer {
         if (capability === STORAGE_CHANNEL_CAPABILITY)
           return this.#options.storage !== undefined && this.#options.channels !== undefined;
         if (capability === MACHINE_RESOURCES_CAPABILITY) return this.#options.machine !== undefined;
+        if (capability === MACHINE_LOAD_CAPABILITY)
+          return this.#options.machine !== undefined && this.#options.hostBorrow !== undefined;
         if (capability === SERVER_SAFE_MODE_CAPABILITY) return false;
         if (capability === EXPLORER_CAPABILITY) return this.#options.explorer !== undefined;
         if (capability === BACKGROUND_PROCESSES_CAPABILITY) return this.#options.backgroundProcesses !== undefined;
@@ -2995,15 +3023,24 @@ export class TeamApiServer {
         if (capability === PROMPT_CACHE_TTL_CAPABILITY || capability === PROMPT_CACHE_TTL_PI_CAPABILITY)
           return this.#options.admin?.promptCacheTtl !== undefined;
         if (capability === CLAUDE_USER_SETUP_CAPABILITY) return this.#options.admin?.claudeUserSetup !== undefined;
+        if (capability === CLAUDE_CHROME_CAPABILITY) return this.#options.admin?.claudeChrome !== undefined;
         if (capability === CLAUDE_COMPACT_WINDOW_CAPABILITY)
           return this.#options.admin?.claudeCompactWindow !== undefined;
+        if (capability === BROWSER_SWITCH_CAPABILITY) return this.#options.admin?.browserSwitch !== undefined;
+        if (capability === BROWSER_TAB_LIMIT_CAPABILITY) return this.#options.admin?.browserTabLimit !== undefined;
         if (capability === ADVANCED_FEATURES_CAPABILITY) return this.#options.admin?.advancedFeatures !== undefined;
         if (capability === CACHE_EXPIRY_COMPACTION_CAPABILITY)
           return this.#options.admin?.cacheExpiryCompaction !== undefined;
         if (capability === PROVIDER_ENVIRONMENT_CAPABILITY)
           return this.#options.admin?.providerEnvironment !== undefined;
+        if (capability === PROVIDER_INSTANCES_CAPABILITY) return this.#options.admin?.providerInstances !== undefined;
+        if (capability === LEFTOVER_LIMITS_CAPABILITY) return this.#options.leftover !== undefined;
         if (capability === PROVIDER_DETECTION_CAPABILITY) return this.#options.admin?.providerDetection !== undefined;
-        if (capability === MODEL_VISIBILITY_CAPABILITY || capability === MODEL_VISIBILITY_KEPT_CAPABILITY)
+        if (
+          capability === MODEL_VISIBILITY_CAPABILITY ||
+          capability === MODEL_VISIBILITY_KEPT_CAPABILITY ||
+          capability === MODEL_NAMES_CAPABILITY
+        )
           return this.#options.admin?.modelVisibility !== undefined;
         if (capability === PROVIDER_DEFAULT_CAPABILITY) return this.#options.admin?.defaultProvider !== undefined;
         if (capability === AGENT_ACCESS_CAPABILITY) return this.#options.agentAccess !== undefined;
@@ -3033,11 +3070,17 @@ export class TeamApiServer {
         if (capability === WORKFLOW_FOLDERS_CAPABILITY)
           return this.#options.workflows !== undefined && this.#options.workflowFolders !== undefined;
         if (capability === CRM_CAPABILITY) return this.#options.crm !== undefined;
-        if (capability === PROJECTS_V1_CAPABILITY || capability === PROJECT_AGENT_PLACEMENT_CAPABILITY)
+        if (
+          capability === PROJECTS_V1_CAPABILITY ||
+          capability === PROJECT_AGENT_PLACEMENT_CAPABILITY ||
+          capability === PROJECT_PROVIDER_USE_CAPABILITY
+        )
           return this.#options.projects !== undefined;
         if (capability === SLASH_COMMANDS_CAPABILITY) return this.#options.slashCommands !== undefined;
         if (capability === REPLY_RULE_CAPABILITY || capability === TURN_STEP_DETAILS_CAPABILITY)
           return this.#options.replies !== undefined;
+        if (capability === WORKING_STYLE_CAPABILITY) return this.#options.workingStyle !== undefined;
+        if (capability === HOST_BORROW_CAPABILITY) return this.#options.hostBorrow !== undefined;
         if (capability === WORKFLOWS_GITHUB_CAPABILITY) return this.#options.workflows?.github !== undefined;
         if (capability === WORKFLOWS_MEDIA_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOWS_SUNRA_CAPABILITY) return this.#options.workflows !== undefined;
@@ -3286,6 +3329,7 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
   if (event.type === "host-turn-limits-changed") return HOST_TURN_LIMITS_EVENTS_CAPABILITY;
   if (event.type === "library-folders-changed") return LIBRARY_FOLDERS_EVENTS_CAPABILITY;
   if (event.type === "usage-credits-changed") return USAGE_CREDITS_CAPABILITY;
+  if (event.type === "leftover-reminder") return LEFTOVER_LIMITS_CAPABILITY;
   if (event.type === "turn-progress") return TEAM_AGENT_ACTIVITY_CAPABILITY;
   if (event.type === "runtime-snapshot") return "agent-runtime-snapshots";
   if (event.type === "sidebar-layout-changed") return "sidebar-layout";

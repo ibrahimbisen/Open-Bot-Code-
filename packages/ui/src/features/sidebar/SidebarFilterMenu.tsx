@@ -1,3 +1,4 @@
+import { AGENT_ROW_SIZES, DEFAULT_AGENT_ROW_SIZE, isAgentRowSize } from "@codebot/contracts/app-appearance";
 import {
   ArrowDownWideNarrow,
   Badge,
@@ -24,12 +25,7 @@ import {
   sidebarToggleFolder,
 } from "./sidebar-list-filter";
 import { useSidebarScope } from "./sidebar-scope";
-import {
-  SIDEBAR_CHAT_ORDER_LABEL,
-  SIDEBAR_CHAT_ORDERS,
-  SIDEBAR_ROW_SIZE_LABEL,
-  SIDEBAR_ROW_SIZES,
-} from "./sidebar-types";
+import { SIDEBAR_CHAT_ORDER_LABEL, SIDEBAR_CHAT_ORDERS, SIDEBAR_ROW_SIZE_LABEL } from "./sidebar-types";
 
 export function MenuMark(props: { on: boolean; mixed?: boolean }) {
   return (
@@ -246,16 +242,15 @@ export function SidebarFilterMenu() {
                       aria-label={t("sidebar.rowSize.title")}
                     >
                       <DropdownMenu.RadioGroup
-                        value={props.rowSize ?? "large"}
+                        value={props.rowSize ?? DEFAULT_AGENT_ROW_SIZE}
                         onChange={(value: string) => {
-                          const size = SIDEBAR_ROW_SIZES.find((candidate) => candidate === value);
-                          if (size) onRowSizeChange()(size);
+                          if (isAgentRowSize(value)) onRowSizeChange()(value);
                         }}
                       >
-                        <For each={SIDEBAR_ROW_SIZES}>
+                        <For each={AGENT_ROW_SIZES}>
                           {(size) => (
                             <DropdownMenu.RadioItem value={size} closeOnSelect>
-                              <MenuMark on={(props.rowSize ?? "large") === size} />
+                              <MenuMark on={(props.rowSize ?? DEFAULT_AGENT_ROW_SIZE) === size} />
                               <span>{t(SIDEBAR_ROW_SIZE_LABEL[size])}</span>
                             </DropdownMenu.RadioItem>
                           )}

@@ -145,12 +145,15 @@ export const messages = defineMessages("error.team", {
   "error.team.browsingMemoryUnsupported": "Learning from browsing is not supported by this connection.",
   "error.team.promptCacheTtlUnsupported": "The prompt cache time is not supported by this connection.",
   "error.team.claudeUserSetupUnsupported": "This connection does not support the Claude Code setup switch.",
+  "error.team.claudeChromeUnsupported": "This connection does not support the Claude in Chrome switch.",
   "error.team.claudeCompactWindowUnsupported": "This connection does not support the Claude compaction size.",
   "error.team.cacheExpiryCompactionUnsupported":
     "This connection does not support compaction before the cache expires.",
   "error.team.mediaApprovalCreditsInvalid": "Enter a whole number of credits from 0 to 100,000.",
   "error.team.providerEnvironmentUnsupported": "This connection does not support provider variables.",
+  "error.team.providerInstancesUnsupported": "This connection does not support provider instances.",
   "error.team.modelVisibilityUnsupported": "The model list is not supported by this connection.",
+  "error.team.modelNamesUnsupported": "This connection does not support model names.",
   "error.team.providerDefaultUnsupported": "The default provider is not supported by this connection.",
   "error.team.agentAccessUnsupported": "Roles are not supported by this connection.",
   "error.team.agentAccessStale": "Someone changed the roles. Open them again and make your change.",
@@ -215,4 +218,12 @@ export const messages = defineMessages("error.team", {
   "error.team.backgroundProcessesUnsupported": "Background processes are not supported by this connection.",
   "error.team.providerUseUnsupported": "Turning providers on and off is not supported by this connection.",
   "error.team.providerUseInvalid": "This provider does not have an on/off switch.",
+  "error.team.leftoverUnsupported": "Leftover limits are not supported by this connection.",
+  "error.team.leftoverJobNotFound": "This job is no longer in the list.",
+  "error.team.leftoverAgentNotFound": "This agent is not on this server.",
+  "error.team.leftoverNoAccess": "You cannot send messages to this agent.",
+  "error.team.leftoverNotOwnAccount":
+    "This agent does not use only your own account. A job runs only on your own account, never on the account of another person.",
+  "error.team.leftoverBelowFloor": "Less than {floor}% is left. Jobs start only above this floor.",
+  "error.team.leftoverTooManyJobs": "The list is full. It can have {limit} jobs.",
 });

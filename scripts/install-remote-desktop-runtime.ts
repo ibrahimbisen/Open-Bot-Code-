@@ -75,11 +75,25 @@ export async function installRemoteDesktopRuntime(
 
   const archiveAsset = findAsset(githubRelease, artifact.asset);
   const archiveBytes = await download(fetchImpl, archiveAsset.browser_download_url, "Runtime asset");
-  if (sha256(archiveBytes) !== artifact.sha256) throw new Error(`The ${target} runtime archive checksum is invalid.`);
+  await installRemoteDesktopRuntimeArchive({ archiveBytes, expectedSha256: artifact.sha256, outputRoot, target, lock });
+  logger.info(`Installed the pinned ${target} remote desktop runtime.`);
+  return "installed";
+}
 
+export async function installRemoteDesktopRuntimeArchive(input: {
+  archiveBytes: Buffer;
+  expectedSha256: string;
+  outputRoot: string;
+  target: RemoteDesktopTarget;
+  lock: NativeRuntimeLock;
+}): Promise<void> {
+  const { archiveBytes, outputRoot, target, lock } = input;
+  if (sha256(archiveBytes) !== input.expectedSha256) {
+    throw new Error(`The ${target} runtime archive checksum is invalid.`);
+  }
   const temporaryRoot = await mkdtemp(join(tmpdir(), "codebot-runtime-install-"));
   try {
-    const archive = join(temporaryRoot, artifact.asset);
+    const archive = join(temporaryRoot, "remote-desktop-runtime.tar.gz");
     const extracted = join(temporaryRoot, "extracted");
     await writeFile(archive, archiveBytes);
     listArchiveEntries(archive);
@@ -93,8 +107,6 @@ export async function installRemoteDesktopRuntime(
   } finally {
     await rm(temporaryRoot, { recursive: true, force: true });
   }
-  logger.info(`Installed the pinned ${target} remote desktop runtime.`);
-  return "installed";
 }
 
 export function validateGitHubRelease(release: GitHubRelease, expectedTag: string): void {

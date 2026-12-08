@@ -8,7 +8,9 @@ import {
   type InvitePreview,
   type InviteSummary,
   isAvatarColor,
+  isLockedScreenAccessState,
   isRemoteControlAccess,
+  type LockedScreenAccessStatus,
   REMOTE_DESKTOP_ERROR_CODES,
   type RemoteControlPolicy,
   type RemoteDesktopConnectResult,
@@ -48,6 +50,7 @@ const REMOTE_DESKTOP_PHASES = ["starting_host", "connecting", "connected", "disc
 const REMOTE_DESKTOP_TRANSPORTS = ["unknown", "p2p", "relay"] as const;
 const SERVER_KINDS = ["local", "remote"] as const;
 const SERVER_STATES = ["online", "connecting", "offline", "error", "incompatible"] as const;
+const SERVER_PLATFORMS = ["darwin", "win32", "linux"] as const;
 const SERVER_ISSUE_CODES = [
   "client_update_required",
   "host_update_required",
@@ -115,6 +118,14 @@ export function decodeRemoteControlPolicy(value: unknown): RemoteControlPolicy {
   const policy = decodeRecord(value, "remote control policy");
   if (!isRemoteControlAccess(policy.access)) throw new Error("Invalid remote control access.");
   return { access: policy.access, askOnHost: requiredBoolean(policy, "askOnHost") };
+}
+
+export function decodeLockedScreenAccessStatus(value: unknown): LockedScreenAccessStatus {
+  const status = decodeRecord(value, "locked screen access");
+  if (!isLockedScreenAccessState(status.state)) throw new Error("Invalid locked screen access state.");
+  if (status.platform !== "darwin" && status.platform !== "win32" && status.platform !== "linux")
+    throw new Error("Invalid locked screen access platform.");
+  return { state: status.state, platform: status.platform };
 }
 
 export function decodeTeamMember(value: unknown): TeamMemberSummary {
@@ -279,6 +290,7 @@ function server(summary: DynamicRecord): ServerSummary {
     thisComputer,
     hidden,
     appearance,
+    platform,
   } = summary;
   if (!isOneOf(SERVER_NOTIFICATION_LEVELS, notificationLevel)) throw new Error("Invalid notificationLevel.");
   if (!isOneOf(SERVER_KINDS, kind)) throw new Error("Invalid kind.");
@@ -295,6 +307,7 @@ function server(summary: DynamicRecord): ServerSummary {
   }
   if (thisComputer !== undefined && thisComputer !== true) throw new Error("Invalid thisComputer.");
   if (hidden !== undefined && !isBoolean(hidden)) throw new Error("Invalid hidden.");
+  if (platform !== undefined && !isOneOf(SERVER_PLATFORMS, platform)) throw new Error("Invalid platform.");
   if (capabilitiesPending !== undefined && capabilitiesPending !== true) {
     throw new Error("Invalid capabilitiesPending.");
   }
@@ -308,6 +321,7 @@ function server(summary: DynamicRecord): ServerSummary {
     state,
     apiUrl: nullableString(summary, "apiUrl"),
     remoteDesktopAvailable: requiredBoolean(summary, "remoteDesktopAvailable"),
+    ...(platform === undefined ? {} : { platform }),
     logoUrl: nullableString(summary, "logoUrl"),
     ...(appearance === undefined ? {} : { appearance: serverAppearance(appearance) }),
     role: role === null ? null : teamRole(role),

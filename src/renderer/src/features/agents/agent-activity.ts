@@ -9,12 +9,23 @@ import { useConversation } from "../conversation/conversation-context";
 import { attentionByAgent, keepEqualRecord } from "./agent-runtime-snapshot";
 import { agentThreadAttention } from "./agent-thread-attention";
 import { useAgents } from "./agents-context";
+import { runningProcessCounts } from "./background-activity";
 import { runningSubagentCounts, type SubagentList } from "./running-subagents";
 
 export function createAgentActivity() {
   const { agentList } = useAgents();
-  const { activeTurns, subagentTurns, queues, failedTurns, usageLimits, pendingPrompts, pendingApprovals, approvals } =
-    useTurns();
+  const {
+    activeTurns,
+    subagentTurns,
+    subagentCounts,
+    backgroundProcesses,
+    queues,
+    failedTurns,
+    usageLimits,
+    pendingPrompts,
+    pendingApprovals,
+    approvals,
+  } = useTurns();
   const { unreadReplies, recentReplies } = useConversation();
   const agentTasks = useAgentTasks();
   const subagentLists = useSubagentLists();
@@ -69,12 +80,17 @@ export function createAgentActivity() {
       runningSubagentCounts({
         agentIds: agentList().map((agent) => agent.id),
         subagentTurns: subagentTurns(),
+        reported: subagentCounts(),
         lists: subagentLists,
       }),
     ),
   );
 
-  return { workingTurns, agentStates, agentMoods, agentSubagents };
+  const agentProcesses = createMemo((previous?: Record<string, number>) =>
+    keepPrevious(previous, runningProcessCounts(backgroundProcesses())),
+  );
+
+  return { workingTurns, agentStates, agentMoods, agentSubagents, agentProcesses };
 }
 
 export function useSubagentLists(): (agentId: string) => Iterable<SubagentList> {

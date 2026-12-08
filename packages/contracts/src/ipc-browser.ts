@@ -18,6 +18,10 @@ export interface BrowserTab {
   canGoBack?: boolean;
   canGoForward?: boolean;
   httpSignIn?: BrowserHttpSignIn;
+  lastUsedAt?: number;
+  shown?: true;
+  sleeping?: true;
+  userOpened?: true;
 }
 
 export interface BrowserPermissionRequest {

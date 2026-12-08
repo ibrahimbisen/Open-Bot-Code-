@@ -6,9 +6,10 @@ import {
 } from "@codebot/contracts/app-appearance";
 import { CODEBOT_DARK_PALETTE, CODEBOT_LIGHT_PALETTE } from "@codebot/contracts/app-theme-defaults";
 import type { AppTextKey } from "@codebot/i18n";
-import { RadioGroup, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@codebot/ui";
 import type { JSX } from "@solidjs/web";
 import { createMemo, For, Show } from "solid-js";
+import { RadioGroup } from "../../complex";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../select";
 import { useText } from "../../text";
 
 export type AppearanceSelectValue = AppAppearance | `palette:${string}`;

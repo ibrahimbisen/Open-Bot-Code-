@@ -28,6 +28,7 @@ import {
   isKeyAccountSupport,
   type ProviderAccountSupport,
   type ProviderHomeAccountSupport,
+  type ProviderInstanceLaunch,
   requireProviderDriver,
 } from "./../provider-drivers";
 import type { ProviderTempOptions } from "./../provider-temp";
@@ -36,6 +37,7 @@ import { stopProcessTree } from "../windows-process-tree";
 import { usageWindowResetSince } from "./account-usage";
 import { captureBrowser, signInPageByCodeBot } from "./browser-capture";
 import { type CliCodeLogin, type CliCodePrompt, pasteCodeLoginSupported, startCliCodeLogin } from "./cli-code-login";
+import { ownedByPerson } from "./person-accounts";
 import type { ProviderAccountStore, StoredProviderAccount } from "./provider-account-store";
 import { ProviderProcessFailed, waitForSignInProcess, waitForSuccessfulProcess } from "./provider-status";
 import { providerLabel } from "./thread-items";
@@ -88,7 +90,10 @@ export interface ProviderAccountsHost {
     cli: AgentCliInfo,
     accountEnvironment: Readonly<Record<string, string>>,
     longStart?: boolean,
+    accountVariables?: Readonly<Record<string, string>>,
   ): Effect.Effect<{ client: AgentClient; account: NonNullable<AccountReadResult["account"]> }, ProviderAccountFailed>;
+  instance?(provider: AgentProviderId, accountId: string): ProviderInstanceLaunch | null;
+  instanceRemoved?(provider: AgentProviderId, accountId: string): Effect.Effect<void>;
   stopClient(client: AgentClient): Effect.Effect<void>;
   agentClient(provider: AgentProviderId, accountId: string): AgentClient | null;
   isAccountBusy(provider: AgentProviderId, accountId: string): boolean;
@@ -142,8 +147,80 @@ export class ProviderAccounts {
     if (isKeyAccountSupport(support))
       return support.keyEnvironment(this.#host.accountKey(account.provider, account.id) ?? "");
     const key = isKeyAccount(account) ? this.#host.apiKey(account.provider) : null;
-    return { [support.homeVariable]: this.#store.home(account), ...(key ? { ANTHROPIC_API_KEY: key } : {}) };
+    return {
+      ...this.variables(account),
+      [support.homeVariable]: this.#store.home(account),
+      ...(key ? { ANTHROPIC_API_KEY: key } : {}),
+    };
   }
+
+  #instance(account: StoredProviderAccount): ProviderInstanceLaunch | null {
+    return this.#host.instance?.(account.provider, account.id) ?? null;
+  }
+
+  variables(account: StoredProviderAccount): Readonly<Record<string, string>> {
+    return this.#instance(account)?.variables ?? {};
+  }
+
+  instanceRevision(account: StoredProviderAccount): string | null {
+    return this.#instance(account)?.revision ?? null;
+  }
+
+  cliFor(account: StoredProviderAccount, cli: AgentCliInfo): AgentCliInfo {
+    const instance = this.#instance(account);
+    if (!instance || (instance.cliPath === null && instance.launchArguments.length === 0)) return cli;
+    if (instance.cliPath === null) return { ...cli, launchArguments: instance.launchArguments };
+    const { launchPath: _launchPath, incomplete: _incomplete, ...rest } = cli;
+    return { ...rest, executable: instance.cliPath, launchArguments: instance.launchArguments };
+  }
+
+  #authenticate(account: StoredProviderAccount, cli: AgentCliInfo, longStart?: boolean) {
+    return this.#host.authenticate(
+      account.provider,
+      this.cliFor(account, cli),
+      this.environment(account),
+      longStart,
+      this.variables(account),
+    );
+  }
+
+  readonly addInstance = Effect.fn("ProviderAccounts.addInstance")(function* (
+    this: ProviderAccounts,
+    provider: AgentProviderId,
+    label: string | null,
+  ) {
+    const name = providerLabel(provider);
+    const support = this.#support(provider);
+    if (!support || isKeyAccountSupport(support))
+      return yield* accountFailure(sourceText("error.provider.accountsUnsupported", { provider: name }));
+    const created = yield* this.#store
+      .create(provider)
+      .pipe(Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause })));
+    if (!created)
+      return yield* accountFailure(
+        sourceText("error.provider.accountLimit", { provider: name, limit: MAX_PROVIDER_ACCOUNTS }),
+      );
+    if (label)
+      yield* this.#store
+        .rename(provider, created.id, label)
+        .pipe(Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause })));
+    this.#setState(created.id, { state: "checking", message: null });
+    return created.id;
+  }).bind(this);
+
+  readonly instanceChanged = Effect.fn("ProviderAccounts.instanceChanged")(function* (
+    this: ProviderAccounts,
+    provider: AgentProviderId,
+    accountId: string,
+  ) {
+    const account = this.account(provider, accountId);
+    if (!account || this.#signIns.has(account.id)) return;
+    this.#usage.delete(account.id);
+    this.#usageGate(account.id).reset();
+    this.#models.delete(account.id);
+    yield* this.#startCheck(account);
+    this.#host.changed();
+  }).bind(this);
 
   supported(provider: AgentProviderId): boolean {
     return this.#support(provider) !== undefined;
@@ -173,6 +250,7 @@ export class ProviderAccounts {
       ...this.#store
         .list(provider)
         .filter((account) => !isKeyAccount(account) || !this.#host.defaultUsesApiKey(provider))
+        .filter((account) => !ownedByPerson(account.id))
         .map((account) => {
           const state = this.#states.get(account.id);
           const models = this.#models.get(account.id);
@@ -242,6 +320,7 @@ export class ProviderAccounts {
       account = stored;
     }
     const command = support.signIn;
+    const accountCli = this.cliFor(account, cli);
     const codeSignIn = code ? support.codeSignIn : undefined;
     if (!added && !codeSignIn && "kind" in command) {
       if (this.#host.isAccountBusy(provider, account.id))
@@ -263,10 +342,14 @@ export class ProviderAccounts {
       Effect.gen({ self: this }, function* () {
         if (code && codeSignIn) {
           const { argv, closeInput, pipedInput } = codeSignIn.command;
-          const env = { ...cliPathEnvironment(cli), ...codeSignIn.command.env(cli), ...this.environment(account) };
+          const env = {
+            ...cliPathEnvironment(accountCli),
+            ...codeSignIn.command.env(accountCli),
+            ...this.environment(account),
+          };
           const login = yield* startCliCodeLogin({
             flow: codeSignIn.flow,
-            executable: cli.executable,
+            executable: accountCli.executable,
             argv: typeof argv === "function" ? argv({ ...process.env, ...env }) : argv,
             env,
             timeoutMs: codeSignIn.command.timeoutMs,
@@ -285,9 +368,9 @@ export class ProviderAccounts {
         }
         if ("kind" in command) {
           const login = yield* startAcpAuthentication({
-            executable: cli.executable,
+            executable: accountCli.executable,
             argv: command.argv,
-            env: { ...cliPathEnvironment(cli), ...command.env, ...this.environment(account) },
+            env: { ...cliPathEnvironment(accountCli), ...command.env, ...this.environment(account) },
             methodId: command.methodId,
             timeoutMs: command.timeoutMs,
             ...(added ? {} : { logout: true }),
@@ -297,15 +380,15 @@ export class ProviderAccounts {
           return yield* login.done;
         }
         const browser = signInPageByCodeBot(onHost, command) ? yield* captureBrowser(openExternal) : {};
-        const target = cliSpawnTarget(cli.executable, command.argv);
+        const target = cliSpawnTarget(accountCli.executable, command.argv);
         const child = yield* Effect.acquireRelease(
           Effect.sync(() =>
             spawn(target.command, target.args, {
               cwd: process.cwd(),
               env: {
                 ...process.env,
-                ...cliPathEnvironment(cli),
-                ...command.env(cli),
+                ...cliPathEnvironment(accountCli),
+                ...command.env(accountCli),
                 ...this.environment(account),
                 ...browser,
               },
@@ -559,6 +642,18 @@ export class ProviderAccounts {
     this.#host.changed();
   }).bind(this);
 
+  personRows(): { provider: AgentProviderId; id: string; label: string | null; state: ProviderAccountState }[] {
+    return this.#store
+      .list()
+      .filter((account) => ownedByPerson(account.id))
+      .map((account) => ({
+        provider: account.provider,
+        id: account.id,
+        label: account.label,
+        state: this.#states.get(account.id)?.state ?? "checking",
+      }));
+  }
+
   planAccounts(provider: AgentProviderId): string[] {
     if (!this.#support(provider)) return [];
     return this.#store
@@ -589,6 +684,7 @@ export class ProviderAccounts {
     yield* this.#store
       .remove(account)
       .pipe(Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause })));
+    yield* this.#host.instanceRemoved?.(provider, account.id) ?? Effect.void;
     this.#forget(account.id);
     this.#host.changed();
   }).bind(this);
@@ -779,7 +875,7 @@ export class ProviderAccounts {
     const running = this.#host.agentClient(provider, accountId);
     if (running) return yield* reset(running);
     return yield* Effect.acquireUseRelease(
-      this.#host.authenticate(provider, cli, this.environment(account)),
+      this.#authenticate(account, cli),
       ({ client }) => reset(client),
       ({ client }) => this.#host.stopClient(client),
     );
@@ -819,7 +915,7 @@ export class ProviderAccounts {
         });
     }
     yield* Effect.acquireUseRelease(
-      this.#host.authenticate(provider, cli, this.environment(account), true),
+      this.#authenticate(account, cli, true),
       ({ client, account: signedIn }) =>
         Effect.gen({ self: this }, function* () {
           const email = signedIn.email ?? null;
@@ -878,7 +974,7 @@ export class ProviderAccounts {
     const cli = this.#host.cli(account.provider);
     if (!cli) return null;
     return yield* Effect.acquireUseRelease(
-      this.#host.authenticate(account.provider, cli, this.environment(account)),
+      this.#authenticate(account, cli),
       ({ client }) =>
         Effect.gen({ self: this }, function* () {
           return yield* this.#storeUsage(account, client, yield* this.#host.readUsage(client, model));

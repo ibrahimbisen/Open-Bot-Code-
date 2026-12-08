@@ -5,7 +5,7 @@ import { landingPageText } from "../../lib/landing-page-text";
 import { loadPageText } from "../../lib/page-text";
 
 export const Route = createFileRoute("/download/")({
-  loader: () => loadPageText("en", landingPageText),
+  loader: () => loadPageText(landingPageText),
   head: async ({ match }) => {
     const { downloadPageHead } = await import("../../lib/download-pages");
     return downloadPageHead("hub", match.context.siteUrl);

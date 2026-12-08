@@ -5,19 +5,24 @@ import { join, resolve } from "node:path";
 import {
   DEFAULT_REPLY_RULE,
   effectiveReplyRule,
+  PROJECT_LIMITS,
   TURN_STEP_DETAIL_LIMITS,
   type TurnStepDetail,
 } from "@codebot/contracts/ipc";
 import { createFormat, translateFor } from "@codebot/i18n";
 import { redactText } from "@codebot/logging";
+import { Effect } from "effect";
 import { turnActivityCounts, turnSummaryLine } from "../packages/ui/src/features/conversation/turn-summary";
 import { replyRuleInstruction } from "../src/backend/agent/reply-rule";
 import { traceStepFacts } from "../src/backend/agent/trace-step-facts";
 import { stepDetail, stepDetailBytes, withinTurnBudget } from "../src/backend/agent/turn-step-details";
 import type { ThreadItem } from "../src/backend/protocol";
 import { TurnStepDetailsStore } from "../src/backend/turn-step-details-store";
+import { REPLY_RULE_PREFERENCE_FILE, ReplyRulePreferenceStore } from "../src/main/reply-rule-preference-store";
 
 const OUT = resolve(import.meta.dirname, "../.codebot-build/short-replies");
+const EARLIER_DEFAULT =
+  "I read your replies quickly, between other work, and I am not an expert in most topics. Long or technical replies cost me time and I end up asking you to say it again simpler. So write what I need to know or do next, in everyday words, and leave the rest for my next question. Give more when I ask for it, or when leaving it out would cause a mistake.";
 const SECRET = "sk-live-1234567890abcdefghijkl";
 
 interface Check {
@@ -84,7 +89,8 @@ await check("The default reply rule is the first instruction line", () => {
   const lines = replyRuleInstruction(undefined);
   assert.equal(lines.length, 1);
   assert.ok(lines[0]?.includes(DEFAULT_REPLY_RULE));
-  assert.ok(DEFAULT_REPLY_RULE.startsWith("I read your replies quickly"));
+  assert.ok(DEFAULT_REPLY_RULE.startsWith("I read your replies extremely quickly"));
+  assert.ok(DEFAULT_REPLY_RULE.length <= PROJECT_LIMITS.replyRule);
 });
 
 await check("A custom rule replaces the default and an empty rule sends none", () => {
@@ -152,6 +158,23 @@ await check("The turn byte budget drops outputs but keeps the step", () => {
 await mkdir(OUT, { recursive: true });
 const root = await mkdtemp(join(tmpdir(), "codebot-short-replies-e2e-"));
 try {
+  await check("No saved rule gives the new default, and a saved rule stays", async () => {
+    const path = join(root, REPLY_RULE_PREFERENCE_FILE);
+    const loadedRule = async () => {
+      const store = new ReplyRulePreferenceStore(path);
+      await Effect.runPromise(store.load());
+      return effectiveReplyRule(null, store.rule());
+    };
+    assert.equal(await loadedRule(), DEFAULT_REPLY_RULE);
+    const store = new ReplyRulePreferenceStore(path);
+    for (const rule of ["My own rule.", "", EARLIER_DEFAULT]) {
+      await Effect.runPromise(store.set({ rule }));
+      assert.equal(await loadedRule(), rule);
+    }
+    await Effect.runPromise(store.set({ rule: null }));
+    assert.equal(await loadedRule(), DEFAULT_REPLY_RULE);
+  });
+
   await check("Details are stored in a separate file and read lazily by turn and agent", () => {
     const path = join(root, "turn-step-details.db");
     const writer = new TurnStepDetailsStore(path);

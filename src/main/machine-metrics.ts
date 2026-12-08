@@ -6,6 +6,7 @@ import { Effect } from "effect";
 import { readCgroupRoot, readLinuxMemory } from "./server-memory";
 
 const VM_STAT_TIMEOUT_MS = 5_000;
+const GPU_READ_TIMEOUT_MS = 3_000;
 const CPU_FIRST_SAMPLE_MS = 1_000;
 
 interface CpuSample {
@@ -30,6 +31,7 @@ export class MachineMetricsSampler {
   readonly #dataPath: string;
   readonly #platform: NodeJS.Platform;
   #previous: CpuSample | null = null;
+  #gpuMissing = false;
 
   constructor(dataPath: string, platform: NodeJS.Platform = process.platform) {
     this.#dataPath = dataPath;
@@ -37,9 +39,10 @@ export class MachineMetricsSampler {
   }
 
   readonly read = Effect.fn("MachineMetrics.read")(function* (this: MachineMetricsSampler) {
-    const [disk, memory, cpu] = yield* Effect.all([readDisk(this.#dataPath), readMemory(this.#platform), this.#cpu()], {
-      concurrency: "unbounded",
-    });
+    const [disk, memory, cpu, gpu] = yield* Effect.all(
+      [readDisk(this.#dataPath), readMemory(this.#platform), this.#cpu(), this.#gpu()],
+      { concurrency: "unbounded" },
+    );
     return {
       diskUsedBytes: disk?.usedBytes ?? null,
       diskFreeBytes: disk?.freeBytes ?? null,
@@ -48,8 +51,16 @@ export class MachineMetricsSampler {
       memoryTotalBytes: memory?.totalBytes ?? null,
       cpuPercent: cpu.percent,
       cpuMillicores: Math.round(cpu.cores * 1000),
+      gpuPercent: gpu,
       checkedAt: new Date().toISOString(),
     } satisfies MachineMetrics;
+  });
+
+  #gpu = Effect.fn("MachineMetrics.gpu")(function* (this: MachineMetricsSampler) {
+    if (this.#gpuMissing) return null;
+    const percent = yield* readGpuPercent(this.#platform);
+    if (percent === undefined) this.#gpuMissing = true;
+    return percent ?? null;
   });
 
   #cpu = Effect.fn("MachineMetrics.cpu")(function* (this: MachineMetricsSampler) {
@@ -156,14 +167,57 @@ function readMemory(platform: NodeJS.Platform): Effect.Effect<MemoryReading | nu
   return Effect.sync(() => ({ availableBytes: freemem(), totalBytes: totalmem() }));
 }
 
-const readVmStat = Effect.callback<string, Error>((resume) => {
-  const child = execFile("vm_stat", [], { encoding: "utf8", timeout: VM_STAT_TIMEOUT_MS }, (error, stdout) => {
-    resume(error ? Effect.fail(error) : Effect.succeed(stdout));
+const readVmStat = runText("vm_stat", [], VM_STAT_TIMEOUT_MS);
+
+function runText(command: string, args: string[], timeout: number): Effect.Effect<string, Error> {
+  return Effect.callback<string, Error>((resume) => {
+    const child = execFile(command, args, { encoding: "utf8", timeout, windowsHide: true }, (error, stdout) => {
+      resume(error ? Effect.fail(error) : Effect.succeed(stdout));
+    });
+    return Effect.sync(() => {
+      child.kill();
+    });
   });
-  return Effect.sync(() => {
-    child.kill();
-  });
-});
+}
+
+function readGpuPercent(platform: NodeJS.Platform): Effect.Effect<number | null | undefined> {
+  const read =
+    platform === "darwin"
+      ? runText("ioreg", ["-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"], GPU_READ_TIMEOUT_MS).pipe(
+          Effect.map(darwinGpuPercent),
+        )
+      : runText(
+          "nvidia-smi",
+          ["--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+          GPU_READ_TIMEOUT_MS,
+        ).pipe(Effect.map(nvidiaGpuPercent));
+  return read.pipe(Effect.catch((error) => Effect.succeed(commandMissing(error) ? undefined : null)));
+}
+
+function commandMissing(error: Error): boolean {
+  return "code" in error && error.code === "ENOENT";
+}
+
+function darwinGpuPercent(text: string): number | undefined {
+  const values = [...text.matchAll(/"Device Utilization %"\s*=\s*(\d+)/gu)].map((match) => Number(match[1]));
+  return averagePercent(values);
+}
+
+function nvidiaGpuPercent(text: string): number | undefined {
+  const values = text
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map(Number);
+  return averagePercent(values);
+}
+
+function averagePercent(values: number[]): number | undefined {
+  const valid = values.filter((value) => Number.isFinite(value) && value >= 0);
+  if (!valid.length) return undefined;
+  const average = valid.reduce((sum, value) => sum + value, 0) / valid.length;
+  return Math.round(Math.min(100, average));
+}
 
 function darwinMemory(text: string, totalBytes: number): MemoryReading | null {
   const pageSize = Number(/page size of (\d+) bytes/u.exec(text)?.[1]);

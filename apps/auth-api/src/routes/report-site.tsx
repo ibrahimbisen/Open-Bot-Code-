@@ -8,7 +8,7 @@ export const Route = createFileRoute("/report-site")({
   validateSearch: (value) => ({
     hostname: isDynamicRecord(value) && isString(value.hostname) ? value.hostname : "",
   }),
-  loader: ({ context }) => loadPageText(context.locale, reportSiteText),
+  loader: () => loadPageText(reportSiteText),
   head: ({ loaderData }) => ({
     meta: [
       ...(loaderData ? [{ title: loaderData.text.pageTitle }] : []),

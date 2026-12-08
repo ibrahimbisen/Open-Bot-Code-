@@ -13,6 +13,7 @@ import type {
   RemoteDesktopTestInput,
   ReorderServersInput,
   SendDirectMessageInput,
+  SetLockedScreenAccessInput,
   SetServerHiddenInput,
   SetServerMutedInput,
   SetServerNotificationLevelInput,
@@ -243,6 +244,11 @@ export function parseRemoteControlPolicy(value: unknown): RemoteControlPolicy {
   if (!isObject(value) || !isRemoteControlAccess(value.access) || !isBoolean(value.askOnHost))
     throw new Error("Invalid remote control policy.");
   return { access: value.access, askOnHost: value.askOnHost };
+}
+
+export function parseSetLockedScreenAccess(value: unknown): SetLockedScreenAccessInput {
+  if (!isObject(value) || !isBoolean(value.enabled)) throw new Error("Invalid locked screen access change.");
+  return { enabled: value.enabled };
 }
 
 export function parseRemoteDesktopSetupAction(value: unknown): RemoteDesktopSetupAction {

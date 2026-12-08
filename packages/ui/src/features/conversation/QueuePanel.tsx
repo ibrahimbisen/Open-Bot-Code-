@@ -3,7 +3,7 @@ import { expandAttachmentReferences } from "@codebot/contracts/attachment-refere
 import { expandChatTagReferences } from "@codebot/contracts/chat-tag-references";
 import type { QueueDelivery, QueueHold, QueueSteerFallback } from "@codebot/contracts/ipc";
 import type { AppTextKey } from "@codebot/i18n";
-import { Button, ConfirmDialog, LabelTooltip, LabelTooltipTrigger, Plus } from "@codebot/ui";
+import { Button, ConfirmDialog, CornerDownLeft, LabelTooltip, LabelTooltipTrigger, Plus } from "@codebot/ui";
 import { prefersReducedMotion } from "@codebot/ui/utils";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { createVerticalDragPreview } from "../../components/createVerticalDragPreview";
@@ -12,6 +12,7 @@ import { useText } from "../../text";
 import { fileBadge } from "./AttachmentCards";
 import { EditIcon, QueueIcon, SteerIcon, TrashIcon } from "./ConversationIcons";
 import { createSmoothHeightResize } from "./createSmoothHeightResize";
+import { compareQueuePosition } from "./queue-steer";
 
 interface QueuePanelProps {
   deliveries: QueueDelivery[];
@@ -22,6 +23,7 @@ interface QueuePanelProps {
   canSteer: boolean;
   onSteer?: ((deliveryId: string) => void) | undefined;
   sendsNow?: boolean | undefined;
+  steerNextId?: string | undefined;
   routineRuns?: boolean | undefined;
   onRunAsTask?: ((deliveryId: string) => void) | undefined;
   onCancel: (deliveryId: string) => void;
@@ -60,11 +62,7 @@ export function QueuePanel(props: QueuePanelProps) {
   const sourceDeliveries = createMemo(() =>
     props.deliveries
       .filter((delivery) => delivery.status === "queued" || delivery.status === "starting")
-      .sort((left, right) => {
-        const leftPosition = left.position ?? Number.MAX_SAFE_INTEGER;
-        const rightPosition = right.position ?? Number.MAX_SAFE_INTEGER;
-        return leftPosition - rightPosition || left.createdAt.localeCompare(right.createdAt);
-      }),
+      .sort(compareQueuePosition),
   );
   const initialSourceDeliveries = untrack(sourceDeliveries);
   const [renderedDeliveries, setRenderedDeliveries] = createSignal<QueueDelivery[]>(initialSourceDeliveries);
@@ -380,6 +378,26 @@ export function QueuePanel(props: QueuePanelProps) {
       : t("queue.hold.unnamed", { channel: hold.channelName });
   }
 
+  createEffect(
+    () => {
+      const id = props.steerNextId;
+      const delivery = id === undefined ? undefined : sourceDeliveries().find((entry) => entry.id === id);
+      if (!delivery) return { id: undefined, text: "" };
+      const text = t("queue.steerNext", {
+        position: delivery.position ?? "",
+        preview: messagePreview(delivery),
+      });
+      return { id, text };
+    },
+    (next, previous) => {
+      if (next.id === previous?.id) return;
+      setAnnouncement(next.text);
+      if (next.id === undefined) return;
+      for (const row of queueList?.querySelectorAll<HTMLElement>(".agent-queue-item") ?? [])
+        if (row.dataset.queueDeliveryId === next.id) row.scrollIntoView({ block: "nearest" });
+    },
+  );
+
   return (
     <>
       <section
@@ -423,6 +441,7 @@ export function QueuePanel(props: QueuePanelProps) {
                 const firstAttachment = delivery.attachments[0];
                 const removing = () => removingIds().has(delivery.id) || editingExitId() === delivery.id;
                 const editing = editedElsewhere(delivery);
+                const steerNext = () => props.steerNextId === delivery.id && !removing();
                 const actionable = delivery.status === "queued" && !editing;
                 return (
                   <fieldset
@@ -435,6 +454,7 @@ export function QueuePanel(props: QueuePanelProps) {
                         "agent-queue-item-removing": removing(),
                         "agent-queue-item-steering": delivery.status === "starting",
                         "agent-queue-item-editing": editing,
+                        "agent-queue-item-steer-next": steerNext(),
                         "agent-queue-item-has-attachment": Boolean(firstAttachment),
                       },
                     ]}
@@ -539,7 +559,9 @@ export function QueuePanel(props: QueuePanelProps) {
                               })}
                               onClick={() => steer()(delivery.id)}
                             >
-                              <SteerIcon />
+                              <Show when={steerNext()} fallback={<SteerIcon />}>
+                                <CornerDownLeft aria-hidden="true" />
+                              </Show>
                               <span>
                                 {props.sendsNow
                                   ? t("queue.item.sendNow")

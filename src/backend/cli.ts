@@ -30,6 +30,7 @@ interface ResolvedCli {
   version: string;
   launchPath?: string;
   incomplete?: true;
+  launchArguments?: readonly string[];
 }
 
 export interface CodexCliInfo extends ResolvedCli {

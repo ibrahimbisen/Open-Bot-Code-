@@ -11,8 +11,8 @@ import {
   IPC_ENDPOINTS,
   type QuitGuard,
 } from "@codebot/contracts/ipc";
+import { LIVE_PAGE_SCHEME } from "@codebot/contracts/live-page-bridge";
 import { createFormat, localeDirection, resolveLocale, translateFor, withHourCycle } from "@codebot/i18n";
-import { localizeSourceText } from "@codebot/i18n/source";
 import { createCodeBotLogger, toLogValue } from "@codebot/logging";
 import { createRemoteDirectoryRefresh } from "@codebot/team-client/remote-directory";
 import { Effect, Semaphore } from "effect";
@@ -84,6 +84,7 @@ import { browserIpcHandlers } from "./ipc/browser-handlers";
 import { channelFolderIpcHandlers } from "./ipc/channel-folder-handlers";
 import { channelMemoryIpcHandlers } from "./ipc/channel-memory-handlers";
 import { channelRoutineIpcHandlers } from "./ipc/channel-routine-handlers";
+import { cloudSyncIpcHandlers } from "./ipc/cloud-sync-handlers";
 import { computerUseIpcHandlers } from "./ipc/computer-use-handlers";
 import { crmIpcHandlers } from "./ipc/crm-handlers";
 import { customAgentIpcHandlers } from "./ipc/custom-agent-handlers";
@@ -93,11 +94,17 @@ import { dynamicIslandIpcHandlers } from "./ipc/dynamic-island-handlers";
 import { eventsIpcHandlers } from "./ipc/events-handlers";
 import { explorerIpcHandlers } from "./ipc/explorer-handlers";
 import { githubConnectorIpcHandlers } from "./ipc/github-connector-handlers";
+import { hiddenReloadIpcHandlers } from "./ipc/hidden-reload-handlers";
 import { hostAdminIpcHandlers } from "./ipc/host-admin-handlers";
+import { hostBorrowIpcHandlers } from "./ipc/host-borrow-handlers";
 import { instanceTransferIpcHandlers } from "./ipc/instance-transfer-handlers";
+import { leftoverIpcHandlers } from "./ipc/leftover-handlers";
+import { livePageSharesIpcHandlers } from "./ipc/live-page-shares-handlers";
+import { livePagesIpcHandlers } from "./ipc/live-pages-handlers";
 import { localModelServersIpcHandlers } from "./ipc/local-model-servers-handlers";
 import { localServerIpcHandlers } from "./ipc/local-server-handlers";
 import { macAutomationIpcHandlers } from "./ipc/mac-automation-handlers";
+import { requireMainRenderer } from "./ipc/main-renderer-sender";
 import { marketplaceAgentIpcHandlers } from "./ipc/marketplace-agent-handlers";
 import { marketplaceLinkIpcHandlers } from "./ipc/marketplace-link-handlers";
 import { mcpServerIpcHandlers } from "./ipc/mcp-server-handlers";
@@ -125,6 +132,7 @@ import { vaultIpcHandlers } from "./ipc/vault-handlers";
 import { voiceIpcHandlers } from "./ipc/voice-handlers";
 import { workflowIpcHandlers } from "./ipc/workflow-handlers";
 import { KeepAwake } from "./keep-awake";
+import { leftoverEventForLocal } from "./leftover-limits/leftover-host";
 import { stopAppImageCrashpadHandlerAtExit } from "./linux-appimage-crashpad";
 import { relaunchApp } from "./linux-appimage-relaunch";
 import { installLinuxDesktopEntry } from "./linux-desktop-entry";
@@ -150,6 +158,7 @@ import {
   showMainWindow,
   windowsOpenInBackground,
 } from "./main-window";
+import { readHiddenReloadPolicy } from "./main-window-hidden-reload";
 import { ensureMacApplicationPresence, secondLaunchResponse } from "./main-window-state";
 import { MessageLinkRelay, openMessageLink } from "./message-link-relay";
 import { recoverFromNewerDatabase } from "./newer-database-recovery";
@@ -433,6 +442,10 @@ protocol.registerSchemesAsPrivileged([
     privileges: { standard: true, secure: true, supportFetchAPI: true },
   },
   {
+    scheme: LIVE_PAGE_SCHEME,
+    privileges: { standard: true, secure: true },
+  },
+  {
     scheme: "codebot-attachment",
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
   },
@@ -528,6 +541,8 @@ const {
   forwardSpeechModelStatus,
   forwardVoiceServerSettings,
   forwardProviderRuntimeStatus,
+  forwardCloudSyncStatus,
+  forwardLivePageState,
   forwardGitHubConnectorStatus,
   forwardOnePasswordConnectorStatus,
   forwardBitwardenConnectorStatus,
@@ -606,7 +621,18 @@ const windows = createMainWindowController({
   workingAgents,
   quitGuard,
   onHiddenWhileWorking: (hidden) => backgroundTray?.setHiddenWhileWorking(hidden),
+  hiddenReloadPolicy: () =>
+    serverMode || localServerChild ? null : readHiddenReloadPolicy(process.env, app.isPackaged),
+  hiddenReloadBlockers,
 });
+
+function hiddenReloadBlockers(): string[] {
+  const blockers: string[] = [];
+  if (workingAgents().length > 0) blockers.push("agents-working");
+  if (services?.browser.visible) blockers.push("browser");
+  if (services?.computerUseHighlight.visible) blockers.push("computer-use");
+  return blockers;
+}
 
 let appIconColorImage: NativeImage | undefined;
 const dockShowsBundleIcon = process.platform === "darwin" && app.isPackaged && appVariant === "production";
@@ -747,6 +773,7 @@ function registerIpcHandlers({
   memoryReview,
   skillLearning,
   browsingMemory,
+  leftover,
   agentAccess,
   mcpAccess,
   serverAudit,
@@ -755,17 +782,25 @@ function registerIpcHandlers({
   hostTurnLimits,
   serverPersonality,
   replyRule,
+  workingStyle,
+  hostBorrow,
   promptCacheTtl,
   claudeUserSetup,
+  claudeChrome,
   advancedFeatures,
+  browserSwitch,
+  browserTabLimit,
   cacheExpiryCompaction,
   claudeCompactWindow,
   providerEnvironment,
+  openCodeServer,
+  providerInstances,
   modelVisibility,
   remoteSessionReuse,
   externalLinkPreference,
   externalLinks,
   openLink,
+  htmlBrowserCopies,
   remoteNetworkRoute,
   remoteSessionCache,
   appBehavior,
@@ -777,6 +812,10 @@ function registerIpcHandlers({
   remoteServers,
   centralAuth,
   skills,
+  cloudSync,
+  livePages,
+  livePagePreviews,
+  livePageShares,
   githubConnector,
   onePasswordConnector,
   bitwardenConnector,
@@ -824,305 +863,334 @@ function registerIpcHandlers({
 
   registerIpcGroups(
     routeGroupsToRust({
-      ...appIpcHandlers({
-        service,
-        mailbox,
-        browser,
-        updater,
-        setupFile,
-        approvalAutomation,
-        busyMessageMode,
-        agentDefaults,
-        agentMemoryLimit,
-        remoteSessionReuse,
-        externalLinkPreference,
-        externalLinks,
-        openLink,
-        remoteNetworkRoute,
-        applyRemoteNetworkRoute: () => runCauseEffect(host.applyNetworkRoute()),
-        remoteSessionCache,
-        appBehavior,
-        language,
-        logoColor,
-        appearance,
-        interfaceSize,
-        initializeAgent: () => runCauseEffect(agentInitialization.start()),
-        appVariant,
-        dynamicIslandAvailable: dynamicIsland.available,
-        getMainWindow: getDialogParent,
-        isMainWindow: (sender) => {
-          const window = windowHolder.current;
-          return window !== null && !window.isDestroyed() && window.webContents === sender;
-        },
-        openChatWindow: windows.openChatWindow,
-        chatWindowTargets: windows.chatWindowTargets,
-        trace,
-        resources: resourceMonitor,
-        startup,
-      }),
-      ...dynamicIslandIpcHandlers({
-        dynamicIsland,
-        chatRendererIds: () => new Set(windows.getChatWindows().map((window) => window.webContents.id)),
-        setXWayland: (enabled) => setAboveAppsXWayland(app.getPath("userData"), "dynamic-island", enabled),
-        keepXWayland: () => keepAboveAppsXWayland(app.getPath("userData"), "dynamic-island"),
-      }),
-      ...agentDockIpcHandlers({
-        agentDock,
-        setXWayland: (enabled) => setAboveAppsXWayland(app.getPath("userData"), "agent-dock", enabled),
-      }),
-      ...browserDockIpcHandlers({ browserDock }),
-      ...computerUseIpcHandlers({
-        cuaDriver,
-        openExternal: (url) => shell.openExternal(url),
-        permissionHelp: computerUsePermissionHelp,
-      }),
-      ...macAutomationIpcHandlers({ platform: process.platform }),
-      ...backgroundProcessIpcHandlers({
-        platform: process.platform,
-        agents: () => service.listAgents(),
-        remoteServers,
-      }),
-      ...providerIpcHandlers({
-        service,
-        providerRuntimes,
-        credentials: providerCredentials,
-        openLink,
-        signInPages: localSignInPages,
-      }),
-      ...voiceIpcHandlers({
-        voice,
-        speech,
-        server: voiceServer,
-        service,
-        remoteServers,
-        forwardLiveEvent: forwardVoiceLiveEvent,
-      }),
-      ...accountIpcHandlers({ centralAuth, host, refreshServers: () => remoteServers.requestDirectoryRefresh() }),
-      ...skillIpcHandlers({ skills, getMainWindow: getDialogParent, translate: language.translate }),
-      ...agentFolderIpcHandlers({
-        folders: agentFolders,
-        remoteServers,
-        getMainWindow: getDialogParent,
-        translate: language.translate,
-      }),
-      ...channelFolderIpcHandlers({
-        folders: channelFolders,
-        remoteServers,
-        getMainWindow: getDialogParent,
-        translate: language.translate,
-      }),
-      ...agentInstructionsIpcHandlers({ files: agentInstructions, remoteServers }),
-      ...githubConnectorIpcHandlers({ githubConnector, remoteServers, openExternal: openLink }),
-      ...onePasswordConnectorIpcHandlers({ onePasswordConnector, remoteServers }),
-      ...bitwardenConnectorIpcHandlers({ bitwardenConnector, remoteServers }),
-      ...passwordManagersIpcHandlers({ passwordManagers, remoteServers, openExternal: openLink }),
-      ...slashCommandIpcHandlers({ service, remoteServers }),
-      ...vaultIpcHandlers({ vault, getMainWindow: getDialogParent, translate: language.translate, remoteServers }),
-      ...routineFeedIpcHandlers({ routineFeed }),
-      ...eventsIpcHandlers({ events, remoteServers }),
-      ...explorerIpcHandlers({
-        explorer,
-        remoteServers,
-        windowOf: (contents) => BrowserWindow.fromWebContents(contents),
-      }),
-      ...localServerIpcHandlers({ localServers }),
-      ...customProviderIpcHandlers(customProviderChanges),
-      ...customAgentIpcHandlers({ changes: customAgentChanges, remoteServers }),
-      ...acpRegistryIpcHandlers(acpRegistry, remoteServers),
-      ...localModelServersIpcHandlers({ monitor: localModelServerMonitor, customProviders }),
-      ...providerDetectionIpcHandlers({
-        detection: providerDetection,
-        settings: providerDetectionSettings,
-        remoteServers,
-      }),
-      ...marketplaceAgentIpcHandlers({ marketplaceAgents }),
-      ...agentTemplateIpcHandlers({
-        agentTemplates,
-        takePendingLink: () => takePendingDeepLink("agent-template")?.id ?? null,
-      }),
-      ...agentImportIpcHandlers({
-        agentImport,
-        hermesImport,
-        remoteServers,
-        getMainWindow: getDialogParent,
-        translate: language.translate,
-        exportSkillDirectory: app.isPackaged
-          ? join(process.resourcesPath, "agent-import")
-          : resolve(__dirname, "../../resources/agent-import"),
-      }),
-      ...instanceTransferIpcHandlers({
-        instanceTransfer,
-        remoteServers,
-        getMainWindow: getDialogParent,
-        translate: language.translate,
-        reportUploadProgress: forwardInstanceTransferUploadProgress,
-      }),
-      ...updateIpcHandlers({
-        updater,
-        updatePreferenceFile,
-        requestedUpdate,
-        idleRestart,
-        describeReadiness: describeRestartReadiness,
-      }),
-      ...appUpdateIpcHandlers({ updateFeed }),
-      ...notificationIpcHandlers({
-        notificationPreference,
-        translate: language.translate,
-        requestPermission: () => requestDesktopNotificationPermission(notificationPreference, language.translate),
-        openExternal: (url) => shell.openExternal(url),
-      }),
-      ...teamIpcHandlers({
-        host,
-        localServers,
-        ownerTransfers: centralAuth,
-        remoteDesktop,
-        remoteServers,
-        takePendingInvite: () => takePendingDeepLink("invite")?.url ?? null,
-      }),
-      ...pluginIpcHandlers({
-        takePendingPluginSlug: () => takePendingDeepLink("plugin")?.slug ?? null,
-      }),
-      ...marketplaceLinkIpcHandlers({
-        takePendingListing: () => takePendingDeepLink("marketplace")?.link ?? null,
-      }),
-      ...memoryIpcHandlers({ service, remoteServers }),
-      ...replyIpcHandlers({ replyRule, service, remoteServers }),
-      ...sharedTableIpcHandlers({ service, remoteServers }),
-      ...routineIpcHandlers({ service, remoteServers }),
-      ...workflowIpcHandlers({
-        workflows,
-        events,
-        github: workflowGitHub,
-        workflowFolders: workflowFoldersService,
-        remoteServers,
-        workflowFiles,
-        getMainWindow: getDialogParent,
-        translate: language.translate,
-      }),
-      ...crmIpcHandlers({ crm, remoteServers }),
-      ...projectIpcHandlers({
-        projects,
-        remoteServers,
-        sender: () => host.conversationSender(),
-        getMainWindow: getDialogParent,
-        translate: language.translate,
-      }),
-      ...routineResultIpcHandlers({ routineResults, remoteServers }),
-      ...channelMemoryIpcHandlers({ service, remoteServers }),
-      ...channelRoutineIpcHandlers({ service, remoteServers }),
-      ...agentAdminIpcHandlers({
-        settings: agentAdminSettings,
-        hostSettings: agentHostSettings,
-        defaultsSettings: agentDefaultsSettings,
-        browserProfiles,
-        skills,
-        marketplaceAgents,
-        agentTemplates,
-        remoteServers,
-      }),
-      ...hostAdminIpcHandlers({
-        host,
-        remoteServers,
-        serverTimezone,
-        voiceModel: hostVoiceModel,
-        signalHome: hostSignalHome,
-        hostTurnLimits,
-        serverPersonality,
-        agentMemoryLimit,
-        memoryReview,
-        skillLearning,
-        browsingMemory,
-        machineAlerts,
-        promptCacheTtl,
-        claudeUserSetup,
-        advancedFeatures,
-        cacheExpiryCompaction,
-        claudeCompactWindow,
-        providerEnvironment,
-        modelVisibility,
-        agentAccess,
-        serverAudit,
-        localServerId: () => teamStore.getIdentity()?.serverId,
-        localAgentIds: () => service.listAgents().map((agent) => agent.id),
-        localOwner: () => {
-          const owner = teamStore.configured
-            ? teamStore.listMembers().find((member) => member.role === "owner")
-            : undefined;
-          return owner ? memberAuditName(owner) : null;
-        },
-      }),
-      ...providerAdminIpcHandlers({
-        service,
-        credentials: providerCredentials,
-        runtimes: providerRuntimes,
-        customProviders: customProviderChanges,
-        remoteServers,
-        relay: signInRelayClient,
-        signInPages: localSignInPages,
-      }),
-      ...messagingIpcHandlers({
-        messaging,
-        remoteServers,
-        relayedInstalls: relayedMessagingInstalls,
-        openExternal: openLink,
-      }),
-      ...mcpServerIpcHandlers({
-        service,
-        mcpAccess,
-        remoteServers,
-        startToolRuntimes: () => {
-          Effect.runFork(providerRuntimes.ensureToolRuntimes());
-        },
-        ensureToolRuntimesReady: () => providerRuntimes.ensureToolRuntimesReady(),
-        toolRuntimes: () => providerRuntimes.mcpToolRuntimes(),
-        relay: signInRelayClient,
-        writeClipboard: (text) => clipboard.writeText(text),
-      }),
-      ...attachmentIpcHandlers({
-        service,
-        mailbox,
-        remoteServers,
-        getMainWindow: getDialogParent,
-        translate: language.translate,
-      }),
-      ...storageIpcHandlers({
-        storage: storageUsage,
-        libraryFolders: libraryFoldersService,
-        machine: machineAlerts,
-        providerRuntimes,
-        mailbox,
-        remoteServers,
-        getMainWindow: getDialogParent,
-        translate: language.translate,
-        agents: () => service.listAgents(),
-        openPath: (path) => shell.openPath(path),
-      }),
-      ...agentIpcHandlers({
-        service,
-        sidebarLayout,
-        libraryFolders: libraryFoldersService,
-        sidebarPins,
-        host,
-        remoteServers,
-        skills,
-        messageLinks: new MessageLinkRelay({
-          remoteServers,
-          relay: signInRelayClient,
-          openUrl: (url) => openMessageLink(url, openLink),
-        }),
-        openExternal: openLink,
-        modelVisibility,
-        closeChatNotifications,
-      }),
-      ...browserIpcHandlers({
-        browserPictureInPicture,
-        detachedBrowserWindow,
-        browser,
-        remoteServers,
-        browserView,
-        localSignIn,
-      }),
+    ...appIpcHandlers({
+      service,
+      mailbox,
+      browser,
+      updater,
+      setupFile,
+      approvalAutomation,
+      busyMessageMode,
+      agentDefaults,
+      agentMemoryLimit,
+      remoteSessionReuse,
+      externalLinkPreference,
+      externalLinks,
+      openLink,
+      openHtmlInBrowser: (html) => runCauseEffect(htmlBrowserCopies.open(html)),
+      remoteNetworkRoute,
+      applyRemoteNetworkRoute: () => runCauseEffect(host.applyNetworkRoute()),
+      remoteSessionCache,
+      appBehavior,
+      language,
+      logoColor,
+      appearance,
+      interfaceSize,
+      initializeAgent: () => runCauseEffect(agentInitialization.start()),
+      appVariant,
+      dynamicIslandAvailable: dynamicIsland.available,
+      getMainWindow: getDialogParent,
+      isMainWindow: (sender) => {
+        const window = windowHolder.current;
+        return window !== null && !window.isDestroyed() && window.webContents === sender;
+      },
+      openChatWindow: windows.openChatWindow,
+      chatWindowTargets: windows.chatWindowTargets,
+      trace,
+      resources: resourceMonitor,
+      startup,
     }),
+    ...dynamicIslandIpcHandlers({
+      dynamicIsland,
+      chatRendererIds: () => new Set(windows.getChatWindows().map((window) => window.webContents.id)),
+      setXWayland: (enabled) => setAboveAppsXWayland(app.getPath("userData"), "dynamic-island", enabled),
+      keepXWayland: () => keepAboveAppsXWayland(app.getPath("userData"), "dynamic-island"),
+    }),
+    ...hiddenReloadIpcHandlers({
+      isMainWindow: (sender) => {
+        const window = windowHolder.current;
+        return window !== null && !window.isDestroyed() && window.webContents === sender;
+      },
+      answer: windows.answerHiddenReload,
+    }),
+    ...agentDockIpcHandlers({
+      agentDock,
+      setXWayland: (enabled) => setAboveAppsXWayland(app.getPath("userData"), "agent-dock", enabled),
+    }),
+    ...browserDockIpcHandlers({ browserDock }),
+    ...computerUseIpcHandlers({
+      cuaDriver,
+      openExternal: (url) => shell.openExternal(url),
+      permissionHelp: computerUsePermissionHelp,
+    }),
+    ...macAutomationIpcHandlers({ platform: process.platform }),
+    ...backgroundProcessIpcHandlers({
+      platform: process.platform,
+      agents: () => service.listAgents(),
+      remoteServers,
+    }),
+    ...leftoverIpcHandlers({ leftover: () => leftover, remoteServers }),
+    ...providerIpcHandlers({
+      service,
+      providerRuntimes,
+      credentials: providerCredentials,
+      openCodeServer,
+      openLink,
+      signInPages: localSignInPages,
+    }),
+    ...voiceIpcHandlers({
+      voice,
+      speech,
+      server: voiceServer,
+      service,
+      remoteServers,
+      forwardLiveEvent: forwardVoiceLiveEvent,
+    }),
+    ...accountIpcHandlers({ centralAuth, host, refreshServers: () => remoteServers.requestDirectoryRefresh() }),
+    ...skillIpcHandlers({ skills, getMainWindow: getDialogParent, translate: language.translate }),
+    ...agentFolderIpcHandlers({
+      folders: agentFolders,
+      remoteServers,
+      getMainWindow: getDialogParent,
+      translate: language.translate,
+    }),
+    ...channelFolderIpcHandlers({
+      folders: channelFolders,
+      remoteServers,
+      getMainWindow: getDialogParent,
+      translate: language.translate,
+    }),
+    ...agentInstructionsIpcHandlers({ files: agentInstructions, remoteServers }),
+    ...cloudSyncIpcHandlers({ cloudSync }),
+    ...livePagesIpcHandlers({
+      livePages,
+      previews: livePagePreviews,
+      requireMainRenderer: requireMainRenderer(() => windowHolder.current),
+    }),
+    ...livePageSharesIpcHandlers({
+      livePageShares,
+      fromMainRenderer: requireMainRenderer(() => windowHolder.current),
+    }),
+    ...githubConnectorIpcHandlers({ githubConnector, remoteServers, openExternal: openLink }),
+    ...onePasswordConnectorIpcHandlers({ onePasswordConnector, remoteServers }),
+    ...bitwardenConnectorIpcHandlers({ bitwardenConnector, remoteServers }),
+    ...passwordManagersIpcHandlers({ passwordManagers, remoteServers, openExternal: openLink }),
+    ...slashCommandIpcHandlers({ service, remoteServers }),
+    ...vaultIpcHandlers({ vault, getMainWindow: getDialogParent, translate: language.translate, remoteServers }),
+    ...routineFeedIpcHandlers({ routineFeed }),
+    ...eventsIpcHandlers({ events, remoteServers }),
+    ...explorerIpcHandlers({
+      explorer,
+      remoteServers,
+      windowOf: (contents) => BrowserWindow.fromWebContents(contents),
+    }),
+    ...localServerIpcHandlers({ localServers }),
+    ...customProviderIpcHandlers(customProviderChanges),
+    ...customAgentIpcHandlers({ changes: customAgentChanges, remoteServers }),
+    ...acpRegistryIpcHandlers(acpRegistry, remoteServers),
+    ...localModelServersIpcHandlers({ monitor: localModelServerMonitor, customProviders }),
+    ...providerDetectionIpcHandlers({
+      detection: providerDetection,
+      settings: providerDetectionSettings,
+      remoteServers,
+    }),
+    ...marketplaceAgentIpcHandlers({ marketplaceAgents }),
+    ...agentTemplateIpcHandlers({
+      agentTemplates,
+      takePendingLink: () => takePendingDeepLink("agent-template")?.id ?? null,
+    }),
+    ...agentImportIpcHandlers({
+      agentImport,
+      hermesImport,
+      remoteServers,
+      getMainWindow: getDialogParent,
+      translate: language.translate,
+      exportSkillDirectory: app.isPackaged
+        ? join(process.resourcesPath, "agent-import")
+        : resolve(__dirname, "../../resources/agent-import"),
+    }),
+    ...instanceTransferIpcHandlers({
+      instanceTransfer,
+      remoteServers,
+      getMainWindow: getDialogParent,
+      translate: language.translate,
+      reportUploadProgress: forwardInstanceTransferUploadProgress,
+    }),
+    ...updateIpcHandlers({
+      updater,
+      updatePreferenceFile,
+      requestedUpdate,
+      idleRestart,
+      describeReadiness: describeRestartReadiness,
+    }),
+    ...appUpdateIpcHandlers({ updateFeed }),
+    ...notificationIpcHandlers({
+      notificationPreference,
+      translate: language.translate,
+      requestPermission: () => requestDesktopNotificationPermission(notificationPreference, language.translate),
+      openExternal: (url) => shell.openExternal(url),
+    }),
+    ...teamIpcHandlers({
+      host,
+      localServers,
+      ownerTransfers: centralAuth,
+      remoteDesktop,
+      remoteServers,
+      takePendingInvite: () => takePendingDeepLink("invite")?.url ?? null,
+    }),
+    ...pluginIpcHandlers({
+      takePendingPluginSlug: () => takePendingDeepLink("plugin")?.slug ?? null,
+    }),
+    ...marketplaceLinkIpcHandlers({
+      takePendingListing: () => takePendingDeepLink("marketplace")?.link ?? null,
+    }),
+    ...memoryIpcHandlers({ service, remoteServers }),
+    ...replyIpcHandlers({ replyRule, workingStyle, service, remoteServers }),
+    ...hostBorrowIpcHandlers({
+      hostBorrow,
+      ownerId: () => (teamStore.configured ? teamStore.getOwnerMemberId() : null) ?? "owner",
+      remoteServers,
+    }),
+    ...sharedTableIpcHandlers({ service, remoteServers }),
+    ...routineIpcHandlers({ service, remoteServers }),
+    ...workflowIpcHandlers({
+      workflows,
+      events,
+      github: workflowGitHub,
+      workflowFolders: workflowFoldersService,
+      remoteServers,
+      workflowFiles,
+      getMainWindow: getDialogParent,
+      translate: language.translate,
+    }),
+    ...crmIpcHandlers({ crm, remoteServers }),
+    ...projectIpcHandlers({
+      projects,
+      remoteServers,
+      sender: () => host.conversationSender(),
+      getMainWindow: getDialogParent,
+      translate: language.translate,
+    }),
+    ...routineResultIpcHandlers({ routineResults, remoteServers }),
+    ...channelMemoryIpcHandlers({ service, remoteServers }),
+    ...channelRoutineIpcHandlers({ service, remoteServers }),
+    ...agentAdminIpcHandlers({
+      settings: agentAdminSettings,
+      hostSettings: agentHostSettings,
+      defaultsSettings: agentDefaultsSettings,
+      browserProfiles,
+      skills,
+      marketplaceAgents,
+      agentTemplates,
+      remoteServers,
+    }),
+    ...hostAdminIpcHandlers({
+      host,
+      remoteServers,
+      serverTimezone,
+      voiceModel: hostVoiceModel,
+      signalHome: hostSignalHome,
+      hostTurnLimits,
+      serverPersonality,
+      agentMemoryLimit,
+      memoryReview,
+      skillLearning,
+      browsingMemory,
+      machineAlerts,
+      promptCacheTtl,
+      claudeUserSetup,
+      claudeChrome,
+      advancedFeatures,
+      browserSwitch,
+      browserTabLimit,
+      cacheExpiryCompaction,
+      claudeCompactWindow,
+      providerEnvironment,
+      providerInstances,
+      modelVisibility,
+      agentAccess,
+      serverAudit,
+      localServerId: () => teamStore.getIdentity()?.serverId,
+      localAgentIds: () => service.listAgents().map((agent) => agent.id),
+      localOwner: () => {
+        const owner = teamStore.configured
+          ? teamStore.listMembers().find((member) => member.role === "owner")
+          : undefined;
+        return owner ? memberAuditName(owner) : null;
+      },
+    }),
+    ...providerAdminIpcHandlers({
+      service,
+      credentials: providerCredentials,
+      runtimes: providerRuntimes,
+      customProviders: customProviderChanges,
+      remoteServers,
+      relay: signInRelayClient,
+      signInPages: localSignInPages,
+    }),
+    ...messagingIpcHandlers({
+      messaging,
+      remoteServers,
+      relayedInstalls: relayedMessagingInstalls,
+      openExternal: openLink,
+    }),
+    ...mcpServerIpcHandlers({
+      service,
+      mcpAccess,
+      remoteServers,
+      startToolRuntimes: () => {
+        Effect.runFork(providerRuntimes.ensureToolRuntimes());
+      },
+      ensureToolRuntimesReady: () => providerRuntimes.ensureToolRuntimesReady(),
+      toolRuntimes: () => providerRuntimes.mcpToolRuntimes(),
+      relay: signInRelayClient,
+      writeClipboard: (text) => clipboard.writeText(text),
+    }),
+    ...attachmentIpcHandlers({
+      service,
+      mailbox,
+      remoteServers,
+      getMainWindow: getDialogParent,
+      translate: language.translate,
+    }),
+    ...storageIpcHandlers({
+      storage: storageUsage,
+      libraryFolders: libraryFoldersService,
+      machine: machineAlerts,
+      providerRuntimes,
+      mailbox,
+      remoteServers,
+      getMainWindow: getDialogParent,
+      translate: language.translate,
+      agents: () => service.listAgents(),
+      openPath: (path) => shell.openPath(path),
+    }),
+    ...agentIpcHandlers({
+      service,
+      sidebarLayout,
+      libraryFolders: libraryFoldersService,
+      sidebarPins,
+      host,
+      remoteServers,
+      skills,
+      messageLinks: new MessageLinkRelay({
+        remoteServers,
+        relay: signInRelayClient,
+        openUrl: (url) => openMessageLink(url, openLink),
+      }),
+      openExternal: openLink,
+      modelVisibility,
+      closeChatNotifications,
+    }),
+    ...browserIpcHandlers({
+      browserPictureInPicture,
+      detachedBrowserWindow,
+      browser,
+      remoteServers,
+      browserView,
+      localSignIn,
+    }),
+  }),
   );
 }
 
@@ -1565,7 +1633,12 @@ if (!hasSingleInstanceLock) {
         perfTime(`ipc.invoke ${call.name}`, call.durationMs);
       });
       service.on("event", (event) => trace.observeAgentEvent(event));
-      service.on("event", (event) => forwardAgentEvent("local", event));
+      service.on("event", (event, memberId) => {
+        if (
+          leftoverEventForLocal(event, memberId, built.teamStore.configured ? built.teamStore.getOwnerMemberId() : null)
+        )
+          forwardAgentEvent("local", event);
+      });
       built.projects.subscribe((event) => forwardProjectEvent("local", event));
       built.remoteServers.on("projectEvent", (serverId, event) => forwardRemoteProjectEvent(serverId, event));
       let webhookAgentIds = new Set(service.listAgents().map((agent) => agent.id));
@@ -1638,6 +1711,8 @@ if (!hasSingleInstanceLock) {
       host.on("directMessage", (event) => forwardDirectMessage("local", event));
       host.on("directTyping", (event) => forwardDirectTyping("local", event));
       remoteDesktop.on("changed", forwardRemoteDesktopSessions);
+      built.cloudSync.onChanged(forwardCloudSyncStatus);
+      built.livePages.onChanged(forwardLivePageState);
       built.githubConnector.onChanged(forwardGitHubConnectorStatus);
       built.onePasswordConnector.onChanged(forwardOnePasswordConnectorStatus);
       built.bitwardenConnector.onChanged(forwardBitwardenConnectorStatus);
@@ -1933,8 +2008,7 @@ if (!hasSingleInstanceLock) {
         return;
       }
       if (!serverMode && !localServerChild) {
-        const locale = services?.language.locale ?? resolveLocale("system", app.getLocale());
-        const translate = services?.language.translate ?? translateFor(locale);
+        const translate = services?.language.translate ?? translateFor(resolveLocale("system", app.getLocale()));
         if (error instanceof NewerDatabaseError) {
           recoverFromNewerDatabase({
             window: windowHolder.current,
@@ -1947,10 +2021,7 @@ if (!hasSingleInstanceLock) {
           });
           return;
         }
-        dialog.showErrorBox(
-          translate("startup.failedTitle"),
-          translate("startup.failedBody", { message: localizeSourceText(message, locale) }),
-        );
+        dialog.showErrorBox(translate("startup.failedTitle"), translate("startup.failedBody", { message }));
       }
       app.quit();
     });

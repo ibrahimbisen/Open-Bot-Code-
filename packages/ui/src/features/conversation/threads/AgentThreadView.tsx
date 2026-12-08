@@ -64,6 +64,7 @@ import { ContextUsageMeter, type ContextUsageView } from "@codebot/ui/features/c
 import { ApprovalCard } from "@codebot/ui/features/conversation/ConversationPrompts";
 import { dayMarkerLabel } from "@codebot/ui/features/conversation/chat-day-markers";
 import { CHAT_TIME_GAP_MS, continuesSenderRun } from "@codebot/ui/features/conversation/chat-grouping";
+import { createSteerHold } from "@codebot/ui/features/conversation/createSteerHold";
 import type { ImageCopies } from "@codebot/ui/features/conversation/ImageLightbox";
 import {
   preferredMessageScrollBehavior,
@@ -78,6 +79,7 @@ import {
 } from "@codebot/ui/features/conversation/MessageRendering";
 import { type ChatBubbleStyle, ownMessageAuthor } from "@codebot/ui/features/conversation/own-bubble";
 import { QueuePanel } from "@codebot/ui/features/conversation/QueuePanel";
+import type { SteerDelivery } from "@codebot/ui/features/conversation/queue-steer";
 import {
   MessageSelectionActions,
   type QuoteShortcutModifier,
@@ -173,7 +175,7 @@ export interface AgentThreadQueue {
   deliveries: QueueDelivery[];
   editingDeliveryId: string | null;
   editBusy: boolean;
-  onSteer?: ((deliveryId: string) => void) | undefined;
+  onSteer?: SteerDelivery | undefined;
   onCancel: (deliveryId: string) => void;
   onEdit: (delivery: QueueDelivery) => void;
   onCancelEdit: () => void;
@@ -746,6 +748,19 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     Boolean(props.onRemoveAttachment) &&
     ((props.rowAttachments?.length ?? 0) > 0 || (props.pendingImages?.length ?? 0) > 0);
   const draftEmpty = () => props.draft.trim().length === 0 && (props.rowAttachments?.length ?? 0) === 0;
+  let composerForm: HTMLFormElement | undefined;
+  const steerHold = createSteerHold({
+    surface: () => composerForm,
+    chat: () => props.task?.id,
+    deliveries: () => props.queue?.deliveries ?? [],
+    allowed: () =>
+      Boolean(props.queue?.onSteer && props.task?.activeTurnId) &&
+      draftEmpty() &&
+      !editingQueued() &&
+      !sending() &&
+      voicePhase() === "idle",
+    steer: (id) => props.queue?.onSteer?.(id),
+  });
   const sendButton = () => (
     <ComposerSendControl
       stop={active() && draftEmpty() && !recording()}
@@ -1090,6 +1105,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                           editingDeliveryId={queue().editingDeliveryId}
                           canSteer={Boolean(props.task?.activeTurnId)}
                           onSteer={queue().onSteer}
+                          steerNextId={steerHold.highlightedId()}
                           onCancel={(deliveryId) => queue().onCancel(deliveryId)}
                           onEdit={(delivery) => queue().onEdit(delivery)}
                           onReorder={(deliveryIds) => queue().onReorder(deliveryIds)}
@@ -1132,7 +1148,10 @@ export function AgentThreadView(props: AgentThreadViewProps) {
           </ComposerStackCard>
         </div>
         <form
-          ref={draftRows.form}
+          ref={(element) => {
+            composerForm = element;
+            draftRows.form(element);
+          }}
           class="composer agent-thread-composer"
           data-compact={hasRow() ? undefined : "true"}
           data-has-attachments={hasRow() ? "" : undefined}
@@ -1175,6 +1194,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
               disabled={sending() || voicePhase() === "transcribing"}
               sendShortcut={props.sendShortcut}
               onSubmit={() => void send()}
+              onSteerQueued={steerHold.steerNext()}
               onValueChange={props.onDraftChange}
               onPasteFiles={props.onPasteFiles}
               onOpenAttachment={props.onOpenDraftAttachment}

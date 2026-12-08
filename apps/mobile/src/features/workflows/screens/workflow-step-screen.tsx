@@ -182,7 +182,14 @@ function ModelChoice({ node, serverId }: { node: WorkflowNode; serverId: string 
               enabled
               dark={theme === "dark"}
               label={t("mobile.workflow.step.effort")}
-              options={efforts.map((option) => ({ value: option, label: t(EFFORT_LABEL[option]) }))}
+              options={efforts.map((option) => ({
+                value: option,
+                label: t(
+                  option === "ultra" && provider === "claude"
+                    ? "mobile.agent.runtime.effort.ultracode"
+                    : EFFORT_LABEL[option],
+                ),
+              }))}
               onChange={(next) => setFields(node.id, { effort: next })}
             />
           }

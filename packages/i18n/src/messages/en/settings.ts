@@ -2,8 +2,6 @@ import { defineMessages } from "../../message";
 
 export const messages = defineMessages("settings", {
   "settings.language.title": "Language",
-  "settings.language.description": "OpenBot Code shows menus, buttons and messages in this language.",
-  "settings.language.system": "System default",
   "settings.appearance.title": "Appearance",
   "settings.appearance.theme.title": "Theme",
   "settings.appearance.theme.description": "Light or dark colors. System follows the setting of your device.",
@@ -15,6 +13,7 @@ export const messages = defineMessages("settings", {
     "Show the blurred desktop behind the window. Websites and menus then use the app theme.",
   "settings.interfaceSize.title": "Interface size",
   "settings.interfaceSize.description": "The size of text and controls in OpenBot Code.",
+  "settings.agentRowSize.description": "The height of each agent in the sidebar. Large also shows the last message.",
   "settings.interfaceFont.title": "Interface font",
   "settings.interfaceFont.description": "The font of menus, chats and settings.",
   "settings.interfaceFont.default": "Default (Inter)",
@@ -112,6 +111,15 @@ export const messages = defineMessages("settings", {
   "settings.externalLinks.description":
     "Links in chats, and sign-in pages open here. With OpenBot Code, only links in the main window's chats with agents on this computer open in OpenBot Code. Other links open in the default browser.",
   "settings.externalLinks.defaultBrowser": "Default browser",
+  "settings.browser.title": "Browser",
+  "settings.browser.description": "For agents on this computer.",
+  "settings.browser.agents.title": "Agents use the OpenBot Code browser",
+  "settings.browser.agents.description":
+    "Agents can open, read and control web pages in a browser inside OpenBot Code. When it is off, agents do not get the browser tools, no page opens inside the app, and its open tabs close. Agents can still search the web, and links open as set above. This switch does not change the OpenBot Code Chrome extension or Claude in Chrome.",
+  "settings.browser.tabLimit.title": "Maximum browser tabs for agents",
+  "settings.browser.tabLimit.description":
+    "One limit for all agents together. When it is reached, the tab that no agent used for the longest time closes first. A tab that no agent used for 1 minute closes by itself. Tabs that you open do not count, and a tab that you look at stays open.",
+  "settings.browser.tabLimit.invalid": "Type a whole number from {min} to {max}.",
   "settings.externalLinks.codebot": "OpenBot Code",
   "settings.externalLinks.defaultBrowserNamed": "Default browser ({name})",
   "settings.externalLinks.otherApp": "Other app…",
@@ -671,6 +679,7 @@ export const messages = defineMessages("settings", {
   "settings.shortcuts.command.toggleSidebar": "Show or hide the sidebar",
   "settings.shortcuts.command.showShortcuts": "Show keyboard shortcuts",
   "settings.shortcuts.command.openSettings": "Open settings",
+  "settings.shortcuts.command.steerQueued": "Steer the next waiting message",
   "settings.shortcuts.command.stopAllAgents": "Stop all agents",
   "settings.shortcuts.command.switchServer": "Switch server",
   "settings.shortcuts.command.zoom": "Zoom",

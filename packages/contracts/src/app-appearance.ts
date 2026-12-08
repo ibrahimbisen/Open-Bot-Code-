@@ -9,6 +9,16 @@ export const DEFAULT_APP_APPEARANCE: AppAppearance = "dark";
 
 export const DEFAULT_TRANSPARENT_WINDOW = false;
 
+export const AGENT_ROW_SIZES = ["large", "medium", "small"] as const;
+
+export type AgentRowSize = (typeof AGENT_ROW_SIZES)[number];
+
+export const DEFAULT_AGENT_ROW_SIZE: AgentRowSize = "medium";
+
+export function isAgentRowSize(value: unknown): value is AgentRowSize {
+  return AGENT_ROW_SIZES.some((size) => size === value);
+}
+
 export const APP_THEME_PALETTE_COLORS = [
   "canvas",
   "frame",
@@ -58,6 +68,7 @@ export interface AppAppearancePreference {
   chatBackgroundDark: ChatBackgroundColor | null;
   interfaceFont: AppFontFamily | null;
   codeFont: AppFontFamily | null;
+  agentRowSize: AgentRowSize;
 }
 
 export type SetAppAppearancePreferenceInput = Partial<
@@ -70,6 +81,7 @@ export type SetAppAppearancePreferenceInput = Partial<
     | "chatBackgroundDark"
     | "interfaceFont"
     | "codeFont"
+    | "agentRowSize"
   >
 >;
 

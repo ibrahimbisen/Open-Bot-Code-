@@ -11,6 +11,7 @@ import {
   DropdownMenu,
   Ellipsis,
   Folder,
+  GitBranch,
   Globe2,
   Group,
   ListTree,
@@ -77,6 +78,7 @@ const SIDE_PANEL_PANES = {
   browser: { label: "conversation.sidePanel.pane.browser", icon: () => <ComputerIcon /> },
   files: { label: "conversation.sidePanel.pane.files", icon: () => <Folder aria-hidden="true" /> },
   explorer: { label: "explorer.pane.title", icon: () => <ListTree aria-hidden="true" /> },
+  git: { label: "explorer.pane.changesAndGit", icon: () => <GitBranch aria-hidden="true" /> },
   threads: { label: "conversation.sidePanel.pane.threads", icon: () => <MessagesSquare aria-hidden="true" /> },
   settings: { label: "conversation.sidePanel.pane.settings", icon: () => <Settings aria-hidden="true" /> },
   question: {

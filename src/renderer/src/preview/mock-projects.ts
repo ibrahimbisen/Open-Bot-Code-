@@ -176,7 +176,11 @@ export interface MockProjects {
 
 type ProjectErrorKey = Exclude<
   Extract<keyof SourceMessages, `error.project.${string}`>,
-  "error.project.limit" | "error.project.agentLimit" | "error.project.mainFolderMissing"
+  | "error.project.limit"
+  | "error.project.agentLimit"
+  | "error.project.mainFolderMissing"
+  | "error.project.providerOff"
+  | "error.project.accountOff"
 >;
 
 function fail(key: ProjectErrorKey): never {
@@ -536,6 +540,11 @@ export function createMockProjects(seeds: readonly MockProjectSeed[], host: Mock
                 : agent,
             ),
         );
+      emitProjects(project.id);
+      return detail(project);
+    },
+    setProviderUse: async ({ projectId, providerUse }) => {
+      const project = touch(requireProject(projectId), { providerUse: structuredClone(providerUse) });
       emitProjects(project.id);
       return detail(project);
     },

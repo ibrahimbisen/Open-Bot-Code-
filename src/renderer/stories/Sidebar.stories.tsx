@@ -478,8 +478,14 @@ export const RunningSubagents: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-export const RunningSubagentsSmall: Story = {
-  args: { ...RunningSubagents.args, rowSize: "small" },
+export const BackgroundProcesses: Story = {
+  args: {
+    agentStates: { chief: { kind: "working" } },
+    agentMoods: { chief: "working" },
+    agentSubagents: { chief: 2 },
+    agentProcesses: { chief: 3, research: 1 },
+    pinnedItems: [],
+  },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
@@ -657,6 +663,96 @@ export const FoldersClosed: Story = {
     collapsedSectionIds: [folderIds.acme, folderIds.internal],
   },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+const folderWorkArgs = {
+  agents: folderAgents,
+  layout: folderLayout,
+  pinnedItems: [],
+  foldersSupported: true,
+};
+
+export const FolderWorking: Story = {
+  args: {
+    ...folderWorkArgs,
+    agentStates: { "stress-agent-1": { kind: "working" } },
+    collapsedSectionIds: [folderIds.acme],
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const FolderWorkingNested: Story = {
+  args: {
+    ...folderWorkArgs,
+    agentStates: {
+      "stress-agent-3": { kind: "working" },
+      "stress-agent-4": { kind: "routine", phase: "running", count: 1 },
+      "stress-agent-5": { kind: "working" },
+    },
+    collapsedSectionIds: [folderIds.clients, folderIds.launch, folderIds.internal],
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const FolderWorkingInsideOpenFolder: Story = {
+  args: {
+    ...folderWorkArgs,
+    agentStates: { "stress-agent-3": { kind: "working" } },
+    collapsedSectionIds: [folderIds.launch],
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const FolderIdle: Story = {
+  args: {
+    ...folderWorkArgs,
+    agentStates: { research: { kind: "unread", count: 3 }, "stress-agent-3": { kind: "responded" } },
+    collapsedSectionIds: [folderIds.clients, folderIds.internal],
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const FolderWorkingReducedMotion: Story = {
+  ...FolderWorkingNested,
+  parameters: { chromatic: { prefersReducedMotion: "reduce" } },
+};
+
+const rowSizeStates: Record<string, SidebarAgentState> = {
+  chief: { kind: "working" },
+  research: { kind: "unread", count: 3 },
+  sales: { kind: "working" },
+  "stress-agent-3": { kind: "working" },
+};
+const rowSizeMoods: Record<string, AvatarMood> = { chief: "working", sales: "working", "stress-agent-3": "working" };
+const rowSizeArgs = {
+  ...folderWorkArgs,
+  agentStates: rowSizeStates,
+  agentMoods: rowSizeMoods,
+  agentSubagents: { chief: 2 },
+  agentProcesses: { sales: 1 },
+  channels: storyChannels.slice(1, 3),
+  onSelectChannel: fn(),
+  collapsedSectionIds: [folderIds.launch],
+};
+
+export const RowSizeLarge: Story = {
+  args: { ...rowSizeArgs, rowSize: "large" },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const RowSizeMedium: Story = {
+  args: { ...rowSizeArgs, rowSize: "medium" },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const RowSizeSmall: Story = {
+  args: { ...rowSizeArgs, rowSize: "small" },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const RowSizeSmallCompact: Story = {
+  args: { ...rowSizeArgs, rowSize: "small", compact: true },
+  decorators: [(Story) => <div style={{ width: "80px", height: "100vh" }}>{Story()}</div>],
 };
 
 export const FolderTabs: Story = {

@@ -27,8 +27,8 @@ mode map.
 
 ### Add a pane
 
-1. Add a label key `conversation.sidePanel.pane.<id>` to each catalog in
-   `packages/i18n/src/messages/*/conversation.ts`. Read [docs/i18n.md](../i18n.md) first.
+1. Add a label key `conversation.sidePanel.pane.<id>` to
+   `packages/i18n/src/messages/en/conversation.ts`. Read [docs/i18n.md](../i18n.md) first.
 2. Add the pane to `SIDE_PANEL_PANES` with its label key and an icon from `@codebot/ui`. The
    order of the record is the order of the launcher and of the Add menu.
 3. Show the content in `ConversationPanels.tsx` when `activeRightPanel()` is the pane id. Keep the
@@ -38,7 +38,7 @@ mode map.
 4. Control availability:
    - To list the pane in the launcher and the Add menu, add a rule to `sidePanelPanes`. The rule
      must be true only when the content can show, for example only when an agent is open.
-   - A pane that opens from one place only, such as a side question or a subagent, is not in
+   - A pane that opens from one place only, such as a subagent, is not in
      `sidePanelPanes`. Its entry point checks availability before it calls `openSidePanelPane`.
 5. Add an entry to `sidePanelPaneActions` only when the pane must do more than show its mode:
    - `open` runs in place of the mode change. The Browser pane uses it to start a tab.
@@ -65,6 +65,12 @@ The question pane keeps one side question for the agent's chat and one for each 
 the host answers from that thread. A draft thread has no messages yet, so it shows the chat's side
 question. Close tab deletes all side questions of the agent.
 
+The question pane is BTW in the launcher and the Add menu, and in the composer Add menu, when the
+side question is available. The composer also lists `/btw` as an OpenBot Code command
+(`side-question-command.ts`). `/btw <question>` opens the pane and asks the question at once;
+`/btw` alone opens the pane. The command does not go to the agent, so a running turn and the queue
+do not change. The entry replaces an engine command with the same name.
+
 The panel keeps its tabs while it is collapsed. Each agent and each channel has its own tabs.
 The panel stays open or closed when the user opens another agent or channel on the same server
 (`keepSidePanelShown` in `conversation-scope.ts`). An open panel shows the last tab of the new chat,
@@ -86,8 +92,8 @@ these in the real app:
 - Right-click each kind of tab: Close tab closes it, and Open in the chat moves a side thread to the chat.
 
 `scripts/side-panel-panes-e2e.ts` checks the launcher and Add menu order, selection, close, collapse,
-maximize, an agent change with the panel open and closed, and the side question release in the
-`App/Playground` story.
+maximize, an agent change with the panel open and closed, the side question release, and `/btw` in
+the `App/Playground` story.
 `scripts/web-side-panel-e2e.ts` compares the web and desktop panels in Storybook.
 
 An agent change closes Agent settings, Files, and a file preview (`resetPanelsForAgent` in

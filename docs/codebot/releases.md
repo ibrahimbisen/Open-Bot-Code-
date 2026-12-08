@@ -45,9 +45,113 @@ newer than `0.79.12`.
 | Windows (x64) | `CodeBot-<version>-x64.exe`, `CodeBot-<version>-x64.exe.blockmap`, `latest.yml` |
 | Linux (x64) | `CodeBot-<version>-x86_64.AppImage`, `latest-linux.yml` |
 
-The remote desktop runtime is not in these builds: its pinned download is an upstream release that
-this repository does not have. The app works without it; only remote desktop is not available.
+Each build contains the remote desktop runtime (Sunshine and Moonlight Web) in
+`resources/remote-desktop-runtime/` when `native-runtime.lock.json` pins one: the programs for that system,
+their GPL-3.0 licenses, the licenses of every library built into them, the corresponding source archives
+and patches, and SHA-256 lists. Before
+`bun run build`, each job runs `scripts/codebot/prepare-release-remote-desktop.ts`. With a pin, it downloads
+only the prerelease and the files that the lock names (`remoteDesktop.artifactRelease` and
+`releaseArtifacts`), stops when one SHA-256 is different, and `verify:remote-desktop-runtime` checks the
+files. After packaging, `scripts/codebot/list-packaged-remote-desktop.ts` lists the packaged runtime files in
+the job summary and stops the release when a program, a license or a source archive is missing.
+
+The runtime build writes `licenses/THIRD-PARTY-LICENSES.json` and `licenses/third-party/`
+(`scripts/remote-desktop-runtime-licenses.ts`). It links Sunshine with a link map, so it knows every static
+library in `sunshine`: FFmpeg, x264, x265 and SVT-AV1 from the LizardByte build-deps archive (their license texts
+are in `vendor/remote-desktop/licenses/ffmpeg-bundle`, taken from the commits that build-deps pins), Boost and the
+Sunshine submodules from their sources, MSYS2 packages on Windows (OpenSSL, Opus, miniupnpc, MinHook, curl and
+others) from `pacman`, Debian packages on Linux from `/usr/share/doc`, and Homebrew packages on macOS. For
+`web-server` and `streamer` it takes every Rust crate that `cargo metadata` lists for the target (with the OpenSSL
+that `openssl-src` builds), and on macOS the npm packages of the Sunshine web page. A crate or package without a
+license file gets the SPDX text of its license from `vendor/remote-desktop/licenses/spdx`. The build and
+`verify:remote-desktop-runtime` stop when a license is unknown, a listed file is missing, or a required one
+(Boost, FFmpeg, x264, x265, SVT-AV1, moonlight-common-c, the vendored OpenSSL and, on Windows, OpenSSL, Opus and
+miniupnpc) is not there.
+
+Sunshine links FFmpeg, x264 and x265 as ready-made libraries from the LizardByte build-deps release that its
+`third-party/build-deps` submodule pins. Their GPL source must ship too, so the build checks that build-deps pins the
+commits in `BUILD_DEPS_SOURCES` (`scripts/remote-desktop-runtime-sources.ts`), downloads those source archives,
+checks their SHA-256 and puts them in `sources/` (about 20 MB). The build scripts and patches of build-deps are in
+the Sunshine source archive. `verify:remote-desktop-runtime` checks the three archives and their SHA-256, and the
+package list stops the release when one is missing. When Sunshine moves to a new build-deps release, update
+`BUILD_DEPS_SOURCES` with the new commits and SHA-256 values. On macOS the
+list also shows the code signature of `Sunshine.app`, `web-server` and `streamer`. Without a pin the job
+shows a warning and the package has no remote desktop.
+
+The runtime that the upstream project published does not fit this repository: the mechanical rename changed
+the names in the patches and in the app code (for example `/api/codebot/displays`, `CODEBOT_REMOTE_SETUP` and
+the `codebot-moonlight` viewer messages), and the upstream programs use the old names. So this repository
+builds its own runtime from the same Sunshine and Moonlight Web commits with its own patches (recipe 19).
+To pin it the first time, see
+[Build the remote desktop runtime in this repository](#build-the-remote-desktop-runtime-in-this-repository).
 Intel Macs and Linux arm64 have no build yet.
+
+## Dry run
+
+To test a release without making one: GitHub > Actions > Release > Run workflow, choose the branch and select
+**dry_run**, or
+
+```sh
+gh workflow run release.yml -R ibrahimbisen/Open-Bot-Code- --ref <branch> -f dry_run=true
+```
+
+A dry run builds and packages all three systems as a release does, but it makes no draft release, uploads
+nothing to Releases and does not publish. While the lock pins no runtime, add
+`-f runtime_run=<run ID>` with the ID of a successful "Remote desktop runtime" run: the dry run then packages
+the runtime that this run built (its workflow artifacts). The archive is checked against the SHA-256 that the
+same build wrote, and against the recipe digest of the lock. It keeps the DMG, the Windows installer, the AppImage, the update
+files and the list of remote desktop files as workflow artifacts for 3 days. It has its own concurrency group,
+so it does not wait for a release or cancel one. It uses one run number, so the next release version skips
+one number.
+
+## Build the remote desktop runtime in this repository
+
+`.github/workflows/remote-desktop-runtime.yml` builds Sunshine and Moonlight Web from the pinned sources and
+patches on macOS arm64, macOS x64, Windows x64 and Linux x64, checks them and runs the smoke tests.
+
+- A push to a `test/...` branch that changes the recipe (the lock file, the runtime scripts or
+  `vendor/remote-desktop/`) builds and checks only. It publishes nothing.
+- A push to `main` that changes the recipe, or a manual run (Actions > Remote desktop runtime > Run
+  workflow), also publishes the immutable prerelease `remote-desktop-runtime-<input digest>` in this
+  repository. A prerelease is not an app release: it has no `latest*.yml`, and the apps do not see it.
+
+The first pin: after this workflow file is on `main`, the push that brings it builds and publishes the
+prerelease for the current recipe. Then pin it and push the lock (the next release then contains the runtime):
+
+```sh
+gh release download remote-desktop-runtime-<input digest> -R ibrahimbisen/Open-Bot-Code- --pattern remote-desktop-runtime-manifest.json
+bun scripts/pin-remote-desktop-runtime.ts remote-desktop-runtime-manifest.json
+bunx biome check --write native-runtime.lock.json
+```
+
+To change a patch later (for example for sound), increase `remoteDesktop.recipeVersion`, start the workflow by
+hand on your branch, and pin its result on the same branch before you merge, because the release jobs stop
+when a pinned lock does not match:
+
+```sh
+gh workflow run remote-desktop-runtime.yml -R ibrahimbisen/Open-Bot-Code- --ref <branch>
+gh release download remote-desktop-runtime-<input digest> -R ibrahimbisen/Open-Bot-Code- --pattern remote-desktop-runtime-manifest.json
+bun scripts/pin-remote-desktop-runtime.ts remote-desktop-runtime-manifest.json
+```
+
+The pin step writes this repository's name and the new SHA-256 values into `native-runtime.lock.json`.
+A manual run needs the workflow file on `main` first.
+
+## Signing of the bundled programs
+
+- macOS: with the signing secrets, electron-builder signs every program in `remote-desktop-runtime`
+  (`Sunshine.app` with its libraries, `web-server`, `streamer` and their libraries) with the same Developer ID
+  and the hardened runtime, and uses `build/entitlements.mac.inherit.plist`. They need no extra entitlement:
+  Screen Recording and Accessibility are privacy permissions that the user gives in System Settings. The
+  bundled libraries have the same team ID, so library validation passes. Notarization also covers them; it
+  needs the `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` secrets, and the first two are not
+  set today. Without a Developer ID signature each update has a new code identity, so macOS can ask again for
+  Screen Recording and Accessibility after an update.
+- Windows: the builds are not signed (see [unsigned-builds.md](unsigned-builds.md)). `sunshine.exe`,
+  `web-server.exe` and `streamer.exe` are installed by the installer, so they have no download mark and
+  SmartScreen does not stop them. Windows Firewall can ask once whether `streamer.exe` may use the network.
+- Linux: AppImages are not signed. The runtime needs the system libraries that
+  `scripts/hosting/packages.txt` lists under "The remote desktop runtime".
 
 ## macOS signing
 

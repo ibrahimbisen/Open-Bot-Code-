@@ -8,6 +8,7 @@ import {
 } from "@codebot/contracts/ipc";
 import { taskApproval } from "@codebot/team-client/agent-tasks";
 import { Folder, IconButton, NativeSelect, Spinner, X } from "@codebot/ui";
+import { findModelOption } from "@codebot/ui/components/provider-accounts";
 import type { AgentMessage } from "@codebot/ui/data";
 import { AgentThreadView } from "@codebot/ui/features/conversation/threads/AgentThreadView";
 import { useText } from "@codebot/ui/text";
@@ -29,11 +30,13 @@ import { latestVisibleAgentMessageId } from "../conversation/conversation-read-s
 import { stepDetailsLoader } from "../conversation/step-details-loader";
 import { createTurnSteps } from "../conversation/turn-steps";
 import { useTurnTrace } from "../conversation/turn-trace";
+import { agentToConfirm, confirmMessageModels, withOpusRuntime } from "../model-confirm/model-confirm-state";
 import { useServers } from "../servers/servers-context";
 import { createSlashCommandsFor } from "../slash-commands/slash-commands-source";
 import { ProjectModelPicker } from "./ProjectModelPicker";
 import { previewOfAttachment, previewOfFile } from "./project-agent-content";
 import type { ChatPanelParams } from "./project-dock-panels";
+import { ProjectRuntimeNotice } from "./project-provider-use";
 import { FALLBACK_RUNTIME, runtimeOfProfile } from "./project-runtime";
 import { projectSlots } from "./project-slots";
 import { useProjects } from "./projects-context";
@@ -114,7 +117,13 @@ function PanelHeader(props: {
       <Show when={props.working}>
         <Spinner class="project-panel-spinner" />
       </Show>
-      <ProjectModelPicker runtime={props.runtime} label={t("panel.header.model")} onChange={props.onRuntime} />
+      <ProjectModelPicker
+        projectId={props.project.id}
+        runtime={props.runtime}
+        label={t("panel.header.model")}
+        confirmName={agentName()?.name ?? props.title}
+        onChange={props.onRuntime}
+      />
       <Show when={projectSlots.chatFileTree !== undefined}>
         <IconButton
           label={t("panel.header.files")}
@@ -152,6 +161,31 @@ function useRuntimeFor(
   };
 }
 
+function useConfirmRuntime() {
+  const agents = useAgents();
+  const { activeServerId } = useServers();
+  const { t } = useText();
+  return (
+    agentId: string,
+    runtime: ProjectRuntime,
+    setRuntime: (runtime: ProjectRuntime) => Promise<boolean>,
+  ): Promise<boolean> => {
+    const agent = agents.agentList().find((candidate) => candidate.id === agentId);
+    if (!agent) return Promise.resolve(true);
+    const modelName = () =>
+      findModelOption(agents.modelOptions(), agents.agentStatus().providers, runtime.provider, runtime.model)?.name;
+    const asked = agentToConfirm(
+      { id: agentId, name: agent.name, provider: runtime.provider, model: runtime.model },
+      modelName,
+    );
+    return confirmMessageModels(activeServerId(), [asked], {
+      useOpus: async (opus) => {
+        if (!(await setRuntime(withOpusRuntime(runtime, opus)))) throw new Error(t("composer.error.changeModel"));
+      },
+    });
+  };
+}
+
 function ProjectDraftChat(props: { api: DockviewPanelApi; params: ChatPanelParams; project: ProjectSummary }) {
   const { t } = useText();
   const projects = useProjects();
@@ -165,6 +199,7 @@ function ProjectDraftChat(props: { api: DockviewPanelApi; params: ChatPanelParam
     () => undefined,
   );
   const runtime = () => runtimeChoice() ?? defaultRuntime();
+  const confirmRuntime = useConfirmRuntime();
   const [sending, setSending] = createSignal(false);
   const [treeOpen, setTreeOpen] = createSignal(false);
   const draftKey = `draft:${props.api.id}`;
@@ -175,12 +210,19 @@ function ProjectDraftChat(props: { api: DockviewPanelApi; params: ChatPanelParam
   async function send(text: string): Promise<boolean> {
     const agent = chosenAgent();
     if (!agent || sending()) return false;
+    let chosen: ProjectRuntime | null = runtimeChoice();
+    const confirmed = await confirmRuntime(agent, runtime(), async (next) => {
+      chosen = next;
+      setRuntimeChoice(next);
+      return true;
+    });
+    if (!confirmed || sending()) return false;
     setSending(true);
     const chat = await projects.startChat({
       projectId: props.project.id,
       agentId: agent,
       text,
-      runtime: runtimeChoice(),
+      runtime: chosen,
     });
     setSending(false);
     if (!chat) return false;
@@ -209,6 +251,7 @@ function ProjectDraftChat(props: { api: DockviewPanelApi; params: ChatPanelParam
         treeOpen={treeOpen()}
         onToggleTree={() => setTreeOpen((open) => !open)}
       />
+      <ProjectRuntimeNotice project={props.project} runtime={runtime()} />
       <div class="project-panel-body">
         <Show when={treeOpen() && projectSlots.chatFileTree}>
           {(Tree) => (
@@ -263,6 +306,7 @@ function ProjectOpenChat(props: { api: DockviewPanelApi; params: ChatPanelParams
   );
   const [treeOpen, setTreeOpen] = createSignal(false);
   const runtime = useRuntimeFor(() => props.project, agentId, chat);
+  const confirmRuntime = useConfirmRuntime();
   const agents = useAgents();
   const profile = () => agents.agentList().find((agent) => agent.id === agentId());
   const [visible, setVisible] = createSignal(props.api.isVisible);
@@ -345,6 +389,8 @@ function ProjectOpenChat(props: { api: DockviewPanelApi; params: ChatPanelParams
   async function send(text: string): Promise<boolean> {
     const current = task();
     if (!current) return false;
+    const target = { projectId: props.project.id, agentId: agentId(), taskId: taskId() };
+    if (!(await confirmRuntime(agentId(), runtime(), (next) => projects.setChatRuntime(target, next)))) return false;
     if (current.state === "closed" && !(await tasks.reopenTask(agentId(), current.id))) return false;
     const sent = await tasks.sendToTask(agentId(), current.id, text);
     if (sent && (projects.state.drafts[taskId()] ?? "").trim() === text) projects.setDraft(taskId(), "");
@@ -373,6 +419,7 @@ function ProjectOpenChat(props: { api: DockviewPanelApi; params: ChatPanelParams
         treeOpen={treeOpen()}
         onToggleTree={() => setTreeOpen((open) => !open)}
       />
+      <ProjectRuntimeNotice project={props.project} runtime={runtime()} />
       <div class="project-panel-body">
         <Show when={treeOpen() && projectSlots.chatFileTree}>
           {(Tree) => (

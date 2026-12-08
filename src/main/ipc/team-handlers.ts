@@ -29,6 +29,7 @@ import {
   parseRemoteDesktopTest,
   parseReorderServers,
   parseSendDirectMessage,
+  parseSetLockedScreenAccess,
   parseSetServerHidden,
   parseSetServerMuted,
   parseSetServerNotificationLevel,
@@ -214,6 +215,10 @@ export function teamIpcHandlers({
         runCauseEffect(host.setRemoteControlPolicy(policy)),
       ),
       stopRemoteControl: handler(() => runCauseEffect(host.stopRemoteControl())),
+      getLockedScreenAccess: handler(() => runCauseEffect(host.getLockedScreenAccess())),
+      setLockedScreenAccess: payloadHandler(parseSetLockedScreenAccess, (input) =>
+        runCauseEffect(host.setLockedScreenAccess(input)),
+      ),
       listInvites: handler(() => runCauseEffect(host.listInvites())),
       revokeInvite: payloadHandler(stringPayload("inviteId"), (inviteId) =>
         runCauseEffect(host.revokeInvite(inviteId)),

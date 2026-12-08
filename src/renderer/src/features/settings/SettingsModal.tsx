@@ -50,6 +50,7 @@ import { createProfileActivityStore } from "./profile-activity-store";
 import { renderProfileShareImage } from "./profile-share-image";
 import { SettingsAdvancedFeaturesTab } from "./SettingsAdvancedFeaturesTab";
 import { type AgentDockSettingsModel, SettingsAgentDockTab } from "./SettingsAgentDockTab";
+import { SettingsCloudSyncTab } from "./SettingsCloudSyncTab";
 import { SettingsDynamicIslandTab } from "./SettingsDynamicIslandTab";
 import { SettingsGeneralTab } from "./SettingsGeneralTab";
 import { SettingsKeyboardTab } from "./SettingsKeyboardTab";
@@ -172,6 +173,7 @@ export function SettingsModal(props: SettingsModalProps) {
         (value === "computer-use" && advancedFeatures.enabled("computerUse")) ||
         value === "advanced-features" ||
         value === "profile" ||
+        value === "cloud-sync" ||
         value === "mobile-connect" ||
         value === "updates"
       ) {
@@ -372,6 +374,10 @@ export function SettingsModal(props: SettingsModalProps) {
             onSignOut={props.onSignOut}
             service={props.accountService}
           />
+        </Tabs.Content>
+
+        <Tabs.Content value="cloud-sync" class="settings-modal-tab-panel" data-tab="cloud-sync">
+          <SettingsCloudSyncTab />
         </Tabs.Content>
 
         <Tabs.Content value="mobile-connect" class="settings-modal-tab-panel" data-tab="mobile-connect">

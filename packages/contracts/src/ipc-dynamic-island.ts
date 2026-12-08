@@ -121,8 +121,44 @@ export interface DynamicIslandFailureItem {
   detail: string | null;
 }
 
+export const DYNAMIC_ISLAND_BOARD_LIMIT = 100;
+export const DYNAMIC_ISLAND_FINISHED_LIMIT = 3;
+
+export type DynamicIslandAttentionEntry = { serverId: string; since: string | null } & (
+  | { mode: "question"; item: DynamicIslandPromptItem }
+  | { mode: "approval"; item: DynamicIslandApprovalItem }
+  | { mode: "takeover"; item: DynamicIslandTakeoverItem }
+  | { mode: "failed"; item: DynamicIslandFailureItem }
+);
+
+export interface DynamicIslandBoardWorkingItem extends DynamicIslandWorkingItem {
+  serverId: string;
+  startedAt: string | null;
+  subagents: number;
+  background: number;
+}
+
+export interface DynamicIslandBoardReply extends DynamicIslandMessageItem {
+  serverId: string;
+  unreadCount: number;
+}
+
+export interface DynamicIslandFinishedItem {
+  serverId: string;
+  agent: DynamicIslandAgentIdentity;
+  finishedAt: string;
+}
+
+export interface DynamicIslandBoard {
+  attention: DynamicIslandAttentionEntry[];
+  working: DynamicIslandBoardWorkingItem[];
+  replies: DynamicIslandBoardReply[];
+  finished: DynamicIslandFinishedItem[];
+}
+
 interface DynamicIslandPresentationBase {
   serverId: string;
+  board?: DynamicIslandBoard;
 }
 
 export type DynamicIslandPresentation =
@@ -176,6 +212,7 @@ export interface BrowserTakeoverPage {
 export interface SetDynamicIslandInteractiveInput {
   interactive: boolean;
   keyboard?: boolean;
+  reveal?: boolean;
 }
 
 export interface DynamicIslandNotchSize {
@@ -229,7 +266,8 @@ export function isDynamicIslandInteractive(value: unknown): value is SetDynamicI
   return (
     isDynamicRecord(value) &&
     isBoolean(value.interactive) &&
-    (value.keyboard === undefined || isBoolean(value.keyboard))
+    (value.keyboard === undefined || isBoolean(value.keyboard)) &&
+    (value.reveal === undefined || isBoolean(value.reveal))
   );
 }
 
@@ -239,6 +277,7 @@ export function isDynamicIslandNotchSize(value: unknown): value is DynamicIsland
 
 export function isDynamicIslandPresentation(value: unknown): value is DynamicIslandPresentation {
   if (!isDynamicRecord(value) || !isShortString(value.serverId, 160)) return false;
+  if (value.board !== undefined && !isBoard(value.board)) return false;
   if (value.mode === "idle") return true;
   if (value.mode === "working") {
     return Array.isArray(value.working) && value.working.length <= 3 && value.working.every(isWorkingItem);
@@ -322,6 +361,59 @@ function isWorkingItem(value: unknown): value is DynamicIslandWorkingItem {
     isAgentIdentity(value.agent) &&
     isShortString(value.task, 240) &&
     isNullableShortString(value.turnId, 160)
+  );
+}
+
+function isBoard(value: unknown): value is DynamicIslandBoard {
+  return (
+    isDynamicRecord(value) &&
+    isBoundedList(value.attention, DYNAMIC_ISLAND_BOARD_LIMIT, isAttentionEntry) &&
+    isBoundedList(value.working, DYNAMIC_ISLAND_BOARD_LIMIT, isBoardWorkingItem) &&
+    isBoundedList(value.replies, DYNAMIC_ISLAND_BOARD_LIMIT, isBoardReply) &&
+    isBoundedList(value.finished, DYNAMIC_ISLAND_FINISHED_LIMIT, isFinishedItem)
+  );
+}
+
+function isBoundedList<T>(value: unknown, limit: number, isItem: (item: unknown) => item is T): value is T[] {
+  return Array.isArray(value) && value.length <= limit && value.every(isItem);
+}
+
+function isAttentionEntry(value: unknown): value is DynamicIslandAttentionEntry {
+  if (!isDynamicRecord(value) || !isShortString(value.serverId, 160) || !isNullableShortString(value.since, 80)) {
+    return false;
+  }
+  if (value.mode === "question") return isPromptItem(value.item);
+  if (value.mode === "approval") return isApprovalItem(value.item);
+  if (value.mode === "takeover") return isTakeoverItem(value.item);
+  return value.mode === "failed" && isFailureItem(value.item);
+}
+
+function isBoardWorkingItem(value: unknown): value is DynamicIslandBoardWorkingItem {
+  return (
+    isWorkingItem(value) &&
+    isDynamicRecord(value) &&
+    isShortString(value.serverId, 160) &&
+    isNullableShortString(value.startedAt, 80) &&
+    isSafeCount(value.subagents) &&
+    isSafeCount(value.background)
+  );
+}
+
+function isBoardReply(value: unknown): value is DynamicIslandBoardReply {
+  return (
+    isMessageItem(value) &&
+    isDynamicRecord(value) &&
+    isShortString(value.serverId, 160) &&
+    isSafeCount(value.unreadCount)
+  );
+}
+
+function isFinishedItem(value: unknown): value is DynamicIslandFinishedItem {
+  return (
+    isDynamicRecord(value) &&
+    isShortString(value.serverId, 160) &&
+    isAgentIdentity(value.agent) &&
+    isShortString(value.finishedAt, 80)
   );
 }
 

@@ -71,6 +71,7 @@ import {
   CHANNEL_FOLDER_LIMIT,
   type ChannelFolderChange,
   type ChannelFolderList,
+  type ClaudeChromeSetting,
   type ClaudeCompactWindowSetting,
   type ClaudeUserSetupSetting,
   type ClientAgentModelOption,
@@ -90,6 +91,7 @@ import {
   DEFAULT_AGENT_ACCESS,
   DEFAULT_AGENT_DEFAULTS,
   DEFAULT_AGENT_MEMORY_LIMIT,
+  DEFAULT_AGENT_ROW_SIZE,
   DEFAULT_APP_APPEARANCE,
   DEFAULT_APP_INTERFACE_SIZE,
   DEFAULT_APP_LOGO_COLOR,
@@ -97,6 +99,7 @@ import {
   DEFAULT_BROWSING_MEMORY_PREFERENCE,
   DEFAULT_BUSY_MESSAGE_MODE,
   DEFAULT_CACHE_EXPIRY_COMPACTION,
+  DEFAULT_CLAUDE_CHROME,
   DEFAULT_CLAUDE_COMPACT_WINDOW,
   DEFAULT_CLAUDE_USER_SETUP,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
@@ -148,8 +151,10 @@ import {
   nextBrowserProfileHue,
   normalizeMcpConfig,
   type OpenAttachmentInput,
+  type OpenCodeServerSettings,
   type OpenSharedFileInput,
   type OpenWorkspaceFileInput,
+  openCodeServerUrl,
   type PinnedMessage,
   type PinnedMessagesSnapshot,
   PLAN_CONTINUATION_ITEM_TYPE,
@@ -158,9 +163,11 @@ import {
   type ProviderDetectionSettings,
   type ProviderEnvironment,
   type ProviderEnvironmentProvider,
+  type ProviderInstanceSetup,
   type ProviderModelVisibility,
   parseAgentAccessChange,
   parseBrowserProxyAddress,
+  parseProviderModelNameChange,
   parseProviderModelVisibilityChange,
   parseSetMcpAccessInput,
   providerEnvironmentProblem,
@@ -242,16 +249,21 @@ import { createMockAuth, type MockAuthOptions } from "./mock-auth";
 import { createMockBitwardenConnector } from "./mock-bitwarden-connector";
 import { createMockBrowser, type MockBrowserOptions } from "./mock-browser";
 import { createMockChannels, type MockChannelSeed } from "./mock-channels";
+import { createMockCloudSync } from "./mock-cloud-sync";
 import { type MockCrmSeed, mockCrm } from "./mock-crm";
 import { createMockEvents } from "./mock-events";
 import { createMockExplorer } from "./mock-explorer";
 import { createMockGitHubConnector } from "./mock-github-connector";
+import { createMockHostBorrow } from "./mock-host-borrow";
 import { createMockHostPersonality } from "./mock-host-personality";
 import { createMockHostSignalHome } from "./mock-host-signal-home";
 import { createMockHostTimezone } from "./mock-host-timezone";
 import { createMockHostTurnLimits } from "./mock-host-turn-limits";
 import { createMockHostUpdate, type MockHostUpdateOptions } from "./mock-host-update";
 import { createMockHostVoiceModel } from "./mock-host-voice-model";
+import { createMockLeftover } from "./mock-leftover";
+import { createMockLivePageShares } from "./mock-live-page-shares";
+import { createMockLivePages, type MockLivePagesOptions } from "./mock-live-pages";
 import { createMockLocalModelServers } from "./mock-local-model-servers";
 import { createMockMessaging } from "./mock-messaging";
 import { createMockOnePasswordConnector } from "./mock-onepassword-connector";
@@ -283,6 +295,7 @@ export interface MockCodeBotOptions
     MockAppUpdateOptions,
     MockRoutineResultsOptions {
   appInfo?: AppInfo;
+  livePages?: MockLivePagesOptions;
   languagePreference?: AppLanguagePreference;
   setupState?: AppSetupState;
   agentStatus?: AgentStatus;
@@ -512,6 +525,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
   let machineAlerts: MachineAlertSettings = { ...DEFAULT_MACHINE_ALERT_SETTINGS, diskPercent: 80 };
   let promptCacheTtl: PromptCacheTtlSetting = { ...DEFAULT_PROMPT_CACHE_TTL };
   let claudeUserSetup: ClaudeUserSetupSetting = { ...DEFAULT_CLAUDE_USER_SETUP };
+  let claudeChrome: ClaudeChromeSetting = { ...DEFAULT_CLAUDE_CHROME };
   let cacheExpiryCompaction: CacheExpiryCompactionSetting = { ...DEFAULT_CACHE_EXPIRY_COMPACTION };
   let claudeCompactWindow: ClaudeCompactWindowSetting = { ...DEFAULT_CLAUDE_COMPACT_WINDOW };
   const providerVariables = new Map<
@@ -519,6 +533,9 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     { name: string; value: string; sensitive: boolean }[]
   >();
   const shownModels = new Map<string, readonly string[]>();
+  const customModelNames = new Map<string, string>();
+  const customNameOf = (provider: string, id: string) => customModelNames.get(`${provider}\u0000${id}`);
+  const providerInstances = new Map<string, ProviderInstanceSetup>();
   let agentAccess: AgentAccessChange = { revision: 0, everyone: {}, roles: [] };
   let serverAudit: ServerAuditEntry[] = clone(STORY_SERVER_AUDIT_ENTRIES);
   const agentMemoryLimitListeners = new Set<(preference: AgentMemoryLimitPreference) => void>();
@@ -545,6 +562,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     chatBackgroundDark: null,
     interfaceFont: null,
     codeFont: null,
+    agentRowSize: DEFAULT_AGENT_ROW_SIZE,
   };
   const appearanceListeners = new Set<(preference: AppAppearancePreference) => void>();
   let interfaceSizePreference: AppInterfaceSizePreference = { percent: DEFAULT_APP_INTERFACE_SIZE };
@@ -746,6 +764,13 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
   const sentReceipts = new Map<string, QueuedMessageReceipt>();
 
   const providerApiKeys = new Set<AgentProviderId>();
+  let openCodeServer: OpenCodeServerSettings = {
+    mode: "local",
+    url: "",
+    username: "",
+    folder: "",
+    passwordSaved: false,
+  };
 
   const agentListeners = new Set<Listener<AgentEvent>>();
   const updateListeners = new Set<Listener<UpdateStatus>>();
@@ -920,7 +945,10 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     const shown = shownModels.get(provider);
     return clone({
       provider,
-      models: listed.map((model) => ({ id: model.id, name: model.name })),
+      models: listed.map((model) => {
+        const customName = customNameOf(provider, model.id);
+        return customName ? { id: model.id, name: model.name, customName } : { id: model.id, name: model.name };
+      }),
       shown: listed.filter((model) => !shown || shown.includes(model.id)).map((model) => model.id),
       changed: shown !== undefined,
     });
@@ -1459,6 +1487,11 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
       setFrame: async () => undefined,
       onShown: () => () => undefined,
     },
+    hiddenReload: {
+      onRequest: () => () => undefined,
+      answer: async () => undefined,
+      memoryMb: async () => 0,
+    },
     agentDock: {
       publishPresentation: async () => undefined,
       getPresentation: async () => null,
@@ -1506,6 +1539,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
         return task;
       },
     }),
+    leftover: createMockLeftover(() => agents.map((agent) => agent.id)),
     backgroundProcesses: {
       list: async () => clone(backgroundProcesses),
       stop: async (id) => {
@@ -1724,8 +1758,24 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
       provider,
       status: providerApiKeys.has(provider) ? "saved" : "missing",
     }),
+    getOpenCodeServer: async () => ({ ...openCodeServer }),
+    setOpenCodeServer: async (update) => {
+      openCodeServer = {
+        mode: update.mode,
+        url: update.url.trim(),
+        username: update.username.trim(),
+        folder: update.folder.trim(),
+        passwordSaved: update.clearPassword ? false : openCodeServer.passwordSaved || Boolean(update.password),
+      };
+      return { ...openCodeServer };
+    },
+    checkOpenCodeServer: async (input) =>
+      openCodeServerUrl(input.url)
+        ? { status: "connected", version: "2.4.5" }
+        : { status: "invalid-url", version: null },
     providerRuntimes: mockProviderRuntimes.providerRuntimes,
     openUrl: async () => undefined,
+    openHtmlInBrowser: async () => undefined,
     voice: mockVoice.voice,
     workflows: mockWorkflows(
       options.workflows ?? [],
@@ -1739,6 +1789,9 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     ),
     auth: mockAuth.auth,
     skills: mockSkills.skills,
+    cloudSync: createMockCloudSync(),
+    livePages: createMockLivePages(options.livePages),
+    livePageShares: createMockLivePageShares(),
     githubConnector: createMockGitHubConnector(),
     onePasswordConnector: createMockOnePasswordConnector(),
     bitwardenConnector: createMockBitwardenConnector(),
@@ -1950,6 +2003,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
         await api.signOutProvider(provider);
       },
       startRelaySignIn: async () => undefined,
+      startOwnAccountRelaySignIn: async () => undefined,
       startAccountRelaySignIn: async () => undefined,
       relaySignInStatus: async () => ({ page: null, result: null }),
       openRelaySignIn: async () => undefined,
@@ -2177,14 +2231,16 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
       },
       listModels: async (serverId) =>
         clone([
-          ...allModels().filter((model) => {
-            const shown = shownModels.get(model.provider);
-            return (
-              !shown ||
-              shown.includes(model.id) ||
-              agents.some((agent) => agent.provider === model.provider && agent.model === model.id)
-            );
-          }),
+          ...allModels()
+            .filter((model) => {
+              const shown = shownModels.get(model.provider);
+              return (
+                !shown ||
+                shown.includes(model.id) ||
+                agents.some((agent) => agent.provider === model.provider && agent.model === model.id)
+              );
+            })
+            .map((model) => ({ ...model, name: customNameOf(model.provider, model.id) ?? model.name })),
           ...(serverId === storyForeignServerId ? [STORY_FOREIGN_MODEL] : []),
         ]),
       listAgents: async (serverId) =>
@@ -3215,7 +3271,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
                   id: `${turnId}:plan-continuation`,
                   author: "system",
                   source: "system",
-                  text: sourceText("status.agent.planContinues", { current: 1, limit: 8 }),
+                  text: sourceText("status.agent.planContinues", { current: 1, limit: 5 }),
                   createdAt: new Date().toISOString(),
                   status: "completed",
                   itemType: PLAN_CONTINUATION_ITEM_TYPE,
@@ -3733,6 +3789,12 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
         claudeUserSetup = { enabled };
         return clone(claudeUserSetup);
       },
+      getClaudeChrome: async () => clone(claudeChrome),
+      setClaudeChrome: async (enabled) => {
+        if (typeof enabled !== "boolean") throw new Error("Invalid Claude in Chrome setting.");
+        claudeChrome = { enabled };
+        return clone(claudeChrome);
+      },
       getClaudeCompactWindow: async () => clone(claudeCompactWindow),
       setClaudeCompactWindow: async (tokens) => {
         if (!isClaudeCompactWindowTokens(tokens)) throw new Error("Invalid Claude compaction size.");
@@ -3772,11 +3834,54 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
           })),
         };
       },
+      getProviderInstance: async ({ provider, accountId }): Promise<ProviderInstanceSetup> =>
+        clone(
+          providerInstances.get(`${provider}:${accountId}`) ?? {
+            provider,
+            accountId,
+            variables: [],
+            cliPath: null,
+            launchArguments: [],
+          },
+        ),
+      setProviderInstance: async (update): Promise<ProviderInstanceSetup> => {
+        let accountId = update.accountId;
+        if (!accountId) {
+          const created = `a${Date.now().toString(16).padStart(16, "0").slice(-16)}`;
+          accountId = created;
+          changeProviderAccounts(update.provider, (accounts) => [
+            ...accounts,
+            { id: created, label: update.label ?? null, email: null, state: "signed-out", message: null },
+          ]);
+        }
+        const setup: ProviderInstanceSetup = {
+          provider: update.provider,
+          accountId,
+          variables: update.variables.map((variable) => ({
+            name: variable.name.trim(),
+            value: variable.sensitive ? "" : (variable.value ?? ""),
+            sensitive: variable.sensitive,
+            stored: variable.sensitive,
+          })),
+          cliPath: update.cliPath?.trim() || null,
+          launchArguments: update.launchArguments.filter((argument) => argument.trim() !== ""),
+        };
+        providerInstances.set(`${update.provider}:${accountId}`, setup);
+        return clone(setup);
+      },
       getModelVisibility: async (provider) => modelVisibility(provider),
       setModelVisibility: async (input) => {
         const change = parseProviderModelVisibilityChange(input);
         if (change.shown === null) shownModels.delete(change.provider);
         else shownModels.set(change.provider, change.shown);
+        emitAgentEvent({ type: "status", status: clone(agentStatus) });
+        return modelVisibility(change.provider);
+      },
+      setModelName: async (input) => {
+        const change = parseProviderModelNameChange(input);
+        const key = `${change.provider}\u0000${change.id}`;
+        if (change.name === null) customModelNames.delete(key);
+        else customModelNames.set(key, change.name);
         emitAgentEvent({ type: "status", status: clone(agentStatus) });
         return modelVisibility(change.provider);
       },
@@ -3914,6 +4019,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     },
     remoteDesktop: mockTeam.remoteDesktop,
     replies: createMockReplies(options.turnStepDetails).api,
+    hostBorrow: createMockHostBorrow(),
   };
 
   return {

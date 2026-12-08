@@ -1,11 +1,4 @@
-import {
-  type AppFormat,
-  type AppTranslate,
-  createFormat,
-  localizeSourceText,
-  type TranslatedLocale,
-  translateFor,
-} from "@codebot/i18n";
+import { type AppFormat, type AppTranslate, createFormat, type TranslatedLocale, translateFor } from "@codebot/i18n";
 import { type UserErrorDetails, userErrorDetails, userErrorMessage } from "@codebot/user-errors";
 import { I18nProvider as ControlLocaleProvider } from "@kobalte/core/i18n";
 import type { JSX } from "@solidjs/web";
@@ -42,9 +35,9 @@ function createTextValue(locale: () => TranslatedLocale, formatLocale: () => str
       fileSizeAmount: (bytes, total) => current().fileSizeAmount(bytes, total),
       diskSize: (bytes) => current().diskSize(bytes),
     },
-    errorMessage: (error, fallback) => userErrorMessage(error, fallback, locale()),
-    errorDetails: (error, fallback) => userErrorDetails(error, fallback, locale()),
-    sourceText: (text) => localizeSourceText(text, locale()),
+    errorMessage: (error, fallback) => userErrorMessage(error, fallback),
+    errorDetails: (error, fallback) => userErrorDetails(error, fallback),
+    sourceText: (text) => text,
   };
 }
 

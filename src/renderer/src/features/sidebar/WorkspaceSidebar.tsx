@@ -10,8 +10,8 @@ import { sidebarChannelWaits } from "@codebot/ui/features/sidebar/sidebar-agent-
 import { teamMemberName } from "@codebot/ui/features/team/TeamPersonAvatar";
 import { useText } from "@codebot/ui/text";
 import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
-import { z } from "zod";
 import { appPort } from "../../app-port";
+import { changeAgentRowSize, useAgentRowSize } from "../../appearance-choice";
 import { type ChatHistoryEntry, chatHistoryKeys } from "../../chat-history";
 import { useLayout } from "../../layout";
 import { DirectConversation } from "../../lazy-views";
@@ -23,6 +23,7 @@ import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import type { ThreadWaits } from "../agent-threads/conversation-threads";
 import { sidebarAgentThreads } from "../agent-threads/sidebar-agent-threads";
+import { AgentBackgroundActivity } from "../agents/AgentBackgroundActivity";
 import { useAgentActions } from "../agents/agent-actions";
 import { createAgentActivity } from "../agents/agent-activity";
 import { useAgents } from "../agents/agents-context";
@@ -40,21 +41,23 @@ import { useSettings } from "../settings/settings-context";
 import { usePresence } from "../team/team-context";
 import { SidebarUpdateIsland } from "../updates/SidebarUpdateIsland";
 import { useWindowPage } from "../window/window-page-context";
+import { archivedAgentIds, setAgentArchived } from "./archived-agents";
+import { archivedChannelIds, setChannelArchived } from "./archived-channels";
 import { DevWorktreeLabel } from "./DevWorktreeLabel";
+import {
+  dropFolder,
+  mergeProjectFolders,
+  type ProjectFolderPlacement,
+  type ProjectFolderPlacements,
+  projectFolderPlacementsSchema,
+} from "./project-folder-placement";
 import { createSidebarAlertCards, SidebarAlertCards } from "./SidebarAlertCards";
 import { useSidebar } from "./sidebar-context";
-
-const projectPlacementsSchema = z.record(
-  z.string(),
-  z.object({ parentId: z.string().nullable(), beforeSectionId: z.string().nullable() }),
-);
-type ProjectPlacements = z.infer<typeof projectPlacementsSchema>;
-
-const archivedAgentsSchema = z.array(z.string());
 
 export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
   const { t } = useText();
   const layout = useLayout();
+  const agentRowSize = useAgentRowSize();
   const platform = usePlatform();
   const channels = useChannels();
   const advanced = useAdvancedFeatures();
@@ -153,44 +156,31 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     () => new Set(projects.visibleProjects().map((project) => projectSectionId(project.id))),
   );
   const placementKey = () => `codebot:project-folder-placement:${activeServerId()}`;
-  const readPlacements = (): ProjectPlacements => {
+  const readPlacements = (): ProjectFolderPlacements => {
     try {
-      const parsed = projectPlacementsSchema.safeParse(JSON.parse(window.localStorage.getItem(placementKey()) ?? "{}"));
+      const parsed = projectFolderPlacementsSchema.safeParse(
+        JSON.parse(window.localStorage.getItem(placementKey()) ?? "{}"),
+      );
       return parsed.success ? parsed.data : {};
     } catch {
       return {};
     }
   };
-  const archivedKey = () => `codebot:archived-agents:${activeServerId()}`;
-  const readArchived = (): ReadonlySet<string> => {
-    try {
-      const parsed = archivedAgentsSchema.safeParse(JSON.parse(window.localStorage.getItem(archivedKey()) ?? "[]"));
-      return new Set(parsed.success ? parsed.data : []);
-    } catch {
-      return new Set();
-    }
-  };
-  const [archivedIds, setArchivedIds] = createSignal<ReadonlySet<string>>(readArchived());
-  createEffect(activeServerId, () => {
-    setArchivedIds(readArchived());
-  });
-  const setArchived = (agentId: string, archived: boolean) => {
-    const next = new Set(archivedIds());
-    if (archived) next.add(agentId);
-    else next.delete(agentId);
-    setArchivedIds(next);
-    try {
-      window.localStorage.setItem(archivedKey(), JSON.stringify([...next]));
-    } catch {}
-  };
+  const archivedIds = () => archivedAgentIds(activeServerId());
+  const setArchived = (agentId: string, archived: boolean) => setAgentArchived(activeServerId(), agentId, archived);
   const listedAgents = createMemo(() => agentList().filter((agent) => !archivedIds().has(agent.id)));
   const archivedAgents = createMemo(() => agentList().filter((agent) => archivedIds().has(agent.id)));
-  const [placements, setPlacements] = createSignal<ProjectPlacements>(readPlacements());
+  const [placements, setPlacements] = createSignal<ProjectFolderPlacements>(readPlacements());
   createEffect(activeServerId, () => {
     setPlacements(readPlacements());
   });
-  const placeProject = (projectId: string, placement: ProjectPlacements[string]) => {
-    const next = { ...placements(), [projectId]: placement };
+  const placeProjects = (changed: ReadonlyMap<string, ProjectFolderPlacement>) => {
+    if (changed.size === 0) return;
+    const next = { ...placements() };
+    for (const [sectionId, placement] of changed) {
+      const projectId = projectIdOfSection(sectionId);
+      if (projectId) next[projectId] = placement;
+    }
     setPlacements(next);
     try {
       window.localStorage.setItem(placementKey(), JSON.stringify(next));
@@ -207,30 +197,12 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         if (known.has(agentId)) assignments[agentId] = projectSectionId(project.id);
       }
     }
-    const serverSectionIds = new Set(base.sections.map((section) => section.id));
-    const saved = placements();
-    const peopleFirst = base.order[0] === "people" ? ["people"] : [];
-    const order = [...base.order];
-    const topLevel: string[] = [];
-    const sections = list.map((project) => {
-      const id = projectSectionId(project.id);
-      const placement = saved[project.id];
-      const parentId = placement?.parentId && serverSectionIds.has(placement.parentId) ? placement.parentId : null;
-      if (!parentId) {
-        topLevel.push(id);
-        return { id, name: project.name };
-      }
-      const before = placement?.beforeSectionId ? order.indexOf(placement.beforeSectionId) : -1;
-      order.splice(before >= 0 ? before : order.indexOf(parentId) + 1, 0, id);
-      return { id, name: project.name, parentId };
-    });
-    order.splice(peopleFirst.length, 0, ...topLevel);
-    return {
-      ...base,
-      sections: [...sections, ...base.sections],
-      order,
-      agentAssignments: assignments,
-    };
+    const folders = list.map((project) => ({
+      projectId: project.id,
+      sectionId: projectSectionId(project.id),
+      name: project.name,
+    }));
+    return { ...base, ...mergeProjectFolders(base, folders, placements()), agentAssignments: assignments };
   });
   const projectAgentAddSupported = () =>
     serverRoleCanAdminister(activeServer()) &&
@@ -251,17 +223,16 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
       return projects.addAgent(drop.projectId, drop.agentId);
     }
     if (action.type === "nest") {
-      const projectId = projectIdOfSection(action.sectionId);
-      if (projectId) {
-        if (action.parentId && ids.has(action.parentId)) return Promise.resolve();
-        placeProject(projectId, { parentId: action.parentId, beforeSectionId: action.beforeSectionId });
+      if (action.parentId && ids.has(action.parentId)) return Promise.resolve();
+      if (ids.size === 0) return mutateSidebarLayout(action);
+      const placed = dropFolder(mergedLayout(), ids, action);
+      if (ids.has(action.sectionId)) {
+        placeProjects(placed.placements);
         return Promise.resolve();
       }
-      if (action.parentId && ids.has(action.parentId)) return Promise.resolve();
-      if (action.beforeSectionId && ids.has(action.beforeSectionId)) {
-        return mutateSidebarLayout({ ...action, beforeSectionId: null });
-      }
-      return mutateSidebarLayout(action);
+      return mutateSidebarLayout({ ...action, beforeSectionId: placed.serverBeforeSectionId }).then(() =>
+        placeProjects(placed.placements),
+      );
     }
     if (actionTouchesProject(action)) return Promise.resolve();
     return mutateSidebarLayout(action);
@@ -328,9 +299,17 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         : channelsListed()
           ? channels.state.channels
           : [];
-  const visibleChannels = createMemo(() => sidebarChannels().filter((channel) => !channel.archived));
+  const archivedChannelIdSet = () => archivedChannelIds(activeServerId());
+  const setChannelArchivedHere = (channelId: string, archived: boolean) =>
+    setChannelArchived(activeServerId(), channelId, archived);
+  const visibleChannels = createMemo(() =>
+    sidebarChannels().filter((channel) => !channel.archived && !archivedChannelIdSet().has(channel.id)),
+  );
+  const archivedChannels = createMemo(() =>
+    sidebarChannels().filter((channel) => !channel.archived && archivedChannelIdSet().has(channel.id)),
+  );
 
-  const { agentStates: sidebarAgentStates, agentMoods, agentSubagents } = createAgentActivity();
+  const { agentStates: sidebarAgentStates, agentMoods, agentSubagents, agentProcesses } = createAgentActivity();
 
   const waits = createMemo((): ThreadWaits => {
     const prompts = Object.values(pendingPrompts());
@@ -361,6 +340,9 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
       <Sidebar
         channels={visibleChannels()}
         deletedChannels={sidebarChannels().filter((channel) => channel.archived)}
+        archivedChannels={archivedChannels()}
+        onArchiveChannel={(channelId) => setChannelArchivedHere(channelId, true)}
+        onUnarchiveChannel={(channelId) => setChannelArchivedHere(channelId, false)}
         activeChannelId={channels.state.selectedId}
         onSelectChannel={(id) => void channels.open(id)}
         onEditChannel={(id) => void channels.editChannel(id)}
@@ -376,7 +358,8 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         hasUnread={
           listedAgents().some(
             (agent) => !userPausedAgentIds().has(agent.id) && (agentUnreadReplies()[agent.id] ?? 0) > 0,
-          ) || channels.hasUnread()
+          ) ||
+          channels.state.channels.some((channel) => channel.unreadCount > 0 && !archivedChannelIdSet().has(channel.id))
         }
         serverName={activeServer()?.name ?? t("sidebar.topbar.localServer")}
         onOpenServerSettings={(trigger) => {
@@ -424,12 +407,14 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         channelPreviewsPending={!channels.state.listed}
         agentMoods={agentMoods()}
         agentSubagents={agentSubagents()}
+        agentProcesses={agentProcesses()}
+        renderBackgroundActivity={(agentId) => <AgentBackgroundActivity agentId={agentId} />}
         layout={mergedLayout()}
         layoutMutable={activeServerSupportsCapability("sidebar-layout")}
         chatOrder={layout.sidebarChatOrder()}
         onChatOrderChange={layout.setSidebarChatOrder}
-        rowSize={layout.sidebarRowSize()}
-        onRowSizeChange={layout.setSidebarRowSize}
+        rowSize={agentRowSize()}
+        onRowSizeChange={changeAgentRowSize}
         tabIds={sidebarTabIds()}
         onTabIdsChange={setSidebarTabIds}
         foldersSupported={activeServerSupportsCapability("sidebar-folders-v1")}

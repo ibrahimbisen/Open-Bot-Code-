@@ -8,6 +8,7 @@ import { DEFAULT_DYNAMIC_ISLAND_PREFERENCE, IDLE_DYNAMIC_ISLAND_PRESENTATION } f
 import { presentationPriority } from "@codebot/team-client/dynamic-island-presentation";
 import type { DynamicIslandNotchSize, DynamicIslandStateChangeReason, DynamicIslandViewState } from "@codebot/ui";
 import { CodeBotDynamicIsland } from "@codebot/ui/features/dynamic-island/CodeBotDynamicIsland";
+import { type IslandBoardFocus, islandBoardAttentionKey } from "@codebot/ui/features/dynamic-island/IslandBoard";
 import { useText } from "@codebot/ui/text";
 import { errorReference, type UserErrorDetails } from "@codebot/user-errors";
 import { createEffect, createSignal, onSettled, Show } from "solid-js";
@@ -21,6 +22,14 @@ const SHAPED_WINDOW = currentDevicePlatform() === "linux";
 const SHAPE_PARTS = ".dynamic-island-shell, .dynamic-island-hover-zone";
 const SHAPE_TARGET = ".dynamic-island-shell .dynamic-island-size-target";
 const MOTION_ROOM = 2;
+const AUTO_OPEN_MS = 8_000;
+const IN_PLACE_ACTIONS: ReadonlySet<DynamicIslandAction["type"]> = new Set([
+  "answer-prompt",
+  "respond-approval",
+  "dismiss-failure",
+  "send-message",
+  "stop-agent",
+]);
 
 type ShapeBox = { x: number; y: number; width: number; height: number };
 
@@ -52,6 +61,10 @@ export function DynamicIslandSurface() {
   });
   const [viewState, setViewState] = createSignal<DynamicIslandViewState>("compact");
   const [actionError, setActionError] = createSignal<UserErrorDetails>();
+  const [focus, setFocus] = createSignal<IslandBoardFocus>("overview");
+  let seenAttention: Set<string> | undefined;
+  let autoOpened = false;
+  let autoOpenTimer: ReturnType<typeof setTimeout> | undefined;
   let actionGeneration = 0;
   let pointerInside = false;
   let focusInside = false;
@@ -117,6 +130,7 @@ export function DynamicIslandSurface() {
   createEffect(visible, () => queueMicrotask(followShape));
 
   function applyPresentation(next: DynamicIslandPresentation): void {
+    const arrived = takeNewAttention(next);
     if (
       interactionLocksPresentation(
         presentation(),
@@ -130,6 +144,34 @@ export function DynamicIslandSurface() {
     }
     queuedPresentation = undefined;
     commitPresentation(next);
+    if (arrived && viewState() === "compact" && !pointerInside && !focusInside) openForRequest();
+  }
+
+  function takeNewAttention(next: DynamicIslandPresentation): boolean {
+    const keys = next.mode === "idle" ? [] : (next.board?.attention ?? []).map(islandBoardAttentionKey);
+    const previous = seenAttention;
+    seenAttention = new Set(keys);
+    return previous !== undefined && keys.some((key) => !previous.has(key));
+  }
+
+  function openForRequest(): void {
+    clearTimeout(autoOpenTimer);
+    autoOpened = true;
+    setFocus("urgent");
+    setViewState("expanded");
+    void syncInteractive();
+    autoOpenTimer = setTimeout(() => {
+      autoOpenTimer = undefined;
+      if (autoOpened && !pointerInside && !focusInside) closeAutoOpened();
+    }, AUTO_OPEN_MS);
+  }
+
+  function closeAutoOpened(): void {
+    clearTimeout(autoOpenTimer);
+    autoOpenTimer = undefined;
+    autoOpened = false;
+    if (viewState() === "expanded") changeViewState("compact", "hover-exit");
+    void syncInteractive();
   }
 
   function commitPresentation(next: DynamicIslandPresentation): void {
@@ -138,6 +180,9 @@ export function DynamicIslandSurface() {
     if (next.mode === "idle") {
       setViewState("compact");
       if (!preference().idleVisible) closeInteraction();
+    }
+    if (autoOpened && (next.board?.attention.length ?? 0) === 0 && !pointerInside && !focusInside) {
+      closeAutoOpened();
     }
   }
 
@@ -152,6 +197,12 @@ export function DynamicIslandSurface() {
   function changeViewState(next: DynamicIslandViewState, reason: DynamicIslandStateChangeReason): void {
     if (reason === "hover-exit" && keyboardInside && isTextField(document.activeElement)) return;
     if (reason === "pointer" || reason === "keyboard" || reason === "escape") performHaptic();
+    if (next === "expanded" || reason !== "hover-exit") {
+      clearTimeout(autoOpenTimer);
+      autoOpenTimer = undefined;
+      autoOpened = false;
+    }
+    if (next === "expanded") setFocus("overview");
     setViewState(next);
     if (next === "compact" && keyboardInside) {
       keyboardInside = false;
@@ -169,7 +220,11 @@ export function DynamicIslandSurface() {
 
   function syncInteractive(): Promise<void> {
     const interactive = pointerInside || focusInside;
-    return dynamicIslandPort().dynamicIsland.setInteractive({ interactive, keyboard: interactive && keyboardInside });
+    return dynamicIslandPort().dynamicIsland.setInteractive({
+      interactive,
+      keyboard: interactive && keyboardInside,
+      reveal: !interactive && autoOpened,
+    });
   }
 
   function beginPointerInteraction(): void {
@@ -179,6 +234,7 @@ export function DynamicIslandSurface() {
 
   function endPointerInteraction(): void {
     pointerInside = false;
+    if (autoOpened && !focusInside) closeAutoOpened();
     if (viewState() === "compact" && !focusInside) applyQueuedPresentation();
     void syncInteractive();
   }
@@ -244,9 +300,11 @@ export function DynamicIslandSurface() {
         setActionError({ message: t("island.action.failed"), reference: errorReference(error) });
       return false;
     }
+    if (IN_PLACE_ACTIONS.has(action.type) && showsBoard(presentation())) return true;
     pointerInside = false;
     focusInside = false;
     keyboardInside = false;
+    autoOpened = false;
     setViewState("compact");
     applyQueuedPresentation();
     await dynamicIslandPort().dynamicIsland.setInteractive({ interactive: false });
@@ -290,6 +348,7 @@ export function DynamicIslandSurface() {
       window.removeEventListener("resize", followShape);
       shapeStopped = true;
       shapeObserver?.disconnect();
+      clearTimeout(autoOpenTimer);
     };
   });
   return (
@@ -325,6 +384,7 @@ export function DynamicIslandSurface() {
             onAction={perform}
             actionError={actionError()}
             onHaptic={performHaptic}
+            focus={focus()}
           />
         </fieldset>
       </Show>
@@ -345,12 +405,17 @@ function readPositivePixelValue(value: string | null, fallback: number): number 
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
+function showsBoard(presentation: DynamicIslandPresentation): boolean {
+  return presentation.mode !== "idle" && presentation.board !== undefined;
+}
+
 function interactionLocksPresentation(
   current: DynamicIslandPresentation,
   next: DynamicIslandPresentation,
   interacting: boolean,
   typing: boolean,
 ): boolean {
+  if (showsBoard(current) && showsBoard(next)) return false;
   if (!interacting || !(typing || isCriticalPresentation(current))) return false;
   if (isCriticalPresentation(current) && heldRequestEnded(current, next)) return false;
   return presentationIdentity(current) !== presentationIdentity(next);

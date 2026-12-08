@@ -236,6 +236,14 @@ export const FALLBACK_MODELS: AgentModelOption[] = [
   },
   {
     provider: "claude",
+    id: "claude-opus-5-5",
+    name: "Claude Opus 5.5",
+    description: "Most capable Claude model for complex work.",
+    defaultReasoningEffort: "high",
+    supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max", "ultra"],
+  },
+  {
+    provider: "claude",
     id: "claude-haiku-5-5",
     name: "Claude Haiku 5.5",
     description: "",
@@ -244,19 +252,11 @@ export const FALLBACK_MODELS: AgentModelOption[] = [
   },
   {
     provider: "claude",
-    id: "claude-opus-5-5",
-    name: "Claude Opus 5.5",
-    description: "Most capable Claude model for complex work.",
-    defaultReasoningEffort: "high",
-    supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max"],
-  },
-  {
-    provider: "claude",
     id: "claude-fable-5",
     name: "Claude Fable 5",
     description: "Fast Claude model for everyday agent work.",
     defaultReasoningEffort: "high",
-    supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max"],
+    supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max", "ultra"],
   },
   {
     provider: "claude",
@@ -264,7 +264,7 @@ export const FALLBACK_MODELS: AgentModelOption[] = [
     name: "Claude Opus 5",
     description: "Most capable Claude model for complex work.",
     defaultReasoningEffort: "high",
-    supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max"],
+    supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max", "ultra"],
   },
   {
     provider: "claude",
@@ -272,7 +272,7 @@ export const FALLBACK_MODELS: AgentModelOption[] = [
     name: "Claude Sonnet 5",
     description: "Balanced Claude model for general agent work.",
     defaultReasoningEffort: "high",
-    supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max"],
+    supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max", "ultra"],
   },
 ];
 

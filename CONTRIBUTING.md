@@ -162,11 +162,10 @@ Preserve the following boundaries, and their tests where they exist:
 Full agent access is intentional today, but new privileges or network surfaces still require an
 explicit threat-model note in the pull request.
 
-## Translations
+## Interface text
 
-English is the source text. A French or Japanese catalog can be partial: a key it does not have
-shows in English. To add a key, a translation or a language, follow [docs/i18n.md](docs/i18n.md) and
-run `bun run i18n:check`.
+The app is English only. Do not add translations or another interface language. To add a key, follow
+[docs/i18n.md](docs/i18n.md) and run `bun run i18n:check`.
 
 ## Dependencies
 

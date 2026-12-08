@@ -46,6 +46,7 @@ export const AGENT_DOCK_LIMITS = {
   pageOrigin: 2048,
   threads: 50,
   threadTime: 64,
+  modelName: 200,
 } as const;
 
 export type AgentDockSeatRef = { kind: "agent"; id: string } | { kind: "channel"; id: string };
@@ -60,6 +61,7 @@ export interface AgentDockAgent {
   avatarColor: AvatarColor | null;
   avatarUrl: string | null;
   chatColor?: AvatarColor;
+  confirmModel?: string;
 }
 
 export const AGENT_DOCK_MOODS = ["idle", "working", "waiting", "failed", "responded", "connecting", "asleep"] as const;
@@ -270,9 +272,9 @@ export type AgentDockAction =
   | { type: "open-thread"; serverId: string; agentId: string; threadId: string; started?: boolean }
   | { type: "new-thread"; serverId: string; agentId: string }
   | { type: "start-thread"; serverId: string; agentId: string; text: string; clientMessageId: string }
-  | { type: "open-agent"; serverId: string; agentId: string }
+  | { type: "open-agent"; serverId: string; agentId: string; confirmModel?: boolean }
   | { type: "open-browser-takeover"; serverId: string; agentId: string; tabId: string }
-  | { type: "open-channel"; serverId: string; channelId: string }
+  | { type: "open-channel"; serverId: string; channelId: string; confirmAgentIds?: string[] }
   | { type: "open-window"; serverId: string; agentId: string }
   | {
       type: "respond-approval";
@@ -360,6 +362,7 @@ export function isAgentDockAction(value: unknown): value is AgentDockAction {
     case "move":
       return isSeatRef(value.seat) && (value.before === null || isSeatRef(value.before));
     case "open-agent":
+      return isIdentifier(value.agentId) && (value.confirmModel === undefined || isBoolean(value.confirmModel));
     case "open-window":
     case "new-thread":
       return isIdentifier(value.agentId);
@@ -379,7 +382,10 @@ export function isAgentDockAction(value: unknown): value is AgentDockAction {
     case "open-browser-takeover":
       return isIdentifier(value.agentId) && isIdentifier(value.tabId);
     case "open-channel":
-      return isIdentifier(value.channelId);
+      return (
+        isIdentifier(value.channelId) &&
+        (value.confirmAgentIds === undefined || isList(value.confirmAgentIds, INPUT_LIMITS.agents, isIdentifier))
+      );
     case "respond-approval":
       return (
         isIdentifier(value.agentId) &&
@@ -517,7 +523,8 @@ function isAgent(value: unknown): value is AgentDockAgent {
     (value.avatarHue === null || isAvatarHue(value.avatarHue)) &&
     (value.avatarColor === null || isAvatarColor(value.avatarColor)) &&
     isNullableBoundedString(value.avatarUrl, INPUT_LIMITS.avatarUrl) &&
-    (value.chatColor === undefined || isAvatarColor(value.chatColor))
+    (value.chatColor === undefined || isAvatarColor(value.chatColor)) &&
+    (value.confirmModel === undefined || isBoundedString(value.confirmModel, AGENT_DOCK_LIMITS.modelName))
   );
 }
 

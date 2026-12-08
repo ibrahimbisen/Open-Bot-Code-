@@ -33,6 +33,16 @@ export function isSendShortcutKey(event: SendShortcutKey, shortcut: SendShortcut
   return event.ctrlKey && !event.metaKey;
 }
 
+export function isSteerShortcutKey(event: SendShortcutKey): boolean {
+  return event.key === "Enter" && holdsSteerKey(event);
+}
+
+type SteerHoldModifiers = Omit<SendShortcutKey, "key">;
+
+export function holdsSteerKey(event: SteerHoldModifiers): boolean {
+  return event.altKey && !event.shiftKey && !event.metaKey && !event.ctrlKey;
+}
+
 export function sendShortcutAriaKey(shortcut: SendShortcut): "Enter" | "Meta+Enter" | "Control+Enter" {
   if (shortcut === "meta-enter") return "Meta+Enter";
   if (shortcut === "ctrl-enter") return "Control+Enter";

@@ -129,7 +129,7 @@ export function AgentUsageReport(props: {
         </p>
       </Show>
       <Show when={partial()}>
-        <p class="agent-usage-notice" role="status">
+        <p class="agent-usage-partial" role="status">
           {t("usage.partial", {
             turns: totals().missingUsageTurns,
             unpriced: totals().unpricedRecords,

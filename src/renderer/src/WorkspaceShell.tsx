@@ -8,7 +8,7 @@ import {
   serverWorkspacePhase,
 } from "@codebot/ui/features/servers/ServerConnectionNotice";
 import { useText } from "@codebot/ui/text";
-import { createEffect, createMemo, createSignal, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
 import { useAccountUsagePolling } from "./features/account/account-usage-polling";
 import { AgentDockHost, useAgentDockPlacement } from "./features/agent-dock/AgentDockHost";
 import { useAgentThreads } from "./features/agent-threads/agent-threads-context";
@@ -41,6 +41,7 @@ import { WorkspaceSidebar } from "./features/sidebar/WorkspaceSidebar";
 import { TasksPanel } from "./features/tasks/TasksPanel";
 import { createHostRestartToasts, type HostRestartView, noteServerAgents } from "./features/updates/host-restart-toast";
 import { useUsage } from "./features/usage/usage-context";
+import { holdHiddenReload, showWorkspaceForHiddenReload } from "./features/window/hidden-reload";
 import { finishRestartedStart, startsAfterRestart } from "./features/window/restarted-start";
 import { WindowBackdrop } from "./features/window/WindowBackdrop";
 import { WindowPageView } from "./features/window/WindowPageView";
@@ -251,6 +252,10 @@ export function WorkspaceShell(props: {
   createEffect(fullWindowLoading, (loading) => {
     if (!loading) finishRestartedStart();
   });
+  if (!chatWindow) {
+    onCleanup(showWorkspaceForHiddenReload());
+    onCleanup(holdHiddenReload("workspace", () => connectionShown() || loadingCover()));
+  }
   createEffect(
     () => (fullWindowLoading() ? undefined : props.onStartupReady),
     (onStartupReady) => {

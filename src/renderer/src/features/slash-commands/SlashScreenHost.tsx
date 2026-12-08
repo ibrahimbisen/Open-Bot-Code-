@@ -1,10 +1,12 @@
-import type { ResumableSession } from "@codebot/contracts/ipc";
+import { LOCAL_SERVER_ID, type ResumableSession } from "@codebot/contracts/ipc";
 import { reasoningLabel } from "@codebot/ui/components/ProviderModelPicker";
 import { SlashScreenDialog, type SlashScreenOption } from "@codebot/ui/features/conversation/SlashScreenDialog";
 import { useText } from "@codebot/ui/text";
 import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import { useAgents } from "../agents/agents-context";
+import { confirmModelChoice, opusEffort } from "../model-confirm/model-confirm-state";
+import { useServers } from "../servers/servers-context";
 import { closeSlashScreen, slashScreenRequest } from "./slash-screen-state";
 
 type LoadState = "loading" | "ready" | "failed";
@@ -16,6 +18,7 @@ export function SlashScreenHost() {
 function SlashScreen(props: { request: NonNullable<ReturnType<typeof slashScreenRequest>> }) {
   const { t, format, errorMessage } = useText();
   const { agentList, modelOptions, updateAgent } = useAgents();
+  const { activeServer } = useServers();
   const threads = useAgentThreads();
   const agent = createMemo(() => agentList().find((candidate) => candidate.id === props.request.agentId));
   const [state, setState] = createSignal<LoadState>("ready");
@@ -77,7 +80,27 @@ function SlashScreen(props: { request: NonNullable<ReturnType<typeof slashScreen
     void run(
       id,
       async () => {
-        await updateAgent(current.id, { model: id, ...effort });
+        const choice = await confirmModelChoice({
+          kind: "change",
+          serverId: activeServer()?.id ?? LOCAL_SERVER_ID,
+          agentId: current.id,
+          agentName: current.name,
+          current: current.pendingRuntime ?? current,
+          next: { provider: target.provider, model: target.id },
+          nextName: target.name,
+        });
+        if (!choice) return;
+        await updateAgent(
+          current.id,
+          choice.kind === "opus"
+            ? {
+                provider: choice.opus.provider,
+                model: choice.opus.model,
+                reasoningEffort: opusEffort(choice.opus, current.reasoningEffort),
+                ...(choice.opus.provider === current.provider ? {} : { providerAccountId: null }),
+              }
+            : { model: id, ...effort },
+        );
         closeSlashScreen();
       },
       t("slash.model.failed"),
@@ -87,7 +110,7 @@ function SlashScreen(props: { request: NonNullable<ReturnType<typeof slashScreen
   const effortOptions = (): SlashScreenOption[] =>
     (currentModel()?.supportedReasoningEfforts ?? []).map((effort) => ({
       id: effort,
-      label: reasoningLabel(effort, t),
+      label: reasoningLabel(effort, t, currentModel()?.provider),
       current: effort === agent()?.reasoningEffort,
     }));
   const chooseEffort = (id: string) => {

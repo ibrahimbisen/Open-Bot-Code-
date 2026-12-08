@@ -26,6 +26,7 @@ import { useText } from "@codebot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { type Accessor, createStore, Show, snapshot } from "solid-js";
 import { actionToast } from "../../action-toast";
+import { ServerMachinePickSetting } from "./ServerMachinePickSetting";
 import { ServerSignalHomeSetting } from "./ServerSignalHomeSetting";
 import { serverCanAdminister } from "./server-capabilities";
 import type { ServerSettingsSectionHost } from "./server-settings-section";
@@ -453,6 +454,11 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
             />
           )}
         </Show>
+        <ServerMachinePickSetting
+          serverId={props.server.id}
+          online={props.server.state === "online"}
+          menuMount={menuMount()}
+        />
         <Show when={canRotateKey() || keyChangedAt() !== undefined}>
           <SettingsSection title={t("server.settings.hostKeyTitle")}>
             <ItemGroup class="settings-modal-card">

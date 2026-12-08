@@ -51,7 +51,7 @@ Scope: `apps/` in the CodeBot repo (CodeBot fork). Read-only map for coding agen
 | `apps/auth-api/dev-apns-proxy.ts` | Dev proxy for APNs. |
 | `apps/auth-api/content-images.ts`, `render-content-images.ts`, `renderer-preview-alias.ts` | Build-time content image rendering. |
 | `apps/auth-api/src/content/`, `src/components/` | Marketing pages, guides, compare pages, legal pages, changelog, download pages, teams page (SolidJS components). |
-| `apps/auth-api/src/lib/` | Shared page helpers: `site-paths.ts`, `request-locale.ts`, `landing-route.ts`, `marketplace-routes.ts`, `plugins.ts`, `credits-catalog.ts`. |
+| `apps/auth-api/src/lib/` | Shared page helpers: `landing-route.ts`, `site-locale.ts` (English only), `marketplace-routes.ts`, `plugins.ts`, `credits-catalog.ts`. |
 | `apps/auth-api/.env.example`, `.env.dev`, `.env.production` | Env files. Do not copy values. `.env.dev` and `.env.production` are encrypted with dotenvx. |
 | `apps/mobile/AGENTS.md` | Phone rules: check limits, HeroUI-first UI, native chrome, catalog text keys, sheet rules. Read first. |
 | `apps/mobile/README.md` | Expo SDK 58, Bun 1.4.2, Node 24, hoisted linker, patches list, Expo Go notes. |

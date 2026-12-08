@@ -360,6 +360,11 @@ macOS can attribute access to the application that starts Sunshine; enable the a
 system prompt. Return to CodeBot to check again. If a restart is required, end remote sessions first.
 A check never restarts an active session.
 
+For sound, a Mac host needs macOS 14.2 or later and the **System Audio Recording** permission
+(System Settings → Privacy & Security → Screen & System Audio Recording → System Audio Recording
+Only). macOS asks for it at the first stream with sound; allow the application that the prompt names.
+The panel cannot check this permission. Without it the stream has no sound.
+
 Select **Test on this Mac** for a local test. If native checks are unavailable, it tests video only and disables viewer input. After the checks pass, it can test mouse and keyboard too. Select **Test remote desktop** from another computer for a remote test.
 The test requires an otherwise unused remote desktop host. It opens a temporary host panel, keeps remote
 input inside that panel, and asks you to click a target and type a four-digit code. Confirm that the picture
@@ -395,7 +400,7 @@ Cloudflare Workers
 - `apps/auth-api` contains the TanStack Start account API, one-time email codes, rate limits, and D1 migrations. It also serves the public site: the landing page, `/news`, `/guides`, and the Marketplace pages at `/marketplace` (Agents, Skills, and Apps), `/marketplace/agents/<id>`, `/marketplace/skills/<slug>`, and `/plugins/<slug>`. `/plugins` redirects to `/marketplace/apps`.
 - `apps/status` contains the public status page at `status.openbot.run`, the script that the `status-page` workflow runs to check the services, and the script that sends the [status webhooks](../../docs/status-webhooks.md) of the team. GitHub hosts it, so it stays up when Cloudflare does not.
 - `packages/contracts` contains process-boundary contracts, shared limits, and pure validation.
-- `packages/i18n` contains the interface text in English and 14 other languages, Arabic and Hebrew with a right-to-left layout, for desktop, web and mobile. See [docs/i18n.md](../../docs/i18n.md) to add text or a language.
+- `packages/i18n` contains the interface text in English only, for desktop, web and mobile. See [docs/i18n.md](../../docs/i18n.md) to add text.
 
 See [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md) for dependency direction, state ownership, and
 rules for new modules.

@@ -30,6 +30,7 @@ import {
   agentBrowserProfile,
   agentMemoryEnabled,
   type ChannelCommand,
+  canAdministerServer,
   DEFAULT_APP_LANGUAGE,
   DEFAULT_DYNAMIC_ISLAND_PREFERENCE,
   decodeChannel,
@@ -51,8 +52,6 @@ import { sourceText } from "@codebot/i18n/source";
 import { createCodeBotLogger, redactSecrets, registerSecretValue, toLogValue } from "@codebot/logging";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@codebot/team-client";
 import { installRemoteSyncProfileSink } from "@codebot/team-client/sync-profile";
-import { makeWASocket } from "@codebot/whatsapp/baileys";
-import { makeCodeBotSignalRepository } from "@codebot/whatsapp/signal-repository";
 import { Effect, Fiber, Schema } from "effect";
 import {
   app,
@@ -73,8 +72,10 @@ import {
 } from "electron";
 import { advancedFeatureEnabled, configureAdvancedFeatureGate } from "../backend/agent/advanced-feature-gate";
 import { toAgentRemovalFailed } from "../backend/agent/agent-removal";
+import { configureBrowserGate } from "../backend/agent/browser-gate";
 import { pasteCodeLoginSupported } from "../backend/agent/cli-code-login";
 import { toMcpGatewayFailed } from "../backend/agent/mcp-gateway";
+import { personAccounts } from "../backend/agent/person-accounts";
 import { ProviderAccountStore } from "../backend/agent/provider-account-store";
 import { AgentApiKeys } from "../backend/agent-api-keys";
 import { AgentDatabaseSupervisor } from "../backend/agent-data/agent-database-supervisor";
@@ -84,7 +85,7 @@ import { AgentRoutineStore } from "../backend/agent-routine-store";
 import { AgentLifecycleFailed, AgentService } from "../backend/agent-service";
 import { AgentStore } from "../backend/agent-store";
 import { AgentThreadStore } from "../backend/agent-threads/agent-thread-store";
-import { type BrowserAgentChat, BrowserHost } from "../backend/browser-host";
+import { AGENT_TAB_IDLE_CLOSE_MS, type BrowserAgentChat, BrowserHost } from "../backend/browser-host";
 import { BrowserProfileStore } from "../backend/browser-profiles/browser-profile-store";
 import { BrowserProxyStore } from "../backend/browser-profiles/browser-proxy-store";
 import { CodeBotDatabase } from "../backend/codebot-database";
@@ -201,6 +202,18 @@ import {
   browserProxyConnection,
   createBrowserProfileService,
 } from "./browser-profile-service";
+import {
+  BROWSER_SWITCH_PREFERENCE_FILE,
+  type BrowserSwitchControl,
+  browserSwitchControl,
+  createBrowserSwitchPreferenceStore,
+} from "./browser-switch-store";
+import {
+  BROWSER_TAB_LIMIT_PREFERENCE_FILE,
+  type BrowserTabLimitControl,
+  browserTabLimitControl,
+  createBrowserTabLimitPreferenceStore,
+} from "./browser-tab-limit-store";
 import { BrowserViewClient } from "./browser-view-client";
 import { BrowsingMemoryPreferenceStore } from "./browsing-memory-preference-store";
 import { BusyMessageModePreferenceStore } from "./busy-message-mode-preference-store";
@@ -213,6 +226,11 @@ import { type CentralAuthManager, isHostNotOnAccount } from "./central-auth-mana
 import { type ChannelFolders, createChannelFolders } from "./channel-folders";
 import { ChatVisualPreviewer } from "./chat-visual-preview";
 import {
+  type ClaudeChromeControl,
+  claudeChromeControl,
+  createClaudeChromePreferenceStore,
+} from "./claude-chrome-preference-store";
+import {
   type ClaudeCompactWindowControl,
   claudeCompactWindowControl,
   createClaudeCompactWindowPreferenceStore,
@@ -223,6 +241,9 @@ import {
   createClaudeUserSetupPreferenceStore,
 } from "./claude-user-setup-preference-store";
 import { ClientBrowserHub } from "./client-browser-hub";
+import type { CloudSyncFetch } from "./cloud-sync-login";
+import { CloudSyncService } from "./cloud-sync-service";
+import { CloudSyncStore } from "./cloud-sync-store";
 import { createComputerIdle } from "./computer-idle";
 import { ComputerUseDisplayAwake } from "./computer-use-display-awake";
 import { ComputerUseHighlightController } from "./computer-use-highlight-window";
@@ -280,6 +301,7 @@ import { githubSkillSource } from "./github-skill-source";
 import { hermesRoot } from "./hermes-import-reader";
 import { HermesImportService } from "./hermes-import-service";
 import { HermesInstaller } from "./hermes-installer";
+import { HOST_BORROW_PREFERENCE_FILE, HostBorrowService } from "./host-borrow-service";
 import { HostEventsRuntime } from "./host-events-runtime";
 import {
   agentWebhookRoutineWriter,
@@ -300,12 +322,14 @@ import {
   HOSTED_UPDATE_TRIGGER,
   HostedUpdateAdapter,
 } from "./hosted-update-adapter";
+import { HTML_BROWSER_COPY_FOLDER, HtmlBrowserCopies } from "./html-browser-copies";
 import { IdleRestart } from "./idle-restart";
 import { loadIngressQueueKey } from "./ingress-queue-key";
 import { InstanceTransferService } from "./instance-transfer-service";
 import { InterfaceSizeService } from "./interface-size-service";
 import { prepareToolRuntimeForTest } from "./ipc/mcp-server-handlers";
 import { LanguageService } from "./language-service";
+import { createLeftoverHost, type LeftoverHost } from "./leftover-limits/leftover-host";
 import { LibraryFoldersService } from "./library-folders-service";
 import { relaunchApp } from "./linux-appimage-relaunch";
 import {
@@ -314,6 +338,14 @@ import {
   setAboveAppsXWayland,
   usesX11Windows,
 } from "./linux-wayland-output";
+import { LivePageHost } from "./live-pages/live-page-host";
+import { LivePageLocalKeysFile } from "./live-pages/live-page-local-keys";
+import { LivePagePreviewCache } from "./live-pages/live-page-preview-cache";
+import { LivePagePreviewRenderer } from "./live-pages/live-page-preview-renderer";
+import { LivePagePreviews } from "./live-pages/live-page-previews";
+import { LivePageShares } from "./live-pages/live-page-shares";
+import { createLivePagesDav } from "./live-pages/live-pages-dav";
+import { LivePagesService } from "./live-pages/live-pages-service";
 import { LocalModelServerMonitor } from "./local-model-servers/monitor";
 import { localRoutineFeedDocument } from "./local-routine-calendar";
 import {
@@ -376,17 +408,24 @@ import { McpOAuthStore } from "./mcp-oauth-store";
 import { MCP_SERVER_OWNERS_FILE, McpServerOwnersStore } from "./mcp-server-owners-store";
 import { MemoryReviewPreferenceStore } from "./memory-review-preference-store";
 import { MessagingCredentialStore } from "./messaging-credential-store";
+import { ModelNames } from "./model-names";
 import { createModelReasoningSupport, MODEL_REASONING_RETRY_WAITS_MS } from "./model-reasoning-probe";
 import { ModelReleaseCatalog, ModelVisibility } from "./model-visibility";
 import { NotificationPreferenceStore } from "./notification-preference-store";
 import { OnePasswordConnectorService } from "./onepassword-connector-service";
 import { OnePasswordConnectorStore } from "./onepassword-connector-store";
+import {
+  createOpenCodeServerPreferenceStore,
+  type OpenCodeServerControl,
+  openCodeServerControl,
+} from "./opencode-server-store";
 import { EncryptedRecordStore } from "./password-managers/encrypted-record-store";
 import { PasswordManagersService } from "./password-managers/password-managers-service";
 import { managedProtonPassCli } from "./password-managers/proton-pass-cli-installer";
 import { ProtonPassDriver, protonPassRecordSchema } from "./password-managers/proton-pass-driver";
 import { PointerForwardingGate } from "./pointer-forwarding-gate";
 import { ProcessLauncher } from "./process-launcher";
+import { createProjectProviderUseStore } from "./project-provider-use-store";
 import { PromptCacheTtlPreferenceStore } from "./prompt-cache-ttl-preference-store";
 import { ProviderAccountsHost } from "./provider-accounts-host";
 import { ProviderCredentialStore } from "./provider-credential-store";
@@ -398,6 +437,11 @@ import {
   providerEnvironmentControl,
 } from "./provider-environment-store";
 import { ProviderHostSignIns } from "./provider-host-sign-ins";
+import {
+  createProviderInstancePreferenceStore,
+  type ProviderInstanceControl,
+  providerInstanceControl,
+} from "./provider-instance-store";
 import { startAccountLog, startAgentLog, startProviderLog } from "./provider-log";
 import { toProviderRuntimeFailure } from "./provider-runtime-effects";
 import { ProviderRuntimeManager, providerRuntimeRoot, runtimeTarget } from "./provider-runtime-manager";
@@ -409,6 +453,8 @@ import { decodeQueuedMessageReceipt, decodeRemoteAgentTask } from "./remote-agen
 import { RemoteConnectTrace } from "./remote-connect-trace";
 import { createRemoteControlPolicyStore } from "./remote-control-policy-store";
 import { createRemoteControlQuestion } from "./remote-control-question";
+import { RemoteDesktopLockedAccess } from "./remote-desktop-locked-access";
+import { WINDOWS_LOCKED_ACCESS_SERVICE_FILE } from "./remote-desktop-locked-access-scripts";
 import { RemoteDesktopManager } from "./remote-desktop-manager";
 import { resolveRemoteDesktopRuntime } from "./remote-desktop-runtime-artifact";
 import { appendRemoteDiagnosticLog } from "./remote-diagnostics";
@@ -509,6 +555,11 @@ import { WindowsTopmostKeeper } from "./windows-topmost-keeper";
 import { createWorkflowFileExporter, type WorkflowFileExporter } from "./workflow-file-export";
 import { WorkflowFoldersService } from "./workflow-folders-service";
 import { sizeWorkflowPicture } from "./workflow-picture-size";
+import {
+  createWorkingStylePreferenceStore,
+  WORKING_STYLE_PREFERENCE_FILE,
+  type WorkingStylePreferenceStore,
+} from "./working-style-preference-store";
 
 const logger = createCodeBotLogger("application-services");
 const SETUP_FILE = "codebot-setup-v2.json";
@@ -530,16 +581,21 @@ const SKILL_LEARNING_PREFERENCE_FILE = "codebot-skill-learning-v1.json";
 const BROWSING_MEMORY_PREFERENCE_FILE = "codebot-browsing-memory-v1.json";
 const USER_BROWSING_FILE = "codebot-browsing-steps-v1.json";
 const AGENT_NOTIFICATION_LEVELS_FILE = "codebot-agent-notification-levels-v1.json";
+const LEFTOVER_LIMITS_FILE = "codebot-leftover-limits-v1.json";
 const SIDEBAR_PINS_FILE = "codebot-sidebar-pins-v1.json";
 const HOST_TURN_LIMITS_PREFERENCE_FILE = "codebot-host-turn-limits-v1.json";
 const SERVER_PERSONALITY_PREFERENCE_FILE = "codebot-server-personality-v1.json";
 const PROMPT_CACHE_TTL_PREFERENCE_FILE = "codebot-prompt-cache-ttl-v1.json";
 const CLAUDE_USER_SETUP_PREFERENCE_FILE = "codebot-claude-user-setup-v1.json";
+const CLAUDE_CHROME_PREFERENCE_FILE = "codebot-claude-chrome-v1.json";
 const CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE = "codebot-cache-expiry-compaction-v1.json";
 const CRM_PREFERENCE_FILE = "codebot-crm-v1.json";
 const CLAUDE_COMPACT_WINDOW_PREFERENCE_FILE = "codebot-claude-compact-window-v1.json";
 const PROVIDER_ENVIRONMENT_PREFERENCE_FILE = "codebot-provider-environment-v1.json";
+const OPENCODE_SERVER_PREFERENCE_FILE = "codebot-opencode-server-v1.json";
+const PROVIDER_INSTANCE_PREFERENCE_FILE = "codebot-provider-instances-v1.json";
 const MODEL_VISIBILITY_PREFERENCE_FILE = "codebot-model-visibility-v1.json";
+const MODEL_NAMES_PREFERENCE_FILE = "codebot-model-names-v1.json";
 const REMOTE_SESSION_REUSE_PREFERENCE_FILE = "codebot-remote-session-reuse-preference-v1.json";
 const EXTERNAL_LINK_PREFERENCE_FILE = "codebot-external-link-preference-v1.json";
 const REMOTE_NETWORK_ROUTE_PREFERENCE_FILE = "codebot-remote-network-route-v1.json";
@@ -557,6 +613,9 @@ const MESSAGING_CREDENTIAL_FILE = "codebot-messaging-credentials-v1.json";
 const INGRESS_QUEUE_KEY_FILE = "codebot-ingress-queue-key-v1.json";
 const MCP_OAUTH_FILE = "codebot-mcp-oauth-v1.json";
 const MCP_OAUTH_PROXY_FILE = "codebot-mcp-oauth-proxy-v1.json";
+const CLOUD_SYNC_FILE = "codebot-cloud-sync-v1.json";
+const LIVE_PAGE_PREVIEWS_DIRECTORY = "live-page-previews";
+const LIVE_PAGE_KEYS_FILE = "codebot-live-page-keys-v1.json";
 const GITHUB_CONNECTOR_FILE = "codebot-github-connector-v1.json";
 const ONEPASSWORD_CONNECTOR_FILE = "codebot-onepassword-connector-v1.json";
 const BITWARDEN_CONNECTOR_FILE = "codebot-bitwarden-connector-v1.json";
@@ -568,6 +627,7 @@ const PACKAGED_BUNDLE_IDENTIFIER = "app.codebot.desktop";
 const DEVELOPMENT_BUNDLE_IDENTIFIER = "com.github.Electron";
 
 const TEARDOWN_ORDER = {
+  livePages: 8,
   resourceMonitor: 9,
   startupTiming: 9.5,
   requiredUpdate: 9.8,
@@ -583,6 +643,7 @@ const TEARDOWN_ORDER = {
   dynamicIsland: 20,
   agentDock: 20.5,
   machineAlerts: 21,
+  leftoverLimits: 21.5,
   themePalettes: 22,
   explorer: 22.5,
   providerAccountsHost: 27,
@@ -619,6 +680,7 @@ const TEARDOWN_ORDER = {
   onePasswordConnector: 106,
   bitwardenConnector: 106.5,
   passwordManagers: 106.75,
+  cloudSync: 106.9,
   githubConnector: 107,
   automation: 108,
   storageUsage: 109,
@@ -675,6 +737,10 @@ export interface ApplicationServices {
   signInRelayClient: SignInRelayClient;
   localSignInPages: LocalSignInPages;
   relayedMessagingInstalls: RelayedMessagingInstalls;
+  cloudSync: CloudSyncService;
+  livePages: LivePagesService;
+  livePagePreviews: LivePagePreviews;
+  livePageShares: LivePageShares;
   githubConnector: GitHubConnectorService;
   onePasswordConnector: OnePasswordConnectorService;
   bitwardenConnector: BitwardenConnectorService;
@@ -720,6 +786,7 @@ export interface ApplicationServices {
   skillLearning: SkillLearningPreferenceStore;
   browsingMemory: BrowsingMemoryPreferenceStore;
   agentNotificationLevels: AgentNotificationLevelStore;
+  leftover: LeftoverHost;
   sidebarPins: SidebarPinStore;
   agentAccess: AgentAccessStore;
   mcpAccess: McpAccessControl;
@@ -729,17 +796,25 @@ export interface ApplicationServices {
   hostTurnLimits: HostTurnLimitsPreferenceStore;
   serverPersonality: ServerPersonalityPreferenceStore;
   replyRule: ReplyRulePreferenceStore;
+  workingStyle: WorkingStylePreferenceStore;
+  hostBorrow: HostBorrowService;
   promptCacheTtl: PromptCacheTtlPreferenceStore;
   claudeUserSetup: ClaudeUserSetupControl;
+  claudeChrome: ClaudeChromeControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   advancedFeatures: AdvancedFeaturesControl;
+  browserSwitch: BrowserSwitchControl;
+  browserTabLimit: BrowserTabLimitControl;
   claudeCompactWindow: ClaudeCompactWindowControl;
   providerEnvironment: ProviderEnvironmentControl;
+  openCodeServer: OpenCodeServerControl;
+  providerInstances: ProviderInstanceControl;
   modelVisibility: ModelVisibility;
   remoteSessionReuse: RemoteSessionReusePreferenceStore;
   externalLinkPreference: ExternalLinkPreferenceStore;
   externalLinks: ExternalLinkOpener;
   openLink: (url: string) => Promise<void>;
+  htmlBrowserCopies: HtmlBrowserCopies;
   remoteNetworkRoute: RemoteNetworkRoutePreferenceStore;
   remoteSessionCache: RemoteSessionCache;
   appBehavior: AppBehaviorService;
@@ -857,11 +932,7 @@ async function createMessagingServices({
     Effect.runPromise(signalIngress.dispose()),
   );
   const developmentSlackCallbackPort = app.isPackaged ? 0 : Number(process.env.CODEBOT_DEV_SLACK_CALLBACK_PORT ?? 0);
-  const whatsapp = new WhatsAppRuntime({
-    root: join(app.getPath("userData"), "whatsapp"),
-    createSocket: (config) => makeWASocket(config),
-    makeSignalRepository: makeCodeBotSignalRepository,
-  });
+  const whatsapp = new WhatsAppRuntime({ root: join(app.getPath("userData"), "whatsapp") });
   const messaging = new MessagingService({
     threads: service.messaging,
     agents: {
@@ -1046,6 +1117,14 @@ export async function createApplicationServices({
       ),
   });
   const openLink = (url: string) => runCauseEffect(externalLinks.open(url));
+  const htmlBrowserCopies = new HtmlBrowserCopies({
+    folder: join(app.getPath("userData"), HTML_BROWSER_COPY_FOLDER),
+    openExternal: (url) => shell.openExternal(url),
+    now: Date.now,
+  });
+  void runCauseEffect(htmlBrowserCopies.removeOld()).catch((error) =>
+    logger.warn("Old HTML browser copies were not removed.", toLogValue(error)),
+  );
   let criticalActionTargets: { agents: AgentService; host: HostService; remoteServers: RemoteServerManager } | null =
     null;
   const windowKind = aboveAppsWindowKind(Boolean(serverModeEnvironment || localServerChild));
@@ -1365,7 +1444,20 @@ export async function createApplicationServices({
     const agent = store.get(agentId);
     return agent === undefined || agentMemoryEnabled(agent);
   };
+  const browserSwitchStore = createBrowserSwitchPreferenceStore(
+    join(app.getPath("userData"), BROWSER_SWITCH_PREFERENCE_FILE),
+  );
+  await runCauseEffect(browserSwitchStore.load());
+  configureBrowserGate(() => browserSwitchStore.get().enabled);
+  const browserTabLimitStore = createBrowserTabLimitPreferenceStore(
+    join(app.getPath("userData"), BROWSER_TAB_LIMIT_PREFERENCE_FILE),
+  );
+  await runCauseEffect(browserTabLimitStore.load());
   const browser = new BrowserHost(mainWindow, store.downloadsRoot, join(app.getPath("userData"), BROWSER_STATE_FILE), {
+    enabled: () => browserSwitchStore.get().enabled,
+    agentTabLimit: () => browserTabLimitStore.get().limit,
+    idleCloseMs: AGENT_TAB_IDLE_CLOSE_MS,
+    threadRunning: (threadId) => store.database.readRunningTurnIds().has(threadId),
     memoryLow: () => (hostMemory?.level() ?? "ok") !== "ok",
     memoryCritical: () => hostMemory?.level() === "critical",
     browserProfile: (agentId) => {
@@ -1395,6 +1487,8 @@ export async function createApplicationServices({
   });
   teardown.push(TEARDOWN_ORDER.browser, "the browser", () => runCauseEffect(browser.destroy()));
   await runCauseEffect(browser.restore(store.list().map((agent) => ({ id: agent.id, threadId: agent.threadId }))));
+  const browserSwitch = browserSwitchControl(browserSwitchStore, browser);
+  const browserTabLimit = browserTabLimitControl(browserTabLimitStore, browser);
   performance.mark("codebot:services.browser");
   const browserPictureInPicture = new BrowserPictureInPicture({
     mainWindow,
@@ -1498,12 +1592,14 @@ export async function createApplicationServices({
     join(app.getPath("userData"), SERVER_PERSONALITY_PREFERENCE_FILE),
   );
   const replyRule = new ReplyRulePreferenceStore(join(app.getPath("userData"), REPLY_RULE_PREFERENCE_FILE));
+  const workingStyle = createWorkingStylePreferenceStore(join(app.getPath("userData"), WORKING_STYLE_PREFERENCE_FILE));
   const promptCacheTtl = new PromptCacheTtlPreferenceStore(
     join(app.getPath("userData"), PROMPT_CACHE_TTL_PREFERENCE_FILE),
   );
   const claudeUserSetup = createClaudeUserSetupPreferenceStore(
     join(app.getPath("userData"), CLAUDE_USER_SETUP_PREFERENCE_FILE),
   );
+  const claudeChrome = createClaudeChromePreferenceStore(join(app.getPath("userData"), CLAUDE_CHROME_PREFERENCE_FILE));
   const advancedFeaturesStore = createAdvancedFeaturesPreferenceStore(
     join(app.getPath("userData"), ADVANCED_FEATURES_PREFERENCE_FILE),
   );
@@ -1516,6 +1612,12 @@ export async function createApplicationServices({
   );
   const providerEnvironment = createProviderEnvironmentPreferenceStore(
     join(app.getPath("userData"), PROVIDER_ENVIRONMENT_PREFERENCE_FILE),
+  );
+  const openCodeServer = createOpenCodeServerPreferenceStore(
+    join(app.getPath("userData"), OPENCODE_SERVER_PREFERENCE_FILE),
+  );
+  const providerInstanceStore = createProviderInstancePreferenceStore(
+    join(app.getPath("userData"), PROVIDER_INSTANCE_PREFERENCE_FILE),
   );
   const remoteSessionReuse = createRemoteSessionReusePreferenceStore(
     join(app.getPath("userData"), REMOTE_SESSION_REUSE_PREFERENCE_FILE),
@@ -1554,13 +1656,17 @@ export async function createApplicationServices({
       hostTurnLimits.load(),
       serverPersonality.load(),
       replyRule.load(),
+      workingStyle.load(),
       promptCacheTtl.load(),
       claudeUserSetup.load(),
+      claudeChrome.load(),
       cacheExpiryCompaction.load(),
       advancedFeaturesStore.load(),
       crmPreference.load(),
       claudeCompactWindow.load(),
       providerEnvironment.load(),
+      openCodeServer.load(),
+      providerInstanceStore.load(),
       remoteSessionReuse.load(),
       externalLinkPreference.load(),
       remoteNetworkRoute.load(),
@@ -1619,11 +1725,19 @@ export async function createApplicationServices({
     knownAgentIds: () => store.list().map((agent) => agent.id),
   });
   const providerUse = new ProviderUseSettingsStore(join(app.getPath("userData"), "codebot-provider-use-v1.json"));
+  let providersOnInProjects: () => ReadonlySet<string> = () => new Set();
+  const projectProviderUse = createProjectProviderUseStore(
+    join(app.getPath("userData"), "codebot-project-provider-use-v1.json"),
+  );
   const providerAccounts = new ProviderAccountStore(
     join(app.getPath("userData"), "codebot-provider-accounts-v1.json"),
     join(app.getPath("userData"), "provider-accounts"),
   );
-  await Promise.all([runCauseEffect(providerUse.load()), runCauseEffect(providerAccounts.load())]);
+  await Promise.all([
+    runCauseEffect(providerUse.load()),
+    runCauseEffect(providerAccounts.load()),
+    runCauseEffect(projectProviderUse.load()),
+  ]);
   const providerRuntimesRoot =
     localServerChild?.runtimeRoot ??
     providerRuntimeRoot({
@@ -1636,7 +1750,7 @@ export async function createApplicationServices({
     refreshProvider: () => service.refreshProvider("hermes"),
   });
   const providerRuntimes = new ProviderRuntimeManager({
-    isProviderOn: (provider) => !providerUse.off().includes(provider),
+    isProviderOn: (provider) => !providerUse.off().includes(provider) || providersOnInProjects().has(provider),
     root: providerRuntimesRoot,
     downloadRoot: providerDownloads,
     hermesInstaller,
@@ -1733,6 +1847,28 @@ export async function createApplicationServices({
       Effect.asVoid,
     ),
   );
+  const openCodeServerSetting = openCodeServerControl(openCodeServer, providerCredentials, () =>
+    service.providerSpawnSettingsChanged("opencode").pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() =>
+          logger.warn("OpenCode did not restart after its server setting changed.", toLogValue(failure.cause)),
+        ),
+      ),
+      Effect.tap(() => Effect.sync(() => service.notifyProviderSettingsChanged())),
+      Effect.asVoid,
+    ),
+  );
+  const providerInstances = providerInstanceControl(providerInstanceStore, providerCredentials, () => ({
+    exists: (provider, accountId) =>
+      (service.getStatus().providers ?? []).some(
+        (row) => row.id === provider && (row.accounts ?? []).some((account) => account.id === accountId),
+      ),
+    add: (provider, label) => service.addProviderInstance(provider, label),
+    changed: (provider, accountId) =>
+      service
+        .providerInstanceChanged(provider, accountId)
+        .pipe(Effect.tap(() => Effect.sync(() => service.notifyProviderSettingsChanged()))),
+  }));
   const mcpOAuthStore = new McpOAuthStore(join(app.getPath("userData"), MCP_OAUTH_FILE), secretCipher);
   const mcpOAuthLoadError = await Effect.runPromise(mcpOAuthStore.load());
   if (mcpOAuthLoadError) {
@@ -1798,6 +1934,48 @@ export async function createApplicationServices({
   });
   mcpOAuthAuthority = mcpOAuth;
   teardown.push(TEARDOWN_ORDER.mcpOAuth, "MCP token refresh", () => Effect.runPromise(mcpOAuth.close()));
+  const cloudSyncFetch: CloudSyncFetch = (url, init) =>
+    net.fetch(url, { ...init, credentials: "omit", cache: "no-store" });
+  const cloudSync = new CloudSyncService({
+    store: new CloudSyncStore(join(app.getPath("userData"), CLOUD_SYNC_FILE), secretCipher),
+    fetch: cloudSyncFetch,
+    openExternal: openLink,
+  });
+  await Effect.runPromise(cloudSync.load());
+  teardown.push(TEARDOWN_ORDER.cloudSync, "Cloud Sync", () => Effect.runPromise(cloudSync.dispose()));
+  const livePageKeys = new LivePageLocalKeysFile(join(app.getPath("userData"), LIVE_PAGE_KEYS_FILE));
+  await Effect.runPromise(livePageKeys.load());
+  const livePagesDav = createLivePagesDav({
+    fetch: cloudSyncFetch,
+    record: () => cloudSync.record(),
+    onUnauthorized: () => cloudSync.reportUnauthorized(cloudSync.record()),
+  });
+  const livePages = new LivePagesService({
+    dav: livePagesDav,
+    host: new LivePageHost({
+      getWindow: () => windows.getMainWindow(),
+      preloadPath: join(__dirname, "../preload/livePage.cjs"),
+      editorPath: app.isPackaged ? join(process.resourcesPath, "live-editor") : resolve("vendor/live-editor"),
+      localKeys: livePageKeys,
+      openExternal: openLink,
+      forwardShortcut: (window, input) => windows.handleQuitShortcut(window, input),
+    }),
+    localKeys: livePageKeys,
+    cloudSync,
+  });
+  teardown.push(TEARDOWN_ORDER.livePages, "the live pages", () => Effect.runPromise(livePages.dispose()));
+  const livePagePreviews = new LivePagePreviews({
+    dav: livePagesDav,
+    renderer: new LivePagePreviewRenderer(),
+    cache: new LivePagePreviewCache(join(app.getPath("userData"), LIVE_PAGE_PREVIEWS_DIRECTORY), secretCipher),
+    cloudSync,
+  });
+  teardown.push(TEARDOWN_ORDER.livePages, "the live page previews", () => livePagePreviews.dispose());
+  const livePageShares = new LivePageShares({
+    fetch: cloudSyncFetch,
+    record: () => cloudSync.record(),
+    onUnauthorized: (record) => cloudSync.reportUnauthorized(record),
+  });
   const githubConnector = new GitHubConnectorService({
     app: githubAppConfig(),
     store: new GitHubConnectorStore(join(app.getPath("userData"), GITHUB_CONNECTOR_FILE), secretCipher),
@@ -2137,6 +2315,7 @@ export async function createApplicationServices({
     },
     mcpAgentAccess: (mcpServerId, agentId) => mcpAccessStore.allowsAgent(mcpServerId, agentId),
     hiddenModels: (provider) => modelVisibility.hiddenIn(provider),
+    modelName: (provider, model) => modelNames.nameOf(provider, model),
     prepareMcpTest: (config) =>
       prepareToolRuntimeForTest(config, {
         startToolRuntimes: () => {
@@ -2169,6 +2348,7 @@ export async function createApplicationServices({
         Effect.tap(() => providerRuntimes.providerUseChanged()),
         Effect.mapError((error) => new AgentLifecycleFailed({ operation: "saveProviderUse", cause: error.cause })),
       ),
+    projectProvidersChanged: () => providerRuntimes.providerUseChanged(),
     installedCliProviders: providerUse.installed(),
     saveInstalledCliChoice: (provider, installed) =>
       isManagedRuntimeProvider(provider)
@@ -2200,8 +2380,12 @@ export async function createApplicationServices({
       },
       promptCacheTtl: () => promptCacheTtl.get().ttl,
       claudeUserSetup: () => claudeUserSetup.get().enabled,
+      claudeChrome: () => claudeChrome.get().enabled,
       claudeCompactWindow: () => claudeCompactWindow.get().tokens,
       providerEnvironment: (provider) => providerEnvironmentSetting.resolve(provider),
+      openCodeServer: () => openCodeServerSetting.resolve(),
+      providerInstance: (provider, accountId) => providerInstances.resolve(provider, accountId),
+      providerInstanceRemoved: (provider, accountId) => providerInstances.remove(provider, accountId),
       customProviders: () => modelReasoning.configs(),
       customAgents: () => customAgents.configs(),
       mcpServers: () => service.enabledMcpServers(),
@@ -2265,6 +2449,7 @@ export async function createApplicationServices({
     skillLearner: () => localSkillLearner(skills),
     responseStyle: () => serverPersonality.responseStyle(),
     replyRule: () => replyRule.rule(),
+    workingStyle: () => workingStyle.get().style,
     timezone: () => serverTimezone.effective(),
     chosenTimezone: () => serverTimezone.get().timezone,
     extraRoutineSources: () => (workflowTriggers ? [workflowTriggers] : []),
@@ -2284,6 +2469,7 @@ export async function createApplicationServices({
       }),
     tables,
   });
+  providersOnInProjects = () => service.projectProvidersOn();
   teardown.push(TEARDOWN_ORDER.service, "the agent service", () => runCauseEffect(service.stop()));
   serverPersonality.onChange(() => service.responseStyleChanged());
   hostTurnLimits.onChange(() => service.turnLimitsChanged());
@@ -2299,9 +2485,15 @@ export async function createApplicationServices({
   const advancedFeatures = advancedFeaturesControl(advancedFeaturesStore);
   configureAdvancedFeatureGate(() => advancedFeatures.get());
   const claudeUserSetupSetting = claudeUserSetupControl(claudeUserSetup, () => service.notifyProviderSettingsChanged());
+  const claudeChromeSetting = claudeChromeControl(claudeChrome, () => service.notifyProviderSettingsChanged());
   const claudeCompactWindowSetting = claudeCompactWindowControl(claudeCompactWindow, () =>
     service.notifyProviderSettingsChanged(),
   );
+  const modelNames = new ModelNames({
+    path: join(app.getPath("userData"), MODEL_NAMES_PREFERENCE_FILE),
+    modelsChanged: () => service.notifyProviderSettingsChanged(),
+  });
+  await runCauseEffect(modelNames.load());
   const modelVisibility = new ModelVisibility({
     path: join(app.getPath("userData"), MODEL_VISIBILITY_PREFERENCE_FILE),
     catalog: modelReleaseCatalog,
@@ -2309,6 +2501,7 @@ export async function createApplicationServices({
     listAgents: () => service.listAgents(),
     customEndpoints: () => customProviders.list(),
     modelsChanged: () => service.notifyProviderSettingsChanged(),
+    names: modelNames,
   });
   await runCauseEffect(modelVisibility.load());
   const turnAnswer = (agentId: string, turnId: string): string | null =>
@@ -2554,6 +2747,7 @@ export async function createApplicationServices({
   const projects = new ProjectService({
     database: store.database,
     agents: service,
+    providerUse: projectProviderUse,
     readerId: () => host.conversationSender()?.id ?? null,
     isProtectedFolder: (path) => isProtectedFolder(path, [], service.sharedRoot, app.getPath("userData")),
   });
@@ -3113,6 +3307,34 @@ export async function createApplicationServices({
       false,
   );
   const providerAccountsHost = new ProviderAccountsHost({ service, browser });
+  let leftoverHostService: HostService | null = null;
+  const leftover = createLeftoverHost({
+    path: join(app.getPath("userData"), LEFTOVER_LIMITS_FILE),
+    agents: service,
+    providerAccounts: providerAccountsHost,
+    team: {
+      get configured() {
+        return teamStore.configured;
+      },
+      listMembers: () => teamStore.listMembers(),
+      getOwnerMemberId: () => teamStore.getOwnerMemberId(),
+    },
+    host: () => leftoverHostService,
+    ownerSender: () => leftoverHostService?.conversationSender(),
+    personPool: (personKey, provider) => {
+      const member = teamStore.configured ? teamStore.getMember(personKey) : null;
+      if (!member || canAdministerServer(member.role)) return undefined;
+      const people = personAccounts();
+      if (!people.poolOn(personKey, provider)) return [];
+      return service
+        .personAccountRows()
+        .filter((row) => row.provider === provider && row.state === "connected" && people.ownerOf(row.id) === personKey)
+        .map((row) => row.id);
+    },
+  });
+  await runCauseEffect(leftover.store.load()).catch((error: unknown) =>
+    logger.warn("The leftover limits file did not load.", toLogValue(error)),
+  );
   const signInRelayHost = new SignInRelayHost({
     mcp: mcpHostSignIns,
     providers: providerSignIns,
@@ -3154,6 +3376,15 @@ export async function createApplicationServices({
       windows.getMainWindow()?.webContents === contents ||
       windows.getChatWindows().some((chat) => chat.webContents === contents),
   );
+  const hostBorrow = new HostBorrowService({
+    path: join(app.getPath("userData"), HOST_BORROW_PREFERENCE_FILE),
+    service,
+    team: teamStore,
+    agentAccess,
+    idleSeconds: () => computerIdle.seconds(),
+  });
+  await runCauseEffect(hostBorrow.load());
+  teardown.push(TEARDOWN_ORDER.providerAccountsHost, "The sharing rule of this computer", () => hostBorrow.close());
   const localServerMembers = new LocalServerMembers(() => process.stdout.write(formatLocalServerMembersRequest()));
   const mcpAccess: McpAccessControl = {
     revision: () => mcpAccessStore.revision(),
@@ -3177,6 +3408,23 @@ export async function createApplicationServices({
   };
   const remoteDesktopRuntimeCredentials = { username: "codebot", password: randomBytes(32).toString("base64url") };
   const attachmentPreviews = new AttachmentPreviews(join(app.getPath("userData"), "attachment-previews"));
+  const remoteDesktopServiceExecutable = join(
+    app.isPackaged ? process.resourcesPath : join(resolve(__dirname, "../.."), "build"),
+    "remote-desktop-service",
+    "win32",
+    "x64",
+    WINDOWS_LOCKED_ACCESS_SERVICE_FILE,
+  );
+  const remoteDesktopLockedAccess = new RemoteDesktopLockedAccess({
+    platform: process.platform === "darwin" || process.platform === "win32" ? process.platform : "linux",
+    runtimePaths: serverModeEnvironment || localServerChild ? null : remoteDesktopRuntime,
+    windowsServiceExecutable:
+      process.platform === "win32" && existsSync(remoteDesktopServiceExecutable)
+        ? remoteDesktopServiceExecutable
+        : null,
+    userDataDirectory: app.getPath("userData"),
+  });
+  Effect.runFork(remoteDesktopLockedAccess.status().pipe(Effect.ignore));
   const host = new HostService({
     appVersion: app.getVersion(),
     store: teamStore,
@@ -3267,9 +3515,12 @@ export async function createApplicationServices({
       rule: replyRule,
       readTurnStepDetails: (agentId, turnId) => service.readTurnStepDetails(agentId, turnId),
     },
+    workingStyle,
+    hostBorrow,
     hiddenAgents: service,
     routineRunPlaces: service.routineRecords,
     agentNotificationLevels,
+    leftover: leftover.teamApi,
     sidebarPins,
     agentAccess,
     serverAudit,
@@ -3334,10 +3585,14 @@ export async function createApplicationServices({
       browsingMemory,
       promptCacheTtl,
       claudeUserSetup: claudeUserSetupSetting,
+      claudeChrome: claudeChromeSetting,
       advancedFeatures,
+      browserSwitch,
+      browserTabLimit,
       cacheExpiryCompaction: cacheExpiryCompactionSetting,
       claudeCompactWindow: claudeCompactWindowSetting,
       providerEnvironment: providerEnvironmentSetting,
+      providerInstances,
       providerDetection: { detection: providerDetection, settings: providerDetectionSettings },
       modelVisibility,
       defaultProvider: {
@@ -3475,6 +3730,7 @@ export async function createApplicationServices({
     sendTeamInviteEmail: (input) => centralAuth.sendTeamInviteEmail(input).pipe(toRemoteWorkflowError),
     platform: process.platform === "darwin" || process.platform === "win32" ? process.platform : "linux",
     unattended: false,
+    lockedScreenAccess: remoteDesktopLockedAccess,
     remoteDesktopRuntimePaths: remoteDesktopRuntime,
     remoteControlPolicy,
     ...(serverModeEnvironment || localServerChild
@@ -4188,6 +4444,8 @@ export async function createApplicationServices({
   performance.mark("codebot:services.updates");
   await runCauseEffect(hostUpdateCoordinator.tick());
   performance.mark("codebot:services.host-update");
+  leftoverHostService = host;
+  teardown.push(TEARDOWN_ORDER.leftoverLimits, "the leftover limits checks", leftover.start());
   hostUpdateCoordinator.start();
   teardown.push(TEARDOWN_ORDER.hostUpdateCoordinator, "the host update coordinator", () =>
     Effect.runPromise(hostUpdateCoordinator.stop()),
@@ -4209,6 +4467,10 @@ export async function createApplicationServices({
     signInRelayClient,
     localSignInPages,
     relayedMessagingInstalls: new RelayedMessagingInstalls(remoteServers),
+    cloudSync,
+    livePages,
+    livePagePreviews,
+    livePageShares,
     githubConnector,
     onePasswordConnector,
     bitwardenConnector,
@@ -4249,6 +4511,7 @@ export async function createApplicationServices({
     skillLearning,
     browsingMemory,
     agentNotificationLevels,
+    leftover,
     sidebarPins,
     agentAccess,
     mcpAccess,
@@ -4258,17 +4521,25 @@ export async function createApplicationServices({
     hostTurnLimits,
     serverPersonality,
     replyRule,
+    workingStyle,
+    hostBorrow,
     promptCacheTtl,
     claudeUserSetup: claudeUserSetupSetting,
+    claudeChrome: claudeChromeSetting,
     advancedFeatures,
+    browserSwitch,
+    browserTabLimit,
     cacheExpiryCompaction: cacheExpiryCompactionSetting,
     claudeCompactWindow: claudeCompactWindowSetting,
     providerEnvironment: providerEnvironmentSetting,
+    openCodeServer: openCodeServerSetting,
+    providerInstances,
     modelVisibility,
     remoteSessionReuse,
     externalLinkPreference,
     externalLinks,
     openLink,
+    htmlBrowserCopies,
     remoteNetworkRoute,
     remoteSessionCache,
     appBehavior,

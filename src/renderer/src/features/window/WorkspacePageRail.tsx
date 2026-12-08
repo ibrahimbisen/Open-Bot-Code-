@@ -8,11 +8,13 @@ import { useText } from "@codebot/ui/text";
 import { Show } from "solid-js";
 import { appPort } from "../../app-port";
 import { useLayout } from "../../layout";
-import { WorkflowsPage } from "../../lazy-views";
+import { ComputersPage, LivePagesPage, WorkflowsPage } from "../../lazy-views";
 import { usePlatform } from "../../platform";
 import { useProviders } from "../../providers";
 import { useAdvancedFeatures } from "../advanced/advanced-features-context";
 import { useAgents } from "../agents/agents-context";
+import { useBrowserTabs } from "../browser/browser-context";
+import { agentBrowserTab } from "../browser/browser-window-model";
 import { useCustomAgents } from "../custom-agents/custom-agents-context";
 import { serverHasStorage } from "../files/storage-usage";
 import { useServerActions } from "../servers/server-actions";
@@ -72,6 +74,8 @@ export function WorkspacePageRail(props: { hidden: boolean; projects?: boolean }
     return (button: HTMLElement) => openServerSettings(server.id, button, "providers");
   };
   const { agentStatus } = useAgents();
+  const browserTabs = useBrowserTabs();
+  const browsersAvailable = () => browserTabs.supportsBrowser(activeServer()) && platform.chatWindow === null;
   const providers = useProviders();
   const usageMenu = (): RailMenuItem[] => {
     const signIns = (agentStatus().providers ?? [])
@@ -128,6 +132,12 @@ export function WorkspacePageRail(props: { hidden: boolean; projects?: boolean }
       onTasks={tasksAvailable() ? windowPage.openTasks : undefined}
       onUsage={windowPage.openUsage}
       onLibrary={serverHasStorage(activeServer()) ? windowPage.openLibrary : undefined}
+      onLivePages={platform.chatWindow === null ? windowPage.openLivePages : undefined}
+      onPreloadLivePages={() => void LivePagesPage.preload()}
+      onBrowsers={browsersAvailable() ? windowPage.openBrowsers : undefined}
+      browserTabCount={advanced.browserEnabled() ? browserTabs.browserTabs().filter(agentBrowserTab).length : 0}
+      onComputers={platform.chatWindow === null ? windowPage.openComputers : undefined}
+      onPreloadComputers={() => void ComputersPage.preload()}
       onProviders={openProviders()}
       onCrm={crmRailAction()}
       onCrmConnectors={crmConnectorsAction()}

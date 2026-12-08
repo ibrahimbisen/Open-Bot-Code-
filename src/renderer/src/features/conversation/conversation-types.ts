@@ -42,6 +42,7 @@ import type { AwaitingReplyItem } from "@codebot/ui/features/conversation/Awaiti
 import type { UsageLimitAskCardProps } from "@codebot/ui/features/conversation/BackupModels";
 import type { ChatMessageAuthor } from "@codebot/ui/features/conversation/ChatMessageRow";
 import type { UnloadedHistory } from "@codebot/ui/features/conversation/ChatScrollRail";
+import type { SteerDelivery } from "@codebot/ui/features/conversation/queue-steer";
 import type { SidePanelPane } from "@codebot/ui/features/conversation/SidePanel";
 import type { AgentThreadOlderMessages } from "@codebot/ui/features/conversation/threads/AgentThreadView";
 import type { ThreadHeaderProps, ThreadItem } from "@codebot/ui/features/conversation/threads/thread-types";
@@ -146,6 +147,7 @@ export interface ConversationProps {
   availableRoutineIds?: readonly string[] | undefined;
   routines?: readonly RoutineFields[] | undefined;
   modelOptions: ClientAgentModelOption[];
+  memberModelOptions?: ClientAgentModelOption[] | undefined;
   messages: readonly AgentMessage[];
   messageReferences?: Record<string, AgentMessage> | undefined;
   missingMessageReferences?: Readonly<Record<string, true>> | undefined;
@@ -160,6 +162,8 @@ export interface ConversationProps {
   activeTurnId: string | null | undefined;
   subagentTurnId?: string | null | undefined;
   runningSubagents?: number | undefined;
+  runningProcesses?: number | undefined;
+  backgroundActivity?: (() => JSX.Element) | undefined;
   activityDetail?: string | undefined;
   activityRunning?: boolean | undefined;
   activityKind?: string | undefined;
@@ -248,7 +252,7 @@ export interface ConversationProps {
   onRespondToBrowserTakeover: (decision: "complete" | "cancel", options?: PromptAnswerOptions) => Promise<boolean>;
   onCancelQueuedMessage: (deliveryId: string, recipientAgentId?: string) => void;
   onCancelWait?: ((waitId: string) => void) | undefined;
-  onSteerQueuedMessage: (deliveryId: string) => void;
+  onSteerQueuedMessage: SteerDelivery;
   onSendQueuedMessageNow?: ((deliveryId: string) => void) | undefined;
   onUpdateQueuedMessage: (
     deliveryId: string,
@@ -345,7 +349,7 @@ export interface ConversationThreads {
 
 interface ThreadQueueActions {
   cancel: (deliveryId: string) => void;
-  steer: (task: AgentTask, deliveryId: string) => void;
+  steer: (task: AgentTask, deliveryId: string) => Promise<void> | undefined;
   reorder: (taskId: string, deliveryIds: string[]) => void;
 }
 

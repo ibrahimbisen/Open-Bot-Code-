@@ -38,6 +38,7 @@ import {
   CUSTOM_PROVIDER_HARNESS_CAPABILITY,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@codebot/contracts/team-protocol/custom-provider-harness-v1";
+import { HOST_BORROW_CAPABILITY, HOST_BORROW_ROUTES } from "@codebot/contracts/team-protocol/host-borrow-v1";
 import {
   decodeLiveVoiceAccount,
   LIVE_VOICE_ACCOUNT_CAPABILITY,
@@ -559,6 +560,11 @@ export function providerAdminIpcHandlers({
       }),
       startRelaySignIn: relaySignIn(parseProviderId, (provider, serverId) => {
         return startRelay(serverId, provider, requireRelay(serverId, provider), { provider });
+      }),
+      startOwnAccountRelaySignIn: relaySignIn(parseProviderId, (provider, serverId) => {
+        if (!remoteServers.supportsCapability(serverId, HOST_BORROW_CAPABILITY))
+          throw new Error(sourceText("error.host.borrowUnsupported"));
+        return startRelay(serverId, provider, HOST_BORROW_ROUTES.signIn, { provider });
       }),
       startAccountRelaySignIn: relaySignIn(parseConnectProviderAccountInput, ({ provider, accountId }, serverId) => {
         const accountRelay = providerAccountRelay((capability) =>

@@ -45,6 +45,7 @@ export function remoteServerSummaries(
         state: status.state,
         apiUrl: server.transport === "webrtc-v2" ? null : server.apiUrl,
         remoteDesktopAvailable: server.remoteDesktopAvailable ?? false,
+        ...(server.hostPlatform === undefined ? {} : { platform: server.hostPlatform }),
         logoUrl: server.logoVersion ? remoteServerLogoUrl(server.id, server.logoVersion) : null,
         ...(server.appearance === undefined ? {} : { appearance: server.appearance }),
         role: server.role,

@@ -357,7 +357,7 @@ export interface SignedIn {
 }
 
 export async function signIn(
-  service: AccountService,
+  service: Pick<AccountService, "origin">,
   credentials: { user: string; password: string },
 ): Promise<SignedIn> {
   const receiver = await loopbackReceiver();

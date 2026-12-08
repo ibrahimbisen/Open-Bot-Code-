@@ -36,6 +36,7 @@ import { createEffect, createStore, onSettled, Show } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { createPageHeaderFrame } from "../window/page-header-frame";
 import { createBackgroundRefresh } from "./background-refresh";
+import { withModelNames } from "./usage-model-names";
 import { type UsagePort, usagePort } from "./usage-port";
 
 interface AgentUsagePanelProps {
@@ -46,6 +47,7 @@ interface AgentUsagePanelProps {
   onBack: () => void;
   port?: UsagePort;
   machine?: JSX.Element;
+  leftover?: JSX.Element;
 }
 interface UsageState {
   range: HostAnalyticsInput;
@@ -87,10 +89,14 @@ export function AgentUsagePanel(props: AgentUsagePanelProps) {
         draft.result = null;
       });
     try {
-      const [result, agents] = await Promise.all([
+      const [report, agents, models] = await Promise.all([
         port().agent.getHostAnalytics({ ...range }, serverId),
         port().agent.listAgents(serverId),
+        port()
+          .agent.listModels(serverId)
+          .catch(() => []),
       ]);
+      const result = report && withModelNames(report, models);
       if (request === generation && props.serverId === serverId && state.range.agentId === agentId)
         setState((draft) => {
           draft.agents = agents;
@@ -250,6 +256,7 @@ export function AgentUsagePanel(props: AgentUsagePanelProps) {
         </div>
       </PageHeader>
       <div ref={reportBody} class="agent-usage-body">
+        {props.leftover}
         <Show when={state.phase === "loading"}>
           <div class="agent-usage-loading" role="status">
             <span>{t("usage.panel.loading")}</span>

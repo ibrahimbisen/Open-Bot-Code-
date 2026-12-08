@@ -11,6 +11,15 @@ import {
   bundleMacDynamicLibraries,
 } from "./mac-runtime-dylibs";
 import { createRemoteDesktopSourceManifest, loadNativeRuntimeLock } from "./native-runtime-lock";
+import {
+  collectCargoLicenses,
+  collectNpmLicenses,
+  linkMapFlag,
+  ThirdPartyLicenses,
+  verifyThirdPartyLicenses,
+} from "./remote-desktop-runtime-licenses";
+import { runtimeTarget, runtimeTargetParts } from "./remote-desktop-runtime-release";
+import { BUILD_DEPS_SOURCES, buildDepsSourceFile } from "./remote-desktop-runtime-sources";
 
 const platform =
   process.platform === "darwin" || process.platform === "win32" || process.platform === "linux"
@@ -38,6 +47,9 @@ const LINUX_SUNSHINE_OPTIONS = [
   "-DSUNSHINE_ENABLE_WAYLAND=OFF",
   "-DSUNSHINE_ENABLE_X11=ON",
 ];
+
+const SUNSHINE_LINK_MAP = "sunshine-link.map";
+const SUNSHINE_LINK_MAP_COPY = "sunshine-link-final.map";
 
 const LINUX_BUNDLED_LIBRARIES: Readonly<Record<string, string>> = {
   "libminiupnpc.so.17": "libminiupnpc17",
@@ -115,6 +127,7 @@ try {
       `${JSON.stringify(createRemoteDesktopSourceManifest(lock), null, 2)}\n`,
     ),
   ]);
+  await writeThirdPartyLicenses(sunshineSource, moonlightSource, licenses, lock);
   await writeChecksums(outputRoot);
   await writeChecksums(resolve("build/remote-desktop-runtime"), "DISTRIBUTION-SHA256SUMS.txt");
   console.log(`Built the pinned Sunshine and Moonlight Web runtime in ${outputRoot}`);
@@ -169,10 +182,33 @@ async function packageCorrespondingSource(
     resolve(lock.remoteDesktop.moonlightWeb.patch.path),
     join(sourceOutput, lock.remoteDesktop.moonlightWeb.patch.path.split("/").at(-1) ?? "moonlight-codebot.patch"),
   );
+  await packageBuildDepsSources(sunshineSource, sourceOutput);
   await writeFile(
     join(sourceOutput, "README.txt"),
-    "These archives are the corresponding source used to build the bundled GPL-3.0 Sunshine and Moonlight Web programs. Both archives already contain the CodeBot changes. The separate patches show those changes against the pinned upstream versions.\n",
+    [
+      "These archives are the corresponding source used to build the bundled GPL-3.0 Sunshine and Moonlight Web programs. Both archives already contain the CodeBot changes. The separate patches show those changes against the pinned upstream versions.",
+      `Sunshine links FFmpeg, x264 and x265 from the LizardByte build-deps release that its third-party/build-deps submodule pins. The build scripts and patches of that release are in the Sunshine archive under third-party/build-deps. ${BUILD_DEPS_SOURCES.map((item) => `${buildDepsSourceFile(item)} is ${item.name} at commit ${item.commit} (https://github.com/${item.repository}).`).join(" ")}`,
+      "",
+    ].join("\n"),
   );
+}
+
+async function packageBuildDepsSources(sunshineSource: string, sourceOutput: string): Promise<void> {
+  const buildDeps = join(sunshineSource, "third-party", "build-deps");
+  for (const item of BUILD_DEPS_SOURCES) {
+    const pinned = execFileSync("git", ["-C", buildDeps, "ls-tree", "HEAD", item.submodule], { encoding: "utf8" })
+      .trim()
+      .split(/\s+/)[2];
+    if (pinned !== item.commit) {
+      throw new Error(`build-deps pins ${item.submodule} at ${pinned ?? "nothing"}, not ${item.commit}.`);
+    }
+    const url = `https://github.com/${item.repository}/archive/${item.commit}.tar.gz`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`The ${item.name} source download failed with HTTP ${response.status}.`);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (sha256(bytes) !== item.sha256) throw new Error(`The ${item.name} source checksum failed for ${url}.`);
+    await writeFile(join(sourceOutput, buildDepsSourceFile(item)), bytes);
+  }
 }
 
 async function downloadAndExtract(url: string, expectedSha256: string, destination: string): Promise<string> {
@@ -264,6 +300,7 @@ function buildSunshine(source: string, version: string, commit: string): void {
       "-DBUILD_TESTS=ON",
       "-DCODEBOT_SECURITY_TESTS=ON",
       "-DBUILD_WERROR=OFF",
+      `-DCMAKE_EXE_LINKER_FLAGS=${linkMapFlag(platform === "darwin", join(build, SUNSHINE_LINK_MAP))}`,
       ...(platform === "linux" ? LINUX_SUNSHINE_OPTIONS : []),
     ],
     { env: buildEnvironment, stdio: "inherit" },
@@ -274,6 +311,7 @@ function buildSunshine(source: string, version: string, commit: string): void {
   execFileSync("cmake", ["--build", build, "--config", "Release", "--parallel", "--target", "sunshine"], {
     stdio: "inherit",
   });
+  copyFileSync(join(build, SUNSHINE_LINK_MAP), join(build, SUNSHINE_LINK_MAP_COPY));
   execFileSync("cmake", ["--build", build, "--config", "Release", "--parallel", "--target", "test_sunshine"], {
     stdio: "inherit",
   });
@@ -294,6 +332,42 @@ function buildSunshine(source: string, version: string, commit: string): void {
     });
     execFileSync(join(build, "codebot-setup-test"), [], { stdio: "inherit" });
   }
+}
+
+async function writeThirdPartyLicenses(
+  sunshineSource: string,
+  moonlightSource: string,
+  licensesRoot: string,
+  lock: Awaited<ReturnType<typeof loadNativeRuntimeLock>>,
+): Promise<void> {
+  const build = join(sunshineSource, "build-codebot");
+  const target = runtimeTarget();
+  const { platform: targetPlatform } = runtimeTargetParts(target);
+  const licenses = new ThirdPartyLicenses(targetPlatform, process.cwd());
+  licenses.addLinkedArchives(join(build, SUNSHINE_LINK_MAP_COPY), build);
+  licenses.addFetchedSources(build);
+  licenses.addSunshineSubmodules(
+    sunshineSource,
+    lock.remoteDesktop.sunshine.submodules,
+    requiredSunshineSubmodules(targetPlatform),
+  );
+  licenses.addFfmpegHeaders();
+  if (platform === "darwin") collectNpmLicenses(licenses, sunshineSource, "sunshine");
+  collectNpmLicenses(licenses, moonlightSource, "moonlight-web-stream");
+  const environment = moonlightCargoEnvironment();
+  const host = /^host: (\S+)$/m.exec(
+    execFileSync("rustc", ["-vV"], { cwd: moonlightSource, env: environment, encoding: "utf8" }),
+  )?.[1];
+  if (!host) throw new Error("rustc did not report its host target.");
+  collectCargoLicenses(licenses, moonlightSource, host, environment);
+  if (licenses.problems.length > 0) {
+    throw new Error(`The runtime is missing licences:\n${licenses.problems.join("\n")}`);
+  }
+  await rm(join(licensesRoot, "third-party"), { recursive: true, force: true });
+  const index = await licenses.write(licensesRoot, target);
+  const problems = verifyThirdPartyLicenses(dirname(licensesRoot), target, targetPlatform);
+  if (problems.length > 0) throw new Error(`The runtime is missing licences: ${problems.join("; ")}`);
+  console.log(`Wrote the licences of ${index.components.length} third-party components.`);
 }
 
 function buildMoonlight(source: string): void {

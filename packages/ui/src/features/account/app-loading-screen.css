@@ -99,6 +99,7 @@
 
   .app-loading[data-scene="quiet"] .ui-plush-ball {
     animation: ui-plush-ball-bounce 1.2s ease-in-out infinite;
+    animation-play-state: var(--codebot-ambient-play-state);
   }
 
   .app-loading[data-scene="quiet"] .ui-plush-ball:nth-child(2) {

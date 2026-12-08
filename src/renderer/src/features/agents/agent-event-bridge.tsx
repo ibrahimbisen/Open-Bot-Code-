@@ -65,6 +65,7 @@ import {
 } from "./agent-runtime-snapshot";
 import { useAgents } from "./agents-context";
 import { agentsPort } from "./agents-port";
+import { processesByAgent } from "./background-activity";
 
 const agentBackdropPage = {
   title: (message: ConversationMessage) => message.text,
@@ -95,6 +96,7 @@ export function AgentEventBridge() {
   const { applyAgentStatus, refreshAgentProviders } = useProviders();
   const {
     agentList,
+    modelOptions,
     setModelOptions,
     explicitlyOpenedAgentChatId,
     applyStoredAgents,
@@ -127,7 +129,9 @@ export function AgentEventBridge() {
     setFailedTurns,
     setUsageLimits,
     setSubagentTurns,
+    setSubagentCounts,
     setBackgroundWork,
+    setBackgroundProcesses,
     setUsageLimitedModels,
     setFailedModels,
     setWaitedUsageLimits,
@@ -484,8 +488,11 @@ export function AgentEventBridge() {
           errorBanners.noteError(key, event.message, message);
           setConversationErrors((current) => ({ ...current, [key]: message }));
           const provider = event.provider ? providerDisplayName(event.provider) : null;
-          const run =
-            provider && event.model ? currentText().t("agent.error.run", { provider, model: event.model }) : provider;
+          const model =
+            event.model &&
+            (modelOptions().find((option) => option.provider === event.provider && option.id === event.model)?.name ??
+              event.model);
+          const run = provider && model ? currentText().t("agent.error.run", { provider, model }) : provider;
           const link = event.link;
           const details = agentErrorDetails(event.message, message);
           const notice = isRetryNotice(event.message);
@@ -602,6 +609,16 @@ export function AgentEventBridge() {
         Object.fromEntries((snapshot.subagentTurns ?? []).map((turn) => [turn.agentId, turn.turnId])),
       ),
     );
+    setSubagentCounts((current) =>
+      keepEqualRecord(
+        current,
+        Object.fromEntries(
+          (snapshot.subagentTurns ?? []).flatMap(({ agentId, running }) =>
+            running === undefined ? [] : [[agentId, running]],
+          ),
+        ),
+      ),
+    );
     setBackgroundWork((current) =>
       keepEqualRecord(
         current,
@@ -610,6 +627,7 @@ export function AgentEventBridge() {
         ),
       ),
     );
+    setBackgroundProcesses((current) => keepEqualRecord(current, processesByAgent(snapshot.backgroundProcesses)));
     setQueues((current) =>
       keepEqualRecord(current, reconcileQueuesWithRuntimeWork(current, snapshot.work, runtimeTurns)),
     );

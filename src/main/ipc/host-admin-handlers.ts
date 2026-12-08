@@ -5,7 +5,10 @@ import {
   type AgentProviderRef,
   decodeAdvancedFeatureSettings,
   decodeAgentAccessSnapshot,
+  decodeClaudeChromeSetting,
   decodeHostAgentMemoryLimit,
+  decodeHostBrowserSwitch,
+  decodeHostBrowserTabLimit,
   decodeHostBrowsingMemory,
   decodeHostMemoryReview,
   decodeHostPersonality,
@@ -29,6 +32,7 @@ import {
   hostBrowsingMemory,
   hostMemoryReview,
   hostSkillLearning,
+  isBrowserAgentTabLimit,
   isClaudeCompactWindowTokens,
   isPromptCacheTtl,
   isProviderEnvironmentProvider,
@@ -41,10 +45,16 @@ import {
   type ProviderEnvironmentProvider,
   type ProviderEnvironmentUpdate,
   type ProviderEnvironmentVariableInput,
+  type ProviderInstanceRef,
+  type ProviderInstanceUpdate,
+  type ProviderModelNameChange,
   type ProviderModelVisibilityChange,
   parseAgentAccessChange,
   parseHostTurnLimitsInput,
   parseHostVoiceModelChange,
+  parseProviderInstanceRef,
+  parseProviderInstanceUpdate,
+  parseProviderModelNameChange,
   parseProviderModelVisibilityChange,
   parseProviderModelVisibilityProvider,
   parseSignalHomeChoice,
@@ -65,6 +75,11 @@ import {
   AGENT_MEMORY_LIMIT_CAPABILITY,
   AGENT_MEMORY_LIMIT_ROUTES,
 } from "@codebot/contracts/team-protocol/agent-memory-limit-v1";
+import { BROWSER_SWITCH_CAPABILITY, BROWSER_SWITCH_ROUTES } from "@codebot/contracts/team-protocol/browser-switch-v1";
+import {
+  BROWSER_TAB_LIMIT_CAPABILITY,
+  BROWSER_TAB_LIMIT_ROUTES,
+} from "@codebot/contracts/team-protocol/browser-tab-limit-v1";
 import {
   BROWSING_MEMORY_CAPABILITY,
   BROWSING_MEMORY_ROUTES,
@@ -74,6 +89,7 @@ import {
   CACHE_EXPIRY_COMPACTION_ROUTES,
   decodeCacheExpiryCompactionResponse,
 } from "@codebot/contracts/team-protocol/cache-expiry-compaction-v1";
+import { CLAUDE_CHROME_CAPABILITY, CLAUDE_CHROME_ROUTES } from "@codebot/contracts/team-protocol/claude-chrome-v1";
 import {
   CLAUDE_COMPACT_WINDOW_CAPABILITY,
   CLAUDE_COMPACT_WINDOW_ROUTES,
@@ -124,6 +140,7 @@ import {
   MACHINE_RESOURCES_ROUTES,
 } from "@codebot/contracts/team-protocol/machine-resources-v1";
 import { MEMORY_REVIEW_CAPABILITY, MEMORY_REVIEW_ROUTES } from "@codebot/contracts/team-protocol/memory-review-v1";
+import { MODEL_NAMES_CAPABILITY, MODEL_NAMES_ROUTES } from "@codebot/contracts/team-protocol/model-names-v1";
 import {
   MODEL_VISIBILITY_CAPABILITY,
   MODEL_VISIBILITY_ROUTES,
@@ -137,6 +154,11 @@ import {
   PROVIDER_ENVIRONMENT_CAPABILITY,
   PROVIDER_ENVIRONMENT_ROUTES,
 } from "@codebot/contracts/team-protocol/provider-environment-v1";
+import {
+  decodeProviderInstanceResponse,
+  PROVIDER_INSTANCES_CAPABILITY,
+  PROVIDER_INSTANCES_ROUTES,
+} from "@codebot/contracts/team-protocol/provider-instances-v1";
 import { SERVER_AUDIT_CAPABILITY, SERVER_AUDIT_ROUTES } from "@codebot/contracts/team-protocol/server-audit-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@codebot/contracts/team-protocol/skill-learning-v1";
 import { sourceText } from "@codebot/i18n/source";
@@ -145,8 +167,11 @@ import { runCauseEffect } from "../../backend/effect-boundary";
 import type { AdvancedFeaturesControl } from "../advanced-features-store";
 import { type AgentAccessStore, agentAccessSnapshot } from "../agent-access-store";
 import type { AgentMemoryLimitSetting } from "../agent-memory-limit-preference-store";
+import type { BrowserSwitchControl } from "../browser-switch-store";
+import type { BrowserTabLimitControl } from "../browser-tab-limit-store";
 import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preference-store";
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
+import type { ClaudeChromeControl } from "../claude-chrome-preference-store";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
 import type { HostService } from "../host-service";
@@ -158,6 +183,7 @@ import type { MemoryReviewPreferenceStore } from "../memory-review-preference-st
 import type { ModelVisibility } from "../model-visibility";
 import type { PromptCacheTtlPreferenceStore } from "../prompt-cache-ttl-preference-store";
 import type { ProviderEnvironmentControl } from "../provider-environment-store";
+import type { ProviderInstanceControl } from "../provider-instance-store";
 import { acceptEmpty, decodeHostReleaseStatusFromHost, type ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
@@ -203,11 +229,15 @@ interface HostAdminIpcDependencies {
   machineAlerts: Pick<MachineAlertMonitor, "alerts" | "setAlerts" | "canBeResponsible">;
   promptCacheTtl: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup: ClaudeUserSetupControl;
+  claudeChrome: ClaudeChromeControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   advancedFeatures: AdvancedFeaturesControl;
+  browserSwitch: BrowserSwitchControl;
+  browserTabLimit: BrowserTabLimitControl;
   claudeCompactWindow: ClaudeCompactWindowControl;
   providerEnvironment: Pick<ProviderEnvironmentControl, "get" | "set">;
-  modelVisibility: Pick<ModelVisibility, "settings" | "set">;
+  providerInstances: Pick<ProviderInstanceControl, "get" | "set">;
+  modelVisibility: Pick<ModelVisibility, "settings" | "set" | "rename">;
   agentAccess: Pick<AgentAccessStore, "levels" | "set">;
   serverAudit: Pick<ServerAuditStore, "read">;
   localServerId: () => string | undefined;
@@ -234,10 +264,14 @@ export function hostAdminIpcHandlers({
   machineAlerts,
   promptCacheTtl,
   claudeUserSetup,
+  claudeChrome,
   cacheExpiryCompaction,
   advancedFeatures,
+  browserSwitch,
+  browserTabLimit,
   claudeCompactWindow,
   providerEnvironment,
+  providerInstances,
   modelVisibility,
   agentAccess,
   serverAudit,
@@ -321,6 +355,21 @@ export function hostAdminIpcHandlers({
       remoteServers.request(serverId, route, decodeClaudeUserSetupResponse, { method: "POST", body }),
     );
   }
+  function remoteClaudeChrome(serverId: string, route: string, body: { enabled?: boolean }) {
+    if (!remoteServers.supportsCapability(serverId, CLAUDE_CHROME_CAPABILITY))
+      throw new Error(sourceText("error.team.claudeChromeUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, route, decodeClaudeChromeSetting, { method: "POST", body }));
+  }
+  function remoteBrowserSwitch(serverId: string, route: string, body: { enabled?: boolean }) {
+    if (!remoteServers.supportsCapability(serverId, BROWSER_SWITCH_CAPABILITY))
+      throw new Error(sourceText("error.advanced.browserUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, route, decodeHostBrowserSwitch, { method: "POST", body }));
+  }
+  function remoteBrowserTabLimit(serverId: string, route: string, body: { limit?: number }) {
+    if (!remoteServers.supportsCapability(serverId, BROWSER_TAB_LIMIT_CAPABILITY))
+      throw new Error(sourceText("error.advanced.browserTabLimitUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, route, decodeHostBrowserTabLimit, { method: "POST", body }));
+  }
   function remoteAdvancedFeatures(serverId: string, route: string, body: object) {
     if (!remoteServers.supportsCapability(serverId, ADVANCED_FEATURES_CAPABILITY))
       throw new Error(sourceText("error.advanced.unsupported"));
@@ -353,16 +402,26 @@ export function hostAdminIpcHandlers({
       remoteServers.request(serverId, route, decodeProviderEnvironmentResponse, { method: "POST", body }),
     );
   }
+  function remoteProviderInstance(serverId: string, route: string, body: ProviderInstanceRef | ProviderInstanceUpdate) {
+    if (!remoteServers.supportsCapability(serverId, PROVIDER_INSTANCES_CAPABILITY))
+      throw new Error(sourceText("error.team.providerInstancesUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodeProviderInstanceResponse, { method: "POST", body }),
+    );
+  }
   function remoteModelVisibility(
     serverId: string,
     route: string,
-    body: { provider: AgentProviderRef } | ProviderModelVisibilityChange,
+    body: { provider: AgentProviderRef } | ProviderModelVisibilityChange | ProviderModelNameChange,
   ) {
     if (!remoteServers.supportsCapability(serverId, MODEL_VISIBILITY_CAPABILITY))
       throw new Error(sourceText("error.team.modelVisibilityUnsupported"));
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeProviderModelVisibility, { method: "POST", body }),
     );
+  }
+  function remoteModelNames(serverId: string): boolean {
+    return remoteServers.supportsCapability(serverId, MODEL_NAMES_CAPABILITY);
   }
   function localAccessServerId(): string {
     const serverId = localServerId();
@@ -604,6 +663,14 @@ export function hostAdminIpcHandlers({
         local: (enabled) => runCauseEffect(claudeUserSetup.set(enabled)),
         remote: (enabled, serverId) => remoteClaudeUserSetup(serverId, CLAUDE_USER_SETUP_ROUTES.update, { enabled }),
       }),
+      getClaudeChrome: scopedQueryHandler({
+        local: () => claudeChrome.get(),
+        remote: (serverId) => remoteClaudeChrome(serverId, CLAUDE_CHROME_ROUTES.settings, {}),
+      }),
+      setClaudeChrome: scopedHandler(parseClaudeChrome, {
+        local: (enabled) => runCauseEffect(claudeChrome.set(enabled)),
+        remote: (enabled, serverId) => remoteClaudeChrome(serverId, CLAUDE_CHROME_ROUTES.update, { enabled }),
+      }),
       getAdvancedFeatures: scopedQueryHandler({
         local: (): AdvancedFeatureSettings => advancedFeatures.get(),
         remote: (serverId) => remoteAdvancedFeatures(serverId, ADVANCED_FEATURES_ROUTES.settings, {}),
@@ -611,6 +678,22 @@ export function hostAdminIpcHandlers({
       setAdvancedFeature: scopedHandler(decodeSetAdvancedFeatureInput, {
         local: (change) => runCauseEffect(advancedFeatures.set(change)),
         remote: (change, serverId) => remoteAdvancedFeatures(serverId, ADVANCED_FEATURES_ROUTES.update, change),
+      }),
+      getBrowserSwitch: scopedQueryHandler({
+        local: () => browserSwitch.get(),
+        remote: (serverId) => remoteBrowserSwitch(serverId, BROWSER_SWITCH_ROUTES.settings, {}),
+      }),
+      setBrowserSwitch: scopedHandler(parseBrowserSwitch, {
+        local: (enabled) => runCauseEffect(browserSwitch.set(enabled)),
+        remote: (enabled, serverId) => remoteBrowserSwitch(serverId, BROWSER_SWITCH_ROUTES.update, { enabled }),
+      }),
+      getBrowserTabLimit: scopedQueryHandler({
+        local: () => browserTabLimit.get(),
+        remote: (serverId) => remoteBrowserTabLimit(serverId, BROWSER_TAB_LIMIT_ROUTES.settings, {}),
+      }),
+      setBrowserTabLimit: scopedHandler(parseBrowserTabLimit, {
+        local: (limit) => runCauseEffect(browserTabLimit.set(limit)),
+        remote: (limit, serverId) => remoteBrowserTabLimit(serverId, BROWSER_TAB_LIMIT_ROUTES.update, { limit }),
       }),
       getCacheExpiryCompaction: scopedQueryHandler({
         local: () => cacheExpiryCompaction.get(),
@@ -639,13 +722,37 @@ export function hostAdminIpcHandlers({
         local: (update) => runCauseEffect(providerEnvironment.set(update)),
         remote: (update, serverId) => remoteProviderEnvironment(serverId, PROVIDER_ENVIRONMENT_ROUTES.update, update),
       }),
+      getProviderInstance: scopedHandler(parseProviderInstanceRef, {
+        local: (ref) => providerInstances.get(ref),
+        remote: (ref, serverId) => remoteProviderInstance(serverId, PROVIDER_INSTANCES_ROUTES.settings, ref),
+      }),
+      setProviderInstance: scopedHandler(parseProviderInstanceUpdate, {
+        local: (update) => runCauseEffect(providerInstances.set(update)),
+        remote: (update, serverId) => remoteProviderInstance(serverId, PROVIDER_INSTANCES_ROUTES.update, update),
+      }),
       getModelVisibility: scopedHandler(parseProviderModelVisibilityProvider, {
         local: (provider) => runCauseEffect(modelVisibility.settings(provider)),
-        remote: (provider, serverId) => remoteModelVisibility(serverId, MODEL_VISIBILITY_ROUTES.settings, { provider }),
+        remote: (provider, serverId) =>
+          remoteModelVisibility(
+            serverId,
+            remoteModelNames(serverId) ? MODEL_NAMES_ROUTES.settings : MODEL_VISIBILITY_ROUTES.settings,
+            { provider },
+          ),
       }),
       setModelVisibility: scopedHandler(parseProviderModelVisibilityChange, {
         local: (change) => runCauseEffect(modelVisibility.set(change)),
-        remote: (change, serverId) => remoteModelVisibility(serverId, MODEL_VISIBILITY_ROUTES.update, change),
+        remote: async (change, serverId) => {
+          const next = await remoteModelVisibility(serverId, MODEL_VISIBILITY_ROUTES.update, change);
+          if (!remoteModelNames(serverId)) return next;
+          return remoteModelVisibility(serverId, MODEL_NAMES_ROUTES.settings, { provider: change.provider });
+        },
+      }),
+      setModelName: scopedHandler(parseProviderModelNameChange, {
+        local: (change) => runCauseEffect(modelVisibility.rename(change)),
+        remote: (change, serverId) => {
+          if (!remoteModelNames(serverId)) throw new Error(sourceText("error.team.modelNamesUnsupported"));
+          return remoteModelVisibility(serverId, MODEL_NAMES_ROUTES.update, change);
+        },
       }),
       getAgentAccess: scopedQueryHandler({
         local: () => {
@@ -707,6 +814,11 @@ function parseClaudeUserSetup(value: unknown): boolean {
   return value;
 }
 
+function parseClaudeChrome(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Invalid Claude in Chrome setting.");
+  return value;
+}
+
 function parseCacheExpiryCompaction(value: unknown): boolean {
   if (typeof value !== "boolean") throw new Error("Invalid cache expiry compaction setting.");
   return value;
@@ -757,6 +869,16 @@ function parseMemoryReviewCount(value: unknown): number {
 
 function parseSkillLearningText(value: unknown): string {
   if (typeof value !== "string" || !value || value.length > 32) throw new Error("Skill learning mode is required.");
+  return value;
+}
+
+function parseBrowserSwitch(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Browser setting is required.");
+  return value;
+}
+
+function parseBrowserTabLimit(value: unknown): number {
+  if (!isBrowserAgentTabLimit(value)) throw new Error("Browser tab limit is invalid.");
   return value;
 }
 

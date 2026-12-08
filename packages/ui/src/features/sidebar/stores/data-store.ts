@@ -13,6 +13,12 @@ import { currentText } from "../../../text";
 import { teamMemberName } from "../../team/TeamPersonAvatar";
 import { sidebarSectionResolver, sortByLayoutOrder } from "../sidebar-agent-order";
 import {
+  type SidebarFolderTree,
+  sidebarFolderChatIds,
+  sidebarFolderWorkingCount,
+  sidebarStateWorks,
+} from "../sidebar-folder-activity";
+import {
   SIDEBAR_NO_LIST_FILTER,
   type SidebarChatFacts,
   type SidebarFolderNode,
@@ -140,10 +146,7 @@ export function createSidebarDataStore(deps: {
     },
     { lazy: true },
   );
-  const agentWorks = (agentId: string) => {
-    const state = props.agentStates[agentId];
-    return state?.kind === "working" || (state?.kind === "routine" && state.phase === "running");
-  };
+  const agentWorks = (agentId: string) => sidebarStateWorks(props.agentStates[agentId]);
   let heldShownKey = "";
   let heldShownFilter = SIDEBAR_NO_LIST_FILTER;
   const shownKey = createMemo(() => {
@@ -399,11 +402,13 @@ export function createSidebarDataStore(deps: {
     return sectionDepth(parentId) + 1 + sidebarFolderHeight(folderParents(), sectionId) < SIDEBAR_FOLDER_LEVELS;
   }
 
+  const folderTree: SidebarFolderTree = {
+    chatIds: (sectionId) => (filteredChatsBySection().get(sectionId) ?? []).map((item) => item.id),
+    children: sectionChildren,
+  };
+
   function sectionChatIdsDeep(sectionId: string): string[] {
-    return [
-      ...(filteredChatsBySection().get(sectionId) ?? []).map((item) => item.id),
-      ...sectionChildren(sectionId).flatMap(sectionChatIdsDeep),
-    ];
+    return sidebarFolderChatIds(folderTree, sectionId);
   }
 
   function sectionChatCount(sectionId: string): number {
@@ -418,6 +423,10 @@ export function createSidebarDataStore(deps: {
       count += channelById().get(chatId)?.unreadCount ?? 0;
     }
     return count;
+  }
+
+  function sectionWorkingCount(sectionId: string): number {
+    return sidebarFolderWorkingCount(folderTree, sectionId, props.agentStates);
   }
 
   function sectionIsCollapsed(sectionId: string): boolean {
@@ -537,6 +546,7 @@ export function createSidebarDataStore(deps: {
     sectionLabel,
     sectionPosition,
     sectionUnreadCount,
+    sectionWorkingCount,
     setListFilter,
     shownPeople,
     unreadChats,

@@ -47,7 +47,9 @@ import {
   ContextUsageMeter,
   contextUsageView,
 } from "@codebot/ui/features/conversation/ContextUsage";
+import { createSteerHold } from "@codebot/ui/features/conversation/createSteerHold";
 import { type OpenWaitItem, OpenWaits } from "@codebot/ui/features/conversation/OpenWaits";
+import { nextSteerableDelivery } from "@codebot/ui/features/conversation/queue-steer";
 import { SpeakingBar } from "@codebot/ui/features/conversation/SpeakingBar";
 import { ComposerVoiceControls } from "@codebot/ui/features/conversation/VoiceRecordingMorph";
 import { useText } from "@codebot/ui/text";
@@ -57,6 +59,11 @@ import { reportErrorBanner, reportNotification } from "../../error-reports";
 import { deviceSendShortcut, sendShortcutAriaKey, sendShortcutHintKey } from "../../send-shortcut-preference";
 import { readableAgentError } from "../agents/agent-error-text";
 import { customProviderRestartMessage } from "../custom-providers/custom-provider-restart";
+import {
+  sideQuestionCommandEntry,
+  sideQuestionCommandText,
+  withSideQuestionCommand,
+} from "../slash-commands/side-question-command";
 import { createSlashCommandsFor } from "../slash-commands/slash-commands-source";
 import { speechReading } from "../speech/speech-playback";
 import { stopSpokenReply } from "../speech/speech-replies";
@@ -150,6 +157,7 @@ export function ConversationComposer() {
     voiceModelProgress,
     sideQuestionAvailable,
     openSideQuestion,
+    askSideQuestionNow,
     voiceConversationAvailable,
     voiceConversationOpen,
     toggleVoiceConversation,
@@ -178,14 +186,28 @@ export function ConversationComposer() {
   const [skillPickerRequest, setSkillPickerRequest] = createSignal(0);
   const pickSkill = () => (channel ? undefined : () => setSkillPickerRequest((current) => current + 1));
   const teachTask = () => (channel || !canTeachBrowserTask() ? undefined : () => void openBrowserTeach());
+  const sideQuestionShown = () => !channel && sideQuestionAvailable();
   const askSideQuestion = () => {
-    if (channel || !sideQuestionAvailable()) return undefined;
+    if (!sideQuestionShown()) return undefined;
     return () => {
       const draft = currentDraft();
       const text = draft.attachments.length === 0 ? draft.text : "";
       if (text) updateCurrentDraft({ text: "" });
       openSideQuestion(text);
     };
+  };
+  const slashCommands = createMemo(() => {
+    const commands = slash.commands();
+    if (commands === undefined || !sideQuestionShown()) return commands;
+    return withSideQuestionCommand(
+      commands,
+      sideQuestionCommandEntry({ description: t("slash.btw.description"), argumentHint: t("slash.btw.argumentHint") }),
+    );
+  });
+  const sideQuestionCommand = () => {
+    const draft = currentDraft();
+    if (!sideQuestionShown() || editingDeliveryId() || draft.attachments.length > 0) return null;
+    return sideQuestionCommandText(draft.text);
   };
   const openVoiceConversation = () =>
     voiceConversationAvailable() && !voiceConversationOpen() ? toggleVoiceConversation : undefined;
@@ -254,6 +276,12 @@ export function ConversationComposer() {
     props.agent && props.onClearAgentContext ? { agent: props.agent, start: props.onClearAgentContext } : undefined;
   const submitOrStartNewChat = () => {
     const draft = currentDraft();
+    const sideQuestionText = sideQuestionCommand();
+    if (sideQuestionText !== null) {
+      updateCurrentDraft({ text: "" });
+      askSideQuestionNow(sideQuestionText);
+      return;
+    }
     const start = newChat()?.start;
     if (
       !start ||
@@ -352,6 +380,7 @@ export function ConversationComposer() {
     !steerRefused() &&
     !editingDeliveryId() &&
     composerHasContent() &&
+    sideQuestionCommand() === null &&
     sharedVoicePhase() === "idle" &&
     agentReady() &&
     !attachmentBusy() &&
@@ -359,6 +388,31 @@ export function ConversationComposer() {
     !submitting()
       ? steerComposer
       : undefined;
+  const takesQueuedKey = () =>
+    Boolean(sendQueued() && props.activeTurnId) &&
+    !channel &&
+    !steerRefused() &&
+    !editingDeliveryId() &&
+    !composerHasContent() &&
+    sharedVoicePhase() === "idle" &&
+    !submitting();
+  let composerWrap: HTMLDivElement | undefined;
+  const steerHold = createSteerHold({
+    surface: () => composerWrap,
+    chat: () => {
+      const target = currentConversationTarget(props);
+      return target && composerDraftKey(target);
+    },
+    deliveries: presentedQueueDeliveries,
+    allowed: () => steers() && takesQueuedKey(),
+    steer: (id) => props.onSteerQueuedMessage(id),
+  });
+  const sendNextQueuedNow = () => {
+    const send = props.onSendQueuedMessageNow;
+    if (steers() || !send || !takesQueuedKey()) return undefined;
+    const next = nextSteerableDelivery(presentedQueueDeliveries(), true);
+    return next ? () => send(next.id) : undefined;
+  };
   const textOnlyCustomModel = createMemo(() => {
     const agent = props.agent;
     if (channel || agent?.provider !== "pi" || !props.onUpdateCustomProvider) return undefined;
@@ -563,7 +617,11 @@ export function ConversationComposer() {
   }
   function ComposerBody() {
     return (
-      <div class={["composer-wrap", { "conversation-covered": sideThreadOpen() }]} inert={sideThreadOpen()}>
+      <div
+        ref={(element) => (composerWrap = element)}
+        class={["composer-wrap", { "conversation-covered": sideThreadOpen() }]}
+        inert={sideThreadOpen()}
+      >
         {channel ? <channel.AboveComposer /> : null}
         <Show when={speaking() && speakingAgent()}>
           {(agent) => (
@@ -626,6 +684,7 @@ export function ConversationComposer() {
                       canSteer={Boolean(props.activeTurnId) && !steerRefused()}
                       onSteer={sendQueued()}
                       sendsNow={!steers()}
+                      steerNextId={steerHold.highlightedId()}
                       routineRuns={props.queue?.deliveries.some(
                         (delivery) =>
                           delivery.sender.kind === "routine" &&
@@ -852,7 +911,7 @@ export function ConversationComposer() {
               everyoneMention={Boolean(channel) && (props.mentionAgents ?? props.agents).length > 1}
               skills={installedSkills()}
               skillsLoadFailed={installedSkillsLoadFailed()}
-              slashCommands={slash.commands()}
+              slashCommands={slashCommands()}
               onSlashScreen={slash.openScreen}
               mcpServers={mcpServers()}
               attachments={currentDraft().attachments}
@@ -888,6 +947,7 @@ export function ConversationComposer() {
               }}
               onSubmit={submitOrStartNewChat}
               onSteer={steerOnTab()}
+              onSteerQueued={steers() ? steerHold.steerNext() : sendNextQueuedNow()}
               sendShortcut={deviceSendShortcut(props.platform)}
               dictation={{ text: voiceLiveText(), final: voicePhase() === "transcribing" }}
               onPasteFiles={(files, selection, text) => pasteFiles(files, selection, undefined, text)}

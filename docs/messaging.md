@@ -173,6 +173,10 @@ between this computer and WhatsApp: no CodeBot service and no CodeBot account ta
 an unofficial client, and WhatsApp can restrict or block a number that it sees as automated. A number
 used only by CodeBot is safer than your personal one.
 
+WhatsApp is off until you link a number: CodeBot loads no WhatsApp code, connects to nothing and adds
+no agent. **Link WhatsApp** turns it on, and a linked number connects again at each start. A paused
+number loads no WhatsApp code at the next start.
+
 1. Open **Marketplace → Apps → WhatsApp** and select **Link WhatsApp**.
 2. Select whose number it is:
    - **My personal number**: only your own "Message yourself" chat, and the contacts and groups you
@@ -190,7 +194,8 @@ used only by CodeBot is safer than your personal one.
 **Disconnect** logs the device out, deletes its keys on this computer, and keeps the conversations,
 the workspace memories and the allowed senders, so the same number linked again gets them back. When
 CodeBot was off, also remove the device in WhatsApp → **Linked devices**. When it is the last number,
-the WhatsApp Orchestrator is deleted with its conversations, as for Slack.
+the WhatsApp Orchestrator is deleted with its conversations, as for Slack, and WhatsApp is off again:
+the next start loads no WhatsApp code.
 
 ## What happens in WhatsApp
 

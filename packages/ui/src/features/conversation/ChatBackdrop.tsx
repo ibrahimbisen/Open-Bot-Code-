@@ -24,26 +24,39 @@ export function ChatBackdrop(props: { scene: ChatBackdropScene; preview?: boolea
       let width = 0;
       let height = 0;
       let visible = true;
-      let request = 0;
-      let last = Number.NEGATIVE_INFINITY;
+      let timer = 0;
+      let due = 0;
 
       const paint = (now: number) => {
         if (width === 0 || height === 0) return;
         const time = reducedMotion.matches ? STILL_TIME : (now - start) / 1000;
         paintChatBackdrop(context, { scene, width, height, time, dark });
       };
-      const tick = (now: number) => {
-        request = 0;
-        if (now - last >= FRAME_MS) {
-          last = now;
-          paint(now);
-        }
-        schedule();
+      const moving = () => visible && !reducedMotion.matches && !document.hidden && document.hasFocus();
+      const stop = () => {
+        window.clearTimeout(timer);
+        timer = 0;
       };
-      function schedule(): void {
-        if (request !== 0 || !visible || reducedMotion.matches) return;
-        request = window.requestAnimationFrame(tick);
-      }
+      const tick = () => {
+        timer = 0;
+        const now = performance.now();
+        if (!moving()) {
+          if (reducedMotion.matches) paint(now);
+          return;
+        }
+        paint(now);
+        due = due + FRAME_MS > now ? due + FRAME_MS : now + FRAME_MS;
+        timer = window.setTimeout(tick, due - now);
+      };
+      const wake = () => {
+        if (!moving()) {
+          stop();
+          return;
+        }
+        if (timer !== 0) return;
+        due = performance.now();
+        tick();
+      };
       const resize = () => {
         const nextWidth = Math.max(1, Math.ceil(box.clientWidth / cell));
         const nextHeight = Math.max(1, Math.ceil(box.clientHeight / cell));
@@ -58,24 +71,30 @@ export function ChatBackdrop(props: { scene: ChatBackdropScene; preview?: boolea
       };
       const motionChanged = () => {
         paint(performance.now());
-        schedule();
+        wake();
       };
 
       const sizes = new ResizeObserver(resize);
       sizes.observe(box);
       const presence = new IntersectionObserver(([entry]) => {
         visible = entry?.isIntersecting ?? false;
-        schedule();
+        wake();
       });
       presence.observe(box);
       reducedMotion.addEventListener("change", motionChanged);
+      document.addEventListener("visibilitychange", wake);
+      window.addEventListener("focus", wake);
+      window.addEventListener("blur", wake);
       resize();
-      schedule();
+      wake();
       return () => {
-        if (request !== 0) window.cancelAnimationFrame(request);
+        stop();
         sizes.disconnect();
         presence.disconnect();
         reducedMotion.removeEventListener("change", motionChanged);
+        document.removeEventListener("visibilitychange", wake);
+        window.removeEventListener("focus", wake);
+        window.removeEventListener("blur", wake);
       };
     },
   );

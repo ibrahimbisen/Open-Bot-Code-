@@ -1,0 +1,5 @@
+### Added
+
+- The usage page has a new "Everyone's leftover" part. It shows, for each person on your server, how much of the 5-hour limit and the weekly limit is left on that person's own accounts, and when each limit resets. Members see only their own numbers. The owner sees everyone's numbers, but no sign-in details. Each person can hide their numbers from the owner.
+- CodeBot reminds you when much of your own limit is still left shortly before it resets, for example "You have 60% left on your own account. It resets tomorrow at 9:00 AM." You get the reminder on the desktop and on your phone, at most once for each reset. The default rule is more than 50% left and a reset within 36 hours, and you can change both numbers.
+- "Use it or lose it" list: add low-priority jobs (a prompt and an agent) that use up your leftover limit. When your own account matches your rule, CodeBot asks you first, or starts the next job by itself if you choose that. It stops starting new jobs when less than 20% is left (you can change this floor). A job only ever runs on its own person's account.

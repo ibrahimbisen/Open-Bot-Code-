@@ -50,6 +50,7 @@ import { followDictatedChannelReply } from "../speech/speech-replies";
 import { insideOverlay } from "../window/workspace-shortcuts";
 import { createAttachmentImportSounds } from "./attachment-import-sounds";
 import { createChangeMarkerActions } from "./change-marker-actions";
+import { chatModelConfirm } from "./chat-model-confirm";
 import type { ChatSearchMatch } from "./chat-search";
 import { appendDraftText, EMPTY_DRAFT } from "./composer-draft";
 import { useConversationController } from "./conversation-controller-context";
@@ -353,6 +354,7 @@ export function createConversationViewScope(props: ConversationProps) {
     attachmentDownloads,
     imageCopies,
     openSharedFile,
+    openFileLink,
     openThreadFile,
     openWorkspaceFile,
     openWorkspaceFolder,
@@ -384,6 +386,7 @@ export function createConversationViewScope(props: ConversationProps) {
     setSideQuestionDraft,
     openSideQuestion,
     askSideQuestion,
+    askSideQuestionNow,
     deleteSideQuestion,
   } = sideQuestions;
   async function saveSkillSuggestion(messageId: string, reply: string): Promise<SkillSuggestionSaveResult> {
@@ -397,7 +400,7 @@ export function createConversationViewScope(props: ConversationProps) {
       const result = await save?.catch(() => null);
       if (result?.saved === true) return "saved";
     }
-    return sendCardReplyNow(reply, target) ? "sent" : null;
+    return (await sendCardReplyNow(reply, target)) ? "sent" : null;
   }
   const skills = createSkillsStore({ props, settingsOpen });
   const { installedSkills, installedSkillsLoadFailed } = skills;
@@ -881,7 +884,6 @@ export function createConversationViewScope(props: ConversationProps) {
     },
   });
   const {
-    scrollFades,
     showScrollToLatest,
     unreadDividerVisible,
     newMessageCount,
@@ -1400,7 +1402,7 @@ export function createConversationViewScope(props: ConversationProps) {
     viewIsMounted,
     saveAgentPatch,
   });
-  const { updateRuntimeSettings, selectAndConfirmModel, selectAndConfirmReasoning } = settings;
+  const { confirmRuntimeSettings, updateRuntimeSettings, selectAndConfirmModel, selectAndConfirmReasoning } = settings;
   let scrollElement: HTMLDivElement | undefined;
   let virtualRoot: HTMLDivElement | undefined;
   let agentActivitySlot: HTMLDivElement | undefined;
@@ -1492,17 +1494,20 @@ export function createConversationViewScope(props: ConversationProps) {
       return;
     }
     let last = performance.now();
+    let movedFrom: number | undefined;
     const step = (now: number) => {
       const elapsed = Math.min(CHAT_GLIDE_MAX_STEP_MS, Math.max(0, now - last));
       last = now;
       const current = element.scrollTop;
       const left = latestScrollTop(element) - current;
-      if (left <= 0.5) {
+      if (left <= 0.5 || current === movedFrom) {
         if (left > 0) followConversationBottom(element);
         chatGlideFrame = undefined;
         return;
       }
-      element.scrollTop = current + left * (1 - Math.exp(-elapsed / CHAT_GLIDE_TIME_CONSTANT_MS));
+      const move = left * (1 - Math.exp(-elapsed / CHAT_GLIDE_TIME_CONSTANT_MS));
+      movedFrom = move > 0 ? current : undefined;
+      element.scrollTop = current + move;
       chatGlideFrame = requestAnimationFrame(step);
     };
     chatGlideFrame = requestAnimationFrame(step);
@@ -1935,6 +1940,8 @@ export function createConversationViewScope(props: ConversationProps) {
     const thread = previewSideThread(messageId);
     const side = thread ? props.threads?.side.thread(thread.id) : undefined;
     if (!thread || !side) return sendSelectionInstruction(messageId, body);
+    const confirmModel = chatModelConfirm(props, currentTarget(), body);
+    if (confirmModel && !(await confirmModel())) return false;
     const sent = await side.onSend(body, [], null);
     if (sent) openPanelThread(thread.id);
     return sent;
@@ -2530,7 +2537,6 @@ export function createConversationViewScope(props: ConversationProps) {
   const conversationPanelElement = () => conversationPanel;
   const setScrollElement = (element: HTMLDivElement) => {
     scrollElement = element;
-    scrollFades.adopt(element);
     updateVirtualScrollMargin();
   };
   function setStickToLatest(value: boolean) {
@@ -2726,6 +2732,7 @@ export function createConversationViewScope(props: ConversationProps) {
     setSideQuestionDraft,
     openSideQuestion,
     askSideQuestion,
+    askSideQuestionNow,
     conversationPanelElement,
     setAgentActivitySlotElement,
     setBrowserSurfaceElement,
@@ -2831,7 +2838,6 @@ export function createConversationViewScope(props: ConversationProps) {
     editingPendingSave,
     sendStarting,
     expandedEmojiMessageId,
-    scrollFades,
     filesOpen,
     activeRightPanel,
     sideSplits,
@@ -2888,6 +2894,7 @@ export function createConversationViewScope(props: ConversationProps) {
     downloadSidebarFile,
     downloadMessageImageFile,
     revealSidebarFile,
+    openFileLink,
     openThreadFile,
     openWorkspaceFile,
     openWorkspaceFolder,
@@ -2941,6 +2948,7 @@ export function createConversationViewScope(props: ConversationProps) {
     openAgentSettingRow,
     handleAgentSettingRowRequest,
     routineSettingsRequest,
+    confirmRuntimeSettings,
     updateRuntimeSettings,
     scheduleUnreadDividerVisibilityUpdate,
     screenOpen,

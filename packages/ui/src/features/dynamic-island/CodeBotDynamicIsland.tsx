@@ -5,6 +5,9 @@ import type {
   DynamicIslandAction,
   DynamicIslandAgentIdentity,
   DynamicIslandApprovalItem,
+  DynamicIslandAttentionEntry,
+  DynamicIslandBoard,
+  DynamicIslandBoardReply,
   DynamicIslandFailureItem,
   DynamicIslandPresentation,
   DynamicIslandPromptItem,
@@ -16,28 +19,7 @@ import {
   DYNAMIC_ISLAND_SIZE_LIMITS,
   dynamicIslandCompactHeight,
 } from "@codebot/contracts/ipc";
-import type { AppTextKey, AppTranslate } from "@codebot/i18n";
-import {
-  ArrowUp,
-  Badge,
-  Button,
-  Check,
-  DYNAMIC_ISLAND_COMPACT_EAR_TRACK_WIDTH,
-  DynamicIsland,
-  DynamicIslandIdentity,
-  type DynamicIslandNotchSize,
-  type DynamicIslandStateChangeReason,
-  type DynamicIslandViewState,
-  ErrorReference,
-  ExternalLink,
-  IconButton,
-  Input,
-  MessageCircle,
-  MessageCircleQuestionMark,
-  Monitor,
-  OctagonX,
-  Spinner,
-} from "@codebot/ui";
+import type { AppFormat, AppTextKey, AppTranslate } from "@codebot/i18n";
 import { useText } from "@codebot/ui/text";
 import { prefersReducedMotion } from "@codebot/ui/utils";
 import type { UserErrorDetails } from "@codebot/user-errors";
@@ -56,9 +38,24 @@ import {
   untrack,
 } from "solid-js";
 import { AmbientMotion, useAmbientMotion } from "../../ambient-motion";
+import { Badge } from "../../badge";
+import { Button, IconButton } from "../../button";
 import { ScrollEdges } from "../../components/ScrollEdges";
+import {
+  DYNAMIC_ISLAND_COMPACT_EAR_TRACK_WIDTH,
+  DynamicIsland,
+  type DynamicIslandNotchSize,
+  type DynamicIslandStateChangeReason,
+  type DynamicIslandViewState,
+} from "../../dynamic-island";
+import { DynamicIslandIdentity } from "../../dynamic-island-identity";
+import { ErrorReference } from "../../error-reference";
+import { Input } from "../../form";
+import { ArrowUp, Check, ExternalLink, MessageCircle, MessageCircleQuestionMark, Monitor, OctagonX } from "../../icons";
+import { Spinner } from "../../surface";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { StopIcon } from "../conversation/ConversationIcons";
+import { sidebarMessageTime } from "../sidebar/sidebar-filtering";
 import {
   animateModeLayers,
   type CapturedModeLayerState,
@@ -73,6 +70,17 @@ import {
   restoreModeTransitionFocus,
   waitForAnimations,
 } from "./codebot-dynamic-island-motion";
+import {
+  ISLAND_BOARD_STACK_LIMIT,
+  type IslandBoardFocus,
+  IslandBoardPanel,
+  IslandBoardStack,
+  IslandBoardStatus,
+  islandAttentionTag,
+  islandBoardAgents,
+  islandBoardIsBusy,
+  islandPlainText,
+} from "./IslandBoard";
 import { playIdleGreetingMotion } from "./idle-greeting-motion";
 
 export interface CodeBotDynamicIslandProps {
@@ -91,6 +99,7 @@ export interface CodeBotDynamicIslandProps {
   actionError?: UserErrorDetails | undefined;
   onHaptic?: () => void;
   inlineReply?: boolean | undefined;
+  focus?: IslandBoardFocus | undefined;
 }
 
 const COMPACT_INDICES = [0, 1, 2] as const;
@@ -137,6 +146,8 @@ const STATUS_COMPACT_NAME_MAX_WIDTH = { notch: 72, island: 96 } as const;
 const IDLE_COMPACT_NOTCH_EAR_MIN_WIDTH = COMPACT_LEADING_SIZE + 20;
 const IDLE_COMPACT_NO_NOTCH_MIN_WIDTH = 16 + COMPACT_LEADING_SIZE + 16 + 16 + 16;
 const IDLE_COMPACT_ISLAND_MIN_WIDTH = 74;
+const BOARD_COMPACT_MORE_GAP = 4;
+const BOARD_COMPACT_COUNT_WIDTH = 14;
 
 interface SharedLeadingMotion {
   notch: { x: number; y: number; scale: number };
@@ -281,20 +292,34 @@ function compactStatusGeometry(
   const mode = statusMode(presentation.mode);
   if (!mode) return undefined;
 
-  const agent = compactStatusAgent(presentation);
-  const workingAvatarCount =
-    presentation.mode === "working" ? Math.min(COMPACT_INDICES.length, presentation.working.length) : 0;
+  const board = shownBoard(presentation);
+  const stack = boardStack(presentation);
+  const agent = stack ? undefined : compactStatusAgent(presentation);
+  const workingAvatarCount = stack
+    ? Math.min(ISLAND_BOARD_STACK_LIMIT, stack.length)
+    : presentation.mode === "working"
+      ? Math.min(COMPACT_INDICES.length, presentation.working.length)
+      : 0;
   if (!agent && workingAvatarCount === 0) return undefined;
 
   const badge = CODEBOT_ISLAND_MODE_CONFIG[mode].badge;
   if (!badge) return undefined;
-  const badgeWidth = Math.ceil(measureCompactText(t(badge.label), 600) + STATUS_COMPACT_BADGE_CHROME_WIDTH);
+  const badgeWidth = board?.attention[0]
+    ? boardStatusWidth(t, board)
+    : Math.ceil(measureCompactText(t(badge.label), 600) + STATUS_COMPACT_BADGE_CHROME_WIDTH);
+  const stackMoreWidth =
+    stack && stack.length > ISLAND_BOARD_STACK_LIMIT
+      ? BOARD_COMPACT_MORE_GAP +
+        measureCompactText(t("island.board.more", { number: stack.length - ISLAND_BOARD_STACK_LIMIT }), 600)
+      : 0;
   const measuredNameWidth = agent ? measureCompactText(agent.name, 600) : 0;
   const notchNameWidth = Math.min(STATUS_COMPACT_NAME_MAX_WIDTH.notch, Math.ceil(measuredNameWidth));
   const islandNameWidth = Math.min(STATUS_COMPACT_NAME_MAX_WIDTH.island, Math.ceil(measuredNameWidth));
-  const workingAvatarStackWidth =
+  const workingAvatarStackWidth = Math.ceil(
     STATUS_COMPACT_AVATAR_WIDTH +
-    Math.max(0, workingAvatarCount - 1) * (STATUS_COMPACT_AVATAR_WIDTH - STATUS_COMPACT_AVATAR_OVERLAP);
+      Math.max(0, workingAvatarCount - 1) * (STATUS_COMPACT_AVATAR_WIDTH - STATUS_COMPACT_AVATAR_OVERLAP) +
+      stackMoreWidth,
+  );
   const notchLeadingContentWidth = agent
     ? STATUS_COMPACT_AVATAR_WIDTH + STATUS_COMPACT_IDENTITY_GAP + notchNameWidth
     : workingAvatarStackWidth;
@@ -322,6 +347,32 @@ function compactStatusGeometry(
     notch: { width: notchWidth, minimum: Math.min(notchWidth, Math.ceil(notchContentWidth / 2) * 2) },
     island: { width: islandWidth, minimum: Math.min(islandWidth, Math.ceil(islandContentWidth / 2) * 2) },
   };
+}
+
+function boardStatusWidth(t: AppTranslate, board: DynamicIslandBoard): number {
+  const first = board.attention[0];
+  if (!first) return 0;
+  const chip = measureCompactText(t(islandAttentionTag(first.mode)), 600) + STATUS_COMPACT_BADGE_CHROME_WIDTH;
+  const more =
+    board.attention.length > 1
+      ? BOARD_COMPACT_MORE_GAP + measureCompactText(t("island.board.more", { number: board.attention.length - 1 }), 600)
+      : 0;
+  const working =
+    board.working.length > 0
+      ? BOARD_COMPACT_MORE_GAP + BOARD_COMPACT_COUNT_WIDTH + measureCompactText(String(board.working.length), 600)
+      : 0;
+  return Math.ceil(chip + more + working);
+}
+
+function shownBoard(presentation: DynamicIslandPresentation): DynamicIslandBoard | undefined {
+  return presentation.mode !== "idle" && islandBoardIsBusy(presentation.board) ? presentation.board : undefined;
+}
+
+function boardStack(presentation: DynamicIslandPresentation): DynamicIslandAgentIdentity[] | undefined {
+  const board = shownBoard(presentation);
+  if (!board) return undefined;
+  const agents = islandBoardAgents(board);
+  return agents.length > 1 ? agents : undefined;
 }
 
 function adjustSharedMotion(
@@ -466,7 +517,9 @@ export function CodeBotDynamicIsland(props: CodeBotDynamicIslandProps): JSX.Elem
     if (percent === DEFAULT_DYNAMIC_ISLAND_PREFERENCE.heightPercent) return undefined;
     return dynamicIslandCompactHeight(props.displayMode === "island" ? undefined : props.notchSize?.height, percent);
   };
+  const boardShown = () => shownBoard(visiblePresentation()) !== undefined;
   const sharedLeading = createMemo(() => {
+    if (boardShown()) return undefined;
     const mode = statusMode(visiblePresentation().mode);
     const motion = mode === "working" ? WORKING_SHARED_LEADING : mode ? QUESTION_SHARED_LEADING : undefined;
     const geometry = compactGeometry();
@@ -474,6 +527,7 @@ export function CodeBotDynamicIsland(props: CodeBotDynamicIslandProps): JSX.Elem
     return adjustSharedMotion(motion, geometry, "leading");
   });
   const sharedTrailing = createMemo(() => {
+    if (boardShown()) return undefined;
     const motion = statusMode(visiblePresentation().mode) ? STATUS_SHARED_TRAILING : undefined;
     const geometry = compactGeometry();
     if (!motion || !geometry) return motion;
@@ -625,7 +679,8 @@ export function CodeBotDynamicIsland(props: CodeBotDynamicIslandProps): JSX.Elem
             `dynamic-island-${visiblePresentation().mode === "message" ? "message-first" : visiblePresentation().mode}`,
             config().badge ? "dynamic-island-status" : undefined,
             idleFoldedIntoNotch() ? "dynamic-island-idle-in-notch" : undefined,
-            visiblePresentation().mode !== "idle" && visiblePresentation().mode !== "working"
+            boardShown() ? "dynamic-island-board" : undefined,
+            !boardShown() && visiblePresentation().mode !== "idle" && visiblePresentation().mode !== "working"
               ? "dynamic-island-panel-wide"
               : undefined,
           ]
@@ -658,32 +713,64 @@ export function CodeBotDynamicIsland(props: CodeBotDynamicIslandProps): JSX.Elem
             </IslandModeSwap>
           }
           expandedContent={
-            <IslandModeSwap
-              slot="expanded"
-              presentation={visiblePresentation()}
-              outgoingPresentation={outgoingPresentation()}
-              block
-              renderOutgoing={(presentation) => (
-                <ExpandedContent
-                  presentation={presentation}
-                  displayMode={props.displayMode}
+            <Show
+              when={shownBoard(visiblePresentation())}
+              fallback={
+                <IslandModeSwap
+                  slot="expanded"
+                  presentation={visiblePresentation()}
+                  outgoingPresentation={outgoingPresentation()}
+                  block
+                  renderOutgoing={(presentation) => (
+                    <ExpandedContent
+                      presentation={presentation}
+                      displayMode={props.displayMode}
+                      inlineReply={props.inlineReply}
+                      onAction={props.onAction}
+                      onHaptic={props.onHaptic}
+                      onClose={() => props.onStateChange("compact", "pointer")}
+                    />
+                  )}
+                >
+                  <ExpandedContent
+                    presentation={visiblePresentation()}
+                    displayMode={props.displayMode}
+                    inlineReply={props.inlineReply}
+                    onAction={props.onAction}
+                    actionError={props.actionError}
+                    onHaptic={props.onHaptic}
+                    onClose={() => props.onStateChange("compact", "pointer")}
+                  />
+                </IslandModeSwap>
+              }
+            >
+              {(board) => (
+                <IslandBoardPanel
+                  board={board()}
+                  focus={props.focus ?? "overview"}
                   inlineReply={props.inlineReply}
                   onAction={props.onAction}
-                  onHaptic={props.onHaptic}
-                  onClose={() => props.onStateChange("compact", "pointer")}
+                  renderRequest={(entry) => (
+                    <BoardRequest
+                      entry={entry}
+                      inlineReply={props.inlineReply}
+                      actionError={props.actionError}
+                      onAction={props.onAction}
+                      onHaptic={props.onHaptic}
+                      onClose={() => props.onStateChange("compact", "pointer")}
+                    />
+                  )}
+                  renderReply={(reply) => (
+                    <BoardReply
+                      reply={reply}
+                      inlineReply={props.inlineReply}
+                      actionError={props.actionError}
+                      onAction={props.onAction}
+                    />
+                  )}
                 />
               )}
-            >
-              <ExpandedContent
-                presentation={visiblePresentation()}
-                displayMode={props.displayMode}
-                inlineReply={props.inlineReply}
-                onAction={props.onAction}
-                actionError={props.actionError}
-                onHaptic={props.onHaptic}
-                onClose={() => props.onStateChange("compact", "pointer")}
-              />
-            </IslandModeSwap>
+            </Show>
           }
         />
       </AmbientMotion>
@@ -733,6 +820,7 @@ function CompactLeading(props: {
   variant?: AppVariant | undefined;
 }): JSX.Element {
   const statusAgent = () => compactStatusAgent(props.presentation);
+  const stack = () => boardStack(props.presentation);
   const working = () => (props.presentation.mode === "working" ? props.presentation.working : []);
   const ambientMotion = useAmbientMotion();
   const logoAnimation = () => (ambientMotion() ? "blink" : "none");
@@ -749,6 +837,16 @@ function CompactLeading(props: {
           </span>
         }
       >
+        <Match when={stack()}>
+          {(agents) => (
+            <span
+              class="dynamic-island-surface-leading-anchor dynamic-island-surface-compact-identity"
+              data-island-spatial-anchor="center"
+            >
+              <IslandBoardStack agents={agents()} />
+            </span>
+          )}
+        </Match>
         <Match when={props.presentation.mode === "working"}>
           <span
             class="dynamic-island-surface-leading-anchor dynamic-island-surface-compact-identity"
@@ -784,6 +882,9 @@ function CompactTrailing(props: { presentation: DynamicIslandPresentation; hover
   return (
     <IslandContentSwap contentKey={props.presentation.mode} class="dynamic-island-surface-compact-swap">
       <Switch>
+        <Match when={shownBoard(props.presentation)?.attention[0] ? shownBoard(props.presentation) : undefined}>
+          {(board) => <IslandBoardStatus board={board()} />}
+        </Match>
         <Match when={statusMode(props.presentation.mode)}>{(mode) => <CompactStatusBadge mode={mode()} />}</Match>
         <Match when={props.presentation.mode === "idle"}>
           <IdleGreetingEmoji moving={props.hovered} />
@@ -1035,7 +1136,7 @@ function ExpandedContent(props: {
                 name={message().agent.name}
                 status={t("island.status.replied")}
                 description={message().text}
-                trailing={<time datetime={message().createdAt}>{t("chat.day.now")}</time>}
+                trailing={<IslandMessageTime createdAt={message().createdAt} />}
               />
             </IslandContentSwap>
             <Show when={props.inlineReply}>
@@ -1130,12 +1231,14 @@ function ExpandedContent(props: {
 function FailureContent(props: {
   item: DynamicIslandFailureItem;
   serverId: string;
+  bare?: boolean;
   actionError?: UserErrorDetails | undefined;
   onAction: (action: DynamicIslandAction) => Promise<boolean> | undefined;
 }): JSX.Element {
   const { t } = useText();
   return (
     <NotificationContent
+      bare={props.bare}
       contentKey={`${props.item.turnId}:${props.item.detail ?? ""}`}
       name={props.item.agent.name}
       status={t("island.status.failed")}
@@ -1179,12 +1282,14 @@ function FailureContent(props: {
 function TakeoverContent(props: {
   item: DynamicIslandTakeoverItem;
   serverId: string;
+  bare?: boolean;
   actionError?: UserErrorDetails | undefined;
   onAction: (action: DynamicIslandAction) => Promise<boolean> | undefined;
 }): JSX.Element {
   const { t } = useText();
   return (
     <NotificationContent
+      bare={props.bare}
       contentKey={`${props.item.requestId}:${props.item.detail ?? ""}`}
       name={props.item.agent.name}
       status={t("island.status.needsYou")}
@@ -1214,14 +1319,21 @@ function NotificationContent(props: {
   name: string;
   status: string;
   description: string;
+  bare?: boolean | undefined;
   actionError?: UserErrorDetails | undefined;
   action: JSX.Element;
 }): JSX.Element {
   return (
-    <div class="dynamic-island-surface-panel dynamic-island-surface-attention-panel">
-      <IslandContentSwap contentKey={props.contentKey} block>
-        <DynamicIslandIdentity name={props.name} status={props.status} description={props.description} />
-      </IslandContentSwap>
+    <div
+      class={
+        props.bare ? "island-board-request" : "dynamic-island-surface-panel dynamic-island-surface-attention-panel"
+      }
+    >
+      <Show when={!props.bare} fallback={<p class="island-board-request-detail">{props.description}</p>}>
+        <IslandContentSwap contentKey={props.contentKey} block>
+          <DynamicIslandIdentity name={props.name} status={props.status} description={props.description} />
+        </IslandContentSwap>
+      </Show>
       <div class="dynamic-island-surface-actions" data-island-motion-content>
         <IslandActionError message={props.actionError} />
         {props.action}
@@ -1235,6 +1347,7 @@ export function ApprovalContent(props: {
   serverId: string;
   remainingCount: number;
   allowDesktopReview?: boolean;
+  bare?: boolean;
   actionError?: UserErrorDetails | undefined;
   onAction: (action: DynamicIslandAction) => Promise<boolean> | undefined;
 }): JSX.Element {
@@ -1256,12 +1369,25 @@ export function ApprovalContent(props: {
     });
 
   return (
-    <div class="dynamic-island-surface-panel dynamic-island-surface-attention-panel">
-      <DynamicIslandIdentity
-        name={props.item.agent.name}
-        status={t("island.status.needsApproval")}
-        description={sourceText(props.item.approval.reason ?? props.item.detail ?? t("island.approval.fallback"))}
-      />
+    <div
+      class={
+        props.bare ? "island-board-request" : "dynamic-island-surface-panel dynamic-island-surface-attention-panel"
+      }
+    >
+      <Show
+        when={!props.bare}
+        fallback={
+          <Show when={props.item.approval.reason}>
+            {(reason) => <p class="island-board-request-detail">{sourceText(reason())}</p>}
+          </Show>
+        }
+      >
+        <DynamicIslandIdentity
+          name={props.item.agent.name}
+          status={t("island.status.needsApproval")}
+          description={sourceText(props.item.approval.reason ?? props.item.detail ?? t("island.approval.fallback"))}
+        />
+      </Show>
       <IslandContentSwap contentKey={`${props.item.requestId}:${props.item.detail ?? ""}`} block>
         <div class="dynamic-island-surface-request-copy" data-island-motion-content>
           <ApprovalContext item={props.item} />
@@ -1299,6 +1425,7 @@ function QuestionContent(props: {
   item: DynamicIslandPromptItem;
   serverId: string;
   remainingCount: number;
+  bare?: boolean;
   inlineReply?: boolean | undefined;
   actionError?: UserErrorDetails | undefined;
   onAction: (action: DynamicIslandAction) => Promise<boolean> | undefined;
@@ -1424,20 +1551,42 @@ function QuestionContent(props: {
   });
 
   return (
-    <div class="dynamic-island-surface-panel dynamic-island-surface-question-panel">
-      <DynamicIslandIdentity
-        name={props.item.agent.name}
-        status={t("island.status.asks")}
-        description={questionText()}
-        descriptionRef={(element) => {
-          questionPrompt = element;
-        }}
-        trailing={
-          <Show when={directAnswerAvailable() && questions().length > 1}>
-            <QuestionProgress current={questionIndex() + 1} total={questions().length} />
+    <div
+      class={props.bare ? "island-board-request" : "dynamic-island-surface-panel dynamic-island-surface-question-panel"}
+    >
+      <Show
+        when={!props.bare}
+        fallback={
+          <Show when={questions().length > 1}>
+            <p class="island-board-request-question">
+              <span
+                ref={(element) => {
+                  questionPrompt = element;
+                }}
+              >
+                {questionText()}
+              </span>
+              <Show when={directAnswerAvailable()}>
+                <QuestionProgress current={questionIndex() + 1} total={questions().length} />
+              </Show>
+            </p>
           </Show>
         }
-      />
+      >
+        <DynamicIslandIdentity
+          name={props.item.agent.name}
+          status={t("island.status.asks")}
+          description={questionText()}
+          descriptionRef={(element) => {
+            questionPrompt = element;
+          }}
+          trailing={
+            <Show when={directAnswerAvailable() && questions().length > 1}>
+              <QuestionProgress current={questionIndex() + 1} total={questions().length} />
+            </Show>
+          }
+        />
+      </Show>
       <div data-island-motion-content>
         <div ref={questionStep} class="dynamic-island-surface-question-step">
           <Show when={currentQuestion()?.detail}>
@@ -1447,7 +1596,27 @@ function QuestionContent(props: {
               </ScrollEdges>
             )}
           </Show>
-          <Show when={directAnswerAvailable()}>
+          <Show when={directAnswerAvailable() && props.bare}>
+            <ul class="island-board-options" aria-label={t("island.question.suggestedAnswers")}>
+              <For each={currentQuestion()?.options ?? []}>
+                {(option) => (
+                  <li>
+                    <Button
+                      size="xs"
+                      variant="secondary"
+                      class="island-board-option"
+                      title={option.description}
+                      aria-label={t("island.question.option", { label: option.label, description: option.description })}
+                      onClick={() => answerWith(option.label)}
+                    >
+                      {option.label}
+                    </Button>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Show>
+          <Show when={directAnswerAvailable() && !props.bare}>
             <ul class="dynamic-island-surface-question-options" aria-label={t("island.question.suggestedAnswers")}>
               <For each={currentQuestion()?.options ?? []}>
                 {(option, index) => (
@@ -1489,13 +1658,123 @@ function QuestionContent(props: {
         <Show when={!props.actionError && props.remainingCount > 0}>
           <small class="dynamic-island-surface-more">{t("island.moreRequests", { count: props.remainingCount })}</small>
         </Show>
-        <Button size="sm" variant="ghost" onClick={props.onClose}>
-          {t("island.action.later")}
-        </Button>
-        <Button size="sm" onClick={openInCodeBot}>
+        <Show when={!props.bare}>
+          <Button size="sm" variant="ghost" onClick={props.onClose}>
+            {t("island.action.later")}
+          </Button>
+        </Show>
+        <Button size="sm" variant={props.bare ? "ghost" : "default"} onClick={openInCodeBot}>
           {t("island.action.answerInCodeBot")}
         </Button>
       </div>
+    </div>
+  );
+}
+
+function BoardRequest(props: {
+  entry: DynamicIslandAttentionEntry;
+  inlineReply?: boolean | undefined;
+  actionError?: UserErrorDetails | undefined;
+  onAction: (action: DynamicIslandAction) => Promise<boolean> | undefined;
+  onHaptic?: (() => void) | undefined;
+  onClose: () => void;
+}): JSX.Element {
+  return (
+    <Switch>
+      <Match when={props.entry.mode === "question" ? props.entry.item : undefined}>
+        {(item) => (
+          <QuestionContent
+            bare
+            item={item()}
+            serverId={props.entry.serverId}
+            remainingCount={0}
+            inlineReply={props.inlineReply}
+            actionError={props.actionError}
+            onAction={props.onAction}
+            onHaptic={props.onHaptic}
+            onClose={props.onClose}
+          />
+        )}
+      </Match>
+      <Match when={props.entry.mode === "approval" ? props.entry.item : undefined}>
+        {(item) => (
+          <ApprovalContent
+            bare
+            item={item()}
+            serverId={props.entry.serverId}
+            remainingCount={0}
+            actionError={props.actionError}
+            onAction={props.onAction}
+          />
+        )}
+      </Match>
+      <Match when={props.entry.mode === "takeover" ? props.entry.item : undefined}>
+        {(item) => (
+          <TakeoverContent
+            bare
+            item={item()}
+            serverId={props.entry.serverId}
+            actionError={props.actionError}
+            onAction={props.onAction}
+          />
+        )}
+      </Match>
+      <Match when={props.entry.mode === "failed" ? props.entry.item : undefined}>
+        {(item) => (
+          <FailureContent
+            bare
+            item={item()}
+            serverId={props.entry.serverId}
+            actionError={props.actionError}
+            onAction={props.onAction}
+          />
+        )}
+      </Match>
+    </Switch>
+  );
+}
+
+function BoardReply(props: {
+  reply: DynamicIslandBoardReply;
+  inlineReply?: boolean | undefined;
+  actionError?: UserErrorDetails | undefined;
+  onAction: (action: DynamicIslandAction) => Promise<boolean> | undefined;
+}): JSX.Element {
+  const { t } = useText();
+  return (
+    <div class="island-board-request">
+      <p class="island-board-request-detail island-board-reply-text">{islandPlainText(props.reply.text)}</p>
+      <div class="island-board-reply-actions">
+        <Show when={props.inlineReply}>
+          <IslandReplyField
+            label={t("island.reply.placeholder", { name: props.reply.agent.name })}
+            onSend={(text, clientMessageId) =>
+              props.onAction({
+                type: "send-message",
+                serverId: props.reply.serverId,
+                agentId: props.reply.agent.id,
+                text,
+                clientMessageId,
+              })
+            }
+          />
+        </Show>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() =>
+            props.onAction({
+              type: "open-message",
+              serverId: props.reply.serverId,
+              agentId: props.reply.agent.id,
+              messageId: props.reply.messageId,
+            })
+          }
+        >
+          <MessageCircle aria-hidden="true" /> {t("island.action.openChat")}
+        </Button>
+      </div>
+      <IslandActionError message={props.actionError} />
     </div>
   );
 }
@@ -1561,6 +1840,39 @@ function IslandReplyField(props: {
       </IconButton>
     </form>
   );
+}
+
+const MESSAGE_TIME_REFRESH_MS = 60_000;
+
+function islandMessageTimeLabel(createdAt: string, now: number, t: AppTranslate, format: AppFormat): string {
+  const sentAt = Date.parse(createdAt);
+  if (Number.isNaN(sentAt) || now - sentAt < MESSAGE_TIME_REFRESH_MS) return t("chat.day.now");
+  return sidebarMessageTime(createdAt, format);
+}
+
+function IslandMessageTime(props: { createdAt: string }): JSX.Element {
+  const { t, format } = useText();
+  const [now, setNow] = createSignal(Date.now());
+  onSettled(() => {
+    let timer: number | undefined;
+    const stop = () => {
+      if (timer !== undefined) window.clearInterval(timer);
+      timer = undefined;
+    };
+    const refresh = () => {
+      stop();
+      if (document.hidden) return;
+      setNow(Date.now());
+      timer = window.setInterval(() => setNow(Date.now()), MESSAGE_TIME_REFRESH_MS);
+    };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  });
+  return <time datetime={props.createdAt}>{islandMessageTimeLabel(props.createdAt, now(), t, format)}</time>;
 }
 
 function IslandActionError(props: { message: UserErrorDetails | undefined }): JSX.Element {

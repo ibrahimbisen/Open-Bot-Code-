@@ -1,15 +1,14 @@
 import { SIDEBAR_UNASSIGNED_SECTION_ID, type SidebarLayoutSnapshot } from "@codebot/contracts/ipc";
-import type { AgentProfile } from "../../data";
 
-export function sidebarArchivedInSection(
-  archived: readonly AgentProfile[] | undefined,
+export function sidebarArchivedInSection<Chat extends { id: string }>(
+  archived: readonly Chat[] | undefined,
   layout: Pick<SidebarLayoutSnapshot, "sections" | "agentAssignments">,
   sectionId: string,
-): AgentProfile[] {
+): Chat[] {
   if (!archived || archived.length === 0) return [];
   const known = new Set(layout.sections.map((section) => section.id));
-  return archived.filter((agent) => {
-    const assigned = layout.agentAssignments[agent.id];
+  return archived.filter((chat) => {
+    const assigned = layout.agentAssignments[chat.id];
     const folder = assigned && known.has(assigned) ? assigned : SIDEBAR_UNASSIGNED_SECTION_ID;
     return folder === sectionId;
   });

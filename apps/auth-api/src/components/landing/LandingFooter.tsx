@@ -5,7 +5,6 @@ import type { JSX } from "@solidjs/web";
 import { Link } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
 import { CODEBOT_LINKS, EXTERNAL_LINK_REL, FOOTER_COLUMNS, type FooterLink } from "../../lib/landing-links";
-import { localizedPath } from "../../lib/site-paths";
 import { createLandingReveal } from "./createLandingReveal";
 import { LandingIcon } from "./LandingIcon";
 import { useSiteChrome, useSitePath } from "./SiteText";
@@ -63,11 +62,7 @@ export function LandingFooter() {
       <div class="landing-footer-inner">
         <div class="landing-footer-grid">
           <div class="landing-footer-brand" data-revealed={revealState()}>
-            <Link
-              class="landing-footer-lockup"
-              to={localizedPath("/", chrome().locale)}
-              aria-label={chrome().text.home}
-            >
+            <Link class="landing-footer-lockup" to="/" aria-label={chrome().text.home}>
               <AppLogo variant="production" class="landing-footer-logo" />
               <span>CodeBot</span>
             </Link>

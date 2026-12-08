@@ -15,9 +15,11 @@ app does not have yet.
 - [Short replies](#short-replies)
 - [Slash commands](#slash-commands)
 - [Folder lock levels](#folder-lock-levels)
+- [Claude in Chrome](#claude-in-chrome)
 - [Themes](#themes)
 - [Advanced features](#advanced-features)
 - [Local models](#local-models)
+- [Live Pages](#live-pages)
 - [Status bar](#status-bar)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Account](#account)
@@ -74,6 +76,13 @@ Each project has a chat list next to the main area.
 
 Each chat can use its own model. The panel header has **Model of this chat**. New chats use the default
 model of the project. The model cannot change while the chat runs a turn.
+
+New Claude agents start on Opus. Before an agent works on a Claude model below Opus, CodeBot asks once:
+use Opus, keep the named model, or cancel. It does not ask for models of other companies. Routines,
+webhooks and messages from other agents use the model that the agent has.
+
+When a model reaches its usage limit, the automatic backup skips Haiku in your saved order. If no other
+backup model is ready, the work waits for the limit and the chat says why.
 
 CodeBot compacts the context of a long chat by itself, as the engine did before.
 
@@ -139,9 +148,16 @@ Settings, in **Settings > General**:
 
 - **Reply view**: **Short** or **Detailed**. Detailed also shows the steps in the chat.
 - **Reply rule**: the rule that every chat gets before all other style guidance. The default says why
-  short replies help, asks for what you need to know or do next in everyday words, and lets the agent
-  give more when you ask or when less would cause a mistake. Edit it and choose **Save rule**, or
+  short replies help and asks for what you need to know or do next, as short, direct and simple as
+  possible, in everyday words and simplified technical English (ASD-STE100). It lets the agent give more
+  when you ask or when less would cause a mistake. Edit it and choose **Save rule**, or
   choose **Use default rule**. An empty rule sends no rule. A change applies from the next turn.
+- **Working style**: how agents work in their chats. The default asks an agent to act as a manager: it
+  hands each task to background subagents, says in one line what it handed out, and ends its turn so that
+  you can talk to it. It then checks the result and reports it. Edit it and choose **Save style**, or
+  choose **Use default style**. An empty text turns it off. Agents get it in their main chat. Claude agents
+  also get it in threads that you open. Tasks that an agent starts, routine runs, channels and subagents
+  do not get it. A change applies from the next turn. On a joined server, an admin changes it.
 
 A project can have its own reply rule. The engine supports it, but the project settings screen has no
 field for it yet.
@@ -189,6 +205,19 @@ Strict needs more from the computer. On Windows, Strict for Claude Code needs th
 off in our tests. CodeBot then refuses the turn. Use Normal. The full table of providers and systems is in
 [folder-lock.md](folder-lock.md).
 
+## Claude in Chrome
+
+Claude agents can use your real Chrome through Anthropic's Claude in Chrome extension. The switch is in
+**Settings > Providers > Claude > Claude in Chrome**. It is on by default and applies to new chats.
+
+- Install Anthropic's Claude in Chrome extension in Chrome and sign in to it with your claude.ai account.
+- Sign in to Claude in CodeBot with a Claude plan (claude.ai). An Anthropic API key does not work.
+- Without the extension or the sign-in, chats start as usual and the agent cannot use Chrome.
+- Agents in a locked project folder (Strict, Normal or Edit) do not get Claude in Chrome: Chrome can read
+  pages and files outside the project folders.
+- The Chrome actions go through the same tool approval as the other tools of the agent.
+- This is separate from the CodeBot browser and from the CodeBot Chrome extension.
+
 ## Themes
 
 Open **Settings > Appearance**. In **Theme** choose **System**, **Light** or **Dark**, or a palette
@@ -211,6 +240,7 @@ Your data stays. Turn them on in **Settings > Advanced features**:
 | Slack, Discord, Telegram and WhatsApp | The chat app connectors. |
 | Computer Use | Lets an agent see and control apps on this computer. |
 | Remote desktop | Control the screen of this computer from another device. |
+| Browser | On by default. When it is off, open tabs close, agents cannot open new ones, and links open in your normal browser. Sign-ins stay. The same switch is in Settings > General > Browser, with the maximum number of agent tabs (3 by default, for all agents together). An agent tab that no agent used for 1 minute closes. The Browsers page in the left rail lists the open tabs. |
 
 Only an owner or an admin of a server can change the switches of that server. Local skills and the
 embedded browser are always on.
@@ -231,6 +261,27 @@ vLLM on a DGX Spark.
 Each machine is its own entry. Then pick a model of that machine as the default model of a project or
 as the model of a chat. Without a local server, CodeBot works as before. Details are in
 [local-models.md](local-models.md).
+
+## Live Pages
+
+Live Pages shows the live pages of your Cloud Sync (Nextcloud) account and the pages that other people
+share with you.
+
+1. Open **Settings > Cloud Sync**, enter the server address and choose **Sign in**. Finish the sign-in
+   in your browser.
+2. Choose **Live Pages** in the left bar.
+3. Each card shows a picture of the page. A document shows its first lines. Search the cards, show **All**,
+   **Mine** or **Shared with me**, and sort by date or by name.
+4. Choose a page to open it. The header shows if the page is live, saved, offline or read only.
+   **Back** returns to the list.
+
+The pictures load only for the cards on the screen, one at a time, and are kept encrypted on this computer.
+A page that needs the network to draw can show less in its picture. **Updating** shows on the old picture until
+the new one is ready. Use the arrow keys to move between the cards.
+
+**Share** on a card or in an open page shows who can use that page. The list refreshes when you return to
+the app. Live Pages uses the Cloud Sync account of this computer, so it does not change with the server.
+The web client and separate chat windows do not have it. You can unpin the button under **More**.
 
 ## Status bar
 

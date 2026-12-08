@@ -180,6 +180,7 @@ export function createPendingSendStore() {
     list: (target: ConversationTarget | undefined): readonly PendingSend[] =>
       target ? (sends[composerDraftKey(target)] ?? []) : [],
     unsentTexts,
+    unsettled: () => Object.values(sends).some((queue) => queue.some((send) => send.state !== "sent")),
     add,
     retry,
     remove,

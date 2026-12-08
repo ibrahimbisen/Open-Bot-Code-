@@ -33,6 +33,48 @@ export function createSearchStore(deps: SearchStoreDeps) {
   let chatSearchTimer: ReturnType<typeof setTimeout> | undefined;
   let chatSearchRequest = 0;
   let lastChatSearchQuery = "";
+  let shownMessage: { root: HTMLElement; query: string; messageId: string } | undefined;
+  let shownMessageObserver: MutationObserver | undefined;
+  let shownMessageFrame: number | undefined;
+  let revealedMatch: string | undefined;
+
+  const highlightIsCurrent = (): boolean => {
+    const matches = deps.chatSearchMatches();
+    return matches.length > 0 && matches.every((match) => match.message.isConnected && !match.range.collapsed);
+  };
+
+  const highlightShownMessage = (): void => {
+    shownMessageFrame = undefined;
+    if (!shownMessage || highlightIsCurrent()) return;
+    const matches = findChatSearchMatches(shownMessage.root, shownMessage.query, shownMessage.messageId);
+    if (matches.length > 0 || deps.chatSearchMatches().length > 0) deps.setChatSearchMatches(matches);
+  };
+
+  const queueShownMessageHighlight = (): void => {
+    shownMessageFrame ??= requestAnimationFrame(highlightShownMessage);
+  };
+
+  const stopShowingMessage = (): void => {
+    shownMessageObserver?.disconnect();
+    shownMessageObserver = undefined;
+    if (shownMessageFrame !== undefined) cancelAnimationFrame(shownMessageFrame);
+    shownMessageFrame = undefined;
+    shownMessage = undefined;
+  };
+
+  const showMessage = (root: HTMLElement, query: string, messageId: string): void => {
+    if (shownMessage?.root === root && shownMessage.query === query && shownMessage.messageId === messageId) {
+      queueShownMessageHighlight();
+      return;
+    }
+    stopShowingMessage();
+    revealedMatch = undefined;
+    deps.setChatSearchMatches([]);
+    shownMessage = { root, query, messageId };
+    shownMessageObserver = new MutationObserver(queueShownMessageHighlight);
+    shownMessageObserver.observe(root, { childList: true, subtree: true });
+    queueShownMessageHighlight();
+  };
 
   createEffect(
     () => {
@@ -58,6 +100,7 @@ export function createSearchStore(deps: SearchStoreDeps) {
       lastChatSearchQuery = query;
       if (!open || !query.trim()) {
         chatSearchRequest += 1;
+        stopShowingMessage();
         deps.setChatSearchMatches([]);
         if (remoteMessageIds.length > 0) deps.setChatSearchMessageIds([]);
         deps.setChatSearchTotal(0);
@@ -89,15 +132,9 @@ export function createSearchStore(deps: SearchStoreDeps) {
           }, 150);
         }
         const activeMessageId = remoteMessageIds[activeRemoteIndex];
-        chatSearchFrame = requestAnimationFrame(() => {
-          chatSearchFrame = undefined;
-          const scrollElement = deps.scrollElement();
-          if (!scrollElement || !activeMessageId) return;
-          const matches = findChatSearchMatches(scrollElement, query).filter(
-            (match) => match.message.dataset.chatSearchMessage === activeMessageId,
-          );
-          deps.setChatSearchMatches(matches);
-        });
+        const scrollElement = deps.scrollElement();
+        if (scrollElement && activeMessageId) showMessage(scrollElement, query, activeMessageId);
+        else stopShowingMessage();
         return;
       }
       chatSearchFrame = requestAnimationFrame(() => {
@@ -127,6 +164,11 @@ export function createSearchStore(deps: SearchStoreDeps) {
       renderChatSearchHighlights(matches, renderedIndex);
       const match = matches[renderedIndex];
       if (!match) return;
+      if (shownMessage) {
+        const matchKey = `${activeIndex}:${shownMessage.messageId}`;
+        if (revealedMatch === matchKey) return;
+        revealedMatch = matchKey;
+      }
       deps.revealMatch();
       match.message.scrollIntoView({
         behavior: prefersReducedMotion() ? "auto" : "smooth",
@@ -138,6 +180,7 @@ export function createSearchStore(deps: SearchStoreDeps) {
 
   onCleanup(() => {
     chatSearchRequest += 1;
+    stopShowingMessage();
     if (chatSearchFrame !== undefined) cancelAnimationFrame(chatSearchFrame);
     if (chatSearchTimer !== undefined) clearTimeout(chatSearchTimer);
     clearChatSearchHighlights();
@@ -156,6 +199,7 @@ export function createSearchStore(deps: SearchStoreDeps) {
 
   function closeChatSearch(restoreFocus = true): void {
     chatSearchRequest += 1;
+    stopShowingMessage();
     deps.setChatSearchOpen(false);
     deps.setChatSearchQuery("");
     deps.setChatSearchMatches([]);

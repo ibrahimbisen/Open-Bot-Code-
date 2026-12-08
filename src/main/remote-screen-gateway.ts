@@ -22,6 +22,8 @@ import { runCauseEffect } from "../backend/effect-boundary";
 import { recordRestartActivity } from "../backend/restart-activity";
 import { readBodyWithin } from "./http-body";
 import { listenLoopback } from "./listen-loopback";
+import { remoteDesktopAudioScript } from "./remote-desktop-audio";
+import { remoteDesktopDisplaySwitchedFrame, remoteDesktopDisplaySwitchScript } from "./remote-desktop-display-switch";
 import { RemoteDesktopOperationError } from "./remote-desktop-effects";
 import { remoteDesktopKeyboardScript } from "./remote-desktop-keyboard";
 import { remoteDesktopPasteScript } from "./remote-desktop-paste";
@@ -68,6 +70,16 @@ const viewerStateSchema = z.object({
 const requireModule = createRequire(import.meta.url);
 const webSockets: typeof Ws = requireModule(join(dirname(requireModule.resolve("ws/package.json")), "index.js"));
 
+type RemoteScreenRuntimeOptions = ConstructorParameters<typeof SunshineMoonlightRuntime>[0];
+
+export interface RemoteScreenLockedAccess {
+  active(): boolean;
+  allowsLockedScreen(): boolean;
+  runtimeOptions(): Partial<
+    Pick<RemoteScreenRuntimeOptions, "spawnProcess" | "allocateSunshineBasePort" | "credentials">
+  > | null;
+}
+
 export type RemoteScreenGatewayCreateRuntime = (
   options: ConstructorParameters<typeof SunshineMoonlightRuntime>[0],
 ) => RemoteScreenRuntime;
@@ -76,6 +88,7 @@ interface RemoteScreenGatewayOptions {
   platform: "darwin" | "win32" | "linux";
   sessionEnvironment?: Readonly<Record<string, string | undefined>>;
   unattended: boolean;
+  lockedAccess?: RemoteScreenLockedAccess | undefined;
   runtimePaths: RemoteDesktopRuntimePaths | null;
   runtimeStateDirectory: string;
   getRuntimeCredentials: () => Effect.Effect<{ username: string; password: string }, RemoteWorkflowError>;
@@ -97,6 +110,7 @@ interface RemoteScreenGatewayOptions {
 export interface RemoteScreenRuntime {
   start: SunshineMoonlightRuntime["start"];
   selectDisplay: SunshineMoonlightRuntime["selectDisplay"];
+  switchDisplayLive?: SunshineMoonlightRuntime["switchDisplayLive"];
   stop: SunshineMoonlightRuntime["stop"];
   screenCaptureDenied?(): boolean;
   windowsCaptureDenied?(): boolean;
@@ -399,7 +413,7 @@ export class RemoteScreenGateway {
     return {
       ready: !this.#linuxWithoutX11 && Boolean(this.#options.runtimePaths),
       platform: this.#options.platform,
-      unattended: this.#options.unattended,
+      unattended: this.#options.unattended || Boolean(this.#options.lockedAccess?.active()),
       runtime: "sunshine-moonlight",
       protocolVersion: 2,
       displays: structuredClone(displays),
@@ -546,12 +560,13 @@ export class RemoteScreenGateway {
         cause: new RemoteScreenError(503, "host_unavailable", sourceText("error.remote.runtimeMissing")),
       });
     }
-    if (this.#options.platform === "win32" && this.#options.sessionDisconnected?.()) {
+    const lockedScreenAllowed = Boolean(this.#options.lockedAccess?.allowsLockedScreen());
+    if (this.#options.platform === "win32" && !lockedScreenAllowed && this.#options.sessionDisconnected?.()) {
       return yield* new RemoteWorkflowError({
         cause: new RemoteScreenError(503, "host_unavailable", sourceText("error.remote.windowsSessionDisconnected")),
       });
     }
-    if (this.#options.platform === "darwin" && (yield* this.#macScreenStaysLocked())) {
+    if (this.#options.platform === "darwin" && !lockedScreenAllowed && (yield* this.#macScreenStaysLocked())) {
       return yield* new RemoteWorkflowError({
         cause: new RemoteScreenError(503, "host_unavailable", sourceText("error.remote.macScreenLocked")),
       });
@@ -699,6 +714,22 @@ export class RemoteScreenGateway {
         Effect.void,
         () =>
           Effect.gen({ self: this }, function* () {
+            const switchedLive = yield* (this.#runtime?.switchDisplayLive?.(displayId) ?? Effect.succeed(false)).pipe(
+              Effect.catch(() => Effect.succeed(false)),
+            );
+            if (switchedLive) {
+              this.#selectedDisplayId = displayId;
+              for (const session of this.#sessions.values()) {
+                session.snapshot.selectedDisplayId = displayId;
+                if (
+                  session.snapshot.phase === "connected" &&
+                  session.clientSocket?.readyState === webSockets.WebSocket.OPEN
+                ) {
+                  session.clientSocket.send(remoteDesktopDisplaySwitchedFrame(displayId));
+                }
+              }
+              return;
+            }
             for (const session of this.#sessions.values()) {
               session.snapshot.phase = "connecting";
               session.snapshot.message = sourceText("status.remote.switchingMonitor");
@@ -1104,11 +1135,13 @@ export class RemoteScreenGateway {
     const dependencies = yield* ScreenDependencies;
     if (!this.#runtime) {
       const onDiagnostic = this.#options.onDiagnostic;
+      const lockedRuntime = this.#options.lockedAccess?.runtimeOptions() ?? {};
       const runtime: RemoteScreenRuntime = this.#options.createRuntime({
+        ...lockedRuntime,
         paths,
         stateDirectory: this.#options.runtimeStateDirectory,
         platform: this.#options.platform,
-        credentials: yield* dependencies.credentials(),
+        credentials: lockedRuntime.credentials ?? (yield* dependencies.credentials()),
         getDisplays: () => this.#options.getDisplays?.() ?? [],
         getDisplayScreenOrigin: this.#options.getDisplayScreenOrigin,
         getIceServers: () =>
@@ -1202,7 +1235,9 @@ export class RemoteScreenGateway {
           this.#sessions.size === 1 && this.#runtime?.canSwitchToSoftwareEncoder?.() === true,
         ) +
           (writeClipboard ? remoteDesktopPasteScript(this.#options.platform) : "") +
-          remoteDesktopKeyboardScript(),
+          remoteDesktopKeyboardScript() +
+          remoteDesktopAudioScript() +
+          remoteDesktopDisplaySwitchScript(),
       );
       return;
     }

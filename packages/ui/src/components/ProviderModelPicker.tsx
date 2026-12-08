@@ -21,9 +21,9 @@ import {
   customAgentIdOfModel,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   DEFAULT_PROVIDER_ACCOUNT_ID,
-  defaultProviderModel,
   isCustomProviderHarness,
   isReasoningEffort,
+  newAgentModel,
   PICKER_PROVIDERS,
   providerDisplayName,
 } from "@codebot/contracts/ipc";
@@ -242,6 +242,10 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     );
     if (rail === CUSTOM_RAIL) return options.filter((option) => isCustomModel(option, customIds()));
     return options.filter((option) => option.provider === rail && !isCustomModel(option, customIds()));
+  }
+
+  function railDefaultModel(rail: RailId): AgentModelId | null {
+    return rail === CUSTOM_RAIL ? null : (newAgentModel(rail, railModelOptions(rail))?.id ?? null);
   }
 
   const agentCount = () => {
@@ -538,7 +542,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     if (fixed || !showsReasoningEffort() || !effort) return;
     const model = selectedModel();
     if (!model?.supportedReasoningEfforts.includes(effort) || model.reasoningEffortConfigurable === false) return;
-    return reasoningLabel(effort, t);
+    return reasoningLabel(effort, t, props.provider);
   };
   const triggerAccount = () => {
     if (props.foreignProvider !== undefined) return null;
@@ -937,10 +941,12 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                     const limit = effortLimit();
                     const locked = limit ? CLAUDE_EFFORT_LEVELS.slice(CLAUDE_EFFORT_LEVELS.indexOf(limit) + 1) : [];
                     return [
-                      ...option.supportedReasoningEfforts.map((effort) => ({
-                        id: effort,
-                        name: reasoningLabel(effort, t),
-                      })),
+                      ...option.supportedReasoningEfforts
+                        .filter((effort) => !props.workspaceOnly || option.provider !== "claude" || effort !== "ultra")
+                        .map((effort) => ({
+                          id: effort,
+                          name: reasoningLabel(effort, t, option.provider),
+                        })),
                       ...locked.map((effort) => ({ id: effort, name: reasoningLabel(effort, t), locked: true })),
                     ];
                   },
@@ -1363,10 +1369,6 @@ function railName(rail: RailId, t: AppTranslate): string {
   return rail === CUSTOM_RAIL ? t("provider.picker.custom") : agentProviderName(rail);
 }
 
-function railDefaultModel(rail: RailId): AgentModelId | null {
-  return rail === CUSTOM_RAIL ? null : defaultProviderModel(rail);
-}
-
 function providerSummary(provider: AgentProviderId, status: AgentProviderStatus, text: PickerText): string {
   if (status.state === "available") {
     return status.version
@@ -1462,8 +1464,12 @@ interface EffortChoice {
 
 const CLAUDE_EFFORT_LEVELS: AgentReasoningEffort[] = ["low", "medium", "high", "xhigh", "max"];
 
-export function reasoningLabel(effort: AgentReasoningEffort, t: AppTranslate = currentText().t): string {
-  return t(REASONING_LABEL[effort]);
+export function reasoningLabel(
+  effort: AgentReasoningEffort,
+  t: AppTranslate = currentText().t,
+  provider?: string,
+): string {
+  return t(effort === "ultra" && provider === "claude" ? "provider.effort.ultracode" : REASONING_LABEL[effort]);
 }
 
 function ProviderMark(props: { provider: RailId; large?: boolean }) {

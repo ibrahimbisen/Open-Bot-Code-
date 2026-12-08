@@ -12,6 +12,7 @@ import { Effect, Schema, Semaphore } from "effect";
 import { writeJsonFileAtomically } from "../atomic-json-file";
 import { causeHelpers } from "../effect-boundary";
 import { isMissingFileError } from "../file-errors";
+import { personAccounts } from "./person-accounts";
 
 type AccountProvider = Exclude<AgentProviderId, "acp">;
 
@@ -143,7 +144,7 @@ export class ProviderAccountStore {
       return yield* new ProviderAccountStoreFailed({
         cause: new Error("Custom agents do not have provider accounts."),
       });
-    return yield* this.#add(provider, `a${randomBytes(8).toString("hex")}`);
+    return yield* this.#add(provider, `a${randomBytes(8).toString("hex")}`, true);
   }).bind(this);
 
   readonly ensure = Effect.fn("ProviderAccountStore.ensure")(function* (
@@ -151,16 +152,20 @@ export class ProviderAccountStore {
     provider: AccountProvider,
     accountId: string,
   ) {
-    return this.get(provider, accountId) ?? (yield* this.#add(provider, accountId));
+    return this.get(provider, accountId) ?? (yield* this.#add(provider, accountId, false));
   }).bind(this);
 
-  #add(provider: AccountProvider, accountId: string) {
+  #add(provider: AccountProvider, accountId: string, claim: boolean) {
     return this.#change((file) =>
       Effect.gen({ self: this }, function* () {
         const existing = file.accounts.find((account) => account.id === accountId && account.provider === provider);
         if (existing) return { file, result: existing };
-        if (file.accounts.filter((account) => account.provider === provider).length + 1 >= MAX_PROVIDER_ACCOUNTS)
-          return { file, result: null };
+        const people = personAccounts();
+        const owner = claim ? people.pendingOwner(provider) : null;
+        const held = file.accounts.filter(
+          (account) => account.provider === provider && people.ownerOf(account.id) === owner,
+        ).length;
+        if ((owner === null ? held + 1 : held) >= MAX_PROVIDER_ACCOUNTS) return { file, result: null };
         const account: StoredProviderAccount = { id: accountId, provider, label: null };
         const home = this.home(account);
         yield* Effect.tryPromise({
@@ -171,6 +176,7 @@ export class ProviderAccountStore {
           },
           catch: (cause) => new ProviderAccountStoreFailed({ cause }),
         });
+        if (owner !== null) people.claimNew(provider, account.id, owner);
         return { file: { ...file, accounts: [...file.accounts, account] }, result: account };
       }),
     );

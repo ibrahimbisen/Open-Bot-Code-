@@ -250,6 +250,11 @@ import { CHANNEL_ROUTES } from "@codebot/contracts/team-protocol/channels-v1";
 import { CHAT_COLORS_CAPABILITY, CHAT_COLORS_ROUTES } from "@codebot/contracts/team-protocol/chat-colors-v1";
 import { CHAT_HISTORY_CAPABILITY, CHAT_HISTORY_ROUTES } from "@codebot/contracts/team-protocol/chat-history-v1";
 import {
+  CLAUDE_CHROME_CAPABILITY,
+  CLAUDE_CHROME_CODECS,
+  CLAUDE_CHROME_ROUTES,
+} from "@codebot/contracts/team-protocol/claude-chrome-v1";
+import {
   CLAUDE_COMPACT_WINDOW_CAPABILITY,
   CLAUDE_COMPACT_WINDOW_CODECS,
   CLAUDE_COMPACT_WINDOW_ROUTES,
@@ -382,6 +387,7 @@ import { MEMORY_REVIEW_CAPABILITY, MEMORY_REVIEW_ROUTES } from "@codebot/contrac
 import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@codebot/contracts/team-protocol/message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY, MESSAGE_PINS_ROUTES } from "@codebot/contracts/team-protocol/message-pins-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "@codebot/contracts/team-protocol/mistral-code-sign-in-v1";
+import { MODEL_NAMES_CAPABILITY, MODEL_NAMES_ROUTES } from "@codebot/contracts/team-protocol/model-names-v1";
 import { MODEL_STEERING_CAPABILITY, MODEL_STEERING_ROUTES } from "@codebot/contracts/team-protocol/model-steering-v1";
 import {
   MODEL_VISIBILITY_KEPT_CAPABILITY,
@@ -609,6 +615,7 @@ import {
   createCacheExpiryCompactionPreferenceStore,
 } from "../src/main/cache-expiry-compaction-preference-store";
 import { createChannelFolders } from "../src/main/channel-folders";
+import { claudeChromeControl, createClaudeChromePreferenceStore } from "../src/main/claude-chrome-preference-store";
 import {
   claudeCompactWindowControl,
   createClaudeCompactWindowPreferenceStore,
@@ -633,6 +640,7 @@ import {
 import { LibraryFoldersService, type LibraryFoldersSources } from "../src/main/library-folders-service";
 import { MachineAlertMonitor, MachineAlertPreferenceStore } from "../src/main/machine-alerts";
 import { MemoryReviewPreferenceStore } from "../src/main/memory-review-preference-store";
+import { ModelNames } from "../src/main/model-names";
 import { ModelReleaseCatalog, ModelVisibility } from "../src/main/model-visibility";
 import type { PasswordManagerDriver } from "../src/main/password-managers/driver";
 import { PasswordManagersService } from "../src/main/password-managers/password-managers-service";
@@ -2547,6 +2555,7 @@ const machineMetrics = {
   memoryTotalBytes: 16 * 1024 ** 3,
   cpuPercent: 37,
   cpuMillicores: 1500,
+  gpuPercent: 23,
   checkedAt: "2026-10-27T12:00:00.000Z",
 };
 const machineAlertStore = new MachineAlertPreferenceStore(join(root, "machine-alerts.json"));
@@ -2857,6 +2866,7 @@ try {
         listAgents: () => agents,
         customEndpoints: () => [],
         modelsChanged: () => {},
+        names: new ModelNames({ path: join(root, "model-names.json"), modelsChanged: () => {} }),
       }),
       customAgents: {
         list: () => Effect.succeed(customAgentList),
@@ -3027,6 +3037,9 @@ try {
       claudeUserSetup: claudeUserSetupControl(
         createClaudeUserSetupPreferenceStore(join(root, "claude-user-setup.json")),
         () => record("claudeUserSetupChanged"),
+      ),
+      claudeChrome: claudeChromeControl(createClaudeChromePreferenceStore(join(root, "claude-chrome.json")), () =>
+        record("claudeChromeChanged"),
       ),
       cacheExpiryCompaction: cacheExpiryCompactionControl(
         createCacheExpiryCompactionPreferenceStore(join(root, "cache-expiry-compaction.json")),
@@ -6509,6 +6522,68 @@ try {
   }
 
   {
+    const namesCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY, MODEL_NAMES_CAPABILITY];
+    const standard = (body: Json | undefined) => list(body).find((model) => field(model, "id") === "gpt-standard");
+    const entry = (body: Json | undefined) =>
+      list(field(body, "models")).find((model) => field(model, "id") === "gpt-standard");
+    const unsupported = await call("POST", MODEL_NAMES_ROUTES.update, {
+      token: adaToken,
+      json: { provider: "codex", id: "gpt-standard", name: "Fast" },
+      capabilities: [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY],
+    });
+    const denied = await call("POST", MODEL_NAMES_ROUTES.update, {
+      token: bobToken,
+      json: { provider: "codex", id: "gpt-standard", name: "Fast" },
+      capabilities: namesCapabilities,
+    });
+    const renamed = await call("POST", MODEL_NAMES_ROUTES.update, {
+      token: adaToken,
+      json: { provider: "codex", id: "gpt-standard", name: "  Fast  " },
+      capabilities: namesCapabilities,
+    });
+    const settings = await call("POST", MODEL_NAMES_ROUTES.settings, {
+      token: adaToken,
+      json: { provider: "codex" },
+      capabilities: namesCapabilities,
+    });
+    const listed = await call("GET", TEAM_API_ROUTES.agents.models, {
+      token: bobToken,
+      capabilities: namesCapabilities,
+    });
+    check(
+      "an admin renames a model, the model list shows the name, and the model ID stays the same",
+      errorIs(unsupported, 400, sourceText("error.team.modelNamesUnsupported")) &&
+        denied.status === 403 &&
+        renamed.status === 200 &&
+        field(entry(renamed.body), "customName") === "Fast" &&
+        field(entry(renamed.body), "name") === "GPT Standard" &&
+        settings.status === 200 &&
+        field(entry(settings.body), "customName") === "Fast" &&
+        listed.status === 200 &&
+        field(standard(listed.body), "name") === "Fast" &&
+        field(standard(listed.body), "id") === "gpt-standard",
+      [summary(unsupported), summary(denied), summary(renamed), summary(settings), summary(listed)],
+    );
+    const reset = await call("POST", MODEL_NAMES_ROUTES.update, {
+      token: adaToken,
+      json: { provider: "codex", id: "gpt-standard", name: null },
+      capabilities: namesCapabilities,
+    });
+    const restored = await call("GET", TEAM_API_ROUTES.agents.models, {
+      token: bobToken,
+      capabilities: namesCapabilities,
+    });
+    check(
+      "reset to the original name removes the custom model name",
+      reset.status === 200 &&
+        field(entry(reset.body), "customName") === undefined &&
+        restored.status === 200 &&
+        field(standard(restored.body), "name") === "GPT Standard",
+      [summary(reset), summary(restored)],
+    );
+  }
+
+  {
     const sourceCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY, PROVIDER_MODEL_SOURCE_CAPABILITY];
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: 8 });
@@ -9859,6 +9934,56 @@ try {
         isDeepStrictEqual(off.body, { enabled: false }) &&
         callsOf("claudeUserSetupChanged").length === 2,
       [summary(member), summary(memberRead), summary(noCapability), summary(off)],
+    );
+  }
+
+  {
+    const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [CLAUDE_CHROME_CAPABILITY] };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
+      protocol: TEAM_PROTOCOL_V10,
+      headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES),
+    });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const before = await call("POST", CLAUDE_CHROME_ROUTES.settings, { ...setup, json: {} });
+    const off = await call("POST", CLAUDE_CHROME_ROUTES.update, { ...setup, json: { enabled: false } });
+    const again = await call("POST", CLAUDE_CHROME_ROUTES.update, { ...setup, json: { enabled: false } });
+    const after = await call("POST", CLAUDE_CHROME_ROUTES.settings, { ...setup, json: {} });
+    const saved = parseJson(readFileSync(join(root, "claude-chrome.json"), "utf8"));
+    check(
+      "the host advertises claude-chrome-v1 to a protocol 10 peer only, Claude in Chrome is on by default, and an admin turns it off, which the host saves and announces once",
+      decodeTeamProtocolSupportExpanded(compatibility.body).capabilities.includes(CLAUDE_CHROME_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(CLAUDE_CHROME_CAPABILITY) &&
+        isDeepStrictEqual(before.body, { enabled: true }) &&
+        isDeepStrictEqual(off.body, { enabled: false }) &&
+        isDeepStrictEqual(again.body, { enabled: false }) &&
+        isDeepStrictEqual(after.body, { enabled: false }) &&
+        CLAUDE_CHROME_CODECS.get(CLAUDE_CHROME_ROUTES.update)?.response(200, off.body) !== undefined &&
+        isDeepStrictEqual(saved, { version: 1, enabled: false }) &&
+        callsOf("claudeChromeChanged").length === 1,
+      [summary(compatibility), summary(before), summary(off), summary(after)],
+    );
+    const member = await call("POST", CLAUDE_CHROME_ROUTES.update, {
+      ...setup,
+      token: bobToken,
+      json: { enabled: true },
+    });
+    const memberRead = await call("POST", CLAUDE_CHROME_ROUTES.settings, { ...setup, token: bobToken, json: {} });
+    const noCapability = await call("POST", CLAUDE_CHROME_ROUTES.update, {
+      token: adaToken,
+      protocol: TEAM_PROTOCOL_V10,
+      json: { enabled: true },
+    });
+    const unchanged = await call("POST", CLAUDE_CHROME_ROUTES.settings, { ...setup, json: {} });
+    const on = await call("POST", CLAUDE_CHROME_ROUTES.update, { ...setup, json: { enabled: true } });
+    check(
+      "a member cannot read or set the Claude in Chrome switch (403), a client without claude-chrome-v1 gets 400, and neither changes it",
+      member.status === 403 &&
+        memberRead.status === 403 &&
+        errorIs(noCapability, 400, sourceText("error.team.claudeChromeUnsupported")) &&
+        isDeepStrictEqual(unchanged.body, { enabled: false }) &&
+        isDeepStrictEqual(on.body, { enabled: true }) &&
+        callsOf("claudeChromeChanged").length === 2,
+      [summary(member), summary(memberRead), summary(noCapability), summary(on)],
     );
   }
 

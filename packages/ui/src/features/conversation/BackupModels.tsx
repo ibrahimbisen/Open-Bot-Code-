@@ -302,6 +302,7 @@ export interface UsageLimitAskCardProps {
   model?: string | undefined;
   agentName?: string | undefined;
   resetsAt: number | null;
+  haikuSkipped?: boolean;
   options: readonly BackupModelOption[];
   rememberable?: boolean;
   onSend: (option: BackupModelOption, remember: boolean) => Promise<void>;
@@ -398,6 +399,9 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
         </>
       }
     >
+      <Show when={props.haikuSkipped}>
+        <p class="usage-limit-ask-note">{t("chat.usageLimit.haikuSkipped")}</p>
+      </Show>
       <Show when={props.rememberable !== false}>
         <label class="usage-limit-ask-remember" for={rememberId}>
           <Checkbox

@@ -10,6 +10,8 @@ export const messages = defineMessages("error.explorer", {
   "error.explorer.exists": "A file or folder with the name {name} is in this folder already.",
   "error.explorer.unknownAgent": "The agent of this file tree does not exist.",
   "error.explorer.gitTimeout": "A Git command took too long and was stopped.",
+  "error.explorer.gitCloudTimeout":
+    "Git took too long in this cloud folder. Some files are only in the cloud, and Git must wait for them to download. Try again, or keep this folder downloaded on this computer.",
   "error.explorer.gitFailed": "Git reported an error: {detail}",
   "error.explorer.serverUnsupported": "This server cannot show files. Update the server.",
   "error.explorer.clientUnsupported": "This OpenBot Code version cannot show the files of a server.",

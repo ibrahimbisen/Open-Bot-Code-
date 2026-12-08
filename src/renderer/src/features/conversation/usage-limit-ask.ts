@@ -1,8 +1,9 @@
-import { isKnownAgentProvider } from "@codebot/contracts/agent-providers";
+import { isHaikuModel, isKnownAgentProvider } from "@codebot/contracts/agent-providers";
 import {
   type AgentModelChoice,
   type AgentStatus,
   type ClientAgentModelOption,
+  LOCAL_SERVER_ID,
   sameAgentModelChoice,
   type UpdateAgentInput,
 } from "@codebot/contracts/ipc";
@@ -17,6 +18,7 @@ import { type Accessor, createEffect } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { useTurns } from "../../turns";
 import { useAgents } from "../agents/agents-context";
+import { confirmModelChoice } from "../model-confirm/model-confirm-state";
 import { useServers } from "../servers/servers-context";
 
 type UsageLimitAgent = Pick<
@@ -25,6 +27,7 @@ type UsageLimitAgent = Pick<
 >;
 
 export interface UsageLimitAskSource {
+  serverId: Accessor<string>;
   available: (agentId: string) => boolean;
   rememberable: Accessor<boolean>;
   usageLimits: Accessor<Record<string, number | null>>;
@@ -53,11 +56,10 @@ export function usageLimitAskFrom(source: UsageLimitAskSource) {
     const options = usageLimitAskOptions({ ...agent, provider }, agent.backupModels, choices);
     if (options.length === 0) return undefined;
     const backupModels = agent.backupModels;
-    if (
-      backupModels?.automatic &&
-      backupModels.order.some((choice) => options.some((option) => sameAgentModelChoice(option.choice, choice)))
-    )
-      return undefined;
+    const automatic = backupModels?.automatic
+      ? backupModels.order.filter((choice) => options.some((option) => sameAgentModelChoice(option.choice, choice)))
+      : [];
+    if (automatic.some((choice) => !isHaikuModel(choice.model))) return undefined;
     const agentId = agent.id;
     const reasoningEffort = agent.reasoningEffort;
     const modelOf = (choiceProvider: string, model: string, accountId: string | null | undefined) =>
@@ -72,10 +74,21 @@ export function usageLimitAskFrom(source: UsageLimitAskSource) {
       model: modelOf(provider, agent.model, agent.providerAccountId)?.name,
       agentName: inChannel ? agent.name : undefined,
       resetsAt,
+      haikuSkipped: automatic.length > 0,
       options,
       rememberable: source.rememberable(),
       onSend: async (option, remember) => {
         const model = modelOf(option.choice.provider, option.choice.model, option.choice.providerAccountId);
+        const confirmed = await confirmModelChoice({
+          kind: "change",
+          serverId: source.serverId(),
+          agentId,
+          agentName: agent.name,
+          next: option.choice,
+          nextName: model?.name,
+          withoutOpus: true,
+        });
+        if (!confirmed) return;
         await source.update(agentId, {
           provider: option.choice.provider,
           model: option.choice.model,
@@ -107,6 +120,7 @@ export function useUsageLimitAsk() {
   const { usageLimits, usageLimitedModels, waitedUsageLimits, setWaitedUsageLimits } = useTurns();
   const { activeServer } = useServers();
   return usageLimitAskFrom({
+    serverId: () => activeServer()?.id ?? LOCAL_SERVER_ID,
     available: () => activeServer()?.kind === "local",
     rememberable: () => true,
     usageLimits,

@@ -28,7 +28,6 @@ import { MARKETPLACE_TAB_ROUTES } from "./marketplace-routes";
 import { MOBILE_APPS } from "./mobile-apps";
 import { PRICING_ROUTE } from "./pricing-page";
 import { PRIVACY_POLICY_ROUTE } from "./privacy-policy";
-import { localizedPagePath, TRANSLATED_SITE_LOCALES } from "./site-paths";
 import { TEAMS_ROUTE } from "./teams-page";
 import { TERMS_ROUTE } from "./terms";
 
@@ -229,11 +228,6 @@ const LINK_DESTINATIONS = new Map<string, LandingDestination>([
   [CODEBOT_LINKS.contact, "contact"],
   [TEAMS_ROUTE, "teams"],
   [PRICING_ROUTE, "pricing"],
-  ...TRANSLATED_SITE_LOCALES.flatMap((locale) => [
-    [localizedPagePath(locale, "/contact"), "contact"] as const,
-    [localizedPagePath(locale, "/teams"), "teams"] as const,
-    [localizedPagePath(locale, "/pricing"), "pricing"] as const,
-  ]),
   [CODEBOT_LINKS.x, "x"],
   [CODEBOT_LINKS.threads, "threads"],
   [CODEBOT_LINKS.linkedin, "linkedin"],
@@ -417,7 +411,7 @@ class LandingAnalytics {
   #handleClick(event: MouseEvent): void {
     const target = event.target;
     const link = target instanceof Element ? target.closest<HTMLAnchorElement>("a[href]") : null;
-    if (!link || link.closest(".site-language-menu")) return;
+    if (!link) return;
     const placement = landingPlacement(link);
     const href = link.getAttribute("href") ?? "";
     const downloadPlatform = DOWNLOAD_PLATFORMS_BY_HREF.get(href);

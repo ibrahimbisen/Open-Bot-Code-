@@ -14,18 +14,12 @@ const option = (name: string) => process.argv.find((arg) => arg.startsWith(`--${
 const browserExecutable = option("browser-executable");
 const givenOrigin = option("origin");
 
-const LOCALES = ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"] as const;
-const RIGHT_TO_LEFT = new Set<string>(["ar", "he"]);
+const FORMER_LOCALES = ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"] as const;
 const PAGES = ["/", "/teams", "/pricing", "/contact"] as const;
-const SITEMAP_PAGES = ["/", "/teams", "/pricing"] as const;
-const ALTERNATE_COUNT = LOCALES.length + 2;
 const SCREENSHOTS = [
   { path: "/ar", file: "ar-home.png" },
   { path: "/he/teams", file: "he-teams.png" },
-  { path: "/he/pricing", file: "he-pricing.png" },
-  { path: "/ar/contact", file: "ar-contact.png" },
-  { path: "/zh/teams", file: "zh-teams.png" },
-  { path: "/ja", file: "ja-home.png" },
+  { path: "/ja/pricing", file: "ja-pricing.png" },
 ] as const;
 
 rmSync(OUT, { recursive: true, force: true });
@@ -64,11 +58,12 @@ interface PageHead {
   dir: string;
   title: string;
   description: string;
+  canonical: string;
   alternates: number;
 }
 
-async function pageHead(origin: string, path: string): Promise<PageHead> {
-  const response = await fetch(new URL(path, origin), { headers: { "accept-language": "en" } });
+async function pageHead(origin: string, path: string, headers: Record<string, string> = {}): Promise<PageHead> {
+  const response = await fetch(new URL(path, origin), { headers: { "accept-language": "en", ...headers } });
   assert.equal(response.status, 200, `${path} returned ${response.status}`);
   const html = await response.text();
   const htmlTag = html.match(/<html\b[^>]*>/u)?.[0] ?? "";
@@ -77,49 +72,35 @@ async function pageHead(origin: string, path: string): Promise<PageHead> {
     dir: htmlTag.match(/\bdir="([^"]*)"/u)?.[1] ?? "",
     title: html.match(/<title>([^<]*)<\/title>/u)?.[1] ?? "",
     description: html.match(/<meta name="description" content="([^"]*)"/u)?.[1] ?? "",
+    canonical: html.match(/<link [^>]*rel="canonical"[^>]*href="([^"]*)"/u)?.[1] ?? "",
     alternates: html.match(/<link [^>]*rel="alternate"[^>]*hreflang=/gu)?.length ?? 0,
   };
+}
+
+function assertEnglish(path: string, head: PageHead, english: PageHead) {
+  assert.ok(head.lang.startsWith("en"), `${path} has lang="${head.lang}"`);
+  assert.equal(head.dir, "ltr", `${path} has dir="${head.dir}"`);
+  assert.equal(head.alternates, 0, `${path} has ${head.alternates} hreflang links`);
+  assert.equal(head.description, english.description, `${path} does not show the English description`);
+  assert.equal(head.canonical, english.canonical, `${path} does not point to the English page`);
 }
 
 async function checkPages(origin: string) {
   const results: Record<string, PageHead> = {};
   for (const page of PAGES) {
     const english = await pageHead(origin, page);
-    assert.equal(english.dir, "ltr", `${page} is not left to right`);
+    assertEnglish(page, english, english);
     results[page] = english;
-    for (const locale of LOCALES) {
+    for (const locale of FORMER_LOCALES) {
       const path = localizedPath(locale, page);
-      const head = await pageHead(origin, path);
-      assert.ok(head.lang.startsWith(locale), `${path} has lang="${head.lang}"`);
-      assert.equal(head.dir, RIGHT_TO_LEFT.has(locale) ? "rtl" : "ltr", `${path} has dir="${head.dir}"`);
-      assert.equal(head.alternates, ALTERNATE_COUNT, `${path} has ${head.alternates} hreflang links`);
-      assert.notEqual(head.description, english.description, `${path} shows the English description`);
+      const head = await pageHead(origin, path, { "accept-language": locale, cookie: `codebot_lang=${locale}` });
+      assertEnglish(path, head, english);
       results[path] = head;
     }
+    const asked = await pageHead(origin, page, { "accept-language": "de-DE,de;q=0.9", cookie: "codebot_lang=ja" });
+    assertEnglish(`${page} with a German browser and a Japanese cookie`, asked, english);
   }
   return results;
-}
-
-const CLOSING_HEADINGS = [
-  { path: "/he/teams", contains: "שעמיתי" },
-  { path: "/zh/teams", contains: "同事完成" },
-  { path: "/teams", contains: "your AI coworkers to" },
-] as const;
-
-async function checkClosingHeadings(origin: string): Promise<Record<string, string>> {
-  const headings: Record<string, string> = {};
-  for (const check of CLOSING_HEADINGS) {
-    const html = await (await fetch(new URL(check.path, origin))).text();
-    const inner = html.match(/<h2[^>]*id="teams-closing-title"[^>]*>([\s\S]*?)<\/h2>/u)?.[1] ?? "";
-    const text = inner
-      .replace(/<!--[\s\S]*?-->/gu, "")
-      .replace(/<[^>]+>/gu, "")
-      .replace(/\s+/gu, " ")
-      .trim();
-    assert.ok(text.includes(check.contains), `${check.path} closing heading is "${text}"`);
-    headings[check.path] = text;
-  }
-  return headings;
 }
 
 async function checkSitemap(origin: string): Promise<string[]> {
@@ -127,55 +108,18 @@ async function checkSitemap(origin: string): Promise<string[]> {
   assert.equal(response.status, 200);
   const xml = await response.text();
   const urls = [...xml.matchAll(/<loc>https:\/\/codebot\.example([^<]*)<\/loc>/gu)].map((match) => match[1] ?? "");
-  const expected = SITEMAP_PAGES.flatMap((page) => LOCALES.map((locale) => localizedPath(locale, page)));
-  const missing = expected.filter((path) => !urls.includes(path));
-  assert.deepEqual(missing, [], "The sitemap does not list these localized pages");
-  return expected;
-}
-
-async function checkLanguageMenu(browser: Browser, origin: string) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 640 }, locale: "es-ES" });
-  const page = await context.newPage();
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`${origin}/es/pricing`);
-  const list = page.locator(".site-language-list");
-  await page.locator(".site-language-trigger").click();
-  await list.waitFor({ state: "visible" });
-  const links = await list.getByRole("link").count();
-  const target = list.locator('a[hreflang^="ja"]');
-  await target.scrollIntoViewIfNeeded();
-  const box = await list.boundingBox();
-  assert.ok(box, "The language list has no box");
-  assert.ok(box.y + box.height <= 640, "The language list goes past the bottom of the window");
-  await page.screenshot({ path: resolve(OUT, "language-menu.png") });
-  await target.click();
-  await page.waitForURL(`${origin}/ja/pricing`);
-  await page.locator('html[lang^="ja"]').waitFor({ state: "attached" });
-  const languageCookie = async () => (await context.cookies()).find((item) => item.name === "codebot_lang")?.value;
-  const cookie = await languageCookie();
-  assert.equal(cookie, "ja");
-  await page.locator(".site-language-trigger").click();
-  await list.locator('a[hreflang^="en"]').click();
-  await page.waitForURL(`${origin}/pricing`);
-  await page.locator('html[lang^="en"][dir="ltr"]').waitFor({ state: "attached" });
-  const cookieAfterEnglish = await languageCookie();
-  assert.equal(cookieAfterEnglish, "en");
-  assert.deepEqual(errors, []);
-  await context.close();
-  return {
-    links,
-    listBottom: Math.round(box.y + box.height),
-    switchedTo: "/ja/pricing",
-    cookie,
-    switchedBack: "/pricing",
-    cookieAfterEnglish,
-  };
+  const localized = urls.filter((path) =>
+    FORMER_LOCALES.some((locale) => path === `/${locale}` || path.startsWith(`/${locale}/`)),
+  );
+  assert.deepEqual(localized, [], "The sitemap lists pages in other languages");
+  for (const page of PAGES.filter((item) => item !== "/contact"))
+    assert.ok(urls.includes(page), `The sitemap does not list ${page}`);
+  return urls;
 }
 
 async function takeScreenshots(browser: Browser, origin: string) {
   const overflow: Record<string, number> = {};
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "de-DE" });
   for (const shot of SCREENSHOTS) {
     const page = await context.newPage();
     const errors: string[] = [];
@@ -185,9 +129,11 @@ async function takeScreenshots(browser: Browser, origin: string) {
     overflow[shot.path] = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
+    const languageMenus = await page.locator(".site-language-trigger").count();
     await page.screenshot({ path: resolve(OUT, shot.file) });
     assert.deepEqual(errors, [], `${shot.path} threw page errors`);
     assert.equal(overflow[shot.path], 0, `${shot.path} scrolls sideways`);
+    assert.equal(languageMenus, 0, `${shot.path} shows a language menu`);
     await page.close();
   }
   await context.close();
@@ -223,21 +169,17 @@ try {
   if (site) await waitForSite(site, origin);
   const pages = await checkPages(origin);
   const sitemap = await checkSitemap(origin);
-  const closingHeadings = await checkClosingHeadings(origin);
   const browser = await chromium.launch(
     browserExecutable ? { executablePath: browserExecutable } : { channel: "chrome" },
   );
   try {
-    const languageMenu = await checkLanguageMenu(browser, origin);
     const sidewaysOverflow = await takeScreenshots(browser, origin);
     const report = {
       ok: true,
       pages,
       sitemap,
-      closingHeadings,
-      languageMenu,
       sidewaysOverflow,
-      screenshots: ["language-menu.png", ...SCREENSHOTS.map((shot) => shot.file)],
+      screenshots: SCREENSHOTS.map((shot) => shot.file),
     };
     writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
     logger.info(`Passed. Report: ${resolve(OUT, "report.json")}`);

@@ -37,6 +37,7 @@ import {
 import { RemoteProtocolError, RemoteRequestError } from "./remote-server-errors";
 import { remoteFetch, requestJson, throwRemoteResponseError, webRtcRequestBody } from "./remote-server-http";
 import type { StoredRemoteServerView } from "./remote-server-store";
+import type { HostPlatform } from "./remote-server-stored-shape";
 import { addRemotePreviewUrls } from "./remote-server-urls";
 import { type RemoteFileProgress, RemoteWorkflowError, remoteDecode } from "./remote-service-effects";
 import { decodeIdentityProof } from "./remote-team-decoding";
@@ -109,6 +110,13 @@ export type RemoteRequestFn = <T>(
   decoder: ResponseDecoder<T>,
   init?: RemoteRequestInit,
 ) => Effect.Effect<T, RemoteWorkflowError>;
+
+export interface RemoteDesktopProbe {
+  remoteDesktopAvailable: boolean;
+  hostPlatform?: HostPlatform;
+}
+
+export const NO_REMOTE_DESKTOP: RemoteDesktopProbe = { remoteDesktopAvailable: false };
 
 export class RemoteServerClient {
   readonly #appVersion: string | null;
@@ -488,10 +496,10 @@ export class RemoteServerClient {
   readonly probeRemoteDesktop = Effect.fn("RemoteClient.probeRemoteDesktop")(function* (
     this: RemoteServerClient,
     server: StoredRemoteServerView,
-  ): Effect.fn.Return<boolean, RemoteWorkflowError> {
+  ): Effect.fn.Return<RemoteDesktopProbe, RemoteWorkflowError> {
     return yield* Effect.gen({ self: this }, function* () {
       const compatibility = yield* this.ensureCompatibility(server);
-      if (!compatibility.capabilities.includes("remote-desktop")) return false;
+      if (!compatibility.capabilities.includes("remote-desktop")) return NO_REMOTE_DESKTOP;
       let capabilities: RemoteDesktopCapabilities;
       if (server.transport === "webrtc-v2") {
         const value = yield* this.#hostRequestEffect(server.id, TEAM_API_ROUTES.remoteScreen.capabilities, {
@@ -516,11 +524,11 @@ export class RemoteServerClient {
           ),
         );
       }
-      return capabilities.ready;
+      return { remoteDesktopAvailable: capabilities.ready, hostPlatform: capabilities.platform };
     }).pipe(
       Effect.catch(({ cause: error }) =>
         Effect.gen({ self: this }, function* () {
-          if (error instanceof RemoteRequestError && [404, 426, 503].includes(error.status)) return false;
+          if (error instanceof RemoteRequestError && [404, 426, 503].includes(error.status)) return NO_REMOTE_DESKTOP;
           if (
             error instanceof RemoteProtocolError ||
             (error instanceof RemoteRequestError && error.code === "protocol_error")

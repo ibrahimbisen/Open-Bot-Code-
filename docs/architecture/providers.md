@@ -169,7 +169,11 @@ of reset, message existence, and message content. Channel history continues thro
 and its assignment checks. Messaging history stays within the current link's execution thread.
 
 Claude model and effort changes use its live setters at the next turn, without replacing the
-native session or restarting its query. Standing instruction or access changes retain the existing
+native session or restarting its query. The exception is the `ultra` effort, which Claude shows as
+Ultracode: it runs at `xhigh` with the `ultracode` setting and needs the Workflow tool, which other
+Claude queries do not have. The first Ultracode turn of a query without that tool restarts the query
+and resumes the session, when no background work runs. While background work runs, the turn uses
+`xhigh` only. A Workspace only agent does not get Ultracode. Standing instruction or access changes retain the existing
 refresh path. No-op profile saves do not unload sessions. Logs count provider-session starts by
 reason and Claude configuration restarts, without conversation text.
 
@@ -339,6 +343,13 @@ CodeBot unloads a session that has no turn, keeps its identity, and resumes it a
 
 - Claude closes the `claude` process of an idle thread, and each ACP client closes an idle session
   (`IdleThreadPool` in `src/backend/idle-thread-pool.ts`). The client opens it again from the session.
+  Claude closes the process 1 minute after a turn ends (`CLAUDE_THREAD_IDLE_RELEASE_MS`), to free
+  memory sooner. It keeps 5 minutes (`CLAUDE_OWN_TURN_RELEASE_MS`) for a thread that has had no turn
+  yet, and for a process that can start a turn of its own: it ran background work, took a steer, or
+  ran such a turn (`takesOwnTurns`). Claude's own turn can stay silent for longer than 1 minute
+  before its first text. A process with running background work or a running turn has no idle
+  timer. When another Claude thread goes idle, the idle limit (1) still closes the older idle
+  thread at once. `bun scripts/claude-idle-release-e2e.ts` checks these times with a fake clock.
   An Antigravity turn that ends while one of its tool calls still runs, such as a daemon command, holds
   the session's process (`AcpThread.workHold`, #9551). No idle release closes it, and the provider
   process stays, until the session does not change for 30 minutes, or for 4 hours at most. When memory
@@ -813,6 +824,22 @@ CodeBot can neither see nor refresh. `opencodeModelRank` sorts free models first
 `bun run bench:opencode-free-models`) ahead of the rest in their order, then OpenCode's own paid models, then everything behind a separate sign-in. Inside one
 tier the newest version comes first. The sort is stable, so the CLI's order stays between models of
 one version.
+
+A new Claude agent starts on Opus, and the Claude list shows Opus first: `newAgentModelFamily` in
+`packages/contracts/src/agent-providers.ts` names the model. `newAgentModel` picks it for the create
+form, a new agent with no named model, and a tool call that names only a provider; a saved default
+model wins. With no listed Opus, it picks `defaultModel`. `defaultModel` stays Haiku, because
+background work (memory review, generated profiles, finish checks, plan usage) uses it.
+`scripts/new-agent-model-e2e.ts` covers it.
+
+The renderer asks before an agent uses a Claude model below Opus (`isBelowOpus`). `features/model-confirm/model-confirm-state.ts`
+holds the one pending question and `ModelConfirmHost` shows it; a surface without a host does not ask.
+It never asks for a model of another company, also not for one that a custom endpoint serves to Claude
+Code. "Keep" is remembered per server, agent and model in `localStorage`. The agent tools `create_agent`,
+`update_profile` and `update_agents` use an owner approval card (`agent/model-change-approval.ts`). A
+turn that no person requested gets a refusal for a new Claude model below Opus, so it never waits; a call
+that keeps the agent's own model is not refused.
+`scripts/model-confirm-e2e.ts` covers both.
 
 When a fresh catalog no longer lists an agent's model, `moveAgentsOffUnlistedModels`
 (`src/backend/agent/custom-endpoints.ts`) moves the agent on the same provider: to the listed model
@@ -1701,12 +1728,54 @@ environment on, and Codex leaves out the names with `KEY`, `SECRET` or `TOKEN`. 
 picks the account for each request, so the account of an agent and the account pool no longer choose the
 account that answers.
 
+### Project provider switches
+
+A project can override the local switch of each provider: follow the app, on, or off, and it can leave
+out accounts of a provider (`project-provider-use-v1`, `projects:set-provider-use`). The choices are in
+`codebot-project-provider-use-v1.json` (`src/main/project-provider-use-store.ts`), keyed by project id,
+and `ProjectService` adds them to each project summary as `providerUse`. A project that turns a provider
+on while the app switch is off keeps that runtime running (`ProviderRuntime.setProjectProvidersOn`); the
+status row keeps `off: true`, so the pickers outside the project still hide it, and the project pickers
+compute `off` again from the project choice (`projectAgentStatus`). The app switch can be turned off
+while a project keeps the provider on; the runtime then stops only when no active project keeps it.
+
+Before a delivery, `drain-scheduler.ts` asks `projectProviderUse().block`. An agent of a project where
+its provider or its account is off fails the delivery with `error.project.providerOff` or
+`error.project.accountOff`, and its messages stay as failed messages. The account pool skips accounts
+that are off for the agent's project. Deleting a project removes its choices. The choices are not in an
+instance transfer.
+
+### Provider instances
+
+An instance is an account of the provider (see [How many accounts a provider keeps](#how-many-accounts-a-provider-keeps))
+with its own launch setup: variables, a CLI path and, for Claude and Codex, launch arguments
+(`provider-instances-v1`, `src/main/provider-instance-store.ts`). Claude, Codex, Grok and Antigravity
+take instances; OpenCode and Pi reach more endpoints as custom providers, and Cursor keeps more keys as
+key accounts. The default account is the default instance and uses the provider variables and
+`CODEBOT_<PROVIDER>_PATH`.
+
+Names, plain values, the CLI path and the arguments are in `codebot-provider-instances-v1.json`, keyed
+`<provider>:<accountId>`. A sensitive value is in the encrypted provider key file under
+`codebot:provider-env:<provider>@<accountId>:<NAME>`. `ProviderAccounts.environment` starts with the
+instance variables, then the account home folder, so an instance cannot move its home. The instance
+variables also replace provider variables of the same name (`ProviderRuntime.#accountContext`).
+`ProviderAccounts.cliFor` swaps the executable and adds the arguments: Claude gets them as SDK
+`extraArgs` (flags only), Codex after `app-server`. The confined process key has a revision of the
+setup, so a change starts a new process at the agent's next turn. Removing the account removes its
+setup and secrets.
+
+Because an instance is an account, agents choose it with `providerAccountId`, the account pool shares
+work between all instances with room, the model lists and usage are per instance, and a project can
+leave out one instance.
+
 ### Backup models and failover
 
 An agent keeps an ordered list of backup models (`AgentBackupModels`, at most 8) in `agent_json`.
 The settings page, the admin route `agent-backup-models-v1`, and the `update_profile` tool set it.
 When the list is automatic, `UsageLimitGate` and `AgentService.#usageLimitMove` move the agent to the
-first ready model in the order that no hold covers. `usageLimitReturn` keeps the model the agent
+first ready model in the order that no hold covers. It skips Haiku in the order and does not edit the order;
+when only Haiku is left, the work waits for the reset, and a `model-switch:haiku-skipped` note in the chat
+says why (`scripts/haiku-backup-e2e.ts`). `usageLimitReturn` keeps the model the agent
 left, and the agent goes back to it when its hold ends. A model the user picks drops the return.
 An effort that the user or an agent picks on the backup model is also the effort that the agent goes
 back with, when its own model takes that effort (#16007). Otherwise the agent goes back with the effort

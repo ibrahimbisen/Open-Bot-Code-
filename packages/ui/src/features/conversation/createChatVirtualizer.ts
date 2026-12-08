@@ -38,8 +38,8 @@ export interface ChatVirtualizer<TItemElement extends Element> {
   drawAllRows: () => void;
 }
 
-const STATIC_CHAT_LIMIT = 100;
-const STATIC_CHAT_RETURN = 10;
+const STATIC_CHAT_LIMIT = 40;
+const STATIC_CHAT_RETURN = 4;
 const LATEST_ROWS_FIRST = 10;
 const EARLIER_ROWS_PER_FRAME = 5;
 const SCROLL_END_THRESHOLD = 80;
@@ -405,7 +405,7 @@ function withSelectedRows(range: Range, [first, last]: SelectedRows): number[] {
 }
 
 function fallbackStart(count: number, drawFrom: number): number {
-  return count <= STATIC_CHAT_LIMIT ? drawFrom : Math.max(0, count - STATIC_CHAT_RETURN);
+  return count <= STATIC_CHAT_LIMIT ? drawFrom : Math.max(0, count - LATEST_ROWS_FIRST);
 }
 
 function fallbackItems(

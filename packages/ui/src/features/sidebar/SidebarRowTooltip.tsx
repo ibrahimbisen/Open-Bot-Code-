@@ -1,6 +1,6 @@
-import { Tooltip } from "@codebot/ui";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Show } from "solid-js";
+import { Tooltip } from "../../complex";
 
 type SidebarRowTooltipProps = {
   enabled?: boolean | undefined;

@@ -441,7 +441,7 @@ export function createRemoteApiApp(
       { parse: "none" },
     )
     .ws("/v1/signal", {
-      idleTimeout: 120,
+      idleTimeout: config.signalIdleSeconds,
       maxPayloadLength: 64 * 1024,
       backpressureLimit: 1024 * 1024,
       closeOnBackpressureLimit: true,

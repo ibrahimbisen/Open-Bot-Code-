@@ -500,6 +500,10 @@
   background: var(--codebot-bg-surface);
 }
 
+.dynamic-island-story-comparison-screen.dynamic-island-story-tall-screen {
+  height: 440px;
+}
+
 .dynamic-island-story-display-label {
   position: absolute;
   bottom: var(--codebot-space-4);

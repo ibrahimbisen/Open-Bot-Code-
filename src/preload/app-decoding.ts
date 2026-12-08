@@ -22,6 +22,7 @@ import {
   type CentralAuthUser,
   type ChatBackgroundColor,
   type ChatWindowTarget,
+  type CloudSyncStatus,
   CUSTOM_AGENT_LIMITS,
   type CustomAgentCheckResult,
   type CustomAgentResult,
@@ -42,11 +43,13 @@ import {
   type ExternalLinkPreference,
   type GitHubConnectorRepositories,
   type GitHubConnectorStatus,
+  type HiddenReloadRequest,
   IDLE_RESTART_TARGETS,
   type IdleRestart,
   isAgentMemoryLimit,
   isAgentModel,
   isAgentProvider,
+  isAgentRowSize,
   isAppAppearance,
   isAppFontFamily,
   isAppInterfaceSize,
@@ -70,6 +73,7 @@ import {
   isDetectedModelServer,
   isDiscoverModelsResult,
   isElevenLabsSpeechVoice,
+  isHiddenReloadRequest,
   isPlanStartAfterMs,
   isProviderDetectionSettings,
   isRemoteDesktopSetupStatus,
@@ -84,6 +88,11 @@ import {
   isVoiceServerSettings,
   isVoiceTurnPause,
   isXaiSpeechVoice,
+  type LivePagePerson,
+  type LivePagePreview,
+  type LivePageShare,
+  type LivePageState,
+  type LivePagesList,
   type MobileConnectedDevice,
   type MobileConnectLink,
   type MobileConnectTicket,
@@ -91,8 +100,14 @@ import {
   type NotificationPreference,
   type OnePasswordConnectorStatus,
   type ProviderDetectionSettings,
+  parseCloudSyncStatus,
   parseGitHubConnectorRepositories,
   parseGitHubConnectorStatus,
+  parseLivePagePeople,
+  parseLivePagePreview,
+  parseLivePageShares,
+  parseLivePageState,
+  parseLivePagesList,
   parseOnePasswordConnectorStatus,
   QUIT_GUARDS,
   type RemoteDesktopSetupStatus,
@@ -193,6 +208,11 @@ export const decodeApprovalAutomationPreference: (value: unknown) => ApprovalAut
   "approval automation preference",
 );
 
+export const decodeHiddenReloadRequest: (value: unknown) => HiddenReloadRequest = guardedDecoder(
+  isHiddenReloadRequest,
+  "hidden reload request",
+);
+
 export function decodeBusyMessageModePreference(value: unknown): BusyMessageModePreference {
   const preference = decodeRecord(value, "busy message mode preference");
   if (!isBusyMessageMode(preference.mode)) throw new Error("Invalid busy message mode.");
@@ -255,6 +275,7 @@ export function decodeAppAppearancePreference(value: unknown): AppAppearancePref
   if (typeof preference.transparentWindow !== "boolean") throw new Error("Invalid transparent window.");
   if (preference.palette !== null && !isAppThemePaletteId(preference.palette))
     throw new Error("Invalid theme palette.");
+  if (!isAgentRowSize(preference.agentRowSize)) throw new Error("Invalid agent row size.");
   const palettes = decodeList(preference.palettes, "theme palettes", decodeThemePalette);
   return {
     appearance: preference.appearance,
@@ -265,6 +286,7 @@ export function decodeAppAppearancePreference(value: unknown): AppAppearancePref
     chatBackgroundDark: decodeChatBackground(preference.chatBackgroundDark),
     interfaceFont: decodeFontFamily(preference.interfaceFont),
     codeFont: decodeFontFamily(preference.codeFont),
+    agentRowSize: preference.agentRowSize,
   };
 }
 
@@ -691,6 +713,42 @@ export function decodeAgentImportSkill(value: unknown): string {
 }
 
 export const decodeVoid = emptyDecoder("IPC returned unexpected data.");
+
+export function decodeCloudSyncStatus(value: unknown): CloudSyncStatus {
+  const status = parseCloudSyncStatus(value);
+  if (!status) throw new Error("Invalid Cloud Sync response.");
+  return status;
+}
+
+export function decodeLivePagePreview(value: unknown): LivePagePreview {
+  const preview = parseLivePagePreview(value);
+  if (!preview) throw new Error("Invalid live page preview.");
+  return preview;
+}
+
+export function decodeLivePagesList(value: unknown): LivePagesList {
+  const list = parseLivePagesList(value);
+  if (!list) throw new Error("Invalid live pages response.");
+  return list;
+}
+
+export function decodeLivePageState(value: unknown): LivePageState {
+  const state = parseLivePageState(value);
+  if (!state) throw new Error("Invalid live page response.");
+  return state;
+}
+
+export function decodeLivePageShares(value: unknown): LivePageShare[] {
+  const shares = parseLivePageShares(value);
+  if (!shares) throw new Error("Invalid live page shares response.");
+  return shares;
+}
+
+export function decodeLivePagePeople(value: unknown): LivePagePerson[] {
+  const people = parseLivePagePeople(value);
+  if (!people) throw new Error("Invalid live page people response.");
+  return people;
+}
 
 export function decodeGitHubConnectorStatus(value: unknown): GitHubConnectorStatus {
   const status = parseGitHubConnectorStatus(value);

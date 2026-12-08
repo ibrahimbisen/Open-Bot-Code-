@@ -18,6 +18,7 @@ export function createAttachmentUploadStore() {
   return {
     list: (key: string) => state.uploads.filter((upload) => composerDraftKey(upload.target) === key),
     get: find,
+    active: () => state.uploads.length > 0,
     hasFailed: (key: string) =>
       state.uploads.some((upload) => upload.error !== null && composerDraftKey(upload.target) === key),
     start(requestId: string, target: ConversationTarget, files: AttachmentImportFile[]) {

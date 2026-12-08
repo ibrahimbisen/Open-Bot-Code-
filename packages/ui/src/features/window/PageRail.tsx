@@ -1,6 +1,7 @@
 import { AppLogo, type AppLogoVariant, ProviderLogo } from "@codebot/brand";
 import { usageTone } from "@codebot/team-client/plan-limits";
 import {
+  AppWindow,
   Bot,
   BriefcaseBusiness,
   Button,
@@ -13,7 +14,9 @@ import {
   Eye,
   EyeOff,
   GalleryVerticalEnd,
+  Globe2,
   ListChecks,
+  Monitor,
   MotionTooltip,
   Pin,
   PinOff,
@@ -417,6 +420,9 @@ export type PageRailPage =
   | "schedule"
   | "usage"
   | "library"
+  | "livePages"
+  | "browsers"
+  | "computers"
   | "providers"
   | "crm"
   | "marketplace"
@@ -428,6 +434,9 @@ export const PAGE_RAIL_PINNABLE_PAGES = [
   "schedule",
   "usage",
   "library",
+  "livePages",
+  "browsers",
+  "computers",
   "providers",
   "crm",
 ] as const satisfies readonly PageRailPage[];
@@ -454,6 +463,12 @@ export interface PageRailProps {
   onSchedule?: ((button: HTMLElement) => void) | undefined;
   onUsage: (button: HTMLElement) => void;
   onLibrary?: ((button: HTMLElement) => void) | undefined;
+  onLivePages?: ((button: HTMLElement) => void) | undefined;
+  onPreloadLivePages?: (() => void) | undefined;
+  onBrowsers?: ((button: HTMLElement) => void) | undefined;
+  browserTabCount?: number | undefined;
+  onComputers?: ((button: HTMLElement) => void) | undefined;
+  onPreloadComputers?: (() => void) | undefined;
   onProviders?: ((button: HTMLElement) => void) | undefined;
   onCrm?: ((button: HTMLElement) => void) | undefined;
   onCrmConnectors?: ((button: HTMLElement) => void) | undefined;
@@ -475,6 +490,7 @@ interface RailPage {
   open: (button: HTMLElement) => void;
   preload?: (() => void) | undefined;
   menu?: readonly RailMenuItem[] | undefined;
+  badge?: number | undefined;
 }
 
 function RailMoreMenu(props: {
@@ -527,6 +543,7 @@ function RailMoreMenu(props: {
                 >
                   <Dynamic component={page().icon} class="agent-context-icon size-4" aria-hidden="true" />
                   <span>{page().label}</span>
+                  <Show when={page().badge}>{(badge) => <span class="window-rail-more-count">{badge()}</span>}</Show>
                 </DropdownMenu.Item>
                 <DropdownMenu.CheckboxItem
                   class="window-rail-more-pin"
@@ -706,6 +723,40 @@ export function PageRail(props: PageRailProps) {
         open: onLibrary,
       });
     }
+    const onLivePages = props.onLivePages;
+    if (onLivePages) {
+      list.push({
+        id: "livePages",
+        label: t("app.rail.livePages"),
+        hint: t("app.rail.hint.livePages"),
+        icon: AppWindow,
+        open: onLivePages,
+        preload: props.onPreloadLivePages,
+      });
+    }
+    const onBrowsers = props.onBrowsers;
+    if (onBrowsers) {
+      const count = props.browserTabCount ?? 0;
+      list.push({
+        id: "browsers",
+        label: count > 0 ? t("app.rail.browsersCount", { count }) : t("app.rail.browsers"),
+        hint: t("app.rail.hint.browsers"),
+        icon: Globe2,
+        open: onBrowsers,
+        badge: count > 0 ? count : undefined,
+      });
+    }
+    const onComputers = props.onComputers;
+    if (onComputers) {
+      list.push({
+        id: "computers",
+        label: t("app.rail.computers"),
+        hint: t("app.rail.hint.computers"),
+        icon: Monitor,
+        open: onComputers,
+        preload: props.onPreloadComputers,
+      });
+    }
     const onProviders = props.onProviders;
     if (onProviders) {
       list.push({
@@ -776,6 +827,13 @@ export function PageRail(props: PageRailProps) {
                 onPreload={page().preload}
               >
                 <Dynamic component={page().icon} aria-hidden="true" />
+                <Show when={page().badge}>
+                  {(badge) => (
+                    <span class="window-rail-count" aria-hidden="true">
+                      {badge()}
+                    </span>
+                  )}
+                </Show>
               </RailButton>
             )}
           </For>

@@ -24,6 +24,7 @@ import {
   type UpdateAgentInput,
 } from "@codebot/contracts/ipc";
 import { isDynamicRecord, isString } from "@codebot/contracts/runtime-values";
+import { sourceText } from "@codebot/i18n/source";
 import type { AgentProfile } from "@codebot/ui/data";
 import { createEffect, createMemo, createSignal, flush, untrack } from "solid-js";
 import type { AgentTasks } from "../agent-tasks/agent-tasks-state";
@@ -487,6 +488,8 @@ export function createTemporaryProjectsPort(deps: TemporaryProjectsDeps): Engine
       for (const agentId of created.agentIds) release(agentId);
       return detail(created.id);
     },
+
+    setProviderUse: () => Promise.reject(new Error(sourceText("error.project.serverTooOld"))),
 
     update: async (input) => {
       const current = project(input.projectId);

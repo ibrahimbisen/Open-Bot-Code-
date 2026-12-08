@@ -914,6 +914,15 @@ is one linked number (`workspace_id` is the number in digits).
   `signal-repository.ts` gives it to Baileys as its `SignalRepository`. See
   [packages/whatsapp/README.md](../../packages/whatsapp/README.md). The main bundle includes the
   vendor; type checks read it only through its generated declarations.
+- **Loading.** WhatsApp is off until the user links a number. `whatsapp-library.ts` is the only way to
+  the client, the store, the session, the adapter and the transport, and only `WhatsAppRuntime.load`
+  imports it, with a dynamic import, so the main bundle keeps this code in a chunk of its own. A link
+  or the start of an enabled connection with saved keys loads it; no number, or only paused numbers,
+  loads nothing. The static part is small: `whatsapp-driver.ts` (an adapter that loads the real one at
+  its first use), `WhatsAppRuntime`, `WhatsAppConnect`, the sender rules and the orchestrator text.
+  When the load fails, a connection shows `error` until Reconnect or a restart, and a link shows
+  `unavailable`. A connection that stops while the code loads opens no store. After a load, the code
+  stays in memory until CodeBot stops.
 - **Store.** `WhatsAppAuthStore` keeps one SQLite file per number in `<userData>/whatsapp/`: the
   device's creds and Signal keys, the posts of the last day (for WhatsApp's retry receipts), a journal
   of received messages (30 minutes), the reply chains (7 days) and the WhatsApp Web version. Each value

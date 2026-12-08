@@ -13,11 +13,16 @@ export type WindowPage =
   | "workflows"
   | "usage"
   | "library"
+  | "livePages"
+  | "browsers"
+  | "computers"
   | "crm"
   | "marketplace"
   | "settings"
   | "server-settings"
   | "pricing";
+
+type LocalPage = "livePages" | "browsers" | "computers";
 
 export type WindowPageKind = "agents" | "settings" | "titled";
 
@@ -45,6 +50,10 @@ const context = createSimpleContext({
     const [serverSettingsQuery, setServerSettingsQuery] = createSignal("");
     const [openFirstServerSectionRequest, setOpenFirstServerSectionRequest] = createSignal(0);
 
+    const [localPage, setLocalPage] = createSignal<LocalPage | null>(null);
+    let localPageTrigger: HTMLElement | null = null;
+    const closeLocalPage = () => setLocalPage(null);
+
     const [pricingLeave, setPricingLeave] = createSignal<(() => void) | null>(null);
     const [pricingMount, setPricingMount] = createSignal<HTMLElement | undefined>();
     function leavePricing() {
@@ -69,6 +78,8 @@ const context = createSimpleContext({
       if (serverSettings.serverSettingsOpen()) return "server-settings";
       if (settings.appSettingsOpen()) return "settings";
       if (settings.skillsMarketplaceOpen()) return "marketplace";
+      const local = localPage();
+      if (local) return local;
       return usage.state.serverId ? usage.state.view : "agents";
     });
     const page = createMemo<WindowPage>(() => {
@@ -83,6 +94,7 @@ const context = createSimpleContext({
     createEffect(settings.appSettingsOpenRequest, (request, previous) => {
       if (previous === undefined || request === previous) return;
       leavePricing();
+      closeLocalPage();
       usage.dismissUsage();
       if (untrack(settings.skillsMarketplaceOpen)) settings.setSkillsMarketplaceOpen(false);
       if (untrack(serverSettings.serverSettingsOpen)) serverSettings.setServerSettingsOpen(false);
@@ -91,6 +103,7 @@ const context = createSimpleContext({
     createEffect(serverSettings.serverSettingsOpenRequest, (request, previous) => {
       if (previous === undefined || request === previous) return;
       leavePricing();
+      closeLocalPage();
       usage.dismissUsage();
       if (untrack(settings.skillsMarketplaceOpen)) settings.setSkillsMarketplaceOpen(false);
       if (untrack(settings.appSettingsOpen)) settings.setAppSettingsOpen(false);
@@ -100,6 +113,7 @@ const context = createSimpleContext({
       () => usage.state.serverId,
       (serverId) => {
         if (!serverId) return;
+        closeLocalPage();
         if (untrack(settings.appSettingsOpen)) settings.setAppSettingsOpen(false);
         if (untrack(serverSettings.serverSettingsOpen)) serverSettings.setServerSettingsOpen(false);
         if (untrack(settings.skillsMarketplaceOpen)) settings.setSkillsMarketplaceOpen(false);
@@ -108,6 +122,7 @@ const context = createSimpleContext({
 
     createEffect(settings.skillsMarketplaceOpen, (open) => {
       if (!open) return;
+      closeLocalPage();
       usage.dismissUsage();
       if (untrack(settings.appSettingsOpen)) settings.setAppSettingsOpen(false);
       if (untrack(serverSettings.serverSettingsOpen)) serverSettings.setServerSettingsOpen(false);
@@ -117,6 +132,23 @@ const context = createSimpleContext({
       if (previous === undefined || serverId === previous || !serverId) return;
       if (untrack(serverSettings.serverSettingsOpen)) untrack(() => serverSettings.openServerSettings(serverId, null));
     });
+
+    function openLocalPage(page: LocalPage, source: HTMLElement | null): void {
+      leavePricing();
+      localPageTrigger = source;
+      settings.setAppSettingsOpen(false);
+      serverSettings.setServerSettingsOpen(false);
+      settings.setSkillsMarketplaceOpen(false);
+      usage.dismissUsage();
+      setLocalPage(page);
+    }
+
+    function leaveLocalPage(): void {
+      closeLocalPage();
+      queueMicrotask(() => {
+        if (localPageTrigger?.isConnected) localPageTrigger.focus({ preventScroll: true });
+      });
+    }
 
     const [personalBack, setPersonalBack] = createSignal<SettingsPageBack | null>(null);
     const [serverBack, setServerBack] = createSignal<SettingsPageBack | null>(null);
@@ -155,6 +187,7 @@ const context = createSimpleContext({
         settings.setAppSettingsOpen(false);
         serverSettings.setServerSettingsOpen(false);
         settings.setSkillsMarketplaceOpen(false);
+        closeLocalPage();
         usage.dismissUsage();
       },
       openTasks(source: HTMLElement | null) {
@@ -181,6 +214,24 @@ const context = createSimpleContext({
         leavePricing();
         const serverId = activeServerId();
         if (serverId) usage.openLibrary(serverId, source);
+      },
+      openLivePages(source: HTMLElement | null) {
+        openLocalPage("livePages", source);
+      },
+      closeLivePages() {
+        leaveLocalPage();
+      },
+      openBrowsers(source: HTMLElement | null) {
+        openLocalPage("browsers", source);
+      },
+      closeBrowsers() {
+        leaveLocalPage();
+      },
+      openComputers(source: HTMLElement | null) {
+        openLocalPage("computers", source);
+      },
+      closeComputers() {
+        leaveLocalPage();
       },
       openCrm(source: HTMLElement | null, connectors = false) {
         leavePricing();

@@ -4,12 +4,21 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and check the packages, but make no release and upload nothing to Releases
+        type: boolean
+        default: false
+      runtime_run:
+        description: Dry run only. ID of a Remote desktop runtime run whose build to package when the lock pins none
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.repository }}
+  group: ${{ inputs.dry_run && format('release-dry-run-{0}', github.run_id) || format('release-{0}', github.repository) }}
   cancel-in-progress: false
 
 jobs:
@@ -42,6 +51,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Create the draft release
+        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -116,6 +126,24 @@ jobs:
       - name: Install the Computer Use driver
         run: bun run prepare:cua-driver
 
+      - name: Download the remote desktop runtime build
+        if: ${{ inputs.dry_run && inputs.runtime_run != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNTIME_RUN: ${{ inputs.runtime_run }}
+        run: gh run download "$RUNTIME_RUN" -R "$GITHUB_REPOSITORY" -n remote-desktop-runtime-darwin-arm64 -D "$RUNNER_TEMP/runtime-build"
+
+      - name: Install the remote desktop runtime
+        id: remote-desktop
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CODEBOT_RUNTIME_ARTIFACT_DIR: ${{ inputs.dry_run && inputs.runtime_run != '' && format('{0}/runtime-build', runner.temp) || '' }}
+        run: bun scripts/codebot/prepare-release-remote-desktop.ts darwin arm64
+
+      - name: Verify the remote desktop runtime
+        if: steps.remote-desktop.outputs.bundled == 'true'
+        run: bun run verify:remote-desktop-runtime
+
       - name: Build the app
         run: bun run build
 
@@ -137,7 +165,24 @@ jobs:
       - name: Verify the update files
         run: bun run verify:update-artifacts macos
 
+      - name: List the remote desktop files in the package
+        if: steps.remote-desktop.outputs.bundled == 'true'
+        run: bun scripts/codebot/list-packaged-remote-desktop.ts darwin arm64
+
+      - name: Keep the dry run files
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: dry-run-macos
+          path: |
+            dist/*.dmg
+            dist/latest-mac.yml
+            dist/remote-desktop-files-*.txt
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Upload the macOS files to the draft release
+        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -178,6 +223,27 @@ jobs:
       - name: Install the Computer Use driver
         run: bun scripts/install-cua-driver.ts win32 x64
 
+      - name: Download the remote desktop runtime build
+        if: ${{ inputs.dry_run && inputs.runtime_run != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNTIME_RUN: ${{ inputs.runtime_run }}
+        run: gh run download "$RUNTIME_RUN" -R "$GITHUB_REPOSITORY" -n remote-desktop-runtime-win32-x64 -D "$RUNNER_TEMP/runtime-build"
+
+      - name: Install the remote desktop runtime
+        id: remote-desktop
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CODEBOT_RUNTIME_ARTIFACT_DIR: ${{ inputs.dry_run && inputs.runtime_run != '' && format('{0}/runtime-build', runner.temp) || '' }}
+        run: PATH="/c/Windows/System32:$PATH" bun scripts/codebot/prepare-release-remote-desktop.ts win32 x64
+
+      - name: Verify the remote desktop runtime
+        if: steps.remote-desktop.outputs.bundled == 'true'
+        run: bun run verify:remote-desktop-runtime --windows
+
+      - name: Build the locked-screen remote desktop service
+        run: bun scripts/build-remote-desktop-service.ts
+
       - name: Build the app
         run: bun run build
 
@@ -187,7 +253,24 @@ jobs:
       - name: Verify the update files
         run: bun run verify:update-artifacts windows
 
+      - name: List the remote desktop files in the package
+        if: steps.remote-desktop.outputs.bundled == 'true'
+        run: bun scripts/codebot/list-packaged-remote-desktop.ts win32 x64
+
+      - name: Keep the dry run files
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: dry-run-windows
+          path: |
+            dist/*.exe
+            dist/latest.yml
+            dist/remote-desktop-files-*.txt
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Upload the Windows files to the draft release
+        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -224,6 +307,24 @@ jobs:
       - name: Install the Computer Use driver
         run: bun scripts/install-cua-driver.ts linux x64
 
+      - name: Download the remote desktop runtime build
+        if: ${{ inputs.dry_run && inputs.runtime_run != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNTIME_RUN: ${{ inputs.runtime_run }}
+        run: gh run download "$RUNTIME_RUN" -R "$GITHUB_REPOSITORY" -n remote-desktop-runtime-linux-x64 -D "$RUNNER_TEMP/runtime-build"
+
+      - name: Install the remote desktop runtime
+        id: remote-desktop
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CODEBOT_RUNTIME_ARTIFACT_DIR: ${{ inputs.dry_run && inputs.runtime_run != '' && format('{0}/runtime-build', runner.temp) || '' }}
+        run: bun scripts/codebot/prepare-release-remote-desktop.ts linux x64
+
+      - name: Verify the remote desktop runtime
+        if: steps.remote-desktop.outputs.bundled == 'true'
+        run: bun run verify:remote-desktop-runtime --linux
+
       - name: Build the app
         run: bun run build
 
@@ -233,7 +334,24 @@ jobs:
       - name: Verify the update files
         run: bun run verify:update-artifacts linux
 
+      - name: List the remote desktop files in the package
+        if: steps.remote-desktop.outputs.bundled == 'true'
+        run: bun scripts/codebot/list-packaged-remote-desktop.ts linux x64
+
+      - name: Keep the dry run files
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: dry-run-linux
+          path: |
+            dist/*.AppImage
+            dist/latest-linux.yml
+            dist/remote-desktop-files-*.txt
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Upload the Linux files to the draft release
+        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -244,6 +362,7 @@ jobs:
   publish-release:
     name: Publish release
     needs: [create-release, build-macos, build-windows, build-linux]
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -18,6 +18,7 @@ import type {
   SidebarLayoutSnapshot,
   SidebarPin,
   SidebarPinsSnapshot,
+  TeamMemberSummary,
   TeamPresenceSnapshot,
   UpdateHostIdentityInput,
   VoiceLiveEvent,
@@ -53,10 +54,13 @@ import type { PreviewFile } from "../attachment-previews";
 import type { listBackgroundProcesses, stopBackgroundProcess } from "../background-processes";
 import type { BitwardenConnectorService } from "../bitwarden-connector-service";
 import type { BrowserProfileService } from "../browser-profile-service";
+import type { BrowserSwitchControl } from "../browser-switch-store";
+import type { BrowserTabLimitControl } from "../browser-tab-limit-store";
 import type { BrowserViewGateway } from "../browser-view-gateway";
 import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preference-store";
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
 import type { ChannelFolders } from "../channel-folders";
+import type { ClaudeChromeControl } from "../claude-chrome-preference-store";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
 import type { ClientBrowserHub } from "../client-browser-hub";
@@ -74,6 +78,7 @@ import type { HostTurnLimitsPreferenceStore } from "../host-turn-limits-preferen
 import type { HostVoiceModelService } from "../host-voice-model";
 import type { InstanceTransferService } from "../instance-transfer-service";
 import type { McpToolRuntimePreparation } from "../ipc/mcp-server-handlers";
+import type { LeftoverService, LeftoverViewer } from "../leftover-limits/leftover-service";
 import type { LibraryFoldersService } from "../library-folders-service";
 import type { LiveActivityPushService } from "../live-activity-push";
 import type { MachineAlertMonitor } from "../machine-alerts";
@@ -92,6 +97,7 @@ import type { ProviderDetection } from "../provider-detection";
 import type { ProviderDetectionSettingsStore } from "../provider-detection-settings-store";
 import type { ProviderEnvironmentControl } from "../provider-environment-store";
 import type { ProviderHostSignIns } from "../provider-host-sign-ins";
+import type { ProviderInstanceControl } from "../provider-instance-store";
 import type { ProviderRuntimeManager } from "../provider-runtime-manager";
 import type { PushNotificationService } from "../push-notifications";
 import type { RemoteScreenGateway } from "../remote-screen-gateway";
@@ -109,8 +115,10 @@ import type { VoiceOperationError } from "../voice-model-service";
 import type { WorkflowFileExporter } from "../workflow-file-export";
 import type { WorkflowFoldersService } from "../workflow-folders-service";
 import type { TeamApiExplorer } from "./route-explorer";
+import type { TeamApiHostBorrow } from "./route-host-borrow";
 import type { TeamApiReplies } from "./route-replies";
 import type { TeamApiSlashCommands } from "./route-slash-commands";
+import type { TeamApiWorkingStyle } from "./route-working-style";
 
 type TeamApiAgentMethods = Pick<
   AgentService,
@@ -486,15 +494,19 @@ export interface TeamApiAdmin {
   browsingMemory?: BrowsingMemoryPreferenceStore;
   promptCacheTtl?: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup?: ClaudeUserSetupControl;
+  claudeChrome?: ClaudeChromeControl;
   cacheExpiryCompaction?: CacheExpiryCompactionControl;
   advancedFeatures?: AdvancedFeaturesControl;
+  browserSwitch?: BrowserSwitchControl;
+  browserTabLimit?: BrowserTabLimitControl;
   claudeCompactWindow?: ClaudeCompactWindowControl;
   providerEnvironment?: Pick<ProviderEnvironmentControl, "get" | "set">;
+  providerInstances?: Pick<ProviderInstanceControl, "get" | "set">;
   providerDetection?: {
     detection: Pick<ProviderDetection, "scanModelServers" | "scanAgents" | "discoverModels">;
     settings: Pick<ProviderDetectionSettingsStore, "get" | "set">;
   };
-  modelVisibility?: Pick<ModelVisibility, "settings" | "set" | "picker" | "listings" | "kept">;
+  modelVisibility?: Pick<ModelVisibility, "settings" | "set" | "picker" | "listings" | "kept" | "rename" | "named">;
   defaultProvider?: TeamApiDefaultProvider;
   routineResults?: TeamApiRoutineResults;
   routineRunCommand?: Pick<AgentService, "listAgents" | "automationRunCommand">;
@@ -632,6 +644,11 @@ export type TeamApiAgentAccess = Pick<AgentAccessStore, "copyAgent" | "get" | "l
   Partial<Pick<AgentAccessStore, "claimAgents">>;
 export type TeamApiServerAudit = Pick<ServerAuditStore, "read">;
 
+export interface TeamApiLeftover {
+  viewer(member: TeamMemberSummary): LeftoverViewer;
+  service: Pick<LeftoverService, "overview" | "saveSettings" | "addJob" | "removeJob" | "startJob">;
+}
+
 export interface TeamApiOptions {
   events?: HostEventsApi | undefined;
   channels?: ChannelService | undefined;
@@ -670,9 +687,12 @@ export interface TeamApiOptions {
   explorer?: TeamApiExplorer;
   slashCommands?: TeamApiSlashCommands;
   replies?: TeamApiReplies;
+  workingStyle?: TeamApiWorkingStyle;
+  hostBorrow?: TeamApiHostBorrow;
   hiddenAgents?: TeamApiHiddenAgents;
   routineRunPlaces?: TeamApiRoutineRunPlaces;
   agentNotificationLevels?: TeamApiAgentNotificationLevels;
+  leftover?: TeamApiLeftover;
   sidebarPins?: TeamApiSidebarPins;
   agentAccess?: TeamApiAgentAccess;
   serverAudit?: TeamApiServerAudit;

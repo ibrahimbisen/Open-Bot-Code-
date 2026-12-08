@@ -4,7 +4,9 @@ import { basename, join, resolve } from "node:path";
 import { createCodeBotLogger } from "@codebot/logging";
 import { bundledLibraryLicense, isPortableLoadPath, readMachOLoadPaths } from "./mac-runtime-dylibs";
 import { createRemoteDesktopInputDigest, loadNativeRuntimeLock } from "./native-runtime-lock";
+import { verifyThirdPartyLicenses } from "./remote-desktop-runtime-licenses";
 import { runtimeTarget } from "./remote-desktop-runtime-release";
+import { BUILD_DEPS_SOURCES, buildDepsSourceFile, remoteDesktopSourceFiles } from "./remote-desktop-runtime-sources";
 
 const logger = createCodeBotLogger("verify-remote-desktop-runtime");
 
@@ -33,6 +35,19 @@ const target = runtimeTarget(platform, architecture);
 const names = lock.remoteDesktop.targets[target];
 const sunshinePatch = basename(lock.remoteDesktop.sunshine.patch.path);
 const moonlightPatch = basename(lock.remoteDesktop.moonlightWeb.patch.path);
+const sourceFiles = await remoteDesktopSourceFiles(distributionRoot, lock);
+for (const item of BUILD_DEPS_SOURCES) {
+  const file = join(distributionRoot, "sources", buildDepsSourceFile(item));
+  if (
+    createHash("sha256")
+      .update(await readFile(file))
+      .digest("hex") !== item.sha256
+  ) {
+    throw new Error(`The ${item.name} corresponding source is missing or wrong: ${file}`);
+  }
+}
+const licenseProblems = verifyThirdPartyLicenses(distributionRoot, target, platform);
+if (licenseProblems.length > 0) throw new Error(`The runtime is missing licences: ${licenseProblems.join("; ")}`);
 await Promise.all([
   ...names.map((name) => access(join(root, name))),
   access(join(root, "static/stream.html")),
@@ -41,22 +56,18 @@ await Promise.all([
     : []),
   access(resolve("build/remote-desktop-runtime/licenses/Sunshine-GPL-3.0.txt")),
   access(resolve("build/remote-desktop-runtime/licenses/moonlight-web-stream-GPL-3.0.txt")),
-  access(resolve(`build/remote-desktop-runtime/sources/Sunshine-${lock.remoteDesktop.sunshine.version}-source.tar.gz`)),
-  access(resolve("build/remote-desktop-runtime/sources", sunshinePatch)),
-  access(
-    resolve(
-      `build/remote-desktop-runtime/sources/moonlight-web-stream-${lock.remoteDesktop.moonlightWeb.version}-codebot-source.tar.gz`,
-    ),
-  ),
-  access(resolve("build/remote-desktop-runtime/sources", moonlightPatch)),
+  ...sourceFiles.map((name) => access(join(distributionRoot, name))),
   access(join(distributionRoot, "DISTRIBUTION-SHA256SUMS.txt")),
 ]);
 
-await expectMissing(join(root, "static/stream/audio"));
+await access(join(root, "static/stream/audio"));
 await expectMissing(join(root, "static/stream/transport/web_socket.js"));
 const embeddedStreamSource = await readFile(join(root, "static/stream/index.js"), "utf8");
-if (embeddedStreamSource.includes("WebSocketTransport") || embeddedStreamSource.includes("buildAudioPipeline")) {
-  throw new Error("The embedded viewer still contains a WebSocket or audio media pipeline.");
+if (embeddedStreamSource.includes("WebSocketTransport")) {
+  throw new Error("The embedded viewer still contains a WebSocket media pipeline.");
+}
+if (!embeddedStreamSource.includes("buildAudioPipeline")) {
+  throw new Error("The embedded viewer has no audio pipeline.");
 }
 
 const checksumEntries = await verifyChecksums(root, "SHA256SUMS.txt");

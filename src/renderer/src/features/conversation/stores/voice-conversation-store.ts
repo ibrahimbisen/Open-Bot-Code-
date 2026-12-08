@@ -23,6 +23,7 @@ import {
   noteDictatedMessage,
   onDictatedReplyEnd,
 } from "../../speech/speech-replies";
+import { holdHiddenReload } from "../../window/hidden-reload";
 import { EMPTY_DRAFT } from "../composer-draft";
 import type { ConversationRuntime } from "../conversation-runtime";
 import type { ComposerDraft, ConversationTarget } from "../conversation-types";
@@ -122,6 +123,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   });
   let generation = 0;
   let disposed = false;
+  onCleanup(holdHiddenReload("voice", () => !disposed));
   let turn: Turn | undefined;
   let ready = false;
   let loading = false;
