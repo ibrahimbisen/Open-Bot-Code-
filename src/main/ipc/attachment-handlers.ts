@@ -358,7 +358,8 @@ export function openAttachmentForServer(
         shell.showItemInFolder(attachment.path);
         return;
       }
-      await openOrRevealPath(attachment.path);
+      if (isHtmlFileName(attachment.path)) await openPath(attachment.path);
+      else await openOrRevealPath(attachment.path);
     },
     remote: async (target) => {
       const downloaded = await runCauseEffect(
