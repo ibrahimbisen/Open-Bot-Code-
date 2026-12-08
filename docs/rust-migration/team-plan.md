@@ -40,9 +40,16 @@ Not decided by this crate: when to drop a version. That is a product decision (D
 Fixture recorder: `crates/team/tests/ts/record-team.ts` (bun). It also writes `data/capability-registry.json`.
 Numbers print like JavaScript (`1e+21`, `1e-7`, integer-like keys first) in `js.rs`.
 
-### Not yet ported from the codec
+### Per-route body codecs (`wire.rs`): 513 of 594 routes done
 
-The **per-route HTTP body decoders** of every version (`v1.ts` `decodeTeamProtocolV1HttpRequest/Response`, `provider-aware-codec.ts` HTTP contracts, the 150 `*-v1.ts` feature codecs, `vN-adapter.ts`, `vN-webrtc-adapter.ts`, `http-codecs.ts`, `side-routes.ts`). That is about 24k of the 28k lines. They are data shape checks for ~300 routes. Plan: move them route group by route group together with the route (section 5), because a route and its codec change together. Each group gets fixtures from the existing `team-protocol/fixtures/*` folders plus recorded reject cases (the recorder pattern in `record-team.ts`).
+The optional routes (`optional-routes.ts`: 594 routes in 150 `*-v1.ts` feature files, one wire for every protocol version that announces the capability) are decoder trees built from `admin-wire.ts` combinators. `crates/team/tests/ts/record-wire.ts` loads a temporary copy of `packages/contracts/src` in which the combinators and the leaf closures keep their arguments (`wire-patch.ts` rewrites the recognised closure shapes in the copy only), writes every tree to `data/wire-schemas.json`, and records request and response results (value, error text, key order) of the REAL decoder (`optionalRouteCodec`) for generated valid and mutated inputs into `tests/fixtures/wire-<group>.json` (about 51k cases, every route has accepted and rejected cases). `wire.rs` is one interpreter for those trees; `tests/wire.rs` replays every case and compares the JSON text.
+
+Groups (same order as section 5): host-info (20 routes), members-access (4), agent-settings (72), conversation (39), providers-models (113), channels-connectors-vault-browser (110), workflows-routines-projects-crm (79), host-admin-misc (76).
+
+**Remaining (81 routes):**
+- 72 routes listed in `data/wire-pending.txt` (printed with their leaf function by `bun record-wire.ts`, `SRC=1 ALL=1`): leaves that call shared predicates (`isRequestId`, `isCreditMediaModelId`, `isCreditsHoldAmount`, `isWireTokens`, `isBrowserAgentTabLimit`, `isMediaApprovalCredits`), use `Date.parse` (hidden-agents, routine `anchorAt`, pinned chats time), union decoders (`onceSchedule`/`routineSchedule`, CRM apply, workflow save result), whole-object key checks with inline inner decoders (browser tab routes), or call other codecs (agent task conversation, thread read, client-browser). Describe them by hand in `wire-leaves.ts` (JSON ops `check`, `regex`, `int`, `num`, `literalOr`, `exactKeys`, `dispatch`, `record`, `plainJson`) or add a pattern to `wire-patch.ts`; add a Rust op only when none fits.
+- 9 hand-written codecs without the table form: `/v1/agent-tasks/from-queued-message`, `/v1/agent-threads/{branch,send-reply,send-with-files,start-with-files}`, `/v1/workflows/github/run-last-event`, `/v1/host/update/{check,start,status}`.
+- The version adapters of the core routes (agents, conversations, providers; `v1.ts` HTTP part, `provider-aware-codec.ts` HTTP contracts, `vN-adapter.ts`, `vN-webrtc-adapter.ts`, `http-codecs.ts`, `side-routes.ts`; about 12k lines): not started. They convert the current shape to the shape of protocol v1, v3..v8 (provider-aware keys, dropped fields). Port them per route with the route itself, with fixtures from `team-protocol/fixtures/*`.
 
 ## 4. Auth model (as implemented in TS, kept as is)
 

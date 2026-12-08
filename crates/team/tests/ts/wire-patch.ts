@@ -87,7 +87,11 @@ export function patchSource(text: string): string {
     if (b && b[6] === b[3] && b[8] === b[4]) { edits.push({ start: m.index, end: close + 1, replacement: `__W.recordOf(${b[5]}, ${b[7]}, ${b[1]}, ${b[2]}, ${b[2]}, ${fn})` }); continue; }
     b = body.match(new RegExp(`^if \\(!isDynamicRecord\\(${v}\\)\\)\\s*throw new Error\\(("[^"]*")\\);\\s*const entries = Object\\.entries\\(${v}\\);\\s*if \\(entries\\.length > (\\w+)\\)\\s*throw new Error\\(("[^"]*")\\);\\s*return Object\\.fromEntries\\(entries\\.map\\(${keyValue}\\)\\);$`, "s"));
     if (b && b[7] === b[4] && b[9] === b[5]) { edits.push({ start: m.index, end: close + 1, replacement: `__W.recordOf(${b[6]}, ${b[8]}, ${b[2]}, ${b[1]}, ${b[3]}, ${fn})` }); continue; }
-    b = body.match(new RegExp(`^if \\((.+)\\)\\s*throw new Error\\(("[^"]*"|\\w+)\\);\\s*return ${v};$`, "s"));
+    b = body.match(new RegExp(`^const decoded = list\\((\\w+), (\\w+)\\)\\(${v}\\); if \\(!Array\\.isArray\\(decoded\\) \\|\\| decoded\\.length === 0\\) throw new Error\\(("[^"]*")\\); return decoded;$`));
+    if (b) { edits.push({ start: m.index, end: close + 1, replacement: `__W.nonEmptyList(${b[1]}, ${b[2]}, ${b[3]}, ${fn})` }); continue; }
+    b = body.match(new RegExp(`^const decoded = string\\((\\w+)\\)\\(${v}\\); if \\(!isString\\(decoded\\) \\|\\| decoded\\.length === 0\\) throw new Error\\(("[^"]*")\\); return decoded;$`));
+    if (b) { edits.push({ start: m.index, end: close + 1, replacement: `__W.nonEmptyText(${b[1]}, ${b[2]}, ${fn})` }); continue; }
+    b = body.match(new RegExp(`^if \\((.+)\\) \\{? ?throw new Error\\(("[^"]*"|\\w+)\\);? ?\\}? ?return ${v};$`, "s"));
     if (b) {
       const spec = leafSpec(v, b[1].replace(/\s+/g, " "), b[2]);
       if (spec) edits.push({ start: m.index, end: close + 1, replacement: `__W.leaf(${spec}, ${fn})` });

@@ -10,8 +10,13 @@ Crate `crates/team` (lib `codebot_team`, bin `team-probe`), adapter `src/main/ru
 - Fixtures recorded from TS by `crates/team/tests/ts/record-team.ts` (about 4.3 MB in `tests/fixtures`).
 - Tests: `cargo test -p codebot-team` = 2 unit + 8 auth/audit + 7 api + 13 conformance (13 with the probe test), all pass. Clippy clean (`--all-targets`). `src/main/rust-bridge/team.test.ts` (vitest, runs the real probe against the TS decoders) passes.
 
+## Done in the second round (per-route body codecs)
+- `src/wire.rs` + `data/wire-schemas.json`: one interpreter for the decoder trees of 513 of 594 optional routes (all groups of team-plan.md section 3 that are table driven). Ops: text, identifier, flag, count, oneOf, nullable, list (own messages, non-empty), fields (required/optional, extra keys dropped), variant, dispatch by field, record (keys and values), exact-keys, check (typeof, integer class, limits, regex, length, true literal, number list) and plainJson (depth 24, 50k nodes, `__proto__` dropped).
+- Recorder: `tests/ts/record-wire.ts` (+ `wire-patch.ts`, `wire-leaves.ts`): about 51k cases from the real TS decoder in `tests/fixtures/wire-*.json` (8 files, about 14 MB with the older fixtures). `tests/wire.rs` replays them, JSON text compared (key order, number format). Commits: 95ab228553, ec1eb09507, eefb456032, and the one after.
+- Tests now: 2 unit + 7 api + 8 auth + 13 codec + 3 wire; vitest `team.test.ts` 2 passed; clippy clean.
+
 ## Not done
-- Per-route HTTP body decoders of each version (~24k of the 28k TS lines: `v1.ts` HTTP part, provider-aware HTTP contracts, 150 `*-v1.ts` feature codecs, `vN-adapter.ts`, `vN-webrtc-adapter.ts`). Plan: port them with their route group.
+- 81 routes of the table-driven codec: 72 in `data/wire-pending.txt`, 9 hand-written (see team-plan.md section 3). The version adapters (v1..v10 HTTP shapes of core routes, ~12k TS lines) are not ported.
 - All other route groups, the host loop (`team-api-server.ts`), WebSocket events, TeamStore persistence, WebRTC (peer, Signal client), team-client.
 - No wiring in `codebot-core` or `index.ts` (shared files untouched).
 
@@ -31,6 +36,8 @@ Crate `crates/team` (lib `codebot_team`, bin `team-probe`), adapter `src/main/ru
 export CARGO_TARGET_DIR=/Users/ibrahimbisen/CodeBot/cargo-target/shared CARGO_PROFILE_DEV_DEBUG=line-tables-only CARGO_PROFILE_TEST_DEBUG=line-tables-only
 /Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh cargo test -p codebot-team
 /Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh cargo clippy -p codebot-team --all-targets
+# re-record the route body fixtures and schemas (needs ~20 s, writes data/wire-schemas.json):
+/Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh bun crates/team/tests/ts/record-wire.ts   # SRC=1 ALL=1 lists the leaves still undescribed
 # re-record fixtures from the TS code:
 /Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh bun crates/team/tests/ts/record-team.ts
 # adapter test:

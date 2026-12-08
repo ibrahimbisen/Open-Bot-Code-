@@ -47,6 +47,8 @@ export const exact = (names: string[], decode: any, message: string, fn: any) =>
 export const dispatch = (key: string, cases: Map<string, any>, message: string, fn: any) => tag(fn, { op: "dispatch", key, cases, message });
 export const recordOf = (keyDecode: any, valueDecode: any, limit: number, notObject: string, tooMany: string, fn: any) => tag(fn, { op: "record", keyDecode, valueDecode, limit, notObject, tooMany });
 export const listMsg = (decode: any, maximum: number, message: string, fn: any) => tag(fn, { op: "list", inner: decode, max: maximum, message });
+export const nonEmptyList = (decode: any, maximum: number, message: string, fn: any) => tag(fn, { op: "list", inner: decode, max: maximum, emptyMessage: message });
+export const nonEmptyText = (maximum: number, message: string, fn: any) => tag(fn, { op: "string", max: maximum, emptyMessage: message });
 export const empty = fields({});
 const errorEnvelope = fields({ error: string(100_000) }, { code: string(128) });
 export function adminRoute(request: any, response: any) { return { request, response: (status: number, value: any) => (status >= 400 ? errorEnvelope(value) : response(value)), reqD: request, resD: response }; }
@@ -71,6 +73,19 @@ await import(join(temp, "src/team-protocol/optional-routes.ts"));
 (globalThis as any).Map = RealMap;
 const all: Map<string, any> = made.reduce((a, b) => (b.size > a.size ? b : a));
 
+// `plainJson`: the node and depth limits are read by probing the closure itself.
+function probePlainJson(d: any): object | null {
+  if (!/plainJson\(value, \{ nodes: 0 \}, 0\)/.test(String(d))) return null;
+  let message = "";
+  try { d(() => 0); } catch (error) { message = (error as Error).message; }
+  const fails = (v: unknown) => { try { d(v); return false; } catch { return true; } };
+  const deep = (n: number) => { let v: unknown = 1; for (let i = 0; i < n; i++) v = [v]; return v; };
+  let depth = 0;
+  while (!fails(deep(depth + 1)) && depth < 200) depth++;
+  let low = 1, high = 1_000_000;
+  while (low < high) { const mid = (low + high) >> 1; if (fails(new Array(mid).fill(0))) high = mid; else low = mid + 1; }
+  return { op: "plainJson", message, maxDepth: depth, maxNodes: low };
+}
 // ---- decoder tree -> schema JSON (leaf closures replaced by their LEAVES description)
 const leafByFn = new RealMap<any, object>();
 const fnOf = new WeakMap<object, (value: unknown) => unknown>();
@@ -81,7 +96,7 @@ const customRoutes: string[] = [];
 function toSchema(d: any, path: string): any {
   const s = d?.schema;
   if (!s) {
-    const known = leafByFn.get(d) ?? LEAVES[path];
+    const known = leafByFn.get(d) ?? LEAVES[path] ?? probePlainJson(d);
     if (!known) { missing.push(path); missingSource.set(path, String(d).replace(/\s+/g, " ")); return { op: "missing" }; }
     leafByFn.set(d, known);
     fnOf.set(known, d);
@@ -89,7 +104,7 @@ function toSchema(d: any, path: string): any {
   }
   switch (s.op) {
     case "nullable": return { op: "nullable", inner: toSchema(s.inner, path + "[]") };
-    case "list": return { op: "list", inner: toSchema(s.inner, path + "[]"), max: s.max, ...(s.message ? { message: s.message } : {}) };
+    case "list": return { op: "list", inner: toSchema(s.inner, path + "[]"), max: s.max, ...(s.message ? { message: s.message } : {}), ...(s.emptyMessage ? { emptyMessage: s.emptyMessage } : {}) };
     case "fields": {
       const conv = (m: any, mark: string) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, toSchema(v, path + mark + k)]));
       return { op: "fields", required: conv(s.required, "."), optional: conv(s.optional, "?") };
@@ -164,12 +179,16 @@ function sample(s: any, depth = 0): unknown[] {
     case "literalOr": return [s.literal, ...sample(s.inner, depth)];
     case "exactKeys": return sample(s.inner, depth);
     case "check": return validPool(s);
+    case "plainJson": return [null, "s", 1, true, [1, [2]], { a: { b: null }, "1": 2 }, { __proto__x: 1 }, JSON.parse('{"__proto__":{"x":1},"y":2}')];
     case "dispatch": return Object.entries(s.cases).flatMap(([k, v]) => sample(v, depth + 1).slice(0, 2).map((x) => (x && typeof x === "object" ? { ...(x as object), [s.key]: k } : x)));
     case "record": { const ks = sample(s.key, depth + 1).filter((k) => typeof k === "string").slice(0, 2); const vs = sample(s.value, depth + 1).slice(0, 3); return [{}, ...vs.map((v) => Object.fromEntries(ks.map((k) => [k as string, v]))), ...(ks.length > 1 ? [Object.fromEntries(ks.map((k, i) => [k as string, vs[i % vs.length]]))] : [])]; }
     default: return VALID_POOL;
   }
 }
 
+const bigDone = new Set<string>();
+const deepOf = (n: number) => { let v: unknown = 1; for (let i = 0; i < n; i++) v = [v]; return v; };
+const deepObject = (n: number) => { let v: unknown = 1; for (let i = 0; i < n; i++) v = { k: v }; return v; };
 function mutations(s: any, v: any, depth = 0): unknown[] {
   const out: unknown[] = [...JUNK];
   if (s.op === "check") { const fn = fnOf.get(s); out.push(...[...VALID_POOL, ...EXTRA_POOL].filter((c) => !fn || accepts(fn, c)).slice(0, 10)); for (const k of ["min", "max", "minExclusive", "absMax"]) if (typeof s[k] === "number") out.push(s[k], s[k] + 1, s[k] - 1, s[k] + 0.5); }
@@ -196,6 +215,12 @@ function mutations(s: any, v: any, depth = 0): unknown[] {
       break;
     case "exactKeys": out.push(...mutations(s.inner, v, depth)); if (v && typeof v === "object") out.push({ ...v, zzz: 1 }); break;
     case "literalOr": out.push(...mutations(s.inner, v, depth)); break;
+    case "plainJson": {
+      const key = JSON.stringify(s);
+      out.push(deepOf(s.maxDepth), deepOf(s.maxDepth + 1), deepObject(s.maxDepth), deepObject(s.maxDepth + 1));
+      if (!bigDone.has(key)) { bigDone.add(key); out.push(new Array(s.maxNodes - 1).fill(0), new Array(s.maxNodes).fill(0)); }
+      break;
+    }
     case "dispatch": if (v && typeof v === "object") { out.push({ ...v, [s.key]: "future-kind" }, { ...v, [s.key]: 7 }); const w = { ...v }; delete w[s.key]; out.push(w); for (const [k, c] of Object.entries(s.cases) as [string, any][]) if (v[s.key] === k) out.push(...mutations(c, v, depth + 1).slice(0, 60)); } break;
     case "record":
       if (v && typeof v === "object") { const entries = Object.entries(v); if (entries.length) { const [k0, v0] = entries[0]; for (const m of mutations(s.value, v0, depth + 1).slice(0, 30)) out.push({ ...v, [k0]: m }); for (const m of mutations(s.key, k0, depth + 1).filter((x) => typeof x === "string").slice(0, 8)) out.push({ [m as string]: v0 }); out.push({ ...v, "1": v0, "0": v0 }); if (s.limit <= 200) out.push(Object.fromEntries(Array.from({ length: s.limit + 1 }, (_, i) => [`k${i}`, v0])), Object.fromEntries(Array.from({ length: s.limit }, (_, i) => [`k${i}`, v0]))); } }

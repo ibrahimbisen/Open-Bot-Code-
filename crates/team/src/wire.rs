@@ -127,11 +127,32 @@ fn js_entries(map: &Map<String, Value>) -> Vec<(&String, &Value)> {
     out
 }
 
+fn plain_json(value: &Value, nodes: &mut usize, depth: usize, max_depth: usize, max_nodes: usize) -> Option<Value> {
+    *nodes += 1;
+    if *nodes > max_nodes || depth > max_depth {
+        return None;
+    }
+    match value {
+        Value::Array(items) => items.iter().map(|item| plain_json(item, nodes, depth + 1, max_depth, max_nodes)).collect::<Option<Vec<_>>>().map(Value::Array),
+        Value::Object(map) => {
+            let mut out = Map::new();
+            for (key, item) in js_entries(map) {
+                let decoded = plain_json(item, nodes, depth + 1, max_depth, max_nodes)?;
+                if key != "__proto__" {
+                    out.insert(key.clone(), decoded);
+                }
+            }
+            Some(Value::Object(out))
+        }
+        other => Some(other.clone()),
+    }
+}
+
 /// One check of a decoder tree.
 #[derive(Debug)]
 pub enum Schema {
     /// A text up to this many UTF-16 units (may be empty).
-    Text(usize),
+    Text(usize, Option<String>),
     /// A text of 1 to 128 units.
     Identifier,
     Boolean,
@@ -140,7 +161,9 @@ pub enum Schema {
     OneOf(Vec<String>),
     Nullable(Box<Schema>),
     /// A list up to a limit; the text of the failure when the closure has its own.
-    List(Box<Schema>, usize, Option<String>),
+    List { inner: Box<Schema>, max: usize, message: Option<String>, empty_message: Option<String> },
+    /// A JSON payload with a node and a depth limit (`plainJson`); a `__proto__` key is dropped like TypeScript does.
+    PlainJson { message: String, max_depth: usize, max_nodes: usize },
     /// An object whose `key` field names the decoder to run.
     Dispatch { key: String, cases: Vec<(String, Schema)>, message: String },
     /// An object of at most `limit` entries; every key and value is decoded.
@@ -175,7 +198,7 @@ fn parse(value: &Value) -> std::result::Result<Schema, String> {
             .map(Option::unwrap_or_default)
     };
     Ok(match op {
-        "string" => Schema::Text(limit("max").ok_or("string max")? as usize),
+        "string" => Schema::Text(limit("max").ok_or("string max")? as usize, value.get("emptyMessage").and_then(Value::as_str).map(str::to_string)),
         "identifier" => Schema::Identifier,
         "boolean" => Schema::Boolean,
         "count" => Schema::Count,
@@ -183,7 +206,17 @@ fn parse(value: &Value) -> std::result::Result<Schema, String> {
             value.get("choices").and_then(Value::as_array).ok_or("choices")?.iter().filter_map(|c| c.as_str().map(str::to_string)).collect(),
         ),
         "nullable" => Schema::Nullable(sub("inner")?),
-        "list" => Schema::List(sub("inner")?, limit("max").ok_or("list max")? as usize, value.get("message").and_then(Value::as_str).map(str::to_string)),
+        "list" => Schema::List {
+            inner: sub("inner")?,
+            max: limit("max").ok_or("list max")? as usize,
+            message: value.get("message").and_then(Value::as_str).map(str::to_string),
+            empty_message: value.get("emptyMessage").and_then(Value::as_str).map(str::to_string),
+        },
+        "plainJson" => Schema::PlainJson {
+            message: message(),
+            max_depth: limit("maxDepth").ok_or("maxDepth")? as usize,
+            max_nodes: limit("maxNodes").ok_or("maxNodes")? as usize,
+        },
         "dispatch" => Schema::Dispatch { key: value.get("key").and_then(Value::as_str).ok_or("key")?.to_string(), cases: pairs("cases")?, message: message() },
         "record" => Schema::Record {
             key: sub("key")?,
@@ -233,7 +266,8 @@ impl Schema {
     /// Runs the check; `None` is a missing key (`undefined` in TypeScript).
     pub fn decode(&self, value: Option<&Value>) -> Result<Value> {
         match self {
-            Schema::Text(max) => match value.and_then(Value::as_str) {
+            Schema::Text(max, empty_message) => match value.and_then(Value::as_str) {
+                Some("") if empty_message.is_some() => Err(fail(empty_message.as_deref().unwrap_or_default())),
                 Some(text) if utf16_len(text) <= *max => Ok(text.into()),
                 _ => Err(fail("Invalid admin text.")),
             },
@@ -257,10 +291,23 @@ impl Schema {
                 Some(Value::Null) => Ok(Value::Null),
                 other => inner.decode(other),
             },
-            Schema::List(inner, max, message) => match value.and_then(Value::as_array) {
-                Some(items) if items.len() <= *max => Ok(Value::Array(items.iter().map(|item| inner.decode(Some(item))).collect::<Result<_>>()?)),
+            Schema::List { inner, max, message, empty_message } => match value.and_then(Value::as_array) {
+                Some(items) if items.len() <= *max => {
+                    let decoded = items.iter().map(|item| inner.decode(Some(item))).collect::<Result<Vec<_>>>()?;
+                    match empty_message {
+                        Some(text) if decoded.is_empty() => Err(fail(text)),
+                        _ => Ok(Value::Array(decoded)),
+                    }
+                }
                 _ => Err(fail(message.as_deref().unwrap_or("Invalid admin list."))),
             },
+            Schema::PlainJson { message, max_depth, max_nodes } => {
+                let mut nodes = 0;
+                match value {
+                    Some(value) => plain_json(value, &mut nodes, 0, *max_depth, *max_nodes).ok_or_else(|| fail(message)),
+                    None => Err(fail(message)),
+                }
+            }
             Schema::Dispatch { key, cases, message } => {
                 let name = value.and_then(Value::as_object).and_then(|map| map.get(key)).and_then(Value::as_str);
                 match name.and_then(|name| cases.iter().find(|(case, _)| case == name)) {
@@ -348,8 +395,8 @@ impl RouteCodec {
     pub fn decode_response(&self, status: u16, value: &Value) -> Result<Value> {
         if status >= 400 {
             let envelope = Schema::Fields {
-                required: vec![("error".into(), Schema::Text(100_000))],
-                optional: vec![("code".into(), Schema::Text(128))],
+                required: vec![("error".into(), Schema::Text(100_000, None))],
+                optional: vec![("code".into(), Schema::Text(128, None))],
             };
             return envelope.decode(Some(value));
         }
