@@ -8,6 +8,7 @@
 
 pub mod acp;
 pub mod codex;
+pub mod models;
 pub mod process;
 pub mod releases;
 pub mod rpc;
