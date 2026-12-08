@@ -17,10 +17,10 @@ Crate `crates/team` (lib `codebot_team`, bin `team-probe`), adapter `src/main/ru
 
 ## Done in the third round (step 1: the 72 pending routes)
 - 64 of the 72 now covered (577 of 594 route codecs, about 57k TS-recorded cases): see team-plan.md section 3. `jsdate.rs` (JS `Date.parse` validity), `wire_native.rs` (hand-ported leaves), ops `textPattern`, `kindSwitch`, `okSwitch`. Audit route counted as hand-ported (`audit.rs`).
-- Left of step 1: 8 routes in `data/wire-pending.txt` (conversation projection codecs, routines-once/update needs the v1 adapter).
+- Step 2 done: the 9 hand-written codecs (agent-tasks/from-queued-message, agent-threads/{branch,send-reply,send-with-files,start-with-files}, workflows/github/run-last-event, host/update/{check,start,status}) are covered through the tables (response tree of the route they reuse; ops `truncList`, `blankText`, `withField`, `fieldEquals`). 589 of 594 routes, about 58.5k TS-recorded cases.
+- Left: 5 routes in `data/wire-pending.txt` (conversation snapshot projection codecs; routines-once/update needs the v1 adapter).
 
-## Not done
-- 9 hand-written codecs (see team-plan.md section 3). The version adapters (v1..v10 HTTP shapes of core routes, ~12k TS lines) are not ported.
+## Not done The version adapters (v1..v10 HTTP shapes of core routes, ~12k TS lines) are not ported.
 - All other route groups, the host loop (`team-api-server.ts`), WebSocket events, TeamStore persistence, WebRTC (peer, Signal client), team-client.
 - No wiring in `codebot-core` or `index.ts` (shared files untouched).
 

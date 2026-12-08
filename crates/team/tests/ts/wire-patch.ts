@@ -87,6 +87,16 @@ export function patchSource(text: string): string {
       if (listed) { edits.push({ start: m.index, end: close + 1, replacement: `__W.exact(${listed[1]}, (${b[4]}), ${b[3]}, ${fn})` }); continue; }
       if (names.length && names.length === joined.length) { edits.push({ start: m.index, end: close + 1, replacement: `__W.exact([${names.join(", ")}], (${b[4]}), ${b[3]}, ${fn})` }); continue; }
     }
+    // a list cut to its first N items
+    b = body.match(new RegExp(`^if \\(!Array\\.isArray\\(${v}\\)\\) throw new Error\\(("[^"]*")\\); return ${v}\\.slice\\(0, ([\\w_]+)\\)\\.map\\((\\w+)\\);$`));
+    if (b) { edits.push({ start: m.index, end: close + 1, replacement: `__W.truncList(${b[3]}, ${b[2]}, ${b[1]}, ${fn})` }); continue; }
+    // a message with text and attachment drafts: not blank text without drafts (optionally behind an exact-keys guard)
+    b = body.match(new RegExp(`^(?:if \\(!isDynamicRecord\\(${v}\\) \\|\\| Object\\.keys\\(${v}\\)\\.some\\(\\((\\w+)\\) => !(\\w+)\\.includes\\(\\1\\)\\)\\) throw new Error\\(("[^"]*")\\); )?const value = (\\w+)\\(${v}\\); if \\(!isDynamicRecord\\(value\\) \\|\\| typeof value\\.text !== "string" \\|\\| !Array\\.isArray\\(value\\.attachmentDraftIds\\)\\) throw new Error\\(("[^"]*")\\); if \\(!value\\.text\\.trim\\(\\) && value\\.attachmentDraftIds\\.length === 0\\) throw new Error\\(("[^"]*")\\); return value;$`));
+    if (b && b[5] === b[6]) {
+      const inner = `__W.blankText(${b[4]}, ${b[5]}, (${v}) => ${b[4]}(${v}))`;
+      edits.push({ start: m.index, end: close + 1, replacement: b[2] ? `__W.exact(${b[2]}, ${inner}, ${b[3]}, ${fn})` : `__W.blankText(${b[4]}, ${b[5]}, ${fn})` });
+      continue;
+    }
     // `pattern(expression, maximum)`: text up to a length, then a regular expression
     b = body.match(new RegExp(`^const text = string\\((\\w+)\\)\\(${v}\\); if \\(typeof text !== "string" \\|\\| !(\\w+)\\.test\\(text\\)\\) throw new Error\\(("[^"]*")\\); return text;$`));
     if (b) { edits.push({ start: m.index, end: close + 1, replacement: `__W.textPattern(${b[1]}, ${b[2]}, ${b[3]}, ${fn})` }); continue; }

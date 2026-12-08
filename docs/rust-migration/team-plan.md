@@ -40,17 +40,17 @@ Not decided by this crate: when to drop a version. That is a product decision (D
 Fixture recorder: `crates/team/tests/ts/record-team.ts` (bun). It also writes `data/capability-registry.json`.
 Numbers print like JavaScript (`1e+21`, `1e-7`, integer-like keys first) in `js.rs`.
 
-### Per-route body codecs (`wire.rs`): 577 of 594 routes done
+### Per-route body codecs (`wire.rs`): 589 of 594 routes done (incl. audit)
 
 The optional routes (`optional-routes.ts`: 594 routes in 150 `*-v1.ts` feature files, one wire for every protocol version that announces the capability) are decoder trees built from `admin-wire.ts` combinators. `crates/team/tests/ts/record-wire.ts` loads a temporary copy of `packages/contracts/src` in which the combinators and the leaf closures keep their arguments (`wire-patch.ts` rewrites the recognised closure shapes in the copy only), writes every tree to `data/wire-schemas.json`, and records request and response results (value, error text, key order) of the REAL decoder (`optionalRouteCodec`) for generated valid and mutated inputs into `tests/fixtures/wire-<group>.json` (about 51k cases, every route has accepted and rejected cases). `wire.rs` is one interpreter for those trees; `tests/wire.rs` replays every case and compares the JSON text.
 
 Groups (same order as section 5): host-info (20 routes), members-access (4), agent-settings (72), conversation (39), providers-models (113), channels-connectors-vault-browser (110), workflows-routines-projects-crm (79), host-admin-misc (76).
 
-**Remaining (17 routes):**
-- 8 routes in `data/wire-pending.txt`: agent-tasks/{list,read,start}, agent-threads/{list-archived,read-older}, message-pins/read-thread, messages/search-threads (leaves call the conversation projection `projectProviderAwareConversation*`, `queuedMessage`, `start`/`read`: they need the conversation snapshot codec), and routines-once/update (its `releasedSchedule` runs the v1 HTTP decoder of `/v1/agents/channel/routines`: needs the v1 adapter).
+**Remaining (5 routes + version adapters):**
+- 5 routes in `data/wire-pending.txt`: agent-tasks/read, agent-threads/read-older, message-pins/read-thread, messages/search-threads (leaves call the conversation snapshot projection `projectProviderAwareConversation*`, `toWireAgentKeys`, `withConversation*`: they need the conversation snapshot codec, part of the version adapters), and routines-once/update (its `releasedSchedule` runs the v1 HTTP decoder of `/v1/agents/channel/routines`: needs the v1 adapter).
 - `/v1/admin/host/audit` is ported by hand in `src/audit.rs` (own fixtures), so the table recorder skips it.
+- The 9 formerly hand-written codecs are done through the table form (their responses reuse the tree of another route: `RESPONSE_FROM` in `record-wire.ts`; new ops `truncList`, `blankText`, `withField`, `fieldEquals`).
 - Done in the third round (64 routes): new ops `textPattern`, `kindSwitch`, `okSwitch`, `check.dateParse` and `native` (hand-ported closures in `src/wire_native.rs`, named in `tests/ts/wire-leaves.ts` `bySource`, with hand-listed sample inputs); `Date.parse` (V8 ISO and legacy parser) in `src/jsdate.rs`, checked against 18k JS-recorded texts (`tests/jsdate.rs`, `tests/ts/record-date.ts`). Texts without a time zone are read as UTC (JS: local time): differs only at the +-8.64e15 ms edge.
-- 9 hand-written codecs without the table form: `/v1/agent-tasks/from-queued-message`, `/v1/agent-threads/{branch,send-reply,send-with-files,start-with-files}`, `/v1/workflows/github/run-last-event`, `/v1/host/update/{check,start,status}`.
 - The version adapters of the core routes (agents, conversations, providers; `v1.ts` HTTP part, `provider-aware-codec.ts` HTTP contracts, `vN-adapter.ts`, `vN-webrtc-adapter.ts`, `http-codecs.ts`, `side-routes.ts`; about 12k lines): not started. They convert the current shape to the shape of protocol v1, v3..v8 (provider-aware keys, dropped fields). Port them per route with the route itself, with fixtures from `team-protocol/fixtures/*`.
 
 ## 4. Auth model (as implemented in TS, kept as is)

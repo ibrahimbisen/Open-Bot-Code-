@@ -187,6 +187,14 @@ pub enum Schema {
     Check(Box<Check>),
     /// `string(max)` then a pattern: too long or not text is "Invalid admin text.", a mismatch is the own message.
     TextPattern { max: usize, regex: Regex, message: String },
+    /// An array of which only the first `max` items are decoded (the rest is dropped); not an array: the message.
+    TruncList { inner: Box<Schema>, max: usize, message: String },
+    /// The inner decoder, then: a text that is blank with no attachment draft is refused.
+    BlankText { inner: Box<Schema>, message: String },
+    /// The inner decoder's object plus one more key decoded from the same input key.
+    WithField { inner: Box<Schema>, key: String, value: Box<Schema>, message: String },
+    /// The inner decoder, then the decoded object's `key` must equal this text.
+    FieldEquals { inner: Box<Schema>, key: String, equals: String, message: String },
     /// `value.kind === kind` takes `then`, anything else `otherwise`.
     KindSwitch { kind: String, then: Box<Schema>, otherwise: Box<Schema> },
     /// `value.ok === true` takes `yes`, `value.ok === false` takes `no`, else the message.
@@ -271,6 +279,10 @@ fn parse(value: &Value) -> std::result::Result<Schema, String> {
             regex: js_regex(value.get("regex").and_then(Value::as_str).ok_or("regex")?, value.get("regexFlags").and_then(Value::as_str).unwrap_or_default())?,
             message: message(),
         },
+        "truncList" => Schema::TruncList { inner: sub("inner")?, max: limit("max").ok_or("max")? as usize, message: message() },
+        "blankText" => Schema::BlankText { inner: sub("inner")?, message: message() },
+        "withField" => Schema::WithField { inner: sub("inner")?, key: value.get("key").and_then(Value::as_str).ok_or("key")?.to_string(), value: sub("value")?, message: message() },
+        "fieldEquals" => Schema::FieldEquals { inner: sub("inner")?, key: value.get("key").and_then(Value::as_str).ok_or("key")?.to_string(), equals: value.get("equals").and_then(Value::as_str).ok_or("equals")?.to_string(), message: message() },
         "kindSwitch" => Schema::KindSwitch { kind: value.get("kind").and_then(Value::as_str).ok_or("kind")?.to_string(), then: sub("then")?, otherwise: sub("otherwise")? },
         "okSwitch" => Schema::OkSwitch { yes: sub("yes")?, no: sub("no")?, message: message() },
         "native" => {
@@ -402,6 +414,28 @@ impl Schema {
                 }
                 _ => Err(fail("Invalid admin text.")),
             },
+            Schema::TruncList { inner, max, message } => match value.and_then(Value::as_array) {
+                Some(items) => items.iter().take(*max).map(|item| inner.decode(Some(item))).collect::<Result<Vec<_>>>().map(Value::Array),
+                None => Err(fail(message)),
+            },
+            Schema::BlankText { inner, message } => {
+                let decoded = inner.decode(value)?;
+                let ok = decoded.as_object().and_then(|m| Some((m.get("text")?.as_str()?, m.get("attachmentDraftIds")?.as_array()?)));
+                match ok {
+                    Some((text, drafts)) if !text.trim_matches(js_space).is_empty() || !drafts.is_empty() => Ok(decoded),
+                    _ => Err(fail(message)),
+                }
+            }
+            Schema::WithField { inner, key, value: extra, message } => {
+                let decoded = inner.decode(value)?;
+                let (Value::Object(mut map), Some(input)) = (decoded, value.and_then(Value::as_object)) else { return Err(fail(message)) };
+                map.insert(key.clone(), extra.decode(input.get(key))?);
+                Ok(Value::Object(map))
+            }
+            Schema::FieldEquals { inner, key, equals, message } => {
+                let decoded = inner.decode(value)?;
+                if decoded.get(key).and_then(Value::as_str) == Some(equals.as_str()) { Ok(decoded) } else { Err(fail(message)) }
+            }
             Schema::KindSwitch { kind, then, otherwise } => {
                 if value.and_then(Value::as_object).and_then(|m| m.get("kind")).and_then(Value::as_str) == Some(kind.as_str()) {
                     then.decode(value)

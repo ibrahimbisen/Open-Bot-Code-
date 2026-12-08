@@ -52,6 +52,8 @@ export const nonEmptyText = (maximum: number, message: string, fn: any) => tag(f
 export const textPattern = (maximum: number, expression: RegExp, message: string, fn: any) => tag(fn, { op: "textPattern", max: maximum, expression, message });
 export const kindSwitch = (kind: string, thenDecode: any, otherDecode: any, fn: any) => tag(fn, { op: "kindSwitch", kind, then: thenDecode, otherwise: otherDecode });
 export const okSwitch = (yes: any, no: any, message: string, fn: any) => tag(fn, { op: "okSwitch", yes, no, message });
+export const truncList = (decode: any, maximum: number, message: string, fn: any) => tag(fn, { op: "truncList", inner: decode, max: maximum, message });
+export const blankText = (decode: any, message: string, fn: any) => tag(fn, { op: "blankText", inner: decode, message });
 export const empty = fields({});
 const errorEnvelope = fields({ error: string(100_000) }, { code: string(128) });
 export function adminRoute(request: any, response: any) { return { request, response: (status: number, value: any) => (status >= 400 ? errorEnvelope(value) : response(value)), reqD: request, resD: response }; }
@@ -100,6 +102,7 @@ const customRoutes: string[] = [];
 const HAND_PORTED = new Set(["/v1/admin/host/audit"]);
 function toSchema(d: any, path: string): any {
   const s = d?.schema;
+  if (!s && /const task = start\(200, input\); if \(!isDynamicRecord\(task\) \|\| task\.state !== "closed"\)/.test(String(d).replace(/\s+/g, " "))) return { op: "fieldEquals", inner: toSchema(all.get("/v1/agent-tasks/start").resD, path), key: "state", equals: "closed", message: "Invalid archived thread." };
   if (!s) {
     const known = leafByFn.get(d) ?? LEAVES[path] ?? bySource(String(d).replace(/\s+/g, " ")) ?? probePlainJson(d);
     if (!known) { missing.push(path); missingSource.set(path, String(d).replace(/\s+/g, " ")); return { op: "missing" }; }
@@ -119,6 +122,9 @@ function toSchema(d: any, path: string): any {
     case "dispatch": return { op: "dispatch", key: s.key, message: s.message, cases: Object.fromEntries([...s.cases.entries()].map(([k, v]: any) => [k, toSchema(v, path + "|" + k)])) };
     case "record": return { op: "record", limit: s.limit, notObject: s.notObject, tooMany: s.tooMany, key: toSchema(s.keyDecode, path + "{key}"), value: toSchema(s.valueDecode, path + "{}") };
     case "check": { const c = checkSchema(s.spec, path); fnOf.set(c, d); return c; }
+    case "truncList": return { op: "truncList", inner: toSchema(s.inner, path + "[]"), max: s.max, message: s.message };
+    case "blankText": return { op: "blankText", inner: toSchema(s.inner, path), message: s.message };
+    case "withField": return { op: "withField", inner: toSchema(s.inner, path), key: s.key, value: s.value, message: s.message };
     case "kindSwitch": return { op: "kindSwitch", kind: s.kind, then: toSchema(s.then, path + "|then"), otherwise: toSchema(s.otherwise, path + "|else") };
     case "okSwitch": return { op: "okSwitch", message: s.message, yes: toSchema(s.yes, path + "|ok"), no: toSchema(s.no, path + "|fail") };
     case "textPattern": {
@@ -193,6 +199,10 @@ function sample(s: any, depth = 0): unknown[] {
     case "num": return [s.min, s.max, (s.min + s.max) / 2, s.min - 0.5, s.max + 0.5];
     case "literalOr": return [s.literal, ...sample(s.inner, depth)];
     case "exactKeys": return sample(s.inner, depth);
+    case "truncList": return depth > 6 ? [[]] : [[], ...sample(s.inner, depth + 1).slice(0, 2).map((v: unknown) => [v]), [sample(s.inner, depth + 1)[0], sample(s.inner, depth + 1)[0]]];
+    case "blankText": return sample(s.inner, depth).flatMap((x: any) => (x && typeof x === "object" ? [x, { ...x, text: " \t " }, { ...x, text: "", attachmentDraftIds: ["d"] }, { ...x, text: " ", attachmentDraftIds: ["d"] }, { ...x, text: "", attachmentDraftIds: [] }] : [x]));
+    case "withField": return sample(s.inner, depth + 1).map((x: any) => (x && typeof x === "object" ? { ...x, [s.key]: sample(s.value, depth + 1)[0] } : x));
+    case "fieldEquals": return sample(s.inner, depth + 1).flatMap((x: any) => (x && typeof x === "object" ? [x, { ...x, [s.key]: s.equals }] : [x]));
     case "kindSwitch": return [...sample(s.then, depth + 1).map((x) => (x && typeof x === "object" ? { ...(x as object), kind: s.kind } : x)), ...sample(s.otherwise, depth + 1)];
     case "okSwitch": return [...sample(s.yes, depth + 1), ...sample(s.no, depth + 1), { ok: true }, { ok: false }, { ok: 1 }];
     case "check": case "textPattern": case "native": return validPool(s);
@@ -233,6 +243,15 @@ function mutations(s: any, v: any, depth = 0): unknown[] {
       break;
     case "exactKeys": out.push(...mutations(s.inner, v, depth)); if (v && typeof v === "object") out.push({ ...v, zzz: 1 }); break;
     case "literalOr": out.push(...mutations(s.inner, v, depth)); break;
+    case "truncList":
+      if (Array.isArray(v) && v.length) { for (const m of mutations(s.inner, v[0], depth + 1).slice(0, 24)) out.push([m, ...v.slice(1)]); out.push(Array.from({ length: s.max + 1 }, () => v[0]), Array.from({ length: s.max }, () => v[0])); }
+      break;
+    case "blankText": out.push(...mutations(s.inner, v, depth)); break;
+    case "withField":
+      out.push(...mutations(s.inner, v, depth + 1));
+      if (v && typeof v === "object") for (const m of mutations(s.value, v[s.key], depth + 1).slice(0, 30)) out.push({ ...v, [s.key]: m });
+      break;
+    case "fieldEquals": out.push(...mutations(s.inner, v, depth + 1)); if (v && typeof v === "object") out.push({ ...v, [s.key]: "running" }, { ...v, [s.key]: s.equals }); break;
     case "kindSwitch": out.push(...mutations(s.then, v, depth + 1), ...mutations(s.otherwise, v, depth + 1)); break;
     case "okSwitch": out.push(...mutations(s.yes, v, depth + 1), ...mutations(s.no, v, depth + 1)); break;
     case "plainJson": {
@@ -270,6 +289,23 @@ function pickCases(items: unknown[]): unknown[] {
   return out;
 }
 
+// Routes that answer with the response codec of another route (`{ request, response: other.response }`).
+const BRANCH_LINK = { op: "fields", required: { sourceTaskId: { op: "nullable", inner: { op: "identifier" } }, sourceTitle: { op: "nullable", inner: { op: "string", max: 120 } }, sourceMessageId: { op: "identifier" }, throughMessageId: { op: "identifier" } }, optional: {} };
+const RESPONSE_FROM: Record<string, string> = {
+  "/v1/agent-tasks/from-queued-message": "/v1/agent-tasks/start",
+  "/v1/agent-threads/start-with-files": "/v1/agent-tasks/start",
+  "/v1/agent-threads/send-with-files": "/v1/agent-tasks/send",
+  "/v1/agent-threads/send-reply": "/v1/agent-tasks/send",
+  "/v1/workflows/github/run-last-event": "/v1/workflows/start-run",
+  "/v1/host/update/status": "/v1/admin/host/update/status",
+  "/v1/host/update/check": "/v1/admin/host/update/check",
+  "/v1/host/update/start": "/v1/admin/host/update/start",
+};
+function responseOf(path: string): any {
+  if (path === "/v1/agent-threads/branch") return { schema: { op: "withField", inner: all.get("/v1/agent-tasks/start").resD, key: "branch", value: BRANCH_LINK, message: "Invalid agent thread branch." } };
+  const from = RESPONSE_FROM[path];
+  return from ? all.get(from)?.resD : undefined;
+}
 // ---- main
 const schemas: Record<string, object> = {};
 const fixtures: Record<string, Record<string, unknown>> = {};
@@ -282,10 +318,10 @@ for (const [group, pattern] of GROUPS) {
   for (const path of routes) {
     const c = all.get(path);
     if (HAND_PORTED.has(path)) continue;
-    if (!c.reqD) { customRoutes.push(path); continue; }
+    if (!(c.reqD ?? c.request?.schema) || !(c.resD ?? responseOf(path))) { customRoutes.push(path); continue; }
     const before = missing.length;
-    const request = toSchema(c.reqD, `${path} REQ`);
-    const response = toSchema(c.resD, `${path} RES`);
+    const request = toSchema(c.reqD ?? c.request, `${path} REQ`);
+    const response = toSchema(c.resD ?? responseOf(path), `${path} RES`);
     if (missing.length > before) { pending.push(path); continue; }
     schemas[path] = { request, response };
     (routeGroup[path] = group);

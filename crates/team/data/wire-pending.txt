@@ -1,7 +1,4 @@
-/v1/agent-tasks/list
 /v1/agent-tasks/read
-/v1/agent-tasks/start
-/v1/agent-threads/list-archived
 /v1/agent-threads/read-older
 /v1/message-pins/read-thread
 /v1/messages/search-threads
