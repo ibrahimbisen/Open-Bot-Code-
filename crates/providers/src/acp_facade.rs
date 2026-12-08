@@ -8,15 +8,19 @@
 //! model discovery (probe session, effort sweep, `model/list`), resume/load of stored sessions and
 //! their history (`thread/read`), MCP servers handed to sessions, steering (by prompt, or by the
 //! agent's steering extension), and the stall clock of a turn.
-//! Left to the TS client (not ported): config option writes (model/effort on `thread/start`),
-//! background wake turns, process restart after a lost sign-in, unprompted turns, restore recovery
-//! per flavor (OpenCode list-sessions retries), the MCP bridge of the app's own tools, and
-//! `unreadSteers` bookkeeping.
+//! Also here: sign-in state and `account/read` (`apply.rs` holds the config writes), config writes
+//! (model/effort on open and on each turn, session settings), slash command announcements, images and
+//! attached files in prompts, and the app's own MCP bridge (servers handed in, bridge tool calls
+//! allowed without a card).
+//! Left to the TS client (not ported): background wake turns, unprompted turns, restore recovery
+//! per flavor (OpenCode list-sessions retries), `unreadSteers` bookkeeping, `unlisted` models,
+//! confinement, the saved sign-in checks (`savedSignInCheck`, `savedKeyRefusedMessage`,
+//! `authBlockedMessage`), and the provider specific account and rate limit readers.
 //! Conformance: `tests/acp_facade.rs` replays `tests/fixtures/acp-updates.cases.json` through a live
 //! facade against a scripted in-process agent; `tests/acp_session.rs` replays the TS client's wire
 //! traces (`tests/fixtures/ts-session-*.jsonl`) for discovery, resume, history, MCP, steering, stall.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -38,10 +42,15 @@ use crate::acp_flavor::{
     still_starting, text,
 };
 use crate::acp_history::{Fragment, HistoryReplay, assemble_turns};
+use crate::acp_failure::is_authentication_error;
+use crate::acp_flavor::sign_in_unusable;
+use crate::acp_prompt::{MEDIA_BASE64_BYTES, PromptMedia, prompt_blocks};
 use crate::acp_steering::{session_steers, steer_outcome, steer_request};
 use crate::acp_turn::{Notification, TurnMapper, TurnOptions};
 use crate::codex::ClientError;
 use crate::rpc::RpcError;
+
+mod apply;
 
 /// Default time without any agent message before a turn is ended (`ACP_TURN_STALL_MS`).
 const DEFAULT_TURN_STALL: Duration = Duration::from_secs(5 * 60);
@@ -72,6 +81,20 @@ pub struct FacadeOptions {
     pub steer_first_update: Duration,
     /// Name shown for the provider.
     pub label: String,
+    /// The provider id in `account/read` (`account.type`).
+    pub provider: String,
+    /// An agent without models is still usable (`allowNoModels`). Default true here; the app host sends the real value.
+    pub allow_no_models: bool,
+    /// An agent that lists no models is signed out (`noModelsWhenSignedOut`).
+    pub no_models_when_signed_out: bool,
+    /// The text of the sign-in failure (`signInMessage`).
+    pub sign_in_message: String,
+    /// `account/read` answer details, `{email, planType}` (the TS `readAccount`).
+    pub account: Option<Value>,
+    /// `authenticate` with this method after `initialize` when the agent lists it (Gemini API key).
+    pub authenticate: Option<String>,
+    /// Flavor values that differ from the flavor's own (tests with a changed TS flavor object).
+    pub flavor_overrides: Vec<(String, Value)>,
 }
 
 impl Default for FacadeOptions {
@@ -84,6 +107,13 @@ impl Default for FacadeOptions {
             discovery_timeout: Duration::from_secs(30),
             steer_first_update: Duration::from_secs(3 * 60),
             label: String::new(),
+            provider: "acp".into(),
+            allow_no_models: true,
+            no_models_when_signed_out: false,
+            sign_in_message: String::new(),
+            account: None,
+            authenticate: None,
+            flavor_overrides: Vec::new(),
         }
     }
 }
@@ -94,6 +124,28 @@ pub struct OpenParams {
     pub cwd: String,
     /// `runtimeWorkspaceRoots`.
     pub workspace_roots: Vec<String>,
+    /// Model and effort of the thread (config writes after the session opened).
+    pub model: Option<String>,
+    pub effort: Option<String>,
+    /// `dynamicTools`: the app's own tool namespaces (names decide which permission cards are skipped).
+    pub dynamic_tools: Vec<Value>,
+    /// MCP servers in ACP form for this thread, instead of [`FacadeOptions::mcp_servers`].
+    pub mcp_servers: Option<Vec<Value>>,
+    /// The app's own MCP bridge servers (`{type:"http", name, url, headers}`), sent after the other servers.
+    pub bridge_servers: Vec<Value>,
+}
+
+/// What a turn needs besides its prompt blocks.
+#[derive(Debug, Clone, Default)]
+pub struct TurnParams {
+    pub blocks: Value,
+    pub model: Option<String>,
+    pub effort: Option<String>,
+    /// `sessionSettings`: config id to value.
+    pub session_settings: Option<serde_json::Map<String, Value>>,
+    pub answer_optional: bool,
+    /// `clientTurnId` or `clientUserMessageId`.
+    pub turn_id: Option<String>,
 }
 
 /// What the app receives.
@@ -117,6 +169,15 @@ struct Thread {
     waiting: usize,
     /// Answers of steering prompts still to come.
     steer_replies: VecDeque<Reply>,
+    /// The model the session runs now (`currentModelId`).
+    current_model: Option<String>,
+    /// Config ids whose last write failed (`setsConfigOnlyOnChange` flavors write them again).
+    unconfirmed: HashSet<String>,
+    /// `dynamicTools` of the thread.
+    dynamic_tools: Vec<Value>,
+    workspace_roots: Vec<String>,
+    /// A turn is being prepared (config writes), no other turn may start.
+    opening: bool,
 }
 
 enum Pending {
@@ -141,6 +202,10 @@ struct Inner {
     threads: Mutex<HashMap<String, Arc<Mutex<Thread>>>>,
     replays: Mutex<HashMap<String, Replay>>,
     pending: Mutex<HashMap<String, Pending>>,
+    signed_in: Mutex<bool>,
+    account: Mutex<Option<Value>>,
+    /// State shared by the config writes of all threads (`AcpConfiguration` fields).
+    config: Mutex<apply::SharedConfig>,
     out: mpsc::UnboundedSender<FacadeEvent>,
     barrier: mpsc::UnboundedSender<oneshot::Sender<()>>,
     next_request: AtomicU64,
@@ -150,6 +215,19 @@ struct Inner {
 #[derive(Clone)]
 pub struct AcpFacade {
     inner: Arc<Inner>,
+}
+
+/// `isDynamicToolNamespace`.
+fn is_dynamic_namespace(value: &Value) -> bool {
+    value.get("type").and_then(Value::as_str) == Some("namespace")
+        && value.get("name").is_some_and(Value::is_string)
+        && value.get("tools").and_then(Value::as_array).is_some_and(|tools| {
+            tools.iter().all(|tool| {
+                tool.get("type").and_then(Value::as_str) == Some("function")
+                    && tool.get("name").is_some_and(Value::is_string)
+                    && tool.get("inputSchema").is_some_and(Value::is_object)
+            })
+        })
 }
 
 fn message_error(text: impl Into<String>) -> ClientError {
@@ -182,11 +260,15 @@ impl AcpFacade {
     ) -> (AcpFacade, mpsc::UnboundedReceiver<FacadeEvent>) {
         let (out, out_rx) = mpsc::unbounded_channel();
         let (barrier, barrier_rx) = mpsc::unbounded_channel();
+        let account = options.account.clone();
         let inner = Arc::new(Inner {
             client,
             flavor,
             label: options.label.clone(),
             options,
+            signed_in: Mutex::new(false),
+            account: Mutex::new(account),
+            config: Mutex::new(apply::SharedConfig::default()),
             initialization: Mutex::new(None),
             models: Mutex::new(Vec::new()),
             answered_efforts: Mutex::new(HashMap::new()),
@@ -246,13 +328,19 @@ impl AcpFacade {
                     replay.fragments.extend(fragments);
                     return;
                 }
-                let Some(thread) = self.thread(&session_id) else { return };
+                let Some(thread) = self.thread(&session_id) else {
+                    self.announce_commands(&session_id, &update);
+                    return;
+                };
                 let mut thread = thread.lock().unwrap();
                 thread.last_activity = Instant::now();
                 if let Some(mapper) = thread.mapper.as_mut() {
                     let notes = mapper.update(&update);
                     drop(thread);
                     self.emit_all(notes);
+                } else {
+                    drop(thread);
+                    self.announce_commands(&session_id, &update);
                 }
             }
             AcpEvent::Request { id, method, params } => self.handle_request(id, &method, params),
@@ -260,6 +348,69 @@ impl AcpFacade {
             AcpEvent::Diagnostic(text) => self.emit(FacadeEvent::Diagnostic(text)),
             AcpEvent::Exit { message, detail } => self.emit(FacadeEvent::Exit { message, detail }),
         }
+    }
+
+    /// `available_commands_update` outside a turn (a turn's mapper announces its own): the slash command list.
+    fn announce_commands(&self, session_id: &str, update: &Value) {
+        if update.get("sessionUpdate").and_then(Value::as_str) != Some("available_commands_update") {
+            return;
+        }
+        let commands = crate::acp_slash::decode_acp_available_commands(&crate::acp_slash::sdk_available_commands(update.get("availableCommands").unwrap_or(&Value::Null)));
+        self.emit(FacadeEvent::Notification(Notification {
+            method: "codebot/slashCommands/updated".into(),
+            params: json!({
+                "threadId": session_id,
+                "engineVersion": null,
+                "commands": commands,
+                "flags": false,
+                "plugins": [],
+                "hostPlugins": {"project": false, "user": false},
+            }),
+        }));
+    }
+
+    /// A flavor flag, unless the options override it.
+    fn flag(&self, name: &str) -> Value {
+        match self.inner.options.flavor_overrides.iter().find(|(key, _)| key == name) {
+            Some((_, value)) => value.clone(),
+            None => flavor_flag(self.inner.flavor, name),
+        }
+    }
+
+    /// `callsBridgeTool`: the permission request is for one of the app's own tools.
+    fn calls_bridge_tool(thread: &Thread, tool_call: &Value, kind: &str, facts: &crate::acp_turn::ToolFacts, names_server: bool) -> bool {
+        let raw = tool_call.get("rawInput").filter(|v| !v.is_null()).or(facts.raw_input.as_ref());
+        let input = raw.and_then(Value::as_object);
+        if kind == "file-change" || input.is_some_and(|i| i.contains_key("CommandLine")) {
+            return false;
+        }
+        let tools_of = |namespace: &Value| -> Vec<String> {
+            namespace
+                .get("tools")
+                .and_then(Value::as_array)
+                .map(|tools| tools.iter().filter_map(|t| t.get("name").and_then(Value::as_str).map(str::to_string)).collect())
+                .unwrap_or_default()
+        };
+        if names_server && let Some(input) = input.filter(|i| i.contains_key("ServerName")) {
+            return thread.dynamic_tools.iter().any(|namespace| {
+                namespace.get("name") == input.get("ServerName") && tools_of(namespace).iter().any(|tool| Some(tool.as_str()) == input.get("ToolName").and_then(Value::as_str))
+            });
+        }
+        if kind != "permissions" {
+            return false;
+        }
+        let title = tool_call.get("title").filter(|v| !v.is_null()).and_then(Value::as_str).or(facts.title.as_deref());
+        let Some(title) = title else { return false };
+        let title = crate::acp_config::js_trim(title);
+        let title = title.strip_suffix('?').unwrap_or(title);
+        thread.dynamic_tools.iter().any(|namespace| {
+            let name = namespace.get("name").and_then(Value::as_str).unwrap_or("");
+            tools_of(namespace).iter().any(|tool| {
+                [format!("{name}__{tool}"), format!("Run mcp_{name}_{tool}"), format!("mcp__{name}__{tool}"), format!("mcp_{name}.{tool}")]
+                    .iter()
+                    .any(|candidate| candidate == title)
+            })
+        })
     }
 
     fn handle_request(&self, acp_id: Value, method: &str, params: Value) {
@@ -277,16 +428,40 @@ impl AcpFacade {
                     let cwd = thread.cwd.clone();
                     let mapper = thread.mapper.as_ref().filter(|m| !m.is_stopped() && !m.is_completing())?;
                     let id = params.get("toolCall").and_then(|c| c.get("toolCallId")).and_then(Value::as_str).unwrap_or("");
+                    let facts = mapper.tool_facts(id);
+                    let call = params.get("toolCall").cloned().unwrap_or(Value::Null);
+                    let tool_kind = call.get("kind").and_then(Value::as_str).or(facts.kind.as_deref()).unwrap_or("");
+                    let kind = match tool_kind {
+                        "execute" => "command",
+                        "edit" | "delete" | "move" => "file-change",
+                        _ => "permissions",
+                    };
+                    if self.flag("bridgeToolsWithoutCard") == json!(true)
+                        && Self::calls_bridge_tool(&thread, &call, kind, &facts, self.flag("mcpCallInputNamesServer") == json!(true))
+                        && let Some(allow) = params
+                            .get("options")
+                            .and_then(Value::as_array)
+                            .and_then(|options| options.iter().find(|o| o.get("kind").and_then(Value::as_str) == Some("allow_once")))
+                    {
+                        return Some(Err(allow.get("optionId").cloned().unwrap_or(Value::Null)));
+                    }
                     let request = approval_request(
                         &params,
-                        &PermissionContext { turn_id: mapper.turn_id(), facts: mapper.tool_facts(id), cwd: Some(&cwd), confine: false },
+                        &PermissionContext { turn_id: mapper.turn_id(), facts, cwd: Some(&cwd), confine: false },
                     );
                     thread.waiting += 1;
-                    Some(request)
+                    Some(Ok(request))
                 });
-                let Some(request) = request else {
-                    let _ = client.respond(acp_id, json!({"outcome": {"outcome": "cancelled"}}));
-                    return;
+                let request = match request {
+                    None => {
+                        let _ = client.respond(acp_id, json!({"outcome": {"outcome": "cancelled"}}));
+                        return;
+                    }
+                    Some(Err(option_id)) => {
+                        let _ = client.respond(acp_id, json!({"outcome": {"outcome": "selected", "optionId": option_id}}));
+                        return;
+                    }
+                    Some(Ok(request)) => request,
                 };
                 let id = self.new_request_id();
                 let options = params.get("options").cloned().unwrap_or(Value::Null);
@@ -408,19 +583,90 @@ impl AcpFacade {
 
     // ----- start and model discovery -----
 
-    /// `initialize` and the first model discovery. Safe to call again; does nothing once initialized.
+    /// `initialize`, the sign-in step, and the first model discovery. Safe to call again; does nothing once
+    /// initialized. An agent that says the user is signed out does not fail here: the facade is then
+    /// signed out (`account/read` answers no account, threads cannot start).
     pub async fn initialize(&self) -> Result<(), ClientError> {
         if self.initialization().is_some() {
             return Ok(());
         }
         let init = self.inner.client.initialize_as("codebot", "CodeBot", "0.1.0").await?;
-        *self.inner.initialization.lock().unwrap() = Some(init);
+        *self.inner.initialization.lock().unwrap() = Some(init.clone());
+        match self.sign_in_and_discover(&init).await {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                let flavor_error = request_error(&error);
+                let text = error.to_string();
+                let view = match &flavor_error {
+                    Some(request) => FlavorError::Request(request),
+                    None => FlavorError::Other(&text),
+                };
+                if is_authentication_error(&view) {
+                    *self.inner.signed_in.lock().unwrap() = false;
+                    return Ok(());
+                }
+                if let Some(unusable) = flavor_error.as_ref().and_then(|request| sign_in_unusable(self.inner.flavor, request)) {
+                    return Err(message_error(unusable));
+                }
+                Err(error)
+            }
+        }
+    }
+
+    async fn sign_in_and_discover(&self, init: &Value) -> Result<(), ClientError> {
+        if let Some(method) = &self.inner.options.authenticate
+            && init
+                .get("authMethods")
+                .and_then(Value::as_array)
+                .is_some_and(|methods| methods.iter().any(|m| m.get("id").and_then(Value::as_str) == Some(method)))
+        {
+            self.inner.client.request("authenticate", json!({"methodId": method})).await?;
+        }
         let mut discovered = self.discover_models().await;
-        if matches!(&discovered, Ok(models) if models.is_empty()) && no_models_after_retry(self.inner.flavor).is_some() {
+        if let Err(error) = &discovered
+            && request_error(error).is_some_and(|request| sign_in_unusable(self.inner.flavor, &request).is_some())
+        {
             discovered = self.discover_models().await;
         }
-        *self.inner.models.lock().unwrap() = discovered?;
+        let after_retry = no_models_after_retry(self.inner.flavor);
+        if matches!(&discovered, Ok(models) if models.is_empty()) && after_retry.is_some() {
+            discovered = self.discover_models().await;
+        }
+        let models = discovered?;
+        let empty = models.is_empty();
+        *self.inner.models.lock().unwrap() = models;
+        if empty && self.inner.options.no_models_when_signed_out {
+            *self.inner.signed_in.lock().unwrap() = false;
+            return Ok(());
+        }
+        if empty && !self.inner.options.allow_no_models {
+            return Err(message_error(after_retry.unwrap_or(text::NO_MODELS)));
+        }
+        *self.inner.signed_in.lock().unwrap() = true;
         Ok(())
+    }
+
+    fn is_signed_in(&self) -> bool {
+        *self.inner.signed_in.lock().unwrap()
+    }
+
+    fn require_signed_in(&self) -> Result<(), ClientError> {
+        if self.is_signed_in() { Ok(()) } else { Err(message_error(self.inner.options.sign_in_message.clone())) }
+    }
+
+    /// Replace the account details of `account/read` (`email`, `planType`).
+    pub fn set_account(&self, account: Option<Value>) {
+        *self.inner.account.lock().unwrap() = account;
+    }
+
+    /// `account/read`: no account while signed out.
+    pub fn account_read(&self) -> Value {
+        if !self.is_signed_in() {
+            return json!({"account": null, "requiresOpenaiAuth": false});
+        }
+        let account = self.inner.account.lock().unwrap().clone().unwrap_or(Value::Null);
+        let field = |key: &str| account.get(key).filter(|v| !v.is_null()).cloned().unwrap_or(Value::Null);
+        json!({"account": {"type": self.inner.options.provider, "email": field("email"), "planType": field("planType")}, "requiresOpenaiAuth": false})
     }
 
     /// The models of the last discovery.
@@ -537,12 +783,40 @@ impl AcpFacade {
         *self.inner.initialization.lock().unwrap() = None;
     }
 
-    /// `model/list`: a fresh discovery, then the app's model list.
+    /// `model/list`: a fresh discovery while signed in, then the app's model list. An agent whose flavor
+    /// keeps its models on refresh failures keeps the last list when the refresh fails (not for sign-in errors).
     pub async fn model_list(&self) -> Result<Value, ClientError> {
         self.initialize().await?;
-        let models = self.discover_models().await?;
-        *self.inner.models.lock().unwrap() = models;
+        if self.is_signed_in() {
+            self.refresh_models().await?;
+        }
         Ok(self.model_list_value())
+    }
+
+    async fn refresh_models(&self) -> Result<(), ClientError> {
+        let keeps = flavor_flag(self.inner.flavor, "keepModelsOnRefreshFailure") == json!(true);
+        let outcome = match self.discover_models().await {
+            Ok(models) if models.is_empty() && keeps && !self.inner.options.allow_no_models => Err(message_error(text::NO_MODELS)),
+            other => other,
+        };
+        match outcome {
+            Ok(models) => {
+                *self.inner.models.lock().unwrap() = models;
+                Ok(())
+            }
+            Err(error) => {
+                let flavor_error = request_error(&error);
+                let message = error.to_string();
+                let view = match &flavor_error {
+                    Some(request) => FlavorError::Request(request),
+                    None => FlavorError::Other(&message),
+                };
+                if !keeps || self.inner.models.lock().unwrap().is_empty() || is_authentication_error(&view) {
+                    return Err(error);
+                }
+                Ok(())
+            }
+        }
     }
 
     /// The `model/list` answer for the models known now.
@@ -588,7 +862,9 @@ impl AcpFacade {
             };
             params.insert("additionalDirectories".into(), json!(roots));
         }
-        params.insert("mcpServers".into(), Value::Array(self.inner.options.mcp_servers.clone()));
+        let mut servers = open.mcp_servers.clone().unwrap_or_else(|| self.inner.options.mcp_servers.clone());
+        servers.extend(open.bridge_servers.iter().cloned());
+        params.insert("mcpServers".into(), Value::Array(servers));
         Value::Object(params)
     }
 
@@ -605,8 +881,8 @@ impl AcpFacade {
         field("sessionId") == Some(session) || field("uri") == Some(session) || error.message.contains(session)
     }
 
-    fn register_thread(&self, id: &str, cwd: &str, response: &Value) {
-        let thread = Thread {
+    fn build_thread(&self, cwd: &str, response: &Value, open: &OpenParams) -> Arc<Mutex<Thread>> {
+        Arc::new(Mutex::new(Thread {
             cwd: cwd.to_string(),
             config_options: response.get("configOptions").and_then(Value::as_array).cloned().unwrap_or_default(),
             context_used: None,
@@ -614,33 +890,88 @@ impl AcpFacade {
             last_activity: Instant::now(),
             waiting: 0,
             steer_replies: VecDeque::new(),
-        };
-        self.inner.threads.lock().unwrap().insert(id.to_string(), Arc::new(Mutex::new(thread)));
+            current_model: crate::acp_config::current_model_from_session_setup(response),
+            unconfirmed: HashSet::new(),
+            dynamic_tools: open.dynamic_tools.clone(),
+            workspace_roots: open.workspace_roots.clone(),
+            opening: false,
+        }))
+    }
+
+    fn register_thread(&self, id: &str, cwd: &str, response: &Value) {
+        let thread = self.build_thread(cwd, response, &OpenParams::default());
+        self.inner.threads.lock().unwrap().insert(id.to_string(), thread);
+    }
+
+    /// A failed open: the sign-in problems of the flavor sign the facade out (`authRequiredSignsOut`), and a
+    /// signed out facade answers with the sign-in text.
+    fn open_failed(&self, error: ClientError) -> ClientError {
+        if flavor_flag(self.inner.flavor, "authRequiredSignsOut") == json!(true)
+            && request_error(&error).is_some_and(|e| e.code == -32000)
+        {
+            *self.inner.signed_in.lock().unwrap() = false;
+            self.emit(FacadeEvent::Exit { message: self.inner.options.sign_in_message.clone(), detail: None });
+        }
+        if self.initialization().is_some() && !self.is_signed_in() {
+            return message_error(self.inner.options.sign_in_message.clone());
+        }
+        error
+    }
+
+    fn require_started_signed_in(&self) -> Result<(), ClientError> {
+        if self.initialization().is_some() { self.require_signed_in() } else { Ok(()) }
     }
 
     /// `thread/start`: a new ACP session in `cwd`. Returns the thread (session) id.
     pub async fn thread_start(&self, cwd: &str) -> Result<String, ClientError> {
-        self.thread_start_with(&OpenParams { cwd: cwd.to_string(), workspace_roots: Vec::new() }).await
+        self.thread_start_with(&OpenParams { cwd: cwd.to_string(), ..OpenParams::default() }).await
     }
 
     pub async fn thread_start_with(&self, open: &OpenParams) -> Result<String, ClientError> {
-        let result = self.inner.client.request("session/new", self.session_params(None, open)).await?;
-        let id = result
-            .get("sessionId")
-            .and_then(Value::as_str)
-            .map(str::to_string)
-            .ok_or_else(|| ClientError::History("ACP session/new returned no sessionId.".into()))?;
-        self.register_thread(&id, &open.cwd, &result);
+        self.require_started_signed_in()?;
+        self.open_session(None, open).await.map_err(|error| self.open_failed(error))
+    }
+
+    /// New or restored session, thread record, first config writes.
+    async fn open_session(&self, resume: Option<&str>, open: &OpenParams) -> Result<String, ClientError> {
+        let (id, response) = match resume {
+            None => {
+                let result = self.inner.client.request("session/new", self.session_params(None, open)).await?;
+                let id = result
+                    .get("sessionId")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .ok_or_else(|| ClientError::History("ACP session/new returned no sessionId.".into()))?;
+                (id, result)
+            }
+            Some(id) => (id.to_string(), self.restore(id, open).await?),
+        };
+        let thread = self.build_thread(&open.cwd, &response, open);
+        self.apply_config(&thread, &id, open.model.as_deref(), open.effort.as_deref(), false).await?;
+        self.inner.threads.lock().unwrap().insert(id.clone(), thread);
         Ok(id)
     }
 
     /// `thread/resume`: open a stored session again (`session/resume`, or `session/load` when the agent
     /// only loads). A session the agent does not know is reported as `ACP session not found: <id>`.
+    /// A thread that is open and idle only gets its model and effort written again.
     pub async fn thread_resume(&self, thread_id: &str, open: &OpenParams) -> Result<String, ClientError> {
         self.initialize().await?;
-        let response = self.restore(thread_id, open).await?;
-        self.register_thread(thread_id, &open.cwd, &response);
-        Ok(thread_id.to_string())
+        self.require_signed_in()?;
+        if let Some(held) = self.thread(thread_id) {
+            let same = {
+                let guard = held.lock().unwrap();
+                let roots_changed = self.accepts_additional_directories() && guard.workspace_roots.join("\n") != open.workspace_roots.join("\n");
+                guard.mapper.is_none() && !guard.opening && !roots_changed
+            };
+            if same {
+                return match self.apply_config(&held, thread_id, open.model.as_deref(), open.effort.as_deref(), false).await {
+                    Ok(()) => Ok(thread_id.to_string()),
+                    Err(error) => Err(self.open_failed(error)),
+                };
+            }
+        }
+        self.open_session(Some(thread_id), open).await.map_err(|error| self.open_failed(error))
     }
 
     async fn restore(&self, thread_id: &str, open: &OpenParams) -> Result<Value, ClientError> {
@@ -693,13 +1024,28 @@ impl AcpFacade {
 
     /// `turn/start` with ACP content blocks.
     pub async fn turn_start_blocks(&self, thread_id: &str, blocks: Value) -> Result<String, ClientError> {
+        self.turn_start_with(thread_id, TurnParams { blocks, ..TurnParams::default() }).await
+    }
+
+    /// `turn/start`: settings first (model, effort, session settings), then the prompt.
+    pub async fn turn_start_with(&self, thread_id: &str, params: TurnParams) -> Result<String, ClientError> {
         let thread = self.thread(thread_id).ok_or_else(|| ClientError::NotRunning(format!("Unknown ACP session: {thread_id}")))?;
-        let turn_id = uuid::Uuid::new_v4().to_string();
+        {
+            let mut guard = thread.lock().unwrap();
+            if guard.mapper.is_some() || guard.opening {
+                return Err(message_error(text::TURN_ACTIVE));
+            }
+            guard.opening = true;
+        }
+        let prepared = self.apply_turn_settings(&thread, thread_id, &params).await;
+        if let Err(error) = prepared {
+            thread.lock().unwrap().opening = false;
+            return Err(error);
+        }
+        let turn_id = params.turn_id.clone().unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         let (start, reply) = {
             let mut guard = thread.lock().unwrap();
-            if guard.mapper.is_some() {
-                return Err(ClientError::SessionBusy);
-            }
+            guard.opening = false;
             let mapper = TurnMapper::new(TurnOptions {
                 thread_id: thread_id.to_string(),
                 turn_id: turn_id.clone(),
@@ -707,10 +1053,10 @@ impl AcpFacade {
                 label: self.inner.label.clone(),
                 config_options: guard.config_options.clone(),
                 context_used: guard.context_used,
-                answer_optional: false,
+                answer_optional: params.answer_optional,
             });
             let start = mapper.start();
-            let prompt = json!({"sessionId": thread_id, "prompt": blocks});
+            let prompt = json!({"sessionId": thread_id, "prompt": params.blocks});
             let reply = self.inner.client.send_request("session/prompt", prompt)?;
             guard.mapper = Some(mapper);
             guard.last_activity = Instant::now();
@@ -724,6 +1070,16 @@ impl AcpFacade {
         let turn = turn_id.clone();
         tokio::spawn(async move { facade.finish_turn(session, turn, reply).await });
         Ok(turn_id)
+    }
+
+    /// The prompt blocks for the `input` of a request (`promptBlocks`).
+    pub fn blocks_for(&self, input: &[Value]) -> Result<Value, ClientError> {
+        let override_bytes = self.flag("promptMediaBase64Bytes").as_u64().map(|n| n as usize);
+        let media = PromptMedia {
+            accepts_audio: self.capability(&["agentCapabilities", "promptCapabilities", "audio"]) == Some(json!(true)),
+            base64_bytes: override_bytes.unwrap_or(MEDIA_BASE64_BYTES),
+        };
+        prompt_blocks(input, &media).map(Value::Array).map_err(message_error)
     }
 
     /// True while `turn` is still the open turn of `thread` and not ending.
@@ -851,30 +1207,33 @@ impl AcpFacade {
         let text_of = |key: &str| params.get(key).and_then(Value::as_str).map(str::to_string);
         let required = |key: &str| text_of(key).ok_or_else(|| message_error(format!("{method} needs {key}.")));
         let open = || -> Result<OpenParams, ClientError> {
+            let strings = |key: &str| -> Vec<String> {
+                params.get(key).and_then(Value::as_array).map(|list| list.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default()
+            };
+            let list = |key: &str| params.get(key).and_then(Value::as_array).cloned();
             Ok(OpenParams {
                 cwd: required("cwd")?,
-                workspace_roots: params
-                    .get("runtimeWorkspaceRoots")
-                    .and_then(Value::as_array)
-                    .map(|list| list.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
-                    .unwrap_or_default(),
+                workspace_roots: strings("runtimeWorkspaceRoots"),
+                model: text_of("model").filter(|m| !m.is_empty()),
+                effort: text_of("effort").filter(|m| !m.is_empty()),
+                dynamic_tools: list("dynamicTools").unwrap_or_default().into_iter().filter(is_dynamic_namespace).collect(),
+                mcp_servers: list("codebotMcpServers"),
+                bridge_servers: list("codebotBridgeServers").unwrap_or_default(),
             })
         };
-        let blocks = || -> Result<Value, ClientError> {
-            let mut out = Vec::new();
-            for item in params.get("input").and_then(Value::as_array).into_iter().flatten() {
-                if item.get("type").and_then(Value::as_str) != Some("text") {
-                    return Err(message_error("The Rust ACP facade takes text input only."));
-                }
-                out.push(json!({"type": "text", "text": item.get("text").and_then(Value::as_str).unwrap_or("")}));
-            }
-            Ok(Value::Array(out))
-        };
+        let input = || params.get("input").and_then(Value::as_array).cloned().unwrap_or_default();
         match method {
             "initialize" => {
                 self.initialize().await?;
                 Ok(json!({}))
             }
+            "account/read" => Ok(self.account_read()),
+            "account/rateLimits/read" => {
+                self.initialize().await?;
+                Ok(json!({"rateLimits": null, "rateLimitsByLimitId": null}))
+            }
+            "plugin/list" => Ok(json!({"marketplaces": []})),
+            "thread/compact/start" => Ok(json!({})),
             "model/list" => {
                 if params.get("codebotStartModels").and_then(Value::as_bool) == Some(true) {
                     self.initialize().await?;
@@ -894,23 +1253,41 @@ impl AcpFacade {
             "thread/read" => {
                 let id = required("threadId")?;
                 if params.get("includeTurns").and_then(Value::as_bool) == Some(true) {
-                    let cwd = text_of("cwd").map(|cwd| OpenParams { cwd, workspace_roots: Vec::new() });
+                    let cwd = text_of("cwd").map(|cwd| OpenParams { cwd, ..OpenParams::default() });
                     self.thread_read(&id, cwd.as_ref()).await
                 } else {
                     Ok(json!({"thread": {"id": id, "turns": []}}))
                 }
             }
             "turn/start" => {
-                let id = self.turn_start_blocks(&required("threadId")?, blocks()?).await?;
+                let thread = required("threadId")?;
+                let id = self
+                    .turn_start_with(
+                        &thread,
+                        TurnParams {
+                            blocks: self.blocks_for(&input())?,
+                            model: text_of("model").filter(|m| !m.is_empty()),
+                            effort: text_of("effort").filter(|m| !m.is_empty()),
+                            session_settings: params.get("sessionSettings").and_then(Value::as_object).cloned(),
+                            answer_optional: params.get("answerOptional").and_then(Value::as_bool) == Some(true),
+                            turn_id: text_of("clientTurnId").or_else(|| text_of("clientUserMessageId")),
+                        },
+                    )
+                    .await?;
                 Ok(json!({"turn": {"id": id, "status": "inProgress"}}))
             }
             "turn/steer" => {
-                let id = self.turn_steer(&required("threadId")?, &required("expectedTurnId")?, blocks()?).await?;
+                let id = self.turn_steer(&required("threadId")?, &required("expectedTurnId")?, self.blocks_for(&input())?).await?;
                 Ok(json!({"turnId": id}))
             }
             "turn/interrupt" => {
                 self.turn_interrupt(&required("threadId")?)?;
                 Ok(json!({}))
+            }
+            "codebot/sessionSettings/read" => self.session_settings_read(&required("threadId")?),
+            "codebot/sessionSettings/set" => {
+                let value = params.get("value").cloned().unwrap_or(Value::Null);
+                self.session_setting_set(&required("threadId")?, &required("configId")?, &value).await
             }
             other => Err(message_error(format!("The Rust ACP facade does not serve {other}."))),
         }

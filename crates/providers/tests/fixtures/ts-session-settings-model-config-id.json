@@ -1,0 +1,120 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "ee8c4a0a-99e7-4067-b4d8-07287310732c",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "ee8c4a0a-99e7-4067-b4d8-07287310732c",
+    "message": "fake ended the turn with no answer. Send the message again, or start a new chat.",
+    "causeCode": "empty_answer"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "ee8c4a0a-99e7-4067-b4d8-07287310732c",
+     "status": "failed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "123abc98-b9b4-4826-8eb3-e44464f6e7c8",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "123abc98-b9b4-4826-8eb3-e44464f6e7c8",
+    "message": "fake ended the turn with no answer. Send the message again, or start a new chat.",
+    "causeCode": "empty_answer"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "123abc98-b9b4-4826-8eb3-e44464f6e7c8",
+     "status": "failed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "ee8c4a0a-99e7-4067-b4d8-07287310732c",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "123abc98-b9b4-4826-8eb3-e44464f6e7c8",
+     "status": "inProgress"
+    }
+   }
+  }
+ ]
+}

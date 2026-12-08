@@ -1,0 +1,132 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-3",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-3",
+    "turn": {
+     "id": "09f8a5b5-182a-4cc1-9f3c-10c4d5060bee",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "s-3",
+    "turnId": "09f8a5b5-182a-4cc1-9f3c-10c4d5060bee",
+    "item": {
+     "id": "t1",
+     "type": "toolCall",
+     "name": "x",
+     "toolKind": "read",
+     "status": "in_progress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-3",
+    "turn": {
+     "id": "09f8a5b5-182a-4cc1-9f3c-10c4d5060bee",
+     "status": "interrupted"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "model/list",
+   "ok": true,
+   "result": {
+    "steersTurns": true,
+    "data": [
+     {
+      "model": "x/one",
+      "displayName": "One",
+      "description": "Model discovered from ACP CLI through ACP.",
+      "defaultReasoningEffort": "high",
+      "supportedReasoningEfforts": [
+       {
+        "reasoningEffort": "low"
+       },
+       {
+        "reasoningEffort": "high"
+       }
+      ]
+     },
+     {
+      "model": "x/two",
+      "displayName": "Two",
+      "description": "Model discovered from ACP CLI through ACP.",
+      "defaultReasoningEffort": "medium",
+      "supportedReasoningEfforts": [
+       {
+        "reasoningEffort": "medium"
+       }
+      ],
+      "reasoningEffortConfigurable": false
+     }
+    ]
+   }
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-3"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "09f8a5b5-182a-4cc1-9f3c-10c4d5060bee",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/steer",
+   "ok": true,
+   "result": {
+    "turnId": "09f8a5b5-182a-4cc1-9f3c-10c4d5060bee"
+   }
+  },
+  {
+   "method": "turn/steer",
+   "ok": false,
+   "error": "The active turn changed before this message could be steered."
+  },
+  {
+   "method": "turn/interrupt",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "turn/steer",
+   "ok": false,
+   "error": "The active turn changed before this message could be steered."
+  }
+ ]
+}

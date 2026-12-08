@@ -1,0 +1,23 @@
+{
+ "events": [],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "account/read",
+   "ok": true,
+   "result": {
+    "account": null,
+    "requiresOpenaiAuth": false
+   }
+  },
+  {
+   "method": "thread/start",
+   "ok": false,
+   "error": "sign in"
+  }
+ ]
+}

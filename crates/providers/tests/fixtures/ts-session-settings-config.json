@@ -1,0 +1,351 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": [
+     {
+      "id": "verbose",
+      "name": "verbose",
+      "type": "boolean",
+      "currentValue": true
+     },
+     {
+      "id": "style",
+      "name": "Style",
+      "category": "other",
+      "type": "select",
+      "currentValue": "terse",
+      "options": [
+       {
+        "value": "plain",
+        "name": "plain"
+       },
+       {
+        "value": "terse",
+        "name": "terse"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "c9ae55e3-1e52-4e0f-8325-a7971b79bf7a",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "c9ae55e3-1e52-4e0f-8325-a7971b79bf7a",
+    "item": {
+     "id": "c9ae55e3-1e52-4e0f-8325-a7971b79bf7a:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "ok"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "c9ae55e3-1e52-4e0f-8325-a7971b79bf7a",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": [
+     {
+      "id": "verbose",
+      "name": "verbose",
+      "type": "boolean",
+      "currentValue": true
+     },
+     {
+      "id": "style",
+      "name": "Style",
+      "category": "other",
+      "type": "select",
+      "currentValue": "terse",
+      "options": [
+       {
+        "value": "plain",
+        "name": "plain"
+       },
+       {
+        "value": "terse",
+        "name": "terse"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "c6957739-e7a5-49c3-bc8d-668fa0a023f8",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "c6957739-e7a5-49c3-bc8d-668fa0a023f8",
+    "item": {
+     "id": "c6957739-e7a5-49c3-bc8d-668fa0a023f8:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "ok"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "c6957739-e7a5-49c3-bc8d-668fa0a023f8",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": [
+     {
+      "id": "verbose",
+      "name": "verbose",
+      "type": "boolean",
+      "currentValue": true
+     },
+     {
+      "id": "style",
+      "name": "Style",
+      "category": "other",
+      "type": "select",
+      "currentValue": "terse",
+      "options": [
+       {
+        "value": "plain",
+        "name": "plain"
+       },
+       {
+        "value": "terse",
+        "name": "terse"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "8a12ce42-6cfc-4ad1-ae4f-0971cfeeb11d",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "8a12ce42-6cfc-4ad1-ae4f-0971cfeeb11d",
+    "item": {
+     "id": "8a12ce42-6cfc-4ad1-ae4f-0971cfeeb11d:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "ok"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "8a12ce42-6cfc-4ad1-ae4f-0971cfeeb11d",
+     "status": "completed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": [
+     {
+      "id": "verbose",
+      "name": "verbose",
+      "type": "boolean",
+      "currentValue": true
+     },
+     {
+      "id": "style",
+      "name": "Style",
+      "category": "other",
+      "type": "select",
+      "currentValue": "terse",
+      "options": [
+       {
+        "value": "plain",
+        "name": "plain"
+       },
+       {
+        "value": "terse",
+        "name": "terse"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "35de6534-0711-40e1-8937-b92b11f4e58f",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "35de6534-0711-40e1-8937-b92b11f4e58f",
+    "item": {
+     "id": "35de6534-0711-40e1-8937-b92b11f4e58f:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "ok"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "35de6534-0711-40e1-8937-b92b11f4e58f",
+     "status": "completed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "c9ae55e3-1e52-4e0f-8325-a7971b79bf7a",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": false,
+   "error": "fake does not offer nope now. Choose another model for this agent, then try again."
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "c6957739-e7a5-49c3-bc8d-668fa0a023f8",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "8a12ce42-6cfc-4ad1-ae4f-0971cfeeb11d",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": false,
+   "error": "This value is not available for the setting."
+  },
+  {
+   "method": "thread/resume",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "35de6534-0711-40e1-8937-b92b11f4e58f",
+     "status": "inProgress"
+    }
+   }
+  }
+ ]
+}

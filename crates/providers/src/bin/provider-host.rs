@@ -9,8 +9,13 @@
 //!      cancel{sessionId} (acp), readHistory{threadId,items,historyId} (codex; streams `history`
 //!      events {historyId,fragment}, resolves when done), historyStop{historyId}, shutdown.
 //!      kind "acp-facade": the whole ACP facade in Rust (`AcpFacade`): open takes `flavor` (key), `label`,
-//!      `discoveryCwd`, `turnStallMs`, `mcpServers` (ACP form), `steerExtension`; `request{method,params}` serves
-//!      initialize, model/list, thread/start|resume|read, turn/start|steer|interrupt (Codex-shaped);
+//!      `discoveryCwd`, `turnStallMs`, `mcpServers` (ACP form), `steerExtension`, `provider`, `allowNoModels`,
+//!      `noModelsWhenSignedOut`, `signInMessage`, `account` {email,planType}, `authenticate` (method id);
+//!      `request{method,params}` serves initialize, account/read, account/rateLimits/read, plugin/list, model/list,
+//!      thread/start|resume|read (params may carry `model`, `effort`, `dynamicTools`, `codebotMcpServers`,
+//!      `codebotBridgeServers`), turn/start|steer|interrupt (Codex-shaped; input text, mention, localImage,
+//!      preparedImage; `model`, `effort`, `sessionSettings`, `answerOptional`, `clientTurnId`),
+//!      codebot/sessionSettings/read|set;
 //!      `respond{requestId,result}` answers `request` events; events `notification|request|diagnostic|exit`.
 //!      kind "pipe" (optional `prepared: bool` = executable/args are the final command, value is the Windows verbatim flag): raw CLI process for the TS ACP facade. `write{line}` (no reply when `id` is
 //!      absent) queues a stdin line; events `line{line}`, `diagnostic`, `exit{message,detail,code,signal}`.
@@ -178,6 +183,15 @@ fn open(params: &Value, clients: &Clients, out: &Out) -> Result<Value, Value> {
                 mcp_servers: params.get("mcpServers").and_then(Value::as_array).cloned().unwrap_or_default(),
                 steer_extension: params.get("steerExtension").and_then(Value::as_bool).unwrap_or(true),
                 discovery_timeout: timeout,
+                provider: match text(params, "provider") {
+                    "" => "acp".to_owned(),
+                    provider => provider.to_owned(),
+                },
+                allow_no_models: params.get("allowNoModels").and_then(Value::as_bool).unwrap_or(false),
+                no_models_when_signed_out: params.get("noModelsWhenSignedOut").and_then(Value::as_bool).unwrap_or(false),
+                sign_in_message: text(params, "signInMessage").to_owned(),
+                account: params.get("account").filter(|v| v.is_object()).cloned(),
+                authenticate: Some(text(params, "authenticate")).filter(|m| !m.is_empty()).map(str::to_owned),
                 label,
                 ..FacadeOptions::default()
             };

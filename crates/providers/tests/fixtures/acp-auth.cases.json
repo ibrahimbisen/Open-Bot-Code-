@@ -1,0 +1,234 @@
+[
+ {
+  "text": "",
+  "auth": false
+ },
+ {
+  "text": "RequestError: Authentication required",
+  "auth": false
+ },
+ {
+  "text": "RequestError: Internal error: 401 Unauthorized",
+  "auth": true
+ },
+ {
+  "text": "401 Unauthorized",
+  "auth": true
+ },
+ {
+  "text": "HTTP 401: nope",
+  "auth": true
+ },
+ {
+  "text": "HTTP 401",
+  "auth": true
+ },
+ {
+  "text": "Error: 401",
+  "auth": true
+ },
+ {
+  "text": "401: expired",
+  "auth": true
+ },
+ {
+  "text": "4010 things",
+  "auth": false
+ },
+ {
+  "text": "403 Forbidden",
+  "auth": false
+ },
+ {
+  "text": "HTTP 429 slow down",
+  "auth": false
+ },
+ {
+  "text": "502 Bad Gateway",
+  "auth": false
+ },
+ {
+  "text": "Error: fetch failed",
+  "auth": false
+ },
+ {
+  "text": "TypeError: Failed to fetch",
+  "auth": false
+ },
+ {
+  "text": "ECONNREFUSED 127.0.0.1",
+  "auth": false
+ },
+ {
+  "text": "connect ECONNREFUSED 401 Unauthorized",
+  "auth": false
+ },
+ {
+  "text": "ETIMEDOUT: 401 Unauthorized",
+  "auth": false
+ },
+ {
+  "text": "ENOENT: no such file",
+  "auth": false
+ },
+ {
+  "text": "EEXIST: file",
+  "auth": false
+ },
+ {
+  "text": "ERR_NETWORK x",
+  "auth": false
+ },
+ {
+  "text": "RequestError: API key not valid. Please pass a valid API key.",
+  "auth": true
+ },
+ {
+  "text": "API_KEY_INVALID",
+  "auth": true
+ },
+ {
+  "text": "something API_KEY_INVALID else",
+  "auth": true
+ },
+ {
+  "text": "invalid_api_key",
+  "auth": true
+ },
+ {
+  "text": "RequestError: Internal error: {\"status\":401}",
+  "auth": true
+ },
+ {
+  "text": "body {\"status\": 401, \"x\": 1}",
+  "auth": true
+ },
+ {
+  "text": "body {\"status\": 429, \"x\": 1} 401 Unauthorized",
+  "auth": false
+ },
+ {
+  "text": "Unauthorized (401)",
+  "auth": true
+ },
+ {
+  "text": "unauthorized ( 401 )",
+  "auth": true
+ },
+ {
+  "text": "http 401",
+  "auth": true
+ },
+ {
+  "text": "HTTP401",
+  "auth": true
+ },
+ {
+  "text": "not authenticated",
+  "auth": true
+ },
+ {
+  "text": "You are Not Authenticated.",
+  "auth": true
+ },
+ {
+  "text": "could not parse your authentication token",
+  "auth": true
+ },
+ {
+  "text": "Please try signing in again",
+  "auth": true
+ },
+ {
+  "text": "please log out and sign in again",
+  "auth": true
+ },
+ {
+  "text": "unauthorized_unknown",
+  "auth": true
+ },
+ {
+  "text": "429 Too Many Requests 401 Unauthorized",
+  "auth": false
+ },
+ {
+  "text": "last status: 429, 401 Unauthorized",
+  "auth": false
+ },
+ {
+  "text": "certificate is not yet valid: 401 Unauthorized",
+  "auth": false
+ },
+ {
+  "text": "CERT_NOT_YET_VALID",
+  "auth": false
+ },
+ {
+  "text": "Error: Error: 401 Unauthorized",
+  "auth": true
+ },
+ {
+  "text": "TypeError: 401 Unauthorized",
+  "auth": true
+ },
+ {
+  "text": "TypeError: HTTP 401",
+  "auth": true
+ },
+ {
+  "text": "Error invoking remote method 'x': Error: HTTP 401",
+  "auth": true
+ },
+ {
+  "text": "AbortError: 401",
+  "auth": true
+ },
+ {
+  "text": "  RequestError: HTTP 401  ",
+  "auth": true
+ },
+ {
+  "text": "ProviderError[ref:a/b]: 401",
+  "auth": true
+ },
+ {
+  "text": "Error[ref:http/401]: HTTP 401",
+  "auth": true
+ },
+ {
+  "text": "RangeError: HTTP 401",
+  "auth": true
+ },
+ {
+  "text": "SyntaxError: 401 Unauthorized",
+  "auth": true
+ },
+ {
+  "text": "connection reset",
+  "auth": false
+ },
+ {
+  "text": "token expired",
+  "auth": false
+ },
+ {
+  "text": "a 401 b",
+  "auth": false
+ },
+ {
+  "text": "line one\n401 Unauthorized",
+  "auth": true
+ },
+ {
+  "text": "stream disconnected before completion",
+  "auth": false
+ },
+ {
+  "text": "Internal error: stream disconnected 401 Unauthorized",
+  "auth": true
+ },
+ {
+  "text": "ÿ401 Unauthorized",
+  "auth": true
+ }
+]

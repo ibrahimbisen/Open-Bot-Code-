@@ -1,0 +1,70 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "16bdea1d-c137-4a71-bd22-0aa7385c1ed3",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "16bdea1d-c137-4a71-bd22-0aa7385c1ed3",
+    "message": "fake ended the turn with no answer. Send the message again, or start a new chat.",
+    "causeCode": "empty_answer"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "16bdea1d-c137-4a71-bd22-0aa7385c1ed3",
+     "status": "failed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "16bdea1d-c137-4a71-bd22-0aa7385c1ed3",
+     "status": "inProgress"
+    }
+   }
+  }
+ ]
+}

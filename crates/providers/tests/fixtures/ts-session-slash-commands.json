@@ -1,0 +1,145 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/slashCommands/updated",
+   "params": {
+    "threadId": "s-1",
+    "engineVersion": null,
+    "commands": [
+     {
+      "name": "review",
+      "description": "Review the changes",
+      "argumentHint": "branch",
+      "aliases": [],
+      "builtin": false,
+      "terminalOnly": false,
+      "skill": false
+     }
+    ],
+    "flags": false,
+    "plugins": [],
+    "hostPlugins": {
+     "project": false,
+     "user": false
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/slashCommands/updated",
+   "params": {
+    "threadId": "s-2",
+    "engineVersion": null,
+    "commands": [
+     {
+      "name": "review",
+      "description": "Review the changes",
+      "argumentHint": "branch",
+      "aliases": [],
+      "builtin": false,
+      "terminalOnly": false,
+      "skill": false
+     }
+    ],
+    "flags": false,
+    "plugins": [],
+    "hostPlugins": {
+     "project": false,
+     "user": false
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "9f525315-c6ae-424f-8e5e-85fe382a5009",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/slashCommands/updated",
+   "params": {
+    "threadId": "s-2",
+    "engineVersion": null,
+    "commands": [
+     {
+      "name": "compact",
+      "description": "Compact",
+      "argumentHint": "",
+      "aliases": [],
+      "builtin": false,
+      "terminalOnly": false,
+      "skill": false
+     }
+    ],
+    "flags": false,
+    "plugins": [],
+    "hostPlugins": {
+     "project": false,
+     "user": false
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "9f525315-c6ae-424f-8e5e-85fe382a5009",
+    "message": "fake ended the turn with no answer. Send the message again, or start a new chat.",
+    "causeCode": "empty_answer"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "9f525315-c6ae-424f-8e5e-85fe382a5009",
+     "status": "failed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "9f525315-c6ae-424f-8e5e-85fe382a5009",
+     "status": "inProgress"
+    }
+   }
+  }
+ ]
+}

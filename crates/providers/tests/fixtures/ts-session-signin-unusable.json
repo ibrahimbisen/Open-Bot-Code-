@@ -1,0 +1,10 @@
+{
+ "events": [],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": false,
+   "error": "Cursor could not connect to its server with your sign-in. Check your internet connection, then sign in to Cursor again."
+  }
+ ]
+}

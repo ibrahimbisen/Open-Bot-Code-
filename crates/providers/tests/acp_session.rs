@@ -23,6 +23,8 @@ struct Run {
     events: Events,
     results: Vec<Value>,
     seen: Vec<Value>,
+    /// Questions the facade asked and nobody answered yet: (method, request id).
+    open: Vec<(String, String)>,
 }
 
 fn event_json(event: &FacadeEvent) -> Option<Value> {
@@ -36,19 +38,61 @@ fn event_json(event: &FacadeEvent) -> Option<Value> {
 
 impl Run {
     async fn call(&mut self, method: &str, params: Value) -> Value {
-        let answer = match self.facade.request(method, &params).await {
+        let mut answer = match self.facade.request(method, &params).await {
             Ok(result) => json!({"method": method, "ok": true, "result": result}),
             Err(error) => json!({"method": method, "ok": false, "error": error.to_string()}),
         };
+        if method.starts_with("codebot/sessionSettings") {
+            // The recorder keeps the arguments of these client methods next to the method name.
+            let mut with = json!({"method": method, "params": params});
+            with.as_object_mut().unwrap().extend(answer.as_object().unwrap().iter().filter(|(k, _)| *k != "method").map(|(k, v)| (k.clone(), v.clone())));
+            answer = with;
+        }
         self.drain();
         self.results.push(answer.clone());
         answer
     }
 
+    fn take(&mut self, event: &FacadeEvent) {
+        if let FacadeEvent::Request { id, method, .. } = event {
+            self.open.push((method.clone(), id.clone()));
+        }
+        self.seen.extend(event_json(event));
+    }
+
     fn drain(&mut self) {
         while let Ok(event) = self.events.try_recv() {
-            self.seen.extend(event_json(&event));
+            self.take(&event);
         }
+    }
+
+    /// Answer the oldest open question of `method` (waiting for it to arrive).
+    async fn answer(&mut self, method: &str, result: Value) {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            self.drain();
+            if let Some(at) = self.open.iter().position(|(m, _)| m == method) {
+                let (_, id) = self.open.remove(at);
+                self.facade.respond(&id, &result).unwrap();
+                return;
+            }
+            let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+            let event = tokio::time::timeout(left, self.events.recv()).await.expect("timed out waiting for a question").expect("event stream closed");
+            self.take(&event);
+        }
+    }
+
+    /// Wait until `count` turns completed, then let the turn state settle.
+    async fn done(&mut self, count: usize) {
+        loop {
+            self.drain();
+            if self.seen.iter().filter(|e| Run::completed(e)).count() >= count {
+                break;
+            }
+            let event = tokio::time::timeout(Duration::from_secs(10), self.events.recv()).await.expect("timed out waiting for a turn").expect("event stream closed");
+            self.take(&event);
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
     }
 
     /// Wait until an event matching `test` arrived (all events up to it are kept).
@@ -61,7 +105,7 @@ impl Run {
             }
             let left = deadline.saturating_duration_since(tokio::time::Instant::now());
             let event = tokio::time::timeout(left, self.events.recv()).await.expect("timed out waiting for an event").expect("event stream closed");
-            self.seen.extend(event_json(&event));
+            self.take(&event);
         }
     }
 
@@ -73,7 +117,8 @@ impl Run {
 fn normalize(value: &Value) -> Value {
     let uuid = Regex::new(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}").unwrap();
     let millis = Regex::new(r"\d+ ms").unwrap();
-    let text = value.to_string();
+    let fixtures = format!("{}/tests/fixtures/img", env!("CARGO_MANIFEST_DIR"));
+    let text = value.to_string().replace(&fixtures, "/FIX/img");
     let text = uuid.replace_all(&text, "<uuid>");
     let text = millis.replace_all(&text, "N ms");
     serde_json::from_str(&text).unwrap()
@@ -112,6 +157,16 @@ async fn play(trace: &'static str, agent_io: tokio::io::DuplexStream, hide_mcp: 
                 }
                 write.write_all(format!("{msg}\n").as_bytes()).await.unwrap();
             }
+            "respond" => {
+                // The facade answers a request of the agent (the same id the agent sent).
+                let wire = tokio::time::timeout(Duration::from_secs(10), lines.next_line())
+                    .await
+                    .unwrap_or_else(|_| panic!("the facade did not answer {msg}"))
+                    .unwrap()
+                    .unwrap_or_else(|| panic!("the facade closed before it answered {msg}"));
+                let got: Value = serde_json::from_str(&wire).unwrap();
+                assert_eq!(normalize(&got), normalize(&msg), "the facade answered differently than the TS client");
+            }
             _ => {}
         }
     }
@@ -135,7 +190,7 @@ async fn scenario(name: &str, flavor: Flavor, options: FacadeOptions, hide_mcp: 
     client.attach(client_read, client_write);
     let (facade, out) = AcpFacade::with_options(client, events, flavor, FacadeOptions { label: "fake".into(), ..options });
     let agent = tokio::spawn(play(trace, agent_side, hide_mcp));
-    (Run { facade, events: out, results: Vec::new(), seen: Vec::new() }, agent)
+    (Run { facade, events: out, results: Vec::new(), seen: Vec::new(), open: Vec::new() }, agent)
 }
 
 fn recorded(name: &str) -> Value {
@@ -152,7 +207,7 @@ async fn finish(name: &str, mut run: Run, agent: tokio::task::JoinHandle<()>) {
 }
 
 fn options() -> FacadeOptions {
-    FacadeOptions { discovery_cwd: "/w/disc".into(), ..FacadeOptions::default() }
+    FacadeOptions { discovery_cwd: "/w/disc".into(), allow_no_models: true, sign_in_message: "sign in".into(), ..FacadeOptions::default() }
 }
 
 const INIT: &str = r#"{"clientInfo": {"name": "codebot", "title": "CodeBot", "version": "0.1.0"}}"#;
@@ -272,4 +327,255 @@ async fn steering_by_prompt_ends_both_prompts_together() {
     run.wait(Run::completed).await;
     run.call("turn/steer", json!({"threadId": thread, "expectedTurnId": turn, "input": [{"type": "text", "text": "late", "text_elements": []}]})).await;
     finish("steer", run, agent).await;
+}
+
+// ---- settings, sign-in, slash commands, images, the app's own tool bridge, steering extension ----
+
+fn input(text: &str) -> Value {
+    json!([{"type": "text", "text": text, "text_elements": []}])
+}
+
+fn merge(mut base: Value, extra: Value) -> Value {
+    base.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    base
+}
+
+async fn start(run: &mut Run, extra: Value) -> String {
+    let started = run.call("thread/start", merge(json!({"cwd": "/w", "runtimeWorkspaceRoots": ["/w"]}), extra)).await;
+    started["result"]["thread"]["id"].as_str().unwrap_or("").to_string()
+}
+
+async fn turn(run: &mut Run, thread: &str, extra: Value, text: &str) -> Value {
+    run.call("turn/start", merge(json!({"threadId": thread, "input": input(text)}), extra)).await
+}
+
+async fn open_scenario(name: &str, flavor: Flavor, options: FacadeOptions) -> (Run, tokio::task::JoinHandle<()>) {
+    let (mut run, agent) = scenario(name, flavor, options, false).await;
+    run.call("initialize", serde_json::from_str(INIT).unwrap()).await;
+    (run, agent)
+}
+
+#[tokio::test]
+async fn config_writes_model_effort_and_session_settings() {
+    let (mut run, agent) = open_scenario("settings-config", custom_agent_flavor("fake"), options()).await;
+    let thread = start(&mut run, json!({"model": "m-b", "effort": "high"})).await;
+    turn(&mut run, &thread, json!({"model": "m-c", "effort": "low", "sessionSettings": {"verbose": true, "style": "terse"}}), "hi").await;
+    run.done(1).await;
+    turn(&mut run, &thread, json!({"model": "nope"}), "hi").await;
+    turn(&mut run, &thread, json!({"sessionSettings": {"verbose": "x"}}), "hi").await;
+    run.done(2).await;
+    turn(&mut run, &thread, json!({"sessionSettings": {"style": "other"}}), "hi").await;
+    run.done(3).await;
+    turn(&mut run, &thread, json!({"sessionSettings": {"verbose": 5}}), "hi").await;
+    run.call("thread/resume", json!({"threadId": thread, "cwd": "/w", "runtimeWorkspaceRoots": ["/w"], "model": "m-a"})).await;
+    turn(&mut run, &thread, json!({"effort": "high"}), "hi").await;
+    run.done(4).await;
+    finish("settings-config", run, agent).await;
+}
+
+#[tokio::test]
+async fn model_without_config_option_uses_set_model() {
+    let (mut run, agent) = open_scenario("settings-set-model", custom_agent_flavor("fake"), options()).await;
+    let thread = start(&mut run, json!({"model": "x/two", "effort": "high"})).await;
+    turn(&mut run, &thread, json!({"model": "x/one", "effort": "low"}), "hi").await;
+    run.done(1).await;
+    turn(&mut run, &thread, json!({"effort": "medium"}), "hi").await;
+    run.done(2).await;
+    turn(&mut run, &thread, json!({"effort": "high"}), "hi").await;
+    run.done(3).await;
+    finish("settings-set-model", run, agent).await;
+}
+
+#[tokio::test]
+async fn model_config_id_flavor_writes_the_model_option() {
+    let (mut run, agent) = open_scenario("settings-model-config-id", custom_agent_flavor("kiro-cli"), options()).await;
+    let thread = start(&mut run, json!({"model": "m-b"})).await;
+    turn(&mut run, &thread, json!({"model": "m-b"}), "hi").await;
+    run.done(1).await;
+    turn(&mut run, &thread, json!({"model": "m-c"}), "hi").await;
+    run.done(2).await;
+    finish("settings-model-config-id", run, agent).await;
+}
+
+#[tokio::test]
+async fn model_config_id_flavor_falls_back_to_set_model() {
+    let (mut run, agent) = open_scenario("settings-model-config-missing", custom_agent_flavor("kiro-cli"), options()).await;
+    let thread = start(&mut run, json!({"model": "x/two"})).await;
+    turn(&mut run, &thread, json!({"model": "x/one"}), "hi").await;
+    run.done(1).await;
+    finish("settings-model-config-missing", run, agent).await;
+}
+
+#[tokio::test]
+async fn model_set_that_could_not_be_saved_is_accepted() {
+    let (mut run, agent) = open_scenario("settings-set-model-unsaved", Flavor::Kimi, options()).await;
+    let thread = start(&mut run, json!({"model": "x/two"})).await;
+    turn(&mut run, &thread, json!({"model": "x/one"}), "hi").await;
+    run.done(1).await;
+    finish("settings-set-model-unsaved", run, agent).await;
+}
+
+#[tokio::test]
+async fn session_settings_are_read_and_written() {
+    let (mut run, agent) = open_scenario("settings-session", custom_agent_flavor("fake"), options()).await;
+    let thread = start(&mut run, json!({})).await;
+    run.call("codebot/sessionSettings/read", json!({"threadId": thread})).await;
+    run.call("codebot/sessionSettings/set", json!({"threadId": thread, "configId": "verbose", "value": true})).await;
+    run.call("codebot/sessionSettings/set", json!({"threadId": thread, "configId": "style", "value": "terse"})).await;
+    run.call("codebot/sessionSettings/set", json!({"threadId": thread, "configId": "style", "value": "loud"})).await;
+    run.call("codebot/sessionSettings/set", json!({"threadId": thread, "configId": "nope", "value": "x"})).await;
+    turn(&mut run, &thread, json!({}), "hi").await;
+    run.call("codebot/sessionSettings/set", json!({"threadId": thread, "configId": "verbose", "value": false})).await;
+    run.call("turn/interrupt", json!({"threadId": thread})).await;
+    run.done(1).await;
+    finish("settings-session", run, agent).await;
+}
+
+fn account() -> Option<Value> {
+    Some(json!({"email": "a@b.example", "planType": "pro"}))
+}
+
+#[tokio::test]
+async fn account_is_read_when_signed_in() {
+    let (mut run, agent) = open_scenario("signin-account", custom_agent_flavor("fake"), FacadeOptions { account: account(), ..options() }).await;
+    run.call("account/read", json!({"refreshToken": false})).await;
+    run.call("account/rateLimits/read", json!({})).await;
+    start(&mut run, json!({})).await;
+    finish("signin-account", run, agent).await;
+}
+
+#[tokio::test]
+async fn signed_out_agent_has_no_account_and_cannot_start_threads() {
+    let (mut run, agent) = open_scenario("signin-signed-out", custom_agent_flavor("fake"), FacadeOptions { account: account(), ..options() }).await;
+    run.call("account/read", json!({"refreshToken": false})).await;
+    run.call("account/rateLimits/read", json!({})).await;
+    run.call("model/list", json!({"includeHidden": false})).await;
+    start(&mut run, json!({})).await;
+    finish("signin-signed-out", run, agent).await;
+}
+
+#[tokio::test]
+async fn no_models_means_signed_out_when_the_flavor_says_so() {
+    let options = FacadeOptions { allow_no_models: false, no_models_when_signed_out: true, ..options() };
+    let (mut run, agent) = open_scenario("signin-no-models-signed-out", custom_agent_flavor("fake"), options).await;
+    run.call("account/read", json!({})).await;
+    start(&mut run, json!({})).await;
+    finish("signin-no-models-signed-out", run, agent).await;
+}
+
+#[tokio::test]
+async fn no_models_is_an_error_unless_allowed() {
+    let options = FacadeOptions { allow_no_models: false, ..options() };
+    let (run, agent) = scenario("signin-no-models-error", custom_agent_flavor("fake"), options, false).await;
+    let mut run = run;
+    run.call("initialize", serde_json::from_str(INIT).unwrap()).await;
+    finish("signin-no-models-error", run, agent).await;
+}
+
+#[tokio::test]
+async fn authenticate_is_sent_when_the_agent_lists_the_method() {
+    let options = FacadeOptions { authenticate: Some("key".into()), ..options() };
+    let (mut run, agent) = open_scenario("signin-authenticate", custom_agent_flavor("fake"), options).await;
+    run.call("account/read", json!({})).await;
+    start(&mut run, json!({})).await;
+    finish("signin-authenticate", run, agent).await;
+}
+
+#[tokio::test]
+async fn unusable_sign_in_is_retried_once_then_reported() {
+    let (run, agent) = scenario("signin-unusable", Flavor::Cursor, options(), false).await;
+    let mut run = run;
+    run.call("initialize", serde_json::from_str(INIT).unwrap()).await;
+    finish("signin-unusable", run, agent).await;
+}
+
+#[tokio::test]
+async fn authentication_text_in_a_failure_signs_the_agent_out() {
+    let options = FacadeOptions { sign_in_message: "please sign in".into(), ..options() };
+    let (mut run, agent) = open_scenario("signin-auth-text", custom_agent_flavor("fake"), options).await;
+    run.call("account/read", json!({})).await;
+    start(&mut run, json!({})).await;
+    finish("signin-auth-text", run, agent).await;
+}
+
+#[tokio::test]
+async fn slash_commands_are_announced_inside_and_outside_turns() {
+    let (mut run, agent) = open_scenario("slash-commands", custom_agent_flavor("fake"), options()).await;
+    let thread = start(&mut run, json!({})).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    turn(&mut run, &thread, json!({}), "hi").await;
+    run.done(1).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    finish("slash-commands", run, agent).await;
+}
+
+fn image_path(name: &str) -> String {
+    format!("{}/tests/fixtures/img/{name}", env!("CARGO_MANIFEST_DIR"))
+}
+
+async fn media(name: &str, options: FacadeOptions) {
+    let (mut run, agent) = open_scenario(name, custom_agent_flavor("fake"), options).await;
+    let thread = start(&mut run, json!({})).await;
+    let image = |file: &str| json!({"type": "localImage", "path": image_path(file)});
+    let mention = |file: &str| json!({"type": "mention", "name": file, "path": image_path(file)});
+    let items = json!([{"type": "text", "text": "look", "text_elements": []}, image("dot.png"), mention("beep.wav"), mention("note.txt"), image("dot.png"), image("dot.png"), image("dot.png"), {"type": "skill", "name": "x", "path": "/x"}]);
+    run.call("turn/start", json!({"threadId": thread, "input": items})).await;
+    run.done(1).await;
+    finish(name, run, agent).await;
+}
+
+#[tokio::test]
+async fn images_and_attached_files_go_into_the_prompt() {
+    media("images", options()).await;
+}
+
+#[tokio::test]
+async fn audio_files_stay_text_when_the_agent_takes_no_audio() {
+    media("images-no-audio", options()).await;
+}
+
+#[tokio::test]
+async fn images_beyond_the_media_limit_become_text() {
+    media("images-full", FacadeOptions { flavor_overrides: vec![("promptMediaBase64Bytes".into(), json!(200))], ..options() }).await;
+}
+
+#[tokio::test]
+async fn bridge_tools_are_allowed_without_a_card_and_other_tools_ask() {
+    let tools = json!([{"type": "namespace", "name": "codebot", "tools": [{"type": "function", "name": "echo", "inputSchema": {"type": "object"}}]}]);
+    let server = json!({"type": "http", "name": "codebot", "url": "http://127.0.0.1:0/mcp", "headers": [{"name": "Authorization", "value": "Bearer <token>"}]});
+    let options = FacadeOptions {
+        flavor_overrides: vec![("bridgeToolsWithoutCard".into(), json!(true)), ("mcpCallInputNamesServer".into(), json!(true))],
+        ..options()
+    };
+    let (mut run, agent) = open_scenario("bridge", custom_agent_flavor("fake"), options).await;
+    let thread = start(&mut run, json!({"dynamicTools": tools, "codebotBridgeServers": [server]})).await;
+    turn(&mut run, &thread, json!({}), "named").await;
+    run.done(1).await;
+    turn(&mut run, &thread, json!({}), "other").await;
+    run.answer("item/permissions/requestApproval", json!({"permissions": {"other": true}})).await;
+    run.done(2).await;
+    turn(&mut run, &thread, json!({}), "server").await;
+    run.done(3).await;
+    turn(&mut run, &thread, json!({}), "command").await;
+    run.answer("item/commandExecution/requestApproval", json!({"decision": "decline"})).await;
+    run.done(4).await;
+    run.call("thread/resume", json!({"threadId": thread, "cwd": "/w", "runtimeWorkspaceRoots": ["/w"], "dynamicTools": tools})).await;
+    finish("bridge", run, agent).await;
+}
+
+#[tokio::test]
+async fn steering_through_the_agent_extension() {
+    let (mut run, agent) = open_scenario("steer-extension", custom_agent_flavor("fake"), options()).await;
+    run.call("model/list", json!({"includeHidden": false})).await;
+    let thread = start(&mut run, json!({})).await;
+    let started = turn(&mut run, &thread, json!({}), "work").await;
+    let turn_id = started["result"]["turn"]["id"].as_str().unwrap().to_string();
+    run.wait(|e| e["event"] == "notification" && e["method"] == "item/started").await;
+    let steer = |id: &str, text: &str| json!({"threadId": thread, "expectedTurnId": id, "clientUserMessageId": "m1", "input": input(text)});
+    run.call("turn/steer", steer(&turn_id, "go left")).await;
+    run.call("turn/steer", steer("other-turn", "wrong turn")).await;
+    run.call("turn/interrupt", json!({"threadId": thread})).await;
+    run.done(1).await;
+    run.call("turn/steer", steer(&turn_id, "late")).await;
+    finish("steer-extension", run, agent).await;
 }

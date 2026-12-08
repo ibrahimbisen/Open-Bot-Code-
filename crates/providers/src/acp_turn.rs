@@ -221,7 +221,7 @@ impl TurnMapper {
         let mut out = Vec::new();
         let kind = update.get("sessionUpdate").and_then(Value::as_str).unwrap_or("");
         if kind == "available_commands_update" {
-            let commands = decode_acp_available_commands(update.get("availableCommands").unwrap_or(&Value::Null));
+            let commands = decode_acp_available_commands(&crate::acp_slash::sdk_available_commands(update.get("availableCommands").unwrap_or(&Value::Null)));
             out.push(note(
                 "codebot/slashCommands/updated",
                 json!({

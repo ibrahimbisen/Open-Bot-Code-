@@ -1,0 +1,289 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": [
+     {
+      "id": "verbose",
+      "name": "verbose",
+      "type": "boolean",
+      "currentValue": true
+     },
+     {
+      "id": "style",
+      "name": "Style",
+      "category": "other",
+      "type": "select",
+      "currentValue": "plain",
+      "options": [
+       {
+        "value": "plain",
+        "name": "plain"
+       },
+       {
+        "value": "terse",
+        "name": "terse"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": [
+     {
+      "id": "verbose",
+      "name": "verbose",
+      "type": "boolean",
+      "currentValue": true
+     },
+     {
+      "id": "style",
+      "name": "Style",
+      "category": "other",
+      "type": "select",
+      "currentValue": "terse",
+      "options": [
+       {
+        "value": "plain",
+        "name": "plain"
+       },
+       {
+        "value": "terse",
+        "name": "terse"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": [
+     {
+      "id": "verbose",
+      "name": "verbose",
+      "type": "boolean",
+      "currentValue": true
+     },
+     {
+      "id": "style",
+      "name": "Style",
+      "category": "other",
+      "type": "select",
+      "currentValue": "terse",
+      "options": [
+       {
+        "value": "plain",
+        "name": "plain"
+       },
+       {
+        "value": "terse",
+        "name": "terse"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "a8ac1d43-7a98-4f3b-ae86-8bf9881478fc",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "a8ac1d43-7a98-4f3b-ae86-8bf9881478fc",
+     "status": "interrupted"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "codebot/sessionSettings/read",
+   "params": {
+    "threadId": "s-2"
+   },
+   "ok": true,
+   "result": {
+    "options": [
+     {
+      "id": "verbose",
+      "name": "verbose",
+      "type": "boolean",
+      "currentValue": false
+     },
+     {
+      "id": "style",
+      "name": "Style",
+      "category": "other",
+      "type": "select",
+      "currentValue": "plain",
+      "options": [
+       {
+        "value": "plain",
+        "name": "plain"
+       },
+       {
+        "value": "terse",
+        "name": "terse"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "method": "codebot/sessionSettings/set",
+   "params": {
+    "threadId": "s-2",
+    "configId": "verbose",
+    "value": true
+   },
+   "ok": true,
+   "result": {
+    "options": [
+     {
+      "id": "verbose",
+      "name": "verbose",
+      "type": "boolean",
+      "currentValue": true
+     },
+     {
+      "id": "style",
+      "name": "Style",
+      "category": "other",
+      "type": "select",
+      "currentValue": "plain",
+      "options": [
+       {
+        "value": "plain",
+        "name": "plain"
+       },
+       {
+        "value": "terse",
+        "name": "terse"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "method": "codebot/sessionSettings/set",
+   "params": {
+    "threadId": "s-2",
+    "configId": "style",
+    "value": "terse"
+   },
+   "ok": true,
+   "result": {
+    "options": [
+     {
+      "id": "verbose",
+      "name": "verbose",
+      "type": "boolean",
+      "currentValue": true
+     },
+     {
+      "id": "style",
+      "name": "Style",
+      "category": "other",
+      "type": "select",
+      "currentValue": "terse",
+      "options": [
+       {
+        "value": "plain",
+        "name": "plain"
+       },
+       {
+        "value": "terse",
+        "name": "terse"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "method": "codebot/sessionSettings/set",
+   "params": {
+    "threadId": "s-2",
+    "configId": "style",
+    "value": "loud"
+   },
+   "ok": false,
+   "error": "This value is not available for the setting."
+  },
+  {
+   "method": "codebot/sessionSettings/set",
+   "params": {
+    "threadId": "s-2",
+    "configId": "nope",
+    "value": "x"
+   },
+   "ok": false,
+   "error": "This setting is not available in the current provider session."
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "a8ac1d43-7a98-4f3b-ae86-8bf9881478fc",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "codebot/sessionSettings/set",
+   "params": {
+    "threadId": "s-2",
+    "configId": "verbose",
+    "value": false
+   },
+   "ok": false,
+   "error": "Wait for the current turn to finish before changing a session setting."
+  },
+  {
+   "method": "turn/interrupt",
+   "ok": true,
+   "result": {}
+  }
+ ]
+}

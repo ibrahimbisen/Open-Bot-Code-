@@ -1,0 +1,31 @@
+{
+ "events": [],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "account/read",
+   "ok": true,
+   "result": {
+    "account": {
+     "type": "acp",
+     "email": null,
+     "planType": null
+    },
+    "requiresOpenaiAuth": false
+   }
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  }
+ ]
+}

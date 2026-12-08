@@ -1,0 +1,39 @@
+{
+ "events": [],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "account/read",
+   "ok": true,
+   "result": {
+    "account": {
+     "type": "acp",
+     "email": "a@b.example",
+     "planType": "pro"
+    },
+    "requiresOpenaiAuth": false
+   }
+  },
+  {
+   "method": "account/rateLimits/read",
+   "ok": true,
+   "result": {
+    "rateLimits": null,
+    "rateLimitsByLimitId": null
+   }
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  }
+ ]
+}

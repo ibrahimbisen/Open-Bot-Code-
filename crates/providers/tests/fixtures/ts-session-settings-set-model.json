@@ -1,0 +1,170 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "6a44cd53-4de3-4e03-afad-b29f7e1e8a0e",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "6a44cd53-4de3-4e03-afad-b29f7e1e8a0e",
+    "message": "fake ended the turn with no answer. Send the message again, or start a new chat.",
+    "causeCode": "empty_answer"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "6a44cd53-4de3-4e03-afad-b29f7e1e8a0e",
+     "status": "failed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "69eba4b7-6a61-413a-a036-a4b185f7312b",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "69eba4b7-6a61-413a-a036-a4b185f7312b",
+    "message": "fake ended the turn with no answer. Send the message again, or start a new chat.",
+    "causeCode": "empty_answer"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "69eba4b7-6a61-413a-a036-a4b185f7312b",
+     "status": "failed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "f1e91474-ccc3-440a-80e6-60f6939d687d",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "f1e91474-ccc3-440a-80e6-60f6939d687d",
+    "message": "fake ended the turn with no answer. Send the message again, or start a new chat.",
+    "causeCode": "empty_answer"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "f1e91474-ccc3-440a-80e6-60f6939d687d",
+     "status": "failed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "6a44cd53-4de3-4e03-afad-b29f7e1e8a0e",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "69eba4b7-6a61-413a-a036-a4b185f7312b",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "f1e91474-ccc3-440a-80e6-60f6939d687d",
+     "status": "inProgress"
+    }
+   }
+  }
+ ]
+}

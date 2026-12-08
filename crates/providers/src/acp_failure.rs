@@ -171,3 +171,79 @@ pub fn acp_failure_cause(error: &FlavorError, flavor: Flavor, sentence: &str, an
     };
     text_cause(classify_failure(message), sentence)
 }
+
+/// `isAuthenticationError` for text: the failure text (`failureText`) says the user is not signed in.
+/// Follows `classifyUserError(text) === "auth"` (`packages/user-errors`) for a plain string, plus the
+/// API key phrases. Conformance: `tests/acp_helpers.rs` against `tests/fixtures/acp-auth.cases.json`.
+pub fn is_authentication_text(text: &str) -> bool {
+    use regex::Regex as Plain;
+    static PREFIX: OnceLock<Regex> = OnceLock::new();
+    static NETWORK: OnceLock<Plain> = OnceLock::new();
+    static ERRNO: OnceLock<Plain> = OnceLock::new();
+    static STATUS: OnceLock<Plain> = OnceLock::new();
+    static RATE: OnceLock<Plain> = OnceLock::new();
+    static CLOCK: OnceLock<Plain> = OnceLock::new();
+    static AUTH: OnceLock<Plain> = OnceLock::new();
+    static KEY: OnceLock<Plain> = OnceLock::new();
+    let prefix = PREFIX.get_or_init(|| {
+        Regex::new(r"^(?:(?:Error invoking remote method '[^']+':|(?!(?:Type|Syntax|Reference|Range)Error:)(?:[A-Z]\w*)?Error(?:\[ref:[^\]\s]*\])?:)\s*)+")
+            .expect("regex")
+    });
+    let network = NETWORK.get_or_init(|| {
+        Plain::new(r"(?i)^(?:TypeError: )?(?:Failed to fetch|fetch failed|Network request failed|Load failed|NetworkError when attempting to fetch resource\.)$").expect("regex")
+    });
+    let errno = ERRNO.get_or_init(|| Plain::new(r"^(?:[a-z]+\s+)?(E[A-Z_]+)(?:[:\s]|$)").expect("regex"));
+    let status = STATUS.get_or_init(|| Plain::new(r"^(?:HTTP )?(\d{3})(?:(?-u:\b)|:)").expect("regex"));
+    let rate = RATE.get_or_init(|| {
+        Plain::new(r#"(?i)(?-u:\b)429\s+too many requests(?-u:\b)|(?-u:\b)last status:\s*429(?-u:\b)|"status"\s*:\s*429(?-u:\b)"#).expect("regex")
+    });
+    let clock = CLOCK.get_or_init(|| {
+        Plain::new(r"(?i)(?-u:\b)CERT_NOT_YET_VALID(?-u:\b)|(?-u:\b)certificate is not yet valid(?-u:\b)").expect("regex")
+    });
+    let auth = AUTH.get_or_init(|| {
+        Plain::new(r#"(?i)(?-u:\b)401\s+unauthorized(?-u:\b)|(?-u:\b)unauthorized\s*\(\s*401\s*\)|(?-u:\b)http\s*401(?-u:\b)|"status"\s*:\s*401(?-u:\b)|(?-u:\b)unauthorized_unknown(?-u:\b)|could not parse your authentication token|please try signing in again|please log out and sign in again|(?-u:\b)invalid_api_key(?-u:\b)|(?-u:\b)not authenticated(?-u:\b)"#).expect("regex")
+    });
+    let key = KEY.get_or_init(|| Plain::new(r"(?-u:\b)API key not valid(?-u:\b)|(?-u:\b)API_KEY_INVALID(?-u:\b)").expect("regex"));
+    let trimmed = crate::acp_config::js_trim(text);
+    let message = match prefix.find(trimmed) {
+        Ok(Some(found)) => &trimmed[found.end()..],
+        _ => trimmed,
+    };
+    let verdict = (|| {
+        if network.is_match(message) {
+            return false;
+        }
+        if let Some(code) = errno.captures(message).and_then(|c| c.get(1)).map(|m| m.as_str()) {
+            const OTHER: [&str; 12] = [
+                "ECONNREFUSED", "ECONNRESET", "ENOTFOUND", "EAI_AGAIN", "ERR_NETWORK", "ERR_INTERNET_DISCONNECTED", "ETIMEDOUT",
+                "ENOSPC", "EACCES", "EPERM", "ENOENT", "EROFS",
+            ];
+            if OTHER.contains(&code) || code == "EEXIST" || code == "ERR_CONNECTION_TIMED_OUT" {
+                return false;
+            }
+        }
+        if let Some(code) = status.captures(message).and_then(|c| c.get(1)).map(|m| m.as_str()) {
+            match code {
+                "401" => return true,
+                "403" | "429" => return false,
+                other if other.starts_with('5') => return false,
+                _ => {}
+            }
+        }
+        if rate.is_match(message) || clock.is_match(message) {
+            return false;
+        }
+        auth.is_match(message)
+    })();
+    verdict || key.is_match(text)
+}
+
+/// `isAuthenticationError`: a -32000 request error, or a failure whose text says the user is signed out.
+pub fn is_authentication_error(error: &FlavorError) -> bool {
+    if let FlavorError::Request(request) = error
+        && request.code == -32000
+    {
+        return true;
+    }
+    is_authentication_text(&failure_text(error))
+}

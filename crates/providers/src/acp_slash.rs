@@ -83,3 +83,17 @@ pub fn decode_acp_available_commands(value: &Value) -> Vec<SlashCommand> {
     }
     out
 }
+
+/// The rows the ACP SDK hands to the client: a row without a text `name` and a text `description` fails the
+/// SDK's schema and is dropped before `decodeAcpAvailableCommands` sees the list (seen with the TS client).
+pub fn sdk_available_commands(value: &Value) -> Value {
+    match value.as_array() {
+        Some(rows) => Value::Array(
+            rows.iter()
+                .filter(|row| row.get("name").is_some_and(Value::is_string) && row.get("description").is_some_and(Value::is_string))
+                .cloned()
+                .collect(),
+        ),
+        None => value.clone(),
+    }
+}

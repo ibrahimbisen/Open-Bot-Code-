@@ -362,6 +362,14 @@ pub mod text {
     pub const GROK_SERVICE_FAILURE: &str = "The Grok service is busy or has an error. Try again in a few minutes, or choose another model.";
     pub const ACP_SIGN_IN_LOST: &str = "{provider} lost its sign-in, so OpenBot Code ended its process. Send your message again.";
     pub const TURN_STALLED: &str = "{provider} stopped responding, so OpenBot Code ended this turn. Send the message again, or choose another model.";
+    pub const NO_MODELS: &str = "ACP CLI did not advertise any ACP models. OpenBot Code will not guess a fallback model.";
+    pub const MODEL_NOT_OFFERED: &str = "{provider} does not offer {model} now. Choose another model for this agent, then try again.";
+    pub const SETTINGS_TIMED_OUT: &str = "{provider} did not answer in time. Try again in a moment.";
+    pub const SETTINGS_CONFLICT: &str = "{provider} changed this chat while OpenBot Code applied its settings. Try again.";
+    pub const SETTING_UNAVAILABLE: &str = "This setting is not available in the current provider session.";
+    pub const SETTING_INVALID: &str = "This value is not available for the setting.";
+    pub const SETTINGS_BUSY: &str = "Wait for the current turn to finish before changing a session setting.";
+    pub const TURN_ACTIVE: &str = "The ACP thread already has an active turn.";
     pub const STEER_UNSUPPORTED: &str = "This provider cannot steer a running turn. Your message stays in the queue.";
     pub const STEER_TURN_CHANGED: &str = "The active turn changed before this message could be steered.";
     pub const PLAN_UNANSWERED: &str = "The user did not answer the plan approval, so plan mode is off. Do not edit files yet. Show the plan to the user and wait for their reply.";

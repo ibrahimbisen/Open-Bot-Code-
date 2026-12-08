@@ -15,6 +15,7 @@ pub mod acp_failure;
 pub mod acp_flavor;
 pub mod acp_history;
 pub mod acp_mcp;
+pub mod acp_prompt;
 pub mod acp_sign_in;
 pub mod acp_slash;
 pub mod acp_steering;

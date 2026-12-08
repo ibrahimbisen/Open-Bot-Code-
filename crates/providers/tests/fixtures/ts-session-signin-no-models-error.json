@@ -1,0 +1,10 @@
+{
+ "events": [],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": false,
+   "error": "ACP CLI did not advertise any ACP models. OpenBot Code will not guess a fallback model."
+  }
+ ]
+}

@@ -266,3 +266,13 @@ fn replies_and_small_helpers_match_ts() {
         assert_eq!(is_open_code_internal_failure(&fe), row["internal"].as_bool().unwrap(), "{}", row["name"]);
     }
 }
+
+#[test]
+fn authentication_errors_match_ts() {
+    use codebot_providers::acp_failure::is_authentication_text;
+    let cases: Value = serde_json::from_str(include_str!("fixtures/acp-auth.cases.json")).unwrap();
+    for case in cases.as_array().unwrap() {
+        let text = case["text"].as_str().unwrap();
+        assert_eq!(is_authentication_text(text), case["auth"].as_bool().unwrap(), "text {text:?}");
+    }
+}

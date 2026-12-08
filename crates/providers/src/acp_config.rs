@@ -489,3 +489,23 @@ pub fn model_with_efforts(model: &AcpModel, efforts: Option<&Reasoning>, without
 pub fn answer_config_options(response: &Value) -> Vec<Value> {
     config_options(response)
 }
+
+/// `isEffortOption` for the facade's config writes.
+pub fn is_effort_option_pub(option: &Value, categories: &[&str]) -> bool {
+    is_effort_option(option, categories)
+}
+
+/// `listedEffort`.
+pub fn listed_effort_pub(effort: &str, listed: impl Fn(&str) -> bool) -> Option<String> {
+    listed_effort(effort, listed)
+}
+
+/// Values of a select option (groups flattened).
+pub fn select_values_pub(option: &Value) -> Vec<&str> {
+    select_values(option)
+}
+
+/// `isReasoningEffort`.
+pub fn is_reasoning_effort_pub(value: &str) -> bool {
+    is_reasoning_effort(value)
+}

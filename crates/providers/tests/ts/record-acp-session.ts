@@ -6,12 +6,16 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSy
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AcpAgentClient } from "../../../../src/backend/acp-client";
-import { DEVIN_ACP_FLAVOR, customAgentFlavor } from "../../../../src/backend/acp-flavor";
+import { CURSOR_ACP_FLAVOR, DEVIN_ACP_FLAVOR, KIMI_ACP_FLAVOR, customAgentFlavor } from "../../../../src/backend/acp-flavor";
 import { runCauseEffect } from "../../../../src/backend/effect-boundary";
+import { Effect } from "effect";
+import { providerCall } from "../../../../src/backend/provider-client-effects";
+import { acpSessionSteers, steerAcpSession } from "../../../../src/backend/acp-session-steering";
 import { installFakeAgent } from "../../../../scripts/provider-fakes/host";
 
 const here = import.meta.dirname;
 const fixtures = resolve(here, "../fixtures");
+const fixtureImages = join(fixtures, "img");
 const tee = join(here, "tee-cli.cjs");
 type Json = Record<string, unknown>;
 
@@ -20,6 +24,10 @@ interface Ctx {
   events: Json[];
   results: Json[];
   request: (method: string, params: unknown) => Promise<unknown>;
+  // Answer the newest open request event that matches `test` (what the app does with `respond`).
+  answer: (test: (event: Json) => boolean, result: unknown) => Promise<void>;
+  // A client method that is not a request (session settings): recorded as a result like a request.
+  sessionSettings: (method: string, params: Json, call: () => Promise<unknown>) => Promise<unknown>;
   waitFor: (test: (event: Json) => boolean) => Promise<Json>;
   client: AcpAgentClient;
 }
@@ -27,6 +35,8 @@ interface Spec {
   name: string;
   agent?: Json;
   fake?: string; // a provider-fakes agent instead of the scripted one
+  script?: string; // another scripted agent file of this folder (default session-acp-agent.cjs)
+  flavor?: unknown; // a flavor object instead of the one chosen by `command`
   command?: string; // flavor by command name
   options?: Record<string, unknown>;
   run: (c: Ctx) => Promise<void>;
@@ -50,14 +60,14 @@ async function scenario(spec: Spec): Promise<void> {
     const config = join(dir, "agent.json");
     writeFileSync(config, JSON.stringify(spec.agent ?? {}));
     const script = join(dir, "agent.cjs");
-    copyFileSync(join(here, "session-acp-agent.cjs"), script);
+    copyFileSync(join(here, spec.script ?? "session-acp-agent.cjs"), script);
     command = [process.execPath, script];
     env.AGENT_CONFIG = config;
   }
   env.TEE_COMMAND = JSON.stringify(command);
   const client = new AcpAgentClient({ executable: tee, version: "", source: "system" }, 20_000, {
     provider: "acp",
-    flavor: spec.command === "devin" ? DEVIN_ACP_FLAVOR : customAgentFlavor(spec.command ?? "fake"),
+    flavor: spec.flavor ?? (spec.command === "devin" ? DEVIN_ACP_FLAVOR : customAgentFlavor(spec.command ?? "fake")),
     label: "fake",
     allowNoModels: true,
     discoveryCwd: () => join(workspace, "disc"),
@@ -74,7 +84,12 @@ async function scenario(spec: Spec): Promise<void> {
     for (const w of waiters.splice(0)) w();
   };
   client.on("notification", (n) => push({ event: "notification", method: n.method, params: n.params }));
-  client.on("request", (r) => push({ event: "request", method: r.method, params: r.params }));
+  const requestIds = new Map<Json, string | number>();
+  client.on("request", (r) => {
+    const event = { event: "request", method: r.method, params: r.params };
+    requestIds.set(event, r.id);
+    push(event);
+  });
   client.on("diagnostic", (message) => push({ event: "diagnostic", message }));
   client.on("exit", (error) => push({ event: "exit", message: error.message }));
   const ctx: Ctx = {
@@ -91,6 +106,22 @@ async function scenario(spec: Spec): Promise<void> {
         results.push({ method, ok: false, error: (error as Error).message });
         throw error;
       }
+    },
+    sessionSettings: async (method, params, call) => {
+      try {
+        const result = await call();
+        results.push({ method, params, ok: true, result: result as Json });
+        return result;
+      } catch (error) {
+        results.push({ method, params, ok: false, error: (error as Error).message });
+        throw error;
+      }
+    },
+    answer: async (test, result) => {
+      const hit = await ctx.waitFor((event) => requestIds.has(event) && test(event));
+      const id = requestIds.get(hit) ?? "";
+      requestIds.delete(hit);
+      client.respond(id, result);
     },
     waitFor: async (test) => {
       const deadline = Date.now() + 15_000;
@@ -113,7 +144,7 @@ async function scenario(spec: Spec): Promise<void> {
     await runCauseEffect(client.stop()).catch(() => undefined);
     await new Promise((done) => setTimeout(done, 300));
   }
-  const norm = (text: string) => text.replaceAll(workspace, "/w").replaceAll(process.execPath, "/BIN").replace(/devin-\d+-/g, "devin-0-").replace(/Bearer [A-Za-z0-9_-]{20,}/g, "Bearer <token>").replace(/127\.0\.0\.1:\d+/g, "127.0.0.1:0");
+  const norm = (text: string) => text.replaceAll(fixtureImages, "/FIX/img").replaceAll(workspace, "/w").replaceAll(process.execPath, "/BIN").replace(/devin-\d+-/g, "devin-0-").replace(/Bearer [A-Za-z0-9_-]{20,}/g, "Bearer <token>").replace(/127\.0\.0\.1:\d+/g, "127.0.0.1:0");
   const trace = readFileSync(wire, "utf8")
     .split("\n")
     .filter(Boolean)
@@ -280,6 +311,302 @@ await run({
     await c.request("turn/steer", { threadId: started.thread.id, expectedTurnId: turn.turn.id, input: [{ type: "text", text: "go left", text_elements: [] }] });
     await c.waitFor(completed);
     await c.request("turn/steer", { threadId: started.thread.id, expectedTurnId: turn.turn.id, input: [{ type: "text", text: "late", text_elements: [] }] }).catch(() => undefined);
+  },
+});
+
+// ---- settings, sign-in, slash commands, images, the app's own tool bridge, steering extension ----
+const settings = "settings-acp-agent.cjs";
+const sel = (id: string, name: string, category: string, current: string, values: string[]) => ({ id, name, type: "select", category, currentValue: current, options: values.map((v) => ({ value: v, name: v })) });
+const flag = (id: string, current: boolean) => ({ id, name: id, type: "boolean", currentValue: current });
+const turn = (c: Ctx, thread: string, extra: Json = {}, text = "hi") => c.request("turn/start", { threadId: thread, input: [{ type: "text", text, text_elements: [] }], ...extra });
+const start = async (c: Ctx, extra: Json = {}) => ((await c.request("thread/start", { cwd: c.workspace, runtimeWorkspaceRoots: [c.workspace], ...extra })) as { thread: { id: string } }).thread.id;
+const done = async (c: Ctx, count = 1) => {
+  await c.waitFor(() => c.events.filter(completed).length >= count);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+};
+const quiet = <T>(p: Promise<T>) => p.catch(() => undefined);
+
+await run({
+  name: "settings-config",
+  script: settings,
+  agent: {
+    generic: true,
+    newResult: { configOptions: [sel("model", "Model", "model", "m-a", ["m-a", "m-b", "m-c"]), sel("effort", "Effort", "thought_level", "medium", ["low", "medium", "high"]), flag("verbose", false), sel("style", "Style", "other", "plain", ["plain", "terse"])] },
+    prompts: { "*": { updates: [{ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "ok" } }] } },
+  },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c, { model: "m-b", effort: "high" });
+    await turn(c, thread, { model: "m-c", effort: "low", sessionSettings: { verbose: true, style: "terse" } });
+    await done(c);
+    await quiet(turn(c, thread, { model: "nope" }));
+    await quiet(turn(c, thread, { sessionSettings: { verbose: "x" } }));
+    await done(c, 2);
+    await quiet(turn(c, thread, { sessionSettings: { style: "other" } }));
+    await done(c, 3);
+    await quiet(turn(c, thread, { sessionSettings: { verbose: 5 } }));
+    await c.request("thread/resume", { threadId: thread, cwd: c.workspace, runtimeWorkspaceRoots: [c.workspace], model: "m-a" });
+    await turn(c, thread, { effort: "high" });
+    await done(c, 4);
+  },
+});
+
+const listed = { models: { availableModels: [{ modelId: "x/one", name: "One", _meta: { reasoningEfforts: [{ value: "low" }, { value: "high" }], reasoningEffort: "high" } }, { modelId: "x/two", name: "Two", _meta: { supportsReasoningEffort: false } }], currentModelId: "x/one" } };
+await run({
+  name: "settings-set-model",
+  script: settings,
+  agent: { newResult: listed, prompts: { "*": {} } },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c, { model: "x/two", effort: "high" });
+    await turn(c, thread, { model: "x/one", effort: "low" });
+    await done(c);
+    await turn(c, thread, { effort: "medium" });
+    await done(c, 2);
+    await turn(c, thread, { effort: "high" });
+    await done(c, 3);
+  },
+});
+
+await run({
+  name: "settings-model-config-id",
+  script: settings,
+  command: "kiro-cli",
+  agent: { generic: true, newResult: { configOptions: [sel("model", "Model", "model", "m-a", ["m-a", "m-b", "m-c"])] }, prompts: { "*": {} } },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c, { model: "m-b" });
+    await turn(c, thread, { model: "m-b" });
+    await done(c);
+    await turn(c, thread, { model: "m-c" });
+    await done(c, 2);
+  },
+});
+
+await run({
+  name: "settings-model-config-missing",
+  script: settings,
+  command: "kiro-cli",
+  agent: { noConfigMethod: true, newResult: listed, prompts: { "*": {} } },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c, { model: "x/two" });
+    await turn(c, thread, { model: "x/one" });
+    await done(c);
+  },
+});
+
+await run({
+  name: "settings-set-model-unsaved",
+  script: settings,
+  flavor: KIMI_ACP_FLAVOR,
+  agent: { newResult: listed, prompts: { "*": {} }, setModelError: { code: -32603, message: "Internal error", data: { details: "cannot write config.toml" } } },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c, { model: "x/two" });
+    await quiet(turn(c, thread, { model: "x/one" }));
+  },
+});
+
+await run({
+  name: "settings-session",
+  script: settings,
+  agent: { generic: true, newResult: { configOptions: [sel("effort", "Effort", "thought_level", "medium", ["low", "medium", "high"]), flag("verbose", false), sel("style", "Style", "other", "plain", ["plain", "terse"])] }, prompts: { "*": { silent: true } } },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    const read = (threadId: string) => c.sessionSettings("codebot/sessionSettings/read", { threadId }, () => runCauseEffect(c.client.readSessionSettings(threadId)));
+    const set = (configId: string, value: unknown) => c.sessionSettings("codebot/sessionSettings/set", { threadId: thread, configId, value }, () => runCauseEffect(c.client.setSessionSetting(thread, configId, value as never)));
+    await read(thread);
+    await set("verbose", true);
+    await set("style", "terse");
+    await quiet(set("style", "loud"));
+    await quiet(set("nope", "x"));
+    await turn(c, thread);
+    await quiet(set("verbose", false));
+    await c.request("turn/interrupt", { threadId: thread });
+    await done(c);
+  },
+});
+
+const account = { email: "a@b.example", planType: "pro" };
+await run({
+  name: "signin-account",
+  script: settings,
+  agent: { newResult: listed },
+  options: { readAccount: () => Effect.succeed(account) },
+  run: async (c) => {
+    await init(c);
+    await c.request("account/read", { refreshToken: false });
+    await c.request("account/rateLimits/read", {});
+    await start(c);
+  },
+});
+
+await run({
+  name: "signin-signed-out",
+  script: settings,
+  agent: { newResult: listed, newErrors: [{ code: -32000, message: "Authentication required" }] },
+  options: { readAccount: () => Effect.succeed(account) },
+  run: async (c) => {
+    await init(c);
+    await c.request("account/read", { refreshToken: false });
+    await c.request("account/rateLimits/read", {});
+    await c.request("model/list", { includeHidden: false });
+    await quiet(start(c));
+  },
+});
+
+await run({
+  name: "signin-no-models-signed-out",
+  script: settings,
+  agent: { newResult: {} },
+  options: { allowNoModels: false, noModelsWhenSignedOut: true },
+  run: async (c) => {
+    await init(c);
+    await c.request("account/read", {});
+    await quiet(start(c));
+  },
+});
+
+await run({
+  name: "signin-no-models-error",
+  script: settings,
+  agent: { newResult: {} },
+  options: { allowNoModels: false },
+  run: async (c) => {
+    await quiet(init(c));
+  },
+});
+
+await run({
+  name: "signin-authenticate",
+  script: settings,
+  agent: { newResult: listed, authMethods: [{ id: "key", name: "Key" }] },
+  options: {
+    authenticate: (connection: { authenticate(r: { methodId: string }): Promise<unknown> }, initialization: { authMethods?: Array<{ id: string }> }) =>
+      initialization.authMethods?.some((method) => method.id === "key") ? providerCall(() => connection.authenticate({ methodId: "key" })).pipe(Effect.asVoid) : Effect.void,
+  },
+  run: async (c) => {
+    await init(c);
+    await c.request("account/read", {});
+    await start(c);
+  },
+});
+
+await run({
+  name: "signin-unusable",
+  script: settings,
+  flavor: CURSOR_ACP_FLAVOR,
+  agent: { newErrors: [{ code: -32603, message: "Internal error", data: { message: "Failed to initialize session services" } }, { code: -32603, message: "Internal error", data: { message: "Failed to initialize session services" } }] },
+  run: async (c) => {
+    await quiet(init(c));
+  },
+});
+
+await run({
+  name: "signin-auth-text",
+  script: settings,
+  agent: { newResult: listed, newErrors: [{ code: -32603, message: "Internal error", data: { details: "401 Unauthorized" } }] },
+  options: { signInMessage: "please sign in" },
+  run: async (c) => {
+    await init(c);
+    await c.request("account/read", {});
+    await quiet(start(c));
+  },
+});
+
+await run({
+  name: "slash-commands",
+  script: settings,
+  agent: {
+    newResult: listed,
+    afterNew: [{ sessionUpdate: "available_commands_update", availableCommands: [{ name: "review", description: "Review the changes", input: { hint: "branch" } }, { name: " ", description: "x" }, { name: "plan" }] }],
+    prompts: { "*": { updates: [{ sessionUpdate: "available_commands_update", availableCommands: [{ name: "compact", description: "Compact" }] }] } },
+  },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    await new Promise((done) => setTimeout(done, 200));
+    await turn(c, thread);
+    await done(c);
+    await new Promise((done) => setTimeout(done, 100));
+  },
+});
+
+const image = (name: string) => ({ type: "localImage", path: join(fixtureImages, name) });
+const mention = (name: string) => ({ type: "mention", name, path: join(fixtureImages, name) });
+const media = (name: string, caps: Json, options: Json = {}, flavor?: unknown): Spec => ({
+  name,
+  script: settings,
+  agent: { newResult: listed, capabilities: { loadSession: true, promptCapabilities: caps }, prompts: { "*": {} } },
+  options,
+  flavor,
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    await c.request("turn/start", { threadId: thread, input: [{ type: "text", text: "look", text_elements: [] }, image("dot.png"), mention("beep.wav"), mention("note.txt"), image("dot.png"), image("dot.png"), image("dot.png"), { type: "skill", name: "x", path: "/x" }] });
+    await done(c);
+  },
+});
+await run(media("images", { audio: true, image: true }));
+await run(media("images-no-audio", { image: true }));
+await run(media("images-full", { audio: true }, {}, { ...customAgentFlavor("fake"), promptMediaBase64Bytes: 200 }));
+
+const bridgeTools = [{ type: "namespace", name: "codebot", tools: [{ type: "function", name: "echo", inputSchema: { type: "object" } }] }];
+const choices = [{ optionId: "yes", name: "Yes", kind: "allow_once" }, { optionId: "no", name: "No", kind: "reject_once" }];
+await run({
+  name: "bridge",
+  script: settings,
+  flavor: { ...customAgentFlavor("fake"), bridgeToolsWithoutCard: true, mcpCallInputNamesServer: true },
+  agent: {
+    newResult: listed,
+    prompts: {
+      named: { permission: { toolCall: { toolCallId: "t1", title: "mcp__codebot__echo", kind: "other", status: "pending" }, options: choices } },
+      other: { permission: { toolCall: { toolCallId: "t2", title: "mcp__other__thing", kind: "other", status: "pending" }, options: choices } },
+      server: { permission: { toolCall: { toolCallId: "t3", title: "call", kind: "execute", status: "pending", rawInput: { ServerName: "codebot", ToolName: "echo" } }, options: choices } },
+      command: { permission: { toolCall: { toolCallId: "t4", title: "ls", kind: "execute", status: "pending", rawInput: { CommandLine: "ls" } }, options: choices } },
+    },
+  },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c, { dynamicTools: bridgeTools });
+    await turn(c, thread, {}, "named");
+    await done(c);
+    await turn(c, thread, {}, "other");
+    await c.answer((e) => e.method === "item/permissions/requestApproval", { permissions: { other: true } });
+    await done(c, 2);
+    await turn(c, thread, {}, "server");
+    await done(c, 3);
+    await turn(c, thread, {}, "command");
+    await c.answer((e) => e.method === "item/commandExecution/requestApproval", { decision: "decline" });
+    await done(c, 4);
+    await c.request("thread/resume", { threadId: thread, cwd: c.workspace, runtimeWorkspaceRoots: [c.workspace], dynamicTools: bridgeTools });
+  },
+});
+
+await run({
+  name: "steer-extension",
+  script: settings,
+  agent: {
+    newResult: listed,
+    initExtra: { _meta: { steering: { supported: true } } },
+    prompts: { work: { updates: [{ sessionUpdate: "tool_call", toolCallId: "t1", title: "x", kind: "read", status: "in_progress" }], silent: true } },
+  },
+  options: { steer: steerAcpSession, steers: acpSessionSteers },
+  run: async (c) => {
+    await init(c);
+    const list = (await c.request("model/list", { includeHidden: false })) as Json;
+    const thread = await start(c);
+    const started = (await turn(c, thread, {}, "work")) as { turn: { id: string } };
+    await c.waitFor((e) => e.event === "notification" && e.method === "item/started");
+    const steer = (text: string, id = started.turn.id) => c.request("turn/steer", { threadId: thread, expectedTurnId: id, clientUserMessageId: "m1", input: [{ type: "text", text, text_elements: [] }] });
+    await steer("go left");
+    await quiet(steer("wrong turn", "other-turn"));
+    await c.request("turn/interrupt", { threadId: thread });
+    await done(c);
+    await quiet(steer("late"));
+    if (list.steersTurns !== true) throw new Error("steersTurns missing");
   },
 });
 process.exit(0);

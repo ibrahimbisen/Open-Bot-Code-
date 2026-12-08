@@ -1,0 +1,38 @@
+{
+ "events": [],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "account/read",
+   "ok": true,
+   "result": {
+    "account": null,
+    "requiresOpenaiAuth": false
+   }
+  },
+  {
+   "method": "account/rateLimits/read",
+   "ok": true,
+   "result": {
+    "rateLimits": null,
+    "rateLimitsByLimitId": null
+   }
+  },
+  {
+   "method": "model/list",
+   "ok": true,
+   "result": {
+    "data": []
+   }
+  },
+  {
+   "method": "thread/start",
+   "ok": false,
+   "error": "sign in"
+  }
+ ]
+}
