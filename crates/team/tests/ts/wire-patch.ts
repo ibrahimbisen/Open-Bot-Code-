@@ -51,6 +51,7 @@ function leafSpec(v: string, cond: string, message: string): string | null {
     if ((m = clause.match(new RegExp(`^Math\\.abs\\(${v}\\) > (.+)$`)))) { spec.push(`absMax: (${m[1]})`); continue; }
     if ((m = clause.match(new RegExp(`^(\\w+) && ${v} <= 0$`)))) { spec.push(`minExclusiveIf: [(${m[1]}), 0]`); continue; }
     if ((m = clause.match(new RegExp(`^!(.+)\\.test\\(${v}\\)$`)))) { spec.push(`regex: (${m[1]})`); continue; }
+    if (clause === `Number.isNaN(Date.parse(${v}))` || clause === `!Number.isFinite(Date.parse(${v}))`) { spec.push("dateParse: true"); continue; }
     if (clause === `${v}.length === 0` || clause === `!${v}.length`) { spec.push("nonEmpty: true"); continue; }
     if (clause === `!${v}.trim().length`) { spec.push("nonBlank: true"); continue; }
     if ((m = clause.match(new RegExp(`^${v}\\.length > (.+)$`)))) { spec.push(`maxLength: (${m[1]})`); continue; }
@@ -71,11 +72,24 @@ export function patchSource(text: string): string {
     const close = matchBrace(text, open);
     if (close < 0) continue;
     const v = m[1];
-    const body = text.slice(open + 1, close).replace(/\/\/[^\n]*/g, "").replace(/\s+/g, " ").trim();
+    const body = text.slice(open + 1, close).replace(/\/\/[^\n]*/g, "").replace(/\s+/g, " ").replace(/\( /g, "(").replace(/,? \)/g, ")").trim();
     const fn = text.slice(m.index, close + 1);
     // exact-keys wrapper
     let b = body.match(new RegExp(`^if \\(!isDynamicRecord\\(${v}\\) \\|\\| Object\\.keys\\(${v}\\)\\.some\\(\\(key\\) => !(\\w+|\\[[^\\]]*\\])\\.includes\\(key\\)\\)\\)\\s*throw new Error\\(("[^"]*"|\\w+)\\);\\s*return (\\w+)\\(${v}\\);$`));
     if (b) { edits.push({ start: m.index, end: close + 1, replacement: `__W.exact(${b[1]}, ${b[3]}, ${b[2]}, ${fn})` }); continue; }
+    // exact keys around any inner decoder expression: `if (!isDynamicRecord(v) || Object.keys(v).some((key) => COND)) throw ...; return EXPR(v);`
+    b = body.match(new RegExp(`^if \\(!isDynamicRecord\\(${v}\\) \\|\\| Object\\.keys\\(${v}\\)\\.some\\(\\((\\w+)\\) => (.+)\\)\\)\\s*throw new Error\\(("[^"]*")\\);\\s*return (.+)\\(${v}\\);$`));
+    if (b && /^(fields|\w+)\(.*\)$|^\w+$/.test(b[4])) {
+      const key = b[1];
+      const names = [...b[2].matchAll(new RegExp(`${key} !== ("[^"]*")`, "g"))].map((x) => x[1]);
+      const listed = b[2].match(new RegExp(`^!(\\[[^\\]]*\\])\\.includes\\(${key}\\)$`));
+      const joined = b[2].split(" && ");
+      if (listed) { edits.push({ start: m.index, end: close + 1, replacement: `__W.exact(${listed[1]}, (${b[4]}), ${b[3]}, ${fn})` }); continue; }
+      if (names.length && names.length === joined.length) { edits.push({ start: m.index, end: close + 1, replacement: `__W.exact([${names.join(", ")}], (${b[4]}), ${b[3]}, ${fn})` }); continue; }
+    }
+    // `pattern(expression, maximum)`: text up to a length, then a regular expression
+    b = body.match(new RegExp(`^const text = string\\((\\w+)\\)\\(${v}\\); if \\(typeof text !== "string" \\|\\| !(\\w+)\\.test\\(text\\)\\) throw new Error\\(("[^"]*")\\); return text;$`));
+    if (b) { edits.push({ start: m.index, end: close + 1, replacement: `__W.textPattern(${b[1]}, ${b[2]}, ${b[3]}, ${fn})` }); continue; }
     // dispatch on a text field through a map of decoders
     b = body.match(new RegExp(`^const decode = isDynamicRecord\\(${v}\\) && typeof ${v}\\.(\\w+) === "string" \\? (.+)\\.get\\(${v}\\.\\1\\) : undefined;\\s*if \\(!decode\\)\\s*throw new Error\\(("[^"]*")\\);\\s*return decode\\(${v}\\);$`, "s"));
     if (b) { edits.push({ start: m.index, end: close + 1, replacement: `__W.dispatch("${b[1]}", (${b[2]}), ${b[3]}, ${fn})` }); continue; }
@@ -91,12 +105,17 @@ export function patchSource(text: string): string {
     if (b) { edits.push({ start: m.index, end: close + 1, replacement: `__W.nonEmptyList(${b[1]}, ${b[2]}, ${b[3]}, ${fn})` }); continue; }
     b = body.match(new RegExp(`^const decoded = string\\((\\w+)\\)\\(${v}\\); if \\(!isString\\(decoded\\) \\|\\| decoded\\.length === 0\\) throw new Error\\(("[^"]*")\\); return decoded;$`));
     if (b) { edits.push({ start: m.index, end: close + 1, replacement: `__W.nonEmptyText(${b[1]}, ${b[2]}, ${fn})` }); continue; }
+    b = body.match(new RegExp(`^if \\(isDynamicRecord\\(${v}\\) && ${v}\\.ok === true\\) return (.+)\\(${v}\\); if \\(isDynamicRecord\\(${v}\\) && ${v}\\.ok === false\\) return (.+)\\(${v}\\); throw new Error\\(("[^"]*")\\);$`));
+    if (b) { edits.push({ start: m.index, end: close + 1, replacement: `__W.okSwitch((${b[1]}), (${b[2]}), ${b[3]}, ${fn})` }); continue; }
     b = body.match(new RegExp(`^if \\((.+)\\) \\{? ?throw new Error\\(("[^"]*"|\\w+)\\);? ?\\}? ?return ${v};$`, "s"));
     if (b) {
       const spec = leafSpec(v, b[1].replace(/\s+/g, " "), b[2]);
       if (spec) edits.push({ start: m.index, end: close + 1, replacement: `__W.leaf(${spec}, ${fn})` });
     }
   }
+  // `(v) => isDynamicRecord(v) && v.kind === "once" ? A(v) : B(v)`
+  const kindRe = /\((\w+)\)(?:: AdminDecoder)? =>\s*isDynamicRecord\(\1\) && \1\.kind === "once"\s*\?\s*(\w+)\(\1\)\s*:\s*(\w+)\(\1\)/g;
+  while ((m = kindRe.exec(text))) edits.push({ start: m.index, end: m.index + m[0].length, replacement: `__W.kindSwitch("once", ${m[2]}, ${m[3]}, ${m[0]})` });
   for (const e of edits.sort((a, b2) => b2.start - a.start)) out = out.slice(0, e.start) + e.replacement + out.slice(e.end);
   if (edits.length) out = `import * as __W from "./admin-wire";\n` + out;
   return out;

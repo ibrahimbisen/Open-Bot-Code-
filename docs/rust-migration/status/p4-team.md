@@ -15,8 +15,12 @@ Crate `crates/team` (lib `codebot_team`, bin `team-probe`), adapter `src/main/ru
 - Recorder: `tests/ts/record-wire.ts` (+ `wire-patch.ts`, `wire-leaves.ts`): about 51k cases from the real TS decoder in `tests/fixtures/wire-*.json` (8 files, about 14 MB with the older fixtures). `tests/wire.rs` replays them, JSON text compared (key order, number format). Commits: 95ab228553, ec1eb09507, eefb456032, and the one after.
 - Tests now: 2 unit + 7 api + 8 auth + 13 codec + 3 wire; vitest `team.test.ts` 2 passed; clippy clean.
 
+## Done in the third round (step 1: the 72 pending routes)
+- 64 of the 72 now covered (577 of 594 route codecs, about 57k TS-recorded cases): see team-plan.md section 3. `jsdate.rs` (JS `Date.parse` validity), `wire_native.rs` (hand-ported leaves), ops `textPattern`, `kindSwitch`, `okSwitch`. Audit route counted as hand-ported (`audit.rs`).
+- Left of step 1: 8 routes in `data/wire-pending.txt` (conversation projection codecs, routines-once/update needs the v1 adapter).
+
 ## Not done
-- 81 routes of the table-driven codec: 72 in `data/wire-pending.txt`, 9 hand-written (see team-plan.md section 3). The version adapters (v1..v10 HTTP shapes of core routes, ~12k TS lines) are not ported.
+- 9 hand-written codecs (see team-plan.md section 3). The version adapters (v1..v10 HTTP shapes of core routes, ~12k TS lines) are not ported.
 - All other route groups, the host loop (`team-api-server.ts`), WebSocket events, TeamStore persistence, WebRTC (peer, Signal client), team-client.
 - No wiring in `codebot-core` or `index.ts` (shared files untouched).
 

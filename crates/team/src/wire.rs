@@ -39,10 +39,12 @@ pub struct Check {
     pub non_empty: bool,
     pub non_blank: bool,
     pub max_length: Option<usize>,
+    /// `Number.isNaN(Date.parse(text))` fails the check.
+    pub date_parse: bool,
 }
 
 /// `String.prototype.trim` white space (differs from `char::is_whitespace`: no U+0085, with U+FEFF).
-fn js_space(c: char) -> bool {
+pub(crate) fn js_space(c: char) -> bool {
     matches!(c, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
 }
 
@@ -60,6 +62,9 @@ impl Check {
                 return false;
             }
             if self.non_blank && text.trim_matches(js_space).is_empty() {
+                return false;
+            }
+            if self.date_parse && crate::jsdate::parse(text).is_none() {
                 return false;
             }
             return self.max_length.is_none_or(|max| utf16_len(text) <= max);
@@ -118,7 +123,7 @@ fn js_regex(source: &str, flags: &str) -> std::result::Result<Regex, String> {
 }
 
 /// The entries of an object in JavaScript order: integer-like keys (ascending) first, then the rest as inserted.
-fn js_entries(map: &Map<String, Value>) -> Vec<(&String, &Value)> {
+pub(crate) fn js_entries(map: &Map<String, Value>) -> Vec<(&String, &Value)> {
     let index = |name: &str| -> Option<u32> { (name == "0" || (!name.starts_with('0') && !name.is_empty() && name.bytes().all(|b| b.is_ascii_digit()))).then(|| name.parse().ok()).flatten().filter(|n| *n < u32::MAX) };
     let mut numbered: Vec<(u32, &String, &Value)> = map.iter().filter_map(|(k, v)| index(k).map(|n| (n, k, v))).collect();
     numbered.sort_by_key(|(n, _, _)| *n);
@@ -180,6 +185,14 @@ pub enum Schema {
     LiteralOr(String, Box<Schema>),
     /// A leaf check recorded from the TypeScript source (`typeof`, numeric class, limits, pattern, length).
     Check(Box<Check>),
+    /// `string(max)` then a pattern: too long or not text is "Invalid admin text.", a mismatch is the own message.
+    TextPattern { max: usize, regex: Regex, message: String },
+    /// `value.kind === kind` takes `then`, anything else `otherwise`.
+    KindSwitch { kind: String, then: Box<Schema>, otherwise: Box<Schema> },
+    /// `value.ok === true` takes `yes`, `value.ok === false` takes `no`, else the message.
+    OkSwitch { yes: Box<Schema>, no: Box<Schema>, message: String },
+    /// A hand-ported check with its own code (see `wire_native.rs`).
+    Native { params: Value, run: crate::wire_native::NativeFn },
     /// An object whose keys are all in the list, then the inner check.
     ExactKeys { names: Vec<String>, message: String, inner: Box<Schema> },
 }
@@ -251,7 +264,19 @@ fn parse(value: &Value) -> std::result::Result<Schema, String> {
             non_empty: value.get("nonEmpty").and_then(Value::as_bool).unwrap_or(false),
             non_blank: value.get("nonBlank").and_then(Value::as_bool).unwrap_or(false),
             max_length: limit("maxLength").map(|n| n as usize),
+            date_parse: value.get("dateParse").and_then(Value::as_bool).unwrap_or(false),
         })),
+        "textPattern" => Schema::TextPattern {
+            max: limit("max").ok_or("textPattern max")? as usize,
+            regex: js_regex(value.get("regex").and_then(Value::as_str).ok_or("regex")?, value.get("regexFlags").and_then(Value::as_str).unwrap_or_default())?,
+            message: message(),
+        },
+        "kindSwitch" => Schema::KindSwitch { kind: value.get("kind").and_then(Value::as_str).ok_or("kind")?.to_string(), then: sub("then")?, otherwise: sub("otherwise")? },
+        "okSwitch" => Schema::OkSwitch { yes: sub("yes")?, no: sub("no")?, message: message() },
+        "native" => {
+            let name = value.get("name").and_then(Value::as_str).ok_or("native name")?;
+            Schema::Native { params: value.clone(), run: crate::wire_native::lookup(name).ok_or_else(|| format!("unknown native check {name}"))? }
+        }
         "literalOr" => Schema::LiteralOr(value.get("literal").and_then(Value::as_str).ok_or("literal")?.to_string(), sub("inner")?),
         "exactKeys" => Schema::ExactKeys {
             names: value.get("names").and_then(Value::as_array).ok_or("names")?.iter().filter_map(|c| c.as_str().map(str::to_string)).collect(),
@@ -367,6 +392,29 @@ impl Schema {
                     Err(fail(&check.message))
                 }
             }
+            Schema::TextPattern { max, regex, message } => match value.and_then(Value::as_str) {
+                Some(text) if utf16_len(text) <= *max => {
+                    if regex.is_match(text) {
+                        Ok(text.into())
+                    } else {
+                        Err(fail(message))
+                    }
+                }
+                _ => Err(fail("Invalid admin text.")),
+            },
+            Schema::KindSwitch { kind, then, otherwise } => {
+                if value.and_then(Value::as_object).and_then(|m| m.get("kind")).and_then(Value::as_str) == Some(kind.as_str()) {
+                    then.decode(value)
+                } else {
+                    otherwise.decode(value)
+                }
+            }
+            Schema::OkSwitch { yes, no, message } => match value.and_then(Value::as_object).and_then(|m| m.get("ok")) {
+                Some(Value::Bool(true)) => yes.decode(value),
+                Some(Value::Bool(false)) => no.decode(value),
+                _ => Err(fail(message)),
+            },
+            Schema::Native { params, run } => run(params, value),
             Schema::LiteralOr(literal, inner) => match value.and_then(Value::as_str) {
                 Some(text) if text == literal => Ok(text.into()),
                 _ => inner.decode(value),

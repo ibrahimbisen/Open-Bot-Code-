@@ -8,7 +8,7 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, wr
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { optionalRouteCodec } from "../../../../packages/contracts/src/team-protocol/optional-routes";
-import { LEAVES } from "./wire-leaves";
+import { LEAVES, bySource } from "./wire-leaves";
 import { patchSource } from "./wire-patch";
 
 const root = resolve(import.meta.dir, "../../../..");
@@ -49,6 +49,9 @@ export const recordOf = (keyDecode: any, valueDecode: any, limit: number, notObj
 export const listMsg = (decode: any, maximum: number, message: string, fn: any) => tag(fn, { op: "list", inner: decode, max: maximum, message });
 export const nonEmptyList = (decode: any, maximum: number, message: string, fn: any) => tag(fn, { op: "list", inner: decode, max: maximum, emptyMessage: message });
 export const nonEmptyText = (maximum: number, message: string, fn: any) => tag(fn, { op: "string", max: maximum, emptyMessage: message });
+export const textPattern = (maximum: number, expression: RegExp, message: string, fn: any) => tag(fn, { op: "textPattern", max: maximum, expression, message });
+export const kindSwitch = (kind: string, thenDecode: any, otherDecode: any, fn: any) => tag(fn, { op: "kindSwitch", kind, then: thenDecode, otherwise: otherDecode });
+export const okSwitch = (yes: any, no: any, message: string, fn: any) => tag(fn, { op: "okSwitch", yes, no, message });
 export const empty = fields({});
 const errorEnvelope = fields({ error: string(100_000) }, { code: string(128) });
 export function adminRoute(request: any, response: any) { return { request, response: (status: number, value: any) => (status >= 400 ? errorEnvelope(value) : response(value)), reqD: request, resD: response }; }
@@ -93,10 +96,12 @@ const missing: string[] = [];
 const pending: string[] = [];
 const missingSource = new RealMap<string, string>();
 const customRoutes: string[] = [];
+// Routes whose codec is ported by hand elsewhere in the crate (own fixtures there): src/audit.rs.
+const HAND_PORTED = new Set(["/v1/admin/host/audit"]);
 function toSchema(d: any, path: string): any {
   const s = d?.schema;
   if (!s) {
-    const known = leafByFn.get(d) ?? LEAVES[path] ?? probePlainJson(d);
+    const known = leafByFn.get(d) ?? LEAVES[path] ?? bySource(String(d).replace(/\s+/g, " ")) ?? probePlainJson(d);
     if (!known) { missing.push(path); missingSource.set(path, String(d).replace(/\s+/g, " ")); return { op: "missing" }; }
     leafByFn.set(d, known);
     fnOf.set(known, d);
@@ -114,6 +119,15 @@ function toSchema(d: any, path: string): any {
     case "dispatch": return { op: "dispatch", key: s.key, message: s.message, cases: Object.fromEntries([...s.cases.entries()].map(([k, v]: any) => [k, toSchema(v, path + "|" + k)])) };
     case "record": return { op: "record", limit: s.limit, notObject: s.notObject, tooMany: s.tooMany, key: toSchema(s.keyDecode, path + "{key}"), value: toSchema(s.valueDecode, path + "{}") };
     case "check": { const c = checkSchema(s.spec, path); fnOf.set(c, d); return c; }
+    case "kindSwitch": return { op: "kindSwitch", kind: s.kind, then: toSchema(s.then, path + "|then"), otherwise: toSchema(s.otherwise, path + "|else") };
+    case "okSwitch": return { op: "okSwitch", message: s.message, yes: toSchema(s.yes, path + "|ok"), no: toSchema(s.no, path + "|fail") };
+    case "textPattern": {
+      const r = s.expression as RegExp;
+      if (/\(\?[!=<]|\\[1-9k]/.test(r.source)) throw new Error(`${path}: regex feature the Rust engine lacks: ${r}`);
+      const c = { op: "textPattern", max: s.max, regex: r.source, regexFlags: r.flags, message: s.message };
+      fnOf.set(c, d);
+      return c;
+    }
     default: return s;
   }
 }
@@ -122,6 +136,7 @@ function checkSchema(spec: any, path: string): any {
   for (const key of ["numeric", "min", "minExclusive", "max", "absMax", "maxLength", "choices"]) if (spec[key] !== undefined) out[key] = spec[key];
   if (spec.minExclusiveIf && spec.minExclusiveIf[0]) out.minExclusive = spec.minExclusiveIf[1];
   if (spec.nonEmpty) out.nonEmpty = true;
+  if (spec.dateParse) out.dateParse = true;
   if (spec.nonBlank) out.nonBlank = true;
   if (spec.regex) {
     const r = spec.regex as RegExp;
@@ -140,11 +155,11 @@ const EXTRA_POOL: unknown[] = ["0123456789abcdef".repeat(4), "12:30", "23:59", "
 function accepts(fn: (v: unknown) => unknown, v: unknown): boolean { try { fn(v); return true; } catch { return false; } }
 function validPool(s: any): unknown[] {
   const fn = fnOf.get(s);
-  const candidates = [...VALID_POOL, ...EXTRA_POOL, ...(s.kind === "true" ? [true, false] : []), ...(s.choices ?? [])];
+  const candidates = [...(s.samples ?? []), ...VALID_POOL, ...EXTRA_POOL, ...(s.kind === "true" ? [true, false] : []), ...(s.choices ?? [])];
   for (const k of ["min", "max", "minExclusive", "absMax"]) if (typeof s[k] === "number") candidates.push(s[k], s[k] + 1, s[k] - 1, -s[k]);
   if (!fn) return candidates.slice(0, 12);
   const ok = candidates.filter((c) => accepts(fn, c));
-  return ok.length ? ok.slice(0, 6) : candidates.slice(0, 4);
+  return ok.length ? ok.slice(0, s.samples ? 14 : 6) : candidates.slice(0, 4);
 }
 function sample(s: any, depth = 0): unknown[] {
   switch (s.op) {
@@ -178,7 +193,9 @@ function sample(s: any, depth = 0): unknown[] {
     case "num": return [s.min, s.max, (s.min + s.max) / 2, s.min - 0.5, s.max + 0.5];
     case "literalOr": return [s.literal, ...sample(s.inner, depth)];
     case "exactKeys": return sample(s.inner, depth);
-    case "check": return validPool(s);
+    case "kindSwitch": return [...sample(s.then, depth + 1).map((x) => (x && typeof x === "object" ? { ...(x as object), kind: s.kind } : x)), ...sample(s.otherwise, depth + 1)];
+    case "okSwitch": return [...sample(s.yes, depth + 1), ...sample(s.no, depth + 1), { ok: true }, { ok: false }, { ok: 1 }];
+    case "check": case "textPattern": case "native": return validPool(s);
     case "plainJson": return [null, "s", 1, true, [1, [2]], { a: { b: null }, "1": 2 }, { __proto__x: 1 }, JSON.parse('{"__proto__":{"x":1},"y":2}')];
     case "dispatch": return Object.entries(s.cases).flatMap(([k, v]) => sample(v, depth + 1).slice(0, 2).map((x) => (x && typeof x === "object" ? { ...(x as object), [s.key]: k } : x)));
     case "record": { const ks = sample(s.key, depth + 1).filter((k) => typeof k === "string").slice(0, 2); const vs = sample(s.value, depth + 1).slice(0, 3); return [{}, ...vs.map((v) => Object.fromEntries(ks.map((k) => [k as string, v]))), ...(ks.length > 1 ? [Object.fromEntries(ks.map((k, i) => [k as string, vs[i % vs.length]]))] : [])]; }
@@ -191,7 +208,8 @@ const deepOf = (n: number) => { let v: unknown = 1; for (let i = 0; i < n; i++) 
 const deepObject = (n: number) => { let v: unknown = 1; for (let i = 0; i < n; i++) v = { k: v }; return v; };
 function mutations(s: any, v: any, depth = 0): unknown[] {
   const out: unknown[] = [...JUNK];
-  if (s.op === "check") { const fn = fnOf.get(s); out.push(...[...VALID_POOL, ...EXTRA_POOL].filter((c) => !fn || accepts(fn, c)).slice(0, 10)); for (const k of ["min", "max", "minExclusive", "absMax"]) if (typeof s[k] === "number") out.push(s[k], s[k] + 1, s[k] - 1, s[k] + 0.5); }
+  if (s.op === "check" || s.op === "textPattern" || s.op === "native") { const fn = fnOf.get(s); out.push(...[...VALID_POOL, ...EXTRA_POOL].filter((c) => !fn || accepts(fn, c)).slice(0, 10)); for (const k of ["min", "max", "minExclusive", "absMax"]) if (typeof s[k] === "number") out.push(s[k], s[k] + 1, s[k] - 1, s[k] + 0.5); }
+  if (s.samples) out.push(...s.samples);
   if (depth > 8) return out;
   switch (s.op) {
     case "nullable": out.push(...mutations(s.inner, v, depth)); break;
@@ -215,6 +233,8 @@ function mutations(s: any, v: any, depth = 0): unknown[] {
       break;
     case "exactKeys": out.push(...mutations(s.inner, v, depth)); if (v && typeof v === "object") out.push({ ...v, zzz: 1 }); break;
     case "literalOr": out.push(...mutations(s.inner, v, depth)); break;
+    case "kindSwitch": out.push(...mutations(s.then, v, depth + 1), ...mutations(s.otherwise, v, depth + 1)); break;
+    case "okSwitch": out.push(...mutations(s.yes, v, depth + 1), ...mutations(s.no, v, depth + 1)); break;
     case "plainJson": {
       const key = JSON.stringify(s);
       out.push(deepOf(s.maxDepth), deepOf(s.maxDepth + 1), deepObject(s.maxDepth), deepObject(s.maxDepth + 1));
@@ -261,6 +281,7 @@ for (const [group, pattern] of GROUPS) {
   fixtures[group] = {};
   for (const path of routes) {
     const c = all.get(path);
+    if (HAND_PORTED.has(path)) continue;
     if (!c.reqD) { customRoutes.push(path); continue; }
     const before = missing.length;
     const request = toSchema(c.reqD, `${path} REQ`);
