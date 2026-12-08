@@ -44,7 +44,7 @@ fn main() {
             "initialize" => reply(json!({ "userAgent": "fake-codex/0" })),
             "initialized" => {}
             "model/list" => reply(json!({
-                "data": [{ "id": "gpt-5.5", "displayName": "GPT-5.5" }, { "id": "gpt-5.5-mini", "displayName": "Mini" }],
+                "data": [{ "id": "gpt-5.5", "model": "gpt-5.5", "displayName": "GPT-5.5" }, { "id": "gpt-5.5-mini", "model": "gpt-5.5-mini", "displayName": "Mini" }],
                 "nextCursor": null,
             })),
             "thread/start" => reply(json!({ "thread": { "id": "thr_1" } })),

@@ -30,3 +30,7 @@ path = "src/bin/fake-codex.rs"
 [[bin]]
 name = "fake-acp"
 path = "src/bin/fake-acp.rs"
+
+[[bin]]
+name = "provider-host"
+path = "src/bin/provider-host.rs"
