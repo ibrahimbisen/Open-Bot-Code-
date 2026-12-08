@@ -161,3 +161,13 @@ res("GET", `${A}/queue`, { agentId: "agent-1", deliveries: [queueDelivery, { ...
 res("GET", `${A}/skills`, [{ id: "s1", agentId: "agent-1", extra: { botId: "x" } }]);
 res("GET", "/v1/me", { error: "denied", code: "session_expired" }, 401);
 res("GET", "/v1/me", { error: "update", code: "host_update_required", host: { appVersion: "2", protocol: { minimum: 1, maximum: 3 }, capabilities: ["agents"] }, client: { appVersion: "1", protocol: 1 } }, 426);
+
+// ---- provider-aware profiles (v4 to v8 base codecs): other providers, models, efforts, auth kinds
+for (const provider of ["opencode", "antigravity", "cursor", "pi", "muse", "kimi-k2", "Bad_Id"]) {
+  res("GET", "/v1/agents", [{ ...bot, provider, model: "a[b]c,d=e" }]);
+  res("GET", "/v1/agents/status", { phase: "ready", cliVersion: null, auth: { kind: provider, email: null }, providers: [{ id: provider, state: "error", version: null, message: "m", displayName: "Kimi" }], capabilities: { chat: "ready", browser: "ready", computerUse: "ready" }, message: null, fullAccess: true });
+  res("GET", "/v1/agents/models", [{ provider, id: "m", name: "M", description: "d", defaultReasoningEffort: "ultra", supportedReasoningEfforts: ["none", "minimal", "low"] }]);
+  req("PATCH", A, { provider, model: "x[y]", reasoningEffort: "none" });
+}
+res("GET", "/v1/compatibility", { appVersion: "1", protocol: { minimum: 1, maximum: 8 }, capabilities: Array.from({ length: 100 }, (_, i) => `capability-${i}`) });
+res("GET", "/v1/compatibility", { appVersion: "1", protocol: { minimum: 1, maximum: 8 }, capabilities: Array.from({ length: 65 }, (_, i) => `capability-${i}`) });

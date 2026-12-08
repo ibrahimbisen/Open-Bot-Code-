@@ -3,7 +3,8 @@
 mod common;
 
 use codebot_team::js::stringify;
-use codebot_team::{v1_adapter, v1_http};
+use codebot_team::v1_http::{self, Profile, V4_BASE, V5_BASE, V6_BASE, V7_BASE, V8_BASE};
+use codebot_team::v1_adapter;
 use common::{replay_adapter, AdapterSample};
 use serde_json::Value;
 
@@ -29,4 +30,23 @@ fn v1_http_and_current_adapter() {
         other => panic!("unknown function {other}"),
     });
     assert!(count > 30_000, "{count}");
+}
+
+#[test]
+fn provider_aware_base_codecs_v4_to_v8() {
+    let profiles: [(&str, &Profile); 5] = [("v4", &V4_BASE), ("v5", &V5_BASE), ("v6", &V6_BASE), ("v7", &V7_BASE), ("v8", &V8_BASE)];
+    let count = replay_adapter("adapter-base.json", |name, s: &AdapterSample, input: &Value| {
+        let (version, function) = name.split_once('.').unwrap();
+        let profile = profiles.iter().find(|(v, _)| *v == version).unwrap().1;
+        match function {
+            "req" => text(v1_http::decode_request_with(profile, &s.method, &s.path, input)),
+            "res" => text(v1_http::decode_response_with(profile, &s.method, &s.path, s.status, input)),
+            "decReq" => text(v1_adapter::decode_request_current(profile, &s.method, &s.path, input)),
+            "decRes" => text(v1_adapter::decode_response_current(profile, &s.method, &s.path, s.status, input)),
+            "encReq" => flat(v1_adapter::encode_request_with(profile, &s.method, &s.path, input, false)),
+            "encRes" => flat(v1_adapter::encode_response_with(profile, &s.method, &s.path, s.status, input, false)),
+            other => panic!("unknown function {other}"),
+        }
+    });
+    assert!(count > 40_000, "{count}");
 }

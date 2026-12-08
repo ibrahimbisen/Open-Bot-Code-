@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 
 use crate::error::ProtocolError;
 use crate::js::stringify;
-use crate::v1_http::{decode_request as v1_decode_request, decode_response as v1_decode_response, pathname};
+use crate::v1_http::{decode_request_with, decode_response_with, pathname, Profile, V1};
 use crate::wire::js_space;
 
 type Obj = Map<String, Value>;
@@ -270,14 +270,23 @@ fn is_installed_skills_route(method: &str, path: &str) -> bool {
 
 /// `encodeTeamProtocolV1CurrentHttpRequest`: the JSON text.
 pub fn encode_request(method: &str, path: &str, value: &Value, preserve_semantic_tags: bool) -> Res<String> {
+    encode_request_with(&V1, method, path, value, preserve_semantic_tags)
+}
+
+/// `encodeTeamProtocolVNBaseCurrentHttpRequest` of the provider-aware codec of `profile`.
+pub fn encode_request_with(profile: &Profile, method: &str, path: &str, value: &Value, preserve_semantic_tags: bool) -> Res<String> {
     let wire = to_wire_for_request_path(path, value);
     let down = if preserve_semantic_tags { wire } else { downconvert_current_tags(&wire, "") };
-    Ok(stringify(&v1_decode_request(method, path, &down)?))
+    Ok(stringify(&decode_request_with(profile, method, path, &down)?))
 }
 
 /// `decodeTeamProtocolV1CurrentHttpRequest`.
 pub fn decode_request(method: &str, path: &str, value: &Value) -> Res<Value> {
-    let decoded = v1_decode_request(method, path, value)?;
+    decode_request_current(&V1, method, path, value)
+}
+
+pub fn decode_request_current(profile: &Profile, method: &str, path: &str, value: &Value) -> Res<Value> {
+    let decoded = decode_request_with(profile, method, path, value)?;
     Ok(match decoded {
         Value::Object(map) => Value::Object(to_current_agent_keys_object_for_path(path, &map)),
         other => other,
@@ -286,18 +295,78 @@ pub fn decode_request(method: &str, path: &str, value: &Value) -> Res<Value> {
 
 /// `encodeTeamProtocolV1CurrentHttpResponse`: the JSON text.
 pub fn encode_response(method: &str, path: &str, status: u16, value: &Value, preserve_semantic_tags: bool) -> Res<String> {
+    encode_response_with(&V1, method, path, status, value, preserve_semantic_tags)
+}
+
+pub fn encode_response_with(profile: &Profile, method: &str, path: &str, status: u16, value: &Value, preserve_semantic_tags: bool) -> Res<String> {
+    let named;
+    let value = if profile.display_names && status < 400 && method == "GET" && pathname(path) == "/v1/agents/status" {
+        named = with_provider_display_names(value);
+        &named
+    } else {
+        value
+    };
     let wire = to_wire_for_request_path(path, value);
     if status < 400 && is_installed_skills_route(method, path) {
         return Ok(stringify(&wire));
     }
     let down = if preserve_semantic_tags { wire } else { downconvert_current_tags(&wire, "") };
-    Ok(stringify(&v1_decode_response(method, path, status, &down)?))
+    Ok(stringify(&decode_response_with(profile, method, path, status, &down)?))
 }
 
 /// `decodeTeamProtocolV1CurrentHttpResponse`.
 pub fn decode_response(method: &str, path: &str, status: u16, value: &Value) -> Res<Value> {
+    decode_response_current(&V1, method, path, status, value)
+}
+
+pub fn decode_response_current(profile: &Profile, method: &str, path: &str, status: u16, value: &Value) -> Res<Value> {
     if status < 400 && is_installed_skills_route(method, path) {
         return Ok(to_current_for_response_path(path, value));
     }
-    Ok(to_current_for_response_path(path, &v1_decode_response(method, path, status, value)?))
+    Ok(to_current_for_response_path(path, &decode_response_with(profile, method, path, status, value)?))
+}
+
+const PROVIDER_NAMES: &[(&str, &str)] = &[
+    ("codex", "ChatGPT"),
+    ("claude", "Claude"),
+    ("grok", "Grok"),
+    ("opencode", "OpenCode"),
+    ("antigravity", "Gemini"),
+    ("cursor", "Cursor"),
+    ("cline", "Cline"),
+    ("pi", "Pi"),
+    ("muse", "Muse"),
+    ("inception", "Inception"),
+    ("deepseek", "DeepSeek"),
+    ("openrouter", "OpenRouter"),
+    ("hermes", "Hermes"),
+    ("acp", "Custom agent"),
+    ("kimi", "Kimi"),
+    ("devin", "Devin"),
+    ("copilot", "GitHub Copilot"),
+    ("mistral", "Mistral"),
+];
+
+/// `withProviderDisplayNames` of `v8-base-adapter.ts`.
+fn with_provider_display_names(status: &Value) -> Value {
+    let Value::Object(map) = status else { return status.clone() };
+    let Some(Value::Array(rows)) = map.get("providers") else { return status.clone() };
+    let rows = rows
+        .iter()
+        .map(|row| {
+            if let Value::Object(fields) = row
+                && !fields.contains_key("displayName")
+                && let Some(Value::String(id)) = fields.get("id")
+                && let Some((_, name)) = PROVIDER_NAMES.iter().find(|(known, _)| known == id)
+            {
+                let mut copy = fields.clone();
+                copy.insert("displayName".into(), Value::String((*name).into()));
+                return Value::Object(copy);
+            }
+            row.clone()
+        })
+        .collect();
+    let mut copy = map.clone();
+    copy.insert("providers".into(), Value::Array(rows));
+    Value::Object(copy)
 }

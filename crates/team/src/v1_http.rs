@@ -11,6 +11,76 @@ use crate::support::decode_support_v1;
 type Obj = Map<String, Value>;
 type Res<T> = Result<T, ProtocolError>;
 
+/// Provider names that a profile accepts.
+#[derive(Clone, Copy)]
+pub enum Names {
+    List(&'static [&'static str]),
+    /// `/^[a-z][a-z0-9-]{0,63}$/u`
+    Open,
+}
+
+/// `ProviderAwareProfile` of `provider-aware-codec.ts` (v1 is the same codec with the three first providers).
+#[derive(Clone, Copy)]
+pub struct Profile {
+    pub providers: Names,
+    pub auth_kinds: Names,
+    /// Characters allowed after the first one of an agent model id (besides letters and digits).
+    pub model_extra: &'static str,
+    pub efforts: &'static [&'static str],
+    pub max_capabilities: usize,
+    /// The v8 base adapter adds `displayName` to the providers of the agent status it encodes.
+    pub display_names: bool,
+}
+
+const DEFAULT_EFFORTS: &[&str] = &["low", "medium", "high", "xhigh", "max"];
+
+pub const V1: Profile = Profile {
+    providers: Names::List(&["codex", "claude", "grok"]),
+    auth_kinds: Names::List(&["chatgpt", "claude", "grok"]),
+    model_extra: "._:/-",
+    efforts: DEFAULT_EFFORTS,
+    max_capabilities: 64,
+    display_names: false,
+};
+
+const P4: &[&str] = &["codex", "claude", "grok", "opencode"];
+const P5: &[&str] = &["codex", "claude", "grok", "opencode", "antigravity", "acp"];
+const P6: &[&str] = &["codex", "claude", "grok", "opencode", "antigravity", "acp", "cursor", "cline"];
+const P7: &[&str] = &["codex", "claude", "grok", "opencode", "antigravity", "acp", "cursor", "cline", "pi", "muse"];
+const A4: &[&str] = &["chatgpt", "claude", "grok", "opencode"];
+const A5: &[&str] = &["chatgpt", "claude", "grok", "opencode", "antigravity", "acp"];
+const A6: &[&str] = &["chatgpt", "claude", "grok", "opencode", "antigravity", "acp", "cursor", "cline"];
+const A7: &[&str] = &["chatgpt", "claude", "grok", "opencode", "antigravity", "acp", "cursor", "cline", "pi", "muse"];
+
+/// The `vN-base.ts` profiles (provider-aware codec of protocol N).
+pub const V4_BASE: Profile =
+    Profile { providers: Names::List(P4), auth_kinds: Names::List(A4), model_extra: "._:/[]-", efforts: DEFAULT_EFFORTS, max_capabilities: 64, display_names: false };
+pub const V5_BASE: Profile =
+    Profile { providers: Names::List(P5), auth_kinds: Names::List(A5), model_extra: "._:/[]-", efforts: DEFAULT_EFFORTS, max_capabilities: 64, display_names: false };
+pub const V6_BASE: Profile =
+    Profile { providers: Names::List(P6), auth_kinds: Names::List(A6), model_extra: "._:/[],=-", efforts: DEFAULT_EFFORTS, max_capabilities: 64, display_names: false };
+pub const V7_BASE: Profile =
+    Profile { providers: Names::List(P7), auth_kinds: Names::List(A7), model_extra: "._:/[],=-", efforts: DEFAULT_EFFORTS, max_capabilities: 128, display_names: false };
+pub const V8_BASE: Profile = Profile {
+    providers: Names::Open,
+    auth_kinds: Names::Open,
+    model_extra: "._:/[],=-",
+    efforts: &["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"],
+    max_capabilities: 128,
+    display_names: true,
+};
+
+fn names_match(names: Names, value: Option<&Value>) -> bool {
+    match (names, value) {
+        (Names::List(list), v) => one_of(list, v),
+        (Names::Open, Some(Value::String(s))) => {
+            let b = s.as_bytes();
+            !b.is_empty() && b.len() <= 64 && b[0].is_ascii_lowercase() && b[1..].iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
+        }
+        _ => false,
+    }
+}
+
 const MEMBER: &[&str] = &["id", "username", "email", "name", "avatarUrl", "role", "createdAt", "disabled"];
 const BOT: &[&str] = &[
     "id", "provider", "name", "title", "description", "notifications", "model", "reasoningEffort", "threadId",
@@ -19,8 +89,6 @@ const BOT: &[&str] = &[
 const DIRECT_MESSAGE: &[&str] = &["id", "threadId", "senderMemberId", "recipientMemberId", "text", "createdAt", "sequence"];
 const BROWSER_TAB: &[&str] = &["id", "title", "url", "loading", "ownerThreadId", "ownerBotId"];
 const HUES: [f64; 10] = [0.0, 30.0, 55.0, 100.0, 150.0, 185.0, 215.0, 245.0, 280.0, 320.0];
-const EFFORTS: &[&str] = &["low", "medium", "high", "xhigh", "max"];
-const PROVIDERS: &[&str] = &["codex", "claude", "grok"];
 const MEMORY: &[&str] = &["id", "botId", "text", "origin", "sourceTurnId", "createdAt", "updatedAt"];
 const ROUTINE: &[&str] = &["id", "botId", "name", "instruction", "active", "timezone", "trigger", "createdAt", "updatedAt"];
 const ROUTINE_RUN: &[&str] = &[
@@ -598,6 +666,11 @@ fn response_keys(route: &str) -> Option<&'static [&'static str]> {
 
 /// `decodeTeamProtocolV1HttpRequest`.
 pub fn decode_request(method: &str, path: &str, value: &Value) -> Res<Value> {
+    decode_request_with(&V1, method, path, value)
+}
+
+/// The request decoder of a provider-aware profile (v1 is `V1`).
+pub fn decode_request_with(profile: &Profile, method: &str, path: &str, value: &Value) -> Res<Value> {
     let bad = || invalid("Invalid Team protocol v1 HTTP request.");
     let route = route(method, path).ok_or_else(bad)?;
     if !request_kind_object(&route) || !value.is_object() {
@@ -614,7 +687,7 @@ pub fn decode_request(method: &str, path: &str, value: &Value) -> Res<Value> {
             projected.insert("schedule".into(), schedule);
         }
     let projected = Value::Object(projected);
-    if !validate_request(&route, &projected) {
+    if !validate_request(profile, &route, &projected) {
         return Err(bad());
     }
     Ok(projected)
@@ -622,6 +695,11 @@ pub fn decode_request(method: &str, path: &str, value: &Value) -> Res<Value> {
 
 /// `decodeTeamProtocolV1HttpResponse`.
 pub fn decode_response(method: &str, path: &str, status: u16, value: &Value) -> Res<Value> {
+    decode_response_with(&V1, method, path, status, value)
+}
+
+/// The response decoder of a provider-aware profile.
+pub fn decode_response_with(profile: &Profile, method: &str, path: &str, status: u16, value: &Value) -> Res<Value> {
     if status >= 400 {
         if !value.is_object() || !field(value, "error").is_some_and(Value::is_string) {
             return Err(invalid("Invalid Team protocol v1 HTTP error response."));
@@ -638,14 +716,14 @@ pub fn decode_response(method: &str, path: &str, status: u16, value: &Value) -> 
     if !shape_ok {
         return Err(bad());
     }
-    let projected = project_response(&route, value)?;
-    if !validate_response(&route, &projected) {
+    let projected = project_response(profile, &route, value)?;
+    if !validate_response(profile, &route, &projected) {
         return Err(bad());
     }
     Ok(projected)
 }
 
-fn project_response(route: &str, value: &Value) -> Res<Value> {
+fn project_response(profile: &Profile, route: &str, value: &Value) -> Res<Value> {
     if route == "GET conversation-reads"
         && let Some(map) = rec(value) {
             let mapped: Obj = map
@@ -703,11 +781,10 @@ fn project_response(route: &str, value: &Value) -> Res<Value> {
         "GET compatibility" => nest(&mut projected, "protocol", &["minimum", "maximum"]),
         "GET agent-status" => {
             nest(&mut projected, "auth", &["kind", "accountType", "email"]);
-            each_project(
-                &mut projected,
-                "providers",
-                &["id", "state", "version", "message", "email", "connectionState", "checkError"],
-            );
+            let open_keys: &[&str] = &["id", "state", "version", "message", "email", "connectionState", "checkError", "displayName"];
+            let closed_keys: &[&str] = &["id", "state", "version", "message", "email", "connectionState", "checkError"];
+            let keys = if matches!(profile.providers, Names::Open) { open_keys } else { closed_keys };
+            each(&mut projected, "providers", |item| project_value(item, keys));
             nest(&mut projected, "capabilities", &["chat", "browser", "computerUse"]);
         }
         "GET agent-usage" => each(&mut projected, "limits", project_usage_limit),
@@ -742,7 +819,7 @@ fn project_response(route: &str, value: &Value) -> Res<Value> {
 
 // ---- request validators -------------------------------------------------------------------------------------
 
-fn validate_request(route: &str, value: &Value) -> bool {
+fn validate_request(profile: &Profile, route: &str, value: &Value) -> bool {
     let f = |key: &str| field(value, key);
     match route {
         "POST invitation-preview" => ident(f("inviteToken")),
@@ -778,7 +855,7 @@ fn validate_request(route: &str, value: &Value) -> bool {
                 && (is_null(f("avatarHue")) || hue(f("avatarHue")))
                 && bounded(f("initialMessage"), 100_000)
         }
-        "PATCH agent" => bot_update(value),
+        "PATCH agent" => bot_update(profile, value),
         "POST memories" | "PATCH memory" => bounded(f("text"), 20_000),
         "POST routines" => routine_mutation(value, true),
         "PATCH routine" => routine_mutation(value, false),
@@ -829,7 +906,7 @@ fn sidebar_action(value: &Value) -> bool {
     }
 }
 
-fn bot_update(value: &Value) -> bool {
+fn bot_update(profile: &Profile, value: &Value) -> bool {
     let f = |key: &str| field(value, key);
     let names = ["name", "title", "description", "notifications", "provider", "model", "reasoningEffort", "avatarSeed", "avatarHue"];
     if !names.iter().any(|n| !is_undefined(f(n))) {
@@ -839,9 +916,9 @@ fn bot_update(value: &Value) -> bool {
         && (is_undefined(f("title")) || bounded(f("title"), 120))
         && (is_undefined(f("description")) || bounded(f("description"), 2_000))
         && (is_undefined(f("notifications")) || boolean(f("notifications")))
-        && (is_undefined(f("provider")) || one_of(PROVIDERS, f("provider")))
+        && (is_undefined(f("provider")) || names_match(profile.providers, f("provider")))
         && (is_undefined(f("model")) || bounded(f("model"), 160))
-        && (is_undefined(f("reasoningEffort")) || one_of(EFFORTS, f("reasoningEffort")))
+        && (is_undefined(f("reasoningEffort")) || one_of(profile.efforts, f("reasoningEffort")))
         && (is_undefined(f("avatarSeed")) || bounded(f("avatarSeed"), 128))
         && (is_undefined(f("avatarHue")) || is_null(f("avatarHue")) || hue(f("avatarHue")))
 }
@@ -930,11 +1007,11 @@ fn prompt_answers(value: Option<&Value>) -> bool {
 
 // ---- response validators ------------------------------------------------------------------------------------
 
-fn validate_response(route: &str, value: &Value) -> bool {
+fn validate_response(profile: &Profile, route: &str, value: &Value) -> bool {
     let v = Some(value);
     let list = |check: fn(Option<&Value>) -> bool| list_all(v, |item| check(Some(item)));
     match route {
-        "GET compatibility" => decode_support_v1(value).is_ok(),
+        "GET compatibility" => crate::support::decode_support(value, profile.max_capabilities).is_ok(),
         "GET identity" => value.is_null() || identity(v),
         "POST invitation-preview" => {
             one_of(&["admin", "member"], field(value, "role")) && timestamp(field(value, "expiresAt")) && boolean(field(value, "emailBound"))
@@ -963,12 +1040,12 @@ fn validate_response(route: &str, value: &Value) -> bool {
         "POST team-invites" => team_invite(v, true),
         "GET team-invites" => list_all(v, |i| team_invite(Some(i), false)),
         "GET team-sessions" => list(team_session),
-        "GET agent-status" => agent_status(v),
+        "GET agent-status" => agent_status(profile, v),
         "GET sidebar-layout" | "POST sidebar-action" => sidebar_layout(v),
         "GET agent-usage" => account_usage(v),
-        "GET agent-models" => list(agent_model_option),
-        "GET agents" => list(bot_summary),
-        "POST agents" | "PATCH agent" | "PUT agent-avatar" | "DELETE agent-avatar" => bot_summary(v),
+        "GET agent-models" => list_all(v, |item| agent_model_option(profile, Some(item))),
+        "GET agents" => list_all(v, |item| bot_summary(profile, Some(item))),
+        "POST agents" | "PATCH agent" | "PUT agent-avatar" | "DELETE agent-avatar" => bot_summary(profile, v),
         "GET conversation-reads" => rec(value).is_some_and(|m| m.values().all(|s| conversation_read_state(Some(s)))),
         "GET memories" => list(memory),
         "POST memories" | "PATCH memory" => memory(v),
@@ -1189,7 +1266,7 @@ fn team_session(value: Option<&Value>) -> bool {
     ident(f("id")) && ident(f("memberId")) && limited(f("username"), 254) && timestamp(f("createdAt")) && timestamp(f("expiresAt"))
 }
 
-fn agent_auth(value: Option<&Value>) -> bool {
+fn agent_auth(profile: &Profile, value: Option<&Value>) -> bool {
     let Some(v) = value.filter(|v| v.is_object()) else { return false };
     let f = |k: &str| field(v, k);
     let kind = f("kind").and_then(string);
@@ -1199,29 +1276,30 @@ fn agent_auth(value: Option<&Value>) -> bool {
     if kind == Some("unsupported") {
         return bounded(f("accountType"), 160);
     }
-    matches!(kind, Some("chatgpt" | "claude" | "grok")) && (is_null(f("email")) || bounded(f("email"), 254))
+    names_match(profile.auth_kinds, f("kind")) && (is_null(f("email")) || bounded(f("email"), 254))
 }
 
-fn provider_status(value: &Value) -> bool {
+fn provider_status(profile: &Profile, value: &Value) -> bool {
     let f = |k: &str| field(value, k);
     value.is_object()
-        && one_of(PROVIDERS, f("id"))
+        && names_match(profile.providers, f("id"))
         && one_of(&["not-started", "checking", "available", "sign-in-required", "not-installed", "outdated", "error"], f("state"))
         && (is_null(f("version")) || bounded(f("version"), 160))
         && (is_null(f("message")) || bounded(f("message"), 2_000))
         && (is_undefined(f("email")) || is_null(f("email")) || bounded(f("email"), 254))
         && (is_undefined(f("connectionState")) || f("connectionState").and_then(string) == Some("connecting"))
         && (is_undefined(f("checkError")) || is_null(f("checkError")) || bounded(f("checkError"), 2_000))
+        && (is_undefined(f("displayName")) || (matches!(profile.providers, Names::Open) && limited(f("displayName"), 80)))
 }
 
-fn agent_status(value: Option<&Value>) -> bool {
+fn agent_status(profile: &Profile, value: Option<&Value>) -> bool {
     let Some(v) = value.filter(|v| v.is_object()) else { return false };
     let f = |k: &str| field(v, k);
     let capability = |k: &str| one_of(&["ready", "setup-required", "unavailable"], f("capabilities").and_then(|c| field(c, k)));
     one_of(&["idle", "starting", "ready", "restarting", "blocked", "stopped"], f("phase"))
         && (is_null(f("cliVersion")) || bounded(f("cliVersion"), 160))
-        && agent_auth(f("auth"))
-        && (is_undefined(f("providers")) || list_all(f("providers"), provider_status))
+        && agent_auth(profile, f("auth"))
+        && (is_undefined(f("providers")) || list_all(f("providers"), |status| provider_status(profile, status)))
         && f("capabilities").is_some_and(Value::is_object)
         && capability("chat")
         && capability("browser")
@@ -1244,30 +1322,30 @@ fn account_usage(value: Option<&Value>) -> bool {
     })
 }
 
-fn agent_model_option(value: Option<&Value>) -> bool {
+fn agent_model_option(profile: &Profile, value: Option<&Value>) -> bool {
     let Some(v) = value.filter(|v| v.is_object()) else { return false };
     let f = |k: &str| field(v, k);
-    one_of(PROVIDERS, f("provider"))
+    names_match(profile.providers, f("provider"))
         && bounded(f("id"), 160)
         && limited(f("name"), 160)
         && bounded(f("description"), 2_000)
-        && one_of(EFFORTS, f("defaultReasoningEffort"))
-        && list_all(f("supportedReasoningEfforts"), |e| one_of(EFFORTS, Some(e)))
+        && one_of(profile.efforts, f("defaultReasoningEffort"))
+        && list_all(f("supportedReasoningEfforts"), |e| one_of(profile.efforts, Some(e)))
 }
 
-fn bot_summary(value: Option<&Value>) -> bool {
+fn bot_summary(profile: &Profile, value: Option<&Value>) -> bool {
     let Some(v) = value.filter(|v| v.is_object()) else { return false };
     let f = |k: &str| field(v, k);
-    let model_ok = f("model").and_then(string).is_some_and(model_pattern);
+    let model_ok = f("model").and_then(string).is_some_and(|text| model_pattern(profile, text));
     let seed_ok = f("avatarSeed").and_then(string).is_some_and(seed_pattern);
     ident(f("id"))
         && bounded(f("name"), 80)
         && bounded(f("title"), 120)
         && bounded(f("description"), 2_000)
         && boolean(f("notifications"))
-        && one_of(PROVIDERS, f("provider"))
+        && names_match(profile.providers, f("provider"))
         && model_ok
-        && one_of(EFFORTS, f("reasoningEffort"))
+        && one_of(profile.efforts, f("reasoningEffort"))
         && nullable_ident(f("threadId"))
         && bounded(f("workspacePath"), 4_096)
         && bounded(f("preview"), 100_000)
@@ -1279,12 +1357,12 @@ fn bot_summary(value: Option<&Value>) -> bool {
 }
 
 /// `/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$/u` (the string is checked in code points, ASCII only matches).
-fn model_pattern(text: &str) -> bool {
+fn model_pattern(profile: &Profile, text: &str) -> bool {
     let b = text.as_bytes();
     !b.is_empty()
         && b.len() <= 160
         && b[0].is_ascii_alphanumeric()
-        && b[1..].iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b':' | b'/' | b'-'))
+        && b[1..].iter().all(|c| c.is_ascii_alphanumeric() || profile.model_extra.as_bytes().contains(c))
 }
 
 /// `/^[a-z0-9:-]{1,128}$/u`.
