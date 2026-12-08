@@ -65,8 +65,8 @@ impl Core {
         let (workspace, registry, methods) = {
             let _guard = runtime.enter();
             let services = Services::register_with(config);
-            // The renderer may call every registered method except the debug ones.
-            let methods = services.registry.methods().into_iter().filter(|m| !m.starts_with("debug.")).collect();
+            // The renderer may call every registered method except the debug ones and the main-process-only ones.
+            let methods = services.registry.methods().into_iter().filter(|m| codebot_core::domain_endpoints::renderer_may_call(m)).collect();
             (services.workspace, services.registry, methods)
         };
         let (server_read, server_write) = tokio::io::split(server);

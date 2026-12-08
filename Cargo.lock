@@ -799,6 +799,8 @@ dependencies = [
  "codebot-catalog",
  "codebot-db",
  "codebot-os",
+ "codebot-runtime",
+ "codebot-workflows",
  "codebot-workspace",
  "rusqlite",
  "serde_json",
