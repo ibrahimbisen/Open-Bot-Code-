@@ -1,0 +1,224 @@
+//! Rust-owned `codebot.db`: open (pragmas, functions, migrations) and the event-log `dispatch`.
+//! Port of `DatabaseCore` in `src/backend/database/database-core.ts`.
+
+use crate::schema::{
+    DbError, MigrationOptions, Result, assert_quick_check_result, migrate_codebot_database, migrate_project_tables,
+    with_transaction,
+};
+use rusqlite::functions::FunctionFlags;
+use rusqlite::{Connection, OptionalExtension};
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+
+pub const COLLAPSE_WHITESPACE_FUNCTION: &str = "codebot_collapse_whitespace";
+pub const LOWERCASE_FUNCTION: &str = "codebot_lowercase";
+
+/// JS `\s`: differs from `char::is_whitespace` (JS has U+FEFF, Rust has U+0085).
+pub fn is_js_whitespace(c: char) -> bool {
+    matches!(
+        c,
+        '\u{9}'..='\u{d}' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
+    )
+}
+
+fn collapse_whitespace(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    let mut in_run = false;
+    for c in value.chars() {
+        if is_js_whitespace(c) {
+            if !in_run {
+                out.push(' ');
+            }
+            in_run = true;
+        } else {
+            in_run = false;
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// One event to append, like `OrchestrationEventInput`. `payload` is already-serialized JSON text
+/// (so the caller controls key order, like `JSON.stringify`).
+pub struct EventInput {
+    pub aggregate_type: String,
+    pub aggregate_id: String,
+    pub event_type: String,
+    pub payload_json: String,
+    pub occurred_at: Option<String>,
+}
+
+pub struct CodeBotDb {
+    pub path: PathBuf,
+    conn: Connection,
+}
+
+impl CodeBotDb {
+    /// `DatabaseCore.initialize`: create the folder, open, set pragmas and functions, migrate.
+    pub fn open(user_data_path: &Path) -> Result<CodeBotDb> {
+        Self::open_with(user_data_path, &MigrationOptions::default())
+    }
+
+    pub fn open_with(user_data_path: &Path, options: &MigrationOptions) -> Result<CodeBotDb> {
+        std::fs::create_dir_all(user_data_path)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(user_data_path, std::fs::Permissions::from_mode(0o700));
+        }
+        let path = user_data_path.join("codebot.db");
+        let wal = PathBuf::from(format!("{}-wal", path.display()));
+        let closed_cleanly = !wal.exists();
+        let conn = Connection::open(&path)?;
+        match Self::configure(&conn, closed_cleanly, options) {
+            Ok(()) => {}
+            Err(error) => {
+                drop(conn);
+                // An empty -wal makes the next start run the integrity check (TS appends "" to it).
+                let _ = std::fs::OpenOptions::new().create(true).append(true).open(&wal);
+                return Err(error);
+            }
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+        }
+        Ok(CodeBotDb { path, conn })
+    }
+
+    fn configure(conn: &Connection, closed_cleanly: bool, options: &MigrationOptions) -> Result<()> {
+        // `PRAGMA journal_mode` returns a row; `execute_batch` accepts that.
+        conn.execute_batch("PRAGMA journal_mode = WAL")?;
+        conn.execute_batch("PRAGMA foreign_keys = ON")?;
+        conn.execute_batch("PRAGMA busy_timeout = 5000")?;
+        conn.execute_batch("PRAGMA synchronous = NORMAL")?;
+        register_functions(conn)?;
+        // After an unclean close the migration step runs `quick_check` (TS may use a separate probe first).
+        migrate_codebot_database(
+            conn,
+            &MigrationOptions { closed_cleanly, ..options.clone() },
+        )?;
+        migrate_project_tables(conn, options.applied_at.as_deref())?;
+        Ok(())
+    }
+
+    pub fn connection(&self) -> &Connection {
+        &self.conn
+    }
+
+    /// `DatabaseCore.dispatch`: append events and run `project` in one transaction. A repeated
+    /// `command_id` returns the stored result and does nothing.
+    pub fn dispatch<T: serde::Serialize>(
+        &self,
+        command_id: &str,
+        events: &[EventInput],
+        project: impl FnOnce(&CodeBotDb, &[i64]) -> Result<T>,
+    ) -> Result<DispatchOutcome<T>> {
+        if let Some(result) = self.command_result(command_id)? {
+            return Ok(DispatchOutcome::Replayed(result));
+        }
+        let value = with_transaction(&self.conn, || {
+            let mut sequences = Vec::with_capacity(events.len());
+            for event in events {
+                let occurred_at = event.occurred_at.clone().unwrap_or_else(crate::schema::now_iso);
+                self.conn
+                    .prepare_cached(
+                        "INSERT INTO orchestration_events (
+          event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    )?
+                    .execute(rusqlite::params![
+                        uuid::Uuid::new_v4().to_string(),
+                        command_id,
+                        event.aggregate_type,
+                        event.aggregate_id,
+                        event.event_type,
+                        occurred_at,
+                        event.payload_json
+                    ])?;
+                sequences.push(self.conn.last_insert_rowid());
+            }
+            let result = project(self, &sequences)?;
+            let keeps_event = self
+                .conn
+                .prepare_cached("SELECT 1 FROM orchestration_events WHERE command_id = ? LIMIT 1")?
+                .exists([command_id])?;
+            if keeps_event {
+                self.conn
+                    .prepare_cached(
+                        "INSERT INTO orchestration_command_receipts
+            (command_id, accepted_at, first_sequence, last_sequence, result_json)
+           VALUES (?, ?, ?, ?, ?)",
+                    )?
+                    .execute(rusqlite::params![
+                        command_id,
+                        crate::schema::now_iso(),
+                        sequences.first().copied().unwrap_or(0),
+                        sequences.last().copied().unwrap_or(0),
+                        serde_json::to_string(&result).map_err(|e| DbError::Message(e.to_string()))?
+                    ])?;
+            }
+            Ok(result)
+        })?;
+        Ok(DispatchOutcome::Done(value))
+    }
+
+    /// `commandResult`: the JSON stored for a command, if any.
+    pub fn command_result(&self, command_id: &str) -> Result<Option<Value>> {
+        let text: Option<String> = self
+            .conn
+            .prepare_cached("SELECT result_json FROM orchestration_command_receipts WHERE command_id = ?")?
+            .query_row([command_id], |row| row.get(0))
+            .optional()?;
+        match text {
+            None => Ok(None),
+            Some(text) => serde_json::from_str(&text).map(Some).map_err(|e| DbError::Message(e.to_string())),
+        }
+    }
+
+    pub fn delete_events_and_receipt(&self, command_id: &str) -> Result<()> {
+        with_transaction(&self.conn, || {
+            self.conn.execute("DELETE FROM orchestration_events WHERE command_id = ?", [command_id])?;
+            self.conn.execute("DELETE FROM orchestration_command_receipts WHERE command_id = ?", [command_id])?;
+            Ok(())
+        })
+    }
+
+    pub fn has_aggregate_events(&self, aggregate_type: &str, aggregate_id: &str) -> Result<bool> {
+        Ok(self
+            .conn
+            .prepare_cached("SELECT 1 FROM orchestration_events WHERE aggregate_type = ? AND aggregate_id = ? LIMIT 1")?
+            .exists([aggregate_type, aggregate_id])?)
+    }
+
+    /// Run an integrity probe result through the same check as TS (`assertQuickCheckResult`).
+    pub fn assert_quick_check(problems: &[String]) -> Result<()> {
+        assert_quick_check_result(problems)
+    }
+}
+
+pub enum DispatchOutcome<T> {
+    /// The command ran now; the value is what `project` returned.
+    Done(T),
+    /// The command id was already stored; this is the stored JSON result.
+    Replayed(Value),
+}
+
+fn register_functions(conn: &Connection) -> Result<()> {
+    use rusqlite::types::Value as Sql;
+    let flags = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
+    conn.create_scalar_function(COLLAPSE_WHITESPACE_FUNCTION, 1, flags, |ctx| {
+        Ok(match ctx.get::<Sql>(0)? {
+            Sql::Text(text) => Sql::Text(collapse_whitespace(&text)),
+            other => other,
+        })
+    })?;
+    conn.create_scalar_function(LOWERCASE_FUNCTION, 1, flags, |ctx| {
+        Ok(match ctx.get::<Sql>(0)? {
+            Sql::Text(text) => Sql::Text(text.to_lowercase()),
+            other => other,
+        })
+    })?;
+    Ok(())
+}

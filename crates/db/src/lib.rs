@@ -8,7 +8,12 @@
 
 pub mod authorizer;
 pub mod host;
+pub mod memory;
+pub mod migrations;
+pub mod project_migrations;
 pub mod protocol;
+pub mod schema;
+pub mod store;
 
 pub use host::Host;
 pub use protocol::{READY_LINE, handle_line};
