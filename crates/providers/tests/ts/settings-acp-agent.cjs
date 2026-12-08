@@ -2,7 +2,7 @@
 // Test support: a scripted ACP agent for the settings, sign-in, slash command, image, bridge and steering
 // recordings. AGENT_CONFIG (env) is a JSON file:
 //   capabilities, initExtra (merged into the initialize result), authMethods,
-//   newResult (session/new result), newErrors [error or null per session/new call], afterNew [updates sent after the new answer],
+//   logNew (file that gets the params of each session/new), newResult (session/new result), newErrors [error or null per session/new call], afterNew [updates sent after the new answer],
 //   generic (set_config_option changes currentValue of the session's own options), noConfigMethod (set_config_option -> -32601),
 //   setModelError (error for session/set_model), steerResult (answer of _session/steering),
 //   prompts { <first text>: { updates, silent, result, permission { toolCall, options } } }, "*" is the default.
@@ -24,6 +24,7 @@ function handle(message) {
     case "authenticate":
       return write({ id, result: {} });
     case "session/new": {
+      if (config.logNew) fs.appendFileSync(config.logNew, `${JSON.stringify(params)}\n`);
       const error = (config.newErrors ?? [])[newCalls++];
       if (error) return write({ id, error });
       sessions += 1;

@@ -1,0 +1,79 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "7d287608-d268-449c-a43b-b76ddb1c1a48",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "7d287608-d268-449c-a43b-b76ddb1c1a48",
+    "message": "fake lost its sign-in, so OpenBot Code ended its process. Send your message again.",
+    "causeCode": "authentication"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "7d287608-d268-449c-a43b-b76ddb1c1a48",
+     "status": "failed"
+    }
+   }
+  },
+  {
+   "event": "exit",
+   "message": "fake lost its sign-in, so OpenBot Code ended its process. Send your message again."
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "7d287608-d268-449c-a43b-b76ddb1c1a48",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": false,
+   "error": "ACP client is not running."
+  }
+ ]
+}

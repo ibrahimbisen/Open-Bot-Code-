@@ -266,6 +266,11 @@ impl AcpClient {
         }
     }
 
+    /// The process runs (`running` of the TS client).
+    pub fn is_running(&self) -> bool {
+        self.peer().is_ok()
+    }
+
     fn peer(&self) -> Result<RpcPeer, ClientError> {
         match &self.inner.state.lock().unwrap().session {
             Some(session) if !session.peer.is_closed() => Ok(session.peer.clone()),

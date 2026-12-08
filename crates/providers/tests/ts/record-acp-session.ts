@@ -505,6 +505,21 @@ await run({
 });
 
 await run({
+  name: "signin-lost",
+  script: settings,
+  flavor: CURSOR_ACP_FLAVOR,
+  agent: { newResult: listed, prompts: { "*": { updates: [{ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "\n\nPlease sign in to continue" } }] } } },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    await turn(c, thread);
+    await done(c);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await quiet(turn(c, thread));
+  },
+});
+
+await run({
   name: "signin-auth-text",
   script: settings,
   agent: { newResult: listed, newErrors: [{ code: -32603, message: "Internal error", data: { details: "401 Unauthorized" } }] },

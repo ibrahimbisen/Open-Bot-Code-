@@ -579,3 +579,14 @@ async fn steering_through_the_agent_extension() {
     run.call("turn/steer", steer(&turn_id, "late")).await;
     finish("steer-extension", run, agent).await;
 }
+
+#[tokio::test]
+async fn lost_sign_in_ends_the_agent_process() {
+    let (mut run, agent) = open_scenario("signin-lost", Flavor::Cursor, options()).await;
+    let thread = start(&mut run, json!({})).await;
+    turn(&mut run, &thread, json!({}), "hi").await;
+    run.done(1).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    turn(&mut run, &thread, json!({}), "hi").await;
+    finish("signin-lost", run, agent).await;
+}

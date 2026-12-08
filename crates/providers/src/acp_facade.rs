@@ -178,6 +178,8 @@ struct Thread {
     workspace_roots: Vec<String>,
     /// A turn is being prepared (config writes), no other turn may start.
     opening: bool,
+    /// Tool calls of the app's own MCP bridge that run now (`codebotToolCalls`).
+    bridge_calls: usize,
 }
 
 enum Pending {
@@ -492,6 +494,22 @@ impl AcpFacade {
 
     fn new_request_id(&self) -> String {
         format!("acp-request-{}", self.inner.next_request.fetch_add(1, Ordering::Relaxed))
+    }
+
+    /// A tool call of the app's own MCP bridge started or ended for the open turn `turn`: it keeps the stall
+    /// clock quiet while it runs and counts as activity when it ends.
+    fn bridge_call(&self, thread_id: &str, turn: &str, start: bool) {
+        let Some(thread) = self.thread(thread_id) else { return };
+        let mut guard = thread.lock().unwrap();
+        if !guard.mapper.as_ref().is_some_and(|m| m.turn_id() == turn) {
+            return;
+        }
+        if start {
+            guard.bridge_calls += 1;
+        } else {
+            guard.bridge_calls = guard.bridge_calls.saturating_sub(1);
+            guard.last_activity = Instant::now();
+        }
     }
 
     fn answered_question(&self, session: Option<&str>) {
@@ -895,6 +913,7 @@ impl AcpFacade {
             dynamic_tools: open.dynamic_tools.clone(),
             workspace_roots: open.workspace_roots.clone(),
             opening: false,
+            bridge_calls: 0,
         }))
     }
 
@@ -1135,9 +1154,15 @@ impl AcpFacade {
             };
             guard.config_options = mapper.config_options().to_vec();
             guard.context_used = mapper.context_used();
-            notes
+            (notes, mapper.sign_in_lost())
         };
-        self.emit_all(notes);
+        self.emit_all(notes.0);
+        if notes.1 {
+            // `#endAgentProcess`: the agent lost its sign-in; the process ends and the app starts it again.
+            self.emit(FacadeEvent::Exit { message: text::with_provider(text::ACP_SIGN_IN_LOST, &self.inner.label), detail: None });
+            let facade = self.clone();
+            tokio::spawn(async move { facade.stop().await });
+        }
     }
 
     fn report_usage(&self, thread: &Arc<Mutex<Thread>>, response: &Value) {
@@ -1204,6 +1229,9 @@ impl AcpFacade {
     /// `model/list`, `thread/start`, `thread/resume`, `thread/read`, `turn/start`, `turn/steer`,
     /// `turn/interrupt`. Other methods are refused with an error so the caller can use its own client.
     pub async fn request(&self, method: &str, params: &Value) -> Result<Value, ClientError> {
+        if !self.inner.client.is_running() {
+            return Err(ClientError::NotRunning("ACP client is not running.".into()));
+        }
         let text_of = |key: &str| params.get(key).and_then(Value::as_str).map(str::to_string);
         let required = |key: &str| text_of(key).ok_or_else(|| message_error(format!("{method} needs {key}.")));
         let open = || -> Result<OpenParams, ClientError> {
@@ -1233,6 +1261,12 @@ impl AcpFacade {
                 Ok(json!({"rateLimits": null, "rateLimitsByLimitId": null}))
             }
             "plugin/list" => Ok(json!({"marketplaces": []})),
+            "codebot/capabilities" => Ok(json!({"imageInput": self.capability(&["agentCapabilities", "promptCapabilities", "image"]) == Some(json!(true))})),
+            "codebot/toolCall" => {
+                let start = params.get("phase").and_then(Value::as_str) == Some("start");
+                self.bridge_call(&required("threadId")?, &required("turnId")?, start);
+                Ok(json!({}))
+            }
             "thread/compact/start" => Ok(json!({})),
             "model/list" => {
                 if params.get("codebotStartModels").and_then(Value::as_bool) == Some(true) {
@@ -1306,12 +1340,15 @@ impl AcpFacade {
 
     /// `#silenceLimit`: how long the turn may stay silent; `None` means never (it waits for the user, or
     /// runs a tool and the flavor sets no limit for that).
-    fn silence_limit(&self, waiting: usize, open_tools: usize, limit: Duration) -> Option<Duration> {
+    fn silence_limit(&self, waiting: usize, open_tools: usize, bridge_calls: usize, limit: Duration) -> Option<Duration> {
         if waiting > 0 {
             return None;
         }
         if open_tools == 0 {
             return Some(limit);
+        }
+        if bridge_calls > 0 {
+            return None;
         }
         flavor_value(self.inner.flavor, "openToolStallMs").as_u64().map(|ms| limit.max(Duration::from_millis(ms)))
     }
@@ -1329,7 +1366,7 @@ impl AcpFacade {
                     let Some(mapper) = guard.mapper.as_ref().filter(|m| m.turn_id() == turn && !m.is_completing() && !m.is_stopped()) else {
                         return;
                     };
-                    (guard.last_activity.elapsed(), facade.silence_limit(guard.waiting, mapper.open_tool_count(), limit))
+                    (guard.last_activity.elapsed(), facade.silence_limit(guard.waiting, mapper.open_tool_count(), guard.bridge_calls, limit))
                 };
                 match silence {
                     Some(silence) if silent >= silence => {

@@ -1,6 +1,8 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { TurnContext } from "../../backend/agent/turn-context";
@@ -230,4 +232,78 @@ describe("rust providers adapter", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  const settingsAgent = join(process.cwd(), "crates", "providers", "tests", "ts", "settings-acp-agent.cjs");
+  it.skipIf(!existsSync(binary) || !existsSync(settingsAgent))(
+    "serves account, session settings and the app's own tool bridge through the Rust ACP facade",
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), "rust-acp-bridge-"));
+      const config = join(dir, "agent.json");
+      const log = join(dir, "new.jsonl");
+      const option = { id: "verbose", name: "verbose", type: "boolean", currentValue: false };
+      writeFileSync(
+        config,
+        JSON.stringify({
+          generic: true,
+          logNew: log,
+          newResult: { models: { availableModels: [{ modelId: "m1", name: "M1" }], currentModelId: "m1" }, configOptions: [option] },
+          prompts: { "*": { silent: true } },
+        }),
+      );
+      const host = new RustProviderHost(process.env, binary);
+      const client = new RustAcpFacadeClient(host, {
+        executable: process.execPath,
+        args: [settingsAgent],
+        env: { AGENT_CONFIG: config },
+        label: "Fake",
+        provider: "acp",
+        flavor: "custom",
+        discoveryCwd: dir,
+        requestTimeoutMs: 10_000,
+        signInMessage: "sign in",
+      });
+      const decode = (value: unknown) => value as Record<string, any>;
+      const call = (method: string, params: unknown) => Effect.runPromise(client.request(method, params, decode));
+      const toolCalls: Array<{ method: string; params: any }> = [];
+      client.on("request", (request) => {
+        toolCalls.push({ method: request.method, params: request.params });
+        client.respond(request.id, { success: true, contentItems: [{ type: "inputText", text: "pong" }] });
+      });
+      try {
+        client.start();
+        expect((await call("account/read", {})).account).toBeNull();
+        await call("initialize", {});
+        expect((await call("account/read", {})).account.type).toBe("acp");
+        expect(client.imageInput()).toBe(false);
+        const tools = [{ type: "namespace", name: "codebot", tools: [{ type: "function", name: "echo", inputSchema: { type: "object" } }] }];
+        const started = await call("thread/start", { cwd: dir, dynamicTools: tools, model: "m1" });
+        const id = started.thread.id as string;
+        const settings = await call("codebot/sessionSettings/set", { threadId: id, configId: "verbose", value: true });
+        expect(settings.options[0].currentValue).toBe(true);
+        const opened = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+        const servers = opened.at(-1).mcpServers as Array<{ name: string; url: string; headers: Array<{ name: string; value: string }> }>;
+        expect(servers.map((server) => server.name)).toEqual(["codebot"]);
+        const mcp = new Client({ name: "test", version: "0" });
+        await mcp.connect(
+          new StreamableHTTPClientTransport(new URL(servers[0]!.url), {
+            requestInit: { headers: Object.fromEntries(servers[0]!.headers.map((header) => [header.name, header.value])) },
+          }),
+        );
+        const listed = await mcp.listTools();
+        expect(listed.tools.map((tool) => tool.name)).toEqual(["echo"]);
+        const turnStarted = await call("turn/start", { threadId: id, input: [{ type: "text", text: "go" }] });
+        const answer = (await mcp.callTool({ name: "echo", arguments: { text: "ping" } })) as { content: Array<{ text: string }> };
+        expect(answer.content[0]?.text).toBe("pong");
+        expect(toolCalls).toHaveLength(1);
+        expect(toolCalls[0]?.method).toBe("item/tool/call");
+        expect(toolCalls[0]?.params).toMatchObject({ threadId: id, turnId: turnStarted.turn.id, namespace: "codebot", tool: "echo" });
+        await call("turn/interrupt", { threadId: id });
+        await mcp.close();
+      } finally {
+        await Effect.runPromise(client.stop());
+        await host.shutdown();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 });

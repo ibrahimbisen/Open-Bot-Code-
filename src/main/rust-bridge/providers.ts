@@ -2,14 +2,21 @@ import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { readFileSync, statSync } from "node:fs";
 import { Effect } from "effect";
-import { type AcpProviderOptions, AcpAgentClient } from "../../backend/acp-client";
+import type { AgentSessionSettingsSnapshot, AgentSessionSettingValue } from "@codebot/contracts/ipc";
+import { type AcpProviderOptions, AcpAgentClient, isDynamicToolNamespace } from "../../backend/acp-client";
+import { withCatalogTools, withChannelTools } from "../../backend/agent/tool-catalog";
+import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "../../backend/local-mcp-bridge";
+import { PendingServerRequests } from "../../backend/pending-server-requests";
+import type { ImageFitter } from "../../backend/agent/image-reader";
 import { DEVIN_ACP_FLAVOR, customAgentFlavor } from "../../backend/acp-flavor";
 import type { InProcessAgent, InProcessHooks } from "../../backend/acp-connection";
 import type { TurnContext } from "../../backend/agent/turn-context";
 import type { AgentClient, AgentProvider, DiagnosticOrigin } from "../../backend/agent-client";
 import { runCauseEffect } from "../../backend/effect-boundary";
-import { acpMcpServers, agentMcpServers, usableMcpServers } from "../../backend/mcp-provider-shapes";
+import { acpMcpServers, agentMcpServers, computerUseParam, mcpAgentParam, usableMcpServers } from "../../backend/mcp-provider-shapes";
 import { type AgentCliInfo, cliPathEnvironment, cliSpawnTarget } from "../../backend/cli";
 import { createProviderTemp } from "../../backend/provider-temp";
 import type { ProviderHistoryConsumer, ProviderHistoryFragment, ProviderHistoryRequest } from "../../backend/provider-history";
@@ -701,16 +708,32 @@ export interface RustAcpFacadeOptions {
   flavor: string;
   discoveryCwd: string;
   requestTimeoutMs: number;
-  /** The agent's MCP servers in ACP form, resolved when the client starts. */
-  mcpServers?: () => Promise<readonly unknown[]>;
+  /** The agent's MCP servers in ACP form for one thread (`agentId`, `computerUse` of the thread request; `bridgeCount` own servers follow). */
+  mcpServers?: (thread: { agentId: string | null; computerUse: boolean; bridgeCount: number }) => Promise<readonly unknown[]>;
   turnStallMs?: number;
+  allowNoModels?: boolean;
+  noModelsWhenSignedOut?: boolean;
+  signInMessage?: string;
+  /** Add the catalog tools to the app's own tool namespaces (`catalogAsMcpTools` of the flavor). */
+  catalogAsMcpTools?: boolean;
+  /** Shrinks big images before they are sent (`fitImage` of the provider options). */
+  fitImage?: ImageFitter | null | undefined;
+  /** One bridge folder key per working directory (flavor `mcpServersPerDirectory`). */
+  mcpServersPerDirectory?: boolean;
 }
+
+const IMAGE_FIT_BYTES = 1024 * 1024;
 
 /**
  * ACP client whose whole facade runs in Rust (`AcpFacade` in the host, kind `acp-facade`): the TS side only
- * forwards `request`/`respond` and re-emits the events. Served requests: initialize, model/list,
- * thread/start|resume|read, turn/start|steer|interrupt (text input). Everything else fails with a clear
- * error: account and rate limit reads, config writes, slash commands, sign-in, background turns, images.
+ * forwards `request`/`respond` and re-emits the events. Served by Rust: initialize, account/read,
+ * account/rateLimits/read, model/list, thread/start|resume|read (model, effort, tools), turn/start|steer|interrupt
+ * (text, attached files, images, session settings), the session settings read/write, slash commands.
+ * Done here, in TS: the app's own MCP bridge (the `LocalMcpBridge` HTTP server and its tool calls go to the
+ * app as `item/tool/call` requests), per-thread MCP servers, and the image fitter.
+ * Not served (the options make `createRustAcpFacadeClient` pick another client): provider specific account
+ * readers, saved key checks, endpoint rewrites, confinement. Still missing, see `docs/rust-migration/status/p3-providers.md`:
+ * developer instructions and turn context blocks, background wake turns, restart after lost sign-in.
  */
 export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implements Partial<AgentClient> {
   readonly contextCompaction = "unsupported" as const;
@@ -719,6 +742,15 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
   readonly #options: RustAcpFacadeOptions;
   readonly #name = `acp-facade-${++clientCounter}`;
   readonly #aborts = new Map<string, AbortController>();
+  readonly #bridge = new LocalMcpBridge();
+  readonly #bridgeSessions = new Map<string, LocalMcpSession>();
+  readonly #bridgeRequests = new Set<string>();
+  readonly #toolRequests = new PendingServerRequests((request) => {
+    this.#bridgeRequests.add(String(request.id));
+    this.emit("request", request);
+  });
+  readonly #activeTurns = new Map<string, string>();
+  #imageInput = false;
   #running = false;
   #opened: Promise<unknown> | null = null;
 
@@ -733,27 +765,30 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     return this.#running;
   }
 
+  /** `AcpAgentClient.imageInput`: the agent takes images in a prompt (known after `initialize`). */
+  readonly imageInput = (): boolean => this.#imageInput;
+
   start(): void {
     if (this.#running) return;
     this.#running = true;
     this.#host.subscribe(this.#name, (event) => this.#onEvent(event));
-    this.#opened = (this.#options.mcpServers?.() ?? Promise.resolve([]))
-      .catch(() => [] as readonly unknown[])
-      .then((mcpServers) =>
-        this.#host.call("open", {
+    this.#opened = this.#host
+      .call("open", {
         client: this.#name,
         kind: "acp-facade",
         executable: this.#options.executable,
         args: this.#options.args,
         env: this.#options.env,
         label: this.#options.label,
+        provider: this.#options.provider,
         flavor: this.#options.flavor,
         discoveryCwd: this.#options.discoveryCwd,
-        mcpServers,
+        allowNoModels: this.#options.allowNoModels === true,
+        noModelsWhenSignedOut: this.#options.noModelsWhenSignedOut === true,
+        signInMessage: this.#options.signInMessage ?? "",
         ...(this.#options.turnStallMs === undefined ? {} : { turnStallMs: this.#options.turnStallMs }),
         timeoutMs: this.#options.requestTimeoutMs,
-        }),
-      )
+      })
       .catch((error: HostError) => {
         this.#running = false;
         this.emit("exit", new AgentProcessExitError(error.message));
@@ -765,12 +800,20 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
       try: async () => {
         if (!this.#running) return;
         this.#running = false;
+        this.#closeBridge();
         await this.#opened;
         await this.#host.call("close", { client: this.#name });
         this.#host.unsubscribe(this.#name);
       },
       catch: (cause) => new ProviderClientOperationError({ cause }),
     });
+
+  #closeBridge(): void {
+    this.#toolRequests.rejectAll("ACP session stopped.");
+    for (const session of this.#bridgeSessions.values()) session.close();
+    this.#bridgeSessions.clear();
+    void runCauseEffect(this.#bridge.close()).catch(() => undefined);
+  }
 
   readonly request = <T>(
     method: string,
@@ -781,12 +824,21 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     Effect.tryPromise({
       try: async () => {
         await this.#opened;
-        const result = await this.#host.call("request", {
-          client: this.#name,
-          method,
-          params,
-          ...(timeoutMs === undefined ? {} : { timeoutMs }),
-        });
+        const prepared = await this.#prepare(method, params);
+        let result: unknown;
+        try {
+          result = await this.#host.call("request", {
+            client: this.#name,
+            method,
+            params: prepared.params,
+            ...(timeoutMs === undefined ? {} : { timeoutMs }),
+          });
+        } catch (error) {
+          prepared.failed();
+          throw error;
+        }
+        await prepared.done(result);
+        if (method === "initialize" || method === "model/list") await this.#readCapabilities();
         return decoder(result);
       },
       catch: (cause) =>
@@ -795,26 +847,161 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
           : new ProviderClientOperationError({ cause }),
     });
 
+  async #readCapabilities(): Promise<void> {
+    try {
+      const caps = await this.#host.call("request", { client: this.#name, method: "codebot/capabilities", params: {} });
+      this.#imageInput = isRecord(caps) && caps.imageInput === true;
+    } catch {
+      // The next initialize asks again.
+    }
+  }
+
+  /** `readSessionSettings`. */
+  readonly readSessionSettings = (threadId: string): Effect.Effect<AgentSessionSettingsSnapshot, ProviderClientOperationError> =>
+    this.request("codebot/sessionSettings/read", { threadId }, (value) => value as AgentSessionSettingsSnapshot);
+
+  /** `setSessionSetting`. */
+  readonly setSessionSetting = (
+    threadId: string,
+    configId: string,
+    value: AgentSessionSettingValue,
+  ): Effect.Effect<AgentSessionSettingsSnapshot, ProviderClientOperationError> =>
+    this.request("codebot/sessionSettings/set", { threadId, configId, value }, (result) => result as AgentSessionSettingsSnapshot);
+
+  /**
+   * What the Rust facade needs besides the app's params: MCP servers of the thread, the app's own bridge servers
+   * (a bridge session per thread), shrunk images.
+   */
+  async #prepare(
+    method: string,
+    params: unknown,
+  ): Promise<{ params: unknown; done: (result: unknown) => Promise<void>; failed: () => void }> {
+    const plain = { params, done: async () => undefined, failed: () => undefined };
+    if (!isRecord(params)) return plain;
+    if (method === "turn/start" || method === "turn/steer") return { ...plain, params: this.#withPreparedImages(params) };
+    if (method !== "thread/start" && method !== "thread/resume") return plain;
+    const listed = (Array.isArray(params.dynamicTools) ? params.dynamicTools : []).filter(isDynamicToolNamespace);
+    const given = params.channelTools === true ? withChannelTools(listed) : listed;
+    const tools: DynamicToolNamespace[] = this.#options.catalogAsMcpTools
+      ? withCatalogTools(given, this.provider as never)
+      : given;
+    const requestedId = typeof params.threadId === "string" ? params.threadId : null;
+    const kept = requestedId === null ? undefined : this.#bridgeSessions.get(requestedId);
+    let created: LocalMcpSession | null = null;
+    let threadId = requestedId;
+    if (tools.length > 0 && !kept) {
+      const cwd = typeof params.cwd === "string" ? params.cwd : undefined;
+      created = await runCauseEffect(
+        this.#bridge.createSession(
+          requestedId ?? randomUUID(),
+          tools,
+          () => (threadId === null ? null : (this.#activeTurns.get(threadId) ?? null)),
+          (call, signal, detachAfterMs, subagent) => this.#callTool(call, signal, detachAfterMs, subagent),
+          this.#options.mcpServersPerDirectory ? cwd : undefined,
+        ),
+      );
+    }
+    const session = kept ?? created;
+    const bridgeServers = session ? session.servers : [];
+    const codebotMcpServers = this.#options.mcpServers
+      ? await this.#options.mcpServers({
+          agentId: mcpAgentParam(params),
+          computerUse: computerUseParam(params),
+          bridgeCount: bridgeServers.length,
+        })
+      : undefined;
+    return {
+      params: {
+        ...params,
+        dynamicTools: tools,
+        codebotBridgeServers: bridgeServers,
+        ...(codebotMcpServers === undefined ? {} : { codebotMcpServers }),
+      },
+      done: async (result) => {
+        const id = isRecord(result) && isRecord(result.thread) && typeof result.thread.id === "string" ? result.thread.id : null;
+        if (id === null) return;
+        threadId = id;
+        if (created) {
+          created.setThreadId(id);
+          this.#bridgeSessions.set(id, created);
+        }
+      },
+      failed: () => created?.close(),
+    };
+  }
+
+  #withPreparedImages(params: Record<string, unknown>): Record<string, unknown> {
+    const fit = this.#options.fitImage;
+    if (!fit || !Array.isArray(params.input)) return params;
+    const input = params.input.map((item: unknown) => {
+      if (!isRecord(item) || item.type !== "localImage" || typeof item.path !== "string") return item;
+      try {
+        if (statSync(item.path).size <= IMAGE_FIT_BYTES) return item;
+        const fitted = fit(readFileSync(item.path));
+        const match = fitted && typeof fitted === "object" ? /^data:([^;,]+);base64,(.*)$/su.exec(fitted.dataUrl) : null;
+        return match?.[1] && match[2] ? { type: "preparedImage", path: item.path, mimeType: match[1], data: match[2] } : item;
+      } catch {
+        return item;
+      }
+    });
+    return { ...params, input };
+  }
+
+  /** A tool call of the agent through the app's MCP bridge: the app answers it like any `item/tool/call`. */
+  #callTool(
+    call: { threadId: string; turnId: string; callId: string; namespace: string; tool: string; arguments: unknown },
+    signal: AbortSignal,
+    detachAfterMs: number | undefined,
+    subagent: boolean,
+  ) {
+    const own = this.#activeTurns.get(call.threadId) === call.turnId;
+    const report = (phase: "start" | "end") =>
+      own ? this.#host.call("request", { client: this.#name, method: "codebot/toolCall", params: { threadId: call.threadId, turnId: call.turnId, phase } }).catch(() => undefined) : undefined;
+    void report("start");
+    return this.#toolRequests
+      .call("item/tool/call", call, signal, detachAfterMs, undefined, subagent)
+      .pipe(
+        Effect.ensuring(Effect.sync(() => void report("end"))),
+        Effect.map((result) => result as never),
+      );
+  }
+
   notify(): void {
     // ACP agents get their notifications from the facade (cancel on turn/interrupt).
   }
 
   respond(id: RequestId, result: unknown): void {
     this.#aborts.delete(String(id));
+    if (this.#bridgeRequests.delete(String(id))) {
+      this.#toolRequests.resolve(id, result);
+      return;
+    }
     void this.#host.call("respond", { client: this.#name, requestId: id, result }).catch(() => undefined);
   }
 
-  respondError(id: RequestId): void {
+  respondError(id: RequestId, error?: RpcError): void {
     this.#aborts.delete(String(id));
+    if (this.#bridgeRequests.delete(String(id))) {
+      this.#toolRequests.reject(id, error ?? { code: -32603, message: "The app could not answer." });
+      return;
+    }
     // A question the app cannot answer is declined.
     void this.#host.call("respond", { client: this.#name, requestId: id, result: {} }).catch(() => undefined);
   }
 
   #onEvent(event: HostEvent): void {
     switch (event.event) {
-      case "notification":
+      case "notification": {
+        const params = event.params;
+        if (isRecord(params)) {
+          if (event.method === "turn/started" && isRecord(params.turn) && typeof params.threadId === "string")
+            this.#activeTurns.set(params.threadId, String(params.turn.id));
+          if (event.method === "turn/completed" && isRecord(params.turn) && typeof params.threadId === "string")
+            this.#activeTurns.delete(params.threadId);
+        }
         this.emit("notification", { method: String(event.method), params: event.params });
         return;
+      }
       case "request": {
         const id = String(event.id);
         const controller = new AbortController();
@@ -827,6 +1014,7 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
         return;
       case "exit":
         this.#running = false;
+        this.#closeBridge();
         this.emit(
           "exit",
           new AgentProcessExitError(String(event.message), typeof event.detail === "string" ? event.detail : null),
@@ -848,6 +1036,10 @@ export function createRustAcpFacadeClient(
   options: AcpProviderOptions,
 ): RustAcpFacadeClient | null {
   if (options.inProcessAgent || options.confine || options.privateTemp || options.profileGeneration) return null;
+  // Provider specific sign-in and account code runs in the TS client against its own connection.
+  if (options.authenticate || options.readAccount || options.readRateLimits || options.savedSignInCheck) return null;
+  if (options.savedKeyRefusedMessage || options.authBlockedMessage || options.additionalModels || options.modelName) return null;
+  if (options.encodesModelIds || options.servesModel || options.customEndpoint || options.history) return null;
   return new RustAcpFacadeClient(host, {
     executable: cli.executable,
     args: options.argv,
@@ -857,13 +1049,21 @@ export function createRustAcpFacadeClient(
     flavor: facadeFlavorKey(options.flavor),
     discoveryCwd: options.discoveryCwd?.() ?? process.cwd(),
     requestTimeoutMs,
-    mcpServers: async () => {
-      const configs = options.mcpServers?.(null) ?? [];
+    ...(options.turnStallMs === undefined ? {} : { turnStallMs: options.turnStallMs }),
+    allowNoModels: options.allowNoModels === true,
+    noModelsWhenSignedOut: options.noModelsWhenSignedOut === true,
+    signInMessage: options.signInMessage,
+    catalogAsMcpTools: options.flavor.catalogAsMcpTools === true,
+    fitImage: options.fitImage,
+    mcpServersPerDirectory: options.flavor.mcpServersPerDirectory === true,
+    mcpServers: async ({ agentId, computerUse, bridgeCount }) => {
+      const configs = options.mcpServers?.(agentId) ?? [];
       if (configs.length === 0) return [];
       const usable = await runCauseEffect(
-        usableMcpServers(agentMcpServers(configs, true), options.mcpToolRuntimes?.(), options.mcpEndpoint, null),
+        usableMcpServers(agentMcpServers(configs, computerUse), options.mcpToolRuntimes?.(), options.mcpEndpoint, agentId),
       );
-      const handoff = acpMcpServers(usable, [], options.flavor.mcpServerName, options.flavor.relayStdioMcpServers === true, options.flavor.mcpServerLimit);
+      const limit = Math.max(0, (options.flavor.mcpServerLimit ?? Number.POSITIVE_INFINITY) - bridgeCount);
+      const handoff = acpMcpServers(usable, [], options.flavor.mcpServerName, options.flavor.relayStdioMcpServers === true, limit);
       options.reportMcpDrops?.(options.provider, handoff.dropped);
       return handoff.servers;
     },
