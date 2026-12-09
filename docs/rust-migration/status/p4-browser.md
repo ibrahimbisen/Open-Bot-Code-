@@ -154,3 +154,13 @@ Wired behind `CODEBOT_RUST_BROWSER` (commit 50e827278a): item 0 in full (`tabsHo
 
 ## Known limit (user decision, 2026-12-08)
 - Under very heavy machine load the Chromium-based recorder can drop frames and save no video. Documented, not hardened.
+
+## From p4-core (2026-12-09, round 10)
+Wired behind `CODEBOT_RUST_BROWSER` + `CODEBOT_RUST_BROWSER_PAGES` (both off): page operations of a tab that has a host tab go to `host.snapshot/challenge/navigate/reload/back/forward/click/hover/setChecked/type/press/scroll/select/drag/uploadFiles/evaluate/screenshot/pageContains/location` and `tabsClosedNote` (items 1, 2, 7), cookie banner stop to `consentStop` (item 9); `src/backend/browser-rust-pages.ts`. The host tab now opens the real URL. Also `tabsControl` is pushed at once on turn start/end.
+API requests (browser.ts / host):
+1. Targets: accept `{css, nth?}`, `{role, name?, exact?, nth?}`, `{text, exact?, nth?}` in `click`, `hover`, `type`, `select`, `setChecked`, `uploadFiles`, `drag`, `scroll`, `screenshot` (element clip) and `waitFor`, with the TS error texts (or a `resolveTarget(tabId, target) -> {ref}`); today only `{ref}` / `{x,y}` work, so TS reports "accepts only element refs".
+2. `scroll` with a ref plus `dx/dy` (scroll at the element, TS semantics) and `press` with a ref (focus first); `hover` with a point.
+3. `snapshot` result: add `title`, `url`, `loading`, `focus` (collect_focus) so TS needs no second `location` call.
+4. `uploadFiles` result `{inputId, documentId}` (upload assignment ids); waitFor `state` (`load`, `domcontentloaded`, `dom-quiet`).
+5. `evaluate` with `awaitPromise`, `timeoutMs`, `maxBytes`.
+Open for the user: how a hosted tab is shown and used (see status/p4-core.md "Tenth round", decisions 1-2).
