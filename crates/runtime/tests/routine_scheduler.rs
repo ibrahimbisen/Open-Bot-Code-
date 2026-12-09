@@ -1,7 +1,8 @@
-//! Replays `tests/fixtures/routine-scheduler.json`: the real `RoutineScheduler.processDue` (and `enqueueRun`) on a real
-//! SQLite database. The fake ports return the recorded results in order and log every call in the recorded shape;
-//! the whole log must equal the TypeScript one.
-use codebot_runtime::routine_scheduler::{AgentRef, DueRoutine, RoutinePorts, Res, process_due};
+//! Replays `tests/fixtures/routine-scheduler.json`: the real `RoutineScheduler` (`processDue`, `reconcileDelivery`,
+//! `resumePendingRuns`, `stopRun` with `interruptRuns`, `create`, `update`) on a real SQLite database. The fake ports
+//! return the recorded results in order and log every call in the recorded shape; the whole log must equal the TS one.
+use codebot_runtime::routine_ops::{MutationOptions, create, reconcile_delivery, resume_pending_runs, stop_run, update};
+use codebot_runtime::routine_scheduler::{AgentRef, ConversationTx, DeliveryInfo, DueRoutine, Res, RoutinePorts, process_due};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
@@ -13,12 +14,22 @@ struct Fake {
     collapses: Vec<Value>,
     excluded: Vec<String>,
     mode: String,
+    no_thread_id: bool,
     restarts: usize,
+    ids: VecDeque<String>,
+    times: VecDeque<String>,
 }
 
+/// Kinds that are only logged (the TS fakes return nothing and cannot fail).
+const LOG_ONLY: [&str; 9] = ["active", "changed", "error", "prepare", "cancelNow", "emitQueue", "scheduleDrain", "endTx", "arm"];
+
 impl Fake {
-    fn pop(&mut self, kind: &str, args: Value) -> Res<Value> {
-        let entry = self.returns.get_mut(kind).and_then(VecDeque::pop_front).unwrap_or_else(|| panic!("unexpected {kind} call {args}"));
+    fn entry(&mut self, kind: &str) -> Value {
+        self.returns.get_mut(kind).and_then(VecDeque::pop_front).unwrap_or_else(|| panic!("unexpected {kind} call"))
+    }
+    /// Store-shaped call: `{k, args, ret | threw}`.
+    fn store(&mut self, kind: &str, args: Value) -> Res<Value> {
+        let entry = self.entry(kind);
         let mut logged = json!({ "k": kind, "args": args });
         let result = if let Some(threw) = entry.get("threw") {
             logged["threw"] = threw.clone();
@@ -27,16 +38,25 @@ impl Fake {
             logged["ret"] = entry["ret"].clone();
             Ok(entry["ret"].clone())
         };
-        self.log.borrow_mut().push(logged);
+        self.push(logged);
         result
     }
-    fn simple(&mut self, kind: &str, args: Value) -> Value {
-        let entry = self.returns.get_mut(kind).and_then(VecDeque::pop_front).unwrap_or_else(|| panic!("unexpected {kind} call"));
-        let mut logged = args;
+    /// Field-shaped call: `{k, ...fields, ret?, threw?}`.
+    fn fields(&mut self, kind: &str, fields: Value) -> Res<Value> {
+        let entry = self.entry(kind);
+        let mut logged = fields;
         logged["k"] = json!(kind);
-        logged["ret"] = entry["ret"].clone();
-        self.log.borrow_mut().push(logged);
-        entry["ret"].clone()
+        let result = if let Some(threw) = entry.get("threw") {
+            logged["threw"] = threw.clone();
+            Err(threw.as_str().unwrap().to_string())
+        } else {
+            if let Some(ret) = entry.get("ret") {
+                logged["ret"] = ret.clone();
+            }
+            Ok(entry.get("ret").cloned().unwrap_or(Value::Null))
+        };
+        self.push(logged);
+        result
     }
     fn push(&mut self, entry: Value) {
         self.log.borrow_mut().push(entry);
@@ -47,44 +67,44 @@ fn s(v: &Value) -> &str {
     v.as_str().unwrap()
 }
 
+fn opt(v: Value) -> Option<String> {
+    v.as_str().map(str::to_string)
+}
+
 impl RoutinePorts for Fake {
     fn due(&mut self, now_iso: &str, excluded: &[String]) -> Res<Vec<DueRoutine>> {
-        let v = self.pop("due", json!([now_iso, excluded]))?;
-        Ok(v.as_array()
-            .unwrap()
-            .iter()
-            .map(|d| DueRoutine { routine: d["routine"].clone(), trigger_id: s(&d["triggerId"]).into(), next_run_at: s(&d["nextRunAt"]).into() })
-            .collect())
+        let v = self.store("due", json!([now_iso, excluded]))?;
+        Ok(v.as_array().unwrap().iter().map(|d| DueRoutine { routine: d["routine"].clone(), trigger_id: s(&d["triggerId"]).into(), next_run_at: s(&d["nextRunAt"]).into() }).collect())
     }
     fn get(&mut self, agent_id: &str, routine_id: &str) -> Res<Option<Value>> {
-        Ok(Some(self.pop("get", json!([agent_id, routine_id]))?).filter(|v| !v.is_null()))
+        Ok(Some(self.store("get", json!([agent_id, routine_id]))?).filter(|v| !v.is_null()))
     }
     fn get_record(&mut self, agent_id: &str, routine_id: &str) -> Res<Option<Value>> {
-        Ok(Some(self.pop("getRecord", json!([agent_id, routine_id]))?).filter(|v| !v.is_null()))
+        Ok(Some(self.store("getRecord", json!([agent_id, routine_id]))?).filter(|v| !v.is_null()))
     }
     fn active_runs(&mut self, agent_id: &str, routine_id: &str) -> Res<Vec<Value>> {
-        Ok(self.pop("activeRuns", json!([agent_id, routine_id]))?.as_array().unwrap().clone())
+        Ok(self.store("activeRuns", json!([agent_id, routine_id]))?.as_array().unwrap().clone())
     }
     fn list_runs(&mut self, agent_id: &str, routine_id: &str) -> Res<Vec<Value>> {
-        Ok(self.pop("listRuns", json!([agent_id, routine_id]))?.as_array().unwrap().clone())
+        Ok(self.store("listRuns", json!([agent_id, routine_id]))?.as_array().unwrap().clone())
     }
     fn create_run(&mut self, routine: &Value, trigger_id: &str, start: &str, scheduled_for: &str) -> Res<Value> {
-        self.pop("createRun", json!([routine, trigger_id, start, scheduled_for]))
+        self.store("createRun", json!([routine, trigger_id, start, scheduled_for]))
     }
     fn complete_trigger(&mut self, routine_id: &str, trigger_id: &str, now_iso: &str) -> Res<()> {
-        self.pop("completeTrigger", json!([routine_id, trigger_id, now_iso])).map(|_| ())
+        self.store("completeTrigger", json!([routine_id, trigger_id, now_iso])).map(|_| ())
     }
     fn advance_trigger(&mut self, routine_id: &str, trigger_id: &str, next_run_at: &str) -> Res<()> {
-        self.pop("advanceTrigger", json!([routine_id, trigger_id, next_run_at])).map(|_| ())
+        self.store("advanceTrigger", json!([routine_id, trigger_id, next_run_at])).map(|_| ())
     }
     fn skip_occurrences(&mut self, routine: &Value, due: &str, scheduled_for: &str, next_run_at: &str, reason: &str) -> Res<()> {
-        self.pop("skipOccurrences", json!([routine, due, scheduled_for, next_run_at, reason])).map(|_| ())
+        self.store("skipOccurrences", json!([routine, due, scheduled_for, next_run_at, reason])).map(|_| ())
     }
     fn update_run_status(&mut self, run_id: &str, status: &str, error: Option<&str>) -> Res<Value> {
-        self.pop("updateRunStatus", json!([run_id, status, error]))
+        self.store("updateRunStatus", json!([run_id, status, error]))
     }
     fn attach_delivery(&mut self, run_id: &str, delivery_id: &str) -> Res<Value> {
-        self.pop("attachDelivery", json!([run_id, delivery_id]))
+        self.store("attachDelivery", json!([run_id, delivery_id]))
     }
     fn collapse_missed(&mut self, schedule: &Value, timezone: &str, from: &str, _now: &str) -> Res<(String, String)> {
         let c = self.collapses.iter().find(|c| c["schedule"] == *schedule && c["timezone"] == timezone && c["from"] == from).unwrap_or_else(|| panic!("no collapse for {schedule} {from}"));
@@ -97,10 +117,11 @@ impl RoutinePorts for Fake {
         self.excluded.clone()
     }
     fn usage_limited(&mut self, agent_id: &str) -> bool {
-        self.simple("usageLimited", json!({ "agentId": agent_id })).as_bool().unwrap()
+        self.fields("usageLimited", json!({ "agentId": agent_id })).unwrap().as_bool().unwrap()
     }
-    fn delivery_status(&mut self, delivery_id: &str) -> Option<String> {
-        self.simple("deliveryStatus", json!({ "id": delivery_id })).as_str().map(str::to_string)
+    fn delivery(&mut self, delivery_id: &str) -> Option<DeliveryInfo> {
+        let ret = self.fields("delivery", json!({ "id": delivery_id })).unwrap();
+        (!ret.is_null()).then(|| DeliveryInfo { status: s(&ret["status"]).into(), turn_id: opt(ret["turnId"].clone()) })
     }
     fn emit_error(&mut self, code: &str, error: &str, agent_id: Option<&str>) {
         self.push(json!({ "k": "error", "code": code, "message": error, "agentId": agent_id }));
@@ -108,7 +129,9 @@ impl RoutinePorts for Fake {
     fn state_changed(&mut self, agent_id: &str) {
         self.push(json!({ "k": "changed", "agentId": agent_id }));
     }
-    fn emit_queue(&mut self, _agent_id: &str) {}
+    fn emit_queue(&mut self, agent_id: &str) {
+        self.push(json!({ "k": "emitQueue", "agentId": agent_id }));
+    }
     fn record_restart_activity(&mut self) {
         self.restarts += 1;
     }
@@ -120,18 +143,24 @@ impl RoutinePorts for Fake {
         if self.mode == "validate-fail" { Err("validate failed".into()) } else { Ok(()) }
     }
     fn get_or_create_agent(&mut self, agent_id: &str) -> Res<AgentRef> {
-        Ok(AgentRef { id: agent_id.into(), thread_id: format!("t-{agent_id}") })
+        Ok(AgentRef { id: agent_id.into(), thread_id: if self.no_thread_id { None } else { Some(format!("t-{agent_id}")) } })
     }
-    fn wait_thread(&mut self, _agent_id: &str, _wait_id: &str) -> Option<String> {
-        None
+    fn wait_thread(&mut self, agent_id: &str, task_id: &str) -> Option<String> {
+        let ret = self.fields("waitThread", json!({ "agentId": agent_id, "taskId": task_id })).unwrap();
+        opt(ret["taskId"].clone())
     }
-    fn routine_thread(&mut self, _agent_id: &str, _routine_id: &str, _routine_name: &str) -> Option<String> {
-        None
+    fn side_thread_of_wait(&mut self, agent_id: &str, wait_id: &str) -> Option<String> {
+        opt(self.fields("sideThread", json!({ "agentId": agent_id, "waitId": wait_id })).unwrap())
+    }
+    fn routine_thread(&mut self, agent_id: &str, _routine_id: &str, routine_name: &str) -> Option<String> {
+        let ret = self.fields("routineThread", json!({ "agentId": agent_id, "routineName": routine_name })).unwrap();
+        opt(ret["taskId"].clone())
     }
     fn enqueue(&mut self, payload: &Value) -> Res<Option<String>> {
-        let entry = self.returns.get_mut("enqueue").and_then(VecDeque::pop_front).expect("unexpected enqueue");
+        let entry = self.entry("enqueue");
         let mut logged = json!({ "k": "enqueue", "input": payload });
-        let result = if self.mode == "deliver-fail" {
+        let failing = self.mode == "deliver-fail" || (entry.get("ret").is_none() && entry.get("threw").is_none());
+        let result = if failing {
             Err("enqueue failed".to_string())
         } else {
             logged["ret"] = entry["ret"].clone();
@@ -143,55 +172,163 @@ impl RoutinePorts for Fake {
     fn cancel_now(&mut self, agent_id: &str, delivery_id: &str) {
         self.push(json!({ "k": "cancelNow", "agentId": agent_id, "id": delivery_id }));
     }
-    fn append_run_transition(&mut self, _run: &Value, _updated: &Value, _status: &str) -> Res<()> {
+    fn run_for_delivery(&mut self, delivery_id: &str) -> Res<Option<Value>> {
+        Ok(Some(self.store("runForDelivery", json!([delivery_id]))?).filter(|v| !v.is_null()))
+    }
+    fn pending_runs(&mut self) -> Res<Vec<Value>> {
+        Ok(self.store("pendingRuns", json!([]))?.as_array().unwrap().clone())
+    }
+    fn routine_create(&mut self, input: &Value) -> Res<Value> {
+        self.store("create", json!([input]))
+    }
+    fn routine_update(&mut self, input: &Value) -> Res<Value> {
+        self.store("update", json!([input]))
+    }
+    fn has_next_queued(&mut self, agent_id: &str) -> bool {
+        self.fields("nextQueued", json!({ "agentId": agent_id })).unwrap().as_bool().unwrap()
+    }
+    fn wake_for_run(&mut self, run: &Value, delivery_id: &str, wait_id: Option<&str>, task_id: Option<&str>) -> Res<Vec<(Option<String>, Vec<String>)>> {
+        let ret = self.fields("wakeForRun", json!({ "run": run, "deliveryId": delivery_id, "waitId": wait_id, "taskId": task_id }))?;
+        Ok(ret.as_array().unwrap().iter().map(|e| (opt(e[0].clone()), e[1].as_array().unwrap().iter().map(|w| s(w).to_string()).collect())).collect())
+    }
+    fn mark_woken(&mut self, agent_id: &str, wait_ids: &[String], woken_in: &str) -> Res<()> {
+        self.fields("markWoken", json!({ "agentId": agent_id, "ids": wait_ids, "wokenIn": woken_in })).map(|_| ())
+    }
+    fn schedule_drain(&mut self, agent_id: &str) {
+        self.push(json!({ "k": "scheduleDrain", "agentId": agent_id }));
+    }
+    fn await_drain(&mut self, agent_id: &str) -> Option<Res<()>> {
+        let exists = self.fields("awaitDrain", json!({ "agentId": agent_id })).unwrap().as_bool().unwrap();
+        exists.then_some(Ok(()))
+    }
+    fn interrupt(&mut self, agent_id: &str, turn_id: &str) -> Res<()> {
+        self.fields("interrupt", json!({ "agentId": agent_id, "turnId": turn_id })).map(|_| ())
+    }
+    fn has_active_provider_session(&mut self, agent_id: &str) -> bool {
+        self.fields("activeProviderSession", json!({ "agentId": agent_id })).unwrap().as_bool().unwrap()
+    }
+    fn arm(&mut self) {
+        self.push(json!({ "k": "arm" }));
+    }
+    fn agent_known(&mut self, agent_id: &str) -> bool {
+        self.fields("agentKnown", json!({ "id": agent_id })).unwrap().as_bool().unwrap()
+    }
+    fn has_routine_session(&mut self, agent_id: &str) -> bool {
+        self.fields("hasRoutineSession", json!({ "agentId": agent_id })).unwrap().as_bool().unwrap()
+    }
+    fn ensure_snapshot(&mut self, agent_id: &str, thread_id: Option<&str>) -> Res<Value> {
+        self.fields("ensureSnapshot", json!({ "agentId": agent_id, "threadId": thread_id }))
+    }
+    fn sync_mailbox_messages(&mut self, snapshot: &Value) -> Res<()> {
+        self.fields("sync", json!({ "snapshot": snapshot })).map(|_| ())
+    }
+    fn emit_conversation(&mut self, snapshot: &Value, event: Option<(&str, Value)>) -> Res<()> {
+        self.push(json!({ "k": "emitConversation", "snapshot": snapshot, "event": event.map(|(t, d)| json!([t, d])) }));
         Ok(())
     }
-    fn finish_queued(&mut self, _run: &Value, _agent: &AgentRef, _thread: Option<&str>, _delivery_id: &str, _wait_id: Option<&str>) -> Res<()> {
+    fn begin_conversation_tx(&mut self, agent_id: &str, side_thread: Option<&str>) -> Res<ConversationTx> {
+        let ret = self.fields("beginTx", json!({ "agentId": agent_id, "side": side_thread }))?;
+        Ok(ConversationTx { thread_id: s(&ret["threadId"]).into(), snapshot: ret["snapshot"].clone() })
+    }
+    fn append_conversation_message(&mut self, input: &Value) -> Res<i64> {
+        Ok(self.fields("appendMessage", json!({ "input": input }))?.as_i64().unwrap())
+    }
+    fn persist_conversation_changes(&mut self, input: &Value) -> Res<i64> {
+        Ok(self.fields("persist", json!({ "input": input }))?.as_i64().unwrap())
+    }
+    fn end_conversation_tx(&mut self, _tx: ConversationTx, ok: bool) -> Res<()> {
+        self.push(json!({ "k": "endTx", "ok": ok }));
         Ok(())
+    }
+    fn new_id(&mut self) -> String {
+        self.ids.pop_front().expect("unexpected new id")
+    }
+    fn now_iso(&mut self) -> String {
+        self.times.pop_front().expect("unexpected clock read")
     }
 }
 
 #[test]
-fn process_due_matches_ts() {
+fn scheduler_matches_ts() {
     let path = format!("{}/tests/fixtures/routine-scheduler.json", env!("CARGO_MANIFEST_DIR"));
     let scenarios: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let mut totals = HashMap::<String, usize>::new();
     for (n, sc) in scenarios.iter().enumerate() {
+        let op = s(&sc["op"]);
         let recorded = sc["log"].as_array().unwrap();
         let mut returns: HashMap<String, VecDeque<Value>> = HashMap::new();
+        let (mut ids, mut times) = (VecDeque::new(), VecDeque::new());
         for e in recorded {
             let k = s(&e["k"]);
-            if !matches!(k, "active" | "changed" | "error" | "prepare" | "cancelNow") {
+            if !LOG_ONLY.contains(&k) && k != "result" {
                 returns.entry(k.to_string()).or_default().push_back(e.clone());
+            }
+            if k == "appendMessage" {
+                ids.push_back(s(&e["input"]["message"]["id"]).to_string());
+            }
+            if k == "persist" {
+                let m = &e["input"]["changedMessages"][0];
+                ids.push_back(s(&m["id"]).to_string());
+                times.push_back(s(&m["createdAt"]).to_string());
             }
             *totals.entry(k.to_string()).or_default() += 1;
         }
+        let cfg = &sc["cfg"];
         let log = Rc::new(RefCell::new(Vec::new()));
         let mut fake = Fake {
             log: log.clone(),
             returns,
-            collapses: sc["collapses"].as_array().unwrap().clone(),
-            excluded: sc["excluded"].as_array().unwrap().iter().map(|v| s(v).to_string()).collect(),
-            mode: s(&sc["mode"]).to_string(),
+            collapses: sc.get("collapses").and_then(Value::as_array).cloned().unwrap_or_default(),
+            excluded: cfg["excluded"].as_array().unwrap().iter().map(|v| s(v).to_string()).collect(),
+            mode: s(&cfg["mode"]).to_string(),
+            no_thread_id: cfg["waitScenario"] == "no-thread-id",
             restarts: 0,
+            ids,
+            times,
         };
-        let after = sc["activeAfter"].as_u64();
-        let mut calls = 0u64;
-        let active_log = log.clone();
-        process_due(&mut fake, sc["now"].as_f64().unwrap(), &mut || {
-            let ok = after.is_none_or(|a| calls < a);
-            calls += 1;
-            active_log.borrow_mut().push(json!({ "k": "active", "ret": ok }));
-            ok
-        });
+        let result: Option<Res<Value>> = match op {
+            "processDue" => {
+                let after = cfg["activeAfter"].as_u64();
+                let mut calls = 0u64;
+                let active_log = log.clone();
+                process_due(&mut fake, sc["now"].as_f64().unwrap(), &mut || {
+                    let ok = after.is_none_or(|a| calls < a);
+                    calls += 1;
+                    active_log.borrow_mut().push(json!({ "k": "active", "ret": ok }));
+                    ok
+                });
+                None
+            }
+            "reconcile" => Some(reconcile_delivery(&mut fake, &sc["delivery"]).map(|b| json!(b))),
+            "resume" => Some(resume_pending_runs(&mut fake).map(|_| Value::Null)),
+            "stop" => {
+                let i = &sc["input"];
+                Some(stop_run(&mut fake, s(&i["agentId"]), s(&i["routineId"]), s(&i["runId"])).map(|_| Value::Null))
+            }
+            "create" | "update" => {
+                let o = &sc["options"];
+                let options = MutationOptions { no_conversation_event: o["recordConversationEvent"] == false, turn_id: opt(o["turnId"].clone()), side_thread_id: opt(o["sideThreadId"].clone()) };
+                Some(if op == "create" { create(&mut fake, &sc["input"], &options) } else { update(&mut fake, &sc["input"], &options) })
+            }
+            other => panic!("unknown op {other}"),
+        };
+        if let Some(result) = result {
+            let entry = match result {
+                Ok(v) => json!({ "k": "result", "ret": v }),
+                Err(e) => json!({ "k": "result", "threw": e }),
+            };
+            log.borrow_mut().push(entry);
+        }
         let got = log.borrow().clone();
         for (i, (g, r)) in got.iter().zip(recorded.iter()).enumerate() {
-            assert_eq!(g, r, "scenario {n} entry {i}");
+            assert_eq!(g, r, "scenario {n} ({op}) entry {i}");
         }
-        assert_eq!(got.len(), recorded.len(), "scenario {n} length");
-        assert_eq!(fake.restarts as u64, sc["restarts"].as_u64().unwrap(), "scenario {n} restart activity");
+        assert_eq!(got.len(), recorded.len(), "scenario {n} ({op}) length");
+        if op == "processDue" {
+            assert_eq!(fake.restarts as u64, sc["restarts"].as_u64().unwrap(), "scenario {n} restart activity");
+        }
     }
-    for kind in ["createRun", "skipOccurrences", "completeTrigger", "updateRunStatus", "attachDelivery", "cancelNow", "listRuns", "error"] {
+    for kind in ["createRun", "skipOccurrences", "completeTrigger", "updateRunStatus", "attachDelivery", "cancelNow", "listRuns", "error", "wakeForRun", "markWoken", "beginTx", "appendMessage", "persist", "interrupt", "emitConversation", "runForDelivery", "pendingRuns", "create", "update"] {
         assert!(totals.get(kind).copied().unwrap_or(0) > 0, "no {kind} case");
     }
 }

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildProviderErrorData, PROVIDER_ERRORS_PATH } from "../../../crates/runtime/tools/gen-provider-errors";
+import { buildSchedulerData, SCHEDULER_DATA_PATH } from "../../../crates/runtime/tools/gen-scheduler-data";
 import { buildToolCatalogData, DATA_PATH } from "../../../crates/runtime/tools/gen-tool-catalog";
 
 describe("Rust runtime tool catalog data", () => {
@@ -14,5 +15,11 @@ describe("Rust runtime tool catalog data", () => {
     const text = `${JSON.stringify(buildProviderErrorData())}\n`;
     // On a mismatch, run: bun crates/runtime/tools/gen-provider-errors.ts
     expect(readFileSync(PROVIDER_ERRORS_PATH, "utf8") === text).toBe(true);
+  });
+
+  it("scheduler texts are current: crates/runtime/src/data/scheduler.json", () => {
+    const text = `${JSON.stringify(buildSchedulerData())}\n`;
+    // On a mismatch, run: bun crates/runtime/tools/gen-scheduler-data.ts
+    expect(readFileSync(SCHEDULER_DATA_PATH, "utf8") === text).toBe(true);
   });
 });

@@ -150,6 +150,12 @@ describe("RustRuntime requests", () => {
       },
     ]);
   });
+  it("sends the scheduler status calls", async () => {
+    const { rpc, calls } = fake(null);
+    const runtime = new RustRuntime(rpc);
+    await runtime.scheduler.routineStatusForDelivery("completed", null);
+    expect(calls).toEqual([{ method: "runtime:scheduler.routineStatusForDelivery", params: { status: "completed", error: null } }]);
+  });
   it("sends the conversation order call", async () => {
     const { rpc, calls } = fake(null);
     const runtime = new RustRuntime(rpc);

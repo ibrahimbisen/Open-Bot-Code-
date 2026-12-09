@@ -25,7 +25,20 @@ pub struct DueRoutine {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AgentRef {
     pub id: String,
+    pub thread_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DeliveryInfo {
+    pub status: String,
+    pub turn_id: Option<String>,
+}
+
+/// An open conversation transaction: the thread and the snapshot copy that the work changes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConversationTx {
     pub thread_id: String,
+    pub snapshot: Value,
 }
 
 /// Everything the scheduler needs from the outside. The first group is `AgentRoutineStore` (db/workflows owners), the
@@ -53,8 +66,10 @@ pub trait RoutinePorts {
     // ---- RoutineHooks ----
     fn excluded_agents(&self) -> Vec<String>;
     fn usage_limited(&mut self, agent_id: &str) -> bool;
-    /// `mailbox.getDelivery(id)?.delivery.status`.
-    fn delivery_status(&mut self, delivery_id: &str) -> Option<String>;
+    /// `mailbox.getDelivery(id)?.delivery.status` (provided from [`RoutinePorts::delivery`]).
+    fn delivery_status(&mut self, delivery_id: &str) -> Option<String> {
+        self.delivery(delivery_id).map(|d| d.status)
+    }
     fn emit_error(&mut self, code: &str, error: &str, agent_id: Option<&str>);
     /// `stateChanged`: emits `routines-changed`.
     fn state_changed(&mut self, agent_id: &str);
@@ -66,20 +81,61 @@ pub trait RoutinePorts {
     /// The function that `prepareDelivery` returns.
     fn validate_recipient(&mut self) -> Res<()>;
     fn get_or_create_agent(&mut self, agent_id: &str) -> Res<AgentRef>;
-    /// `waits.sideThreadOfWait` followed by `hooks.waitThread`: the task id of the thread of a wait.
-    fn wait_thread(&mut self, agent_id: &str, wait_id: &str) -> Option<String>;
+    /// `hooks.waitThread(agentId, taskId)`: the task id when that side thread exists.
+    fn wait_thread(&mut self, agent_id: &str, task_id: &str) -> Option<String>;
+    /// `waits.sideThreadOfWait(agentId, waitId)`: the task id of the side thread a wait belongs to.
+    fn side_thread_of_wait(&mut self, agent_id: &str, wait_id: &str) -> Option<String>;
     /// `hooks.routineThread`: the task id of the routine's own thread.
     fn routine_thread(&mut self, agent_id: &str, routine_id: &str, routine_name: &str) -> Option<String>;
     /// `mailbox.enqueue(payload)`: the id of the first delivery.
     fn enqueue(&mut self, payload: &Value) -> Res<Option<String>>;
     fn cancel_now(&mut self, agent_id: &str, delivery_id: &str);
-    /// The conversation part of `#transitionRunWithConversation` after the run row changed (message and event).
-    fn append_run_transition(&mut self, run: &Value, updated: &Value, status: &str) -> Res<()>;
-    /// Everything after a delivery is attached: waits woken for the run, snapshot, events, queue and drain.
-    fn finish_queued(&mut self, run: &Value, agent: &AgentRef, thread_task_id: Option<&str>, delivery_id: &str, wait_id: Option<&str>) -> Res<()>;
+    // ---- more storage and mailbox ----
+    fn run_for_delivery(&mut self, delivery_id: &str) -> Res<Option<Value>>;
+    fn pending_runs(&mut self) -> Res<Vec<Value>>;
+    /// `AgentRoutineStore.create` / `update` (the final validated input, as TS gives it).
+    fn routine_create(&mut self, input: &Value) -> Res<Value>;
+    fn routine_update(&mut self, input: &Value) -> Res<Value>;
+    /// `mailbox.getDelivery(id)?.delivery`.
+    fn delivery(&mut self, delivery_id: &str) -> Option<DeliveryInfo>;
+    /// `mailbox.nextQueued(agentId)` is set.
+    fn has_next_queued(&mut self, agent_id: &str) -> bool;
+
+    // ---- waits, hooks, store ----
+    /// `waits.wakeForRun(run, deliveryId, waitId, taskId)`: open waits to wake, by chat (`None`) or side thread.
+    fn wake_for_run(&mut self, run: &Value, delivery_id: &str, wait_id: Option<&str>, task_id: Option<&str>) -> Res<Vec<(Option<String>, Vec<String>)>>;
+    fn mark_woken(&mut self, agent_id: &str, wait_ids: &[String], woken_in: &str) -> Res<()>;
+    fn schedule_drain(&mut self, agent_id: &str);
+    /// `hooks.awaitDrain`: `None` when no drain is pending.
+    fn await_drain(&mut self, agent_id: &str) -> Option<Res<()>>;
+    fn interrupt(&mut self, agent_id: &str, turn_id: &str) -> Res<()>;
+    /// `store.activeProviderSession(agentId)` is set.
+    fn has_active_provider_session(&mut self, agent_id: &str) -> bool;
+    fn arm(&mut self);
+
+    // ---- conversation runtime ----
+    fn agent_known(&mut self, agent_id: &str) -> bool;
+    fn has_routine_session(&mut self, agent_id: &str) -> bool;
+    fn ensure_snapshot(&mut self, agent_id: &str, thread_id: Option<&str>) -> Res<Value>;
+    fn sync_mailbox_messages(&mut self, snapshot: &Value) -> Res<()>;
+    fn emit_conversation(&mut self, snapshot: &Value, event: Option<(&str, Value)>) -> Res<()>;
+    /// Opens `withConversationTransaction` (`side_thread` `None`) or `withThreadTransaction`: a copy of the snapshot to change.
+    fn begin_conversation_tx(&mut self, agent_id: &str, side_thread: Option<&str>) -> Res<ConversationTx>;
+    /// `database.appendConversationMessage(input)`: the new revision.
+    fn append_conversation_message(&mut self, input: &Value) -> Res<i64>;
+    /// `database.persistConversationChanges(input)`: the new revision.
+    fn persist_conversation_changes(&mut self, input: &Value) -> Res<i64>;
+    /// Commits (`ok`) or rolls back the transaction; the changed snapshot is published on commit.
+    fn end_conversation_tx(&mut self, tx: ConversationTx, ok: bool) -> Res<()>;
+
+    // ---- clock and ids ----
+    /// `randomUUID()`.
+    fn new_id(&mut self) -> String;
+    /// `new Date().toISOString()`.
+    fn now_iso(&mut self) -> String;
 }
 
-fn text<'a>(v: &'a Value, key: &str) -> &'a str {
+pub(crate) fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     v.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
@@ -238,8 +294,65 @@ fn has_live_run<P: RoutinePorts>(ports: &mut P, agent_id: &str, routine_id: &str
     Ok(false)
 }
 
+const ROUTINE_RUN_EVENT_PREFIX: &str = "routine-run-event:";
+const ROUTINE_EVENT_PREFIX: &str = "routine-event:";
+const IDENTIFIER_LIMIT: usize = 128;
+
+fn is_identifier(s: &str) -> bool {
+    !s.is_empty() && crate::js_text::utf16_len(s) <= IDENTIFIER_LIMIT
+}
+
+/// `routineRunConversationEventItemType(status, routineId, runId)`.
+pub fn run_event_item_type(status: &str, routine_id: &str, run_id: &str) -> Res<String> {
+    if !is_identifier(routine_id) {
+        return Err("A valid routine id is required.".into());
+    }
+    if !is_identifier(run_id) {
+        return Err("A valid routine run id is required.".into());
+    }
+    let item = format!("{ROUTINE_RUN_EVENT_PREFIX}{status}:{routine_id}:{run_id}");
+    if crate::js_text::utf16_len(&item) > IDENTIFIER_LIMIT {
+        return Err("The routine run event item type is too long.".into());
+    }
+    Ok(item)
+}
+
+/// `routineConversationEventItemType(action, routineId)`.
+pub fn event_item_type(action: &str, routine_id: &str) -> Res<String> {
+    if !is_identifier(routine_id) {
+        return Err("A valid routine id is required.".into());
+    }
+    let item = format!("{ROUTINE_EVENT_PREFIX}{action}:{routine_id}");
+    if crate::js_text::utf16_len(&item) > IDENTIFIER_LIMIT {
+        return Err("The routine event item type is too long.".into());
+    }
+    Ok(item)
+}
+
+/// `withConversationTransaction` / `withThreadTransaction` around `body`; a failed body rolls back.
+pub(crate) fn in_conversation_tx<P: RoutinePorts, T>(
+    ports: &mut P,
+    agent_id: &str,
+    side_thread: Option<&str>,
+    body: impl FnOnce(&mut P, &mut ConversationTx) -> Res<T>,
+) -> Res<T> {
+    let mut tx = ports.begin_conversation_tx(agent_id, side_thread)?;
+    let result = body(ports, &mut tx);
+    let ok = result.is_ok();
+    let ended = ports.end_conversation_tx(tx, ok);
+    let value = result?;
+    ended.map(|_| value)
+}
+
+/// Pushes a message, sorts the snapshot messages (`sortConversationMessages`) and keeps the sorted list.
+pub(crate) fn push_sorted(snapshot: &mut Value, message: Value) {
+    let mut messages = snapshot.get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
+    messages.push(message);
+    snapshot["messages"] = Value::Array(crate::conversation_order::sort_conversation_messages(&messages));
+}
+
 /// `#transitionRunWithConversation`: a no-op when the run already has that status and error.
-fn transition_run<P: RoutinePorts>(ports: &mut P, run: &Value, status: &str, error: Option<&str>) -> Res<Value> {
+pub(crate) fn transition_run<P: RoutinePorts>(ports: &mut P, run: &Value, status: &str, error: Option<&str>) -> Res<Value> {
     let same_error = match (run.get("error").and_then(Value::as_str), error) {
         (None, None) => run.get("error").is_none_or(Value::is_null),
         (Some(a), Some(b)) => a == b,
@@ -248,9 +361,90 @@ fn transition_run<P: RoutinePorts>(ports: &mut P, run: &Value, status: &str, err
     if text(run, "status") == status && same_error {
         return Ok(run.clone());
     }
-    let updated = ports.update_run_status(text(run, "id"), status, error)?;
-    ports.append_run_transition(run, &updated, status)?;
-    Ok(updated)
+    let agent_id = text(run, "agentId").to_string();
+    in_conversation_tx(ports, &agent_id, None, |ports, tx| {
+        let updated = ports.update_run_status(text(run, "id"), status, error)?;
+        let item_type = run_event_item_type(status, text(run, "routineId"), text(run, "id"))?;
+        let message = json!({
+            "id": ports.new_id(),
+            "author": "system",
+            "source": "system",
+            "text": text(run, "routineName"),
+            "createdAt": updated.get("updatedAt").cloned().unwrap_or(Value::Null),
+            "status": "completed",
+            "itemType": item_type,
+        });
+        push_sorted(&mut tx.snapshot, message.clone());
+        let revision = ports.append_conversation_message(&json!({
+            "agentId": agent_id,
+            "threadId": tx.thread_id,
+            "activeTurnId": tx.snapshot.get("activeTurnId").cloned().unwrap_or(Value::Null),
+            "message": message,
+            "eventType": format!("routine.run-{status}"),
+            "detail": { "routineId": text(run, "routineId"), "runId": text(run, "id"), "status": status },
+        }))?;
+        tx.snapshot["revision"] = json!(revision);
+        Ok(updated)
+    })
+}
+
+/// `#wakeInRequestChat`: never fails (a failed wake keeps the waits in the run's own delivery).
+fn wake_in_request_chat<P: RoutinePorts>(ports: &mut P, run: &Value, agent: &AgentRef, task_id: Option<&str>, wait_ids: &[String], run_delivery_id: &str) {
+    let woken_in: String = (|| -> Res<String> {
+        if let Some(task) = task_id
+            && ports.wait_thread(&agent.id, task).is_none()
+        {
+            return Ok(run_delivery_id.to_string());
+        }
+        let mut payload = serde_json::Map::new();
+        if let Some(task) = task_id {
+            payload.insert("taskId".into(), json!(task));
+        }
+        payload.insert(
+            "sender".into(),
+            json!({ "kind": "routine", "routineId": text(run, "routineId"), "runId": text(run, "id"), "routineName": text(run, "routineName"), "scheduledFor": text(run, "scheduledFor") }),
+        );
+        payload.insert("recipientAgentIds".into(), json!([agent.id]));
+        payload.insert("text".into(), json!(text(run, "instruction")));
+        payload.insert("draftIds".into(), json!([]));
+        payload.insert("replyToMessageId".into(), Value::Null);
+        payload.insert("idempotencyKey".into(), json!(wait_wake_key(run_delivery_id, task_id)));
+        Ok(ports.enqueue(&Value::Object(payload))?.unwrap_or_else(|| run_delivery_id.to_string()))
+    })()
+    .unwrap_or_else(|_| run_delivery_id.to_string());
+    let _ = (|| -> Res<()> {
+        ports.mark_woken(&agent.id, wait_ids, &woken_in)?;
+        if woken_in == run_delivery_id {
+            return Ok(());
+        }
+        if task_id.is_none() {
+            let snapshot = ports.ensure_snapshot(&agent.id, agent.thread_id.as_deref())?;
+            ports.sync_mailbox_messages(&snapshot)?;
+            ports.emit_conversation(&snapshot, None)?;
+        }
+        ports.emit_queue(&agent.id);
+        ports.schedule_drain(&agent.id);
+        Ok(())
+    })();
+}
+
+/// Everything after the delivery is attached to the run: waits woken for the run, the chat snapshot, events, queue, drain.
+fn finish_queued<P: RoutinePorts>(ports: &mut P, run: &Value, agent: &AgentRef, thread_task: Option<&str>, delivery_id: &str, wait_id: Option<&str>) -> Res<()> {
+    let in_request_chats = ports.wake_for_run(run, delivery_id, wait_id, thread_task)?;
+    for (task_id, wait_ids) in &in_request_chats {
+        wake_in_request_chat(ports, run, agent, task_id.as_deref(), wait_ids, delivery_id);
+    }
+    if thread_task.is_some() {
+        ports.emit_queue(&agent.id);
+        ports.schedule_drain(&agent.id);
+        return Ok(());
+    }
+    let snapshot = ports.ensure_snapshot(&agent.id, agent.thread_id.as_deref())?;
+    ports.sync_mailbox_messages(&snapshot)?;
+    ports.emit_conversation(&snapshot, Some(("routine.run-queued", json!({ "routineId": text(run, "routineId"), "runId": text(run, "id") }))))?;
+    ports.emit_queue(&agent.id);
+    ports.schedule_drain(&agent.id);
+    Ok(())
 }
 
 /// `enqueueRun(run, waitId)`: the queued run (or the cancelled one when the usage limit skips it).
@@ -280,7 +474,7 @@ pub fn enqueue_run<P: RoutinePorts>(ports: &mut P, run: &Value, wait_id: Option<
 
 fn deliver<P: RoutinePorts>(ports: &mut P, run: &Value, agent: &AgentRef, record: Option<&Value>, wait_id: Option<&str>) -> Res<Value> {
     ports.validate_recipient()?;
-    let wait_task = wait_id.and_then(|w| ports.wait_thread(&agent.id, w));
+    let wait_task = wait_id.and_then(|w| ports.side_thread_of_wait(&agent.id, w)).and_then(|t| ports.wait_thread(&agent.id, &t));
     let thread = match wait_task {
         Some(t) => Some(t),
         None if record.is_some_and(|r| text(r, "runIn") == "thread") => ports.routine_thread(&agent.id, text(run, "routineId"), text(run, "routineName")),
@@ -330,7 +524,7 @@ fn deliver<P: RoutinePorts>(ports: &mut P, run: &Value, agent: &AgentRef, record
             cancelled
         }));
     }
-    ports.finish_queued(run, agent, thread.as_deref(), &delivery_id, wait_id)?;
+    finish_queued(ports, run, agent, thread.as_deref(), &delivery_id, wait_id)?;
     Ok(queued.unwrap_or(Value::Null))
 }
 

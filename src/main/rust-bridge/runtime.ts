@@ -426,6 +426,10 @@ export class RustRuntime {
       this.#call("scheduler.skippedRuns", { scheduledFor, missed }),
     idempotencyKey: (run: { id: string; triggerId?: string | null; scheduledFor: string }): Promise<string> =>
       this.#call("scheduler.idempotencyKey", { run }),
+    routineStatusForDelivery: (status: string, error: string | null): Promise<string | null> =>
+      this.#call("scheduler.routineStatusForDelivery", { status, error }),
+    failedRunReason: (error: string | null, current: { status: string; error: string | null }): Promise<string | null> =>
+      this.#call("scheduler.failedRunReason", { error, current }),
   } as const;
 
   /** Memory review prompt of memory-review-prompt.ts (crates/runtime/src/memory_review.rs). Pure, not wired in TS. */
