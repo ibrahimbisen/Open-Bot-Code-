@@ -819,11 +819,13 @@ dependencies = [
 name = "codebot-db"
 version = "0.1.0"
 dependencies = [
+ "codebot-workflows",
  "regex",
  "rusqlite",
  "serde",
  "serde_json",
  "tempfile",
+ "url",
  "uuid",
 ]
 
