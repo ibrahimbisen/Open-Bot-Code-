@@ -94427,5 +94427,3669 @@
     }
    }
   ]
+ },
+ {
+  "name": "routine-extras",
+  "steps": [
+   {
+    "kind": "call",
+    "method": "db:roster.replace",
+    "params": {
+     "commandId": "roster:1",
+     "agentsJson": [
+      "{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+      "{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ],
+     "eventType": "agents.synced",
+     "payloadJson": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_routines (routine_id, agent_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, 'Do it', ?, 'UTC', ?, ?, 0)",
+    "params": [
+     "r1",
+     "a1",
+     "name-r1",
+     1,
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_routines (routine_id, agent_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, 'Do it', ?, 'UTC', ?, ?, 0)",
+    "params": [
+     "r2",
+     "a1",
+     "name-r2",
+     0,
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_routines (routine_id, agent_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, 'Do it', ?, 'UTC', ?, ?, 0)",
+    "params": [
+     "r3",
+     "a2",
+     "name-r3",
+     1,
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_routines (routine_id, agent_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, 'Do it', ?, 'UTC', ?, ?, 0)",
+    "params": [
+     "r4",
+     "a1",
+     "name-r4",
+     1,
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_routine_triggers (trigger_id, routine_id, schedule_json, next_run_at, created_at, updated_at, last_event_sequence) VALUES (?, ?, '{\"kind\":\"daily\",\"time\":\"09:00\"}', ?, ?, ?, 0)",
+    "params": [
+     "t1",
+     "r1",
+     "2026-10-02T09:00:00.000Z",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_routine_triggers (trigger_id, routine_id, schedule_json, next_run_at, created_at, updated_at, last_event_sequence) VALUES (?, ?, '{\"kind\":\"daily\",\"time\":\"09:00\"}', ?, ?, ?, 0)",
+    "params": [
+     "t3",
+     "r3",
+     "2026-10-02T09:00:00.000Z",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_routine_webhooks (routine_id, route_id, event_type, filters_json, secret_ciphertext, url, created_at, updated_at, last_event_sequence) VALUES (?, ?, 'push', '[]', ?, NULL, ?, ?, 0)",
+    "params": [
+     "r1",
+     "route-1",
+     "sealed-1",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_routine_webhooks (routine_id, route_id, event_type, filters_json, secret_ciphertext, url, created_at, updated_at, last_event_sequence) VALUES (?, ?, 'push', '[]', ?, NULL, ?, ?, 0)",
+    "params": [
+     "r3",
+     "route-3",
+     "sealed-3",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, 'manual', ?, 'n', 'Do it', ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "run1",
+     "r1",
+     "a1",
+     "2026-10-01T10:01:00.000Z",
+     null,
+     "queued",
+     null,
+     "2026-10-01T10:01:00.000Z",
+     "2026-10-01T10:01:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, 'manual', ?, 'n', 'Do it', ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "run2",
+     "r1",
+     "a1",
+     "2026-10-01T10:02:00.000Z",
+     "d1",
+     "running",
+     null,
+     "2026-10-01T10:02:00.000Z",
+     "2026-10-01T10:02:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, 'manual', ?, 'n', 'Do it', ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "run3",
+     "r1",
+     "a1",
+     "2026-10-01T10:03:00.000Z",
+     "d2",
+     "failed",
+     "boom",
+     "2026-10-01T10:03:00.000Z",
+     "2026-10-01T10:03:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, 'manual', ?, 'n', 'Do it', ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "run4",
+     "r2",
+     "a1",
+     "2026-10-01T10:04:00.000Z",
+     "d3",
+     "queued",
+     null,
+     "2026-10-01T10:04:00.000Z",
+     "2026-10-01T10:04:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, 'manual', ?, 'n', 'Do it', ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "run5",
+     "r3",
+     "a2",
+     "2026-10-01T10:05:00.000Z",
+     "d4",
+     "needs-attention",
+     null,
+     "2026-10-01T10:05:00.000Z",
+     "2026-10-01T10:05:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, 'manual', ?, 'n', 'Do it', ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "run6",
+     "r3",
+     "a2",
+     "2026-10-01T10:06:00.000Z",
+     "d5",
+     "succeeded",
+     null,
+     "2026-10-01T10:06:00.000Z",
+     "2026-10-01T10:06:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, 'manual', ?, 'n', 'Do it', ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "run7",
+     "r3",
+     "a2",
+     "2026-10-01T10:07:00.000Z",
+     "d6",
+     "failed",
+     "boom",
+     "2026-10-01T10:07:00.000Z",
+     "2026-10-01T10:07:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channels (channel_id, channel_json) VALUES (?, '{}')",
+    "params": [
+     "c1"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, 'a1', 'Channel thread', NULL, ?, ?, 0)",
+    "params": [
+     "th-c1",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_contexts (channel_id, agent_id, thread_id) VALUES (?, 'a1', ?)",
+    "params": [
+     "c1",
+     "th-c1"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES (?, 'm1', 1, '{}')",
+    "params": [
+     "c1"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_memories (memory_id, channel_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, ?, 'x', 'x', 'manual', NULL, ?, ?, 0)",
+    "params": [
+     "cm-c1",
+     "c1",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_routines (routine_id, channel_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence) VALUES (?, ?, 'cr', 'Do it', 1, 'UTC', ?, ?, 0)",
+    "params": [
+     "cr-c1",
+     "c1",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_routine_triggers (trigger_id, routine_id, schedule_json, next_run_at, created_at, updated_at, last_event_sequence) VALUES (?, ?, '{\"kind\":\"daily\",\"time\":\"09:00\"}', ?, ?, ?, 0)",
+    "params": [
+     "ct-c1",
+     "cr-c1",
+     "2026-10-02T09:00:00.000Z",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_routine_webhooks (routine_id, route_id, event_type, filters_json, secret_ciphertext, url, created_at, updated_at, last_event_sequence) VALUES (?, ?, 'push', '[]', ?, NULL, ?, ?, 0)",
+    "params": [
+     "cr-c1",
+     "route-c1",
+     "sealed-c1",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_routine_runs (run_id, routine_id, channel_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, request_message_id, status, error, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, 'manual', ?, 'cr', 'Do it', NULL, 'queued', NULL, ?, ?, 0)",
+    "params": [
+     "crun-c1",
+     "cr-c1",
+     "c1",
+     "2026-10-01T11:00:00.000Z",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_webhook_receipts (receipt_id, owner_kind, routine_id, delivery_id, event_type, status, reason, run_id, received_at) VALUES (?, 'channel', ?, 'dc1', 'push', 'started', NULL, ?, ?)",
+    "params": [
+     "rc-c1",
+     "cr-c1",
+     "crun-c1",
+     "2026-10-01T11:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "params": [
+     "ev-seed:c1:0",
+     "seed:c1:0",
+     "channel",
+     "c1",
+     "channel.created",
+     "2026-10-01T08:00:00.000Z",
+     "{}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_command_receipts (command_id, accepted_at, first_sequence, last_sequence, result_json) VALUES (?, ?, 1, 1, '{}')",
+    "params": [
+     "seed:c1:0",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "params": [
+     "ev-seed:c1:1",
+     "seed:c1:1",
+     "channel-routine",
+     "cr-c1",
+     "channel-routine.created",
+     "2026-10-01T08:00:00.000Z",
+     "{\"ownerId\":\"c1\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_command_receipts (command_id, accepted_at, first_sequence, last_sequence, result_json) VALUES (?, ?, 1, 1, '{}')",
+    "params": [
+     "seed:c1:1",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "params": [
+     "ev-seed:c1:2",
+     "seed:c1:2",
+     "channel-routine-run",
+     "cr-c1",
+     "channel-routine.run-created",
+     "2026-10-01T08:00:00.000Z",
+     "{\"ownerId\":\"c1\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_command_receipts (command_id, accepted_at, first_sequence, last_sequence, result_json) VALUES (?, ?, 1, 1, '{}')",
+    "params": [
+     "seed:c1:2",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "params": [
+     "ev-seed:c1:3",
+     "seed:c1:3",
+     "channel-memory",
+     "cm-c1",
+     "channel-memory.created",
+     "2026-10-01T08:00:00.000Z",
+     "{}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_command_receipts (command_id, accepted_at, first_sequence, last_sequence, result_json) VALUES (?, ?, 1, 1, '{}')",
+    "params": [
+     "seed:c1:3",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "params": [
+     "ev-seed:c1:4",
+     "seed:c1:4",
+     "thread",
+     "th-c1",
+     "thread.created",
+     "2026-10-01T08:00:00.000Z",
+     "{}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_command_receipts (command_id, accepted_at, first_sequence, last_sequence, result_json) VALUES (?, ?, 1, 1, '{}')",
+    "params": [
+     "seed:c1:4",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channels (channel_id, channel_json) VALUES (?, '{}')",
+    "params": [
+     "c2"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, 'a1', 'Channel thread', NULL, ?, ?, 0)",
+    "params": [
+     "th-c2",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_contexts (channel_id, agent_id, thread_id) VALUES (?, 'a1', ?)",
+    "params": [
+     "c2",
+     "th-c2"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES (?, 'm1', 1, '{}')",
+    "params": [
+     "c2"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_memories (memory_id, channel_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, ?, 'x', 'x', 'manual', NULL, ?, ?, 0)",
+    "params": [
+     "cm-c2",
+     "c2",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_routines (routine_id, channel_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence) VALUES (?, ?, 'cr', 'Do it', 1, 'UTC', ?, ?, 0)",
+    "params": [
+     "cr-c2",
+     "c2",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_routine_triggers (trigger_id, routine_id, schedule_json, next_run_at, created_at, updated_at, last_event_sequence) VALUES (?, ?, '{\"kind\":\"daily\",\"time\":\"09:00\"}', ?, ?, ?, 0)",
+    "params": [
+     "ct-c2",
+     "cr-c2",
+     "2026-10-02T09:00:00.000Z",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_routine_webhooks (routine_id, route_id, event_type, filters_json, secret_ciphertext, url, created_at, updated_at, last_event_sequence) VALUES (?, ?, 'push', '[]', ?, NULL, ?, ?, 0)",
+    "params": [
+     "cr-c2",
+     "route-c2",
+     "sealed-c2",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_routine_runs (run_id, routine_id, channel_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, request_message_id, status, error, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, 'manual', ?, 'cr', 'Do it', NULL, 'queued', NULL, ?, ?, 0)",
+    "params": [
+     "crun-c2",
+     "cr-c2",
+     "c2",
+     "2026-10-01T11:00:00.000Z",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_webhook_receipts (receipt_id, owner_kind, routine_id, delivery_id, event_type, status, reason, run_id, received_at) VALUES (?, 'channel', ?, 'dc1', 'push', 'started', NULL, ?, ?)",
+    "params": [
+     "rc-c2",
+     "cr-c2",
+     "crun-c2",
+     "2026-10-01T11:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "params": [
+     "ev-seed:c2:0",
+     "seed:c2:0",
+     "channel",
+     "c2",
+     "channel.created",
+     "2026-10-01T08:00:00.000Z",
+     "{}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_command_receipts (command_id, accepted_at, first_sequence, last_sequence, result_json) VALUES (?, ?, 1, 1, '{}')",
+    "params": [
+     "seed:c2:0",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "params": [
+     "ev-seed:c2:1",
+     "seed:c2:1",
+     "channel-routine",
+     "cr-c2",
+     "channel-routine.created",
+     "2026-10-01T08:00:00.000Z",
+     "{\"ownerId\":\"c2\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_command_receipts (command_id, accepted_at, first_sequence, last_sequence, result_json) VALUES (?, ?, 1, 1, '{}')",
+    "params": [
+     "seed:c2:1",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "params": [
+     "ev-seed:c2:2",
+     "seed:c2:2",
+     "channel-routine-run",
+     "cr-c2",
+     "channel-routine.run-created",
+     "2026-10-01T08:00:00.000Z",
+     "{\"ownerId\":\"c2\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_command_receipts (command_id, accepted_at, first_sequence, last_sequence, result_json) VALUES (?, ?, 1, 1, '{}')",
+    "params": [
+     "seed:c2:2",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "params": [
+     "ev-seed:c2:3",
+     "seed:c2:3",
+     "channel-memory",
+     "cm-c2",
+     "channel-memory.created",
+     "2026-10-01T08:00:00.000Z",
+     "{}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_command_receipts (command_id, accepted_at, first_sequence, last_sequence, result_json) VALUES (?, ?, 1, 1, '{}')",
+    "params": [
+     "seed:c2:3",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "params": [
+     "ev-seed:c2:4",
+     "seed:c2:4",
+     "thread",
+     "th-c2",
+     "thread.created",
+     "2026-10-01T08:00:00.000Z",
+     "{}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_command_receipts (command_id, accepted_at, first_sequence, last_sequence, result_json) VALUES (?, ?, 1, 1, '{}')",
+    "params": [
+     "seed:c2:4",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_webhook_receipts (receipt_id, owner_kind, routine_id, delivery_id, event_type, status, reason, run_id, received_at) VALUES ('ra1', 'agent', 'r1', 'x1', 'push', 'started', NULL, 'run2', ?)",
+    "params": [
+     "2026-10-01T10:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_webhook_receipts (receipt_id, owner_kind, routine_id, delivery_id, event_type, status, reason, run_id, received_at) VALUES ('ra2', 'agent', 'r1', 'x2', 'issue', 'ignored', 'event-type', NULL, ?)",
+    "params": [
+     "2026-10-01T10:05:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_webhook_receipts (receipt_id, owner_kind, routine_id, delivery_id, event_type, status, reason, run_id, received_at) VALUES ('ra3', 'agent', 'r1', 'x3', 'push', 'ignored', 'filter', NULL, ?)",
+    "params": [
+     "2026-10-01T10:05:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_webhook_route_revocations (route_id, created_at) VALUES ('old-2', ?)",
+    "params": [
+     "2026-10-01T09:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_webhook_route_revocations (route_id, created_at) VALUES ('old-1', ?)",
+    "params": [
+     "2026-10-01T09:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_webhook_route_revocations (route_id, created_at) VALUES ('old-0', ?)",
+    "params": [
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agent_routines": [
+      {
+       "routine_id": "r1",
+       "agent_id": "a1",
+       "name": "name-r1",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "routine_id": "r2",
+       "agent_id": "a1",
+       "name": "name-r2",
+       "instruction": "Do it",
+       "active": 0,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "routine_id": "r3",
+       "agent_id": "a2",
+       "name": "name-r3",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "routine_id": "r4",
+       "agent_id": "a1",
+       "name": "name-r4",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_routine_triggers": [
+      {
+       "trigger_id": "t1",
+       "routine_id": "r1",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-02T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "trigger_id": "t3",
+       "routine_id": "r3",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-02T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_routine_webhooks": [
+      {
+       "routine_id": "r1",
+       "route_id": "route-1",
+       "event_type": "push",
+       "filters_json": "[]",
+       "url": null,
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z"
+      },
+      {
+       "routine_id": "r3",
+       "route_id": "route-3",
+       "event_type": "push",
+       "filters_json": "[]",
+       "url": null,
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z"
+      }
+     ],
+     "projection_routine_runs": [
+      {
+       "run_id": "run1",
+       "routine_id": "r1",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:01:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": null,
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:01:00.000Z",
+       "updated_at": "2026-10-01T10:01:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run2",
+       "routine_id": "r1",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:02:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d1",
+       "status": "running",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:02:00.000Z",
+       "updated_at": "2026-10-01T10:02:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run3",
+       "routine_id": "r1",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:03:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d2",
+       "status": "failed",
+       "error": "boom",
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:03:00.000Z",
+       "updated_at": "2026-10-01T10:03:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run4",
+       "routine_id": "r2",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:04:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d3",
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:04:00.000Z",
+       "updated_at": "2026-10-01T10:04:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run5",
+       "routine_id": "r3",
+       "agent_id": "a2",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:05:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d4",
+       "status": "needs-attention",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:05:00.000Z",
+       "updated_at": "2026-10-01T10:05:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run6",
+       "routine_id": "r3",
+       "agent_id": "a2",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:06:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d5",
+       "status": "succeeded",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:06:00.000Z",
+       "updated_at": "2026-10-01T10:06:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run7",
+       "routine_id": "r3",
+       "agent_id": "a2",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:07:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d6",
+       "status": "failed",
+       "error": "boom",
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:07:00.000Z",
+       "updated_at": "2026-10-01T10:07:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_channel_routines": [
+      {
+       "routine_id": "cr-c1",
+       "channel_id": "c1",
+       "name": "cr",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "routine_id": "cr-c2",
+       "channel_id": "c2",
+       "name": "cr",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_channel_routine_triggers": [
+      {
+       "trigger_id": "ct-c1",
+       "routine_id": "cr-c1",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-02T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "trigger_id": "ct-c2",
+       "routine_id": "cr-c2",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-02T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_channel_routine_runs": [
+      {
+       "run_id": "crun-c1",
+       "routine_id": "cr-c1",
+       "channel_id": "c1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T11:00:00.000Z",
+       "routine_name": "cr",
+       "instruction": "Do it",
+       "request_message_id": null,
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "crun-c2",
+       "routine_id": "cr-c2",
+       "channel_id": "c2",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T11:00:00.000Z",
+       "routine_name": "cr",
+       "instruction": "Do it",
+       "request_message_id": null,
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_webhook_route_revocations": [
+      {
+       "route_id": "old-0",
+       "created_at": "2026-10-01T08:00:00.000Z"
+      },
+      {
+       "route_id": "old-1",
+       "created_at": "2026-10-01T09:00:00.000Z"
+      },
+      {
+       "route_id": "old-2",
+       "created_at": "2026-10-01T09:00:00.000Z"
+      }
+     ],
+     "projection_webhook_receipts": [
+      {
+       "receipt_id": "ra1",
+       "owner_kind": "agent",
+       "routine_id": "r1",
+       "delivery_id": "x1",
+       "event_type": "push",
+       "status": "started",
+       "reason": null,
+       "run_id": "run2",
+       "received_at": "2026-10-01T10:00:00.000Z"
+      },
+      {
+       "receipt_id": "ra2",
+       "owner_kind": "agent",
+       "routine_id": "r1",
+       "delivery_id": "x2",
+       "event_type": "issue",
+       "status": "ignored",
+       "reason": "event-type",
+       "run_id": null,
+       "received_at": "2026-10-01T10:05:00.000Z"
+      },
+      {
+       "receipt_id": "ra3",
+       "owner_kind": "agent",
+       "routine_id": "r1",
+       "delivery_id": "x3",
+       "event_type": "push",
+       "status": "ignored",
+       "reason": "filter",
+       "run_id": null,
+       "received_at": "2026-10-01T10:05:00.000Z"
+      },
+      {
+       "receipt_id": "rc-c1",
+       "owner_kind": "channel",
+       "routine_id": "cr-c1",
+       "delivery_id": "dc1",
+       "event_type": "push",
+       "status": "started",
+       "reason": null,
+       "run_id": "crun-c1",
+       "received_at": "2026-10-01T11:00:00.000Z"
+      },
+      {
+       "receipt_id": "rc-c2",
+       "owner_kind": "channel",
+       "routine_id": "cr-c2",
+       "delivery_id": "dc1",
+       "event_type": "push",
+       "status": "started",
+       "reason": null,
+       "run_id": "crun-c2",
+       "received_at": "2026-10-01T11:00:00.000Z"
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "seed:c1:0",
+       "aggregate_type": "channel",
+       "aggregate_id": "c1",
+       "event_type": "channel.created",
+       "occurred_at": null,
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "seed:c1:1",
+       "aggregate_type": "channel-routine",
+       "aggregate_id": "cr-c1",
+       "event_type": "channel-routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"c1\"}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "seed:c1:2",
+       "aggregate_type": "channel-routine-run",
+       "aggregate_id": "cr-c1",
+       "event_type": "channel-routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"c1\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "seed:c1:3",
+       "aggregate_type": "channel-memory",
+       "aggregate_id": "cm-c1",
+       "event_type": "channel-memory.created",
+       "occurred_at": null,
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "seed:c1:4",
+       "aggregate_type": "thread",
+       "aggregate_id": "th-c1",
+       "event_type": "thread.created",
+       "occurred_at": "2026-10-01T08:00:00.000Z",
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 7,
+       "command_id": "seed:c2:0",
+       "aggregate_type": "channel",
+       "aggregate_id": "c2",
+       "event_type": "channel.created",
+       "occurred_at": null,
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 8,
+       "command_id": "seed:c2:1",
+       "aggregate_type": "channel-routine",
+       "aggregate_id": "cr-c2",
+       "event_type": "channel-routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"c2\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "seed:c2:2",
+       "aggregate_type": "channel-routine-run",
+       "aggregate_id": "cr-c2",
+       "event_type": "channel-routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"c2\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "seed:c2:3",
+       "aggregate_type": "channel-memory",
+       "aggregate_id": "cm-c2",
+       "event_type": "channel-memory.created",
+       "occurred_at": null,
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 11,
+       "command_id": "seed:c2:4",
+       "aggregate_type": "thread",
+       "aggregate_id": "th-c2",
+       "event_type": "thread.created",
+       "occurred_at": "2026-10-01T08:00:00.000Z",
+       "payload_json": "{}"
+      }
+     ],
+     "projection_channels": [
+      {
+       "channel_id": "c1",
+       "channel_json": "{}"
+      },
+      {
+       "channel_id": "c2",
+       "channel_json": "{}"
+      }
+     ],
+     "projection_channel_contexts": [
+      {
+       "channel_id": "c1",
+       "agent_id": "a1",
+       "thread_id": "th-c1"
+      },
+      {
+       "channel_id": "c2",
+       "agent_id": "a1",
+       "thread_id": "th-c2"
+      }
+     ],
+     "projection_channel_memories": [
+      {
+       "memory_id": "cm-c1",
+       "channel_id": "c1"
+      },
+      {
+       "memory_id": "cm-c2",
+       "channel_id": "c2"
+      }
+     ],
+     "projection_channel_messages": [
+      {
+       "channel_id": "c1",
+       "message_id": "m1"
+      },
+      {
+       "channel_id": "c2",
+       "message_id": "m1"
+      }
+     ],
+     "projection_threads": [
+      {
+       "thread_id": "th-c1",
+       "agent_id": "a1",
+       "title": "Channel thread"
+      },
+      {
+       "thread_id": "th-c2",
+       "agent_id": "a1",
+       "title": "Channel thread"
+      },
+      {
+       "thread_id": "th1",
+       "agent_id": "a1",
+       "title": "Alpha"
+      },
+      {
+       "thread_id": "th2",
+       "agent_id": "a2",
+       "title": "Beta"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "roster:1",
+       "result_json": "null"
+      },
+      {
+       "command_id": "seed:c1:0",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c1:1",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c1:2",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c1:3",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c1:4",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:0",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:1",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:2",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:3",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:4",
+       "result_json": "{}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.queuedRuns",
+    "params": {
+     "kind": "agent"
+    },
+    "result": [
+     {
+      "id": "run1",
+      "routineId": "r1",
+      "ownerId": "a1",
+      "triggerId": null,
+      "kind": "manual",
+      "scheduledFor": "2026-10-01T10:01:00.000Z",
+      "routineName": "n",
+      "instruction": "Do it",
+      "handleId": null,
+      "status": "queued",
+      "error": null,
+      "createdAt": "2026-10-01T10:01:00.000Z",
+      "updatedAt": "2026-10-01T10:01:00.000Z"
+     },
+     {
+      "id": "run4",
+      "routineId": "r2",
+      "ownerId": "a1",
+      "triggerId": null,
+      "kind": "manual",
+      "scheduledFor": "2026-10-01T10:04:00.000Z",
+      "routineName": "n",
+      "instruction": "Do it",
+      "handleId": "d3",
+      "status": "queued",
+      "error": null,
+      "createdAt": "2026-10-01T10:04:00.000Z",
+      "updatedAt": "2026-10-01T10:04:00.000Z"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.openRuns",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1"
+    },
+    "result": [
+     {
+      "id": "run1",
+      "routineId": "r1",
+      "ownerId": "a1",
+      "triggerId": null,
+      "kind": "manual",
+      "scheduledFor": "2026-10-01T10:01:00.000Z",
+      "routineName": "n",
+      "instruction": "Do it",
+      "handleId": null,
+      "status": "queued",
+      "error": null,
+      "createdAt": "2026-10-01T10:01:00.000Z",
+      "updatedAt": "2026-10-01T10:01:00.000Z"
+     },
+     {
+      "id": "run2",
+      "routineId": "r1",
+      "ownerId": "a1",
+      "triggerId": null,
+      "kind": "manual",
+      "scheduledFor": "2026-10-01T10:02:00.000Z",
+      "routineName": "n",
+      "instruction": "Do it",
+      "handleId": "d1",
+      "status": "running",
+      "error": null,
+      "createdAt": "2026-10-01T10:02:00.000Z",
+      "updatedAt": "2026-10-01T10:02:00.000Z"
+     },
+     {
+      "id": "run4",
+      "routineId": "r2",
+      "ownerId": "a1",
+      "triggerId": null,
+      "kind": "manual",
+      "scheduledFor": "2026-10-01T10:04:00.000Z",
+      "routineName": "n",
+      "instruction": "Do it",
+      "handleId": "d3",
+      "status": "queued",
+      "error": null,
+      "createdAt": "2026-10-01T10:04:00.000Z",
+      "updatedAt": "2026-10-01T10:04:00.000Z"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.openRuns",
+    "params": {
+     "kind": "agent",
+     "ownerId": "nobody"
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.failedRunsForHandles",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "handles": [
+      "d1",
+      "d2",
+      "d3"
+     ]
+    },
+    "result": [
+     {
+      "id": "run3",
+      "routineId": "r1",
+      "ownerId": "a1",
+      "triggerId": null,
+      "kind": "manual",
+      "scheduledFor": "2026-10-01T10:03:00.000Z",
+      "routineName": "n",
+      "instruction": "Do it",
+      "handleId": "d2",
+      "status": "failed",
+      "error": "boom",
+      "createdAt": "2026-10-01T10:03:00.000Z",
+      "updatedAt": "2026-10-01T10:03:00.000Z"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.failedRunsForHandles",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a2",
+     "handles": [
+      "d5",
+      "d6"
+     ]
+    },
+    "result": [
+     {
+      "id": "run7",
+      "routineId": "r3",
+      "ownerId": "a2",
+      "triggerId": null,
+      "kind": "manual",
+      "scheduledFor": "2026-10-01T10:07:00.000Z",
+      "routineName": "n",
+      "instruction": "Do it",
+      "handleId": "d6",
+      "status": "failed",
+      "error": "boom",
+      "createdAt": "2026-10-01T10:07:00.000Z",
+      "updatedAt": "2026-10-01T10:07:00.000Z"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.failedRunsForHandles",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "handles": []
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.ownersWithOpenRuns",
+    "params": {
+     "kind": "agent"
+    },
+    "result": [
+     "a1",
+     "a2"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeFind",
+    "params": {
+     "routeId": "route-1"
+    },
+    "result": {
+     "routeId": "route-1",
+     "owner": {
+      "kind": "agent",
+      "id": "a1"
+     },
+     "routineId": "r1",
+     "url": null,
+     "secretCiphertext": "sealed-1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeFind",
+    "params": {
+     "routeId": "route-c1"
+    },
+    "result": {
+     "routeId": "route-c1",
+     "owner": {
+      "kind": "channel",
+      "id": "c1"
+     },
+     "routineId": "cr-c1",
+     "url": null,
+     "secretCiphertext": "sealed-c1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeFind",
+    "params": {
+     "routeId": "missing"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeList",
+    "params": {},
+    "result": [
+     {
+      "routeId": "route-1",
+      "owner": {
+       "kind": "agent",
+       "id": "a1"
+      },
+      "routineId": "r1",
+      "url": null,
+      "secretCiphertext": "sealed-1"
+     },
+     {
+      "routeId": "route-3",
+      "owner": {
+       "kind": "agent",
+       "id": "a2"
+      },
+      "routineId": "r3",
+      "url": null,
+      "secretCiphertext": "sealed-3"
+     },
+     {
+      "routeId": "route-c1",
+      "owner": {
+       "kind": "channel",
+       "id": "c1"
+      },
+      "routineId": "cr-c1",
+      "url": null,
+      "secretCiphertext": "sealed-c1"
+     },
+     {
+      "routeId": "route-c2",
+      "owner": {
+       "kind": "channel",
+       "id": "c2"
+      },
+      "routineId": "cr-c2",
+      "url": null,
+      "secretCiphertext": "sealed-c2"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeSetUrl",
+    "params": {
+     "routeId": "route-1",
+     "url": "https://relay.example/r1"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeSetUrl",
+    "params": {
+     "routeId": "route-c2",
+     "url": "https://relay.example/c2"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeFind",
+    "params": {
+     "routeId": "route-1"
+    },
+    "result": {
+     "routeId": "route-1",
+     "owner": {
+      "kind": "agent",
+      "id": "a1"
+     },
+     "routineId": "r1",
+     "url": "https://relay.example/r1",
+     "secretCiphertext": "sealed-1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeSetUrl",
+    "params": {
+     "routeId": "route-1",
+     "url": null
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeReplaceId",
+    "params": {
+     "routeId": "route-3",
+     "replacement": "uuid-000341",
+     "now": "2026-10-01T12:00:00.000Z"
+    },
+    "result": "uuid-000341"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeReplaceId",
+    "params": {
+     "routeId": "nothing",
+     "replacement": "unused",
+     "now": "2026-10-01T12:00:00.000Z"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeReplaceId",
+    "params": {
+     "routeId": "route-c2",
+     "replacement": "uuid-000343",
+     "now": "2026-10-01T12:00:00.000Z"
+    },
+    "result": "uuid-000343"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeRotateSecret",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "r1",
+     "secretCiphertext": "sealed-new",
+     "now": "2026-10-01T12:00:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeRotateSecret",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a2",
+     "routineId": "r1",
+     "secretCiphertext": "stolen",
+     "now": "2026-10-01T12:00:00.000Z"
+    },
+    "result": {
+     "error": "This routine no longer exists."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeRotateSecret",
+    "params": {
+     "kind": "channel",
+     "ownerId": "c2",
+     "routineId": "cr-c2",
+     "secretCiphertext": "sealed-c2-new",
+     "now": "2026-10-01T12:00:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeList",
+    "params": {},
+    "result": [
+     {
+      "routeId": "route-1",
+      "owner": {
+       "kind": "agent",
+       "id": "a1"
+      },
+      "routineId": "r1",
+      "url": null,
+      "secretCiphertext": "sealed-new"
+     },
+     {
+      "routeId": "route-c1",
+      "owner": {
+       "kind": "channel",
+       "id": "c1"
+      },
+      "routineId": "cr-c1",
+      "url": null,
+      "secretCiphertext": "sealed-c1"
+     },
+     {
+      "routeId": "uuid-000341",
+      "owner": {
+       "kind": "agent",
+       "id": "a2"
+      },
+      "routineId": "r3",
+      "url": null,
+      "secretCiphertext": "sealed-3"
+     },
+     {
+      "routeId": "uuid-000343",
+      "owner": {
+       "kind": "channel",
+       "id": "c2"
+      },
+      "routineId": "cr-c2",
+      "url": null,
+      "secretCiphertext": "sealed-c2-new"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeHasWorkflow",
+    "params": {
+     "workflowId": "w1",
+     "nodeId": "n1"
+    },
+    "result": false
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeRotateWorkflowSecret",
+    "params": {
+     "workflowId": "w1",
+     "nodeId": "n1",
+     "routeId": "unused",
+     "secretCiphertext": "x",
+     "now": "2026-10-01T12:00:00.000Z"
+    },
+    "result": false
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routePendingRevocations",
+    "params": {},
+    "result": [
+     "old-0",
+     "old-1",
+     "old-2"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeClearRevocation",
+    "params": {
+     "routeId": "old-1"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeClearRevocation",
+    "params": {
+     "routeId": "never"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routePendingRevocations",
+    "params": {},
+    "result": [
+     "old-0",
+     "old-2"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeListReceipts",
+    "params": {
+     "ownerKind": "agent",
+     "routineId": "r1",
+     "limit": 50
+    },
+    "result": [
+     {
+      "kind": "received",
+      "id": "ra2",
+      "deliveryId": "x2",
+      "eventType": "issue",
+      "status": "ignored",
+      "reason": "event-type",
+      "runId": null,
+      "occurredAt": "2026-10-01T10:05:00.000Z"
+     },
+     {
+      "kind": "received",
+      "id": "ra3",
+      "deliveryId": "x3",
+      "eventType": "push",
+      "status": "ignored",
+      "reason": "filter",
+      "runId": null,
+      "occurredAt": "2026-10-01T10:05:00.000Z"
+     },
+     {
+      "kind": "received",
+      "id": "ra1",
+      "deliveryId": "x1",
+      "eventType": "push",
+      "status": "started",
+      "reason": null,
+      "runId": "run2",
+      "occurredAt": "2026-10-01T10:00:00.000Z"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeListReceipts",
+    "params": {
+     "ownerKind": "agent",
+     "routineId": "r1",
+     "limit": 2
+    },
+    "result": [
+     {
+      "kind": "received",
+      "id": "ra2",
+      "deliveryId": "x2",
+      "eventType": "issue",
+      "status": "ignored",
+      "reason": "event-type",
+      "runId": null,
+      "occurredAt": "2026-10-01T10:05:00.000Z"
+     },
+     {
+      "kind": "received",
+      "id": "ra3",
+      "deliveryId": "x3",
+      "eventType": "push",
+      "status": "ignored",
+      "reason": "filter",
+      "runId": null,
+      "occurredAt": "2026-10-01T10:05:00.000Z"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeListReceipts",
+    "params": {
+     "ownerKind": "agent",
+     "routineId": "r1",
+     "limit": 1
+    },
+    "result": [
+     {
+      "kind": "received",
+      "id": "ra2",
+      "deliveryId": "x2",
+      "eventType": "issue",
+      "status": "ignored",
+      "reason": "event-type",
+      "runId": null,
+      "occurredAt": "2026-10-01T10:05:00.000Z"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeListReceipts",
+    "params": {
+     "ownerKind": "channel",
+     "routineId": "cr-c1",
+     "limit": 10
+    },
+    "result": [
+     {
+      "kind": "received",
+      "id": "rc-c1",
+      "deliveryId": "dc1",
+      "eventType": "push",
+      "status": "started",
+      "reason": null,
+      "runId": "crun-c1",
+      "occurredAt": "2026-10-01T11:00:00.000Z"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeListReceipts",
+    "params": {
+     "ownerKind": "agent",
+     "routineId": "none",
+     "limit": 10
+    },
+    "result": []
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agent_routines": [
+      {
+       "routine_id": "r1",
+       "agent_id": "a1",
+       "name": "name-r1",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "routine_id": "r2",
+       "agent_id": "a1",
+       "name": "name-r2",
+       "instruction": "Do it",
+       "active": 0,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "routine_id": "r3",
+       "agent_id": "a2",
+       "name": "name-r3",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "routine_id": "r4",
+       "agent_id": "a1",
+       "name": "name-r4",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_routine_triggers": [
+      {
+       "trigger_id": "t1",
+       "routine_id": "r1",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-02T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "trigger_id": "t3",
+       "routine_id": "r3",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-02T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_routine_webhooks": [
+      {
+       "routine_id": "r1",
+       "route_id": "route-1",
+       "event_type": "push",
+       "filters_json": "[]",
+       "url": null,
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T12:00:00.000Z"
+      },
+      {
+       "routine_id": "r3",
+       "route_id": "uuid-000341",
+       "event_type": "push",
+       "filters_json": "[]",
+       "url": null,
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T12:00:00.000Z"
+      }
+     ],
+     "projection_routine_runs": [
+      {
+       "run_id": "run1",
+       "routine_id": "r1",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:01:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": null,
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:01:00.000Z",
+       "updated_at": "2026-10-01T10:01:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run2",
+       "routine_id": "r1",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:02:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d1",
+       "status": "running",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:02:00.000Z",
+       "updated_at": "2026-10-01T10:02:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run3",
+       "routine_id": "r1",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:03:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d2",
+       "status": "failed",
+       "error": "boom",
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:03:00.000Z",
+       "updated_at": "2026-10-01T10:03:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run4",
+       "routine_id": "r2",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:04:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d3",
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:04:00.000Z",
+       "updated_at": "2026-10-01T10:04:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run5",
+       "routine_id": "r3",
+       "agent_id": "a2",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:05:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d4",
+       "status": "needs-attention",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:05:00.000Z",
+       "updated_at": "2026-10-01T10:05:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run6",
+       "routine_id": "r3",
+       "agent_id": "a2",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:06:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d5",
+       "status": "succeeded",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:06:00.000Z",
+       "updated_at": "2026-10-01T10:06:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run7",
+       "routine_id": "r3",
+       "agent_id": "a2",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:07:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d6",
+       "status": "failed",
+       "error": "boom",
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:07:00.000Z",
+       "updated_at": "2026-10-01T10:07:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_channel_routines": [
+      {
+       "routine_id": "cr-c1",
+       "channel_id": "c1",
+       "name": "cr",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "routine_id": "cr-c2",
+       "channel_id": "c2",
+       "name": "cr",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_channel_routine_triggers": [
+      {
+       "trigger_id": "ct-c1",
+       "routine_id": "cr-c1",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-02T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "trigger_id": "ct-c2",
+       "routine_id": "cr-c2",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-02T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_channel_routine_runs": [
+      {
+       "run_id": "crun-c1",
+       "routine_id": "cr-c1",
+       "channel_id": "c1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T11:00:00.000Z",
+       "routine_name": "cr",
+       "instruction": "Do it",
+       "request_message_id": null,
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "crun-c2",
+       "routine_id": "cr-c2",
+       "channel_id": "c2",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T11:00:00.000Z",
+       "routine_name": "cr",
+       "instruction": "Do it",
+       "request_message_id": null,
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_webhook_route_revocations": [
+      {
+       "route_id": "old-0",
+       "created_at": "2026-10-01T08:00:00.000Z"
+      },
+      {
+       "route_id": "old-2",
+       "created_at": "2026-10-01T09:00:00.000Z"
+      }
+     ],
+     "projection_webhook_receipts": [
+      {
+       "receipt_id": "ra1",
+       "owner_kind": "agent",
+       "routine_id": "r1",
+       "delivery_id": "x1",
+       "event_type": "push",
+       "status": "started",
+       "reason": null,
+       "run_id": "run2",
+       "received_at": "2026-10-01T10:00:00.000Z"
+      },
+      {
+       "receipt_id": "ra2",
+       "owner_kind": "agent",
+       "routine_id": "r1",
+       "delivery_id": "x2",
+       "event_type": "issue",
+       "status": "ignored",
+       "reason": "event-type",
+       "run_id": null,
+       "received_at": "2026-10-01T10:05:00.000Z"
+      },
+      {
+       "receipt_id": "ra3",
+       "owner_kind": "agent",
+       "routine_id": "r1",
+       "delivery_id": "x3",
+       "event_type": "push",
+       "status": "ignored",
+       "reason": "filter",
+       "run_id": null,
+       "received_at": "2026-10-01T10:05:00.000Z"
+      },
+      {
+       "receipt_id": "rc-c1",
+       "owner_kind": "channel",
+       "routine_id": "cr-c1",
+       "delivery_id": "dc1",
+       "event_type": "push",
+       "status": "started",
+       "reason": null,
+       "run_id": "crun-c1",
+       "received_at": "2026-10-01T11:00:00.000Z"
+      },
+      {
+       "receipt_id": "rc-c2",
+       "owner_kind": "channel",
+       "routine_id": "cr-c2",
+       "delivery_id": "dc1",
+       "event_type": "push",
+       "status": "started",
+       "reason": null,
+       "run_id": "crun-c2",
+       "received_at": "2026-10-01T11:00:00.000Z"
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "seed:c1:0",
+       "aggregate_type": "channel",
+       "aggregate_id": "c1",
+       "event_type": "channel.created",
+       "occurred_at": null,
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "seed:c1:1",
+       "aggregate_type": "channel-routine",
+       "aggregate_id": "cr-c1",
+       "event_type": "channel-routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"c1\"}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "seed:c1:2",
+       "aggregate_type": "channel-routine-run",
+       "aggregate_id": "cr-c1",
+       "event_type": "channel-routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"c1\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "seed:c1:3",
+       "aggregate_type": "channel-memory",
+       "aggregate_id": "cm-c1",
+       "event_type": "channel-memory.created",
+       "occurred_at": null,
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "seed:c1:4",
+       "aggregate_type": "thread",
+       "aggregate_id": "th-c1",
+       "event_type": "thread.created",
+       "occurred_at": "2026-10-01T08:00:00.000Z",
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 7,
+       "command_id": "seed:c2:0",
+       "aggregate_type": "channel",
+       "aggregate_id": "c2",
+       "event_type": "channel.created",
+       "occurred_at": null,
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 8,
+       "command_id": "seed:c2:1",
+       "aggregate_type": "channel-routine",
+       "aggregate_id": "cr-c2",
+       "event_type": "channel-routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"c2\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "seed:c2:2",
+       "aggregate_type": "channel-routine-run",
+       "aggregate_id": "cr-c2",
+       "event_type": "channel-routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"c2\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "seed:c2:3",
+       "aggregate_type": "channel-memory",
+       "aggregate_id": "cm-c2",
+       "event_type": "channel-memory.created",
+       "occurred_at": null,
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 11,
+       "command_id": "seed:c2:4",
+       "aggregate_type": "thread",
+       "aggregate_id": "th-c2",
+       "event_type": "thread.created",
+       "occurred_at": "2026-10-01T08:00:00.000Z",
+       "payload_json": "{}"
+      }
+     ],
+     "projection_channels": [
+      {
+       "channel_id": "c1",
+       "channel_json": "{}"
+      },
+      {
+       "channel_id": "c2",
+       "channel_json": "{}"
+      }
+     ],
+     "projection_channel_contexts": [
+      {
+       "channel_id": "c1",
+       "agent_id": "a1",
+       "thread_id": "th-c1"
+      },
+      {
+       "channel_id": "c2",
+       "agent_id": "a1",
+       "thread_id": "th-c2"
+      }
+     ],
+     "projection_channel_memories": [
+      {
+       "memory_id": "cm-c1",
+       "channel_id": "c1"
+      },
+      {
+       "memory_id": "cm-c2",
+       "channel_id": "c2"
+      }
+     ],
+     "projection_channel_messages": [
+      {
+       "channel_id": "c1",
+       "message_id": "m1"
+      },
+      {
+       "channel_id": "c2",
+       "message_id": "m1"
+      }
+     ],
+     "projection_threads": [
+      {
+       "thread_id": "th-c1",
+       "agent_id": "a1",
+       "title": "Channel thread"
+      },
+      {
+       "thread_id": "th-c2",
+       "agent_id": "a1",
+       "title": "Channel thread"
+      },
+      {
+       "thread_id": "th1",
+       "agent_id": "a1",
+       "title": "Alpha"
+      },
+      {
+       "thread_id": "th2",
+       "agent_id": "a2",
+       "title": "Beta"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "roster:1",
+       "result_json": "null"
+      },
+      {
+       "command_id": "seed:c1:0",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c1:1",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c1:2",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c1:3",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c1:4",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:0",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:1",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:2",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:3",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:4",
+       "result_json": "{}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.pauseHiddenAgents",
+    "params": {
+     "kind": "agent",
+     "agentIds": [
+      "a1",
+      "ghost"
+     ],
+     "now": "2026-10-01T13:00:00.000Z"
+    },
+    "result": [
+     "r1"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.pauseHiddenAgents",
+    "params": {
+     "kind": "agent",
+     "agentIds": [
+      "a2"
+     ],
+     "now": "2026-10-01T13:00:00.000Z"
+    },
+    "result": []
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agent_routines": [
+      {
+       "routine_id": "r1",
+       "agent_id": "a1",
+       "name": "name-r1",
+       "instruction": "Do it",
+       "active": 0,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T13:00:00.000Z",
+       "last_event_sequence": 12
+      },
+      {
+       "routine_id": "r2",
+       "agent_id": "a1",
+       "name": "name-r2",
+       "instruction": "Do it",
+       "active": 0,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "routine_id": "r3",
+       "agent_id": "a2",
+       "name": "name-r3",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "routine_id": "r4",
+       "agent_id": "a1",
+       "name": "name-r4",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_routine_triggers": [
+      {
+       "trigger_id": "t1",
+       "routine_id": "r1",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-02T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "trigger_id": "t3",
+       "routine_id": "r3",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-02T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_routine_webhooks": [
+      {
+       "routine_id": "r1",
+       "route_id": "route-1",
+       "event_type": "push",
+       "filters_json": "[]",
+       "url": null,
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T12:00:00.000Z"
+      },
+      {
+       "routine_id": "r3",
+       "route_id": "uuid-000341",
+       "event_type": "push",
+       "filters_json": "[]",
+       "url": null,
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T12:00:00.000Z"
+      }
+     ],
+     "projection_routine_runs": [
+      {
+       "run_id": "run1",
+       "routine_id": "r1",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:01:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": null,
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:01:00.000Z",
+       "updated_at": "2026-10-01T10:01:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run2",
+       "routine_id": "r1",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:02:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d1",
+       "status": "running",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:02:00.000Z",
+       "updated_at": "2026-10-01T10:02:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run3",
+       "routine_id": "r1",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:03:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d2",
+       "status": "failed",
+       "error": "boom",
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:03:00.000Z",
+       "updated_at": "2026-10-01T10:03:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run4",
+       "routine_id": "r2",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:04:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d3",
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:04:00.000Z",
+       "updated_at": "2026-10-01T10:04:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run5",
+       "routine_id": "r3",
+       "agent_id": "a2",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:05:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d4",
+       "status": "needs-attention",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:05:00.000Z",
+       "updated_at": "2026-10-01T10:05:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run6",
+       "routine_id": "r3",
+       "agent_id": "a2",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:06:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d5",
+       "status": "succeeded",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:06:00.000Z",
+       "updated_at": "2026-10-01T10:06:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run7",
+       "routine_id": "r3",
+       "agent_id": "a2",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:07:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d6",
+       "status": "failed",
+       "error": "boom",
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:07:00.000Z",
+       "updated_at": "2026-10-01T10:07:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_channel_routines": [
+      {
+       "routine_id": "cr-c1",
+       "channel_id": "c1",
+       "name": "cr",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "routine_id": "cr-c2",
+       "channel_id": "c2",
+       "name": "cr",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_channel_routine_triggers": [
+      {
+       "trigger_id": "ct-c1",
+       "routine_id": "cr-c1",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-02T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "trigger_id": "ct-c2",
+       "routine_id": "cr-c2",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-02T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_channel_routine_runs": [
+      {
+       "run_id": "crun-c1",
+       "routine_id": "cr-c1",
+       "channel_id": "c1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T11:00:00.000Z",
+       "routine_name": "cr",
+       "instruction": "Do it",
+       "request_message_id": null,
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "crun-c2",
+       "routine_id": "cr-c2",
+       "channel_id": "c2",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T11:00:00.000Z",
+       "routine_name": "cr",
+       "instruction": "Do it",
+       "request_message_id": null,
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_webhook_route_revocations": [
+      {
+       "route_id": "old-0",
+       "created_at": "2026-10-01T08:00:00.000Z"
+      },
+      {
+       "route_id": "old-2",
+       "created_at": "2026-10-01T09:00:00.000Z"
+      }
+     ],
+     "projection_webhook_receipts": [
+      {
+       "receipt_id": "ra1",
+       "owner_kind": "agent",
+       "routine_id": "r1",
+       "delivery_id": "x1",
+       "event_type": "push",
+       "status": "started",
+       "reason": null,
+       "run_id": "run2",
+       "received_at": "2026-10-01T10:00:00.000Z"
+      },
+      {
+       "receipt_id": "ra2",
+       "owner_kind": "agent",
+       "routine_id": "r1",
+       "delivery_id": "x2",
+       "event_type": "issue",
+       "status": "ignored",
+       "reason": "event-type",
+       "run_id": null,
+       "received_at": "2026-10-01T10:05:00.000Z"
+      },
+      {
+       "receipt_id": "ra3",
+       "owner_kind": "agent",
+       "routine_id": "r1",
+       "delivery_id": "x3",
+       "event_type": "push",
+       "status": "ignored",
+       "reason": "filter",
+       "run_id": null,
+       "received_at": "2026-10-01T10:05:00.000Z"
+      },
+      {
+       "receipt_id": "rc-c1",
+       "owner_kind": "channel",
+       "routine_id": "cr-c1",
+       "delivery_id": "dc1",
+       "event_type": "push",
+       "status": "started",
+       "reason": null,
+       "run_id": "crun-c1",
+       "received_at": "2026-10-01T11:00:00.000Z"
+      },
+      {
+       "receipt_id": "rc-c2",
+       "owner_kind": "channel",
+       "routine_id": "cr-c2",
+       "delivery_id": "dc1",
+       "event_type": "push",
+       "status": "started",
+       "reason": null,
+       "run_id": "crun-c2",
+       "received_at": "2026-10-01T11:00:00.000Z"
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "seed:c1:0",
+       "aggregate_type": "channel",
+       "aggregate_id": "c1",
+       "event_type": "channel.created",
+       "occurred_at": null,
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "seed:c1:1",
+       "aggregate_type": "channel-routine",
+       "aggregate_id": "cr-c1",
+       "event_type": "channel-routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"c1\"}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "seed:c1:2",
+       "aggregate_type": "channel-routine-run",
+       "aggregate_id": "cr-c1",
+       "event_type": "channel-routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"c1\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "seed:c1:3",
+       "aggregate_type": "channel-memory",
+       "aggregate_id": "cm-c1",
+       "event_type": "channel-memory.created",
+       "occurred_at": null,
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "seed:c1:4",
+       "aggregate_type": "thread",
+       "aggregate_id": "th-c1",
+       "event_type": "thread.created",
+       "occurred_at": "2026-10-01T08:00:00.000Z",
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 7,
+       "command_id": "seed:c2:0",
+       "aggregate_type": "channel",
+       "aggregate_id": "c2",
+       "event_type": "channel.created",
+       "occurred_at": null,
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 8,
+       "command_id": "seed:c2:1",
+       "aggregate_type": "channel-routine",
+       "aggregate_id": "cr-c2",
+       "event_type": "channel-routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"c2\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "seed:c2:2",
+       "aggregate_type": "channel-routine-run",
+       "aggregate_id": "cr-c2",
+       "event_type": "channel-routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"c2\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "seed:c2:3",
+       "aggregate_type": "channel-memory",
+       "aggregate_id": "cm-c2",
+       "event_type": "channel-memory.created",
+       "occurred_at": null,
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 11,
+       "command_id": "seed:c2:4",
+       "aggregate_type": "thread",
+       "aggregate_id": "th-c2",
+       "event_type": "thread.created",
+       "occurred_at": "2026-10-01T08:00:00.000Z",
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 12,
+       "command_id": "routine:hidden-agent-pause:v1",
+       "aggregate_type": "agent-hidden-routine-pause",
+       "aggregate_id": "routine:hidden-agent-pause:v1",
+       "event_type": "routine.hidden-agents-paused",
+       "occurred_at": null,
+       "payload_json": "{\"agentIds\":[\"a1\",\"ghost\"],\"routineIds\":[\"r1\"]}"
+      }
+     ],
+     "projection_channels": [
+      {
+       "channel_id": "c1",
+       "channel_json": "{}"
+      },
+      {
+       "channel_id": "c2",
+       "channel_json": "{}"
+      }
+     ],
+     "projection_channel_contexts": [
+      {
+       "channel_id": "c1",
+       "agent_id": "a1",
+       "thread_id": "th-c1"
+      },
+      {
+       "channel_id": "c2",
+       "agent_id": "a1",
+       "thread_id": "th-c2"
+      }
+     ],
+     "projection_channel_memories": [
+      {
+       "memory_id": "cm-c1",
+       "channel_id": "c1"
+      },
+      {
+       "memory_id": "cm-c2",
+       "channel_id": "c2"
+      }
+     ],
+     "projection_channel_messages": [
+      {
+       "channel_id": "c1",
+       "message_id": "m1"
+      },
+      {
+       "channel_id": "c2",
+       "message_id": "m1"
+      }
+     ],
+     "projection_threads": [
+      {
+       "thread_id": "th-c1",
+       "agent_id": "a1",
+       "title": "Channel thread"
+      },
+      {
+       "thread_id": "th-c2",
+       "agent_id": "a1",
+       "title": "Channel thread"
+      },
+      {
+       "thread_id": "th1",
+       "agent_id": "a1",
+       "title": "Alpha"
+      },
+      {
+       "thread_id": "th2",
+       "agent_id": "a2",
+       "title": "Beta"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "roster:1",
+       "result_json": "null"
+      },
+      {
+       "command_id": "routine:hidden-agent-pause:v1",
+       "result_json": "null"
+      },
+      {
+       "command_id": "seed:c1:0",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c1:1",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c1:2",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c1:3",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c1:4",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:0",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:1",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:2",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:3",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:4",
+       "result_json": "{}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.deleteChannel",
+    "params": {
+     "channelId": "c1",
+     "operationId": "op-1",
+     "now": "2026-10-01T14:00:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agent_routines": [
+      {
+       "routine_id": "r1",
+       "agent_id": "a1",
+       "name": "name-r1",
+       "instruction": "Do it",
+       "active": 0,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T13:00:00.000Z",
+       "last_event_sequence": 12
+      },
+      {
+       "routine_id": "r2",
+       "agent_id": "a1",
+       "name": "name-r2",
+       "instruction": "Do it",
+       "active": 0,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "routine_id": "r3",
+       "agent_id": "a2",
+       "name": "name-r3",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "routine_id": "r4",
+       "agent_id": "a1",
+       "name": "name-r4",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_routine_triggers": [
+      {
+       "trigger_id": "t1",
+       "routine_id": "r1",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-02T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "trigger_id": "t3",
+       "routine_id": "r3",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-02T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_routine_webhooks": [
+      {
+       "routine_id": "r1",
+       "route_id": "route-1",
+       "event_type": "push",
+       "filters_json": "[]",
+       "url": null,
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T12:00:00.000Z"
+      },
+      {
+       "routine_id": "r3",
+       "route_id": "uuid-000341",
+       "event_type": "push",
+       "filters_json": "[]",
+       "url": null,
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T12:00:00.000Z"
+      }
+     ],
+     "projection_routine_runs": [
+      {
+       "run_id": "run1",
+       "routine_id": "r1",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:01:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": null,
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:01:00.000Z",
+       "updated_at": "2026-10-01T10:01:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run2",
+       "routine_id": "r1",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:02:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d1",
+       "status": "running",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:02:00.000Z",
+       "updated_at": "2026-10-01T10:02:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run3",
+       "routine_id": "r1",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:03:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d2",
+       "status": "failed",
+       "error": "boom",
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:03:00.000Z",
+       "updated_at": "2026-10-01T10:03:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run4",
+       "routine_id": "r2",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:04:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d3",
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:04:00.000Z",
+       "updated_at": "2026-10-01T10:04:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run5",
+       "routine_id": "r3",
+       "agent_id": "a2",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:05:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d4",
+       "status": "needs-attention",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:05:00.000Z",
+       "updated_at": "2026-10-01T10:05:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run6",
+       "routine_id": "r3",
+       "agent_id": "a2",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:06:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d5",
+       "status": "succeeded",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:06:00.000Z",
+       "updated_at": "2026-10-01T10:06:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "run7",
+       "routine_id": "r3",
+       "agent_id": "a2",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T10:07:00.000Z",
+       "routine_name": "n",
+       "instruction": "Do it",
+       "delivery_id": "d6",
+       "status": "failed",
+       "error": "boom",
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T10:07:00.000Z",
+       "updated_at": "2026-10-01T10:07:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_channel_routines": [
+      {
+       "routine_id": "cr-c2",
+       "channel_id": "c2",
+       "name": "cr",
+       "instruction": "Do it",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_channel_routine_triggers": [
+      {
+       "trigger_id": "ct-c2",
+       "routine_id": "cr-c2",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-02T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_channel_routine_runs": [
+      {
+       "run_id": "crun-c2",
+       "routine_id": "cr-c2",
+       "channel_id": "c2",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T11:00:00.000Z",
+       "routine_name": "cr",
+       "instruction": "Do it",
+       "request_message_id": null,
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_webhook_route_revocations": [
+      {
+       "route_id": "old-0",
+       "created_at": "2026-10-01T08:00:00.000Z"
+      },
+      {
+       "route_id": "old-2",
+       "created_at": "2026-10-01T09:00:00.000Z"
+      },
+      {
+       "route_id": "route-c1",
+       "created_at": "2026-10-01T14:00:00.000Z"
+      }
+     ],
+     "projection_webhook_receipts": [
+      {
+       "receipt_id": "ra1",
+       "owner_kind": "agent",
+       "routine_id": "r1",
+       "delivery_id": "x1",
+       "event_type": "push",
+       "status": "started",
+       "reason": null,
+       "run_id": "run2",
+       "received_at": "2026-10-01T10:00:00.000Z"
+      },
+      {
+       "receipt_id": "ra2",
+       "owner_kind": "agent",
+       "routine_id": "r1",
+       "delivery_id": "x2",
+       "event_type": "issue",
+       "status": "ignored",
+       "reason": "event-type",
+       "run_id": null,
+       "received_at": "2026-10-01T10:05:00.000Z"
+      },
+      {
+       "receipt_id": "ra3",
+       "owner_kind": "agent",
+       "routine_id": "r1",
+       "delivery_id": "x3",
+       "event_type": "push",
+       "status": "ignored",
+       "reason": "filter",
+       "run_id": null,
+       "received_at": "2026-10-01T10:05:00.000Z"
+      },
+      {
+       "receipt_id": "rc-c2",
+       "owner_kind": "channel",
+       "routine_id": "cr-c2",
+       "delivery_id": "dc1",
+       "event_type": "push",
+       "status": "started",
+       "reason": null,
+       "run_id": "crun-c2",
+       "received_at": "2026-10-01T11:00:00.000Z"
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 7,
+       "command_id": "seed:c2:0",
+       "aggregate_type": "channel",
+       "aggregate_id": "c2",
+       "event_type": "channel.created",
+       "occurred_at": null,
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 8,
+       "command_id": "seed:c2:1",
+       "aggregate_type": "channel-routine",
+       "aggregate_id": "cr-c2",
+       "event_type": "channel-routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"c2\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "seed:c2:2",
+       "aggregate_type": "channel-routine-run",
+       "aggregate_id": "cr-c2",
+       "event_type": "channel-routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"c2\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "seed:c2:3",
+       "aggregate_type": "channel-memory",
+       "aggregate_id": "cm-c2",
+       "event_type": "channel-memory.created",
+       "occurred_at": null,
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 11,
+       "command_id": "seed:c2:4",
+       "aggregate_type": "thread",
+       "aggregate_id": "th-c2",
+       "event_type": "thread.created",
+       "occurred_at": "2026-10-01T08:00:00.000Z",
+       "payload_json": "{}"
+      },
+      {
+       "sequence": 12,
+       "command_id": "routine:hidden-agent-pause:v1",
+       "aggregate_type": "agent-hidden-routine-pause",
+       "aggregate_id": "routine:hidden-agent-pause:v1",
+       "event_type": "routine.hidden-agents-paused",
+       "occurred_at": null,
+       "payload_json": "{\"agentIds\":[\"a1\",\"ghost\"],\"routineIds\":[\"r1\"]}"
+      }
+     ],
+     "projection_channels": [
+      {
+       "channel_id": "c2",
+       "channel_json": "{}"
+      }
+     ],
+     "projection_channel_contexts": [
+      {
+       "channel_id": "c2",
+       "agent_id": "a1",
+       "thread_id": "th-c2"
+      }
+     ],
+     "projection_channel_memories": [
+      {
+       "memory_id": "cm-c2",
+       "channel_id": "c2"
+      }
+     ],
+     "projection_channel_messages": [
+      {
+       "channel_id": "c2",
+       "message_id": "m1"
+      }
+     ],
+     "projection_threads": [
+      {
+       "thread_id": "th-c2",
+       "agent_id": "a1",
+       "title": "Channel thread"
+      },
+      {
+       "thread_id": "th1",
+       "agent_id": "a1",
+       "title": "Alpha"
+      },
+      {
+       "thread_id": "th2",
+       "agent_id": "a2",
+       "title": "Beta"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "roster:1",
+       "result_json": "null"
+      },
+      {
+       "command_id": "routine:hidden-agent-pause:v1",
+       "result_json": "null"
+      },
+      {
+       "command_id": "seed:c2:0",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:1",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:2",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:3",
+       "result_json": "{}"
+      },
+      {
+       "command_id": "seed:c2:4",
+       "result_json": "{}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeList",
+    "params": {},
+    "result": [
+     {
+      "routeId": "route-1",
+      "owner": {
+       "kind": "agent",
+       "id": "a1"
+      },
+      "routineId": "r1",
+      "url": null,
+      "secretCiphertext": "sealed-new"
+     },
+     {
+      "routeId": "uuid-000341",
+      "owner": {
+       "kind": "agent",
+       "id": "a2"
+      },
+      "routineId": "r3",
+      "url": null,
+      "secretCiphertext": "sealed-3"
+     },
+     {
+      "routeId": "uuid-000343",
+      "owner": {
+       "kind": "channel",
+       "id": "c2"
+      },
+      "routineId": "cr-c2",
+      "url": null,
+      "secretCiphertext": "sealed-c2-new"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routePendingRevocations",
+    "params": {},
+    "result": [
+     "old-0",
+     "old-2",
+     "route-c1"
+    ]
+   }
+  ]
  }
 ]

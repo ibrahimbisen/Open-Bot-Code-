@@ -33,6 +33,7 @@ import {
   requiredNumberColumn,
   requiredStringColumn,
 } from "./database/database-rows";
+import { routinesGoToRust } from "./database/routines-route";
 import { withTransaction } from "./database/sqlite-transaction";
 import { cachedStatement } from "./database/statement-cache";
 import { revokeRoutineWebhooks } from "./webhook-route-store";
@@ -972,6 +973,15 @@ export class ChannelStore {
 
   delete(channelId: string, operationId: string = randomUUID()): void {
     if (!this.exists(channelId)) throw new Error(sourceText("error.backend.channelNotFound"));
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      // One Rust transaction: the whole delete and the routine cleanup. The member-folder notification and the
+      // caches stay here, as in the TypeScript path.
+      this.#replaceMemberFolders(this.database.connection, channelId, null);
+      this.#forgetCounts(channelId);
+      rust.call("db:routines.deleteChannel", { channelId, operationId, now: new Date().toISOString() });
+      return;
+    }
     const threadIds = this.contextThreads(channelId);
     this.database.dispatch(
       `channel-delete:${operationId}`,

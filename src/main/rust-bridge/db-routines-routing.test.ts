@@ -11,9 +11,11 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AgentRoutineStore } from "../../backend/agent-routine-store";
+import { ChannelStore } from "../../backend/channel-store";
 import { CodeBotDatabase } from "../../backend/codebot-database";
 import { setRoutinesRust } from "../../backend/database/routines-route";
 import { withTransaction } from "../../backend/database/sqlite-transaction";
+import { WebhookRouteStore } from "../../backend/webhook-route-store";
 import { createSyncRustDb, resolveMainDbBinary, type SyncRustDb } from "./db-sync";
 
 // Ids made with `randomUUID` are counters; the two databases get different ones, so results are compared after
@@ -276,6 +278,147 @@ describe.skipIf(!existsSync(binary))("routine store routing rule (CODEBOT_RUST_D
     } finally {
       tsDatabase.close();
       rsDatabase.close();
+    }
+  });
+
+  const SEED = [
+    "INSERT INTO projection_agent_routines (routine_id, agent_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence) VALUES ('r1', 'a1', 'n', 'x', 1, 'UTC', '2026-10-01T08:00:00.000Z', '2026-10-01T08:00:00.000Z', 0)",
+    "INSERT INTO projection_routine_webhooks (routine_id, route_id, event_type, filters_json, secret_ciphertext, url, created_at, updated_at, last_event_sequence) VALUES ('r1', 'route-1', 'push', '[]', 's1', NULL, '2026-10-01T08:00:00.000Z', '2026-10-01T08:00:00.000Z', 0)",
+    "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, created_at, updated_at, last_event_sequence) VALUES ('run1', 'r1', 'a1', NULL, 'manual', '2026-10-01T10:00:00.000Z', 'n', 'x', 'd1', 'failed', '2026-10-01T10:00:00.000Z', '2026-10-01T10:00:00.000Z', 0)",
+    "INSERT INTO projection_webhook_receipts (receipt_id, owner_kind, routine_id, delivery_id, event_type, status, reason, run_id, received_at) VALUES ('ra1', 'agent', 'r1', 'x1', 'push', 'started', NULL, 'run1', '2026-10-01T10:00:00.000Z')",
+    "INSERT INTO projection_webhook_route_revocations (route_id, created_at) VALUES ('old-1', '2026-10-01T09:00:00.000Z')",
+    "INSERT INTO projection_channels (channel_id, channel_json) VALUES ('c1', '{}')",
+    "INSERT INTO projection_channel_routines (routine_id, channel_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence) VALUES ('cr1', 'c1', 'n', 'x', 1, 'UTC', '2026-10-01T08:00:00.000Z', '2026-10-01T08:00:00.000Z', 0)",
+    "INSERT INTO projection_channel_routine_webhooks (routine_id, route_id, event_type, filters_json, secret_ciphertext, url, created_at, updated_at, last_event_sequence) VALUES ('cr1', 'route-c1', 'push', '[]', 'sc', NULL, '2026-10-01T08:00:00.000Z', '2026-10-01T08:00:00.000Z', 0)",
+    "INSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c1', 'm1', 1, '{}')",
+  ];
+
+  function seed(database: CodeBotDatabase): void {
+    for (const sql of SEED) database.connection.exec(sql);
+  }
+
+  function channelTables(database: CodeBotDatabase): unknown {
+    const all = (sql: string) => database.connection.prepare(sql).all();
+    return normalize({
+      channels: all("SELECT * FROM projection_channels"),
+      routines: all("SELECT routine_id FROM projection_channel_routines"),
+      messages: all("SELECT * FROM projection_channel_messages"),
+      webhooks: all("SELECT route_id FROM projection_channel_routine_webhooks"),
+      agentWebhooks: all("SELECT route_id, url, secret_ciphertext FROM projection_routine_webhooks"),
+      receipts: all("SELECT receipt_id FROM projection_webhook_receipts"),
+      revocations: all("SELECT route_id FROM projection_webhook_route_revocations ORDER BY route_id"),
+      events: all("SELECT aggregate_type, event_type FROM orchestration_events ORDER BY sequence"),
+    });
+  }
+
+  function extrasWork(database: CodeBotDatabase): unknown[] {
+    const store = new AgentRoutineStore(database);
+    const routes = new WebhookRouteStore(database);
+    const rows = store as unknown as {
+      queuedRunRows(): unknown;
+      openRunRows(owner: string): unknown;
+      failedRunRowsForHandles(owner: string, handles: string[]): unknown;
+      ownersWithOpenRuns(): unknown;
+    };
+    const found = routes.find("route-1");
+    routes.setUrl("route-1", "https://relay.example/r1");
+    routes.rotateSecret({ kind: "agent", id: "a1" }, "r1", "sealed-new", new Date(AT));
+    const replaced = routes.replaceRouteId("route-c1", new Date(AT));
+    const out = [
+      found,
+      replaced,
+      routes.list(),
+      routes.pendingRevocations(),
+      routes.listReceipts("agent", "r1", 10),
+      rows.queuedRunRows(),
+      rows.openRunRows("a1"),
+      rows.failedRunRowsForHandles("a1", ["d1"]),
+      rows.ownersWithOpenRuns(),
+      store.pauseForAgentsHiddenBeforeWork(["a1"], new Date(AT)),
+      store.pauseForAgentsHiddenBeforeWork(["a1"], new Date(AT)),
+    ];
+    routes.clearRevocation("old-1");
+    new ChannelStore(database).delete("c1", "op-1");
+    return out;
+  }
+
+  it("(a) route store, run queries, hidden-agent pause and channel delete go to Rust and match TS", async () => {
+    const tsDatabase = await openDatabase(newDir(), null);
+    const rsDir = newDir();
+    startHelper(rsDir);
+    const rsDatabase = await openDatabase(rsDir, helper);
+    try {
+      seed(tsDatabase);
+      seed(rsDatabase);
+      setRoutinesRust(null);
+      const expected = extrasWork(tsDatabase);
+      setRoutinesRust(rust);
+      const actual = extrasWork(rsDatabase);
+      for (const method of [
+        "routeFind",
+        "routeList",
+        "routeSetUrl",
+        "routeReplaceId",
+        "routeRotateSecret",
+        "routePendingRevocations",
+        "routeClearRevocation",
+        "routeListReceipts",
+        "queuedRuns",
+        "openRuns",
+        "failedRunsForHandles",
+        "ownersWithOpenRuns",
+        "pauseHiddenAgents",
+        "deleteChannel",
+      ])
+        expect(calls).toContain(`db:routines.${method}`);
+      expect(normalize(actual)).toEqual(normalize(expected));
+      expect(channelTables(rsDatabase)).toEqual(channelTables(tsDatabase));
+      expect(tables(rsDatabase)).toEqual(tables(tsDatabase));
+    } finally {
+      tsDatabase.close();
+      rsDatabase.close();
+    }
+  });
+
+  it("(b) channel delete inside a TS transaction stays in TS, rolls back, and does not hang", async () => {
+    const dir = newDir();
+    startHelper(dir);
+    const database = await openDatabase(dir, helper);
+    try {
+      seed(database);
+      setRoutinesRust(rust);
+      const channels = new ChannelStore(database);
+      const routes = new WebhookRouteStore(database);
+      const started = Date.now();
+      const rollback = new Error("undo");
+      expect(() =>
+        withTransaction(database.connection, () => {
+          channels.delete("c1", "op-1");
+          routes.setUrl("route-1", "https://relay.example/x");
+          expect(routes.find("route-1")?.url).toBe("https://relay.example/x");
+          throw rollback;
+        }),
+      ).toThrow(rollback);
+      expect(calls).toEqual([]);
+      expect(Date.now() - started).toBeLessThan(2_000);
+      expect(database.connection.prepare("SELECT channel_id FROM projection_channels").all()).toHaveLength(1);
+      expect(routes.find("route-1")?.url).toBeNull();
+    } finally {
+      database.close();
+    }
+  });
+
+  it("(c) switch off: route store and channel delete stay in TS", async () => {
+    const dir = newDir();
+    startHelper(dir);
+    const database = await openDatabase(dir, helper);
+    try {
+      seed(database);
+      setRoutinesRust(null);
+      extrasWork(database);
+      expect(calls).toEqual([]);
+    } finally {
+      database.close();
     }
   });
 

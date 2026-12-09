@@ -22,14 +22,16 @@ use in-memory fakes recorded from the real TS on real SQLite. Please do not chan
    arguments (`now`, `run_id`, `command_suffix`), as in every `crates/db` API. **Phase 6 (p4-db, commits after 395268e89a, last 5ffcc55752):** `receiveWebhook`, `saveRecord`, `importRuns` and `skipMissed`
    are now Rust too: `RoutineStore::save`, `receive_webhook`, `import_runs`, `skip_missed` (also `db:routines.save|receiveWebhook|importRuns|skipMissed`),
    routed from TS behind the same guard, with TS-recorded fixtures (duplicate receipt, revoked route, bad secret, paused routine, 7-day receipt pruning,
-   webhook<->schedule switch). **Can the Rust timer own routines end to end now? Storage and the timer's state machine: yes
-   (due, claim, fire, advance, skip, missed, complete, webhook receipt, startup skip, run import). Still missing before it owns
-   everything:** (1) `WebhookRouteStore` (find/list/setUrl/replaceRouteId/rotateSecret/pendingRevocations/clearRevocation/listReceipts) is still TS
-   (same file, safe to mix); (2) `duplicate`, `pauseForAgentsHiddenBeforeWork`, `queuedRunRows`, `openRunRows`, `failedRunRowsForHandles`,
-   `ownersWithOpenRuns` are TS; (3) the channel store's own routine cleanup in `channel-store.ts` runs inside a TS channel-deletion transaction,
-   so under the named rule it cannot go to Rust until the channel store is ported; (4) input validation (names, limits, schedule texts) stays in TS;
-   (5) while TS stores still hold transactions on `codebot.db`, Rust calls made inside them fall back to TS, so a Rust timer must
-   call these APIs outside such transactions. `collapse_missed` is in `codebot_workflows::schedule`.
+   webhook<->schedule switch). **Phase 7 (p4-db): the timer can now own routines end to end.** Also in Rust now (all `db:routines.*`, typed in `routines.rs` and
+   `webhook_routes.rs`, TS-recorded fixtures `routine-extras`): the whole `WebhookRouteStore` (`routeFind`, `routeList`, `routeSetUrl`,
+   `routeReplaceId`, `routeRotateSecret`, `routeHasWorkflow`, `routeRotateWorkflowSecret`, `routePendingRevocations`, `routeClearRevocation`,
+   `routeListReceipts`), `queuedRuns`, `openRuns`, `failedRunsForHandles`, `ownersWithOpenRuns`, `pauseHiddenAgents`, and `deleteChannel`
+   (channel delete plus routine cleanup in one transaction; TS keeps the existence check, member-folder notification and caches).
+   `duplicate` is `list` plus `create` per routine in TS (routed, same as before). What still matters for the timer: (1) input
+   validation (names, limits, schedule texts) stays in TS and its result is passed in; (2) the TS stores that hold transactions on
+   `codebot.db` still exist, so a Rust call made inside one of their save steps falls back to TS: the Rust timer must call
+   `RoutineStore` outside such steps (it does; the timer owns its own loop); (3) `collapse_missed` is in `codebot_workflows::schedule`.
+   Nothing else blocks it.
 
 p4-workflows already has the delay arithmetic (`routines.rs`); the runtime timer is the whole state machine and agrees with it.
 

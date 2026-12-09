@@ -720,6 +720,8 @@ export class RoutineStore {
   }
 
   protected queuedRunRows(): OwnedRoutineRun[] {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.queuedRuns", this.#on({}));
     return this.#queuedRunRows("");
   }
 
@@ -753,6 +755,8 @@ export class RoutineStore {
   }
 
   protected openRunRows(ownerId: string): OwnedRoutineRun[] {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.openRuns", this.#on({ ownerId }));
     return databaseRows(
       this.database.connection
         .prepare(
@@ -767,6 +771,8 @@ export class RoutineStore {
 
   protected failedRunRowsForHandles(ownerId: string, handles: readonly string[]): OwnedRoutineRun[] {
     if (!handles.length) return [];
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.failedRunsForHandles", this.#on({ ownerId, handles: [...handles] }));
     return databaseRows(
       this.database.connection
         .prepare(
@@ -781,6 +787,8 @@ export class RoutineStore {
   }
 
   protected ownersWithOpenRuns(): string[] {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.ownersWithOpenRuns", this.#on({}));
     return databaseRows(
       this.database.connection
         .prepare(

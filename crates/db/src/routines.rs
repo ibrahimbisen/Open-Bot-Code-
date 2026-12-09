@@ -436,6 +436,87 @@ impl<'a> RoutineStore<'a> {
         self.query_runs(&sql, vec![])
     }
 
+    /// `queuedRunRows`.
+    pub fn queued_runs(&self) -> Result<Vec<Value>> {
+        let sql = format!("SELECT {} FROM {} WHERE status = 'queued' ORDER BY created_at, run_id", self.run_columns(), self.t.run_table);
+        self.query_runs(&sql, vec![])
+    }
+
+    /// `openRunRows`.
+    pub fn open_runs(&self, owner_id: &str) -> Result<Vec<Value>> {
+        let sql = format!(
+            "SELECT {} FROM {} WHERE {} = ? AND status IN ('queued', 'running', 'needs-attention') ORDER BY created_at, run_id",
+            self.run_columns(),
+            self.t.run_table,
+            self.t.owner_column
+        );
+        self.query_runs(&sql, vec![Sql::Text(owner_id.into())])
+    }
+
+    /// `failedRunRowsForHandles`.
+    pub fn failed_runs_for_handles(&self, owner_id: &str, handles: &[String]) -> Result<Vec<Value>> {
+        if handles.is_empty() {
+            return Ok(vec![]);
+        }
+        let marks = vec!["?"; handles.len()].join(", ");
+        let sql = format!(
+            "SELECT {} FROM {} WHERE {} = ? AND status = 'failed' AND {} IN ({marks}) ORDER BY created_at, run_id",
+            self.run_columns(),
+            self.t.run_table,
+            self.t.owner_column,
+            self.t.handle_column
+        );
+        let mut args = vec![Sql::Text(owner_id.into())];
+        args.extend(handles.iter().map(|h| Sql::Text(h.clone())));
+        self.query_runs(&sql, args)
+    }
+
+    /// `ownersWithOpenRuns`.
+    pub fn owners_with_open_runs(&self) -> Result<Vec<String>> {
+        let sql = format!(
+            "SELECT DISTINCT {} FROM {} WHERE status IN ('queued', 'running', 'needs-attention')",
+            self.t.owner_column, self.t.run_table
+        );
+        let mut statement = self.db.connection().prepare(&sql)?;
+        let mut rows = statement.query_map([], |r| r.get::<_, String>(0))?.collect::<std::result::Result<Vec<_>, _>>()?;
+        // The SQL has no ORDER BY (TS order is the scan order); sorted so callers and fixtures are deterministic.
+        rows.sort();
+        Ok(rows)
+    }
+
+    /// `pauseForAgentsHiddenBeforeWork` (agent kind): once ever, deactivates the active routines of the agents.
+    pub fn pause_hidden_agents(&self, agent_ids: &[String], now: &str) -> Result<Vec<String>> {
+        const COMMAND: &str = "routine:hidden-agent-pause:v1";
+        if self.db.command_result(COMMAND)?.is_some() {
+            return Ok(vec![]);
+        }
+        let mut routine_ids = Vec::new();
+        for agent in agent_ids {
+            for routine in self.list_records(agent)? {
+                if routine.get("active").and_then(Value::as_bool).unwrap_or(false) {
+                    routine_ids.push(s(&routine, "id").to_string());
+                }
+            }
+        }
+        let events = [event_of(
+            "agent-hidden-routine-pause",
+            COMMAND,
+            "routine.hidden-agents-paused".into(),
+            &json!({ "agentIds": agent_ids, "routineIds": routine_ids }),
+        )];
+        let table = self.t.routine_table;
+        self.db.dispatch(COMMAND, &events, |db, seq| {
+            for routine_id in &routine_ids {
+                db.connection().execute(
+                    &format!("UPDATE {table} SET active = 0, updated_at = ?, last_event_sequence = ? WHERE routine_id = ? AND active = 1"),
+                    rusqlite::params![now, seq.first().copied().unwrap_or(0), routine_id],
+                )?;
+            }
+            Ok(Value::Null)
+        })?;
+        Ok(routine_ids)
+    }
+
     /// `skippedRowsBefore`.
     pub fn skipped_before(&self, owner_id: &str, routine_id: &str, run_id: &str, created_at: &str) -> Result<Value> {
         let sql = format!(
@@ -1275,6 +1356,13 @@ fn list_param(input: &Value, key: &str) -> Vec<String> {
 
 /// `db:routines.<op>`; `input.kind` is `agent` or `channel`.
 pub fn call(db: &CodeBotDb, op: &str, input: &Value) -> Result<Value> {
+    if op.starts_with("route") && crate::webhook_routes::METHODS.contains(&op) {
+        return crate::webhook_routes::call(db, op, input);
+    }
+    if op == "deleteChannel" {
+        delete_channel(db, input)?;
+        return Ok(Value::Null);
+    }
     let store = RoutineStore::new(db, input.get("kind").and_then(Value::as_str).unwrap_or("agent"))?;
     let owner = s(input, "ownerId");
     let routine_id = s(input, "routineId");
@@ -1301,6 +1389,11 @@ pub fn call(db: &CodeBotDb, op: &str, input: &Value) -> Result<Value> {
         "nextDueAt" => Ok(json!(store.next_due_at(&list_param(input, "excluded"))?)),
         "create" => store.create(input),
         "importRuns" => store.import_runs(input),
+        "queuedRuns" => list(store.queued_runs()?),
+        "openRuns" => list(store.open_runs(owner)?),
+        "failedRunsForHandles" => list(store.failed_runs_for_handles(owner, &list_param(input, "handles"))?),
+        "ownersWithOpenRuns" => Ok(json!(store.owners_with_open_runs()?)),
+        "pauseHiddenAgents" => Ok(json!(store.pause_hidden_agents(&list_param(input, "agentIds"), now)?)),
         "skipMissed" => {
             let held = input.get("held").filter(|h| h.is_object()).map(|h| (s(h, "since"), s(h, "until")));
             store.skip_missed(now, held, &list_param(input, "runIds"))?;
@@ -1368,5 +1461,98 @@ pub fn call(db: &CodeBotDb, op: &str, input: &Value) -> Result<Value> {
 pub const METHODS: &[&str] = &[
     "list", "listRecords", "get", "getRecord", "run", "runForHandle", "listRuns", "activeRuns", "pendingRuns",
     "skippedBefore", "due", "nextDueAt", "create", "update", "delete", "advanceTrigger", "completeTrigger",
+    "queuedRuns", "openRuns", "failedRunsForHandles", "ownersWithOpenRuns", "pauseHiddenAgents", "deleteChannel",
     "markPausedByRun", "importRuns", "skipMissed", "save", "receiveWebhook", "createRun", "attachHandle", "updateRunStatus", "skipOccurrences", "recordMissed",
 ];
+
+fn delete_history(conn: &rusqlite::Connection, aggregate_type: &str, ids: &[String]) -> Result<()> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let marks = vec!["?"; ids.len()].join(", ");
+    let mut args: Vec<Sql> = vec![Sql::Text(aggregate_type.into())];
+    args.extend(ids.iter().map(|i| Sql::Text(i.clone())));
+    conn.execute(
+        &format!(
+            "DELETE FROM orchestration_command_receipts WHERE command_id IN (
+               SELECT DISTINCT command_id FROM orchestration_events WHERE aggregate_type = ? AND aggregate_id IN ({marks}))"
+        ),
+        params_from_iter(args.clone()),
+    )?;
+    conn.execute(
+        &format!("DELETE FROM orchestration_events WHERE aggregate_type = ? AND aggregate_id IN ({marks})"),
+        params_from_iter(args),
+    )?;
+    Ok(())
+}
+
+fn column(conn: &rusqlite::Connection, sql: &str, arg: &str) -> Result<Vec<String>> {
+    let mut statement = conn.prepare(sql)?;
+    let rows = statement.query_map([arg], |r| r.get::<_, String>(0))?.collect::<std::result::Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// `ChannelStore.delete` as one transaction: the channel, its memories, routines (webhook routes revoked, receipts
+/// forgotten), history and context threads. TypeScript checks that the channel exists, runs the member-folder
+/// notification and clears its caches around this call. Input: `channelId`, `operationId`, `now`.
+pub fn delete_channel(db: &CodeBotDb, input: &Value) -> Result<()> {
+    let channel_id = s(input, "channelId");
+    let now = s(input, "now");
+    let conn = db.connection();
+    let thread_ids = column(conn, "SELECT thread_id FROM projection_channel_contexts WHERE channel_id = ? ORDER BY agent_id", channel_id)?;
+    let events = [event_of("channel", channel_id, "channel.deleted".into(), &json!({ "threadIds": thread_ids }))];
+    let command = format!("channel-delete:{}", s(input, "operationId"));
+    db.dispatch(&command, &events, |db, _| {
+        let conn = db.connection();
+        let memory_ids = column(conn, "SELECT memory_id FROM projection_channel_memories WHERE channel_id = ?", channel_id)?;
+        let mut routine_ids = column(
+            conn,
+            "SELECT DISTINCT aggregate_id FROM orchestration_events
+             WHERE aggregate_type = 'channel-routine' AND json_extract(payload_json, '$.ownerId') = ?",
+            channel_id,
+        )?;
+        for table in ["projection_channel_routines", "projection_channel_routine_runs"] {
+            for id in column(conn, &format!("SELECT DISTINCT routine_id FROM {table} WHERE channel_id = ?"), channel_id)? {
+                if !routine_ids.contains(&id) {
+                    routine_ids.push(id);
+                }
+            }
+        }
+        RoutineStore::for_tables(db, &CHANNEL).revoke_webhooks(&routine_ids, true, now)?;
+        delete_history(conn, "channel", &[channel_id.to_string()])?;
+        delete_history(conn, "channel-memory", &memory_ids)?;
+        delete_history(conn, "channel-routine", &routine_ids)?;
+        delete_history(conn, "channel-routine-run", &routine_ids)?;
+        if !routine_ids.is_empty() {
+            let marks = vec!["?"; routine_ids.len()].join(", ");
+            conn.execute(
+                &format!("DELETE FROM projection_channel_routine_triggers WHERE routine_id IN ({marks})"),
+                params_from_iter(routine_ids.iter()),
+            )?;
+        }
+        for table in [
+            "projection_channel_contexts",
+            "projection_channel_summaries",
+            "projection_channel_reads",
+            "projection_channel_assignments",
+            "projection_channel_tasks",
+            "projection_channel_messages",
+            "projection_channel_routine_runs",
+            "projection_channel_routines",
+            "projection_channel_memories",
+        ] {
+            conn.execute(&format!("DELETE FROM {table} WHERE channel_id = ?"), [channel_id])?;
+        }
+        conn.execute("DELETE FROM projection_channels WHERE channel_id = ?", [channel_id])?;
+        for thread_id in &thread_ids {
+            delete_history(conn, "thread", &[thread_id.clone()])?;
+            conn.execute(
+                "DELETE FROM projection_attachments WHERE owner_kind = 'thread-message' AND owner_id >= ? AND owner_id < ?",
+                rusqlite::params![format!("{thread_id}:"), format!("{thread_id};")],
+            )?;
+            conn.execute("DELETE FROM projection_threads WHERE thread_id = ?", [thread_id])?;
+        }
+        Ok(Value::Null)
+    })?;
+    Ok(())
+}

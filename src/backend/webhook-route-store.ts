@@ -11,6 +11,7 @@ import { sourceText } from "@codebot/i18n/source";
 import { RoutineInputError } from "@codebot/team-client/routine-schedule";
 import type { CodeBotDatabase } from "./codebot-database";
 import { databaseRows, optionalStringColumn, requiredStringColumn } from "./database/database-rows";
+import { routinesGoToRust } from "./database/routines-route";
 import { ROUTINE_TABLES } from "./routine-tables";
 
 const RECEIPT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -57,15 +58,24 @@ export class WebhookRouteStore {
   constructor(private readonly database: CodeBotDatabase) {}
 
   find(routeId: string): WebhookRoute | null {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.routeFind", { routeId });
     const row = this.database.connection.prepare(`SELECT * FROM (${ROUTE_SELECT}) WHERE route_id = ?`).get(routeId);
     return isDynamicRecord(row) ? route(row) : null;
   }
 
   list(): WebhookRoute[] {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.routeList", {});
     return databaseRows(this.database.connection.prepare(`${ROUTE_SELECT} ORDER BY route_id`).all()).map(route);
   }
 
   setUrl(routeId: string, url: string | null): void {
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      rust.call("db:routines.routeSetUrl", { routeId, url });
+      return;
+    }
     for (const webhookTable of ROUTE_TABLES) {
       this.database.connection.prepare(`UPDATE ${webhookTable} SET url = ? WHERE route_id = ?`).run(url, routeId);
     }
@@ -73,6 +83,10 @@ export class WebhookRouteStore {
 
   replaceRouteId(routeId: string, now = new Date()): string | null {
     const replacement = randomUUID();
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      return rust.call("db:routines.routeReplaceId", { routeId, replacement, now: now.toISOString() });
+    }
     for (const webhookTable of ROUTE_TABLES) {
       const replaced = this.database.connection
         .prepare(`UPDATE ${webhookTable} SET route_id = ?, url = NULL, updated_at = ? WHERE route_id = ?`)
@@ -83,6 +97,17 @@ export class WebhookRouteStore {
   }
 
   rotateSecret(owner: EventRoutineOwner, routineId: string, secretCiphertext: string, now = new Date()): void {
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      rust.call("db:routines.routeRotateSecret", {
+        kind: owner.kind,
+        ownerId: owner.id,
+        routineId,
+        secretCiphertext,
+        now: now.toISOString(),
+      });
+      return;
+    }
     const { routineTable, ownerColumn, webhookTable } = ROUTINE_TABLES[owner.kind];
     const rotated = this.database.connection
       .prepare(
@@ -94,6 +119,8 @@ export class WebhookRouteStore {
   }
 
   hasWorkflowRoute(workflowId: string, nodeId: string): boolean {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.routeHasWorkflow", { workflowId, nodeId });
     return isDynamicRecord(
       this.database.connection
         .prepare("SELECT 1 FROM workflow_trigger_webhooks WHERE workflow_id = ? AND node_id = ?")
@@ -102,6 +129,16 @@ export class WebhookRouteStore {
   }
 
   rotateWorkflowSecret(workflowId: string, nodeId: string, secretCiphertext: string, now = new Date()): boolean {
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      return rust.call("db:routines.routeRotateWorkflowSecret", {
+        workflowId,
+        nodeId,
+        routeId: randomUUID(),
+        secretCiphertext,
+        now: now.toISOString(),
+      });
+    }
     const at = now.toISOString();
     const result = this.database.connection
       .prepare(
@@ -116,6 +153,8 @@ export class WebhookRouteStore {
   }
 
   pendingRevocations(): string[] {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.routePendingRevocations", {});
     return databaseRows(
       this.database.connection
         .prepare("SELECT route_id FROM projection_webhook_route_revocations ORDER BY created_at, route_id")
@@ -124,12 +163,19 @@ export class WebhookRouteStore {
   }
 
   clearRevocation(routeId: string): void {
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      rust.call("db:routines.routeClearRevocation", { routeId });
+      return;
+    }
     this.database.connection
       .prepare("DELETE FROM projection_webhook_route_revocations WHERE route_id = ?")
       .run(routeId);
   }
 
   listReceipts(ownerKind: EventRoutineOwner["kind"], routineId: string, limit: number): EventActivity[] {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.routeListReceipts", { ownerKind, routineId, limit });
     return databaseRows(
       this.database.connection
         .prepare(

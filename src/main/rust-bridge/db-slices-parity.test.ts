@@ -15,12 +15,14 @@ import { commitRemember } from "../../backend/agent-memory-backend";
 import { AgentMemoryStore } from "../../backend/agent-memory-store";
 import { AgentRoutineStore } from "../../backend/agent-routine-store";
 import { ChannelRoutineStore } from "../../backend/channel-routine-store";
+import { ChannelStore } from "../../backend/channel-store";
 import { CodeBotDatabase } from "../../backend/codebot-database";
 import { recordUsageMessage, type UsageSample } from "../../backend/database/agent-usage";
 import { CONVERSATION_UPDATED } from "../../backend/database/conversation-writer";
 import { recordDeletedThreadHistory, recordDeletedThreadMessage } from "../../backend/database/deleted-thread-messages";
 import { storagePlacementPage, storageThreadSize, storageThreads } from "../../backend/database/storage-usage-queries";
 import { refreshThreadOrder } from "../../backend/database/thread-message-order";
+import { WebhookRouteStore } from "../../backend/webhook-route-store";
 import { usageRecordParams } from "./db-usage";
 
 // Ids made with `randomUUID` are counters, so scenarios that store them are reproducible.
@@ -3838,6 +3840,339 @@ async function routineStartupScenario(): Promise<Scenario> {
   }
 }
 
+async function routineExtrasScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const recorder = new Recorder(database);
+    const at = (time: string, day = "01") => `2026-10-${day}T${time}.000Z`;
+    const tick = (time: string, day = "01") => {
+      vi.setSystemTime(new Date(at(time, day)));
+      return at(time, day);
+    };
+    const store = new AgentRoutineStore(database);
+    const routes = new WebhookRouteStore(database);
+    const channelStore = new ChannelStore(database);
+    const agents = [agent("a1", "Alpha", { threadId: "th1" }), agent("a2", "Beta", { threadId: "th2" })];
+    recorder.callEffect(
+      "db:roster.replace",
+      {
+        commandId: "roster:1",
+        agentsJson: agents.map((a) => JSON.stringify(a)),
+        eventType: "agents.synced",
+        payloadJson: JSON.stringify({ agents }),
+      },
+      () => database.replaceAgents("roster:1", agents as never, "agents.synced"),
+    );
+    const created = at("08:00:00");
+    const routine = (id: string, agentId: string, active: number) =>
+      recorder.sql(
+        "INSERT INTO projection_agent_routines (routine_id, agent_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, 'Do it', ?, 'UTC', ?, ?, 0)",
+        id,
+        agentId,
+        `name-${id}`,
+        active,
+        created,
+        created,
+      );
+    const trigger = (id: string, routineId: string, table = "projection_routine_triggers") =>
+      recorder.sql(
+        `INSERT INTO ${table} (trigger_id, routine_id, schedule_json, next_run_at, created_at, updated_at, last_event_sequence) VALUES (?, ?, '{"kind":"daily","time":"09:00"}', ?, ?, ?, 0)`,
+        id,
+        routineId,
+        at("09:00:00", "02"),
+        created,
+        created,
+      );
+    const hook = (table: string, routineId: string, routeId: string, secret: string) =>
+      recorder.sql(
+        `INSERT INTO ${table} (routine_id, route_id, event_type, filters_json, secret_ciphertext, url, created_at, updated_at, last_event_sequence) VALUES (?, ?, 'push', '[]', ?, NULL, ?, ?, 0)`,
+        routineId,
+        routeId,
+        secret,
+        created,
+        created,
+      );
+    const run = (
+      id: string,
+      routineId: string,
+      agentId: string,
+      status: string,
+      handle: string | null,
+      minute: string,
+    ) =>
+      recorder.sql(
+        "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, delivery_id, status, error, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, 'manual', ?, 'n', 'Do it', ?, ?, ?, ?, ?, 0)",
+        id,
+        routineId,
+        agentId,
+        at(`10:${minute}:00`),
+        handle,
+        status,
+        status === "failed" ? "boom" : null,
+        at(`10:${minute}:00`),
+        at(`10:${minute}:00`),
+      );
+    routine("r1", "a1", 1);
+    routine("r2", "a1", 0);
+    routine("r3", "a2", 1);
+    routine("r4", "a1", 1);
+    trigger("t1", "r1");
+    trigger("t3", "r3");
+    hook("projection_routine_webhooks", "r1", "route-1", "sealed-1");
+    hook("projection_routine_webhooks", "r3", "route-3", "sealed-3");
+    run("run1", "r1", "a1", "queued", null, "01");
+    run("run2", "r1", "a1", "running", "d1", "02");
+    run("run3", "r1", "a1", "failed", "d2", "03");
+    run("run4", "r2", "a1", "queued", "d3", "04");
+    run("run5", "r3", "a2", "needs-attention", "d4", "05");
+    run("run6", "r3", "a2", "succeeded", "d5", "06");
+    run("run7", "r3", "a2", "failed", "d6", "07");
+    // Channels: c1 is deleted below, c2 must stay untouched.
+    for (const channel of ["c1", "c2"]) {
+      recorder.sql("INSERT INTO projection_channels (channel_id, channel_json) VALUES (?, '{}')", channel);
+      recorder.sql(
+        "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, 'a1', 'Channel thread', NULL, ?, ?, 0)",
+        `th-${channel}`,
+        created,
+        created,
+      );
+      recorder.sql(
+        "INSERT INTO projection_channel_contexts (channel_id, agent_id, thread_id) VALUES (?, 'a1', ?)",
+        channel,
+        `th-${channel}`,
+      );
+      recorder.sql(
+        "INSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES (?, 'm1', 1, '{}')",
+        channel,
+      );
+      recorder.sql(
+        "INSERT INTO projection_channel_memories (memory_id, channel_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, ?, 'x', 'x', 'manual', NULL, ?, ?, 0)",
+        `cm-${channel}`,
+        channel,
+        created,
+        created,
+      );
+      recorder.sql(
+        "INSERT INTO projection_channel_routines (routine_id, channel_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence) VALUES (?, ?, 'cr', 'Do it', 1, 'UTC', ?, ?, 0)",
+        `cr-${channel}`,
+        channel,
+        created,
+        created,
+      );
+      trigger(`ct-${channel}`, `cr-${channel}`, "projection_channel_routine_triggers");
+      hook("projection_channel_routine_webhooks", `cr-${channel}`, `route-${channel}`, `sealed-${channel}`);
+      recorder.sql(
+        "INSERT INTO projection_channel_routine_runs (run_id, routine_id, channel_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, request_message_id, status, error, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, 'manual', ?, 'cr', 'Do it', NULL, 'queued', NULL, ?, ?, 0)",
+        `crun-${channel}`,
+        `cr-${channel}`,
+        channel,
+        at("11:00:00"),
+        created,
+        created,
+      );
+      recorder.sql(
+        "INSERT INTO projection_webhook_receipts (receipt_id, owner_kind, routine_id, delivery_id, event_type, status, reason, run_id, received_at) VALUES (?, 'channel', ?, 'dc1', 'push', 'started', NULL, ?, ?)",
+        `rc-${channel}`,
+        `cr-${channel}`,
+        `crun-${channel}`,
+        at("11:00:00"),
+      );
+      const events: [string, string, string, string][] = [
+        ["channel", channel, "channel.created", "{}"],
+        ["channel-routine", `cr-${channel}`, "channel-routine.created", `{"ownerId":"${channel}"}`],
+        ["channel-routine-run", `cr-${channel}`, "channel-routine.run-created", `{"ownerId":"${channel}"}`],
+        ["channel-memory", `cm-${channel}`, "channel-memory.created", "{}"],
+        ["thread", `th-${channel}`, "thread.created", "{}"],
+      ];
+      for (const [index, [type, id, event, payload]] of events.entries()) {
+        const command = `seed:${channel}:${index}`;
+        recorder.sql(
+          "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          `ev-${command}`,
+          command,
+          type,
+          id,
+          event,
+          created,
+          payload,
+        );
+        recorder.sql(
+          "INSERT INTO orchestration_command_receipts (command_id, accepted_at, first_sequence, last_sequence, result_json) VALUES (?, ?, 1, 1, '{}')",
+          command,
+          created,
+        );
+      }
+    }
+    recorder.sql(
+      "INSERT INTO projection_webhook_receipts (receipt_id, owner_kind, routine_id, delivery_id, event_type, status, reason, run_id, received_at) VALUES ('ra1', 'agent', 'r1', 'x1', 'push', 'started', NULL, 'run2', ?)",
+      at("10:00:00"),
+    );
+    recorder.sql(
+      "INSERT INTO projection_webhook_receipts (receipt_id, owner_kind, routine_id, delivery_id, event_type, status, reason, run_id, received_at) VALUES ('ra2', 'agent', 'r1', 'x2', 'issue', 'ignored', 'event-type', NULL, ?)",
+      at("10:05:00"),
+    );
+    recorder.sql(
+      "INSERT INTO projection_webhook_receipts (receipt_id, owner_kind, routine_id, delivery_id, event_type, status, reason, run_id, received_at) VALUES ('ra3', 'agent', 'r1', 'x3', 'push', 'ignored', 'filter', NULL, ?)",
+      at("10:05:00"),
+    );
+    recorder.sql(
+      "INSERT INTO projection_webhook_route_revocations (route_id, created_at) VALUES ('old-2', ?)",
+      at("09:00:00"),
+    );
+    recorder.sql(
+      "INSERT INTO projection_webhook_route_revocations (route_id, created_at) VALUES ('old-1', ?)",
+      at("09:00:00"),
+    );
+    recorder.sql(
+      "INSERT INTO projection_webhook_route_revocations (route_id, created_at) VALUES ('old-0', ?)",
+      at("08:00:00"),
+    );
+    const dump = () =>
+      recorder.dump({
+        ...ROUTINE_TABLES_DUMP,
+        projection_webhook_receipts:
+          "SELECT receipt_id, owner_kind, routine_id, delivery_id, event_type, status, reason, run_id, received_at FROM projection_webhook_receipts ORDER BY receipt_id",
+        projection_channels: "SELECT channel_id, channel_json FROM projection_channels ORDER BY channel_id",
+        projection_channel_contexts:
+          "SELECT channel_id, agent_id, thread_id FROM projection_channel_contexts ORDER BY channel_id",
+        projection_channel_memories: "SELECT memory_id, channel_id FROM projection_channel_memories ORDER BY memory_id",
+        projection_channel_messages:
+          "SELECT channel_id, message_id FROM projection_channel_messages ORDER BY channel_id, message_id",
+        projection_threads: "SELECT thread_id, agent_id, title FROM projection_threads ORDER BY thread_id",
+        orchestration_command_receipts:
+          "SELECT command_id, result_json FROM orchestration_command_receipts ORDER BY command_id",
+      });
+    dump();
+    const A = { kind: "agent" };
+    const rows = store as unknown as {
+      queuedRunRows(): unknown;
+      openRunRows(owner: string): unknown;
+      failedRunRowsForHandles(owner: string, handles: string[]): unknown;
+      ownersWithOpenRuns(): unknown;
+    };
+    recorder.call("db:routines.queuedRuns", A, () => ownedShape(rows.queuedRunRows()));
+    recorder.call("db:routines.openRuns", { ...A, ownerId: "a1" }, () => ownedShape(rows.openRunRows("a1")));
+    recorder.call("db:routines.openRuns", { ...A, ownerId: "nobody" }, () => ownedShape(rows.openRunRows("nobody")));
+    recorder.call("db:routines.failedRunsForHandles", { ...A, ownerId: "a1", handles: ["d1", "d2", "d3"] }, () =>
+      ownedShape(rows.failedRunRowsForHandles("a1", ["d1", "d2", "d3"])),
+    );
+    recorder.call("db:routines.failedRunsForHandles", { ...A, ownerId: "a2", handles: ["d5", "d6"] }, () =>
+      ownedShape(rows.failedRunRowsForHandles("a2", ["d5", "d6"])),
+    );
+    recorder.call("db:routines.failedRunsForHandles", { ...A, ownerId: "a1", handles: [] }, () =>
+      ownedShape(rows.failedRunRowsForHandles("a1", [])),
+    );
+    recorder.call("db:routines.ownersWithOpenRuns", A, () => [...(rows.ownersWithOpenRuns() as string[])].sort());
+
+    // Route store.
+    recorder.call("db:routines.routeFind", { routeId: "route-1" }, () => routes.find("route-1"));
+    recorder.call("db:routines.routeFind", { routeId: "route-c1" }, () => routes.find("route-c1"));
+    recorder.call("db:routines.routeFind", { routeId: "missing" }, () => routes.find("missing"));
+    recorder.call("db:routines.routeList", {}, () => routes.list());
+    recorder.callEffect("db:routines.routeSetUrl", { routeId: "route-1", url: "https://relay.example/r1" }, () =>
+      routes.setUrl("route-1", "https://relay.example/r1"),
+    );
+    recorder.callEffect("db:routines.routeSetUrl", { routeId: "route-c2", url: "https://relay.example/c2" }, () =>
+      routes.setUrl("route-c2", "https://relay.example/c2"),
+    );
+    recorder.call("db:routines.routeFind", { routeId: "route-1" }, () => routes.find("route-1"));
+    recorder.callEffect("db:routines.routeSetUrl", { routeId: "route-1", url: null }, () =>
+      routes.setUrl("route-1", null),
+    );
+    let now = tick("12:00:00");
+    const replaced = routes.replaceRouteId("route-3", new Date(now));
+    recorder.steps.push({
+      kind: "call",
+      method: "db:routines.routeReplaceId",
+      params: { routeId: "route-3", replacement: replaced, now },
+      result: json(replaced),
+    });
+    recorder.call("db:routines.routeReplaceId", { routeId: "nothing", replacement: "unused", now }, () =>
+      routes.replaceRouteId("nothing", new Date(now)),
+    );
+    const replacedChannel = routes.replaceRouteId("route-c2", new Date(now));
+    recorder.steps.push({
+      kind: "call",
+      method: "db:routines.routeReplaceId",
+      params: { routeId: "route-c2", replacement: replacedChannel, now },
+      result: json(replacedChannel),
+    });
+    recorder.callEffect(
+      "db:routines.routeRotateSecret",
+      { kind: "agent", ownerId: "a1", routineId: "r1", secretCiphertext: "sealed-new", now },
+      () => routes.rotateSecret({ kind: "agent", id: "a1" }, "r1", "sealed-new", new Date(now)),
+    );
+    recorder.callEffect(
+      "db:routines.routeRotateSecret",
+      { kind: "agent", ownerId: "a2", routineId: "r1", secretCiphertext: "stolen", now },
+      () => routes.rotateSecret({ kind: "agent", id: "a2" }, "r1", "stolen", new Date(now)),
+    );
+    recorder.callEffect(
+      "db:routines.routeRotateSecret",
+      { kind: "channel", ownerId: "c2", routineId: "cr-c2", secretCiphertext: "sealed-c2-new", now },
+      () => routes.rotateSecret({ kind: "channel", id: "c2" }, "cr-c2", "sealed-c2-new", new Date(now)),
+    );
+    recorder.call("db:routines.routeList", {}, () => routes.list());
+    recorder.call("db:routines.routeHasWorkflow", { workflowId: "w1", nodeId: "n1" }, () =>
+      routes.hasWorkflowRoute("w1", "n1"),
+    );
+    recorder.steps.push({
+      kind: "call",
+      method: "db:routines.routeRotateWorkflowSecret",
+      params: { workflowId: "w1", nodeId: "n1", routeId: "unused", secretCiphertext: "x", now },
+      result: json(routes.rotateWorkflowSecret("w1", "n1", "x", new Date(now))),
+    });
+    recorder.call("db:routines.routePendingRevocations", {}, () => routes.pendingRevocations());
+    recorder.callEffect("db:routines.routeClearRevocation", { routeId: "old-1" }, () =>
+      routes.clearRevocation("old-1"),
+    );
+    recorder.callEffect("db:routines.routeClearRevocation", { routeId: "never" }, () =>
+      routes.clearRevocation("never"),
+    );
+    recorder.call("db:routines.routePendingRevocations", {}, () => routes.pendingRevocations());
+    for (const [kind, id, limit] of [
+      ["agent", "r1", 50],
+      ["agent", "r1", 2],
+      ["agent", "r1", 1],
+      ["channel", "cr-c1", 10],
+      ["agent", "none", 10],
+    ] as const) {
+      recorder.call("db:routines.routeListReceipts", { ownerKind: kind, routineId: id, limit }, () =>
+        routes.listReceipts(kind, id, limit),
+      );
+    }
+    dump();
+
+    // Hidden-agent pause: once, then a no-op.
+    now = tick("13:00:00");
+    recorder.call("db:routines.pauseHiddenAgents", { ...A, agentIds: ["a1", "ghost"], now }, () =>
+      store.pauseForAgentsHiddenBeforeWork(["a1", "ghost"], new Date(now)),
+    );
+    recorder.call("db:routines.pauseHiddenAgents", { ...A, agentIds: ["a2"], now }, () =>
+      store.pauseForAgentsHiddenBeforeWork(["a2"], new Date(now)),
+    );
+    dump();
+
+    // Channel delete: the whole delete and the routine cleanup.
+    now = tick("14:00:00");
+    channelStore.delete("c1", "op-1");
+    recorder.steps.push({
+      kind: "call",
+      method: "db:routines.deleteChannel",
+      params: { channelId: "c1", operationId: "op-1", now },
+      result: "<ignore>",
+    });
+    dump();
+    recorder.call("db:routines.routeList", {}, () => routes.list());
+    recorder.call("db:routines.routePendingRevocations", {}, () => routes.pendingRevocations());
+    return { name: "routine-extras", steps: recorder.steps };
+  } finally {
+    vi.useRealTimers();
+    close();
+  }
+}
+
 async function validatorsScenario(): Promise<Scenario> {
   const { database, close } = await open();
   try {
@@ -4984,6 +5319,7 @@ async function build(): Promise<Scenario[]> {
     await routinesScenario(),
     await routineWebhooksScenario(),
     await routineStartupScenario(),
+    await routineExtrasScenario(),
   ];
 }
 

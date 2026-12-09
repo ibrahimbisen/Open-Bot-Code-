@@ -6,6 +6,7 @@ import type {
   UpdateRoutineInput,
 } from "@codebot/contracts/ipc";
 import type { CodeBotDatabase } from "./codebot-database";
+import { routinesGoToRust } from "./database/routines-route";
 import {
   type DueRoutine,
   type ImportedRoutineRun,
@@ -77,6 +78,14 @@ export class AgentRoutineStore extends RoutineStore {
   }
 
   pauseForAgentsHiddenBeforeWork(agentIds: readonly string[], now = new Date()): string[] {
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      return rust.call("db:routines.pauseHiddenAgents", {
+        kind: "agent",
+        agentIds: [...agentIds],
+        now: now.toISOString(),
+      });
+    }
     if (this.database.commandResult(HIDDEN_AGENT_ROUTINE_PAUSE_COMMAND_ID) !== undefined) return [];
     const routineIds = agentIds.flatMap((agentId) =>
       this.listRecords(agentId).flatMap((routine) => (routine.active ? [routine.id] : [])),
