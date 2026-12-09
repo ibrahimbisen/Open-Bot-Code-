@@ -326,3 +326,179 @@ fn the_db_backend_reports_selection_errors_and_rolls_a_transaction_back() {
         "the transaction rolled back"
     );
 }
+
+// ---- the review flow on the real store ----
+
+use codebot_runtime::memory::cursors::{FsCursorFile, MemoryReviewCursors};
+use codebot_runtime::memory::review::{Begin, MemoryReview, ReviewFailure, ReviewHost, Step};
+
+struct ReviewApp {
+    messages: Vec<Value>,
+    appended: Vec<Value>,
+    active: bool,
+}
+
+impl ReviewHost for ReviewApp {
+    fn interval(&mut self) -> i64 {
+        2
+    }
+    fn stopping(&mut self) -> bool {
+        false
+    }
+    fn has_spare(&mut self) -> bool {
+        true
+    }
+    fn chat(&mut self, _: &str, _: Option<&str>) -> Result<Vec<Value>, String> {
+        Ok(self.messages.clone())
+    }
+    fn turn_active(&mut self, _: &str, _: Option<&str>) -> bool {
+        self.active
+    }
+    fn append_system_message(
+        &mut self,
+        _: &str,
+        _: Option<&str>,
+        message: &Value,
+    ) -> Result<(), String> {
+        self.appended.push(message.clone());
+        Ok(())
+    }
+    fn agent(&mut self, id: &str) -> Option<Value> {
+        Some(json!({ "id": id, "name": "Helper" }))
+    }
+    fn background_model(&mut self, _: &Value) -> Result<Option<Value>, String> {
+        Ok(Some(json!({ "id": "small" })))
+    }
+    fn redact(&mut self, text: &str) -> String {
+        text.replace("secret-1", "[hidden]")
+    }
+    fn new_id(&mut self) -> String {
+        "fixed".into()
+    }
+    fn now_iso(&mut self) -> String {
+        "2026-01-01T00:00:00.000Z".into()
+    }
+}
+
+fn user(id: &str, text: &str) -> Value {
+    json!({ "id": id, "author": "user", "source": "user", "status": "completed", "text": text })
+}
+
+#[test]
+fn the_review_flow_saves_memories_the_cursor_and_the_changes_line() {
+    let dir = TempDir::new("review-flow");
+    let db = CodeBotDb::open(&dir.0).unwrap();
+    let mut memories = AgentMemories::new(DbMemoryBackend::new(&db), Host::default());
+    let cursor_file = dir.0.join("memory-review-cursors.json");
+    let mut review = MemoryReview::new(Some(MemoryReviewCursors::new(&cursor_file, FsCursorFile)));
+    let mut app = ReviewApp {
+        messages: vec![
+            user("m1", "I prefer dark mode"),
+            user("m2", "my token is secret-1"),
+        ],
+        appended: vec![],
+        active: false,
+    };
+
+    assert!(
+        review
+            .turn_ended(&mut app, "agent-a", None, true, false)
+            .is_empty()
+    );
+    let steps = review.turn_ended(&mut app, "agent-a", None, true, false);
+    let Some(Step::Review(request)) = steps.iter().find(|s| matches!(s, Step::Review(_))).cloned()
+    else {
+        panic!("{steps:?}")
+    };
+
+    let Begin::Model { prompt, .. } = review.begin(&mut app, &mut memories, &request) else {
+        panic!("the model is asked")
+    };
+    assert!(
+        prompt.contains("I prefer dark mode") && !prompt.contains("secret-1"),
+        "the chat goes to the model redacted"
+    );
+    let answer = r#"Sure: {"operations":[{"type":"add","text":" Prefers dark mode. ","inclusion":"searchable"}]}"#;
+    review.complete(&mut app, &mut memories, &request, Ok(answer.to_string()));
+    assert!(review.finished(&mut app, &request.key).is_empty());
+
+    let listed = memories.list("agent-a").unwrap();
+    assert_eq!(
+        listed.iter().map(|m| m.text.as_str()).collect::<Vec<_>>(),
+        ["Prefers dark mode."]
+    );
+    assert_eq!(
+        listed[0].source_turn_id.as_deref(),
+        Some("memory-review-fixed")
+    );
+    assert_eq!(app.appended.len(), 1);
+    assert_eq!(app.appended[0]["id"], "memory-review-fixed:memory-changes");
+    assert_eq!(
+        app.appended[0]["text"],
+        "Memory: 1 saved, 0 updated, 0 forgotten."
+    );
+    // the cursor is saved to disk: a new review object starts after m2
+    let saved: Value =
+        serde_json::from_str(&std::fs::read_to_string(&cursor_file).unwrap()).unwrap();
+    assert_eq!(saved["cursors"][0]["cursor"], "m2");
+    assert_eq!(saved["version"], 1);
+
+    // a failed model call logs nothing here and keeps the cursor; a usage limit is not an error line
+    let steps = review.chat_cleared(&mut app, "agent-a");
+    let Some(Step::Review(request)) = steps.iter().find(|s| matches!(s, Step::Review(_))).cloned()
+    else {
+        panic!("{steps:?}")
+    };
+    app.messages.push(user("m3", "next"));
+    assert!(matches!(
+        review.begin(&mut app, &mut memories, &request),
+        Begin::Model { .. }
+    ));
+    review.complete(
+        &mut app,
+        &mut memories,
+        &request,
+        Err(ReviewFailure::UsageLimit),
+    );
+    review.finished(&mut app, &request.key);
+    assert_eq!(memories.list("agent-a").unwrap().len(), 1);
+}
+
+#[test]
+fn a_review_that_cannot_change_a_hidden_memory_and_holds_lines_while_a_turn_runs() {
+    let dir = TempDir::new("review-hidden");
+    let db = CodeBotDb::open(&dir.0).unwrap();
+    let mut memories = AgentMemories::new(DbMemoryBackend::new(&db), Host::default());
+    let secret = memories.create("agent-a", "the token is secret-1").unwrap();
+    let mut review: MemoryReview<FsCursorFile> = MemoryReview::new(None);
+    let mut app = ReviewApp {
+        messages: vec![user("m1", "hello")],
+        appended: vec![],
+        active: true,
+    };
+    let steps = review.chat_cleared(&mut app, "agent-a");
+    let Some(Step::Review(request)) = steps.iter().find(|s| matches!(s, Step::Review(_))).cloned()
+    else {
+        panic!("{steps:?}")
+    };
+    assert!(matches!(
+        review.begin(&mut app, &mut memories, &request),
+        Begin::Model { .. }
+    ));
+    // the model may not forget or change a memory whose text was redacted for it; the add goes through
+    let answer = format!(
+        r#"{{"operations":[{{"type":"forget","memoryId":"{}"}},{{"type":"add","text":"Likes tea","inclusion":"searchable"}}]}}"#,
+        secret.id
+    );
+    review.complete(&mut app, &mut memories, &request, Ok(answer));
+    review.finished(&mut app, &request.key);
+    assert_eq!(
+        memories.list("agent-a").unwrap().len(),
+        2,
+        "the redacted memory stays"
+    );
+    assert!(app.appended.is_empty(), "a turn runs: the line is held");
+    app.active = false;
+    review.turn_ended(&mut app, "agent-a", None, false, false);
+    assert_eq!(app.appended.len(), 1, "shown when the turn ends");
+}

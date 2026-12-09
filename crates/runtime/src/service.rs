@@ -30,6 +30,44 @@ type Reply = Result<Value, ServiceError>;
 
 /// Every method name this service answers (without the `runtime:` prefix handled by `call`).
 pub const METHODS: &[&str] = &[
+    "runtime:attention.planApprovalQuestion",
+    "runtime:attention.promptQuestions",
+    "runtime:attention.promptQuestionsProblem",
+    "runtime:attention.validPromptQuestions",
+    "runtime:attention.questionPromptText",
+    "runtime:attention.promptResolution",
+    "runtime:attention.commandText",
+    "runtime:attention.elicitationFieldQuestions",
+    "runtime:attention.mcpElicitationQuestions",
+    "runtime:attention.declinedMcpElicitationText",
+    "runtime:attention.codexAppNeedsAutoReview",
+    "runtime:attention.mcpToolCallConsent",
+    "runtime:attention.mcpElicitationResult",
+    "runtime:attention.elicitationValue",
+    "runtime:attention.secretElicitationField",
+    "runtime:attention.dynamicPromptResult",
+    "runtime:attention.detachedPromptResult",
+    "runtime:attention.lateAnswerText",
+    "runtime:attention.vaultLateAnswerText",
+    "runtime:attention.expiredPromptResult",
+    "runtime:attention.userMessagePromptResult",
+    "runtime:attention.uiBlockPromptResult",
+    "runtime:attention.apiKeyPromptResult",
+    "runtime:attention.vaultPromptResult",
+    "runtime:attention.browserTakeoverLateNotes",
+    "runtime:attention.browserTakeoverResult",
+    "runtime:attention.browserTakeoverWaitingResult",
+    "runtime:attention.browserTakeoverReleasedResult",
+    "runtime:attention.browserTakeoverExpiredResult",
+    "runtime:attention.browserUserControlResult",
+    "runtime:attention.browserTakeoverError",
+    "runtime:attention.approvalPermissions",
+    "runtime:attention.decodeSharedLocationAnswer",
+    "runtime:attention.locationPromptResult",
+    "runtime:attention.compactRuntimeQuestion",
+    "runtime:attention.compactRuntimeApproval",
+    "runtime:displayReferences.displayMessageReferences",
+    "runtime:displayReferences.chatTagReferences",
     "runtime:planContinuation.init",
     "runtime:planContinuation.consider",
     "runtime:planContinuation.afterFinishCheck",
@@ -239,6 +277,10 @@ struct State {
     gate: crate::usage_limit_gate::UsageLimitGate,
     start_retry: crate::start_retry::RoutineStartRetry,
     redactor: crate::redaction::Redactor,
+    /// The limit `planContinuation.init` set (the turn engine's `planContinuation.limit` port reads it).
+    plan_limit: i64,
+    /// See [`RuntimeService::remember_consider`].
+    consider_memo: Option<(String, Value)>,
 }
 
 impl Default for RuntimeService {
@@ -323,7 +365,24 @@ fn phase_name(phase: Phase) -> &'static str {
 
 impl RuntimeService {
     pub fn new() -> Self {
-        Self { state: Mutex::new(State { plan: PlanContinuation::new(AGENT_SERVICE_CONTINUATION_LIMIT), budget: ContextBudget::new(), gate: crate::usage_limit_gate::UsageLimitGate::new(), start_retry: crate::start_retry::RoutineStartRetry::new(), redactor: crate::redaction::Redactor::new() }) }
+        Self { state: Mutex::new(State { plan: PlanContinuation::new(AGENT_SERVICE_CONTINUATION_LIMIT), budget: ContextBudget::new(), gate: crate::usage_limit_gate::UsageLimitGate::new(), start_retry: crate::start_retry::RoutineStartRetry::new(), redactor: crate::redaction::Redactor::new(), plan_limit: AGENT_SERVICE_CONTINUATION_LIMIT, consider_memo: None }) }
+    }
+
+    /// The plan continuation limit (`PlanContinuationPort.limit`).
+    pub fn plan_limit(&self) -> i64 {
+        self.lock().plan_limit
+    }
+
+    /// The Rust turn engine answered `planContinuation.consider` with `result`, then handed the turn to the
+    /// TypeScript loop (an `Unsupported` branch). That loop repeats the same `consider` through `rustPlanContinuation`;
+    /// a second real call would count the continuation twice. The next `consider` for the same lane and deliveries
+    /// gets `result` back without touching the chains; any other `consider` drops the memo.
+    pub fn remember_consider(&self, input: &Value, result: Value) {
+        self.lock().consider_memo = Some((consider_key(input), result));
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// Run one `runtime:*` request. `method` may include the `runtime:` prefix.
@@ -332,9 +391,22 @@ impl RuntimeService {
         let Some((group, name)) = method.split_once('.') else {
             return Err(ServiceError { code: METHOD_NOT_FOUND, message: format!("No such method: runtime:{method}") });
         };
-        let mut state = self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut state = self.lock();
         let reply = match group {
-            "planContinuation" => plan_call(&mut state.plan, name, params),
+            "planContinuation" => {
+                let state = &mut *state;
+                if name == "init" {
+                    state.plan_limit = params.get("limit").and_then(Value::as_i64).unwrap_or(AGENT_SERVICE_CONTINUATION_LIMIT);
+                }
+                match state.consider_memo.take() {
+                    Some((key, result)) if name == "consider" && key == consider_key(params) => Some(Ok(result)),
+                    Some(memo) if !matches!(name, "consider" | "init" | "dispose") => {
+                        state.consider_memo = Some(memo);
+                        plan_call(&mut state.plan, name, params)
+                    }
+                    _ => plan_call(&mut state.plan, name, params),
+                }
+            }
             "contextBudget" => budget_call(&mut state.budget, name, params),
             "usage" => usage_call(name, params),
             "quietRuns" => crate::quiet_runs::call(name, params),
@@ -353,11 +425,20 @@ impl RuntimeService {
             "queues" => crate::queues::call(name, params),
             "waits" => crate::waits::call(name, params),
             "tasks" => crate::tasks::call(name, params),
+            "attention" => crate::attention_prompts::call(name, params),
+            "displayReferences" => crate::display_references::call(&state.redactor, name, params),
             "text" => prompts::call(name, params).or_else(|| crate::delivery::call(name, params)).or_else(|| crate::developer::call(name, params)),
             _ => None,
         };
         reply.unwrap_or_else(|| Err(ServiceError { code: METHOD_NOT_FOUND, message: format!("No such method: runtime:{method}") }))
     }
+}
+
+/// Lane and deliveries of a `consider` input: what identifies "the same consider" across the two loops.
+fn consider_key(input: &Value) -> String {
+    let mut ids = ids_of(input, "deliveryIds");
+    ids.sort();
+    json!([str_of(input, "agentId"), str_of(input, "taskId"), ids]).to_string()
 }
 
 fn plan_call(pc: &mut PlanContinuation, name: &str, p: &Value) -> Option<Reply> {

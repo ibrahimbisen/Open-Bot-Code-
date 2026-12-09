@@ -3,9 +3,12 @@
 //! (checked by `tests/prompts.rs` against `tests/fixtures/prompts.json`).
 //!
 //! `deliveryPromptInput` and `liveVoicePrompt` are in `delivery.rs`, `developerInstructions` and `toolCatalogNames` in `developer.rs`
-//! (the parts that read the live app are inputs there). Not ported at all: `displayMessageReferences` (redaction, chat-tag expansion, i18n,
-//! home skills), `routineLocalTime` (Intl time zones), `memoryContext` and `instructionsFileUpdate` (redaction and the memory byte budget).
+//! (the parts that read the live app are inputs there). `displayMessageReferences` is in `display_references.rs`,
+//! `routineLocalTime` in `delivery/local_time.rs`, and `TurnContext` with `memoryContext`, `memoryContextUpdate` and
+//! `instructionsFileUpdate` in [`turn_context`].
 use crate::js_text::{is_js_space, js_trim, js_trim_end, utf16_len};
+
+pub mod turn_context;
 use crate::service::{INVALID_PARAMS, ServiceError};
 use crate::static_text;
 use fancy_regex::Regex;

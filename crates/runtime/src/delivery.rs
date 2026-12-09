@@ -7,12 +7,14 @@
 //! - `referencedText`: the same for the message that a user reply points at, `null` when that message is gone;
 //! - `routineTaskText`: the same for `answeredRoutine.task`;
 //! - `wokenWaitsText`: `wokenWaitsPromptText(wokenWaits)` or `null`;
-//! - `routineLocalTime`: `routineLocalTime(scheduledFor, timezone)` (Intl time zones), a list of lines;
+//! - `routineLocalTime`: `routineLocalTime(scheduledFor, timezone)`, a list of lines ([`local_time::routine_local_time`]);
 //! - `skillSuggestion`: `pendingSkillSuggestionNote(...)` or `null`;
 //! - `taggedAgentIds`: ids of the `agent` chat tags of `delivery.text` (`chatTagReferences`), in order;
 //! - `progress`: `redactSecrets` of the rendered handoff messages of the previous turns (`renderHandoffMessage`);
 //! - `workSteps`: `redactText(resumeAfterUsageLimit.workSteps)`.
 use crate::js_text::utf16_len;
+
+pub mod local_time;
 use crate::plan_continuation::USER_LANGUAGE_LINE;
 use crate::prompts::{
     ATTACHED_FILES_HEADER, COLLABORATOR_SEPARATOR, CURRENT_MESSAGE_SEPARATOR, HANDOFF_END,

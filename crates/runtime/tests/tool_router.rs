@@ -178,6 +178,23 @@ fn an_unknown_sender_is_an_error_that_escapes() {
 }
 
 #[test]
+fn an_unknown_sender_of_a_correctable_tool_gets_a_worded_failure() {
+    // As in TypeScript (and `NetRouter`): the thrown error is worded for the model and remembered for feedback.
+    let remembered = Rc::new(RefCell::new(Vec::new()));
+    let mut router = router(Host {
+        remembered: remembered.clone(),
+        ..Host::default()
+    });
+    let Outcome::Answer(answer) = router.call(&call("list_sections", json!({}))) else {
+        panic!("a worded failure")
+    };
+    assert_eq!(answer["success"], false, "{answer}");
+    assert_eq!(answer, tool_failure("The sending CodeBot agent is unknown."));
+    assert_eq!(remembered.borrow().len(), 1);
+    assert_eq!(remembered.borrow()[0].1, "list_sections");
+}
+
+#[test]
 fn a_tool_of_a_feature_that_is_off_is_refused_and_runs_when_it_is_on() {
     let mut off = router(host());
     let Outcome::Answer(answer) = off.call(&call("list_routines", json!({}))) else {

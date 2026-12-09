@@ -1,0 +1,187 @@
+//! The provider facts the thread lifecycle reads (`agentProviderDescriptor` of `@codebot/contracts`), the session
+//! settings identity (`sessionSettingsIdentity`), the agent switches (`agentComputerUseEnabled`, ...), the working-style
+//! and reply-rule lines and the source texts of its errors.
+use crate::redaction::Redactor;
+use serde_json::Value;
+
+/// The fields of `agentProviderDescriptor(provider)` that the thread lifecycle reads.
+pub struct Descriptor {
+    pub skill_folders: &'static [&'static str],
+    /// `"native"`, `"plugin"` or `"instructions"`.
+    pub home_skills: &'static str,
+    pub workspace_instruction_files: &'static [&'static str],
+    /// `"tool-sandbox"`, `"command-sandbox"` or `"confined-process"`.
+    pub workspace_enforcement: &'static str,
+    pub concurrent_turns: bool,
+    pub folders_in_full_access: bool,
+}
+
+const fn d(
+    skill_folders: &'static [&'static str],
+    home_skills: &'static str,
+    workspace_instruction_files: &'static [&'static str],
+    workspace_enforcement: &'static str,
+    concurrent_turns: bool,
+    folders_in_full_access: bool,
+) -> Descriptor {
+    Descriptor { skill_folders, home_skills, workspace_instruction_files, workspace_enforcement, concurrent_turns, folders_in_full_access }
+}
+
+const AGENTS: &[&str] = &["AGENTS.md"];
+const BOTH: &[&str] = &["AGENTS.md", "CLAUDE.md"];
+const CONFINED: &str = "confined-process";
+
+/// `AGENT_PROVIDER_DESCRIPTOR_TABLE` (packages/contracts/src/agent-providers.ts). An unknown provider has no descriptor in
+/// TS; it reads here as a confined provider without skill folders or instruction files.
+pub fn descriptor(provider: &str) -> Descriptor {
+    match provider {
+        "codex" => d(&[".agents/skills"], "native", AGENTS, "command-sandbox", true, false),
+        "claude" => d(&[".claude/skills"], "plugin", &["CLAUDE.md"], "tool-sandbox", true, false),
+        "grok" => d(&[".agents/skills"], "native", &[], CONFINED, true, false),
+        "opencode" => d(&[".opencode/skills", ".agents/skills", ".claude/skills"], "native", AGENTS, CONFINED, true, false),
+        "antigravity" => d(&[".gemini/skills", ".agents/skills"], "instructions", &[], CONFINED, true, true),
+        "cursor" => d(&[".cursor/skills", ".claude/skills", ".agents/skills"], "native", BOTH, CONFINED, true, false),
+        "cline" => d(&[".cline/skills", ".clinerules/skills", ".agents/skills"], "native", AGENTS, CONFINED, true, false),
+        "kimi" => d(&[".kimi/skills", ".claude/skills", ".codex/skills", ".agents/skills"], "native", AGENTS, CONFINED, true, false),
+        "devin" => d(&[".devin/skills", ".claude/skills", ".agents/skills"], "native", BOTH, CONFINED, true, false),
+        "copilot" => d(&[".github/skills", ".agents/skills", ".claude/skills"], "native", BOTH, CONFINED, true, false),
+        "mistral" => d(&[".vibe/skills", ".agents/skills"], "native", AGENTS, CONFINED, true, false),
+        "pi" => d(&[".agents/skills"], "native", BOTH, CONFINED, true, false),
+        "muse" => d(&[".agents/skills"], "instructions", AGENTS, CONFINED, true, false),
+        "inception" | "deepseek" | "openrouter" => d(&[".agents/skills"], "native", BOTH, CONFINED, true, false),
+        "hermes" => d(&[".agents/skills"], "instructions", AGENTS, CONFINED, true, false),
+        "acp" => d(&[".agents/skills"], "instructions", &[], CONFINED, false, false),
+        _ => d(&[], "native", &[], CONFINED, false, false),
+    }
+}
+
+/// `AGENT_INSTRUCTION_FILE_NAMES`.
+pub const INSTRUCTION_FILE_NAMES: [&str; 2] = ["AGENTS.md", "CLAUDE.md"];
+
+/// `RUNTIME_RELOADED_ON_RESUME`: providers whose runtime reloads when a session resumes.
+pub fn runtime_reloaded_on_resume(provider: &str) -> bool {
+    provider == "claude"
+}
+
+/// `isCustomAgentId(value)`: `/^[a-z0-9][a-z0-9-]{0,39}$/` and not reserved.
+fn is_custom_agent_id(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    let pattern = !bytes.is_empty()
+        && bytes.len() <= 40
+        && (bytes[0].is_ascii_lowercase() || bytes[0].is_ascii_digit())
+        && bytes.iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-');
+    pattern && !["codex", "claude", "grok", "opencode", "antigravity", "acp", "custom"].contains(&value)
+}
+
+/// `customAgentIdOfModel(model)`.
+fn custom_agent_id_of_model(model: &str) -> Option<&str> {
+    let slash = model.find('/')?;
+    if slash == 0 {
+        return None;
+    }
+    let id = &model[..slash];
+    is_custom_agent_id(id).then_some(id)
+}
+
+/// `sessionSettingsIdentity(agent)`.
+pub fn session_settings_identity(agent: &Value) -> String {
+    let provider = agent.get("provider").and_then(Value::as_str).unwrap_or("");
+    if provider == "acp" {
+        let model = agent.get("model").and_then(Value::as_str).unwrap_or("");
+        format!("acp:{}", custom_agent_id_of_model(model).unwrap_or(""))
+    } else {
+        provider.to_string()
+    }
+}
+
+/// `agentComputerUseEnabled(agent)`: `computerUse !== false`.
+pub fn computer_use_enabled(agent: &Value) -> bool {
+    agent.get("computerUse") != Some(&Value::Bool(false))
+}
+
+/// `agentMemoryEnabled(agent)`: `memory !== false`.
+pub fn memory_enabled(agent: &Value) -> bool {
+    agent.get("memory") != Some(&Value::Bool(false))
+}
+
+/// `agent[key] ?? defaults[key]`, as JS truthiness (`agentAutomationAllowed`, `agentQuickAcknowledgementEnabled`).
+pub fn agent_or_default(agent: &Value, defaults: &Value, key: &str) -> bool {
+    let own = agent.get(key).filter(|v| !v.is_null());
+    super::ctx::truthy(own.or_else(|| defaults.get(key)))
+}
+
+/// `workspaceAccessEnforced(agent)`.
+pub fn workspace_access_enforced(agent: &Value) -> bool {
+    agent.get("access").and_then(Value::as_str) == Some("workspace")
+}
+
+// ---------------------------------------------------------------- texts
+
+/// `providerLabel(provider)` (= `agentProviderName`).
+pub fn provider_label(provider: &str) -> &str {
+    crate::turn_lifecycle::texts::provider_name(provider)
+}
+
+pub const SELECTED_GONE: &str = "The selected agent no longer exists.";
+pub const MCP_CONFIG: &str = "OpenBot Code could not register MCP servers in the Codex configuration. Check that your Codex config.toml is valid and writable, then restart OpenBot Code.";
+pub const COMPUTER_USE_CONFIG: &str = "OpenBot Code could not register Computer Use in the Codex configuration. Check that your Codex config.toml is valid and writable, then restart OpenBot Code. You can turn off Computer Use in the teammate settings to continue without it.";
+
+/// `sourceText("error.provider.cliTimedOut", { provider })`.
+pub fn cli_timed_out(provider: &str) -> String {
+    format!("{provider} did not answer in time. The computer may be busy. OpenBot Code will try again.")
+}
+
+/// `DEFAULT_REPLY_RULE` (packages/contracts/src/ipc-projects.ts).
+pub const DEFAULT_REPLY_RULE: &str = "I read your replies extremely quickly, between other work, and I am not an expert in most topics, but I usually know some surface information. Long or technical replies cost me time and I end up asking you to say it again simpler. So write what I need to know or do next, in a mix of everyday words and simplified technical English (ASD-STE100), and leave the rest for my next question. When replying, please be absolutely as short as possible, absolutely as concise as possible, absolutely as direct and to the point as possible, and as simple as possible, so that I can just skim over it and be done with it. Give more when I ask for it, or when leaving it out would cause a mistake.";
+
+/// `replyRuleInstruction(rule)`.
+pub fn reply_rule_lines(rule: Option<&str>, redactor: &Redactor) -> Vec<String> {
+    let text = redactor.redact_text(crate::js_text::js_trim(rule.unwrap_or(DEFAULT_REPLY_RULE)));
+    if text.is_empty() { Vec::new() } else { vec![format!("Reply rule, above all style guidance: {text}")] }
+}
+
+const TASK_REPORT: &str = "A task report is a result to check, not a new task to hand out.";
+
+fn background_work(provider: &str, person_thread: bool) -> Option<String> {
+    let own_subagents = provider == "claude";
+    if person_thread {
+        return own_subagents.then(|| "In this chat, a background subagent is an Agent call with run_in_background: it goes on after your turn ends, and its result wakes you here. A foreground subagent holds the chat. codebot.start_task works only in your main chat.".to_string());
+    }
+    if !descriptor(provider).concurrent_turns {
+        return None;
+    }
+    let task = "codebot.start_task runs beside this chat and sends its result here as a task report; tasks above your task limit wait in line.";
+    Some(if own_subagents {
+        format!("In this chat, a background subagent is a task or an Agent call with run_in_background, never a foreground one, which holds the chat. {task} Prefer a task for long work: it survives a restart of your session, and the user can follow it in its tab.")
+    } else {
+        format!("In this chat, a background subagent is a CodeBot task: {task} A provider subagent that you wait for holds the chat.")
+    })
+}
+
+/// `workingStyleInstruction(style, provider, place)`; `person_thread` = place `"person-thread"`.
+pub fn working_style_instruction(style: &str, provider: &str, person_thread: bool, redactor: &Redactor) -> Vec<String> {
+    let how = background_work(provider, person_thread);
+    let text = redactor.redact_text(crate::js_text::js_trim(style));
+    let Some(how) = how.filter(|_| !text.is_empty()) else { return Vec::new() };
+    vec![
+        "Working style, from the person who runs this CodeBot. Where the delegation, codebot.start_task and finish-your-work guidance here differs from it, follow the working style:".to_string(),
+        "<working_style>".to_string(),
+        text.replace('<', "\\u003c"),
+        "</working_style>".to_string(),
+        format!("{how} {TASK_REPORT} Small steps that this answer needs, such as one lookup, are yours to do, and so is work that only this chat can do, such as Computer Use. Use your own subagents and tasks for this, not teammates, unless the work needs a teammate. The rules here for approvals, sends, payments, secrets and safety checks stay as they are: when handed-out work needs an approval, ask the user in this chat. The working style does not apply in a routine run, in a turn that answers an external chat, or when you are yourself a subagent or a task: then do the work yourself."),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn settings_identity() {
+        assert_eq!(session_settings_identity(&json!({ "provider": "acp", "model": "my-agent/fast" })), "acp:my-agent");
+        assert_eq!(session_settings_identity(&json!({ "provider": "acp", "model": "codex/x" })), "acp:");
+        assert_eq!(session_settings_identity(&json!({ "provider": "acp", "model": "/x" })), "acp:");
+        assert_eq!(session_settings_identity(&json!({ "provider": "claude", "model": "a/b" })), "claude");
+    }
+}

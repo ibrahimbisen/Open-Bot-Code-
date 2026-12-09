@@ -262,14 +262,13 @@ mod tests {
         }
     }
 
-    fn hold(
-        level: HostMemoryLevel,
-        fail: bool,
-    ) -> (
+    type Rig = (
         MemoryHold<Memory, Hooks>,
         Rc<RefCell<HostMemoryLevel>>,
         Rc<RefCell<Vec<String>>>,
-    ) {
+    );
+
+    fn hold(level: HostMemoryLevel, fail: bool) -> Rig {
         let level = Rc::new(RefCell::new(level));
         let calls = Rc::new(RefCell::new(Vec::new()));
         let memory = Memory {

@@ -1,7 +1,9 @@
 // biome-ignore-all lint: generator script, run by hand with bun; it reads the real tool catalog.
 // Generates src/data/tool-catalog.json: the built-in tool catalog with its JSON Schemas (the output of zod through
 // advertisedJsonSchema, so Rust never needs zod), the tool-to-advanced-feature map (probed through the real gate), the
-// direct tools, the discovery tool schemas and the English error texts. Run from the repo root:
+// direct tools, the discovery tool schemas and the English error texts. The Velm tools (CODEBOT_VELM) are kept apart, in
+// `velm`, whatever the generating shell's switch: the Rust catalog puts them back after `velm.after` while its own switch
+// is on, like `velmToolDefinitions()` in src/backend/codebot-tools.ts. Run from the repo root:
 //   bun crates/runtime/tools/gen-tool-catalog.ts          (write)
 //   bun crates/runtime/tools/gen-tool-catalog.ts --check  (exit 1 when the file is stale)
 // A vitest test (src/main/rust-bridge/runtime-catalog-data.test.ts) compares buildToolCatalogData() with the file.
@@ -10,15 +12,19 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ADVANCED_FEATURE_IDS } from "@codebot/contracts/ipc";
 import { sourceText } from "@codebot/i18n/source";
+import { z } from "zod";
 import { configureAdvancedFeatureGate, toolHiddenByAdvancedFeature } from "../../../src/backend/agent/advanced-feature-gate";
+import { advertisedJsonSchema } from "../../../src/backend/agent/advertised-json-schema";
 import { configureBrowserGate } from "../../../src/backend/agent/browser-gate";
+import { CRM_TOOL_DEFINITIONS } from "../../../src/backend/agent/crm-tool";
 import {
   BUILTIN_TOOL_CATALOG,
   discoverTools,
   visibleDynamicTools,
 } from "../../../src/backend/agent/tool-catalog";
+import { VELM_TOOL_DEFINITIONS, VELM_TOOL_NAMES } from "../../../src/backend/agent/velm-tools";
 import { CHANNEL_TOOL_DEFINITIONS } from "../../../src/backend/channel-tools";
-import { CODEBOT_TOOL_DEFINITIONS } from "../../../src/backend/codebot-tools";
+import { CODEBOT_DYNAMIC_TOOLS, CODEBOT_TOOL_DEFINITIONS } from "../../../src/backend/codebot-tools";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const DATA_PATH = join(here, "..", "src", "data", "tool-catalog.json");
@@ -36,8 +42,15 @@ export function buildToolCatalogData() {
   const all = Object.fromEntries(ADVANCED_FEATURE_IDS.map((id) => [id, true])) as Record<string, boolean>;
   configureAdvancedFeatureGate(() => all as never);
   configureBrowserGate(() => true);
+  const catalog = BUILTIN_TOOL_CATALOG.filter((entry) => !VELM_TOOL_NAMES.has(entry.tool));
   // feature map: a tool is tied to feature F when it is hidden with only F disabled
-  const names = [...new Set([...CODEBOT_TOOL_DEFINITIONS.map((d) => d.name), ...BUILTIN_TOOL_CATALOG.map((e) => e.tool), ...CHANNEL_TOOL_DEFINITIONS.map((d) => d.name)])];
+  const names = [
+    ...new Set([
+      ...CODEBOT_TOOL_DEFINITIONS.map((d) => d.name),
+      ...catalog.map((e) => e.tool),
+      ...CHANNEL_TOOL_DEFINITIONS.map((d) => d.name),
+    ]),
+  ].filter((name) => !VELM_TOOL_NAMES.has(name));
   const toolFeatures: Record<string, string[]> = {};
   for (const feature of ADVANCED_FEATURE_IDS) {
     configureAdvancedFeatureGate(() => ({ ...all, [feature]: false }) as never);
@@ -57,7 +70,18 @@ export function buildToolCatalogData() {
   const described = discoverTools({ threadId: "t", turnId: "t", callId: "c", namespace: "codebot", tool: "tool_describe", arguments: { name: "codebot.remember" } } as never, "claude") as any;
   const searched = discoverTools({ threadId: "t", turnId: "t", callId: "c", namespace: "codebot", tool: "tool_search", arguments: { query: "zzzznomatchzzzz" } } as never, "claude") as any;
   return {
-    catalog: BUILTIN_TOOL_CATALOG,
+    catalog,
+    // The entries BUILTIN_TOOL_CATALOG has for the Velm tools while they are on (made the same way).
+    velm: {
+      after: CRM_TOOL_DEFINITIONS.at(-1)?.name ?? null,
+      catalog: VELM_TOOL_DEFINITIONS.map((definition) => ({
+        namespace: CODEBOT_DYNAMIC_TOOLS.name,
+        tool: definition.name,
+        name: `${CODEBOT_DYNAMIC_TOOLS.name}.${definition.name}`,
+        description: definition.description,
+        inputSchema: advertisedJsonSchema(z.strictObject(definition.shape)),
+      })),
+    },
     toolFeatures,
     directTools: codebot.tools.filter((t) => !DISCOVERY.includes(t.name)),
     codebotNamespace: { type: codebot.type, name: codebot.name, description: codebot.description },

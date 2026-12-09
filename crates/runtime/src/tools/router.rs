@@ -115,7 +115,9 @@ impl<H: RouterHost> Router<H> {
             return Outcome::Answer(tool_failure(FEATURE_OFF));
         }
         let Some(sender) = self.host.agent_for_thread(&call.thread_id) else {
-            return Outcome::Error(format!("Error: {SENDER_UNKNOWN}"));
+            // `#handleCodeBotTool` throws; like any thrown error, the TypeScript words it for a correctable tool and
+            // lets it escape for the others (the same rule as `NetRouter`).
+            return self.finish(call, Err(ToolError::failed(SENDER_UNKNOWN)));
         };
         let redact_mcp = |text: &str| self.host.redact_mcp(text);
         let redact_for_agent = |text: &str| self.host.redact_mcp_for_agent(text);
@@ -133,6 +135,11 @@ impl<H: RouterHost> Router<H> {
                 break;
             }
         }
+        self.finish(call, result)
+    }
+
+    /// The answer of a handler result: a failure is remembered; an error of a correctable tool is worded for the model.
+    fn finish(&mut self, call: &ToolCall, result: HandlerResult) -> Outcome {
         match result {
             Ok(None) => Outcome::NotHandled,
             Ok(Some(answer)) => {

@@ -4,6 +4,11 @@
 //! generated from the real catalog by `tools/gen-tool-catalog.ts` (a vitest test checks the file is current), and the
 //! three small discovery schemas are validated by hand ([`parse_call`], [`parse_search`], [`parse_describe`]).
 //! Replayed against the real TS under many gate settings and providers (`tests/tool_catalog.rs`).
+//!
+//! The Velm tools (crate `codebot-velm-tools`) are in the catalog only while `CODEBOT_VELM` is on (macOS and Windows,
+//! [`codebot_velm_tools::enabled`]), like `velmToolDefinitions()` in the TS. The data file holds them apart (`velm`,
+//! made by the generator whatever its shell's switch), and they go back at the TS place: after `velm.after` (the last
+//! CRM tool). `tests/velm_catalog.rs` checks both switch positions.
 
 use crate::js_text::{js_regex, js_trim, utf16_len};
 use crate::prompts::tool_guidance;
@@ -51,8 +56,12 @@ fn data() -> &'static Data {
     DATA.get_or_init(|| {
         let v: Value = serde_json::from_str(include_str!("data/tool-catalog.json")).expect("tool-catalog data");
         let s = |x: &Value| x.as_str().unwrap_or("").to_string();
+        let mut catalog: Vec<Entry> = v["catalog"].as_array().unwrap().iter().map(entry_of).collect();
+        if codebot_velm_tools::enabled() {
+            with_velm(&mut catalog, &v["velm"]);
+        }
         Data {
-            catalog: v["catalog"].as_array().unwrap().iter().map(|e| Entry { namespace: s(&e["namespace"]), tool: s(&e["tool"]), name: s(&e["name"]), description: s(&e["description"]), input_schema: e["inputSchema"].clone() }).collect(),
+            catalog,
             tool_features: v["toolFeatures"].as_object().unwrap().iter().map(|(k, f)| (k.clone(), f.as_array().unwrap().iter().map(s).collect())).collect(),
             direct_tools: v["directTools"].as_array().unwrap().clone(),
             codebot_namespace: v["codebotNamespace"].clone(),
@@ -68,6 +77,23 @@ fn data() -> &'static Data {
             texts: v["texts"].as_object().unwrap().clone(),
         }
     })
+}
+
+fn entry_of(e: &Value) -> Entry {
+    let s = |x: &Value| x.as_str().unwrap_or("").to_string();
+    Entry { namespace: s(&e["namespace"]), tool: s(&e["tool"]), name: s(&e["name"]), description: s(&e["description"]), input_schema: e["inputSchema"].clone() }
+}
+
+/// Puts the Velm entries of the data file (`velm.catalog`) right after the `codebot` entry of tool `velm.after`, else
+/// after the last `codebot` entry.
+fn with_velm(catalog: &mut Vec<Entry>, velm: &Value) {
+    let entries: Vec<Entry> = velm["catalog"].as_array().map(|items| items.iter().map(entry_of).collect()).unwrap_or_default();
+    let after = velm["after"].as_str();
+    let at = after
+        .and_then(|tool| catalog.iter().position(|e| e.namespace == CODEBOT && e.tool == tool))
+        .or_else(|| catalog.iter().rposition(|e| e.namespace == CODEBOT))
+        .map_or(catalog.len(), |index| index + 1);
+    catalog.splice(at..at, entries);
 }
 
 fn text(key: &str) -> String {
@@ -844,4 +870,72 @@ pub fn call(name: &str, p: &Value) -> Option<Result<Value, crate::service::Servi
         "mayNameMcpTool" => json!(may_name_mcp_tool(&strings("names"))),
         _ => return None,
     }))
+}
+
+#[cfg(test)]
+mod velm_tests {
+    use super::*;
+
+    fn file() -> Value {
+        serde_json::from_str(include_str!("data/tool-catalog.json")).unwrap()
+    }
+
+    fn tools_of(catalog: &[Entry]) -> Vec<&str> {
+        catalog.iter().map(|e| e.tool.as_str()).collect()
+    }
+
+    #[test]
+    fn the_velm_entries_go_right_after_the_last_crm_tool() {
+        let v = file();
+        let mut catalog: Vec<Entry> = v["catalog"].as_array().unwrap().iter().map(entry_of).collect();
+        assert!(catalog.iter().all(|e| !e.tool.starts_with("velm_")), "the data file keeps the Velm tools apart");
+        let after = v["velm"]["after"].as_str().unwrap();
+        assert!(after.starts_with("crm_"), "{after}");
+        let at = catalog.iter().position(|e| e.tool == after).unwrap();
+        let next = catalog[at + 1].tool.clone();
+        let before = catalog.len();
+        with_velm(&mut catalog, &v["velm"]);
+        let names: Vec<String> =
+            codebot_velm_tools::definitions().iter().map(|d| d["name"].as_str().unwrap().to_string()).collect();
+        assert_eq!(catalog.len(), before + names.len());
+        assert_eq!(tools_of(&catalog[at + 1..at + 1 + names.len()]), names.iter().map(String::as_str).collect::<Vec<_>>());
+        assert_eq!(catalog[at + 1 + names.len()].tool, next, "the tools after them keep their place");
+        assert!(catalog[at + 1..at + 1 + names.len()].iter().all(|e| e.namespace == CODEBOT && e.name == format!("codebot.{}", e.tool)));
+    }
+
+    #[test]
+    fn without_the_anchor_they_end_the_codebot_namespace() {
+        let v = file();
+        let mut catalog: Vec<Entry> = v["catalog"].as_array().unwrap().iter().map(entry_of).collect();
+        let last = catalog.iter().rposition(|e| e.namespace == CODEBOT).unwrap();
+        let velm = json!({ "after": "no_such_tool", "catalog": v["velm"]["catalog"].clone() });
+        with_velm(&mut catalog, &velm);
+        assert_eq!(catalog[last + 1].tool, "velm_list_boards");
+        assert!(catalog[last + 1 + codebot_velm_tools::TOOL_NAMES.len()].namespace != CODEBOT);
+    }
+
+    /// The data file holds what the TS advertises for the tools the crate defines (the vitest freshness check runs the
+    /// generator; this one fails first when the crate's definitions change).
+    #[test]
+    fn the_velm_entries_are_the_crates_definitions_as_the_ts_advertises_them() {
+        let v = file();
+        let entries = v["velm"]["catalog"].as_array().unwrap();
+        let definitions = codebot_velm_tools::definitions();
+        assert_eq!(entries.len(), definitions.len());
+        for (entry, definition) in entries.iter().zip(&definitions) {
+            let name = definition["name"].as_str().unwrap();
+            assert!(codebot_velm_tools::TOOL_NAMES.contains(&name), "{name}");
+            assert_eq!(entry["tool"], definition["name"]);
+            assert_eq!(entry["description"], definition["description"], "{name}");
+            // `advertisedJsonSchema`: the same properties without validation keys, the same required names.
+            let advertised = &entry["inputSchema"];
+            let compacted = crate::schemas::compact(&definition["inputSchema"]).unwrap();
+            assert_eq!(advertised["properties"], compacted["properties"], "{name}");
+            let set = |x: &Value| -> HashSet<String> {
+                x.as_array().map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default()
+            };
+            assert_eq!(set(&advertised["required"]), set(&definition["inputSchema"]["required"]), "{name}");
+            assert_eq!(advertised["additionalProperties"], json!(false), "{name}");
+        }
+    }
 }

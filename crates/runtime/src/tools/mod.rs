@@ -8,6 +8,7 @@
 
 pub mod data;
 pub mod memory;
+pub mod net;
 pub mod router;
 pub mod sidebar;
 pub mod skills;

@@ -1,0 +1,1162 @@
+//! `MemoryReview` of `agent/memory-review.ts`: after a conversation has had enough turns (or has been idle, or was
+//! cleared or closed), a background model call reads the new part of the chat and answers which memories to add, update
+//! or forget. This module is the state machine around that call: the turn counters, the read cursors, the idle timer,
+//! the one review that runs at a time, the waiting queue and the lines that are held while a turn runs.
+//!
+//! What it leaves out: the learning of skills (`skills`, `skillLearner`, `saveSuggestion`) and the user browsing log.
+//! A host that turns skill learning on keeps the TypeScript review. Here `learnsSkills()` is always false, so a review
+//! only changes memories.
+//!
+//! The TypeScript runs on effects and fibers; this port has no clock and no threads. It returns [`Step`]s that the
+//! driver carries out, and the driver calls back:
+//!
+//! 1. [`MemoryReview::turn_ended`] (and the other events) return steps. `Step::Review` asks for a review: the driver
+//!    calls [`MemoryReview::begin`], makes the model call when it returns [`Begin::Model`], then calls
+//!    [`MemoryReview::complete`] with the answer, and at last [`MemoryReview::finished`] (also after an interrupt).
+//! 2. `Step::ArmIdle` asks for a timer: when it fires the driver calls [`MemoryReview::idle_fired`]. `Step::DisarmIdle`
+//!    cancels it. `Step::Interrupt` cancels the model call of the running review.
+
+use super::agent_memories::{AgentMemories, MemoryHost, ReviewBase, ReviewOperation};
+use super::backend::MemoryBackend;
+use super::changes::memory_changes_message;
+use super::cursors::{CursorFile, MemoryReviewCursors, conversation_key};
+use crate::js_text::{js_trim, utf16_len};
+use crate::memory_review::memory_review_prompt;
+use serde_json::{Map, Value, json};
+use std::collections::HashSet;
+
+pub const MEMORY_REVIEW_INTERVAL: i64 = 20;
+pub const MEMORY_REVIEW_IDLE_MS: u64 = 15 * 60_000;
+pub const MEMORY_REVIEW_IDLE_TURNS: i64 = 3;
+pub const MEMORY_REVIEW_MESSAGES: usize = 200;
+pub const REVIEW_TURN_PREFIX: &str = "memory-review-";
+const REVIEW_OPERATION_LIMIT: usize = 20;
+const AGENT_MEMORY_TEXT: usize = 500;
+const IDENTIFIER_MAX: usize = 128;
+const SITE_MAX: usize = 2048;
+const CONTEXT_RESET_ITEM_TYPE: &str = "context-reset";
+
+/// How the review fails (the TypeScript logs `Could not review the agent's memories.` unless the usage limit was hit).
+#[derive(Debug, Clone, PartialEq)]
+pub enum ReviewFailure {
+    /// `GenerationUsageLimitError`: no log line.
+    UsageLimit,
+    Other(String),
+}
+
+/// What the review needs from the app (`MemoryReviewOptions`, without the skill and browsing parts).
+pub trait ReviewHost {
+    /// `interval()`: reviews per this many turns; 0 or less turns the review off.
+    fn interval(&mut self) -> i64 {
+        MEMORY_REVIEW_INTERVAL
+    }
+    fn idle_ms(&mut self) -> u64 {
+        MEMORY_REVIEW_IDLE_MS
+    }
+    fn stopping(&mut self) -> bool;
+    /// `profileClients.hasSpare()`.
+    fn has_spare(&mut self) -> bool;
+    /// `chat(agentId, threadId)`: the messages of the conversation.
+    fn chat(&mut self, agent_id: &str, thread_id: Option<&str>) -> Result<Vec<Value>, String>;
+    fn turn_active(&mut self, agent_id: &str, thread_id: Option<&str>) -> bool;
+    fn append_system_message(
+        &mut self,
+        agent_id: &str,
+        thread_id: Option<&str>,
+        message: &Value,
+    ) -> Result<(), String>;
+    /// `listAgents().find(id)`.
+    fn agent(&mut self, agent_id: &str) -> Option<Value>;
+    /// `backgroundModel(agent, models(agent))`: `None` when the agent has no model for it.
+    fn background_model(&mut self, agent: &Value) -> Result<Option<Value>, String>;
+    fn redact(&mut self, text: &str) -> String;
+    /// `randomUUID()`.
+    fn new_id(&mut self) -> String;
+    /// `new Date().toISOString()`.
+    fn now_iso(&mut self) -> String;
+    /// The logger of the TypeScript (`logger.warn`).
+    fn warn(&mut self, _message: &str, _detail: Option<&str>) {}
+}
+
+/// What the driver has to do.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Step {
+    /// Run this review (see the module doc).
+    Review(ReviewRequest),
+    ArmIdle {
+        key: String,
+        id: u64,
+        ms: u64,
+    },
+    DisarmIdle {
+        key: String,
+    },
+    /// Cancel the model call of the running review of this conversation, then call `finished`.
+    Interrupt {
+        key: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReviewRequest {
+    pub key: String,
+    pub agent_id: String,
+    pub thread_id: Option<String>,
+}
+
+/// The result of [`MemoryReview::begin`].
+#[derive(Debug, Clone, PartialEq)]
+pub enum Begin {
+    /// Nothing to ask the model: the review is over (call `finished`).
+    Done,
+    /// Ask the model: `generateTextWithoutTools(client, withBackgroundEffort(model), prompt, ...)`, then call `complete`.
+    Model {
+        agent: Value,
+        model: Value,
+        prompt: String,
+    },
+}
+
+struct Conversation {
+    id: u64,
+    key: String,
+    agent_id: String,
+    thread_id: Option<String>,
+    turns: i64,
+    cursor: Option<String>,
+    held_lines: Vec<Value>,
+    idle: bool,
+    waiting: bool,
+}
+
+struct Running {
+    key: String,
+    agent_id: String,
+}
+
+/// What `begin` keeps for `complete`.
+struct Pending {
+    key: String,
+    id: u64,
+    agent_id: String,
+    thread_id: Option<String>,
+    base: ReviewBase,
+    hidden: HashSet<String>,
+}
+
+pub struct MemoryReview<F: CursorFile> {
+    conversations: Vec<Conversation>,
+    running: Option<Running>,
+    pending: Option<Pending>,
+    cursors: Option<MemoryReviewCursors<F>>,
+    next_id: u64,
+}
+
+impl<F: CursorFile> MemoryReview<F> {
+    pub fn new(cursors: Option<MemoryReviewCursors<F>>) -> Self {
+        Self {
+            conversations: Vec::new(),
+            running: None,
+            pending: None,
+            cursors,
+            next_id: 1,
+        }
+    }
+
+    pub fn cursors(&mut self) -> Option<&mut MemoryReviewCursors<F>> {
+        self.cursors.as_mut()
+    }
+
+    /// `running()`: the review is on.
+    pub fn is_on<H: ReviewHost>(&self, host: &mut H) -> bool {
+        host.interval() > 0
+    }
+
+    fn off<H: ReviewHost>(host: &mut H) -> bool {
+        host.interval() <= 0
+    }
+
+    fn index(&self, key: &str) -> Option<usize> {
+        self.conversations.iter().position(|c| c.key == key)
+    }
+
+    /// `#conversation(agentId, threadId)`: the known conversation, or a new one that starts at the saved cursor.
+    fn conversation(&mut self, agent_id: &str, thread_id: Option<&str>) -> usize {
+        let key = conversation_key(agent_id, thread_id);
+        if let Some(index) = self.index(&key) {
+            return index;
+        }
+        let cursor = self.cursors.as_mut().and_then(|c| {
+            c.load();
+            c.get(agent_id, thread_id).map(str::to_string)
+        });
+        let id = self.next_id;
+        self.next_id += 1;
+        self.conversations.push(Conversation {
+            id,
+            key,
+            agent_id: agent_id.into(),
+            thread_id: thread_id.map(str::to_string),
+            turns: 0,
+            cursor,
+            held_lines: Vec::new(),
+            idle: false,
+            waiting: false,
+        });
+        self.conversations.len() - 1
+    }
+
+    fn save_cursor(&mut self, key: &str, id: u64) {
+        let Some(index) = self.index(key) else { return };
+        if self.conversations[index].id != id {
+            return;
+        }
+        let (agent, thread, cursor) = {
+            let c = &self.conversations[index];
+            (c.agent_id.clone(), c.thread_id.clone(), c.cursor.clone())
+        };
+        if let Some(cursors) = self.cursors.as_mut() {
+            cursors.set(&agent, thread.as_deref(), cursor.as_deref());
+        }
+    }
+
+    fn stop_idle(&mut self, index: usize, steps: &mut Vec<Step>) {
+        let conversation = &mut self.conversations[index];
+        if std::mem::take(&mut conversation.idle) {
+            steps.push(Step::DisarmIdle {
+                key: conversation.key.clone(),
+            });
+        }
+    }
+
+    /// `#flush`: show the held lines once no turn runs.
+    fn flush<H: ReviewHost>(&mut self, index: usize, host: &mut H) {
+        let (agent, thread) = {
+            let c = &self.conversations[index];
+            (c.agent_id.clone(), c.thread_id.clone())
+        };
+        if self.conversations[index].held_lines.is_empty()
+            || host.turn_active(&agent, thread.as_deref())
+        {
+            return;
+        }
+        let lines = std::mem::take(&mut self.conversations[index].held_lines);
+        for line in lines {
+            if let Err(error) = host.append_system_message(&agent, thread.as_deref(), &line) {
+                host.warn("Could not show the memory review's changes.", Some(&error));
+            }
+        }
+    }
+
+    fn move_cursor(&mut self, index: usize, messages: &[Value]) {
+        if let Some(id) = messages
+            .last()
+            .and_then(|m| m.get("id"))
+            .and_then(Value::as_str)
+        {
+            self.conversations[index].cursor = Some(id.to_string());
+        }
+    }
+
+    /// `turnEnded(agentId, threadId, counts, memoryCommitted)`.
+    pub fn turn_ended<H: ReviewHost>(
+        &mut self,
+        host: &mut H,
+        agent_id: &str,
+        thread_id: Option<&str>,
+        counts: bool,
+        memory_committed: bool,
+    ) -> Vec<Step> {
+        let mut steps = Vec::new();
+        let index = self.conversation(agent_id, thread_id);
+        self.stop_idle(index, &mut steps);
+        self.flush(index, host);
+        if counts && memory_committed {
+            self.conversations[index].turns = 0;
+            // learnsSkills() is false here: the cursor moves to the end of the chat.
+            let messages = host.chat(agent_id, thread_id).unwrap_or_default();
+            self.move_cursor(index, &messages);
+            let (key, id) = (
+                self.conversations[index].key.clone(),
+                self.conversations[index].id,
+            );
+            self.save_cursor(&key, id);
+            return steps;
+        }
+        if counts {
+            self.conversations[index].turns += 1;
+        }
+        if self.conversations[index].turns >= host.interval() {
+            self.start(index, host, &mut steps);
+        }
+        self.start_waiting(host, &mut steps);
+        self.start_idle(index, host, &mut steps);
+        steps
+    }
+
+    /// `chatCleared(agentId)`.
+    pub fn chat_cleared<H: ReviewHost>(&mut self, host: &mut H, agent_id: &str) -> Vec<Step> {
+        let mut steps = Vec::new();
+        let index = self.conversation(agent_id, None);
+        self.stop_idle(index, &mut steps);
+        self.flush(index, host);
+        self.start(index, host, &mut steps);
+        steps
+    }
+
+    /// `threadClosed(agentId, threadId)`.
+    pub fn thread_closed<H: ReviewHost>(
+        &mut self,
+        host: &mut H,
+        agent_id: &str,
+        thread_id: &str,
+    ) -> Vec<Step> {
+        let mut steps = Vec::new();
+        let Some(index) = self.index(&conversation_key(agent_id, Some(thread_id))) else {
+            return steps;
+        };
+        self.stop_idle(index, &mut steps);
+        self.flush(index, host);
+        if self.conversations[index].turns > 0 {
+            self.start(index, host, &mut steps);
+        }
+        steps
+    }
+
+    /// `forgetThread(agentId, threadId)`.
+    pub fn forget_thread(&mut self, agent_id: &str, thread_id: &str) -> Vec<Step> {
+        let mut steps = Vec::new();
+        let key = conversation_key(agent_id, Some(thread_id));
+        if let Some(index) = self.index(&key) {
+            self.stop_idle(index, &mut steps);
+            self.conversations.remove(index);
+        }
+        if self.running.as_ref().is_some_and(|r| r.key == key) {
+            steps.push(Step::Interrupt { key });
+        }
+        if let Some(cursors) = self.cursors.as_mut() {
+            cursors.set(agent_id, Some(thread_id), None);
+        }
+        steps
+    }
+
+    /// `cancel(agentId)`.
+    pub fn cancel(&mut self, agent_id: &str) -> Vec<Step> {
+        let mut steps = Vec::new();
+        while let Some(index) = self
+            .conversations
+            .iter()
+            .position(|c| c.agent_id == agent_id)
+        {
+            self.stop_idle(index, &mut steps);
+            self.conversations.remove(index);
+        }
+        if let Some(running) = self.running.as_ref().filter(|r| r.agent_id == agent_id) {
+            steps.push(Step::Interrupt {
+                key: running.key.clone(),
+            });
+        }
+        if let Some(cursors) = self.cursors.as_mut() {
+            cursors.forget_agent(agent_id);
+        }
+        steps
+    }
+
+    /// `dispose()`.
+    pub fn dispose(&mut self) {
+        self.running = None;
+        self.pending = None;
+        self.conversations.clear();
+    }
+
+    fn start_idle<H: ReviewHost>(&mut self, index: usize, host: &mut H, steps: &mut Vec<Step>) {
+        if self.conversations[index].turns < MEMORY_REVIEW_IDLE_TURNS
+            || Self::off(host)
+            || host.stopping()
+        {
+            return;
+        }
+        let conversation = &mut self.conversations[index];
+        conversation.idle = true;
+        steps.push(Step::ArmIdle {
+            key: conversation.key.clone(),
+            id: conversation.id,
+            ms: host.idle_ms(),
+        });
+    }
+
+    /// The idle timer of `Step::ArmIdle` fired.
+    pub fn idle_fired<H: ReviewHost>(&mut self, host: &mut H, key: &str, id: u64) -> Vec<Step> {
+        let mut steps = Vec::new();
+        let Some(index) = self.index(key) else {
+            return steps;
+        };
+        if self.conversations[index].id != id {
+            return steps;
+        }
+        self.conversations[index].idle = false;
+        if self.conversations[index].turns < MEMORY_REVIEW_IDLE_TURNS {
+            return steps;
+        }
+        let (agent, thread) = (
+            self.conversations[index].agent_id.clone(),
+            self.conversations[index].thread_id.clone(),
+        );
+        if host.turn_active(&agent, thread.as_deref()) {
+            return steps;
+        }
+        self.start(index, host, &mut steps);
+        steps
+    }
+
+    fn start<H: ReviewHost>(&mut self, index: usize, host: &mut H, steps: &mut Vec<Step>) {
+        if Self::off(host) || host.stopping() {
+            return;
+        }
+        if self.running.is_some() || !host.has_spare() {
+            self.conversations[index].waiting = true;
+            return;
+        }
+        let conversation = &mut self.conversations[index];
+        conversation.waiting = false;
+        self.running = Some(Running {
+            key: conversation.key.clone(),
+            agent_id: conversation.agent_id.clone(),
+        });
+        steps.push(Step::Review(ReviewRequest {
+            key: conversation.key.clone(),
+            agent_id: conversation.agent_id.clone(),
+            thread_id: conversation.thread_id.clone(),
+        }));
+    }
+
+    fn start_waiting<H: ReviewHost>(&mut self, host: &mut H, steps: &mut Vec<Step>) {
+        if self.running.is_some() {
+            return;
+        }
+        if let Some(index) = self.conversations.iter().position(|c| c.waiting) {
+            self.start(index, host, steps);
+        }
+    }
+
+    /// The review of this conversation is over (done, failed or interrupted): the next waiting one may start.
+    pub fn finished<H: ReviewHost>(&mut self, host: &mut H, key: &str) -> Vec<Step> {
+        let mut steps = Vec::new();
+        if self.running.as_ref().is_some_and(|r| r.key == key) {
+            self.running = None;
+        }
+        self.pending = None;
+        self.start_waiting(host, &mut steps);
+        steps
+    }
+
+    fn fail<H: ReviewHost>(
+        &mut self,
+        host: &mut H,
+        request: &ReviewRequest,
+        id: u64,
+        failure: ReviewFailure,
+    ) {
+        if let ReviewFailure::Other(detail) = &failure {
+            host.warn("Could not review the agent's memories.", Some(detail));
+        }
+        self.save_cursor(&request.key, id);
+    }
+
+    /// The part of `#review` up to the model call.
+    pub fn begin<H, B, MH>(
+        &mut self,
+        host: &mut H,
+        memories: &mut AgentMemories<B, MH>,
+        request: &ReviewRequest,
+    ) -> Begin
+    where
+        H: ReviewHost,
+        B: MemoryBackend,
+        MH: MemoryHost,
+    {
+        let Some(index) = self.index(&request.key) else {
+            return Begin::Done;
+        };
+        let id = self.conversations[index].id;
+        let (agent_id, thread_id) = (request.agent_id.as_str(), request.thread_id.as_deref());
+        let messages = match host.chat(agent_id, thread_id) {
+            Ok(m) => m,
+            Err(e) => {
+                self.fail(host, request, id, ReviewFailure::Other(e));
+                return Begin::Done;
+            }
+        };
+        let before = (
+            self.conversations[index].turns,
+            self.conversations[index].cursor.clone(),
+        );
+        self.conversations[index].turns = 0;
+        let excerpt = review_excerpt(&messages, self.conversations[index].cursor.as_deref());
+        self.move_cursor(index, &messages);
+        if !excerpt
+            .iter()
+            .any(|m| m.get("author").and_then(Value::as_str) == Some("user"))
+        {
+            self.save_cursor(&request.key, id);
+            return Begin::Done;
+        }
+        let Some(agent) = host.agent(agent_id) else {
+            return Begin::Done;
+        };
+        if host.stopping() {
+            return Begin::Done;
+        }
+        // agentMemoryEnabled(agent): memory is on unless it is false
+        if agent.get("memory").and_then(Value::as_bool) == Some(false) {
+            self.save_cursor(&request.key, id);
+            return Begin::Done;
+        }
+        let model = match host.background_model(&agent) {
+            Ok(m) => m,
+            Err(e) => {
+                self.fail(host, request, id, ReviewFailure::Other(e));
+                return Begin::Done;
+            }
+        };
+        if host.stopping() {
+            return Begin::Done;
+        }
+        let Some(model) = model else {
+            self.save_cursor(&request.key, id);
+            return Begin::Done;
+        };
+        if !host.has_spare() {
+            let conversation = &mut self.conversations[index];
+            conversation.turns += before.0;
+            conversation.cursor = before.1;
+            conversation.waiting = true;
+            return Begin::Done;
+        }
+        let base = match memories.review_base(agent_id) {
+            Ok(b) => b,
+            Err(e) => {
+                self.fail(host, request, id, ReviewFailure::Other(e.message));
+                return Begin::Done;
+            }
+        };
+        let mut hidden = HashSet::new();
+        let mut shown = base.clone();
+        for entry in &mut shown.memories {
+            let text = host.redact(&entry.memory.text);
+            if text != entry.memory.text {
+                hidden.insert(entry.memory.id.clone());
+            }
+            entry.memory.text = text;
+        }
+        let base_json = serde_json::to_value(&shown).unwrap_or(Value::Null);
+        let lines: Vec<Value> = excerpt.iter().map(|m| redacted_message(m, host)).collect();
+        let prompt = memory_review_prompt(&agent, &base_json, &lines, &Value::Null, &[]);
+        self.pending = Some(Pending {
+            key: request.key.clone(),
+            id,
+            agent_id: agent_id.to_string(),
+            thread_id: request.thread_id.clone(),
+            base,
+            hidden,
+        });
+        Begin::Model {
+            agent,
+            model,
+            prompt,
+        }
+    }
+
+    /// The part of `#review` after the model call. `answer` is the text of the model, or why the call failed.
+    pub fn complete<H, B, MH>(
+        &mut self,
+        host: &mut H,
+        memories: &mut AgentMemories<B, MH>,
+        request: &ReviewRequest,
+        answer: Result<String, ReviewFailure>,
+    ) where
+        H: ReviewHost,
+        B: MemoryBackend,
+        MH: MemoryHost,
+    {
+        let Some(pending) = self.pending.take().filter(|p| p.key == request.key) else {
+            return;
+        };
+        let id = pending.id;
+        let answer = match answer {
+            Ok(a) => a,
+            Err(failure) => return self.fail(host, request, id, failure),
+        };
+        let operations =
+            match extract_json_object(&answer).and_then(|json| decode_operations(&json)) {
+                Ok(o) => o,
+                Err(e) => return self.fail(host, request, id, ReviewFailure::Other(e)),
+            };
+        let operations: Vec<ReviewOperation> = operations
+            .into_iter()
+            .filter(|op| match op {
+                ReviewOperation::Add { .. } => true,
+                ReviewOperation::Update { memory_id, .. }
+                | ReviewOperation::Forget { memory_id } => !pending.hidden.contains(memory_id),
+            })
+            .collect();
+        if host.stopping() {
+            return;
+        }
+        if operations.is_empty() {
+            return self.save_cursor(&request.key, id);
+        }
+        if host.agent(&pending.agent_id).is_none() {
+            return;
+        }
+        let turn_id = format!("{REVIEW_TURN_PREFIX}{}", host.new_id());
+        let changes =
+            match memories.apply_review(&pending.agent_id, &pending.base, &operations, &turn_id) {
+                Ok(c) => c,
+                Err(e) => return self.fail(host, request, id, ReviewFailure::Other(e.message)),
+            };
+        self.save_cursor(&request.key, id);
+        let now = host.now_iso();
+        let redact_all = |text: &str| text.to_string();
+        let mut lines = Vec::new();
+        // the redaction of the changes message goes through the host, as `options.redact` does
+        let redacted: Vec<_> = changes
+            .iter()
+            .map(|c| {
+                let mut c = c.clone();
+                c.text = host.redact(&c.text);
+                c.previous_text = c.previous_text.as_ref().map(|p| host.redact(p));
+                c
+            })
+            .collect();
+        if let Some(line) = memory_changes_message(&turn_id, &redacted, &redact_all, &now) {
+            lines.push(line);
+        }
+        if host.turn_active(&pending.agent_id, pending.thread_id.as_deref()) {
+            // the lines belong to the conversation object of this review: when it was forgotten they are dropped
+            if let Some(index) = self
+                .index(&request.key)
+                .filter(|i| self.conversations[*i].id == id)
+            {
+                self.conversations[index].held_lines.extend(lines);
+            }
+            return;
+        }
+        for line in lines {
+            if let Err(e) =
+                host.append_system_message(&pending.agent_id, pending.thread_id.as_deref(), &line)
+            {
+                return self.fail(host, request, id, ReviewFailure::Other(e));
+            }
+        }
+    }
+}
+
+/// `redactedMessage(message, redact)`.
+fn redacted_message<H: ReviewHost>(message: &Value, host: &mut H) -> Value {
+    let mut out = message.clone();
+    let Some(map) = out.as_object_mut() else {
+        return out;
+    };
+    if let Some(text) = map.get("text").and_then(Value::as_str) {
+        let redacted = host.redact(text);
+        map.insert("text".into(), Value::String(redacted));
+    }
+    if let Some(trace) = map.get_mut("trace").and_then(Value::as_object_mut)
+        && let Some(steps) = trace.get_mut("steps").and_then(Value::as_array_mut)
+    {
+        for step in steps {
+            let Some(step) = step.as_object_mut() else {
+                continue;
+            };
+            for key in ["text", "command", "error"] {
+                if let Some(text) = step.get(key).and_then(Value::as_str) {
+                    let redacted = host.redact(text);
+                    step.insert(key.into(), Value::String(redacted));
+                }
+            }
+        }
+    }
+    out
+}
+
+fn is_context_reset(message: &Value) -> bool {
+    let is = |key: &str, value: &str| message.get(key).and_then(Value::as_str) == Some(value);
+    is("author", "system")
+        && is("source", "system")
+        && is("status", "completed")
+        && is("itemType", CONTEXT_RESET_ITEM_TYPE)
+}
+
+/// `reviewExcerpt(messages, cursor)`: the messages after the cursor (or the last context reset), without trailing resets.
+pub fn review_excerpt(messages: &[Value], cursor: Option<&str>) -> Vec<Value> {
+    let mut end = messages.len();
+    while end > 0 && is_context_reset(&messages[end - 1]) {
+        end -= 1;
+    }
+    let mut start = 0;
+    for index in (0..end).rev() {
+        let message = &messages[index];
+        if cursor.is_some_and(|c| message.get("id").and_then(Value::as_str) == Some(c))
+            || is_context_reset(message)
+        {
+            start = index + 1;
+            break;
+        }
+    }
+    messages[start..end].to_vec()
+}
+
+/// `extractJsonObject(response)` of `structured-output.ts`.
+pub fn extract_json_object(response: &str) -> Result<Map<String, Value>, String> {
+    let fail = || "The provider returned no JSON object.".to_string();
+    let trimmed = js_trim(response);
+    let unfenced = match trimmed.strip_prefix("```") {
+        Some(rest) => {
+            let rest = rest.strip_prefix("json").unwrap_or(rest);
+            js_trim(rest).to_string()
+        }
+        None => trimmed.to_string(),
+    };
+    let unfenced = match unfenced.strip_suffix("```") {
+        Some(rest) => js_trim(rest).to_string(),
+        None => unfenced,
+    };
+    let candidate = if unfenced.starts_with('{') {
+        unfenced.clone()
+    } else {
+        balanced_object(&unfenced).unwrap_or(unfenced)
+    };
+    match serde_json::from_str::<Value>(&candidate) {
+        Ok(Value::Object(map)) => Ok(map),
+        _ => Err(fail()),
+    }
+}
+
+fn balanced_object(value: &str) -> Option<String> {
+    let start = value.find('{')?;
+    let (mut depth, mut in_string, mut escaped) = (0usize, false, false);
+    for (offset, character) in value[start..].char_indices() {
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if character == '\\' {
+                escaped = true;
+            } else if character == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+        match character {
+            '"' => in_string = true,
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(value[start..start + offset + 1].to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// `MemoryReviewResult`: `{ operations: [...] }` with at most 20 valid operations. A text is trimmed, then it must not be
+/// empty and fit 500 characters.
+pub fn decode_operations(json: &Map<String, Value>) -> Result<Vec<ReviewOperation>, String> {
+    let invalid = |what: &str| format!("The review answer is not valid: {what}.");
+    let Some(Value::Array(items)) = json.get("operations") else {
+        return Err(invalid("operations is missing"));
+    };
+    if items.len() > REVIEW_OPERATION_LIMIT {
+        return Err(invalid("too many operations"));
+    }
+    let text = |item: &Value| -> Result<String, String> {
+        let raw = item
+            .get("text")
+            .and_then(Value::as_str)
+            .ok_or_else(|| invalid("text"))?;
+        let trimmed = js_trim(raw);
+        if trimmed.is_empty() || utf16_len(trimmed) > AGENT_MEMORY_TEXT {
+            return Err(invalid("text"));
+        }
+        Ok(trimmed.to_string())
+    };
+    let memory_id = |item: &Value| -> Result<String, String> {
+        let id = item
+            .get("memoryId")
+            .and_then(Value::as_str)
+            .ok_or_else(|| invalid("memoryId"))?;
+        if id.is_empty() || utf16_len(id) > IDENTIFIER_MAX {
+            return Err(invalid("memoryId"));
+        }
+        Ok(id.to_string())
+    };
+    let site = |item: &Value| -> Result<Option<String>, String> {
+        match item.get("site") {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(s)) if utf16_len(s) <= SITE_MAX => Ok(Some(s.clone())),
+            _ => Err(invalid("site")),
+        }
+    };
+    let mut out = Vec::new();
+    for item in items {
+        out.push(match item.get("type").and_then(Value::as_str) {
+            Some("add") => {
+                let inclusion = item
+                    .get("inclusion")
+                    .and_then(Value::as_str)
+                    .filter(|i| matches!(*i, "essential" | "searchable"));
+                ReviewOperation::Add {
+                    text: text(item)?,
+                    inclusion: inclusion.ok_or_else(|| invalid("inclusion"))?.to_string(),
+                    site: site(item)?,
+                }
+            }
+            Some("update") => ReviewOperation::Update {
+                memory_id: memory_id(item)?,
+                text: text(item)?,
+                site: site(item)?,
+            },
+            Some("forget") => ReviewOperation::Forget {
+                memory_id: memory_id(item)?,
+            },
+            _ => return Err(invalid("type")),
+        });
+    }
+    Ok(out)
+}
+
+/// A review turn id (`isReviewTurn`).
+pub fn is_review_turn(turn_id: Option<&str>) -> bool {
+    turn_id.is_some_and(|t| t.starts_with(REVIEW_TURN_PREFIX))
+}
+
+/// The line that the TypeScript shows for a memory-only review answer: `json!` of the operations for a test.
+pub fn operations_json(operations: &[ReviewOperation]) -> Value {
+    json!(
+        operations
+            .iter()
+            .map(|op| match op {
+                ReviewOperation::Add {
+                    text,
+                    inclusion,
+                    site,
+                } => json!({ "type": "add", "text": text, "inclusion": inclusion, "site": site }),
+                ReviewOperation::Update {
+                    memory_id,
+                    text,
+                    site,
+                } => json!({ "type": "update", "memoryId": memory_id, "text": text, "site": site }),
+                ReviewOperation::Forget { memory_id } =>
+                    json!({ "type": "forget", "memoryId": memory_id }),
+            })
+            .collect::<Vec<_>>()
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::memory::cursors::FsCursorFile;
+
+    #[derive(Default)]
+    struct Host {
+        interval: i64,
+        spare: bool,
+        active: bool,
+        stopping: bool,
+        messages: Vec<Value>,
+        appended: Vec<Value>,
+    }
+
+    impl ReviewHost for Host {
+        fn interval(&mut self) -> i64 {
+            self.interval
+        }
+        fn stopping(&mut self) -> bool {
+            self.stopping
+        }
+        fn has_spare(&mut self) -> bool {
+            self.spare
+        }
+        fn chat(&mut self, _: &str, _: Option<&str>) -> Result<Vec<Value>, String> {
+            Ok(self.messages.clone())
+        }
+        fn turn_active(&mut self, _: &str, _: Option<&str>) -> bool {
+            self.active
+        }
+        fn append_system_message(
+            &mut self,
+            _: &str,
+            _: Option<&str>,
+            message: &Value,
+        ) -> Result<(), String> {
+            self.appended.push(message.clone());
+            Ok(())
+        }
+        fn agent(&mut self, id: &str) -> Option<Value> {
+            Some(json!({ "id": id, "name": "Agent" }))
+        }
+        fn background_model(&mut self, _: &Value) -> Result<Option<Value>, String> {
+            Ok(Some(json!({ "id": "m" })))
+        }
+        fn redact(&mut self, text: &str) -> String {
+            text.to_string()
+        }
+        fn new_id(&mut self) -> String {
+            "id".into()
+        }
+        fn now_iso(&mut self) -> String {
+            "2026-01-01T00:00:00.000Z".into()
+        }
+    }
+
+    fn host() -> Host {
+        Host {
+            interval: 3,
+            spare: true,
+            ..Host::default()
+        }
+    }
+
+    fn review() -> MemoryReview<FsCursorFile> {
+        MemoryReview::new(None)
+    }
+
+    fn reviews(steps: &[Step]) -> Vec<&ReviewRequest> {
+        steps
+            .iter()
+            .filter_map(|s| {
+                if let Step::Review(r) = s {
+                    Some(r)
+                } else {
+                    None
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_review_starts_after_the_interval_and_one_runs_at_a_time() {
+        let (mut review, mut host) = (review(), host());
+        assert!(
+            review
+                .turn_ended(&mut host, "a", None, true, false)
+                .is_empty()
+        );
+        assert!(
+            review
+                .turn_ended(&mut host, "a", None, true, false)
+                .is_empty()
+        );
+        let steps = review.turn_ended(&mut host, "a", None, true, false);
+        assert_eq!(reviews(&steps).len(), 1, "{steps:?}");
+        let key = reviews(&steps)[0].key.clone();
+        // the idle timer is armed for the conversation that has 3 turns
+        assert!(
+            steps.iter().any(|s| matches!(
+                s,
+                Step::ArmIdle {
+                    ms: MEMORY_REVIEW_IDLE_MS,
+                    ..
+                }
+            )),
+            "{steps:?}"
+        );
+        // another conversation reaches the interval while the first review runs: it waits
+        for _ in 0..3 {
+            let steps = review.turn_ended(&mut host, "b", None, true, false);
+            assert!(reviews(&steps).is_empty());
+        }
+        let steps = review.finished(&mut host, &key);
+        assert_eq!(reviews(&steps).len(), 1);
+        assert_eq!(reviews(&steps)[0].agent_id, "b");
+    }
+
+    #[test]
+    fn a_turn_that_committed_memory_resets_the_count_and_moves_the_cursor() {
+        let (mut review, mut host) = (review(), host());
+        host.messages = vec![json!({ "id": "m1", "author": "user", "text": "hi" })];
+        review.turn_ended(&mut host, "a", None, true, false);
+        review.turn_ended(&mut host, "a", None, true, true);
+        assert_eq!(review.conversations[0].turns, 0);
+        assert_eq!(review.conversations[0].cursor.as_deref(), Some("m1"));
+        assert!(!review.conversations[0].idle);
+    }
+
+    #[test]
+    fn the_idle_timer_starts_a_review_unless_a_turn_runs() {
+        let (mut review, mut host) = (
+            review(),
+            Host {
+                interval: 20,
+                spare: true,
+                ..Host::default()
+            },
+        );
+        let mut armed = None;
+        for _ in 0..3 {
+            for step in review.turn_ended(&mut host, "a", None, true, false) {
+                if let Step::ArmIdle { key, id, .. } = step {
+                    armed = Some((key, id));
+                }
+            }
+        }
+        let (key, id) = armed.expect("armed after 3 turns");
+        host.active = true;
+        assert!(
+            review.idle_fired(&mut host, &key, id).is_empty(),
+            "a running turn keeps the review back"
+        );
+        let steps = review.idle_fired(&mut host, &key, id);
+        assert!(steps.is_empty());
+        host.active = false;
+        let steps = review.idle_fired(&mut host, &key, id);
+        assert_eq!(reviews(&steps).len(), 1);
+        // a stale timer (another conversation object) does nothing
+        assert!(review.idle_fired(&mut host, &key, id + 99).is_empty());
+    }
+
+    #[test]
+    fn no_spare_client_or_review_off_or_stopping_hold_the_review_back() {
+        let (mut review, mut host) = (review(), host());
+        host.spare = false;
+        for _ in 0..3 {
+            review.turn_ended(&mut host, "a", None, true, false);
+        }
+        assert!(review.conversations[0].waiting);
+        host.spare = true;
+        let steps = review.turn_ended(&mut host, "a", None, false, false);
+        assert_eq!(
+            reviews(&steps).len(),
+            1,
+            "a waiting review starts at the next event"
+        );
+        let mut off = Host {
+            interval: 0,
+            spare: true,
+            ..Host::default()
+        };
+        let mut review = self::tests::review();
+        for _ in 0..5 {
+            assert!(
+                review
+                    .turn_ended(&mut off, "a", None, true, false)
+                    .is_empty()
+            );
+        }
+        let mut stopping = Host {
+            interval: 1,
+            spare: true,
+            stopping: true,
+            ..Host::default()
+        };
+        assert!(
+            self::tests::review()
+                .turn_ended(&mut stopping, "a", None, true, false)
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn forget_thread_and_cancel_interrupt_the_running_review() {
+        let (mut review, mut host) = (review(), host());
+        let steps = review.chat_cleared(&mut host, "a");
+        let key = reviews(&steps)[0].key.clone();
+        let steps = review.cancel("a");
+        assert!(
+            steps.contains(&Step::Interrupt { key: key.clone() }),
+            "{steps:?}"
+        );
+        assert!(review.conversations.is_empty());
+        assert!(review.finished(&mut host, &key).is_empty());
+        let steps = review.thread_closed(&mut host, "a", "t1");
+        assert!(steps.is_empty(), "an unknown thread is ignored");
+        review.turn_ended(&mut host, "a", Some("t1"), true, false);
+        let steps = review.thread_closed(&mut host, "a", "t1");
+        assert_eq!(
+            reviews(&steps).len(),
+            1,
+            "a closed thread with turns is reviewed once"
+        );
+        let steps = review.forget_thread("a", "t1");
+        assert!(steps.iter().any(|s| matches!(s, Step::Interrupt { .. })));
+    }
+
+    #[test]
+    fn held_lines_are_shown_when_the_turn_ends() {
+        let (mut review, mut host) = (review(), host());
+        review.turn_ended(&mut host, "a", None, false, false);
+        review.conversations[0]
+            .held_lines
+            .push(json!({ "id": "line" }));
+        host.active = true;
+        review.turn_ended(&mut host, "a", None, false, false);
+        assert!(host.appended.is_empty());
+        host.active = false;
+        review.turn_ended(&mut host, "a", None, false, false);
+        assert_eq!(host.appended, [json!({ "id": "line" })]);
+    }
+
+    #[test]
+    fn the_excerpt_starts_after_the_cursor_or_the_last_context_reset() {
+        let reset = json!({ "id": "r", "author": "system", "source": "system", "status": "completed", "itemType": "context-reset" });
+        let m = |id: &str| json!({ "id": id, "author": "user" });
+        let all = vec![m("1"), m("2"), reset.clone(), m("3"), m("4"), reset.clone()];
+        let ids = |v: Vec<Value>| {
+            v.iter()
+                .map(|m| m["id"].as_str().unwrap().to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(review_excerpt(&all, None)), ["3", "4"]);
+        assert_eq!(ids(review_excerpt(&all, Some("3"))), ["4"]);
+        assert_eq!(ids(review_excerpt(&all[..2], Some("1"))), ["2"]);
+        assert_eq!(ids(review_excerpt(&all[..2], Some("gone"))), ["1", "2"]);
+    }
+
+    #[test]
+    fn json_objects_are_found_in_the_model_answer() {
+        let ok = |text: &str| extract_json_object(text).map(|m| Value::Object(m).to_string());
+        assert_eq!(ok("{\"a\":1}").unwrap(), "{\"a\":1}");
+        assert_eq!(ok("```json\n{\"a\":1}\n```").unwrap(), "{\"a\":1}");
+        assert_eq!(
+            ok("Here it is: {\"a\":{\"b\":\"}\"}} thanks").unwrap(),
+            "{\"a\":{\"b\":\"}\"}}"
+        );
+        assert!(ok("no json").is_err() && ok("[1]").is_err() && ok("{\"a\":").is_err());
+    }
+
+    #[test]
+    fn operations_are_checked_like_the_schema() {
+        let decode = |v: Value| decode_operations(v.as_object().unwrap());
+        let ok = decode(json!({ "operations": [
+            { "type": "add", "text": "  likes tea ", "inclusion": "searchable", "site": null },
+            { "type": "update", "memoryId": "m1", "text": "x", "site": "docs.rs", "extra": 1 },
+            { "type": "forget", "memoryId": "m2" },
+        ] }))
+        .unwrap();
+        assert_eq!(
+            ok[0],
+            ReviewOperation::Add {
+                text: "likes tea".into(),
+                inclusion: "searchable".into(),
+                site: None
+            }
+        );
+        assert_eq!(ok.len(), 3);
+        for bad in [
+            json!({}),
+            json!({ "operations": "x" }),
+            json!({ "operations": [{ "type": "add", "text": "  ", "inclusion": "essential" }] }),
+            json!({ "operations": [{ "type": "add", "text": "a", "inclusion": "automatic" }] }),
+            json!({ "operations": [{ "type": "forget", "memoryId": "" }] }),
+            json!({ "operations": [{ "type": "other" }] }),
+            json!({ "operations": (0..21).map(|_| json!({ "type": "forget", "memoryId": "m" })).collect::<Vec<_>>() }),
+            json!({ "operations": [{ "type": "add", "text": "a".repeat(501), "inclusion": "essential" }] }),
+        ] {
+            assert!(decode(bad.clone()).is_err(), "{bad}");
+        }
+    }
+}

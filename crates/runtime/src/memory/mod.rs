@@ -11,5 +11,5 @@ pub mod backend;
 pub mod changes;
 pub mod cursors;
 pub mod hold;
-// pub mod review;
+pub mod review;
 pub mod site;
