@@ -85,6 +85,9 @@ fn dump(db: &codebot_db::store::CodeBotDb, tables: &Map<String, Value>) -> Value
             "workflow_runs" => "run_id".into(),
             "workflow_steps" => "step_id".into(),
             "workflow_webhook_receipts" => "receipt_id".into(),
+            "workflow_github_deliveries" => "workflow_id, node_id, delivery_id".into(),
+            "workflow_github_runs" => "run_id".into(),
+            "workflow_github_actions" => "action_key".into(),
             "workflow_nodes" => "workflow_id, node_id".into(),
             "workflow_edges" => "workflow_id, edge_id".into(),
             "workflow_triggers" | "workflow_trigger_webhooks" => "workflow_id, node_id".into(),
@@ -263,6 +266,11 @@ fn workflow_store_matches_typescript() {
 #[test]
 fn workflow_runs_match_typescript() {
     run("workflow-runs");
+}
+
+#[test]
+fn workflow_github_and_composite_start_match_typescript() {
+    run("workflow-github");
 }
 
 #[test]

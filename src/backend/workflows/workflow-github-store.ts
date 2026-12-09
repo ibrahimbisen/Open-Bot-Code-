@@ -23,6 +23,7 @@ import {
   requiredNumberColumn,
   requiredStringColumn,
 } from "../database/database-rows";
+import { workflowsGoToRust } from "../database/workflows-route";
 import { workflowTransaction } from "./workflow-transaction";
 
 const OPEN_RUN_STATUSES = ["running", "approval", "stopping"] as const;
@@ -81,6 +82,12 @@ export interface GitHubActionRecord {
   objectKeys: string[];
 }
 
+/** One Rust call (`db:workflows.<op>`) that a composite start runs in the same transaction as the run start. */
+export interface RustWrite {
+  op: string;
+  input: object;
+}
+
 export class WorkflowGitHubStore {
   readonly #database: CodeBotDatabase;
 
@@ -90,43 +97,42 @@ export class WorkflowGitHubStore {
 
   hasDelivery(workflowId: string, nodeId: string, deliveryId: string): boolean {
     return (
-      databaseRow(
-        this.#database.connection
-          .prepare(
-            "SELECT 1 AS found FROM workflow_github_deliveries WHERE workflow_id = ? AND node_id = ? AND delivery_id = ?",
-          )
-          .get(workflowId, nodeId, deliveryId),
+      this.#get(
+        "ghHasDelivery",
+        "SELECT 1 AS found FROM workflow_github_deliveries WHERE workflow_id = ? AND node_id = ? AND delivery_id = ?",
+        [workflowId, nodeId, deliveryId],
       ) !== null
     );
   }
 
   addDelivery(delivery: NewGitHubDelivery): void {
+    const rust = workflowsGoToRust(this.#database);
+    if (rust) {
+      rust.call("db:workflows.ghAddDelivery", this.deliveryWrite(delivery).input);
+      return;
+    }
     workflowTransaction(this.#database, () => {
-      const db = this.#database.connection;
-      const { item } = delivery;
-      db.prepare(
-        `INSERT INTO workflow_github_deliveries (workflow_id, node_id, delivery_id, event, repository, number,
-           pull_request, title, received_at, outcome, reason, run_id, payload, caused_by_bot)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(workflow_id, node_id, delivery_id) DO NOTHING`,
-      ).run(
-        delivery.workflowId,
-        delivery.nodeId,
-        delivery.deliveryId,
-        delivery.event,
-        item?.repository ?? null,
-        item?.number ?? null,
-        item ? Number(item.pullRequest) : null,
-        item?.title ?? null,
-        delivery.receivedAt,
-        delivery.outcome,
-        delivery.reason,
-        delivery.runId,
-        delivery.payload,
-        Number(delivery.causedByBot),
-      );
+      this.#database.connection.prepare(INSERT_DELIVERY).run(...deliveryArgs(delivery));
       this.#prune(delivery.workflowId, delivery.nodeId);
     });
+  }
+
+  /** The Rust call of `addDelivery`, for a composite that writes it in the same transaction as a run start. */
+  deliveryWrite(delivery: NewGitHubDelivery): RustWrite {
+    return {
+      op: "ghAddDelivery",
+      input: {
+        args: deliveryArgs(delivery),
+        workflowId: delivery.workflowId,
+        nodeId: delivery.nodeId,
+        limit: WORKFLOW_GITHUB_DELIVERY_LIMIT,
+      },
+    };
+  }
+
+  /** The Rust call of `addRun`. */
+  runWrite(run: NewGitHubRun): RustWrite {
+    return { op: "q", input: { op: "ghAddRun", args: runArgs(run) } };
   }
 
   addOffline(
@@ -134,6 +140,17 @@ export class WorkflowGitHubStore {
     from: Date,
     to: Date,
   ) {
+    const rust = workflowsGoToRust(this.#database);
+    if (rust) {
+      rust.call("db:workflows.ghAddOffline", {
+        triggers,
+        from: from.toISOString(),
+        to: to.toISOString(),
+        mergeMs: OFFLINE_MERGE_MS,
+        limit: WORKFLOW_GITHUB_DELIVERY_LIMIT,
+      });
+      return;
+    }
     workflowTransaction(this.#database, () => {
       const db = this.#database.connection;
       for (const trigger of triggers) {
@@ -178,48 +195,28 @@ export class WorkflowGitHubStore {
 
   runOpen(workflowId: string, item: Pick<WorkflowGitHubItem, "repository" | "number">): boolean {
     return (
-      databaseRow(
-        this.#database.connection
-          .prepare(
-            `SELECT 1 AS found FROM workflow_github_runs g JOIN workflow_runs r ON r.run_id = g.run_id
+      this.#get(
+        "ghRunOpen",
+        `SELECT 1 AS found FROM workflow_github_runs g JOIN workflow_runs r ON r.run_id = g.run_id
            WHERE g.workflow_id = ? AND g.repository = ? AND g.number = ?
              AND r.status IN (${placeholders(OPEN_RUN_STATUSES)}) LIMIT 1`,
-          )
-          .get(workflowId, item.repository, item.number, ...OPEN_RUN_STATUSES),
+        [workflowId, item.repository, item.number, ...OPEN_RUN_STATUSES],
+        [workflowId, item.repository, item.number],
       ) !== null
     );
   }
 
   addRun(run: NewGitHubRun): void {
-    this.#database.connection
-      .prepare(
-        `INSERT INTO workflow_github_runs (run_id, workflow_id, node_id, delivery_id, repository, number, pull_request,
-           title, caused_by_bot, started_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        run.runId,
-        run.workflowId,
-        run.nodeId,
-        run.deliveryId,
-        run.item.repository,
-        run.item.number,
-        Number(run.item.pullRequest),
-        run.item.title,
-        Number(run.causedByBot),
-        run.startedAt,
-      );
+    this.#exec("ghAddRun", INSERT_RUN, runArgs(run));
   }
 
   botRunsSince(item: Pick<WorkflowGitHubItem, "repository" | "number">, since: Date): number {
     return requiredNumberColumn(
-      databaseRow(
-        this.#database.connection
-          .prepare(
-            `SELECT COUNT(*) AS count FROM workflow_github_runs
+      this.#get(
+        "ghBotRunsSince",
+        `SELECT COUNT(*) AS count FROM workflow_github_runs
              WHERE repository = ? AND number = ? AND caused_by_bot = 1 AND started_at >= ?`,
-          )
-          .get(item.repository, item.number, since.toISOString()),
+        [item.repository, item.number, since.toISOString()],
       ) ?? {},
       "count",
     );
@@ -231,44 +228,39 @@ export class WorkflowGitHubStore {
     objectKey: string | null,
     since: Date,
   ): boolean {
-    const db = this.#database.connection;
-    const sending = databaseRow(
-      db
-        .prepare(
-          `SELECT 1 AS found FROM workflow_github_actions
+    const sending = this.#get(
+      "ghSending",
+      `SELECT 1 AS found FROM workflow_github_actions
            WHERE workflow_id = ? AND repository = ? AND number = ? AND status = 'sending' AND updated_at >= ? LIMIT 1`,
-        )
-        .get(workflowId, item.repository, item.number, since.toISOString()),
+      [workflowId, item.repository, item.number, since.toISOString()],
     );
     if (sending) return true;
     if (!objectKey) return false;
     return (
-      databaseRow(
-        db
-          .prepare(
-            `SELECT 1 AS found FROM workflow_github_actions
+      this.#get(
+        "ghObjectSeen",
+        `SELECT 1 AS found FROM workflow_github_actions
              WHERE workflow_id = ? AND repository = ? AND (number IS NULL OR number = ?) AND updated_at >= ?
                AND instr(char(10) || object_id || char(10), char(10) || ? || char(10)) > 0 LIMIT 1`,
-          )
-          .get(workflowId, item.repository, item.number, since.toISOString(), objectKey),
+        [workflowId, item.repository, item.number, since.toISOString(), objectKey],
       ) !== null
     );
   }
 
   runItem(runId: string): WorkflowGitHubItem | null {
-    const row = databaseRow(
-      this.#database.connection
-        .prepare("SELECT repository, number, pull_request, title FROM workflow_github_runs WHERE run_id = ?")
-        .get(runId),
+    const row = this.#get(
+      "ghRunItem",
+      "SELECT repository, number, pull_request, title FROM workflow_github_runs WHERE run_id = ?",
+      [runId],
     );
     return row ? toItem(row) : null;
   }
 
   action(actionKey: string): GitHubActionRecord | null {
-    const row = databaseRow(
-      this.#database.connection
-        .prepare("SELECT step_id, number, status, object_id FROM workflow_github_actions WHERE action_key = ?")
-        .get(actionKey),
+    const row = this.#get(
+      "ghAction",
+      "SELECT step_id, number, status, object_id FROM workflow_github_actions WHERE action_key = ?",
+      [actionKey],
     );
     if (!row) return null;
     return {
@@ -280,15 +272,14 @@ export class WorkflowGitHubStore {
   }
 
   startAction(action: NewGitHubAction, at: Date): void {
-    this.#database.connection
-      .prepare(
-        `INSERT INTO workflow_github_actions (action_key, workflow_id, run_id, step_id, repository, number, action, status,
+    this.#exec(
+      "ghStartAction",
+      `INSERT INTO workflow_github_actions (action_key, workflow_id, run_id, step_id, repository, number, action, status,
            object_id, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, 'sending', ?, ?, ?)
          ON CONFLICT(action_key) DO UPDATE SET step_id = excluded.step_id, number = excluded.number,
            status = 'sending', object_id = excluded.object_id, updated_at = excluded.updated_at`,
-      )
-      .run(
+      [
         action.actionKey,
         action.workflowId,
         action.runId,
@@ -299,41 +290,38 @@ export class WorkflowGitHubStore {
         objectIdOf(action.objectKeys),
         at.toISOString(),
         at.toISOString(),
-      );
+      ],
+    );
   }
 
   finishAction(actionKey: string, number: number | null, objectKeys: readonly string[], at: Date): void {
-    this.#database.connection
-      .prepare(
-        `UPDATE workflow_github_actions SET status = 'done', number = coalesce(?, number), object_id = ?, updated_at = ?
+    this.#exec(
+      "ghFinishAction",
+      `UPDATE workflow_github_actions SET status = 'done', number = coalesce(?, number), object_id = ?, updated_at = ?
          WHERE action_key = ?`,
-      )
-      .run(number, objectIdOf(objectKeys), at.toISOString(), actionKey);
+      [number, objectIdOf(objectKeys), at.toISOString(), actionKey],
+    );
   }
 
   dropAction(actionKey: string): void {
-    this.#database.connection.prepare("DELETE FROM workflow_github_actions WHERE action_key = ?").run(actionKey);
+    this.#exec("ghDropAction", "DELETE FROM workflow_github_actions WHERE action_key = ?", [actionKey]);
   }
 
   nextWaiting(
     workflowId: string,
     item: Pick<WorkflowGitHubItem, "repository" | "number">,
   ): WaitingGitHubDelivery | null {
-    const row = databaseRow(
-      this.#database.connection
-        .prepare(
-          `${WAITING_SELECT} AND d.repository = ? AND d.number = ? ORDER BY d.received_at, d.delivery_id LIMIT 1`,
-        )
-        .get(workflowId, item.repository, item.number),
+    const row = this.#get(
+      "ghNextWaiting",
+      `${WAITING_SELECT} AND d.repository = ? AND d.number = ? ORDER BY d.received_at, d.delivery_id LIMIT 1`,
+      [workflowId, item.repository, item.number],
     );
     return row ? toWaiting(row) : null;
   }
 
   waiting(workflowId: string): WaitingGitHubDelivery[] {
     const seen = new Set<string>();
-    return databaseRows(
-      this.#database.connection.prepare(`${WAITING_SELECT} ORDER BY d.received_at, d.delivery_id`).all(workflowId),
-    )
+    return this.#all("ghWaiting", `${WAITING_SELECT} ORDER BY d.received_at, d.delivery_id`, [workflowId])
       .map(toWaiting)
       .filter((delivery) => {
         const key = `${delivery.item.repository}#${delivery.item.number}`;
@@ -344,57 +332,87 @@ export class WorkflowGitHubStore {
   }
 
   waitingWorkflows(): string[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare("SELECT DISTINCT workflow_id FROM workflow_github_deliveries WHERE outcome = 'waiting'")
-        .all(),
+    return this.#all(
+      "ghWaitingWorkflows",
+      "SELECT DISTINCT workflow_id FROM workflow_github_deliveries WHERE outcome = 'waiting'",
+      [],
     ).map((row) => requiredStringColumn(row, "workflow_id"));
+  }
+
+  /** The Rust call of `endWaiting`. */
+  endWaitingWrite(
+    delivery: Pick<WaitingGitHubDelivery, "workflowId" | "nodeId" | "deliveryId">,
+    end: { runId: string } | { reason: WorkflowGitHubSkipReason },
+  ): RustWrite {
+    return {
+      op: "ghEndWaiting",
+      input: {
+        args: endArgs(delivery, end),
+        workflowId: delivery.workflowId,
+        nodeId: delivery.nodeId,
+        limit: WORKFLOW_GITHUB_DELIVERY_LIMIT,
+      },
+    };
   }
 
   endWaiting(
     delivery: Pick<WaitingGitHubDelivery, "workflowId" | "nodeId" | "deliveryId">,
     end: { runId: string } | { reason: WorkflowGitHubSkipReason },
   ): void {
-    const started = "runId" in end;
+    const rust = workflowsGoToRust(this.#database);
+    if (rust) {
+      rust.call("db:workflows.ghEndWaiting", this.endWaitingWrite(delivery, end).input);
+      return;
+    }
     this.#database.connection
       .prepare(
         `UPDATE workflow_github_deliveries SET outcome = ?, reason = ?, run_id = ?, payload = NULL
          WHERE workflow_id = ? AND node_id = ? AND delivery_id = ? AND outcome = 'waiting'`,
       )
-      .run(
-        started ? "started" : "skipped",
-        started ? null : end.reason,
-        started ? end.runId : null,
-        delivery.workflowId,
-        delivery.nodeId,
-        delivery.deliveryId,
-      );
+      .run(...endArgs(delivery, end));
     this.#prune(delivery.workflowId, delivery.nodeId);
   }
 
   history(workflowId: string): WorkflowGitHubHistory {
-    const db = this.#database.connection;
-    const deliveries = databaseRows(
-      db
-        .prepare(
-          `SELECT node_id, delivery_id, event, repository, number, pull_request, title, received_at, outcome, reason,
+    const deliveries = this.#all(
+      "ghHistoryDeliveries",
+      `SELECT node_id, delivery_id, event, repository, number, pull_request, title, received_at, outcome, reason,
              run_id FROM workflow_github_deliveries WHERE workflow_id = ?
            ORDER BY received_at DESC, delivery_id DESC`,
-        )
-        .all(workflowId),
+      [workflowId],
     ).map(toDelivery);
-    const runs = databaseRows(
-      db
-        .prepare(
-          `SELECT g.run_id, g.repository, g.number, g.pull_request, g.title FROM workflow_github_runs g
+    const runs = this.#all(
+      "ghHistoryRuns",
+      `SELECT g.run_id, g.repository, g.number, g.pull_request, g.title FROM workflow_github_runs g
            JOIN workflow_runs r ON r.run_id = g.run_id
            WHERE g.workflow_id = ? AND (r.status IN (${placeholders(OPEN_RUN_STATUSES)}) OR g.run_id IN (
              SELECT run_id FROM workflow_github_deliveries WHERE workflow_id = ? AND run_id IS NOT NULL))
            ORDER BY g.started_at DESC, g.run_id`,
-        )
-        .all(workflowId, ...OPEN_RUN_STATUSES, workflowId),
+      [workflowId, ...OPEN_RUN_STATUSES, workflowId],
+      [workflowId, workflowId],
     ).map((row) => ({ runId: requiredStringColumn(row, "run_id"), item: toItem(row) }));
     return { deliveries, runs };
+  }
+
+  /** One catalogue statement on Rust (`db:workflows.q`) or the same SQL on the TS connection. */
+  #all(op: string, sql: string, args: readonly Bound[], rustArgs: readonly Bound[] = args): DynamicRecord[] {
+    const rust = workflowsGoToRust(this.#database);
+    return databaseRows(
+      rust ? rust.call("db:workflows.q", { op, args: rustArgs }) : this.#database.connection.prepare(sql).all(...args),
+    );
+  }
+
+  #get(op: string, sql: string, args: readonly Bound[], rustArgs: readonly Bound[] = args): DynamicRecord | null {
+    const rust = workflowsGoToRust(this.#database);
+    return databaseRow(
+      rust ? rust.call("db:workflows.q", { op, args: rustArgs }) : this.#database.connection.prepare(sql).get(...args),
+    );
+  }
+
+  #exec(op: string, sql: string, args: readonly Bound[]): void {
+    const rust = workflowsGoToRust(this.#database);
+    if (rust) rust.call("db:workflows.q", { op, args });
+    else this.#database.connection.prepare(sql).run(...args);
   }
 
   #prune(workflowId: string, nodeId: string): void {
@@ -407,6 +425,67 @@ export class WorkflowGitHubStore {
       )
       .run(workflowId, nodeId, workflowId, nodeId, WORKFLOW_GITHUB_DELIVERY_LIMIT);
   }
+}
+
+type Bound = string | number | null;
+
+const INSERT_DELIVERY = `INSERT INTO workflow_github_deliveries (workflow_id, node_id, delivery_id, event, repository, number,
+           pull_request, title, received_at, outcome, reason, run_id, payload, caused_by_bot)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(workflow_id, node_id, delivery_id) DO NOTHING`;
+
+const INSERT_RUN = `INSERT INTO workflow_github_runs (run_id, workflow_id, node_id, delivery_id, repository, number, pull_request,
+           title, caused_by_bot, started_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+
+function deliveryArgs(delivery: NewGitHubDelivery): Bound[] {
+  const { item } = delivery;
+  return [
+    delivery.workflowId,
+    delivery.nodeId,
+    delivery.deliveryId,
+    delivery.event,
+    item?.repository ?? null,
+    item?.number ?? null,
+    item ? Number(item.pullRequest) : null,
+    item?.title ?? null,
+    delivery.receivedAt,
+    delivery.outcome,
+    delivery.reason,
+    delivery.runId,
+    delivery.payload,
+    Number(delivery.causedByBot),
+  ];
+}
+
+function endArgs(
+  delivery: Pick<WaitingGitHubDelivery, "workflowId" | "nodeId" | "deliveryId">,
+  end: { runId: string } | { reason: WorkflowGitHubSkipReason },
+): Bound[] {
+  const started = "runId" in end;
+  return [
+    started ? "started" : "skipped",
+    started ? null : end.reason,
+    started ? end.runId : null,
+    delivery.workflowId,
+    delivery.nodeId,
+    delivery.deliveryId,
+  ];
+}
+
+function runArgs(run: NewGitHubRun): Bound[] {
+  return [
+    run.runId,
+    run.workflowId,
+    run.nodeId,
+    run.deliveryId,
+    run.item.repository,
+    run.item.number,
+    Number(run.item.pullRequest),
+    run.item.title,
+    Number(run.causedByBot),
+    run.startedAt,
+  ];
 }
 
 const WAITING_SELECT = `

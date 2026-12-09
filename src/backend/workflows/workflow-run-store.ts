@@ -32,6 +32,7 @@ import {
 } from "../database/database-rows";
 import { workflowsGoToRust } from "../database/workflows-route";
 import { webhookReceiptCutoff } from "../webhook-route-store";
+import type { RustWrite } from "./workflow-github-store";
 import { workflowTransaction } from "./workflow-transaction";
 
 type Bound = string | number | null;
@@ -132,19 +133,35 @@ export class WorkflowRunStore {
     this.#createId = options.createId ?? (() => crypto.randomUUID());
   }
 
+  /**
+   * `created` is the TS callback that adds more rows in the same transaction. `follow` is the same writes as Rust
+   * calls (built from the new run id): with it, the whole start is ONE Rust transaction; without it, a start that has a
+   * `created` callback stays on the TS path.
+   */
   startRun(
     input: NewWorkflowRun,
     now = new Date(),
     created?: (run: StoredWorkflowRun) => void,
+    follow?: (run: { id: string; startedAt: string }) => readonly RustWrite[],
   ): { run: StoredWorkflowRun; created: boolean } {
-    // A caller that adds more rows in the same transaction (`created`) stays on the TS path; without one the whole
-    // start is one Rust transaction.
-    const rust = created === undefined ? workflowsGoToRust(this.#database) : null;
+    const rust = created === undefined || follow !== undefined ? workflowsGoToRust(this.#database) : null;
     if (rust) {
-      const result = rust.call<{ created: boolean; runId: string }>("db:workflows.startRun", {
+      // Like TS, take an id only for a new run: a repeat of an idempotency key answers the stored run.
+      const known = this.#get(
+        "runIdByKey",
+        "SELECT run_id FROM workflow_runs WHERE workflow_id = ? AND idempotency_key = ?",
+        [input.workflowId, input.idempotencyKey],
+      );
+      if (known) {
+        const run = this.run(requiredStringColumn(known, "run_id"));
+        if (run) return { run, created: false };
+      }
+      const runId = this.#createId();
+      const startedAt = now.toISOString();
+      const result = rust.call<{ created: boolean; runId: string }>("db:workflows.startRunWith", {
         workflowId: input.workflowId,
         idempotencyKey: input.idempotencyKey,
-        runId: this.#createId(),
+        runId,
         triggerNodeId: input.triggerNodeId,
         fromNodeId: input.fromNodeId,
         source: input.source,
@@ -152,7 +169,8 @@ export class WorkflowRunStore {
         revision: input.revision,
         graphJson: JSON.stringify(input.graph),
         payload: input.payload,
-        now: now.toISOString(),
+        now: startedAt,
+        after: follow ? follow({ id: runId, startedAt }) : [],
       });
       const run = this.run(result.runId);
       if (!run) throw new Error("A new workflow run was not stored.");
@@ -216,14 +234,18 @@ export class WorkflowRunStore {
     );
   }
 
+  /** The Rust call of `addWebhookReceipt` (takes the receipt id now). */
+  receiptWrite(receipt: WorkflowWebhookReceipt): RustWrite {
+    return {
+      op: "addReceipt",
+      input: { ...receipt, receiptId: this.#createId(), cutoff: webhookReceiptCutoff(receipt.receivedAt) },
+    };
+  }
+
   addWebhookReceipt(receipt: WorkflowWebhookReceipt): void {
     const rust = workflowsGoToRust(this.#database);
     if (rust) {
-      rust.call("db:workflows.addReceipt", {
-        ...receipt,
-        receiptId: this.#createId(),
-        cutoff: webhookReceiptCutoff(receipt.receivedAt),
-      });
+      rust.call("db:workflows.addReceipt", this.receiptWrite(receipt).input);
       return;
     }
     this.#transaction(() => {
@@ -405,7 +427,19 @@ export class WorkflowRunStore {
   addStep(input: NewWorkflowStep, now = new Date()): StoredWorkflowStep {
     const rust = workflowsGoToRust(this.#database);
     if (rust) {
-      const row = rust.call<unknown>("db:workflows.addStep", {
+      const row = rust.call<unknown>("db:workflows.addStep", this.stepWrite(input, now).input);
+      const stored = databaseRow(row);
+      if (!stored) throw new Error("A new workflow step was not stored.");
+      return toStep(stored);
+    }
+    return this.#addStepTs(input, now);
+  }
+
+  /** The Rust call of `addStep` (takes the step id now). */
+  stepWrite(input: NewWorkflowStep, now: Date): RustWrite {
+    return {
+      op: "addStep",
+      input: {
         stepId: this.#createId(),
         workflowId: input.workflowId,
         runId: input.runId,
@@ -421,11 +455,11 @@ export class WorkflowRunStore {
         branch: input.branch ?? null,
         error: input.error ?? null,
         now: now.toISOString(),
-      });
-      const stored = databaseRow(row);
-      if (!stored) throw new Error("A new workflow step was not stored.");
-      return toStep(stored);
-    }
+      },
+    };
+  }
+
+  #addStepTs(input: NewWorkflowStep, now: Date): StoredWorkflowStep {
     return this.#transaction(() => {
       const db = this.#database.connection;
       const existing = databaseRow(

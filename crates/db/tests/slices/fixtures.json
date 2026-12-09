@@ -109496,5 +109496,1252 @@
     }
    }
   ]
+ },
+ {
+  "name": "workflow-github",
+  "steps": [
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO workflows (workflow_id, title, paused, created_at, updated_at) VALUES ('w1', 'One', 0, ?, ?)",
+    "params": [
+     "2026-11-01T08:00:00.000Z",
+     "2026-11-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO workflow_nodes (workflow_id, node_id, position, kind, x, y, fields_json) VALUES ('w1', ?, ?, 'trigger', 0, 0, '{}')",
+    "params": [
+     "t1",
+     0
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO workflow_nodes (workflow_id, node_id, position, kind, x, y, fields_json) VALUES ('w1', ?, ?, 'trigger', 0, 0, '{}')",
+    "params": [
+     "t2",
+     1
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.startRunWith",
+    "params": {
+     "workflowId": "w1",
+     "idempotencyKey": "g1",
+     "runId": "gh-id-0001",
+     "triggerNodeId": "t1",
+     "fromNodeId": null,
+     "source": "github",
+     "scheduledFor": null,
+     "revision": 2,
+     "graphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+     "payload": "p",
+     "now": "2026-11-01T09:00:00.000Z",
+     "after": [
+      {
+       "op": "addRunVersion",
+       "input": {
+        "workflowId": "w1",
+        "revision": 2,
+        "graphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+        "versionId": "gh-id-0002",
+        "now": "2026-11-01T09:00:00.000Z",
+        "maxVersions": 50
+       }
+      },
+      {
+       "op": "addStep",
+       "input": {
+        "stepId": "gh-id-0003",
+        "workflowId": "w1",
+        "runId": "gh-id-0001",
+        "nodeId": "n1",
+        "requestId": "gh-id-0001:n1:reused",
+        "kind": "llm",
+        "agentId": null,
+        "status": "done",
+        "input": "in",
+        "settingsJson": null,
+        "sourcesJson": null,
+        "output": "old",
+        "branch": null,
+        "error": null,
+        "now": "2026-11-01T09:00:00.000Z"
+       }
+      },
+      {
+       "op": "q",
+       "input": {
+        "op": "ghAddRun",
+        "args": [
+         "gh-id-0001",
+         "w1",
+         "t1",
+         "g1",
+         "o/r",
+         7,
+         1,
+         "Fix ✓",
+         1,
+         "2026-11-01T09:00:00.000Z"
+        ]
+       }
+      },
+      {
+       "op": "ghAddDelivery",
+       "input": {
+        "args": [
+         "w1",
+         "t1",
+         "g1",
+         "pr.opened",
+         "o/r",
+         7,
+         1,
+         "Fix ✓",
+         "2026-11-01T09:00:00.000Z",
+         "started",
+         null,
+         "gh-id-0001",
+         null,
+         1
+        ],
+        "workflowId": "w1",
+        "nodeId": "t1",
+        "limit": 50
+       }
+      }
+     ]
+    },
+    "result": {
+     "created": true,
+     "runId": "gh-id-0001"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.startRunWith",
+    "params": {
+     "workflowId": "w1",
+     "idempotencyKey": "g1",
+     "runId": "gh-id-0004",
+     "triggerNodeId": "t1",
+     "fromNodeId": null,
+     "source": "github",
+     "scheduledFor": null,
+     "revision": 2,
+     "graphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+     "payload": "p",
+     "now": "2026-11-01T09:00:00.000Z",
+     "after": [
+      {
+       "op": "addRunVersion",
+       "input": {
+        "workflowId": "w1",
+        "revision": 2,
+        "graphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+        "versionId": "gh-id-0005",
+        "now": "2026-11-01T09:00:00.000Z",
+        "maxVersions": 50
+       }
+      },
+      {
+       "op": "addStep",
+       "input": {
+        "stepId": "gh-id-0006",
+        "workflowId": "w1",
+        "runId": "gh-id-0004",
+        "nodeId": "n1",
+        "requestId": "gh-id-0004:n1:reused",
+        "kind": "llm",
+        "agentId": null,
+        "status": "done",
+        "input": "in",
+        "settingsJson": null,
+        "sourcesJson": null,
+        "output": "old",
+        "branch": null,
+        "error": null,
+        "now": "2026-11-01T09:00:00.000Z"
+       }
+      },
+      {
+       "op": "q",
+       "input": {
+        "op": "ghAddRun",
+        "args": [
+         "gh-id-0004",
+         "w1",
+         "t1",
+         "g1",
+         "o/r",
+         7,
+         1,
+         "Fix ✓",
+         1,
+         "2026-11-01T09:00:00.000Z"
+        ]
+       }
+      },
+      {
+       "op": "ghAddDelivery",
+       "input": {
+        "args": [
+         "w1",
+         "t1",
+         "g1",
+         "pr.opened",
+         "o/r",
+         7,
+         1,
+         "Fix ✓",
+         "2026-11-01T09:00:00.000Z",
+         "started",
+         null,
+         "gh-id-0004",
+         null,
+         1
+        ],
+        "workflowId": "w1",
+        "nodeId": "t1",
+        "limit": 50
+       }
+      }
+     ]
+    },
+    "result": {
+     "created": false,
+     "runId": "gh-id-0001"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.startRunWith",
+    "params": {
+     "workflowId": "w1",
+     "idempotencyKey": "h1",
+     "runId": "gh-id-0004",
+     "triggerNodeId": "t1",
+     "fromNodeId": null,
+     "source": "webhook",
+     "scheduledFor": null,
+     "revision": 3,
+     "graphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+     "payload": "p",
+     "now": "2026-11-01T09:05:00.000Z",
+     "after": [
+      {
+       "op": "addRunVersion",
+       "input": {
+        "workflowId": "w1",
+        "revision": 3,
+        "graphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+        "versionId": "gh-id-0005",
+        "now": "2026-11-01T09:05:00.000Z",
+        "maxVersions": 50
+       }
+      },
+      {
+       "op": "addStep",
+       "input": {
+        "stepId": "gh-id-0006",
+        "workflowId": "w1",
+        "runId": "gh-id-0004",
+        "nodeId": "n1",
+        "requestId": "gh-id-0004:n1:reused",
+        "kind": "llm",
+        "agentId": null,
+        "status": "done",
+        "input": "in",
+        "settingsJson": null,
+        "sourcesJson": null,
+        "output": "old",
+        "branch": null,
+        "error": null,
+        "now": "2026-11-01T09:05:00.000Z"
+       }
+      },
+      {
+       "op": "addReceipt",
+       "input": {
+        "workflowId": "w1",
+        "nodeId": "t1",
+        "deliveryId": "h1",
+        "status": "started",
+        "reason": null,
+        "runId": "gh-id-0004",
+        "receivedAt": "2026-11-01T09:05:00.000Z",
+        "receiptId": "gh-id-0007",
+        "cutoff": "2026-10-25T09:05:00.000Z"
+       }
+      }
+     ]
+    },
+    "result": {
+     "created": true,
+     "runId": "gh-id-0004"
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "workflow_runs": [
+      {
+       "run_id": "gh-id-0001",
+       "workflow_id": "w1",
+       "number": 1,
+       "trigger_node_id": "t1",
+       "source": "github",
+       "idempotency_key": "g1",
+       "graph_revision": 2,
+       "payload": "p",
+       "status": "running",
+       "started_at": "2026-11-01T09:00:00.000Z"
+      },
+      {
+       "run_id": "gh-id-0004",
+       "workflow_id": "w1",
+       "number": 2,
+       "trigger_node_id": "t1",
+       "source": "webhook",
+       "idempotency_key": "h1",
+       "graph_revision": 3,
+       "payload": "p",
+       "status": "running",
+       "started_at": "2026-11-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_steps": [
+      {
+       "step_id": "gh-id-0003",
+       "run_id": "gh-id-0001",
+       "node_id": "n1",
+       "attempt": 1,
+       "request_id": "gh-id-0001:n1:reused",
+       "kind": "llm",
+       "status": "done",
+       "output": "old",
+       "started_at": "2026-11-01T09:00:00.000Z",
+       "ended_at": "2026-11-01T09:00:00.000Z"
+      },
+      {
+       "step_id": "gh-id-0006",
+       "run_id": "gh-id-0004",
+       "node_id": "n1",
+       "attempt": 1,
+       "request_id": "gh-id-0004:n1:reused",
+       "kind": "llm",
+       "status": "done",
+       "output": "old",
+       "started_at": "2026-11-01T09:05:00.000Z",
+       "ended_at": "2026-11-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_versions": [
+      {
+       "version_id": "gh-id-0002",
+       "workflow_id": "w1",
+       "graph_revision": 2,
+       "kind": "run",
+       "created_at": "2026-11-01T09:00:00.000Z"
+      },
+      {
+       "version_id": "gh-id-0005",
+       "workflow_id": "w1",
+       "graph_revision": 3,
+       "kind": "run",
+       "created_at": "2026-11-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_webhook_receipts": [
+      {
+       "receipt_id": "gh-id-0007",
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "h1",
+       "status": "started",
+       "reason": null,
+       "run_id": "gh-id-0004",
+       "received_at": "2026-11-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_github_deliveries": [
+      {
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "g1",
+       "event": "pr.opened",
+       "repository": "o/r",
+       "number": 7,
+       "pull_request": 1,
+       "title": "Fix ✓",
+       "received_at": "2026-11-01T09:00:00.000Z",
+       "outcome": "started",
+       "reason": null,
+       "run_id": "gh-id-0001",
+       "payload": null,
+       "caused_by_bot": 1
+      }
+     ],
+     "workflow_github_runs": [
+      {
+       "run_id": "gh-id-0001",
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "g1",
+       "repository": "o/r",
+       "number": 7,
+       "pull_request": 1,
+       "title": "Fix ✓",
+       "caused_by_bot": 1,
+       "started_at": "2026-11-01T09:00:00.000Z"
+      }
+     ],
+     "workflow_github_actions": []
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.ghAddDelivery",
+    "params": {
+     "args": [
+      "w1",
+      "t1",
+      "d-wait",
+      "pr.opened",
+      "o/r",
+      7,
+      1,
+      "Fix ✓",
+      "2026-11-01T10:00:00.000Z",
+      "waiting",
+      null,
+      null,
+      "{\"a\":1}",
+      0
+     ],
+     "workflowId": "w1",
+     "nodeId": "t1",
+     "limit": 50
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.ghAddDelivery",
+    "params": {
+     "args": [
+      "w1",
+      "t1",
+      "d-wait",
+      "pr.opened",
+      "o/r",
+      7,
+      1,
+      "Fix ✓",
+      "2026-11-01T10:00:00.000Z",
+      "waiting",
+      null,
+      null,
+      "{\"a\":1}",
+      0
+     ],
+     "workflowId": "w1",
+     "nodeId": "t1",
+     "limit": 50
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.ghAddDelivery",
+    "params": {
+     "args": [
+      "w1",
+      "t1",
+      "d-two",
+      "pr.opened",
+      "o/r",
+      7,
+      1,
+      "Fix ✓",
+      "2026-11-01T10:01:00.000Z",
+      "waiting",
+      null,
+      null,
+      "{\"a\":1}",
+      0
+     ],
+     "workflowId": "w1",
+     "nodeId": "t1",
+     "limit": 50
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.ghEndWaiting",
+    "params": {
+     "args": [
+      "skipped",
+      "filter",
+      null,
+      "w1",
+      "t1",
+      "d-wait"
+     ],
+     "workflowId": "w1",
+     "nodeId": "t1",
+     "limit": 50
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.ghEndWaiting",
+    "params": {
+     "args": [
+      "skipped",
+      "self",
+      null,
+      "w1",
+      "t1",
+      "d-wait"
+     ],
+     "workflowId": "w1",
+     "nodeId": "t1",
+     "limit": 50
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "workflow_runs": [
+      {
+       "run_id": "gh-id-0001",
+       "workflow_id": "w1",
+       "number": 1,
+       "trigger_node_id": "t1",
+       "source": "github",
+       "idempotency_key": "g1",
+       "graph_revision": 2,
+       "payload": "p",
+       "status": "running",
+       "started_at": "2026-11-01T09:00:00.000Z"
+      },
+      {
+       "run_id": "gh-id-0004",
+       "workflow_id": "w1",
+       "number": 2,
+       "trigger_node_id": "t1",
+       "source": "webhook",
+       "idempotency_key": "h1",
+       "graph_revision": 3,
+       "payload": "p",
+       "status": "running",
+       "started_at": "2026-11-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_steps": [
+      {
+       "step_id": "gh-id-0003",
+       "run_id": "gh-id-0001",
+       "node_id": "n1",
+       "attempt": 1,
+       "request_id": "gh-id-0001:n1:reused",
+       "kind": "llm",
+       "status": "done",
+       "output": "old",
+       "started_at": "2026-11-01T09:00:00.000Z",
+       "ended_at": "2026-11-01T09:00:00.000Z"
+      },
+      {
+       "step_id": "gh-id-0006",
+       "run_id": "gh-id-0004",
+       "node_id": "n1",
+       "attempt": 1,
+       "request_id": "gh-id-0004:n1:reused",
+       "kind": "llm",
+       "status": "done",
+       "output": "old",
+       "started_at": "2026-11-01T09:05:00.000Z",
+       "ended_at": "2026-11-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_versions": [
+      {
+       "version_id": "gh-id-0002",
+       "workflow_id": "w1",
+       "graph_revision": 2,
+       "kind": "run",
+       "created_at": "2026-11-01T09:00:00.000Z"
+      },
+      {
+       "version_id": "gh-id-0005",
+       "workflow_id": "w1",
+       "graph_revision": 3,
+       "kind": "run",
+       "created_at": "2026-11-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_webhook_receipts": [
+      {
+       "receipt_id": "gh-id-0007",
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "h1",
+       "status": "started",
+       "reason": null,
+       "run_id": "gh-id-0004",
+       "received_at": "2026-11-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_github_deliveries": [
+      {
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "d-two",
+       "event": "pr.opened",
+       "repository": "o/r",
+       "number": 7,
+       "pull_request": 1,
+       "title": "Fix ✓",
+       "received_at": "2026-11-01T10:01:00.000Z",
+       "outcome": "waiting",
+       "reason": null,
+       "run_id": null,
+       "payload": "{\"a\":1}",
+       "caused_by_bot": 0
+      },
+      {
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "d-wait",
+       "event": "pr.opened",
+       "repository": "o/r",
+       "number": 7,
+       "pull_request": 1,
+       "title": "Fix ✓",
+       "received_at": "2026-11-01T10:00:00.000Z",
+       "outcome": "skipped",
+       "reason": "filter",
+       "run_id": null,
+       "payload": null,
+       "caused_by_bot": 0
+      },
+      {
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "g1",
+       "event": "pr.opened",
+       "repository": "o/r",
+       "number": 7,
+       "pull_request": 1,
+       "title": "Fix ✓",
+       "received_at": "2026-11-01T09:00:00.000Z",
+       "outcome": "started",
+       "reason": null,
+       "run_id": "gh-id-0001",
+       "payload": null,
+       "caused_by_bot": 1
+      }
+     ],
+     "workflow_github_runs": [
+      {
+       "run_id": "gh-id-0001",
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "g1",
+       "repository": "o/r",
+       "number": 7,
+       "pull_request": 1,
+       "title": "Fix ✓",
+       "caused_by_bot": 1,
+       "started_at": "2026-11-01T09:00:00.000Z"
+      }
+     ],
+     "workflow_github_actions": []
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.ghAddOffline",
+    "params": {
+     "triggers": [
+      {
+       "workflowId": "w1",
+       "nodeId": "t1",
+       "event": "pr.opened"
+      },
+      {
+       "workflowId": "w1",
+       "nodeId": "t2",
+       "event": "issue.opened"
+      }
+     ],
+     "from": "2026-11-01T11:00:00.000Z",
+     "to": "2026-11-01T11:00:30.000Z",
+     "mergeMs": 120000,
+     "limit": 50
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.ghAddOffline",
+    "params": {
+     "triggers": [
+      {
+       "workflowId": "w1",
+       "nodeId": "t1",
+       "event": "pr.opened"
+      },
+      {
+       "workflowId": "w1",
+       "nodeId": "t2",
+       "event": "issue.opened"
+      }
+     ],
+     "from": "2026-11-01T11:01:00.000Z",
+     "to": "2026-11-01T11:01:30.000Z",
+     "mergeMs": 120000,
+     "limit": 50
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.ghAddOffline",
+    "params": {
+     "triggers": [
+      {
+       "workflowId": "w1",
+       "nodeId": "t1",
+       "event": "pr.opened"
+      },
+      {
+       "workflowId": "w1",
+       "nodeId": "t2",
+       "event": "issue.opened"
+      }
+     ],
+     "from": "2026-11-01T11:10:00.000Z",
+     "to": "2026-11-01T11:10:30.000Z",
+     "mergeMs": 120000,
+     "limit": 50
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "workflow_runs": [
+      {
+       "run_id": "gh-id-0001",
+       "workflow_id": "w1",
+       "number": 1,
+       "trigger_node_id": "t1",
+       "source": "github",
+       "idempotency_key": "g1",
+       "graph_revision": 2,
+       "payload": "p",
+       "status": "running",
+       "started_at": "2026-11-01T09:00:00.000Z"
+      },
+      {
+       "run_id": "gh-id-0004",
+       "workflow_id": "w1",
+       "number": 2,
+       "trigger_node_id": "t1",
+       "source": "webhook",
+       "idempotency_key": "h1",
+       "graph_revision": 3,
+       "payload": "p",
+       "status": "running",
+       "started_at": "2026-11-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_steps": [
+      {
+       "step_id": "gh-id-0003",
+       "run_id": "gh-id-0001",
+       "node_id": "n1",
+       "attempt": 1,
+       "request_id": "gh-id-0001:n1:reused",
+       "kind": "llm",
+       "status": "done",
+       "output": "old",
+       "started_at": "2026-11-01T09:00:00.000Z",
+       "ended_at": "2026-11-01T09:00:00.000Z"
+      },
+      {
+       "step_id": "gh-id-0006",
+       "run_id": "gh-id-0004",
+       "node_id": "n1",
+       "attempt": 1,
+       "request_id": "gh-id-0004:n1:reused",
+       "kind": "llm",
+       "status": "done",
+       "output": "old",
+       "started_at": "2026-11-01T09:05:00.000Z",
+       "ended_at": "2026-11-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_versions": [
+      {
+       "version_id": "gh-id-0002",
+       "workflow_id": "w1",
+       "graph_revision": 2,
+       "kind": "run",
+       "created_at": "2026-11-01T09:00:00.000Z"
+      },
+      {
+       "version_id": "gh-id-0005",
+       "workflow_id": "w1",
+       "graph_revision": 3,
+       "kind": "run",
+       "created_at": "2026-11-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_webhook_receipts": [
+      {
+       "receipt_id": "gh-id-0007",
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "h1",
+       "status": "started",
+       "reason": null,
+       "run_id": "gh-id-0004",
+       "received_at": "2026-11-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_github_deliveries": [
+      {
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "d-two",
+       "event": "pr.opened",
+       "repository": "o/r",
+       "number": 7,
+       "pull_request": 1,
+       "title": "Fix ✓",
+       "received_at": "2026-11-01T10:01:00.000Z",
+       "outcome": "waiting",
+       "reason": null,
+       "run_id": null,
+       "payload": "{\"a\":1}",
+       "caused_by_bot": 0
+      },
+      {
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "d-wait",
+       "event": "pr.opened",
+       "repository": "o/r",
+       "number": 7,
+       "pull_request": 1,
+       "title": "Fix ✓",
+       "received_at": "2026-11-01T10:00:00.000Z",
+       "outcome": "skipped",
+       "reason": "filter",
+       "run_id": null,
+       "payload": null,
+       "caused_by_bot": 0
+      },
+      {
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "g1",
+       "event": "pr.opened",
+       "repository": "o/r",
+       "number": 7,
+       "pull_request": 1,
+       "title": "Fix ✓",
+       "received_at": "2026-11-01T09:00:00.000Z",
+       "outcome": "started",
+       "reason": null,
+       "run_id": "gh-id-0001",
+       "payload": null,
+       "caused_by_bot": 1
+      },
+      {
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "offline:2026-11-01T11:00:00.000Z",
+       "event": "pr.opened",
+       "repository": null,
+       "number": null,
+       "pull_request": null,
+       "title": null,
+       "received_at": "2026-11-01T11:01:30.000Z",
+       "outcome": "skipped",
+       "reason": "offline",
+       "run_id": null,
+       "payload": null,
+       "caused_by_bot": 0
+      },
+      {
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "offline:2026-11-01T11:10:00.000Z",
+       "event": "pr.opened",
+       "repository": null,
+       "number": null,
+       "pull_request": null,
+       "title": null,
+       "received_at": "2026-11-01T11:10:30.000Z",
+       "outcome": "skipped",
+       "reason": "offline",
+       "run_id": null,
+       "payload": null,
+       "caused_by_bot": 0
+      },
+      {
+       "workflow_id": "w1",
+       "node_id": "t2",
+       "delivery_id": "offline:2026-11-01T11:00:00.000Z",
+       "event": "issue.opened",
+       "repository": null,
+       "number": null,
+       "pull_request": null,
+       "title": null,
+       "received_at": "2026-11-01T11:01:30.000Z",
+       "outcome": "skipped",
+       "reason": "offline",
+       "run_id": null,
+       "payload": null,
+       "caused_by_bot": 0
+      },
+      {
+       "workflow_id": "w1",
+       "node_id": "t2",
+       "delivery_id": "offline:2026-11-01T11:10:00.000Z",
+       "event": "issue.opened",
+       "repository": null,
+       "number": null,
+       "pull_request": null,
+       "title": null,
+       "received_at": "2026-11-01T11:10:30.000Z",
+       "outcome": "skipped",
+       "reason": "offline",
+       "run_id": null,
+       "payload": null,
+       "caused_by_bot": 0
+      }
+     ],
+     "workflow_github_runs": [
+      {
+       "run_id": "gh-id-0001",
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "g1",
+       "repository": "o/r",
+       "number": 7,
+       "pull_request": 1,
+       "title": "Fix ✓",
+       "caused_by_bot": 1,
+       "started_at": "2026-11-01T09:00:00.000Z"
+      }
+     ],
+     "workflow_github_actions": []
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.q",
+    "params": {
+     "op": "ghStartAction",
+     "args": [
+      "k1",
+      "w1",
+      null,
+      "s1",
+      "o/r",
+      7,
+      "comment",
+      "a\nb",
+      "2026-11-01T12:00:00.000Z",
+      "2026-11-01T12:00:00.000Z"
+     ]
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.q",
+    "params": {
+     "op": "ghFinishAction",
+     "args": [
+      null,
+      "a\nb\nc",
+      "2026-11-01T12:05:00.000Z",
+      "k1"
+     ]
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.q",
+    "params": {
+     "op": "ghStartAction",
+     "args": [
+      "k2",
+      "w1",
+      null,
+      "s2",
+      "o/r",
+      null,
+      "pr",
+      null,
+      "2026-11-01T12:05:00.000Z",
+      "2026-11-01T12:05:00.000Z"
+     ]
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.q",
+    "params": {
+     "op": "ghDropAction",
+     "args": [
+      "k2"
+     ]
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "workflow_runs": [
+      {
+       "run_id": "gh-id-0001",
+       "workflow_id": "w1",
+       "number": 1,
+       "trigger_node_id": "t1",
+       "source": "github",
+       "idempotency_key": "g1",
+       "graph_revision": 2,
+       "payload": "p",
+       "status": "running",
+       "started_at": "2026-11-01T09:00:00.000Z"
+      },
+      {
+       "run_id": "gh-id-0004",
+       "workflow_id": "w1",
+       "number": 2,
+       "trigger_node_id": "t1",
+       "source": "webhook",
+       "idempotency_key": "h1",
+       "graph_revision": 3,
+       "payload": "p",
+       "status": "running",
+       "started_at": "2026-11-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_steps": [
+      {
+       "step_id": "gh-id-0003",
+       "run_id": "gh-id-0001",
+       "node_id": "n1",
+       "attempt": 1,
+       "request_id": "gh-id-0001:n1:reused",
+       "kind": "llm",
+       "status": "done",
+       "output": "old",
+       "started_at": "2026-11-01T09:00:00.000Z",
+       "ended_at": "2026-11-01T09:00:00.000Z"
+      },
+      {
+       "step_id": "gh-id-0006",
+       "run_id": "gh-id-0004",
+       "node_id": "n1",
+       "attempt": 1,
+       "request_id": "gh-id-0004:n1:reused",
+       "kind": "llm",
+       "status": "done",
+       "output": "old",
+       "started_at": "2026-11-01T09:05:00.000Z",
+       "ended_at": "2026-11-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_versions": [
+      {
+       "version_id": "gh-id-0002",
+       "workflow_id": "w1",
+       "graph_revision": 2,
+       "kind": "run",
+       "created_at": "2026-11-01T09:00:00.000Z"
+      },
+      {
+       "version_id": "gh-id-0005",
+       "workflow_id": "w1",
+       "graph_revision": 3,
+       "kind": "run",
+       "created_at": "2026-11-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_webhook_receipts": [
+      {
+       "receipt_id": "gh-id-0007",
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "h1",
+       "status": "started",
+       "reason": null,
+       "run_id": "gh-id-0004",
+       "received_at": "2026-11-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_github_deliveries": [
+      {
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "d-two",
+       "event": "pr.opened",
+       "repository": "o/r",
+       "number": 7,
+       "pull_request": 1,
+       "title": "Fix ✓",
+       "received_at": "2026-11-01T10:01:00.000Z",
+       "outcome": "waiting",
+       "reason": null,
+       "run_id": null,
+       "payload": "{\"a\":1}",
+       "caused_by_bot": 0
+      },
+      {
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "d-wait",
+       "event": "pr.opened",
+       "repository": "o/r",
+       "number": 7,
+       "pull_request": 1,
+       "title": "Fix ✓",
+       "received_at": "2026-11-01T10:00:00.000Z",
+       "outcome": "skipped",
+       "reason": "filter",
+       "run_id": null,
+       "payload": null,
+       "caused_by_bot": 0
+      },
+      {
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "g1",
+       "event": "pr.opened",
+       "repository": "o/r",
+       "number": 7,
+       "pull_request": 1,
+       "title": "Fix ✓",
+       "received_at": "2026-11-01T09:00:00.000Z",
+       "outcome": "started",
+       "reason": null,
+       "run_id": "gh-id-0001",
+       "payload": null,
+       "caused_by_bot": 1
+      },
+      {
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "offline:2026-11-01T11:00:00.000Z",
+       "event": "pr.opened",
+       "repository": null,
+       "number": null,
+       "pull_request": null,
+       "title": null,
+       "received_at": "2026-11-01T11:01:30.000Z",
+       "outcome": "skipped",
+       "reason": "offline",
+       "run_id": null,
+       "payload": null,
+       "caused_by_bot": 0
+      },
+      {
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "offline:2026-11-01T11:10:00.000Z",
+       "event": "pr.opened",
+       "repository": null,
+       "number": null,
+       "pull_request": null,
+       "title": null,
+       "received_at": "2026-11-01T11:10:30.000Z",
+       "outcome": "skipped",
+       "reason": "offline",
+       "run_id": null,
+       "payload": null,
+       "caused_by_bot": 0
+      },
+      {
+       "workflow_id": "w1",
+       "node_id": "t2",
+       "delivery_id": "offline:2026-11-01T11:00:00.000Z",
+       "event": "issue.opened",
+       "repository": null,
+       "number": null,
+       "pull_request": null,
+       "title": null,
+       "received_at": "2026-11-01T11:01:30.000Z",
+       "outcome": "skipped",
+       "reason": "offline",
+       "run_id": null,
+       "payload": null,
+       "caused_by_bot": 0
+      },
+      {
+       "workflow_id": "w1",
+       "node_id": "t2",
+       "delivery_id": "offline:2026-11-01T11:10:00.000Z",
+       "event": "issue.opened",
+       "repository": null,
+       "number": null,
+       "pull_request": null,
+       "title": null,
+       "received_at": "2026-11-01T11:10:30.000Z",
+       "outcome": "skipped",
+       "reason": "offline",
+       "run_id": null,
+       "payload": null,
+       "caused_by_bot": 0
+      }
+     ],
+     "workflow_github_runs": [
+      {
+       "run_id": "gh-id-0001",
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "g1",
+       "repository": "o/r",
+       "number": 7,
+       "pull_request": 1,
+       "title": "Fix ✓",
+       "caused_by_bot": 1,
+       "started_at": "2026-11-01T09:00:00.000Z"
+      }
+     ],
+     "workflow_github_actions": [
+      {
+       "action_key": "k1",
+       "workflow_id": "w1",
+       "run_id": null,
+       "step_id": "s1",
+       "repository": "o/r",
+       "number": 7,
+       "action": "comment",
+       "status": "done",
+       "object_id": "a\nb\nc",
+       "created_at": "2026-11-01T12:00:00.000Z",
+       "updated_at": "2026-11-01T12:05:00.000Z"
+      }
+     ]
+    }
+   }
+  ]
  }
 ]

@@ -37,6 +37,7 @@ import {
   requiredStringColumn,
 } from "../database/database-rows";
 import { workflowsGoToRust } from "../database/workflows-route";
+import type { RustWrite } from "./workflow-github-store";
 import { nodeTimezone } from "./workflow-graph";
 import { workflowTransaction } from "./workflow-transaction";
 
@@ -349,17 +350,25 @@ export class WorkflowStore {
     });
   }
 
-  addRunVersion(workflowId: string, revision: number, graph: WorkflowGraph, now = new Date()): void {
-    const rust = workflowsGoToRust(this.#database);
-    if (rust) {
-      rust.call("db:workflows.addRunVersion", {
+  /** The Rust call of `addRunVersion` (takes the version id now). */
+  runVersionWrite(workflowId: string, revision: number, graph: WorkflowGraph, now: Date): RustWrite {
+    return {
+      op: "addRunVersion",
+      input: {
         workflowId,
         revision,
         graphJson: JSON.stringify(graph),
         versionId: this.#createId(),
         now: now.toISOString(),
         maxVersions: WORKFLOW_MAX_VERSIONS,
-      });
+      },
+    };
+  }
+
+  addRunVersion(workflowId: string, revision: number, graph: WorkflowGraph, now = new Date()): void {
+    const rust = workflowsGoToRust(this.#database);
+    if (rust) {
+      rust.call("db:workflows.addRunVersion", this.runVersionWrite(workflowId, revision, graph, now).input);
       return;
     }
     const newest = databaseRow(

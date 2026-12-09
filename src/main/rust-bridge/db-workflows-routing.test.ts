@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { CodeBotDatabase } from "../../backend/codebot-database";
 import { withTransaction } from "../../backend/database/sqlite-transaction";
 import { setWorkflowsRust } from "../../backend/database/workflows-route";
+import { WorkflowGitHubStore } from "../../backend/workflows/workflow-github-store";
 import { WorkflowRunStore } from "../../backend/workflows/workflow-run-store";
 import { WorkflowStore } from "../../backend/workflows/workflow-store";
 import { createSyncRustDb, resolveMainDbBinary, type SyncRustDb } from "./db-sync";
@@ -287,6 +288,157 @@ describe.skipIf(!existsSync(binary))("workflow store routing rule (CODEBOT_RUST_
     ];
   }
 
+  /** The composite start (run + version + reused step + GitHub run and delivery) and the GitHub store, like `begin`. */
+  function githubWork(database: CodeBotDatabase): unknown[] {
+    let counter = 0;
+    const createId = () => `rid-${String(++counter).padStart(4, "0")}`;
+    const runs = new WorkflowRunStore({ database, createId });
+    const versions = new WorkflowStore({ database, createId, nextDueAt: (() => null) as never });
+    const github = new WorkflowGitHubStore({ database });
+    const at = (minutes: number) => new Date(Date.parse(AT) + minutes * 60_000);
+    database.connection
+      .prepare(
+        "INSERT INTO workflows (workflow_id, title, paused, created_at, updated_at) VALUES ('w1', 'One', 0, ?, ?)",
+      )
+      .run(AT, AT);
+    database.connection
+      .prepare(
+        "INSERT INTO workflow_nodes (workflow_id, node_id, position, kind, x, y, fields_json) VALUES ('w1', 't1', 0, 'trigger', 0, 0, '{}')",
+      )
+      .run();
+    const item = { repository: "o/r", number: 7, pullRequest: true, title: "T" };
+    const start = (key: string, revision: number, when: Date) => {
+      const g = { nodes: [node("t1", "trigger", 0, { trigger: "manual" })], edges: [], strokes: [] };
+      const reused = (runId: string) => ({
+        workflowId: "w1",
+        runId,
+        nodeId: "n1",
+        kind: "llm" as const,
+        requestId: `${runId}:n1:reused`,
+        agentId: null,
+        status: "done" as const,
+        input: "in",
+        settings: null,
+        sources: null,
+        output: "old",
+        branch: null,
+      });
+      const delivery = (runId: string) => ({
+        workflowId: "w1",
+        nodeId: "t1",
+        deliveryId: key,
+        event: "pr.opened" as const,
+        item,
+        receivedAt: when.toISOString(),
+        outcome: "started" as const,
+        reason: null,
+        runId,
+        payload: null,
+        causedByBot: true,
+      });
+      return runs.startRun(
+        {
+          workflowId: "w1",
+          triggerNodeId: "t1",
+          fromNodeId: null,
+          source: "github",
+          scheduledFor: null,
+          idempotencyKey: key,
+          revision,
+          graph: g as never,
+          payload: "p",
+        },
+        when,
+        (run) => {
+          versions.addRunVersion("w1", revision, g as never, when);
+          runs.addStep(reused(run.id) as never, when);
+          github.addRun({
+            runId: run.id,
+            workflowId: "w1",
+            nodeId: "t1",
+            deliveryId: key,
+            item,
+            causedByBot: true,
+            startedAt: run.startedAt,
+          });
+          github.addDelivery(delivery(run.id));
+        },
+        (run) => [
+          versions.runVersionWrite("w1", revision, g as never, when),
+          runs.stepWrite(reused(run.id) as never, when),
+          github.runWrite({
+            runId: run.id,
+            workflowId: "w1",
+            nodeId: "t1",
+            deliveryId: key,
+            item,
+            causedByBot: true,
+            startedAt: run.startedAt,
+          }),
+          github.deliveryWrite(delivery(run.id)),
+        ],
+      );
+    };
+    const first = start("g1", 1, at(0));
+    const again = start("g1", 1, at(1));
+    const second = start("g2", 2, at(2));
+    const waiting = {
+      workflowId: "w1",
+      nodeId: "t1",
+      deliveryId: "dw",
+      event: "pr.opened" as const,
+      item: { ...item, number: 9 },
+      receivedAt: at(3).toISOString(),
+      outcome: "waiting" as const,
+      reason: null,
+      runId: null,
+      payload: "{}",
+      causedByBot: false,
+    };
+    github.addDelivery(waiting);
+    github.addOffline(
+      [
+        { workflowId: "w1", nodeId: "t1", event: "pr.opened" },
+        { workflowId: "w1", nodeId: "t1", event: "pr.opened" },
+      ],
+      at(10),
+      at(11),
+    );
+    const early = {
+      hasDelivery: [github.hasDelivery("w1", "t1", "g1"), github.hasDelivery("w1", "t1", "nope")],
+      open: github.runOpen("w1", item),
+      busy: github.itemBusy("w1", { repository: "o/r", number: 9 }),
+      bots: github.botRunsSince(item, at(-5)),
+      item: github.runItem(first.run.id),
+      nextWaiting: github.nextWaiting("w1", { repository: "o/r", number: 9 }),
+      waiting: github.waiting("w1"),
+      waitingWorkflows: github.waitingWorkflows(),
+    };
+    github.startAction(
+      {
+        actionKey: "k1",
+        workflowId: "w1",
+        runId: null,
+        stepId: "s1",
+        repository: "o/r",
+        number: 7,
+        action: "comment",
+        objectKeys: ["a", "b"],
+      } as never,
+      at(12),
+    );
+    const sending = [
+      github.selfCaused("w1", item, null, at(0)),
+      github.selfCaused("w1", item, "a", at(0)),
+      github.action("k1"),
+    ];
+    github.finishAction("k1", null, ["a", "b", "c"], at(13));
+    const done = [github.action("k1"), github.selfCaused("w1", { ...item, number: 8 }, "c", at(0))];
+    github.dropAction("k1");
+    github.endWaiting(waiting, { reason: "filter" });
+    return [first, again, second, early, sending, done, github.action("k1"), github.history("w1")];
+  }
+
   function runTables(database: CodeBotDatabase): unknown {
     const all = (sql: string) => database.connection.prepare(sql).all();
     return {
@@ -306,7 +458,7 @@ describe.skipIf(!existsSync(binary))("workflow store routing rule (CODEBOT_RUST_
       const expected = runWork(ts);
       setWorkflowsRust(rust);
       const actual = runWork(rs);
-      for (const method of ["q", "startRun", "addStep", "addReceipt"])
+      for (const method of ["q", "startRunWith", "addStep", "addReceipt"])
         expect(calls).toContain(`db:workflows.${method}`);
       expect(renamed(actual)).toEqual(renamed(expected));
       expect(renamed(runTables(rs))).toEqual(renamed(runTables(ts)));
@@ -349,6 +501,65 @@ describe.skipIf(!existsSync(binary))("workflow store routing rule (CODEBOT_RUST_
       ).toThrow(rollback);
       expect(calls).toEqual([]);
       expect(store.openRuns()).toEqual([]);
+    } finally {
+      database.close();
+    }
+  });
+
+  function githubTables(database: CodeBotDatabase): unknown {
+    const all = (sql: string) => database.connection.prepare(sql).all();
+    return {
+      runs: all("SELECT * FROM workflow_runs ORDER BY run_id"),
+      steps: all("SELECT * FROM workflow_steps ORDER BY step_id"),
+      versions: all("SELECT * FROM workflow_versions ORDER BY version_id"),
+      deliveries: all("SELECT * FROM workflow_github_deliveries ORDER BY workflow_id, node_id, delivery_id"),
+      githubRuns: all("SELECT * FROM workflow_github_runs ORDER BY run_id"),
+      actions: all("SELECT * FROM workflow_github_actions ORDER BY action_key"),
+    };
+  }
+
+  it("(a) GitHub store and composite start: go to Rust, equal a TS-only copy, take an id only for a new run", async () => {
+    const ts = await open(newDir(), false);
+    const rs = await open(newDir(), true);
+    try {
+      setWorkflowsRust(null);
+      const expected = githubWork(ts);
+      setWorkflowsRust(rust);
+      const actual = githubWork(rs);
+      for (const method of ["startRunWith", "ghAddDelivery", "ghAddOffline", "ghEndWaiting", "q"])
+        expect(calls).toContain(`db:workflows.${method}`);
+      expect(renamed(actual)).toEqual(renamed(expected));
+      expect(renamed(githubTables(rs))).toEqual(renamed(githubTables(ts)));
+    } finally {
+      ts.close();
+      rs.close();
+    }
+  });
+
+  it("(b) a composite start inside a TS transaction stays in TS and rolls back", async () => {
+    const database = await open(newDir(), true);
+    try {
+      setWorkflowsRust(rust);
+      const rollback = new Error("undo");
+      expect(() =>
+        withTransaction(database.connection, () => {
+          githubWork(database);
+          throw rollback;
+        }),
+      ).toThrow(rollback);
+      expect(calls).toEqual([]);
+      expect(database.connection.prepare("SELECT COUNT(*) AS n FROM workflow_github_runs").get()).toEqual({ n: 0 });
+    } finally {
+      database.close();
+    }
+  });
+
+  it("(c) GitHub store, switch off: no Rust call", async () => {
+    const database = await open(newDir(), true);
+    try {
+      setWorkflowsRust(null);
+      githubWork(database);
+      expect(calls).toEqual([]);
     } finally {
       database.close();
     }

@@ -25,6 +25,10 @@ const STEP_SELECT: &str = "
   FROM workflow_steps";
 
 const OPEN_RUNS: &str = "('running', 'approval', 'stopping')";
+const GH_WAITING: &str = "
+  SELECT d.workflow_id, d.node_id, d.delivery_id, d.repository, d.number, d.pull_request, d.title, d.payload,
+    d.caused_by_bot, d.received_at FROM workflow_github_deliveries d
+  WHERE d.workflow_id = ? AND d.outcome = 'waiting'";
 const OPEN_STEPS: &str = "('running', 'approval')";
 
 #[derive(Clone, Copy, PartialEq)]
@@ -40,6 +44,55 @@ fn statement(op: &str) -> Option<(Mode, String)> {
     let get = |sql: String| Some((Mode::Get, sql));
     let all = |sql: String| Some((Mode::All, sql));
     match op {
+        "ghHasDelivery" => get("SELECT 1 AS found FROM workflow_github_deliveries WHERE workflow_id = ? AND node_id = ? AND delivery_id = ?".into()),
+        "ghInsertDelivery" => run("INSERT INTO workflow_github_deliveries (workflow_id, node_id, delivery_id, event, repository, number,
+           pull_request, title, received_at, outcome, reason, run_id, payload, caused_by_bot)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(workflow_id, node_id, delivery_id) DO NOTHING".into()),
+        "ghNewestDelivery" => get("SELECT delivery_id, received_at, reason FROM workflow_github_deliveries
+               WHERE workflow_id = ? AND node_id = ? ORDER BY received_at DESC, delivery_id DESC LIMIT 1".into()),
+        "ghMergeOffline" => run("UPDATE workflow_github_deliveries SET received_at = ? WHERE workflow_id = ? AND node_id = ? AND delivery_id = ?".into()),
+        "ghRunOpen" => get(format!("SELECT 1 AS found FROM workflow_github_runs g JOIN workflow_runs r ON r.run_id = g.run_id
+           WHERE g.workflow_id = ? AND g.repository = ? AND g.number = ?
+             AND r.status IN {OPEN_RUNS} LIMIT 1")),
+        "ghAddRun" => run("INSERT INTO workflow_github_runs (run_id, workflow_id, node_id, delivery_id, repository, number, pull_request,
+           title, caused_by_bot, started_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)".into()),
+        "ghBotRunsSince" => get("SELECT COUNT(*) AS count FROM workflow_github_runs
+             WHERE repository = ? AND number = ? AND caused_by_bot = 1 AND started_at >= ?".into()),
+        "ghSending" => get("SELECT 1 AS found FROM workflow_github_actions
+           WHERE workflow_id = ? AND repository = ? AND number = ? AND status = 'sending' AND updated_at >= ? LIMIT 1".into()),
+        "ghObjectSeen" => get("SELECT 1 AS found FROM workflow_github_actions
+             WHERE workflow_id = ? AND repository = ? AND (number IS NULL OR number = ?) AND updated_at >= ?
+               AND instr(char(10) || object_id || char(10), char(10) || ? || char(10)) > 0 LIMIT 1".into()),
+        "ghRunItem" => get("SELECT repository, number, pull_request, title FROM workflow_github_runs WHERE run_id = ?".into()),
+        "ghAction" => get("SELECT step_id, number, status, object_id FROM workflow_github_actions WHERE action_key = ?".into()),
+        "ghStartAction" => run("INSERT INTO workflow_github_actions (action_key, workflow_id, run_id, step_id, repository, number, action, status,
+           object_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'sending', ?, ?, ?)
+         ON CONFLICT(action_key) DO UPDATE SET step_id = excluded.step_id, number = excluded.number,
+           status = 'sending', object_id = excluded.object_id, updated_at = excluded.updated_at".into()),
+        "ghFinishAction" => run("UPDATE workflow_github_actions SET status = 'done', number = coalesce(?, number), object_id = ?, updated_at = ?
+         WHERE action_key = ?".into()),
+        "ghDropAction" => run("DELETE FROM workflow_github_actions WHERE action_key = ?".into()),
+        "ghNextWaiting" => get(format!("{GH_WAITING} AND d.repository = ? AND d.number = ? ORDER BY d.received_at, d.delivery_id LIMIT 1")),
+        "ghWaiting" => all(format!("{GH_WAITING} ORDER BY d.received_at, d.delivery_id")),
+        "ghWaitingWorkflows" => all("SELECT DISTINCT workflow_id FROM workflow_github_deliveries WHERE outcome = 'waiting'".into()),
+        "ghEndWaitingRow" => run("UPDATE workflow_github_deliveries SET outcome = ?, reason = ?, run_id = ?, payload = NULL
+         WHERE workflow_id = ? AND node_id = ? AND delivery_id = ? AND outcome = 'waiting'".into()),
+        "ghPrune" => run("DELETE FROM workflow_github_deliveries
+         WHERE workflow_id = ? AND node_id = ? AND outcome <> 'waiting' AND delivery_id NOT IN (
+           SELECT delivery_id FROM workflow_github_deliveries WHERE workflow_id = ? AND node_id = ?
+           ORDER BY received_at DESC, delivery_id DESC LIMIT ?)".into()),
+        "ghHistoryDeliveries" => all("SELECT node_id, delivery_id, event, repository, number, pull_request, title, received_at, outcome, reason,
+             run_id FROM workflow_github_deliveries WHERE workflow_id = ?
+           ORDER BY received_at DESC, delivery_id DESC".into()),
+        "ghHistoryRuns" => all(format!("SELECT g.run_id, g.repository, g.number, g.pull_request, g.title FROM workflow_github_runs g
+           JOIN workflow_runs r ON r.run_id = g.run_id
+           WHERE g.workflow_id = ? AND (r.status IN {OPEN_RUNS} OR g.run_id IN (
+             SELECT run_id FROM workflow_github_deliveries WHERE workflow_id = ? AND run_id IS NOT NULL))
+           ORDER BY g.started_at DESC, g.run_id")),
+        "runIdByKey" => get("SELECT run_id FROM workflow_runs WHERE workflow_id = ? AND idempotency_key = ?".into()),
         "hasReceipt" => get("SELECT 1 AS found FROM workflow_webhook_receipts WHERE workflow_id = ? AND node_id = ? AND delivery_id = ? AND received_at >= ?".into()),
         "run" => get(format!("{RUN_SELECT} WHERE run_id = ?")),
         "handoffRun" => get("SELECT source FROM workflow_runs WHERE run_id = ?".into()),
@@ -115,6 +168,12 @@ fn int(input: &Value, key: &str) -> Option<i64> {
     input.get(key).and_then(Value::as_i64)
 }
 
+fn gh_prune(conn: &Connection, workflow_id: &str, node_id: &str, limit: i64) -> Result<()> {
+    let (_, sql) = statement("ghPrune").ok_or_else(|| DbError::Message("statement".into()))?;
+    conn.execute(&sql, params![workflow_id, node_id, workflow_id, node_id, limit])?;
+    Ok(())
+}
+
 fn step_by_id(conn: &Connection, step_id: &str) -> Result<Value> {
     Ok(query(conn, &format!("{STEP_SELECT} WHERE step_id = ?"), vec![text(step_id)])?.into_iter().next().unwrap_or(Value::Null))
 }
@@ -132,6 +191,68 @@ pub fn call(db: &CodeBotDb, op: &str, input: &Value) -> Result<Value> {
                 Mode::Run => Ok(json!(conn.execute(&sql, params_from_iter(args))?)),
             }
         }
+        "ghAddDelivery" => with_transaction(conn, || {
+            let args = input.get("args").and_then(Value::as_array).cloned().unwrap_or_default();
+            let (_, sql) = statement("ghInsertDelivery").ok_or_else(|| DbError::Message("statement".into()))?;
+            conn.execute(&sql, params_from_iter(args.iter().map(sql_arg)))?;
+            gh_prune(conn, s(input, "workflowId"), s(input, "nodeId"), int(input, "limit").unwrap_or(0))?;
+            Ok(Value::Null)
+        }),
+        "ghEndWaiting" => with_transaction(conn, || {
+            let args = input.get("args").and_then(Value::as_array).cloned().unwrap_or_default();
+            let (_, sql) = statement("ghEndWaitingRow").ok_or_else(|| DbError::Message("statement".into()))?;
+            conn.execute(&sql, params_from_iter(args.iter().map(sql_arg)))?;
+            gh_prune(conn, s(input, "workflowId"), s(input, "nodeId"), int(input, "limit").unwrap_or(0))?;
+            Ok(Value::Null)
+        }),
+        "ghAddOffline" => with_transaction(conn, || {
+            let merge_ms = int(input, "mergeMs").unwrap_or(0);
+            let from = s(input, "from");
+            let to = s(input, "to");
+            let from_ms = crate::schema::parse_iso_millis(from).unwrap_or(0);
+            let limit = int(input, "limit").unwrap_or(0);
+            for trigger in input.get("triggers").and_then(Value::as_array).cloned().unwrap_or_default() {
+                let (wf, node) = (s(&trigger, "workflowId").to_string(), s(&trigger, "nodeId").to_string());
+                let newest = conn
+                    .query_row(
+                        "SELECT delivery_id, received_at, reason FROM workflow_github_deliveries
+                         WHERE workflow_id = ? AND node_id = ? ORDER BY received_at DESC, delivery_id DESC LIMIT 1",
+                        params![wf, node],
+                        |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?)),
+                    )
+                    .optional()?;
+                if let Some((delivery, received, reason)) = newest {
+                    let received_ms = crate::schema::parse_iso_millis(&received);
+                    if reason.as_deref() == Some("offline") && received_ms.is_some_and(|ms| from_ms - ms <= merge_ms) {
+                        conn.execute(
+                            "UPDATE workflow_github_deliveries SET received_at = ? WHERE workflow_id = ? AND node_id = ? AND delivery_id = ?",
+                            params![to, wf, node, delivery],
+                        )?;
+                        continue;
+                    }
+                }
+                conn.execute(
+                    "INSERT INTO workflow_github_deliveries (workflow_id, node_id, delivery_id, event, repository, number,
+                       pull_request, title, received_at, outcome, reason, run_id, payload, caused_by_bot)
+                     VALUES (?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, 'skipped', 'offline', NULL, NULL, 0)
+                     ON CONFLICT(workflow_id, node_id, delivery_id) DO NOTHING",
+                    params![wf, node, format!("offline:{from}"), s(&trigger, "event"), to],
+                )?;
+                gh_prune(conn, &wf, &node, limit)?;
+            }
+            Ok(Value::Null)
+        }),
+        // startRun plus the follow-up writes TypeScript's `created` callback made in the same transaction (run version,
+        // reused steps, webhook receipt, GitHub run and delivery). `after` is `[{op, input}]`, run only for a new run.
+        "startRunWith" => with_transaction(conn, || {
+            let started = call(db, "startRun", input)?;
+            if started.get("created").and_then(Value::as_bool) == Some(true) {
+                for step in input.get("after").and_then(Value::as_array).cloned().unwrap_or_default() {
+                    crate::workflows::call(db, s(&step, "op"), step.get("input").unwrap_or(&Value::Null))?;
+                }
+            }
+            Ok(started)
+        }),
         "startRun" => with_transaction(conn, || {
             let workflow_id = s(input, "workflowId");
             let existing: Option<String> = conn
@@ -245,4 +366,4 @@ pub fn call(db: &CodeBotDb, op: &str, input: &Value) -> Result<Value> {
     }
 }
 
-pub const METHODS: &[&str] = &["q", "startRun", "addReceipt", "addStep"];
+pub const METHODS: &[&str] = &["q", "startRun", "startRunWith", "addReceipt", "addStep", "ghAddDelivery", "ghEndWaiting", "ghAddOffline"];

@@ -24,6 +24,7 @@ import { storagePlacementPage, storageThreadSize, storageThreads } from "../../b
 import { refreshThreadOrder } from "../../backend/database/thread-message-order";
 import { CATALOG_PIN_MOVES, McpServerStore } from "../../backend/mcp-server-store";
 import { WebhookRouteStore } from "../../backend/webhook-route-store";
+import { WorkflowGitHubStore } from "../../backend/workflows/workflow-github-store";
 import { nodeTimezone } from "../../backend/workflows/workflow-graph";
 import { WorkflowRunStore } from "../../backend/workflows/workflow-run-store";
 import { WorkflowStore } from "../../backend/workflows/workflow-store";
@@ -5046,6 +5047,256 @@ async function workflowRunsScenario(): Promise<Scenario> {
   }
 }
 
+async function workflowGithubScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const recorder = new Recorder(database);
+    let counter = 0;
+    const createId = () => `gh-id-${String(++counter).padStart(4, "0")}`;
+    const nextDue = () => null;
+    const runs = new WorkflowRunStore({ database, createId });
+    const versions = new WorkflowStore({ database, createId, nextDueAt: nextDue as never });
+    const github = new WorkflowGitHubStore({ database });
+    const at = (time: string, day = "01") => `2026-11-${day}T${time}.000Z`;
+    const clock = (time: string, day = "01") => {
+      vi.setSystemTime(new Date(at(time, day)));
+      return new Date(at(time, day));
+    };
+    const dump = () =>
+      recorder.dump({
+        workflow_runs:
+          "SELECT run_id, workflow_id, number, trigger_node_id, source, idempotency_key, graph_revision, payload, status, started_at FROM workflow_runs ORDER BY run_id",
+        workflow_steps:
+          "SELECT step_id, run_id, node_id, attempt, request_id, kind, status, output, started_at, ended_at FROM workflow_steps ORDER BY step_id",
+        workflow_versions:
+          "SELECT version_id, workflow_id, graph_revision, kind, created_at FROM workflow_versions ORDER BY version_id",
+        workflow_webhook_receipts:
+          "SELECT receipt_id, workflow_id, node_id, delivery_id, status, reason, run_id, received_at FROM workflow_webhook_receipts ORDER BY receipt_id",
+        workflow_github_deliveries:
+          "SELECT workflow_id, node_id, delivery_id, event, repository, number, pull_request, title, received_at, outcome, reason, run_id, payload, caused_by_bot FROM workflow_github_deliveries ORDER BY workflow_id, node_id, delivery_id",
+        workflow_github_runs:
+          "SELECT run_id, workflow_id, node_id, delivery_id, repository, number, pull_request, title, caused_by_bot, started_at FROM workflow_github_runs ORDER BY run_id",
+        workflow_github_actions:
+          "SELECT action_key, workflow_id, run_id, step_id, repository, number, action, status, object_id, created_at, updated_at FROM workflow_github_actions ORDER BY action_key",
+      });
+    recorder.sql(
+      "INSERT INTO workflows (workflow_id, title, paused, created_at, updated_at) VALUES ('w1', 'One', 0, ?, ?)",
+      at("08:00:00"),
+      at("08:00:00"),
+    );
+    for (const [position, nodeId] of ["t1", "t2"].entries())
+      recorder.sql(
+        "INSERT INTO workflow_nodes (workflow_id, node_id, position, kind, x, y, fields_json) VALUES ('w1', ?, ?, 'trigger', 0, 0, '{}')",
+        nodeId,
+        position,
+      );
+    const graph = {
+      nodes: [{ id: "t1", kind: "trigger", at: { x: 0, y: 0 }, fields: { trigger: "manual" } }],
+      edges: [],
+      strokes: [],
+    };
+    const item = { repository: "o/r", number: 7, pullRequest: true, title: "Fix ✓" };
+    let now = clock("09:00:00");
+    // One composite start: the TS path runs the `created` callback in its transaction; the Rust call carries the same
+    // writes as `after`. Ids: the run id first, then the version, the reused step, the receipt.
+    const composite = (key: string, withGithub: boolean, revision = 2) => {
+      const input = {
+        workflowId: "w1",
+        triggerNodeId: "t1",
+        fromNodeId: null,
+        source: withGithub ? "github" : "webhook",
+        scheduledFor: null,
+        idempotencyKey: key,
+        revision,
+        graph,
+        payload: "p",
+      };
+      const before = counter;
+      const runId = `gh-id-${String(before + 1).padStart(4, "0")}`;
+      const started = now.toISOString();
+      const delivery = {
+        workflowId: "w1",
+        nodeId: "t1",
+        deliveryId: key,
+        event: "pr.opened" as const,
+        item,
+        receivedAt: started,
+        outcome: "started" as const,
+        reason: null,
+        runId,
+        payload: null,
+        causedByBot: true,
+      };
+      const receipt = {
+        workflowId: "w1",
+        nodeId: "t1",
+        deliveryId: key,
+        status: "started" as const,
+        reason: null,
+        runId,
+        receivedAt: started,
+      };
+      const reused = {
+        workflowId: "w1",
+        runId,
+        nodeId: "n1",
+        kind: "llm" as const,
+        requestId: `${runId}:n1:reused`,
+        agentId: null,
+        status: "done" as const,
+        input: "in",
+        settings: null,
+        sources: null,
+        output: "old",
+        branch: null,
+      };
+      // Build the Rust writes with the ids the TS path will take (run id is taken first).
+      counter = before + 1;
+      const after = [
+        versions.runVersionWrite("w1", revision, graph as never, now),
+        runs.stepWrite(reused as never, now),
+        ...(withGithub
+          ? [
+              github.runWrite({
+                runId,
+                workflowId: "w1",
+                nodeId: "t1",
+                deliveryId: key,
+                item,
+                causedByBot: true,
+                startedAt: started,
+              }),
+              github.deliveryWrite(delivery),
+            ]
+          : [runs.receiptWrite(receipt)]),
+      ];
+      counter = before;
+      recorder.call(
+        "db:workflows.startRunWith",
+        {
+          workflowId: "w1",
+          idempotencyKey: key,
+          runId,
+          triggerNodeId: "t1",
+          fromNodeId: null,
+          source: input.source,
+          scheduledFor: null,
+          revision,
+          graphJson: JSON.stringify(graph),
+          payload: "p",
+          now: started,
+          after,
+        },
+        () => {
+          const result = runs.startRun(input as never, now, (run) => {
+            versions.addRunVersion("w1", revision, graph as never, now);
+            runs.addStep(reused as never, now);
+            if (withGithub) {
+              github.addRun({
+                runId: run.id,
+                workflowId: "w1",
+                nodeId: "t1",
+                deliveryId: key,
+                item,
+                causedByBot: true,
+                startedAt: run.startedAt,
+              });
+              github.addDelivery(delivery);
+            } else runs.addWebhookReceipt(receipt);
+          });
+          return { created: result.created, runId: result.run.id };
+        },
+      );
+    };
+    composite("g1", true);
+    composite("g1", true);
+    now = clock("09:05:00");
+    composite("h1", false, 3);
+    dump();
+    const effect = (write: { op: string; input: object }, run: () => void) =>
+      recorder.callEffect(`db:workflows.${write.op}`, write.input as Record<string, unknown>, run);
+    const waiting = {
+      workflowId: "w1",
+      nodeId: "t1",
+      deliveryId: "d-wait",
+      event: "pr.opened" as const,
+      item,
+      receivedAt: at("10:00:00"),
+      outcome: "waiting" as const,
+      reason: null,
+      runId: null,
+      payload: '{"a":1}',
+      causedByBot: false,
+    };
+    effect(github.deliveryWrite(waiting), () => github.addDelivery(waiting));
+    effect(github.deliveryWrite(waiting), () => github.addDelivery(waiting));
+    effect(github.deliveryWrite({ ...waiting, deliveryId: "d-two", receivedAt: at("10:01:00") }), () =>
+      github.addDelivery({ ...waiting, deliveryId: "d-two", receivedAt: at("10:01:00") }),
+    );
+    effect(github.endWaitingWrite(waiting, { reason: "filter" }), () =>
+      github.endWaiting(waiting, { reason: "filter" }),
+    );
+    effect(github.endWaitingWrite(waiting, { reason: "self" }), () => github.endWaiting(waiting, { reason: "self" }));
+    dump();
+    // Offline rows: a new one, a merge within two minutes, a new one after a gap, then for another trigger.
+    const offline = (from: string, to: string) => {
+      const triggers = [
+        { workflowId: "w1", nodeId: "t1", event: "pr.opened" as const },
+        { workflowId: "w1", nodeId: "t2", event: "issue.opened" as const },
+      ];
+      recorder.callEffect("db:workflows.ghAddOffline", { triggers, from: from, to, mergeMs: 120000, limit: 50 }, () =>
+        github.addOffline(triggers as never, new Date(from), new Date(to)),
+      );
+    };
+    offline(at("11:00:00"), at("11:00:30"));
+    offline(at("11:01:00"), at("11:01:30"));
+    offline(at("11:10:00"), at("11:10:30"));
+    dump();
+    // Actions.
+    const actionArgs = (key: string, step: string) => ({
+      actionKey: key,
+      workflowId: "w1",
+      runId: null as never,
+      stepId: step,
+      repository: "o/r",
+      number: 7,
+      action: "comment" as const,
+      objectKeys: ["a", "b"],
+    });
+    const when = clock("12:00:00");
+    const start = actionArgs("k1", "s1");
+    recorder.callEffect(
+      "db:workflows.q",
+      {
+        op: "ghStartAction",
+        args: ["k1", "w1", null, "s1", "o/r", 7, "comment", "a\nb", when.toISOString(), when.toISOString()],
+      },
+      () => github.startAction(start, when),
+    );
+    const later = clock("12:05:00");
+    recorder.callEffect(
+      "db:workflows.q",
+      { op: "ghFinishAction", args: [null, "a\nb\nc", later.toISOString(), "k1"] },
+      () => github.finishAction("k1", null, ["a", "b", "c"], later),
+    );
+    recorder.callEffect(
+      "db:workflows.q",
+      {
+        op: "ghStartAction",
+        args: ["k2", "w1", null, "s2", "o/r", null, "reopen", null, later.toISOString(), later.toISOString()],
+      },
+      () => github.startAction({ ...actionArgs("k2", "s2"), number: null, action: "reopen", objectKeys: [] }, later),
+    );
+    recorder.callEffect("db:workflows.q", { op: "ghDropAction", args: ["k2"] }, () => github.dropAction("k2"));
+    dump();
+    return { name: "workflow-github", steps: recorder.steps };
+  } finally {
+    vi.useRealTimers();
+    close();
+  }
+}
+
 async function validatorsScenario(): Promise<Scenario> {
   const { database, close } = await open();
   try {
@@ -6196,6 +6447,7 @@ async function build(): Promise<Scenario[]> {
     await mcpScenario(),
     await workflowsScenario(),
     await workflowRunsScenario(),
+    await workflowGithubScenario(),
   ];
 }
 

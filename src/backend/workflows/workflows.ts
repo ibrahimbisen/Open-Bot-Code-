@@ -151,7 +151,7 @@ import {
   workflowAnswerJsonSchema,
 } from "./workflow-answers";
 import { REPEATABLE_GITHUB_ACTIONS, type WorkflowGitHubApi } from "./workflow-github-api";
-import type { WaitingGitHubDelivery, WorkflowGitHubStore } from "./workflow-github-store";
+import type { RustWrite, WaitingGitHubDelivery, WorkflowGitHubStore } from "./workflow-github-store";
 import { nodeTimezone } from "./workflow-graph";
 import {
   isOpenStep,
@@ -1577,6 +1577,8 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("codebot/ba
           from: WorkflowNode | null,
           origin: RunOrigin,
           record: (run: StoredWorkflowRun) => void = () => {},
+          // The same writes as `record`, as Rust calls: with them, a start outside a TS save step is ONE Rust transaction.
+          recordWrites: (run: { id: string; startedAt: string }) => readonly RustWrite[] = () => [],
         ) {
           const start = {
             triggerNodeId: from?.kind === "trigger" ? from.id : null,
@@ -1616,6 +1618,34 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("codebot/ba
                   );
                 }
                 record(run);
+              },
+              (run) => {
+                const at = now();
+                const writes: RustWrite[] = [store.runVersionWrite(workflowId, detail.revision, detail.graph, at)];
+                for (const nodeId of scope.reused) {
+                  const earlier = answered.get(nodeId);
+                  if (!earlier) continue;
+                  writes.push(
+                    runs.stepWrite(
+                      {
+                        workflowId,
+                        runId: run.id,
+                        nodeId,
+                        kind: earlier.kind,
+                        requestId: `${run.id}:${nodeId}:reused`,
+                        agentId: earlier.agentId,
+                        status: "done",
+                        input: earlier.input,
+                        settings: earlier.settings,
+                        sources: earlier.sources,
+                        output: earlier.output,
+                        branch: earlier.branch,
+                      },
+                      at,
+                    ),
+                  );
+                }
+                return [...writes, ...recordWrites(run)];
               },
             ),
           );
@@ -1715,6 +1745,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("codebot/ba
                   payload,
                 },
                 (run) => runs.addWebhookReceipt({ ...receipt, status: "started", reason: null, runId: run.id }),
+                (run) => [runs.receiptWrite({ ...receipt, status: "started", reason: null, runId: run.id })],
               ).pipe(Effect.result);
               if (Result.isFailure(started)) {
                 if (!(started.failure.cause instanceof WorkflowStoreError)) return yield* started.failure;
@@ -1851,6 +1882,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("codebot/ba
           trigger: WorkflowNode,
           delivery: Pick<WaitingGitHubDelivery, "deliveryId" | "item" | "payload" | "causedByBot">,
           record: (run: StoredWorkflowRun) => void,
+          recordWrites: (run: { id: string; startedAt: string }) => readonly RustWrite[],
         ) {
           const workflowId = detail.summary.id;
           const started = yield* begin(
@@ -1874,6 +1906,18 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("codebot/ba
               });
               record(run);
             },
+            (run) => [
+              github.runWrite({
+                runId: run.id,
+                workflowId,
+                nodeId: trigger.id,
+                deliveryId: delivery.deliveryId,
+                item: delivery.item,
+                causedByBot: delivery.causedByBot,
+                startedAt: run.startedAt,
+              }),
+              ...recordWrites(run),
+            ],
           ).pipe(Effect.result);
           if (Result.isSuccess(started)) return started.success.run;
           if (!(started.failure.cause instanceof WorkflowStoreError)) return yield* started.failure;
@@ -1899,8 +1943,12 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("codebot/ba
             else if (delivery.causedByBot && chainTooLong(delivery.item))
               github.endWaiting(delivery, { reason: "chain" });
             else {
-              const run = yield* beginGitHub(detail, trigger, delivery, (started) =>
-                github.endWaiting(delivery, { runId: started.id }),
+              const run = yield* beginGitHub(
+                detail,
+                trigger,
+                delivery,
+                (started) => github.endWaiting(delivery, { runId: started.id }),
+                (started) => [github.endWaitingWrite(delivery, { runId: started.id })],
               );
               if (!run) github.endWaiting(delivery, { reason: "refused" });
             }
@@ -1967,6 +2015,9 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("codebot/ba
                       { deliveryId: input.deliveryId, item: facts.item, payload, causedByBot: facts.causedByBot },
                       (started) =>
                         github.addDelivery({ ...delivery, outcome: "started", reason: null, runId: started.id }),
+                      (started) => [
+                        github.deliveryWrite({ ...delivery, outcome: "started", reason: null, runId: started.id }),
+                      ],
                     )
                   : null;
                 if (!run) yield* skip("refused");
