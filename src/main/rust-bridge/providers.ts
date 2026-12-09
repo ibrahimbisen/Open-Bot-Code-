@@ -771,6 +771,8 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     this.emit("request", request);
   });
   readonly #activeTurns = new Map<string, string>();
+  /** Turns that completed before their `turn/start` answer was seen (see `#noteStartedTurn`). */
+  readonly #finishedTurns = new Set<string>();
   /** Threads whose `turn/start` is on its way (`runsTurn` is true then). */
   readonly #openingTurns = new Map<string, number>();
   readonly #openThreads = new Set<string>();
@@ -953,6 +955,7 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
             throw error;
           }
           await prepared.done(result);
+          if (turnThread !== null) this.#noteStartedTurn(turnThread, result);
           if (method === "initialize" || method === "model/list") await this.#readCapabilities();
           return decoder(result);
         } finally {
@@ -968,6 +971,18 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
           ? hostFailure(cause, method, this.#options.label)
           : new ProviderClientOperationError({ cause }),
     });
+
+  /**
+   * The `turn/started` event and the `turn/start` answer travel on two paths, so the answer can reach the app first.
+   * A tool call of the agent right after the answer must still see the turn as the active one (otherwise the bridge
+   * reports no turn id and `runsTurn` is false). A turn that already completed is not set again.
+   */
+  #noteStartedTurn(threadId: string, result: unknown): void {
+    if (!isRecord(result) || !isRecord(result.turn) || result.turn.id === undefined) return;
+    const key = `${threadId}:${String(result.turn.id)}`;
+    if (this.#finishedTurns.delete(key)) return;
+    if (!this.#activeTurns.has(threadId)) this.#activeTurns.set(threadId, String(result.turn.id));
+  }
 
   async #readCapabilities(): Promise<void> {
     try {
@@ -1185,8 +1200,11 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
         if (isRecord(params)) {
           if (event.method === "turn/started" && isRecord(params.turn) && typeof params.threadId === "string")
             this.#activeTurns.set(params.threadId, String(params.turn.id));
-          if (event.method === "turn/completed" && isRecord(params.turn) && typeof params.threadId === "string")
+          if (event.method === "turn/completed" && isRecord(params.turn) && typeof params.threadId === "string") {
+            this.#finishedTurns.add(`${params.threadId}:${String(params.turn.id)}`);
+            if (this.#finishedTurns.size > 64) this.#finishedTurns.delete(this.#finishedTurns.values().next().value as string);
             this.#activeTurns.delete(params.threadId);
+          }
         }
         this.emit("notification", { method: String(event.method), params: event.params });
         return;

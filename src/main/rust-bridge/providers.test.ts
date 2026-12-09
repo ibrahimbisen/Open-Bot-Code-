@@ -18,6 +18,13 @@ import {
 } from "./providers";
 import { ProviderClientOperationError } from "../../backend/provider-client-effects";
 
+// Polls until the condition stops holding. The budget stays under the 20 s test deadline but is far above what a
+// loaded machine needs; fixed short loops (1 s) failed when the whole suite ran next to other agents' builds.
+async function until(keepWaiting: () => boolean, budgetMs = 15_000): Promise<void> {
+  const end = Date.now() + budgetMs;
+  while (keepWaiting() && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
 describe("rust providers adapter", () => {
   it("is off unless the flag is set", () => {
     expect(rustProvidersEnabled({})).toBe(false);
@@ -48,7 +55,7 @@ describe("rust providers adapter", () => {
       await Effect.runPromise(
         client.request("turn/start", { threadId, input: [{ type: "text", text: "approve" }] }, decode),
       );
-      for (let i = 0; i < 50 && !events.includes("turn/completed"); i++) await new Promise((r) => setTimeout(r, 50));
+      await until(() => !events.includes("turn/completed"));
       expect(events.some((e) => e.startsWith("request:"))).toBe(true);
       expect(events).toContain("turn/completed");
       await Effect.runPromise(client.stop());
@@ -141,7 +148,7 @@ describe("rust providers adapter", () => {
         expect(confined).toBe(1);
         expect(readdirSync(root).filter((name) => name.startsWith("run-"))).toHaveLength(1);
         agent.close();
-        for (let i = 0; i < 50 && readdirSync(root).length > 0; i += 1) await new Promise((r) => setTimeout(r, 100));
+        await until(() => readdirSync(root).length > 0);
         expect(readdirSync(root)).toHaveLength(0);
       } finally {
         await host.shutdown();
@@ -225,7 +232,7 @@ describe("rust providers adapter", () => {
       await Effect.runPromise(
         client.request("turn/start", { threadId: thread.thread.id, input: [{ type: "text", text: "hello" }] }, decode),
       );
-      for (let i = 0; i < 100 && !events.includes("turn/completed"); i++) await new Promise((r) => setTimeout(r, 50));
+      await until(() => !events.includes("turn/completed"));
       expect(events).toContain("turn/completed");
       expect(events).toContain("item/completed");
       await Effect.runPromise(client.stop());
@@ -385,10 +392,10 @@ describe("rust providers adapter", () => {
       push({ event: "notification", method: "turn/completed", params: { threadId: "th1", turn: { id, status: "completed" } } });
     };
     turn("t1");
-    for (let i = 0; i < 50 && statuses.length < 1; i += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+    await until(() => statuses.length < 1);
     failNext = true;
     turn("t2");
-    for (let i = 0; i < 50 && statuses.length < 2; i += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+    await until(() => statuses.length < 2);
     expect(saved).toEqual([{ threadId: "th1", turnId: "t1", items: [{ id: "t1:a", type: "agentMessage", text: "ok" }] }]);
     expect(events).toEqual(["turn/completed", "turn/completed"]);
     expect(statuses).toEqual(["completed", "failed"]);
