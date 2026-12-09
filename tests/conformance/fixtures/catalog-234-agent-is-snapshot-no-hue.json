@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "name": "agent-is-snapshot-no-hue",
+  "method": "catalog:agents.isSnapshot",
+  "params": {
+    "snapshot": {
+      "name": "Helper",
+      "title": "Assistant",
+      "description": "Does things.",
+      "avatarSeed": "seed-1",
+      "skills": [],
+      "routines": []
+    }
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": false
+  },
+  "events": []
+}

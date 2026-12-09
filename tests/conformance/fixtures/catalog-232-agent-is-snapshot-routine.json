@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "name": "agent-is-snapshot-routine",
+  "method": "catalog:agents.isSnapshot",
+  "params": {
+    "snapshot": {
+      "name": "Helper",
+      "title": "Assistant",
+      "description": "Does things.",
+      "avatarSeed": "seed-1",
+      "avatarHue": 30,
+      "skills": [],
+      "routines": [
+        {
+          "name": "Daily",
+          "instruction": "Check mail.",
+          "active": true,
+          "schedule": {
+            "kind": "daily",
+            "time": "09:30"
+          }
+        }
+      ]
+    }
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

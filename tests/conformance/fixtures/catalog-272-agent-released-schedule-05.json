@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "name": "agent-released-schedule-05",
+  "method": "catalog:agents.releasedSchedule",
+  "params": {
+    "schedule": {
+      "kind": "monthly",
+      "day": 31,
+      "time": "00:00"
+    }
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

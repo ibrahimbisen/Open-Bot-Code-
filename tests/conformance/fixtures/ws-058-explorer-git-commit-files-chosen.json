@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "name": "explorer-git-commit-files-chosen",
+  "source": "recorded",
+  "method": "explorer:git-commit-files",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "root": "${ROOT}",
+      "hash": "58de05cb3fbee8fef86f20553844d410d0ddc67d",
+      "repository": "${ROOT}/lib"
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "state": "ready",
+      "files": [
+        {
+          "path": "${ROOT}/lib/src/lib.ts",
+          "relativePath": "src/lib.ts",
+          "change": "added",
+          "originalPath": null
+        }
+      ],
+      "truncated": false
+    }
+  },
+  "setup": {
+    "files": {
+      "plain/": "",
+      "plain/readme.txt": "not a repository\n"
+    },
+    "git": [
+      {
+        "repo": "lib",
+        "steps": [
+          {
+            "write": {
+              "src/lib.ts": "export const lib = 1;\n"
+            }
+          },
+          {
+            "commit": "Library"
+          },
+          {
+            "write": {
+              "src/lib.ts": "export const lib = 2;\n"
+            }
+          }
+        ]
+      },
+      {
+        "repo": "app",
+        "steps": [
+          {
+            "write": {
+              "main.ts": "console.log(1);\n"
+            }
+          },
+          {
+            "commit": "App"
+          },
+          {
+            "write": {
+              "todo.txt": "x\n"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

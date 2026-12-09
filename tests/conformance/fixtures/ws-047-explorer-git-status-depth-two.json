@@ -1,0 +1,83 @@
+{
+  "format": 1,
+  "name": "explorer-git-status-depth-two",
+  "source": "recorded",
+  "method": "explorer:git-status",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "root": "${ROOT}",
+      "ignored": false
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "state": "ready",
+      "root": "${ROOT}",
+      "repository": "${ROOT}/group/inner",
+      "branch": {
+        "name": "main",
+        "head": "e9839b461f12",
+        "upstream": null,
+        "ahead": 0,
+        "behind": 0
+      },
+      "files": [],
+      "truncated": false,
+      "repositories": [
+        "${ROOT}/group/inner"
+      ]
+    }
+  },
+  "setup": {
+    "files": {
+      "group/": "",
+      "group/readme.txt": "group\n"
+    },
+    "git": [
+      {
+        "repo": "group/inner",
+        "steps": [
+          {
+            "write": {
+              "a.txt": "a\n"
+            }
+          },
+          {
+            "commit": "Inner"
+          }
+        ]
+      },
+      {
+        "repo": ".hidden/repo",
+        "steps": [
+          {
+            "write": {
+              "b.txt": "b\n"
+            }
+          },
+          {
+            "commit": "Hidden"
+          }
+        ]
+      },
+      {
+        "repo": "node_modules/pkg",
+        "steps": [
+          {
+            "write": {
+              "c.txt": "c\n"
+            }
+          },
+          {
+            "commit": "Package"
+          }
+        ]
+      }
+    ]
+  }
+}

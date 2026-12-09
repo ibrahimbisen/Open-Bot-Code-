@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-timezone-13",
+  "method": "catalog:agents.validTimezone",
+  "params": {
+    "timezone": "Canada/East-Saskatchewan"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

@@ -1,0 +1,63 @@
+{
+  "format": 1,
+  "name": "skill-list-home-folder",
+  "method": "catalog:skills.listHomeFolder",
+  "params": {
+    "home": "tests/conformance/catalog-data/home",
+    "exclude": ["managed"]
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": [
+      {
+        "skillId": "home:Zeta",
+        "slug": "Zeta",
+        "name": "Zeta",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "workspace",
+        "description": "Upper case first.",
+        "location": "~/.agents/skills/Zeta"
+      },
+      {
+        "skillId": "home:alpha",
+        "slug": "alpha",
+        "name": "alpha",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "workspace",
+        "description": "Alpha skill.",
+        "location": "~/.agents/skills/alpha"
+      },
+      {
+        "skillId": "home:bom",
+        "slug": "bom",
+        "name": "bom",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "workspace",
+        "description": "Has a BOM.",
+        "location": "~/.agents/skills/bom"
+      },
+      {
+        "skillId": "home:x.codebot-tmp",
+        "slug": "x.codebot-tmp",
+        "name": "x.codebot-tmp",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "workspace",
+        "description": "Temporary copy.",
+        "location": "~/.agents/skills/x.codebot-tmp"
+      }
+    ]
+  },
+  "events": []
+}

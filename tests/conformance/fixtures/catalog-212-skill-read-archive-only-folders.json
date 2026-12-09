@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "skill-read-archive-only-folders",
+  "method": "catalog:skills.readArchive",
+  "params": {
+    "base64": "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAZGlyL1BLAQIUABQAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABkaXIvUEsFBgAAAAABAAEAMgAAACIAAAAAAA=="
+  },
+  "source": "recorded",
+  "outcome": {
+    "error": {
+      "code": -32000,
+      "message": "The skill package has an invalid number of files."
+    }
+  },
+  "events": []
+}

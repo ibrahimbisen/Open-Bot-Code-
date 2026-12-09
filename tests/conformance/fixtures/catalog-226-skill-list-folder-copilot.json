@@ -1,0 +1,139 @@
+{
+  "format": 1,
+  "name": "skill-list-folder-copilot",
+  "method": "catalog:skills.listFolder",
+  "params": {
+    "workspace": "tests/conformance/catalog-data/workspace",
+    "provider": "copilot",
+    "exclude": ["excluded-one"],
+    "locale": "en-US"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": [
+      {
+        "skillId": "workspace:bad",
+        "slug": "bad",
+        "name": "bad",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "workspace",
+        "location": ".claude/skills/bad",
+        "problem": "SKILL.md must begin with YAML frontmatter."
+      },
+      {
+        "skillId": "workspace:cursor-only",
+        "slug": "cursor-only",
+        "name": "cursor-only",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "workspace",
+        "location": ".cursor/skills/cursor-only",
+        "description": "Cursor.",
+        "problem": "GitHub Copilot CLI does not read .cursor/skills. Copy this folder to .github/skills."
+      },
+      {
+        "skillId": "workspace:gh-skill",
+        "slug": "gh-skill",
+        "name": "gh-skill",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "workspace",
+        "location": ".github/skills/gh-skill",
+        "description": "Copilot."
+      },
+      {
+        "skillId": "workspace:long-desc",
+        "slug": "long-desc",
+        "name": "long-desc",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "workspace",
+        "location": ".claude/skills/long-desc",
+        "problem": "SKILL.md needs a description of 1 to 1024 characters."
+      },
+      {
+        "skillId": "workspace:mismatch",
+        "slug": "mismatch",
+        "name": "mismatch",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "workspace",
+        "location": ".claude/skills/mismatch",
+        "description": "Wrong.",
+        "problem": "SKILL.md needs \"name: mismatch\", the same as its folder name."
+      },
+      {
+        "skillId": "workspace:no-desc",
+        "slug": "no-desc",
+        "name": "no-desc",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "workspace",
+        "location": ".claude/skills/no-desc",
+        "problem": "SKILL.md needs a description of 1 to 1024 characters."
+      },
+      {
+        "skillId": "workspace:ok",
+        "slug": "ok",
+        "name": "ok",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "workspace",
+        "location": ".agents/skills/ok",
+        "description": "Agents copy."
+      },
+      {
+        "skillId": "workspace:only-agents",
+        "slug": "only-agents",
+        "name": "only-agents",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "workspace",
+        "location": ".agents/skills/only-agents",
+        "description": "Only in agents."
+      },
+      {
+        "skillId": "workspace:Upper",
+        "slug": "Upper",
+        "name": "Upper",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "workspace",
+        "location": ".claude/skills/Upper",
+        "description": "Upper case."
+      },
+      {
+        "skillId": "workspace:yaml-bad",
+        "slug": "yaml-bad",
+        "name": "yaml-bad",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "workspace",
+        "location": ".claude/skills/yaml-bad",
+        "problem": "The SKILL.md frontmatter is not valid YAML."
+      }
+    ]
+  },
+  "events": []
+}

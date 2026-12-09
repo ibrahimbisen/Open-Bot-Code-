@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-timezone-24",
+  "method": "catalog:agents.validTimezone",
+  "params": {
+    "timezone": "−05:00"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

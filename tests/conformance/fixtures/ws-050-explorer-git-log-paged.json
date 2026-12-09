@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "name": "explorer-git-log-paged",
+  "source": "recorded",
+  "method": "explorer:git-log",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "root": "${ROOT}",
+      "skip": 1,
+      "limit": 1
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "state": "ready",
+      "commits": [
+        {
+          "hash": "224a8df149b42690cd4f3066d3505b9887a5ebb5",
+          "shortHash": "224a8df",
+          "subject": "First commit",
+          "author": "Ann Example",
+          "authoredAt": 1760000060000,
+          "refs": [
+            "tag: v1"
+          ],
+          "parents": []
+        }
+      ],
+      "more": false,
+      "allBranches": false
+    }
+  },
+  "setup": {
+    "files": {
+      ".gitignore": "build/\n"
+    },
+    "git": [
+      {
+        "repo": ".",
+        "steps": [
+          {
+            "write": {
+              "notes.txt": "one\n",
+              "readme.md": "# Read me\n",
+              ".gitignore": "build/\n"
+            }
+          },
+          {
+            "commit": "First commit"
+          },
+          {
+            "tag": "v1"
+          },
+          {
+            "branch": "side"
+          },
+          {
+            "checkout": "side"
+          },
+          {
+            "write": {
+              "side.txt": "from the side branch\n"
+            }
+          },
+          {
+            "commit": "Side work"
+          },
+          {
+            "checkout": "main"
+          },
+          {
+            "write": {
+              "notes.txt": "one\ntwo\n"
+            }
+          },
+          {
+            "rename": [
+              "readme.md",
+              "docs/guide.md"
+            ]
+          },
+          {
+            "commit": "Second commit: notes and guide"
+          },
+          {
+            "write": {
+              "notes.txt": "one\ntwo\nthree\n",
+              "staged.txt": "staged\n",
+              "new file.txt": "untracked\n",
+              "build/out.log": "ignored\n"
+            }
+          },
+          {
+            "add": [
+              "staged.txt"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

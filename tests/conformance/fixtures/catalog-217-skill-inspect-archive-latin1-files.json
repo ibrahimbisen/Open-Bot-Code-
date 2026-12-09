@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "name": "skill-inspect-archive-latin1-files",
+  "method": "catalog:skills.inspectArchive",
+  "params": {
+    "base64": "UEsDBBQAAAAAAAAAAAAAAAAAMAAAADAAAAAIAAAAU0tJTEwubWQtLS0KbmFtZTogcGFjawpkZXNjcmlwdGlvbjogQSBwYWNrLgotLS0KCiMgQm9keQpQSwMEFAAAAAAAAAAAAAAAAAABAAAAAQAAAAgAAAD8YmVyLnR4dHhQSwECFAAUAAAAAAAAAAAAAAAAADAAAAAwAAAACAAAAAAAAAAAAAAAAAAAAAAAU0tJTEwubWRQSwECFAAUAAAAAAAAAAAAAAAAAAEAAAABAAAACAAAAAAAAAAAAAAAAABWAAAA/GJlci50eHRQSwUGAAAAAAIAAgBsAAAAfQAAAAAA"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "name": "pack",
+      "description": "A pack.",
+      "slug": "pack",
+      "files": ["SKILL.md", "über.txt"]
+    }
+  },
+  "events": []
+}

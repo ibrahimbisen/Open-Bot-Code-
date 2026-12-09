@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-timezone-19",
+  "method": "catalog:agents.validTimezone",
+  "params": {
+    "timezone": "+05"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

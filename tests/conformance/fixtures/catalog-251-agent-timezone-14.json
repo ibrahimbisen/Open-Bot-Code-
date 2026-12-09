@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-timezone-14",
+  "method": "catalog:agents.validTimezone",
+  "params": {
+    "timezone": "Etc/Unknown"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": false
+  },
+  "events": []
+}

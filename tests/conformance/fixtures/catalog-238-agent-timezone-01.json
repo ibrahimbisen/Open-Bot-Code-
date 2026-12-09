@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-timezone-01",
+  "method": "catalog:agents.validTimezone",
+  "params": {
+    "timezone": "america/new_york"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

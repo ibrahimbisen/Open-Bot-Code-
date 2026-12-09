@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "name": "explorer-git-log-empty-repository",
+  "source": "recorded",
+  "method": "explorer:git-log",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "root": "${ROOT}",
+      "skip": 0,
+      "limit": 50
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "state": "ready",
+      "commits": [],
+      "more": false,
+      "allBranches": false
+    }
+  },
+  "setup": {
+    "files": {
+      "draft.txt": "draft\n"
+    },
+    "git": [
+      {
+        "repo": ".",
+        "steps": []
+      }
+    ]
+  }
+}

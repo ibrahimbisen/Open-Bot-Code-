@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "skill-list-folder-missing-workspace",
+  "method": "catalog:skills.listFolder",
+  "params": {
+    "workspace": "tests/conformance/catalog-data/workspace/nope",
+    "provider": "claude",
+    "exclude": [],
+    "locale": "en-US"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": []
+  },
+  "events": []
+}

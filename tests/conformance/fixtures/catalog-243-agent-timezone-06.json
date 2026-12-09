@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-timezone-06",
+  "method": "catalog:agents.validTimezone",
+  "params": {
+    "timezone": "US/Pacific"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

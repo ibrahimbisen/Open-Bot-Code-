@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "skill-inspect-archive-not-utf8",
+  "method": "catalog:skills.inspectArchive",
+  "params": {
+    "base64": "UEsDBBQAAAAAAAAAAAAAAAAABQAAAAUAAAAIAAAAU0tJTEwubWQtLS3/ClBLAQIUABQAAAAAAAAAAAAAAAAABQAAAAUAAAAIAAAAAAAAAAAAAAAAAAAAAABTS0lMTC5tZFBLBQYAAAAAAQABADYAAAArAAAAAAA="
+  },
+  "source": "recorded",
+  "outcome": {
+    "error": {
+      "code": -32000,
+      "message": "The encoded data was not valid for encoding utf-8"
+    }
+  },
+  "events": []
+}

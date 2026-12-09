@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "name": "skill-read-archive-flat",
+  "method": "catalog:skills.readArchive",
+  "params": {
+    "base64": "UEsDBBQAAAAIABm6iV0IELuLLQAAADAAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSKEhMzuZKSS1OLsosKMnMz7NScASL6XGB1HApKzjlp1RyAQBQSwMEFAAAAAgAGbqJXUO+t+gDAAAAAQAAAAsAAABub3Rlcy9hLnR4dEsEAFBLAwQUAAAACAAZuold+e++cQMAAAABAAAABQAAAGIudHh0SwIAUEsBAhQAFAAAAAgAGbqJXQgQu4stAAAAMAAAAAgAAAAAAAAAAAAAAAAAAAAAAFNLSUxMLm1kUEsBAhQAFAAAAAgAGbqJXUO+t+gDAAAAAQAAAAsAAAAAAAAAAAAAAAAAUwAAAG5vdGVzL2EudHh0UEsBAhQAFAAAAAgAGbqJXfnvvnEDAAAAAQAAAAUAAAAAAAAAAAAAAAAAfwAAAGIudHh0UEsFBgAAAAADAAMAogAAAKUAAAAAAA=="
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "files": [
+        ["SKILL.md", "LS0tCm5hbWU6IHBhY2sKZGVzY3JpcHRpb246IEEgcGFjay4KLS0tCgojIEJvZHkK"],
+        ["notes/a.txt", "YQ=="],
+        ["b.txt", "Yg=="]
+      ],
+      "executable": []
+    }
+  },
+  "events": []
+}

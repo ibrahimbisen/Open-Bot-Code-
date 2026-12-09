@@ -1,0 +1,118 @@
+{
+  "format": 1,
+  "name": "skill-providers",
+  "method": "catalog:skills.providers",
+  "params": {},
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "providers": [
+        {
+          "id": "codex",
+          "cliName": "Codex CLI",
+          "skillFolders": [".agents/skills"]
+        },
+        {
+          "id": "claude",
+          "cliName": "Claude Code",
+          "skillFolders": [".claude/skills"]
+        },
+        {
+          "id": "grok",
+          "cliName": "Grok CLI",
+          "skillFolders": [".agents/skills"]
+        },
+        {
+          "id": "opencode",
+          "cliName": "OpenCode CLI",
+          "skillFolders": [".opencode/skills", ".agents/skills", ".claude/skills"]
+        },
+        {
+          "id": "antigravity",
+          "cliName": "Antigravity CLI",
+          "skillFolders": [".gemini/skills", ".agents/skills"]
+        },
+        {
+          "id": "cursor",
+          "cliName": "Cursor CLI",
+          "skillFolders": [".cursor/skills", ".claude/skills", ".agents/skills"]
+        },
+        {
+          "id": "cline",
+          "cliName": "Cline CLI",
+          "skillFolders": [".cline/skills", ".clinerules/skills", ".agents/skills"]
+        },
+        {
+          "id": "pi",
+          "cliName": "Pi CLI",
+          "skillFolders": [".agents/skills"]
+        },
+        {
+          "id": "muse",
+          "cliName": "Muse CLI",
+          "skillFolders": [".agents/skills"]
+        },
+        {
+          "id": "inception",
+          "cliName": "Pi CLI",
+          "skillFolders": [".agents/skills"]
+        },
+        {
+          "id": "deepseek",
+          "cliName": "Pi CLI",
+          "skillFolders": [".agents/skills"]
+        },
+        {
+          "id": "openrouter",
+          "cliName": "Pi CLI",
+          "skillFolders": [".agents/skills"]
+        },
+        {
+          "id": "hermes",
+          "cliName": "Hermes Agent",
+          "skillFolders": [".agents/skills"]
+        },
+        {
+          "id": "acp",
+          "cliName": "ACP agent",
+          "skillFolders": [".agents/skills"]
+        },
+        {
+          "id": "kimi",
+          "cliName": "Kimi Code CLI",
+          "skillFolders": [".kimi/skills", ".claude/skills", ".codex/skills", ".agents/skills"]
+        },
+        {
+          "id": "devin",
+          "cliName": "Devin CLI",
+          "skillFolders": [".devin/skills", ".claude/skills", ".agents/skills"]
+        },
+        {
+          "id": "copilot",
+          "cliName": "GitHub Copilot CLI",
+          "skillFolders": [".github/skills", ".agents/skills", ".claude/skills"]
+        },
+        {
+          "id": "mistral",
+          "cliName": "Mistral Vibe",
+          "skillFolders": [".vibe/skills", ".agents/skills"]
+        }
+      ],
+      "workspaceFolders": [
+        ".agents/skills",
+        ".claude/skills",
+        ".opencode/skills",
+        ".gemini/skills",
+        ".cursor/skills",
+        ".cline/skills",
+        ".clinerules/skills",
+        ".kimi/skills",
+        ".codex/skills",
+        ".devin/skills",
+        ".github/skills",
+        ".vibe/skills"
+      ]
+    }
+  },
+  "events": []
+}

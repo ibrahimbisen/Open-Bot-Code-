@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "skill-read-archive-wrapped-proto",
+  "method": "catalog:skills.readArchive",
+  "params": {
+    "base64": "UEsDBBQAAAAAAAAAAAAAAAAAMAAAADAAAAAKAAAAdy9TS0lMTC5tZC0tLQpuYW1lOiBwYWNrCmRlc2NyaXB0aW9uOiBBIHBhY2suCi0tLQoKIyBCb2R5ClBLAwQUAAAAAAAAAAAAAAAAAAEAAAABAAAACwAAAHcvX19wcm90b19feFBLAQIUABQAAAAAAAAAAAAAAAAAMAAAADAAAAAKAAAAAAAAAAAAAAAAAAAAAAB3L1NLSUxMLm1kUEsBAhQDFAAAAAAAAAAAAAAAAAABAAAAAQAAAAsAAAAAAAAAAAAAAO2BWAAAAHcvX19wcm90b19fUEsFBgAAAAACAAIAcQAAAIIAAAAAAA=="
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "files": [["SKILL.md", "LS0tCm5hbWU6IHBhY2sKZGVzY3JpcHRpb246IEEgcGFjay4KLS0tCgojIEJvZHkK"]],
+      "executable": ["__proto__"]
+    }
+  },
+  "events": []
+}

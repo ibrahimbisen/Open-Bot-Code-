@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-folder-names-missing",
+  "method": "catalog:skills.folderNames",
+  "params": {
+    "directory": "tests/conformance/catalog-data/home/x"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": []
+  },
+  "events": []
+}

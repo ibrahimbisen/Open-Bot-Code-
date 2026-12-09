@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "skill-read-archive-empty",
+  "method": "catalog:skills.readArchive",
+  "params": {
+    "base64": ""
+  },
+  "source": "recorded",
+  "outcome": {
+    "error": {
+      "code": -32000,
+      "message": "The skill package must be under 10 MB."
+    }
+  },
+  "events": []
+}

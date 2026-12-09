@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-timezone-08",
+  "method": "catalog:agents.validTimezone",
+  "params": {
+    "timezone": "Europe/Kyiv"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-released-schedule-12",
+  "method": "catalog:agents.releasedSchedule",
+  "params": {
+    "schedule": "daily"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": false
+  },
+  "events": []
+}

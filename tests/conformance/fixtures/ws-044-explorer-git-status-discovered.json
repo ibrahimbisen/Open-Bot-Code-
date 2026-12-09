@@ -1,0 +1,90 @@
+{
+  "format": 1,
+  "name": "explorer-git-status-discovered",
+  "source": "recorded",
+  "method": "explorer:git-status",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "root": "${ROOT}",
+      "ignored": false
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "state": "ready",
+      "root": "${ROOT}",
+      "repository": "${ROOT}/app",
+      "branch": {
+        "name": "main",
+        "head": "f47469cbdc16",
+        "upstream": null,
+        "ahead": 0,
+        "behind": 0
+      },
+      "files": [
+        {
+          "path": "${ROOT}/app/todo.txt",
+          "relativePath": "todo.txt",
+          "index": null,
+          "worktree": "untracked",
+          "originalPath": null,
+          "directory": false
+        }
+      ],
+      "truncated": false,
+      "repositories": [
+        "${ROOT}/app",
+        "${ROOT}/lib"
+      ]
+    }
+  },
+  "setup": {
+    "files": {
+      "plain/": "",
+      "plain/readme.txt": "not a repository\n"
+    },
+    "git": [
+      {
+        "repo": "lib",
+        "steps": [
+          {
+            "write": {
+              "src/lib.ts": "export const lib = 1;\n"
+            }
+          },
+          {
+            "commit": "Library"
+          },
+          {
+            "write": {
+              "src/lib.ts": "export const lib = 2;\n"
+            }
+          }
+        ]
+      },
+      {
+        "repo": "app",
+        "steps": [
+          {
+            "write": {
+              "main.ts": "console.log(1);\n"
+            }
+          },
+          {
+            "commit": "App"
+          },
+          {
+            "write": {
+              "todo.txt": "x\n"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

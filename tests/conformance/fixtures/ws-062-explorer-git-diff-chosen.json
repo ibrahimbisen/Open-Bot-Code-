@@ -1,0 +1,74 @@
+{
+  "format": 1,
+  "name": "explorer-git-diff-chosen",
+  "source": "recorded",
+  "method": "explorer:git-diff",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "root": "${ROOT}",
+      "path": "${ROOT}/lib/src/lib.ts",
+      "hash": null,
+      "originalPath": null,
+      "repository": "${ROOT}/lib"
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "state": "ready",
+      "path": "${ROOT}/lib/src/lib.ts",
+      "original": "export const lib = 1;\n",
+      "modified": "export const lib = 2;\n",
+      "binary": false,
+      "tooLarge": false
+    }
+  },
+  "setup": {
+    "files": {
+      "plain/": "",
+      "plain/readme.txt": "not a repository\n"
+    },
+    "git": [
+      {
+        "repo": "lib",
+        "steps": [
+          {
+            "write": {
+              "src/lib.ts": "export const lib = 1;\n"
+            }
+          },
+          {
+            "commit": "Library"
+          },
+          {
+            "write": {
+              "src/lib.ts": "export const lib = 2;\n"
+            }
+          }
+        ]
+      },
+      {
+        "repo": "app",
+        "steps": [
+          {
+            "write": {
+              "main.ts": "console.log(1);\n"
+            }
+          },
+          {
+            "commit": "App"
+          },
+          {
+            "write": {
+              "todo.txt": "x\n"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

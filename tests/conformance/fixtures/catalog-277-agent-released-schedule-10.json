@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "agent-released-schedule-10",
+  "method": "catalog:agents.releasedSchedule",
+  "params": {
+    "schedule": {
+      "kind": "custom",
+      "expression": ""
+    }
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": false
+  },
+  "events": []
+}

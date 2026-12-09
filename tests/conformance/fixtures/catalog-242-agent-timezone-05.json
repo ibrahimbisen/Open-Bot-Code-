@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-timezone-05",
+  "method": "catalog:agents.validTimezone",
+  "params": {
+    "timezone": "Etc/GMT+13"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": false
+  },
+  "events": []
+}

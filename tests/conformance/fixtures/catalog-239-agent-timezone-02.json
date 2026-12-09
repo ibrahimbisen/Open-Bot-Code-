@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-timezone-02",
+  "method": "catalog:agents.validTimezone",
+  "params": {
+    "timezone": "UTC"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

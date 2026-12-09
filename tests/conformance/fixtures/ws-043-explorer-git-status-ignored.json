@@ -1,0 +1,135 @@
+{
+  "format": 1,
+  "name": "explorer-git-status-ignored",
+  "source": "recorded",
+  "method": "explorer:git-status",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "root": "${ROOT}",
+      "ignored": true
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "state": "ready",
+      "root": "${ROOT}",
+      "repository": "${ROOT}",
+      "branch": {
+        "name": "main",
+        "head": "830fb5991a27",
+        "upstream": null,
+        "ahead": 0,
+        "behind": 0
+      },
+      "files": [
+        {
+          "path": "${ROOT}/notes.txt",
+          "relativePath": "notes.txt",
+          "index": null,
+          "worktree": "modified",
+          "originalPath": null,
+          "directory": false
+        },
+        {
+          "path": "${ROOT}/staged.txt",
+          "relativePath": "staged.txt",
+          "index": "added",
+          "worktree": null,
+          "originalPath": null,
+          "directory": false
+        },
+        {
+          "path": "${ROOT}/new file.txt",
+          "relativePath": "new file.txt",
+          "index": null,
+          "worktree": "untracked",
+          "originalPath": null,
+          "directory": false
+        },
+        {
+          "path": "${ROOT}/build",
+          "relativePath": "build",
+          "index": null,
+          "worktree": "ignored",
+          "originalPath": null,
+          "directory": true
+        }
+      ],
+      "truncated": false
+    }
+  },
+  "setup": {
+    "files": {
+      ".gitignore": "build/\n"
+    },
+    "git": [
+      {
+        "repo": ".",
+        "steps": [
+          {
+            "write": {
+              "notes.txt": "one\n",
+              "readme.md": "# Read me\n",
+              ".gitignore": "build/\n"
+            }
+          },
+          {
+            "commit": "First commit"
+          },
+          {
+            "tag": "v1"
+          },
+          {
+            "branch": "side"
+          },
+          {
+            "checkout": "side"
+          },
+          {
+            "write": {
+              "side.txt": "from the side branch\n"
+            }
+          },
+          {
+            "commit": "Side work"
+          },
+          {
+            "checkout": "main"
+          },
+          {
+            "write": {
+              "notes.txt": "one\ntwo\n"
+            }
+          },
+          {
+            "rename": [
+              "readme.md",
+              "docs/guide.md"
+            ]
+          },
+          {
+            "commit": "Second commit: notes and guide"
+          },
+          {
+            "write": {
+              "notes.txt": "one\ntwo\nthree\n",
+              "staged.txt": "staged\n",
+              "new file.txt": "untracked\n",
+              "build/out.log": "ignored\n"
+            }
+          },
+          {
+            "add": [
+              "staged.txt"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

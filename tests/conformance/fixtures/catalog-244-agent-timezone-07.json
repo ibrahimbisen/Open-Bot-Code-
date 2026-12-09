@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-timezone-07",
+  "method": "catalog:agents.validTimezone",
+  "params": {
+    "timezone": "Asia/Calcutta"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

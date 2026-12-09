@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-timezone-26",
+  "method": "catalog:agents.validTimezone",
+  "params": {
+    "timezone": ""
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": false
+  },
+  "events": []
+}

@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-is-snapshot-not-object",
+  "method": "catalog:agents.isSnapshot",
+  "params": {
+    "snapshot": ["x"]
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": false
+  },
+  "events": []
+}

@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "name": "skill-list-home",
+  "method": "catalog:skills.listHome",
+  "params": {
+    "home": "tests/conformance/catalog-data/home"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": [
+      {
+        "slug": "Zeta",
+        "description": "Upper case first.",
+        "directory": "tests/conformance/catalog-data/home/.agents/skills/Zeta",
+        "file": "tests/conformance/catalog-data/home/.agents/skills/Zeta/SKILL.md"
+      },
+      {
+        "slug": "alpha",
+        "description": "Alpha skill.",
+        "directory": "tests/conformance/catalog-data/home/.agents/skills/alpha",
+        "file": "tests/conformance/catalog-data/home/.agents/skills/alpha/SKILL.md"
+      },
+      {
+        "slug": "bom",
+        "description": "Has a BOM.",
+        "directory": "tests/conformance/catalog-data/home/.agents/skills/bom",
+        "file": "tests/conformance/catalog-data/home/.agents/skills/bom/SKILL.md"
+      },
+      {
+        "slug": "managed",
+        "description": "Managed by the app.",
+        "directory": "tests/conformance/catalog-data/home/.agents/skills/managed",
+        "file": "tests/conformance/catalog-data/home/.agents/skills/managed/SKILL.md"
+      },
+      {
+        "slug": "x.codebot-tmp",
+        "description": "Temporary copy.",
+        "directory": "tests/conformance/catalog-data/home/.agents/skills/x.codebot-tmp",
+        "file": "tests/conformance/catalog-data/home/.agents/skills/x.codebot-tmp/SKILL.md"
+      }
+    ]
+  },
+  "events": []
+}

@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-timezone-28",
+  "method": "catalog:agents.validTimezone",
+  "params": {
+    "timezone": "Asia/Riyadh87"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": false
+  },
+  "events": []
+}

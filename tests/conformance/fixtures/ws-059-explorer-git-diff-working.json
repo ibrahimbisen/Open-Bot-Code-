@@ -1,0 +1,98 @@
+{
+  "format": 1,
+  "name": "explorer-git-diff-working",
+  "source": "recorded",
+  "method": "explorer:git-diff",
+  "params": {
+    "serverId": "local",
+    "payload": {
+      "scope": {
+        "agentId": "agent-1"
+      },
+      "root": "${ROOT}",
+      "path": "${ROOT}/notes.txt",
+      "hash": null,
+      "originalPath": null
+    }
+  },
+  "events": [],
+  "outcome": {
+    "result": {
+      "state": "ready",
+      "path": "${ROOT}/notes.txt",
+      "original": "one\ntwo\n",
+      "modified": "one\ntwo\nthree\n",
+      "binary": false,
+      "tooLarge": false
+    }
+  },
+  "setup": {
+    "files": {
+      ".gitignore": "build/\n"
+    },
+    "git": [
+      {
+        "repo": ".",
+        "steps": [
+          {
+            "write": {
+              "notes.txt": "one\n",
+              "readme.md": "# Read me\n",
+              ".gitignore": "build/\n"
+            }
+          },
+          {
+            "commit": "First commit"
+          },
+          {
+            "tag": "v1"
+          },
+          {
+            "branch": "side"
+          },
+          {
+            "checkout": "side"
+          },
+          {
+            "write": {
+              "side.txt": "from the side branch\n"
+            }
+          },
+          {
+            "commit": "Side work"
+          },
+          {
+            "checkout": "main"
+          },
+          {
+            "write": {
+              "notes.txt": "one\ntwo\n"
+            }
+          },
+          {
+            "rename": [
+              "readme.md",
+              "docs/guide.md"
+            ]
+          },
+          {
+            "commit": "Second commit: notes and guide"
+          },
+          {
+            "write": {
+              "notes.txt": "one\ntwo\nthree\n",
+              "staged.txt": "staged\n",
+              "new file.txt": "untracked\n",
+              "build/out.log": "ignored\n"
+            }
+          },
+          {
+            "add": [
+              "staged.txt"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

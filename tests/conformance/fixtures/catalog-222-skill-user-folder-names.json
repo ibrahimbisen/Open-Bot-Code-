@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-user-folder-names",
+  "method": "catalog:skills.userFolderNames",
+  "params": {
+    "directory": "tests/conformance/catalog-data/home/.agents/skills"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": ["Zeta", "alpha", "bad-yaml", "beta", "bom"]
+  },
+  "events": []
+}

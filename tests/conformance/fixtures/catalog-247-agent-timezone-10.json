@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-timezone-10",
+  "method": "catalog:agents.validTimezone",
+  "params": {
+    "timezone": "sYSTEMv/ast4"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

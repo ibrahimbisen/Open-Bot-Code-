@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "name": "agent-released-schedule-07",
+  "method": "catalog:agents.releasedSchedule",
+  "params": {
+    "schedule": {
+      "kind": "interval",
+      "amount": 0,
+      "unit": "minutes",
+      "anchorAt": "2026-01-01T09:00:00.000Z"
+    }
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": false
+  },
+  "events": []
+}

@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "name": "skill-inspect-archive-bom",
+  "method": "catalog:skills.inspectArchive",
+  "params": {
+    "base64": "UEsDBBQAAAAAAAAAAAAAAAAANQAAADUAAAAIAAAAU0tJTEwubWTvu78tLS0KbmFtZTogYm9tCmRlc2NyaXB0aW9uOiBIYXMgYSBCT00uCi0tLQoKIyBCb2R5ClBLAQIUABQAAAAAAAAAAAAAAAAANQAAADUAAAAIAAAAAAAAAAAAAAAAAAAAAABTS0lMTC5tZFBLBQYAAAAAAQABADYAAABbAAAAAAA="
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "name": "bom",
+      "description": "Has a BOM.",
+      "slug": "bom",
+      "files": ["SKILL.md"]
+    }
+  },
+  "events": []
+}

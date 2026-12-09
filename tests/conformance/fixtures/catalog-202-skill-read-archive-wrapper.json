@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "name": "skill-read-archive-wrapper",
+  "method": "catalog:skills.readArchive",
+  "params": {
+    "base64": "UEsDBBQAAAAIABm6iV0IELuLLQAAADAAAAANAAAAcGFjay9TS0lMTC5tZNPV1eXKS8xNtVIoSEzO5kpJLU4uyiwoyczPs1JwBIvpcYHUcCkrOOWnVHIBAFBLAwQUAAAACAAZuoldMjAEFwYAAAAEAAAACwAAAHBhY2svcnVuLnNoS03OyAcAUEsBAhQAFAAAAAgAGbqJXQgQu4stAAAAMAAAAA0AAAAAAAAAAAAAAAAAAAAAAHBhY2svU0tJTEwubWRQSwECFAAUAAAACAAZuoldMjAEFwYAAAAEAAAACwAAAAAAAAAAAAAAAABYAAAAcGFjay9ydW4uc2hQSwUGAAAAAAIAAgB0AAAAhwAAAAAA"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "files": [
+        ["SKILL.md", "LS0tCm5hbWU6IHBhY2sKZGVzY3JpcHRpb246IEEgcGFjay4KLS0tCgojIEJvZHkK"],
+        ["run.sh", "ZWNobw=="]
+      ],
+      "executable": []
+    }
+  },
+  "events": []
+}

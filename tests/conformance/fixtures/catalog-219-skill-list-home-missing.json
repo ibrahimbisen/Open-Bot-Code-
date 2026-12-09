@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "skill-list-home-missing",
+  "method": "catalog:skills.listHome",
+  "params": {
+    "home": "tests/conformance/catalog-data/home/nope"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": []
+  },
+  "events": []
+}

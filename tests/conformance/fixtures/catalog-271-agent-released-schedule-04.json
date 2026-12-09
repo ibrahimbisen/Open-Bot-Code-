@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "name": "agent-released-schedule-04",
+  "method": "catalog:agents.releasedSchedule",
+  "params": {
+    "schedule": {
+      "kind": "weekly",
+      "weekday": 6,
+      "time": "23:59"
+    }
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": true
+  },
+  "events": []
+}

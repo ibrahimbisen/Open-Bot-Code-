@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "agent-timezone-29",
+  "method": "catalog:agents.validTimezone",
+  "params": {
+    "timezone": "Local"
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": false
+  },
+  "events": []
+}
