@@ -78,3 +78,9 @@ Projects: `src/backend/projects/project-service.ts:374,752`, `src/backend/agent/
 3. Port the routine scheduler and timer on the runtime crate (60 s tick, 2 s re-fire gap, missed policy).
 4. Port the workflow graph walk and run store, then the per-app matchers (github, discord, slack, telegram).
 5. GitHub relay and connectors with the remote crate (network, tokens in the OS keychain).
+
+## 6. Update (second round)
+
+Also ported, each with a trait or scenario runner and fixtures recorded from the real TS code (see `status/p4-workflows.md` for the table):
+`routines.rs` (skipMissed, missed walk, timer delay), `graph.rs` (workflow walk), `runstore.rs`, `routes.rs`, `events.rs`, `github.rs` (matching, payloads, relay state machines with fake ingress), `projects.rs` (project store).
+Still blocked on other crates: routine/workflow writers and schedulers (db event log, runtime), project service (agent service), GitHub connector network (remote crate, secrets).
