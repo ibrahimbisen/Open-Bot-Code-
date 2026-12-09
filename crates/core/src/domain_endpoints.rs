@@ -39,27 +39,11 @@ pub fn register_services(registry: &mut Registry) {
     }
 }
 
-/// The `team:*` names `codebot_team::dispatch::call` answers. The team crate has no list of its own, so this one is
-/// pinned by a test that calls every name (an unknown name would come back as "unknown method").
-pub const TEAM_METHODS: &[&str] = &[
-    "team:support.decode",
-    "team:protocol.negotiate",
-    "team:capabilities.forProtocol",
-    "team:capabilities.headers",
-    "team:capabilities.fromHeaders",
-    "team:frame.decode",
-    "team:frame.encode",
-    "team:chunk.encode",
-    "team:chunk.decode",
-    "team:auth.bearerToken",
-    "team:auth.hashToken",
-    "team:auth.accessLevel",
-];
-
 /// `team:*` (protocol codec, capability registry, auth helpers). Pure functions of JSON; the TypeScript side calls
-/// them only when `CODEBOT_RUST_TEAM` is on (today only through `team-probe`; no app caller uses the bridge yet).
+/// them only when `CODEBOT_RUST_TEAM` is on (through the shared core connection). The names come from the team
+/// crate's own `dispatch::METHODS`, which its router-match test keeps in step with `dispatch::call`.
 pub fn register_team(registry: &mut Registry) {
-    for method in TEAM_METHODS {
+    for method in codebot_team::dispatch::METHODS {
         registry.register(method, |call| async move {
             codebot_team::dispatch::call(&call.method, &call.params).map_err(|e| RpcError::new(i64::from(e.code), e.message))
         });

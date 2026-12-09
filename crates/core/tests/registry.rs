@@ -25,7 +25,8 @@ async fn registry_has_every_group() {
 
 #[tokio::test]
 async fn team_methods_are_registered_and_answer() {
-    use codebot_core::domain_endpoints::TEAM_METHODS;
+    use codebot_team::dispatch::METHODS as TEAM_METHODS;
+    assert!(!TEAM_METHODS.is_empty());
     let services = Services::register_with(ServicesConfig::with_shared_folders(vec![]));
     let methods = services.registry.methods();
     for name in TEAM_METHODS {
