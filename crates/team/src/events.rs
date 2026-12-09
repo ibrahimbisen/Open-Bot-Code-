@@ -161,6 +161,9 @@ fn agent_tasks(value: &Value) -> EventResult {
         "agent-task-conversation" => {
             let task_id = crate::wire::Schema::Identifier.decode(field(value, "taskId"))?;
             let decoded = agent_task_conversation(field(value, "snapshot"))?;
+            if !crate::agent_events::is_conversation_snapshot(Some(&decoded)) {
+                return fail("Invalid agent task conversation event.");
+            }
             Ok(Some(with_type(kind, [("taskId", task_id), ("snapshot", decoded)])))
         }
         "agent-task-conversation-delta" => {

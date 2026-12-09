@@ -14,7 +14,7 @@ const ev = (value: unknown) => S.push({ id: `event ${(value as any).type} #${S.l
 const fixture = JSON.parse(readFileSync(join(import.meta.dir, "..", "fixtures", "wire-conversation.json"), "utf8"))["/v1/agent-tasks/read"];
 const accepted = fixture.response.find((c: any) => (c.status ?? 200) < 400 && c.result.text);
 void accepted;
-const snapshot = { agentId: "a1", threadId: "th1", activeTurnId: null, revision: 2, messages: [{ id: "m1", turnId: "u1", author: "assistant", text: "Hello @[Bob](agent:a2)", createdAt: T, status: "completed", itemType: "message", source: "agent" }, { id: "m2", author: "user", text: "ok", createdAt: T, status: "completed" }] };
+const snapshot = { agentId: "a1", threadId: "th1", activeTurnId: null, revision: 2, messages: [{ id: "m1", turnId: "u1", author: "assistant", text: "Hello @[Bob](agent:a2)", createdAt: T, status: "completed", itemType: "message", source: "agent", reaction: "\u{1F44D}", reactions: [{ emoji: "\u{2764}\u{FE0F}", actor: { kind: "user" } }, { emoji: "\u{1F389}", actor: { kind: "agent", agentId: "a2" } }], plan: { explanation: null, steps: [{ id: "p1", text: "t", status: "completed" }] } }, { id: "m2", author: "user", text: "ok", createdAt: T, status: "completed" }] };
 
 ev({ type: "agent-access-changed", revision: 4 });
 ev({ type: "agent-colors-changed", agents: [{ agentId: "a1", color: "#a1b2c3" }] });
@@ -41,7 +41,6 @@ ev({ type: "browser-profiles-changed" });
 ev({ type: "browser-user-control-changed", tabIds: ["t1", "t2"] });
 const task = { id: "t1", agentId: "a1", threadId: "th1", origin: "user", title: "Do", state: "running", outcome: null, hold: null, activeTurnId: "u1", progress: "half", error: null, queuedMessages: [{ deliveryId: "d1", text: "q", createdAt: T }], createdAt: T, updatedAt: T, closedAt: null };
 ev({ type: "agent-tasks-changed", snapshot: { agentId: "a1", tasks: [task, { ...task, id: "t2", state: "closed", outcome: "completed", hold: "one-turn", closedAt: T }], limit: 2 } });
-const CONVERSATION_ONLY = S.length;
 ev({ type: "agent-task-conversation", taskId: "t1", snapshot });
 ev({ type: "agent-task-conversation-delta", taskId: "t1", agentId: "a1", threadId: "th1", turnId: "u1", messageId: "m1", delta: "hi", createdAt: T, revision: 3 });
 ev({ type: "channels-changed", channelId: "c1", revision: 7 });
@@ -87,14 +86,7 @@ table.c.res["ev.optCur"] = (_s, v) => {
   const event = optionalTeamEvent(v);
   return J(event ? optionalTeamEventToCurrent(event) : null);
 };
-// The conversation event runs the real isConversationSnapshot (not ported yet): only the unchanged sample is recorded.
-const conversation = S.splice(CONVERSATION_ONLY, 1);
 const out = record(table, Number(process.env.MAX ?? 40), S);
-const one = record(table, 1, conversation);
-const offset = out.samples.length;
-out.samples.push(...one.samples);
-out.cases.push(...one.cases.filter((c: any) => c.p.length === 0 && c.set === undefined && !c.del).map((c: any) => ({ ...c, s: c.s + offset })));
-out.failedBases.push(...one.failedBases);
 save(join(import.meta.dir, "..", "fixtures", "adapter-events.json"), { samples: out.samples, cases: out.cases });
 console.log("event samples", out.samples.length, "cases", out.cases.length);
 for (const failed of out.failedBases.slice(0, 100)) console.log("BASE FAILS", failed);
