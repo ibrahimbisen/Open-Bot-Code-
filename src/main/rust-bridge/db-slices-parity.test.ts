@@ -15,6 +15,11 @@ import { commitRemember } from "../../backend/agent-memory-backend";
 import { AgentMemoryStore } from "../../backend/agent-memory-store";
 import { CodeBotDatabase } from "../../backend/codebot-database";
 import { recordUsageMessage, type UsageSample } from "../../backend/database/agent-usage";
+import {
+  recordDeletedThreadHistory,
+  recordDeletedThreadMessage,
+} from "../../backend/database/deleted-thread-messages";
+import { refreshThreadOrder } from "../../backend/database/thread-message-order";
 import { usageRecordParams } from "./db-usage";
 
 // Ids made with `randomUUID` are counters, so scenarios that store them are reproducible.
@@ -816,6 +821,220 @@ async function threadsScenario(): Promise<Scenario> {
   }
 }
 
+const THREAD_MESSAGE_TABLES = {
+  projection_thread_messages:
+    "SELECT thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank FROM projection_thread_messages ORDER BY thread_id, message_id",
+  projection_pinned_thread_messages:
+    "SELECT thread_id, message_id, pinned_at, pinned_by_kind, pinned_by_id, pinned_by_name FROM projection_pinned_thread_messages ORDER BY thread_id, message_id",
+  projection_deleted_thread_messages:
+    "SELECT thread_id, message_id, deleted_at FROM projection_deleted_thread_messages ORDER BY thread_id, message_id",
+  projection_thread_reads:
+    "SELECT thread_id, member_id, through_message_id, updated_at FROM projection_thread_reads ORDER BY thread_id, member_id",
+  projection_thread_read_baselines:
+    "SELECT thread_id, through_message_id, initialized_at FROM projection_thread_read_baselines ORDER BY thread_id",
+  projection_thread_activities:
+    "SELECT activity_id, thread_id, activity_type, payload_json FROM projection_thread_activities ORDER BY activity_id",
+  orchestration_events:
+    "SELECT sequence, command_id, aggregate_type, aggregate_id, event_type, payload_json FROM orchestration_events ORDER BY sequence",
+};
+
+async function threadMessagesScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  try {
+    const recorder = new Recorder(database);
+    for (const threadId of ["th1", "th2"])
+      recorder.sql(
+        "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, 'ag', 'T', NULL, ?, ?, 0)",
+        threadId,
+        "2026-07-01T00:00:00.000Z",
+        "2026-07-01T00:00:00.000Z",
+      );
+    const at = (time: string) => `2026-07-01T${time}.000Z`;
+    const message = (id: string, author: string, time: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      text: `text of ${id}`,
+      createdAt: at(time),
+      author,
+      status: "completed",
+      ...extra,
+    });
+    const rows: [string, Record<string, unknown>][] = [
+      ["th1", message("m1", "user", "10:00:00", { turnId: "t1" })],
+      ["th1", message("m2", "assistant", "10:01:00", { turnId: "t1", itemType: "commentary" })],
+      ["th1", message("m3", "assistant", "10:02:00", { turnId: "t1", text: "Hello there, Hello" })],
+      ["th1", message("m4", "user", "10:01:30", { turnId: "t1", steered: true })],
+      ["th1", message("m5", "user", "09:00:00", { text: "plain" })],
+      ["th1", message("m6", "assistant", "10:05:00", { turnId: "t2", itemType: "question_prompt" })],
+      ["th1", message("m7", "user", "10:06:00", { turnId: "t2" })],
+      ["th1", message("m8", "user", "10:07:00", { turnId: "t2" })],
+      ["th1", message("m10", "agent", "10:08:00", { turnId: "t3", exchange: { direction: "incoming" } })],
+      ["th1", message("m11", "assistant", "10:09:00", { turnId: "t3", itemType: "plan" })],
+      ["th2", message("n1", "user", "11:00:00", { turnId: "u1", text: "hello in thread two" })],
+      ["th2", message("n2", "assistant", "11:00:30", { turnId: "u1", text: "Ünïcode HELLO" })],
+    ];
+    rows.forEach(([threadId, value], ordinal) => {
+      recorder.sql(
+        `INSERT INTO projection_thread_messages
+          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+        threadId,
+        String(value.id),
+        typeof value.turnId === "string" ? value.turnId : null,
+        String(value.author),
+        "completed",
+        typeof value.itemType === "string" ? value.itemType : null,
+        String(value.createdAt),
+        ordinal,
+        JSON.stringify(value),
+      );
+    });
+    // A stored message in the legacy key form (botId) still decodes.
+    recorder.sql(
+      "INSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence) VALUES (?, ?, NULL, 'assistant', 'completed', NULL, ?, 50, ?, 0)",
+      "th2",
+      "legacy",
+      at("12:00:00"),
+      JSON.stringify({
+        id: "legacy",
+        text: "old hello",
+        createdAt: at("12:00:00"),
+        author: "assistant",
+        status: "completed",
+        senderBotId: "ag",
+        replyToMessageId: "",
+      }),
+    );
+    for (const threadId of ["th1", "th2"]) {
+      recorder.callEffect("db:threads.refreshOrder", { threadId }, () =>
+        refreshThreadOrder(database.connection, threadId),
+      );
+    }
+    recorder.dump({ projection_thread_messages: THREAD_MESSAGE_TABLES.projection_thread_messages });
+
+    const people = { kind: "person", sender: { id: "u-1", name: "Una" } } as const;
+    const pins: [string, string, string, Parameters<CodeBotDatabase["pinThreadMessage"]>[3]][] = [
+      ["th1", "m1", at("13:00:00"), { kind: "agent", agentId: "ag" }],
+      ["th1", "m3", at("13:01:00"), people],
+      ["th1", "m5", at("13:02:00"), { kind: "person", sender: null }],
+      ["th1", "m3", at("13:03:00"), { kind: "agent", agentId: "ag" }],
+      ["th2", "legacy", at("13:04:00"), people],
+      ["th2", "n2", at("13:05:00"), people],
+    ];
+    for (const [threadId, messageId, pinnedAt, pinnedBy] of pins)
+      recorder.callEffect("db:threads.pin", { threadId, messageId, pinnedAt, pinnedBy }, () =>
+        database.pinThreadMessage(threadId, messageId, pinnedAt, pinnedBy),
+      );
+    recorder.dump({ projection_pinned_thread_messages: THREAD_MESSAGE_TABLES.projection_pinned_thread_messages });
+    recorder.call("db:threads.pinnedMessages", { threadIds: ["th1", "th2"], limit: 10 }, () =>
+      database.pinnedThreadMessages(["th1", "th2"], 10),
+    );
+    recorder.call("db:threads.pinnedMessages", { threadIds: ["th1"], limit: 1 }, () =>
+      database.pinnedThreadMessages(["th1"], 1),
+    );
+    recorder.call("db:threads.pinnedMessages", { threadIds: [], limit: 5 }, () => database.pinnedThreadMessages([], 5));
+    for (const threadId of ["th1", "th2", "none"])
+      recorder.call("db:threads.pinnedCount", { threadId }, () => database.pinnedThreadMessageCount(threadId));
+    for (const [threadId, messageId] of [
+      ["th1", "m1"],
+      ["th1", "m3"],
+      ["th1", "m5"],
+      ["th1", "m2"],
+    ] as const)
+      recorder.call("db:threads.pinner", { threadId, messageId }, () =>
+        database.threadMessagePinner(threadId, messageId),
+      );
+    for (const [threadId, quote, limit] of [
+      ["th1", "hello", 5],
+      ["th2", "HELLO", 5],
+      ["th2", "ünï", 5],
+      ["th1", "absent", 5],
+      ["th2", "hello", 2],
+    ] as const)
+      recorder.call("db:threads.messagesContaining", { threadId, quote, limit }, () =>
+        database.threadMessagesContaining(threadId, quote, limit),
+      );
+
+    // Deletions: read marks, events carrying the message, activities.
+    recorder.sql(
+      "INSERT INTO projection_thread_reads (thread_id, member_id, through_message_id, updated_at) VALUES (?, ?, ?, ?)",
+      "th1",
+      "me",
+      "m3",
+      at("14:00:00"),
+    );
+    recorder.sql(
+      "INSERT INTO projection_thread_reads (thread_id, member_id, through_message_id, updated_at) VALUES (?, ?, ?, ?)",
+      "th1",
+      "you",
+      "m8",
+      at("14:00:00"),
+    );
+    recorder.sql(
+      "INSERT INTO projection_thread_read_baselines (thread_id, through_message_id, initialized_at) VALUES (?, ?, ?)",
+      "th1",
+      "m3",
+      at("14:00:00"),
+    );
+    const m = (id: string) => rows.find(([, value]) => value.id === id)?.[1];
+    const events: [string, unknown][] = [
+      [
+        "thread.snapshot",
+        { detail: {}, snapshot: { agentId: "ag", threadId: "th1", activeTurnId: null, revision: 3, messages: [m("m1"), m("m3")] } },
+      ],
+      ["thread.appended", { detail: {}, appendedMessage: m("m3"), activeTurnId: null }],
+      ["thread.changed", { changedMessages: [m("m3"), m("m2")], removedMessageIds: [] }],
+      ["thread.streamed", { detail: {}, streamedMessage: m("m3"), activeTurnId: "t1" }],
+      ["thread.imported", { importedMessage: m("m3"), changedMessages: [m("m1")] }],
+      ["thread.other", { detail: { note: "mentions m3 only in text" }, appendedMessage: m("m2") }],
+    ];
+    events.forEach(([eventType, payload], index) => {
+      recorder.sql(
+        "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, 'thread', 'th1', ?, ?, ?)",
+        `ev-${index}`,
+        `cmd-${index}`,
+        eventType,
+        at("14:30:00"),
+        JSON.stringify(payload),
+      );
+    });
+    for (const [index, [threadId, payload]] of [
+      ["th1", { snapshot: { messages: [m("m1"), m("m2")] } }],
+      ["th1", { appendedMessage: m("m1") }],
+      ["th2", { importedMessage: m("n1") }],
+    ].entries() as IterableIterator<[number, [string, unknown]]>) {
+      recorder.sql(
+        "INSERT INTO projection_thread_activities (activity_id, thread_id, turn_id, activity_type, payload_json, created_at, last_event_sequence) VALUES (?, ?, NULL, 'a', ?, ?, 0)",
+        `act-${index}`,
+        threadId,
+        JSON.stringify(payload),
+        at("14:31:00"),
+      );
+    }
+    recorder.callEffect("db:threads.recordDeletedMessage", { threadId: "th1", messageId: "m3", deletedAt: at("15:00:00") }, () =>
+      recordDeletedThreadMessage(database.connection, "th1", "m3", at("15:00:00")),
+    );
+    recorder.dump({
+      projection_deleted_thread_messages: THREAD_MESSAGE_TABLES.projection_deleted_thread_messages,
+      projection_pinned_thread_messages: THREAD_MESSAGE_TABLES.projection_pinned_thread_messages,
+      projection_thread_reads: THREAD_MESSAGE_TABLES.projection_thread_reads,
+      projection_thread_read_baselines: THREAD_MESSAGE_TABLES.projection_thread_read_baselines,
+      orchestration_events: THREAD_MESSAGE_TABLES.orchestration_events,
+    });
+    recorder.callEffect("db:threads.recordDeletedMessage", { threadId: "th1", messageId: "m6", deletedAt: at("15:01:00") }, () =>
+      recordDeletedThreadMessage(database.connection, "th1", "m6", at("15:01:00")),
+    );
+    recorder.callEffect("db:threads.recordDeletedHistory", { threadId: "th1", deletedAt: at("15:02:00") }, () =>
+      recordDeletedThreadHistory(database.connection, "th1", at("15:02:00")),
+    );
+    recorder.dump(THREAD_MESSAGE_TABLES);
+    recorder.call("db:threads.deletedIds", { threadId: "th1" }, () => [...database.deletedConversationMessageIds("th1")]);
+    recorder.call("db:threads.messageIds", { threadId: "th1" }, () => database.threadMessageIds("th1"));
+    return { name: "thread-messages", steps: recorder.steps };
+  } finally {
+    close();
+  }
+}
+
 async function build(): Promise<Scenario[]> {
   return [
     await memoryScenario(),
@@ -823,6 +1042,7 @@ async function build(): Promise<Scenario[]> {
     await usageScenario(),
     await memoryWritesScenario(),
     await threadsScenario(),
+    await threadMessagesScenario(),
   ];
 }
 

@@ -18,6 +18,7 @@ pub mod protocol;
 pub mod roster;
 pub mod schema;
 pub mod store;
+pub mod thread_messages;
 pub mod threads;
 pub mod usage;
 

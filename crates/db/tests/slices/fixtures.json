@@ -5807,5 +5807,1587 @@
     "result": null
    }
   ]
+ },
+ {
+  "name": "thread-messages",
+  "steps": [
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, 'ag', 'T', NULL, ?, ?, 0)",
+    "params": [
+     "th1",
+     "2026-07-01T00:00:00.000Z",
+     "2026-07-01T00:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, 'ag', 'T', NULL, ?, ?, 0)",
+    "params": [
+     "th2",
+     "2026-07-01T00:00:00.000Z",
+     "2026-07-01T00:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th1",
+     "m1",
+     "t1",
+     "user",
+     "completed",
+     null,
+     "2026-07-01T10:00:00.000Z",
+     0,
+     "{\"id\":\"m1\",\"text\":\"text of m1\",\"createdAt\":\"2026-07-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th1",
+     "m2",
+     "t1",
+     "assistant",
+     "completed",
+     "commentary",
+     "2026-07-01T10:01:00.000Z",
+     1,
+     "{\"id\":\"m2\",\"text\":\"text of m2\",\"createdAt\":\"2026-07-01T10:01:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"commentary\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th1",
+     "m3",
+     "t1",
+     "assistant",
+     "completed",
+     null,
+     "2026-07-01T10:02:00.000Z",
+     2,
+     "{\"id\":\"m3\",\"text\":\"Hello there, Hello\",\"createdAt\":\"2026-07-01T10:02:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th1",
+     "m4",
+     "t1",
+     "user",
+     "completed",
+     null,
+     "2026-07-01T10:01:30.000Z",
+     3,
+     "{\"id\":\"m4\",\"text\":\"text of m4\",\"createdAt\":\"2026-07-01T10:01:30.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"steered\":true}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th1",
+     "m5",
+     null,
+     "user",
+     "completed",
+     null,
+     "2026-07-01T09:00:00.000Z",
+     4,
+     "{\"id\":\"m5\",\"text\":\"plain\",\"createdAt\":\"2026-07-01T09:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th1",
+     "m6",
+     "t2",
+     "assistant",
+     "completed",
+     "question_prompt",
+     "2026-07-01T10:05:00.000Z",
+     5,
+     "{\"id\":\"m6\",\"text\":\"text of m6\",\"createdAt\":\"2026-07-01T10:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"itemType\":\"question_prompt\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th1",
+     "m7",
+     "t2",
+     "user",
+     "completed",
+     null,
+     "2026-07-01T10:06:00.000Z",
+     6,
+     "{\"id\":\"m7\",\"text\":\"text of m7\",\"createdAt\":\"2026-07-01T10:06:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t2\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th1",
+     "m8",
+     "t2",
+     "user",
+     "completed",
+     null,
+     "2026-07-01T10:07:00.000Z",
+     7,
+     "{\"id\":\"m8\",\"text\":\"text of m8\",\"createdAt\":\"2026-07-01T10:07:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t2\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th1",
+     "m10",
+     "t3",
+     "agent",
+     "completed",
+     null,
+     "2026-07-01T10:08:00.000Z",
+     8,
+     "{\"id\":\"m10\",\"text\":\"text of m10\",\"createdAt\":\"2026-07-01T10:08:00.000Z\",\"author\":\"agent\",\"status\":\"completed\",\"turnId\":\"t3\",\"exchange\":{\"direction\":\"incoming\"}}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th1",
+     "m11",
+     "t3",
+     "assistant",
+     "completed",
+     "plan",
+     "2026-07-01T10:09:00.000Z",
+     9,
+     "{\"id\":\"m11\",\"text\":\"text of m11\",\"createdAt\":\"2026-07-01T10:09:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t3\",\"itemType\":\"plan\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th2",
+     "n1",
+     "u1",
+     "user",
+     "completed",
+     null,
+     "2026-07-01T11:00:00.000Z",
+     10,
+     "{\"id\":\"n1\",\"text\":\"hello in thread two\",\"createdAt\":\"2026-07-01T11:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"u1\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th2",
+     "n2",
+     "u1",
+     "assistant",
+     "completed",
+     null,
+     "2026-07-01T11:00:30.000Z",
+     11,
+     "{\"id\":\"n2\",\"text\":\"Ünïcode HELLO\",\"createdAt\":\"2026-07-01T11:00:30.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"u1\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence) VALUES (?, ?, NULL, 'assistant', 'completed', NULL, ?, 50, ?, 0)",
+    "params": [
+     "th2",
+     "legacy",
+     "2026-07-01T12:00:00.000Z",
+     "{\"id\":\"legacy\",\"text\":\"old hello\",\"createdAt\":\"2026-07-01T12:00:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"senderBotId\":\"ag\",\"replyToMessageId\":\"\"}"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.refreshOrder",
+    "params": {
+     "threadId": "th1"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.refreshOrder",
+    "params": {
+     "threadId": "th2"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "m1",
+       "turn_id": "t1",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T10:00:00.000Z",
+       "ordinal": 0,
+       "message_json": "{\"id\":\"m1\",\"text\":\"text of m1\",\"createdAt\":\"2026-07-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 0
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m10",
+       "turn_id": "t3",
+       "author": "agent",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T10:08:00.000Z",
+       "ordinal": 8,
+       "message_json": "{\"id\":\"m10\",\"text\":\"text of m10\",\"createdAt\":\"2026-07-01T10:08:00.000Z\",\"author\":\"agent\",\"status\":\"completed\",\"turnId\":\"t3\",\"exchange\":{\"direction\":\"incoming\"}}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:08:00.000Z",
+       "group_first": 8,
+       "group_id": "turn:t3",
+       "turn_rank": 0
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m11",
+       "turn_id": "t3",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "plan",
+       "created_at": "2026-07-01T10:09:00.000Z",
+       "ordinal": 9,
+       "message_json": "{\"id\":\"m11\",\"text\":\"text of m11\",\"createdAt\":\"2026-07-01T10:09:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t3\",\"itemType\":\"plan\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:08:00.000Z",
+       "group_first": 8,
+       "group_id": "turn:t3",
+       "turn_rank": 1
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m2",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "commentary",
+       "created_at": "2026-07-01T10:01:00.000Z",
+       "ordinal": 1,
+       "message_json": "{\"id\":\"m2\",\"text\":\"text of m2\",\"createdAt\":\"2026-07-01T10:01:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"commentary\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 1
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m3",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T10:02:00.000Z",
+       "ordinal": 2,
+       "message_json": "{\"id\":\"m3\",\"text\":\"Hello there, Hello\",\"createdAt\":\"2026-07-01T10:02:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 4
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m4",
+       "turn_id": "t1",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T10:01:30.000Z",
+       "ordinal": 3,
+       "message_json": "{\"id\":\"m4\",\"text\":\"text of m4\",\"createdAt\":\"2026-07-01T10:01:30.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"steered\":true}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 4
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m5",
+       "turn_id": null,
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T09:00:00.000Z",
+       "ordinal": 4,
+       "message_json": "{\"id\":\"m5\",\"text\":\"plain\",\"createdAt\":\"2026-07-01T09:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T09:00:00.000Z",
+       "group_first": 4,
+       "group_id": "message:m5",
+       "turn_rank": 0
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m6",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "question_prompt",
+       "created_at": "2026-07-01T10:05:00.000Z",
+       "ordinal": 5,
+       "message_json": "{\"id\":\"m6\",\"text\":\"text of m6\",\"createdAt\":\"2026-07-01T10:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"itemType\":\"question_prompt\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:05:00.000Z",
+       "group_first": 5,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m7",
+       "turn_id": "t2",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T10:06:00.000Z",
+       "ordinal": 6,
+       "message_json": "{\"id\":\"m7\",\"text\":\"text of m7\",\"createdAt\":\"2026-07-01T10:06:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:05:00.000Z",
+       "group_first": 5,
+       "group_id": "turn:t2",
+       "turn_rank": 4
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m8",
+       "turn_id": "t2",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T10:07:00.000Z",
+       "ordinal": 7,
+       "message_json": "{\"id\":\"m8\",\"text\":\"text of m8\",\"createdAt\":\"2026-07-01T10:07:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:05:00.000Z",
+       "group_first": 5,
+       "group_id": "turn:t2",
+       "turn_rank": 4
+      },
+      {
+       "thread_id": "th2",
+       "message_id": "legacy",
+       "turn_id": null,
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T12:00:00.000Z",
+       "ordinal": 50,
+       "message_json": "{\"id\":\"legacy\",\"text\":\"old hello\",\"createdAt\":\"2026-07-01T12:00:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"senderBotId\":\"ag\",\"replyToMessageId\":\"\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T12:00:00.000Z",
+       "group_first": 50,
+       "group_id": "message:legacy",
+       "turn_rank": 0
+      },
+      {
+       "thread_id": "th2",
+       "message_id": "n1",
+       "turn_id": "u1",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T11:00:00.000Z",
+       "ordinal": 10,
+       "message_json": "{\"id\":\"n1\",\"text\":\"hello in thread two\",\"createdAt\":\"2026-07-01T11:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"u1\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T11:00:00.000Z",
+       "group_first": 10,
+       "group_id": "turn:u1",
+       "turn_rank": 0
+      },
+      {
+       "thread_id": "th2",
+       "message_id": "n2",
+       "turn_id": "u1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T11:00:30.000Z",
+       "ordinal": 11,
+       "message_json": "{\"id\":\"n2\",\"text\":\"Ünïcode HELLO\",\"createdAt\":\"2026-07-01T11:00:30.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"u1\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T11:00:00.000Z",
+       "group_first": 10,
+       "group_id": "turn:u1",
+       "turn_rank": 3
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.pin",
+    "params": {
+     "threadId": "th1",
+     "messageId": "m1",
+     "pinnedAt": "2026-07-01T13:00:00.000Z",
+     "pinnedBy": {
+      "kind": "agent",
+      "agentId": "ag"
+     }
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.pin",
+    "params": {
+     "threadId": "th1",
+     "messageId": "m3",
+     "pinnedAt": "2026-07-01T13:01:00.000Z",
+     "pinnedBy": {
+      "kind": "person",
+      "sender": {
+       "id": "u-1",
+       "name": "Una"
+      }
+     }
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.pin",
+    "params": {
+     "threadId": "th1",
+     "messageId": "m5",
+     "pinnedAt": "2026-07-01T13:02:00.000Z",
+     "pinnedBy": {
+      "kind": "person",
+      "sender": null
+     }
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.pin",
+    "params": {
+     "threadId": "th1",
+     "messageId": "m3",
+     "pinnedAt": "2026-07-01T13:03:00.000Z",
+     "pinnedBy": {
+      "kind": "agent",
+      "agentId": "ag"
+     }
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.pin",
+    "params": {
+     "threadId": "th2",
+     "messageId": "legacy",
+     "pinnedAt": "2026-07-01T13:04:00.000Z",
+     "pinnedBy": {
+      "kind": "person",
+      "sender": {
+       "id": "u-1",
+       "name": "Una"
+      }
+     }
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.pin",
+    "params": {
+     "threadId": "th2",
+     "messageId": "n2",
+     "pinnedAt": "2026-07-01T13:05:00.000Z",
+     "pinnedBy": {
+      "kind": "person",
+      "sender": {
+       "id": "u-1",
+       "name": "Una"
+      }
+     }
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_pinned_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "m1",
+       "pinned_at": "2026-07-01T13:00:00.000Z",
+       "pinned_by_kind": "agent",
+       "pinned_by_id": "ag",
+       "pinned_by_name": null
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m3",
+       "pinned_at": "2026-07-01T13:01:00.000Z",
+       "pinned_by_kind": "person",
+       "pinned_by_id": "u-1",
+       "pinned_by_name": "Una"
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m5",
+       "pinned_at": "2026-07-01T13:02:00.000Z",
+       "pinned_by_kind": "person",
+       "pinned_by_id": null,
+       "pinned_by_name": null
+      },
+      {
+       "thread_id": "th2",
+       "message_id": "legacy",
+       "pinned_at": "2026-07-01T13:04:00.000Z",
+       "pinned_by_kind": "person",
+       "pinned_by_id": "u-1",
+       "pinned_by_name": "Una"
+      },
+      {
+       "thread_id": "th2",
+       "message_id": "n2",
+       "pinned_at": "2026-07-01T13:05:00.000Z",
+       "pinned_by_kind": "person",
+       "pinned_by_id": "u-1",
+       "pinned_by_name": "Una"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.pinnedMessages",
+    "params": {
+     "threadIds": [
+      "th1",
+      "th2"
+     ],
+     "limit": 10
+    },
+    "result": [
+     {
+      "threadId": "th2",
+      "message": {
+       "id": "n2",
+       "text": "Ünïcode HELLO",
+       "createdAt": "2026-07-01T11:00:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "u1"
+      },
+      "pinnedAt": "2026-07-01T13:05:00.000Z",
+      "pinnedBy": {
+       "kind": "person",
+       "sender": {
+        "id": "u-1",
+        "name": "Una"
+       }
+      }
+     },
+     {
+      "threadId": "th2",
+      "message": {
+       "id": "legacy",
+       "text": "old hello",
+       "createdAt": "2026-07-01T12:00:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "senderAgentId": "ag",
+       "replyToMessageId": null
+      },
+      "pinnedAt": "2026-07-01T13:04:00.000Z",
+      "pinnedBy": {
+       "kind": "person",
+       "sender": {
+        "id": "u-1",
+        "name": "Una"
+       }
+      }
+     },
+     {
+      "threadId": "th1",
+      "message": {
+       "id": "m5",
+       "text": "plain",
+       "createdAt": "2026-07-01T09:00:00.000Z",
+       "author": "user",
+       "status": "completed"
+      },
+      "pinnedAt": "2026-07-01T13:02:00.000Z",
+      "pinnedBy": {
+       "kind": "person",
+       "sender": null
+      }
+     },
+     {
+      "threadId": "th1",
+      "message": {
+       "id": "m3",
+       "text": "Hello there, Hello",
+       "createdAt": "2026-07-01T10:02:00.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      "pinnedAt": "2026-07-01T13:01:00.000Z",
+      "pinnedBy": {
+       "kind": "person",
+       "sender": {
+        "id": "u-1",
+        "name": "Una"
+       }
+      }
+     },
+     {
+      "threadId": "th1",
+      "message": {
+       "id": "m1",
+       "text": "text of m1",
+       "createdAt": "2026-07-01T10:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      "pinnedAt": "2026-07-01T13:00:00.000Z",
+      "pinnedBy": {
+       "kind": "agent",
+       "agentId": "ag"
+      }
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.pinnedMessages",
+    "params": {
+     "threadIds": [
+      "th1"
+     ],
+     "limit": 1
+    },
+    "result": [
+     {
+      "threadId": "th1",
+      "message": {
+       "id": "m5",
+       "text": "plain",
+       "createdAt": "2026-07-01T09:00:00.000Z",
+       "author": "user",
+       "status": "completed"
+      },
+      "pinnedAt": "2026-07-01T13:02:00.000Z",
+      "pinnedBy": {
+       "kind": "person",
+       "sender": null
+      }
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.pinnedMessages",
+    "params": {
+     "threadIds": [],
+     "limit": 5
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.pinnedCount",
+    "params": {
+     "threadId": "th1"
+    },
+    "result": 3
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.pinnedCount",
+    "params": {
+     "threadId": "th2"
+    },
+    "result": 2
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.pinnedCount",
+    "params": {
+     "threadId": "none"
+    },
+    "result": 0
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.pinner",
+    "params": {
+     "threadId": "th1",
+     "messageId": "m1"
+    },
+    "result": {
+     "kind": "agent",
+     "agentId": "ag"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.pinner",
+    "params": {
+     "threadId": "th1",
+     "messageId": "m3"
+    },
+    "result": {
+     "kind": "person",
+     "sender": {
+      "id": "u-1",
+      "name": "Una"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.pinner",
+    "params": {
+     "threadId": "th1",
+     "messageId": "m5"
+    },
+    "result": {
+     "kind": "person",
+     "sender": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.pinner",
+    "params": {
+     "threadId": "th1",
+     "messageId": "m2"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.messagesContaining",
+    "params": {
+     "threadId": "th1",
+     "quote": "hello",
+     "limit": 5
+    },
+    "result": [
+     {
+      "id": "m3",
+      "text": "Hello there, Hello",
+      "createdAt": "2026-07-01T10:02:00.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "turnId": "t1"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.messagesContaining",
+    "params": {
+     "threadId": "th2",
+     "quote": "HELLO",
+     "limit": 5
+    },
+    "result": [
+     {
+      "id": "legacy",
+      "text": "old hello",
+      "createdAt": "2026-07-01T12:00:00.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "senderAgentId": "ag",
+      "replyToMessageId": null
+     },
+     {
+      "id": "n2",
+      "text": "Ünïcode HELLO",
+      "createdAt": "2026-07-01T11:00:30.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "turnId": "u1"
+     },
+     {
+      "id": "n1",
+      "text": "hello in thread two",
+      "createdAt": "2026-07-01T11:00:00.000Z",
+      "author": "user",
+      "status": "completed",
+      "turnId": "u1"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.messagesContaining",
+    "params": {
+     "threadId": "th2",
+     "quote": "ünï",
+     "limit": 5
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.messagesContaining",
+    "params": {
+     "threadId": "th1",
+     "quote": "absent",
+     "limit": 5
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.messagesContaining",
+    "params": {
+     "threadId": "th2",
+     "quote": "hello",
+     "limit": 2
+    },
+    "result": [
+     {
+      "id": "legacy",
+      "text": "old hello",
+      "createdAt": "2026-07-01T12:00:00.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "senderAgentId": "ag",
+      "replyToMessageId": null
+     },
+     {
+      "id": "n2",
+      "text": "Ünïcode HELLO",
+      "createdAt": "2026-07-01T11:00:30.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "turnId": "u1"
+     }
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_reads (thread_id, member_id, through_message_id, updated_at) VALUES (?, ?, ?, ?)",
+    "params": [
+     "th1",
+     "me",
+     "m3",
+     "2026-07-01T14:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_reads (thread_id, member_id, through_message_id, updated_at) VALUES (?, ?, ?, ?)",
+    "params": [
+     "th1",
+     "you",
+     "m8",
+     "2026-07-01T14:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_read_baselines (thread_id, through_message_id, initialized_at) VALUES (?, ?, ?)",
+    "params": [
+     "th1",
+     "m3",
+     "2026-07-01T14:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, 'thread', 'th1', ?, ?, ?)",
+    "params": [
+     "ev-0",
+     "cmd-0",
+     "thread.snapshot",
+     "2026-07-01T14:30:00.000Z",
+     "{\"detail\":{},\"snapshot\":{\"agentId\":\"ag\",\"threadId\":\"th1\",\"activeTurnId\":null,\"revision\":3,\"messages\":[{\"id\":\"m1\",\"text\":\"text of m1\",\"createdAt\":\"2026-07-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\"},{\"id\":\"m3\",\"text\":\"Hello there, Hello\",\"createdAt\":\"2026-07-01T10:02:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"}]}}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, 'thread', 'th1', ?, ?, ?)",
+    "params": [
+     "ev-1",
+     "cmd-1",
+     "thread.appended",
+     "2026-07-01T14:30:00.000Z",
+     "{\"detail\":{},\"appendedMessage\":{\"id\":\"m3\",\"text\":\"Hello there, Hello\",\"createdAt\":\"2026-07-01T10:02:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"},\"activeTurnId\":null}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, 'thread', 'th1', ?, ?, ?)",
+    "params": [
+     "ev-2",
+     "cmd-2",
+     "thread.changed",
+     "2026-07-01T14:30:00.000Z",
+     "{\"changedMessages\":[{\"id\":\"m3\",\"text\":\"Hello there, Hello\",\"createdAt\":\"2026-07-01T10:02:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"},{\"id\":\"m2\",\"text\":\"text of m2\",\"createdAt\":\"2026-07-01T10:01:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"commentary\"}],\"removedMessageIds\":[]}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, 'thread', 'th1', ?, ?, ?)",
+    "params": [
+     "ev-3",
+     "cmd-3",
+     "thread.streamed",
+     "2026-07-01T14:30:00.000Z",
+     "{\"detail\":{},\"streamedMessage\":{\"id\":\"m3\",\"text\":\"Hello there, Hello\",\"createdAt\":\"2026-07-01T10:02:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"},\"activeTurnId\":\"t1\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, 'thread', 'th1', ?, ?, ?)",
+    "params": [
+     "ev-4",
+     "cmd-4",
+     "thread.imported",
+     "2026-07-01T14:30:00.000Z",
+     "{\"importedMessage\":{\"id\":\"m3\",\"text\":\"Hello there, Hello\",\"createdAt\":\"2026-07-01T10:02:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"},\"changedMessages\":[{\"id\":\"m1\",\"text\":\"text of m1\",\"createdAt\":\"2026-07-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\"}]}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_events (event_id, command_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json) VALUES (?, ?, 'thread', 'th1', ?, ?, ?)",
+    "params": [
+     "ev-5",
+     "cmd-5",
+     "thread.other",
+     "2026-07-01T14:30:00.000Z",
+     "{\"detail\":{\"note\":\"mentions m3 only in text\"},\"appendedMessage\":{\"id\":\"m2\",\"text\":\"text of m2\",\"createdAt\":\"2026-07-01T10:01:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"commentary\"}}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_activities (activity_id, thread_id, turn_id, activity_type, payload_json, created_at, last_event_sequence) VALUES (?, ?, NULL, 'a', ?, ?, 0)",
+    "params": [
+     "act-0",
+     "th1",
+     "{\"snapshot\":{\"messages\":[{\"id\":\"m1\",\"text\":\"text of m1\",\"createdAt\":\"2026-07-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\"},{\"id\":\"m2\",\"text\":\"text of m2\",\"createdAt\":\"2026-07-01T10:01:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"commentary\"}]}}",
+     "2026-07-01T14:31:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_activities (activity_id, thread_id, turn_id, activity_type, payload_json, created_at, last_event_sequence) VALUES (?, ?, NULL, 'a', ?, ?, 0)",
+    "params": [
+     "act-1",
+     "th1",
+     "{\"appendedMessage\":{\"id\":\"m1\",\"text\":\"text of m1\",\"createdAt\":\"2026-07-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\"}}",
+     "2026-07-01T14:31:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_activities (activity_id, thread_id, turn_id, activity_type, payload_json, created_at, last_event_sequence) VALUES (?, ?, NULL, 'a', ?, ?, 0)",
+    "params": [
+     "act-2",
+     "th2",
+     "{\"importedMessage\":{\"id\":\"n1\",\"text\":\"hello in thread two\",\"createdAt\":\"2026-07-01T11:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"u1\"}}",
+     "2026-07-01T14:31:00.000Z"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.recordDeletedMessage",
+    "params": {
+     "threadId": "th1",
+     "messageId": "m3",
+     "deletedAt": "2026-07-01T15:00:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_deleted_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "m3",
+       "deleted_at": "2026-07-01T15:00:00.000Z"
+      }
+     ],
+     "projection_pinned_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "m1",
+       "pinned_at": "2026-07-01T13:00:00.000Z",
+       "pinned_by_kind": "agent",
+       "pinned_by_id": "ag",
+       "pinned_by_name": null
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m5",
+       "pinned_at": "2026-07-01T13:02:00.000Z",
+       "pinned_by_kind": "person",
+       "pinned_by_id": null,
+       "pinned_by_name": null
+      },
+      {
+       "thread_id": "th2",
+       "message_id": "legacy",
+       "pinned_at": "2026-07-01T13:04:00.000Z",
+       "pinned_by_kind": "person",
+       "pinned_by_id": "u-1",
+       "pinned_by_name": "Una"
+      },
+      {
+       "thread_id": "th2",
+       "message_id": "n2",
+       "pinned_at": "2026-07-01T13:05:00.000Z",
+       "pinned_by_kind": "person",
+       "pinned_by_id": "u-1",
+       "pinned_by_name": "Una"
+      }
+     ],
+     "projection_thread_reads": [
+      {
+       "thread_id": "th1",
+       "member_id": "me",
+       "through_message_id": "m4",
+       "updated_at": "2026-07-01T14:00:00.000Z"
+      },
+      {
+       "thread_id": "th1",
+       "member_id": "you",
+       "through_message_id": "m8",
+       "updated_at": "2026-07-01T14:00:00.000Z"
+      }
+     ],
+     "projection_thread_read_baselines": [
+      {
+       "thread_id": "th1",
+       "through_message_id": "m4",
+       "initialized_at": "2026-07-01T14:00:00.000Z"
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "cmd-0",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "thread.snapshot",
+       "payload_json": "{\"detail\":{},\"snapshot\":{\"agentId\":\"ag\",\"threadId\":\"th1\",\"activeTurnId\":null,\"revision\":3,\"messages\":[{\"id\":\"m1\",\"text\":\"text of m1\",\"createdAt\":\"2026-07-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\"}]}}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "cmd-1",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "thread.appended",
+       "payload_json": "{\"detail\":{},\"activeTurnId\":null,\"changedMessages\":[]}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "cmd-2",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "thread.changed",
+       "payload_json": "{\"changedMessages\":[{\"id\":\"m2\",\"text\":\"text of m2\",\"createdAt\":\"2026-07-01T10:01:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"commentary\"}],\"removedMessageIds\":[]}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "cmd-3",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "thread.streamed",
+       "payload_json": "{\"detail\":{},\"activeTurnId\":\"t1\",\"changedMessages\":[]}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "cmd-4",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "thread.imported",
+       "payload_json": "{\"changedMessages\":[{\"id\":\"m1\",\"text\":\"text of m1\",\"createdAt\":\"2026-07-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\"}]}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "cmd-5",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "thread.other",
+       "payload_json": "{\"detail\":{\"note\":\"mentions m3 only in text\"},\"appendedMessage\":{\"id\":\"m2\",\"text\":\"text of m2\",\"createdAt\":\"2026-07-01T10:01:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"commentary\"}}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.recordDeletedMessage",
+    "params": {
+     "threadId": "th1",
+     "messageId": "m6",
+     "deletedAt": "2026-07-01T15:01:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.recordDeletedHistory",
+    "params": {
+     "threadId": "th1",
+     "deletedAt": "2026-07-01T15:02:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "m1",
+       "turn_id": "t1",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T10:00:00.000Z",
+       "ordinal": 0,
+       "message_json": "{\"id\":\"m1\",\"text\":\"text of m1\",\"createdAt\":\"2026-07-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 0
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m10",
+       "turn_id": "t3",
+       "author": "agent",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T10:08:00.000Z",
+       "ordinal": 8,
+       "message_json": "{\"id\":\"m10\",\"text\":\"text of m10\",\"createdAt\":\"2026-07-01T10:08:00.000Z\",\"author\":\"agent\",\"status\":\"completed\",\"turnId\":\"t3\",\"exchange\":{\"direction\":\"incoming\"}}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:08:00.000Z",
+       "group_first": 8,
+       "group_id": "turn:t3",
+       "turn_rank": 0
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m11",
+       "turn_id": "t3",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "plan",
+       "created_at": "2026-07-01T10:09:00.000Z",
+       "ordinal": 9,
+       "message_json": "{\"id\":\"m11\",\"text\":\"text of m11\",\"createdAt\":\"2026-07-01T10:09:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t3\",\"itemType\":\"plan\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:08:00.000Z",
+       "group_first": 8,
+       "group_id": "turn:t3",
+       "turn_rank": 1
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m2",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "commentary",
+       "created_at": "2026-07-01T10:01:00.000Z",
+       "ordinal": 1,
+       "message_json": "{\"id\":\"m2\",\"text\":\"text of m2\",\"createdAt\":\"2026-07-01T10:01:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"commentary\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 1
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m3",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T10:02:00.000Z",
+       "ordinal": 2,
+       "message_json": "{\"id\":\"m3\",\"text\":\"Hello there, Hello\",\"createdAt\":\"2026-07-01T10:02:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 4
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m4",
+       "turn_id": "t1",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T10:01:30.000Z",
+       "ordinal": 3,
+       "message_json": "{\"id\":\"m4\",\"text\":\"text of m4\",\"createdAt\":\"2026-07-01T10:01:30.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"steered\":true}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 4
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m5",
+       "turn_id": null,
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T09:00:00.000Z",
+       "ordinal": 4,
+       "message_json": "{\"id\":\"m5\",\"text\":\"plain\",\"createdAt\":\"2026-07-01T09:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T09:00:00.000Z",
+       "group_first": 4,
+       "group_id": "message:m5",
+       "turn_rank": 0
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m6",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "question_prompt",
+       "created_at": "2026-07-01T10:05:00.000Z",
+       "ordinal": 5,
+       "message_json": "{\"id\":\"m6\",\"text\":\"text of m6\",\"createdAt\":\"2026-07-01T10:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"itemType\":\"question_prompt\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:05:00.000Z",
+       "group_first": 5,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m7",
+       "turn_id": "t2",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T10:06:00.000Z",
+       "ordinal": 6,
+       "message_json": "{\"id\":\"m7\",\"text\":\"text of m7\",\"createdAt\":\"2026-07-01T10:06:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:05:00.000Z",
+       "group_first": 5,
+       "group_id": "turn:t2",
+       "turn_rank": 4
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m8",
+       "turn_id": "t2",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T10:07:00.000Z",
+       "ordinal": 7,
+       "message_json": "{\"id\":\"m8\",\"text\":\"text of m8\",\"createdAt\":\"2026-07-01T10:07:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T10:05:00.000Z",
+       "group_first": 5,
+       "group_id": "turn:t2",
+       "turn_rank": 4
+      },
+      {
+       "thread_id": "th2",
+       "message_id": "legacy",
+       "turn_id": null,
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T12:00:00.000Z",
+       "ordinal": 50,
+       "message_json": "{\"id\":\"legacy\",\"text\":\"old hello\",\"createdAt\":\"2026-07-01T12:00:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"senderBotId\":\"ag\",\"replyToMessageId\":\"\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T12:00:00.000Z",
+       "group_first": 50,
+       "group_id": "message:legacy",
+       "turn_rank": 0
+      },
+      {
+       "thread_id": "th2",
+       "message_id": "n1",
+       "turn_id": "u1",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T11:00:00.000Z",
+       "ordinal": 10,
+       "message_json": "{\"id\":\"n1\",\"text\":\"hello in thread two\",\"createdAt\":\"2026-07-01T11:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"u1\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T11:00:00.000Z",
+       "group_first": 10,
+       "group_id": "turn:u1",
+       "turn_rank": 0
+      },
+      {
+       "thread_id": "th2",
+       "message_id": "n2",
+       "turn_id": "u1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-07-01T11:00:30.000Z",
+       "ordinal": 11,
+       "message_json": "{\"id\":\"n2\",\"text\":\"Ünïcode HELLO\",\"createdAt\":\"2026-07-01T11:00:30.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"u1\"}",
+       "last_event_sequence": 0,
+       "group_start": "2026-07-01T11:00:00.000Z",
+       "group_first": 10,
+       "group_id": "turn:u1",
+       "turn_rank": 3
+      }
+     ],
+     "projection_pinned_thread_messages": [
+      {
+       "thread_id": "th2",
+       "message_id": "legacy",
+       "pinned_at": "2026-07-01T13:04:00.000Z",
+       "pinned_by_kind": "person",
+       "pinned_by_id": "u-1",
+       "pinned_by_name": "Una"
+      },
+      {
+       "thread_id": "th2",
+       "message_id": "n2",
+       "pinned_at": "2026-07-01T13:05:00.000Z",
+       "pinned_by_kind": "person",
+       "pinned_by_id": "u-1",
+       "pinned_by_name": "Una"
+      }
+     ],
+     "projection_deleted_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "m1",
+       "deleted_at": "2026-07-01T15:02:00.000Z"
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m10",
+       "deleted_at": "2026-07-01T15:02:00.000Z"
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m11",
+       "deleted_at": "2026-07-01T15:02:00.000Z"
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m2",
+       "deleted_at": "2026-07-01T15:02:00.000Z"
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m3",
+       "deleted_at": "2026-07-01T15:00:00.000Z"
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m4",
+       "deleted_at": "2026-07-01T15:02:00.000Z"
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m5",
+       "deleted_at": "2026-07-01T15:02:00.000Z"
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m6",
+       "deleted_at": "2026-07-01T15:01:00.000Z"
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m7",
+       "deleted_at": "2026-07-01T15:02:00.000Z"
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "m8",
+       "deleted_at": "2026-07-01T15:02:00.000Z"
+      }
+     ],
+     "projection_thread_reads": [
+      {
+       "thread_id": "th1",
+       "member_id": "me",
+       "through_message_id": null,
+       "updated_at": "2026-07-01T14:00:00.000Z"
+      },
+      {
+       "thread_id": "th1",
+       "member_id": "you",
+       "through_message_id": null,
+       "updated_at": "2026-07-01T14:00:00.000Z"
+      }
+     ],
+     "projection_thread_read_baselines": [
+      {
+       "thread_id": "th1",
+       "through_message_id": null,
+       "initialized_at": "2026-07-01T14:00:00.000Z"
+      }
+     ],
+     "projection_thread_activities": [
+      {
+       "activity_id": "act-0",
+       "thread_id": "th1",
+       "activity_type": "a",
+       "payload_json": "{\"snapshot\":{\"messages\":[]}}"
+      },
+      {
+       "activity_id": "act-1",
+       "thread_id": "th1",
+       "activity_type": "a",
+       "payload_json": "{\"changedMessages\":[]}"
+      },
+      {
+       "activity_id": "act-2",
+       "thread_id": "th2",
+       "activity_type": "a",
+       "payload_json": "{\"importedMessage\":{\"id\":\"n1\",\"text\":\"hello in thread two\",\"createdAt\":\"2026-07-01T11:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"u1\"}}"
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "cmd-0",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "thread.snapshot",
+       "payload_json": "{\"detail\":{},\"snapshot\":{\"agentId\":\"ag\",\"threadId\":\"th1\",\"activeTurnId\":null,\"revision\":3,\"messages\":[]}}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "cmd-1",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "thread.appended",
+       "payload_json": "{\"detail\":{},\"activeTurnId\":null,\"changedMessages\":[]}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "cmd-2",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "thread.changed",
+       "payload_json": "{\"changedMessages\":[],\"removedMessageIds\":[]}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "cmd-3",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "thread.streamed",
+       "payload_json": "{\"detail\":{},\"activeTurnId\":\"t1\",\"changedMessages\":[]}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "cmd-4",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "thread.imported",
+       "payload_json": "{\"changedMessages\":[]}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "cmd-5",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "thread.other",
+       "payload_json": "{\"detail\":{\"note\":\"mentions m3 only in text\"},\"changedMessages\":[]}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.deletedIds",
+    "params": {
+     "threadId": "th1"
+    },
+    "result": [
+     "m1",
+     "m10",
+     "m11",
+     "m2",
+     "m3",
+     "m4",
+     "m5",
+     "m6",
+     "m7",
+     "m8"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.messageIds",
+    "params": {
+     "threadId": "th1"
+    },
+    "result": [
+     "m5",
+     "m1",
+     "m2",
+     "m4",
+     "m3",
+     "m6",
+     "m7",
+     "m8",
+     "m10",
+     "m11"
+    ]
+   }
+  ]
  }
 ]

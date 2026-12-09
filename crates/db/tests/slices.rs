@@ -58,6 +58,12 @@ fn dump(db: &codebot_db::store::CodeBotDb, tables: &Map<String, Value>) -> Value
             "agent_usage_activity" => "agent_id, activity_id".into(),
             "agent_usage_skill_loads" => "agent_id, load_id".into(),
             "projection_thread_summaries" => "summary_id".into(),
+            "projection_thread_messages" | "projection_pinned_thread_messages" | "projection_deleted_thread_messages" => {
+                "thread_id, message_id".into()
+            }
+            "projection_thread_reads" => "thread_id, member_id".into(),
+            "projection_thread_read_baselines" => "thread_id".into(),
+            "projection_thread_activities" => "activity_id".into(),
             "projection_agent_memories" | "agent_memory_selections" => "memory_id".into(),
             "projection_agent_routines" | "projection_routine_webhooks" => "routine_id".into(),
             "projection_webhook_route_revocations" => "route_id".into(),
@@ -145,6 +151,11 @@ fn scenarios() -> Vec<Value> {
 fn run(name: &str) {
     let all = scenarios();
     replay(all.iter().find(|s| s["name"] == name).expect("scenario"));
+}
+
+#[test]
+fn thread_messages_match_typescript() {
+    run("thread-messages");
 }
 
 #[test]

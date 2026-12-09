@@ -45,6 +45,17 @@ pub const METHODS: &[&str] = &[
     "db:roster.hardDelete",
     "db:threads.saveSummary",
     "db:threads.latestSummary",
+    "db:threads.pinnedMessages",
+    "db:threads.pinnedCount",
+    "db:threads.pinner",
+    "db:threads.pin",
+    "db:threads.unpin",
+    "db:threads.messagesContaining",
+    "db:threads.deletedIds",
+    "db:threads.messageIds",
+    "db:threads.recordDeletedMessage",
+    "db:threads.recordDeletedHistory",
+    "db:threads.refreshOrder",
     "db:usage.collectionStartedAt",
     "db:usage.reroute",
     "db:usage.turnModel",
@@ -705,6 +716,46 @@ fn threads_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             }
             let p: P = params(input)?;
             to_json(&summaries.latest(&p.thread_id)?)
+        }
+        other => thread_messages_call(db, other, input),
+    }
+}
+
+/// Thread messages, piece 2 (WIP, not routed from TypeScript yet): pins, deletions, order keys.
+fn thread_messages_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
+    use crate::thread_messages as tm;
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    struct P {
+        thread_id: String,
+        thread_ids: Vec<String>,
+        message_id: String,
+        limit: i64,
+        quote: String,
+        pinned_at: String,
+        pinned_by: Value,
+        deleted_at: String,
+    }
+    let p: P = params(input)?;
+    let conn = db.connection();
+    match op {
+        "pinnedMessages" => to_json(&tm::pinned_thread_messages(conn, &p.thread_ids, p.limit)?),
+        "pinnedCount" => to_json(&tm::pinned_thread_message_count(conn, &p.thread_id)?),
+        "pinner" => to_json(&tm::thread_message_pinner(conn, &p.thread_id, &p.message_id)?),
+        "messagesContaining" => to_json(&tm::thread_messages_containing(conn, &p.thread_id, &p.quote, p.limit)?),
+        "deletedIds" => to_json(&tm::deleted_thread_message_ids(conn, &p.thread_id)?),
+        "messageIds" => to_json(&tm::thread_message_ids(conn, &p.thread_id)?),
+        "pin" | "unpin" | "recordDeletedMessage" | "recordDeletedHistory" | "refreshOrder" => {
+            let tx = conn.unchecked_transaction().map_err(DbError::from)?;
+            match op {
+                "pin" => tm::pin_thread_message(&tx, &p.thread_id, &p.message_id, &p.pinned_at, &p.pinned_by)?,
+                "unpin" => tm::unpin_thread_message(&tx, &p.thread_id, &p.message_id)?,
+                "recordDeletedMessage" => tm::record_deleted_thread_message(&tx, &p.thread_id, &p.message_id, &p.deleted_at)?,
+                "recordDeletedHistory" => tm::record_deleted_thread_history(&tx, &p.thread_id, &p.deleted_at)?,
+                _ => tm::refresh_thread_order(&tx, &p.thread_id)?,
+            }
+            tx.commit().map_err(DbError::from)?;
+            Ok(Value::Null)
         }
         _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.{op}"), reason: None }),
     }
