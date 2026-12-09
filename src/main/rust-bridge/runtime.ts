@@ -389,6 +389,19 @@ export class RustRuntime {
       this.#call("threadItems.traceStepFacts", { item, filePaths }),
   } as const;
 
+  /** Step detail capping of turn-step-details.ts and line-diff.ts (crates/runtime/src/step_details.rs). Not wired in TS. */
+  readonly stepDetails = {
+    call: <R = unknown>(name: string, params: Record<string, unknown>) => this.#call<R>(`stepDetails.${name}`, params),
+    lineDiff: (before: string, after: string): Promise<string> => this.#call("stepDetails.lineDiff", { before, after }),
+    stepDetail: <R = unknown>(
+      stepId: string,
+      item: unknown,
+      activity: string,
+      started: unknown,
+      filePaths: readonly unknown[] = [],
+    ): Promise<R> => this.#call("stepDetails.stepDetail", { stepId, item, activity, started: started ?? null, filePaths }),
+  } as const;
+
   /** Provider error classifiers of thread-items.ts (crates/runtime/src/provider_errors.rs). Not wired in TS. */
   readonly providerErrors = {
     call: <R = unknown>(name: string, params: Record<string, unknown>) => this.#call<R>(`providerErrors.${name}`, params),

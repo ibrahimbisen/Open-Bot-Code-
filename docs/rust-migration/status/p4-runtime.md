@@ -231,3 +231,11 @@ The hook and mailbox half (`excluded_agents`, `usage_limited`, `delivery_status`
 - Methods `runtime:providerErrors.*` (10); adapter `rust.providerErrors`.
 - Non-`u` case-insensitive JS regexes are matched against `ascii_fold_view(text)` with lower-case patterns.
 - New deps: none.
+
+## Done in the eighteenth pass: step details and line diff
+
+- `src/step_details.rs` ports `line-diff.ts` (LCS table with the 1,000,000-cell limit, 3 context lines, `@@` separators, `addedLines`) and `turn-step-details.ts` (`stepInputParts`, `stepDetail`, `stepDetailBytes`, `withinTurnBudget`). Redaction uses the service `Redactor`; lengths and cuts are in UTF-16 units, and a cut surrogate pair is dropped like the TS regex does.
+- Fixture `tests/fixtures/step-details.json` (1.15 MB, same class as the thread-items fixture): 200 diff pairs and 400 step items recorded from the real TS with the real `redactText`. Test: `cargo test -p codebot-runtime --features rpc --offline --test step_details` (1 test, passes).
+- Not covered by the fixture: the table-limit branch of `lineDiff` (over 1,000,000 cells), and JS number formatting of non-integer `structuredPatch` values beyond plain decimals. JSON objects with integer-like keys keep insertion order (JS puts them first); none of the recorded shapes use them.
+- Methods `runtime:stepDetails.*` (6); adapter `rust.stepDetails`.
+- New deps: none.

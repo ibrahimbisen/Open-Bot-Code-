@@ -150,6 +150,12 @@ describe("RustRuntime requests", () => {
       },
     ]);
   });
+  it("sends the step detail calls", async () => {
+    const { rpc, calls } = fake(null);
+    const runtime = new RustRuntime(rpc);
+    await runtime.stepDetails.lineDiff("a", "b");
+    expect(calls).toEqual([{ method: "runtime:stepDetails.lineDiff", params: { before: "a", after: "b" } }]);
+  });
   it("sends the provider error calls", async () => {
     const { rpc, calls } = fake(null);
     const runtime = new RustRuntime(rpc);

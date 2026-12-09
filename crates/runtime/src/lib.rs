@@ -23,6 +23,7 @@ pub mod schemas;
 pub mod service;
 pub mod start_retry;
 pub mod static_text;
+pub mod step_details;
 pub mod step_labels;
 pub mod thread_items;
 pub mod tool_catalog;
