@@ -1,9 +1,10 @@
 p4-db: the main database `codebot.db` moves into Rust one area at a time (memory, roster, usage, threads). Design: `main-db-plan.md` ("Sync bridge", "Sharing the file", rule "threads go to Rust only outside TS save steps"). Rust migrates first (`db:init` before TS `CodeBotDatabase.initialize`); TS keeps its own connection to the same WAL file (busy_timeout 5000) for everything not yet ported.
 
-Phase 4 is DONE. All of the threads area is in Rust and routed from TS behind `CODEBOT_RUST_DB_THREADS` (off by default) under the named rule below. `THREADS_AREA_PORTED` stays false.
+Phase 4 (threads) is DONE: in Rust and routed from TS behind `CODEBOT_RUST_DB_THREADS` (off by default) under the named rule below; `THREADS_AREA_PORTED` stays false.
+Phase 5 (routine storage) is DONE for the timer's storage slot and routed behind `CODEBOT_RUST_DB_ROUTINES` (off by default); `saveRecord`, `receiveWebhook`, `importRuns` and `skipMissed` are still TS (see "Routine storage API").
 
 ## Done
-Switches (all off by default): `CODEBOT_RUST_DB_MEMORY`, `_ROSTER`, `_USAGE`, `_THREADS`. A method of an area that is off is refused; core registers `db:*` only if any area is on.
+Switches (all off by default): `CODEBOT_RUST_DB_MEMORY`, `_ROSTER`, `_USAGE`, `_THREADS`, `_ROUTINES`. A method of an area that is off is refused; core registers `db:*` only if any area is on.
 
 - Bridge: `src/main/rust-bridge/db-sync.ts` (worker thread owns helper `codebot-main-db`, main thread blocks with `Atomics.wait`; one request in flight, 60 s limit), `db-startup.ts`, `db-main.ts`, `db.ts`.
 - Memory (0d5c49ee9e, b15fd09159, 75e66edc0f), roster (428e6df45f), usage and thread summaries (473f33a2e6): in Rust and routed from TS. The usage REPORT stays TS by decision.
@@ -22,13 +23,35 @@ Switches (all off by default): `CODEBOT_RUST_DB_MEMORY`, `_ROSTER`, `_USAGE`, `_
 - `THREADS_AREA_PORTED` decision: stays FALSE. The rule makes Rust handle only calls outside TS transactions, and the 44 stores still read and write this file through TS, so TS must keep opening it (`DatabaseCore` still opens the file; `rustOwnsMainDatabase` stays false). Setting it true would need those stores ported.
 - Tests (`src/main/rust-bridge/db-threads-routing.test.ts`, real `codebot-main-db` on temp folders, skipped if the helper is not built): (a) switch on outside a transaction: calls reach Rust (persistConversation, appendMessage, queries.read, pin) and results plus `orchestration_events`/`projection_thread_messages` equal a TS-only copy; (a2) the two composite saves call exactly one composite endpoint each and match TS (incl. mailbox state); (b) switch on inside a TS `withTransaction`: no Rust call, no hang (under 2 s), the uncommitted row is visible to TS reads, a thrown error rolls the thread write back, a committed TS save step is visible to the next Rust call; (c) switch off: no Rust call at all.
 
+## Routine storage API (Phase 5; commits 363ec01b5c Rust + fixtures, 395268e89a TS routing)
+`crates/db/src/routines.rs`, ports of `routine-store.ts`, `agent-routine-store.ts` and the channel store on the agent tables (`projection_agent_routines`, `projection_routine_triggers/webhooks/runs`) and the channel tables (`projection_channel_routine*`). `crates/db` now depends on `codebot-workflows` (schedule math: `next_occurrence`, `once_instant`, `missed_occurrences`).
+```rust
+let store = codebot_db::routines::RoutineStore::new(&db, "agent")?;   // or "channel"; RoutineStore::for_tables(&db, &AGENT)
+store.due(now_iso, &excluded_owner_ids)?                 -> Vec<Value>   // [{ routine, triggerId, nextRunAt, schedule }], ordered by next_run_at, trigger_id
+store.next_due_at(&excluded)?                            -> Option<String>
+store.get(owner, routine_id)? / get_record(..)? / list(owner)? / list_records(owner)?
+store.active_runs(owner, routine_id)? / list_runs(owner, routine_id, limit, with_skipped)? / pending_runs()?
+store.run_by_id(run_id)? / run_for_handle(handle_id)? / skipped_before(owner, routine_id, run_id, created_at)?
+store.create_run(&routine, trigger_id: Option<&str>, start /* "scheduled" | "test" | "script" | "webhook" */, scheduled_for, run_id, command_suffix, now)?
+store.attach_handle(run_id, handle_id, command_suffix, now)? / update_run_status(run_id, status, error: Option<&str>, command_suffix, now)?
+store.advance_trigger(routine_id, trigger_id, next_run_at, now)? / complete_trigger(routine_id, trigger_id, now)? / mark_paused_by_run(routine_id, scheduled_for, command_suffix)?
+store.skip_occurrences(&routine, due, scheduled_for, next_run_at, reason, run_id, now)? / record_missed(&routine, first, until, count, next_run_at: Option<&str>, reason: Option<&str>, run_id, now)?
+store.create(&input)? / update(&input)? / delete(owner, routine_id, command_suffix, now)?   // input = the JSON of db:routines.create / update
+```
+Times are ISO strings (`toISOString` form), the clock and ids are arguments, results are the owner-neutral TS shapes (`ownerId` and `handleId`; map to `agentId` / `deliveryId` for the timer's `Routine` JSON). The same calls are `db:routines.<op>` endpoints with `kind: "agent" | "channel"` plus the same fields in camelCase (`ownerId`, `routineId`, `triggerId`, `runId`, `handleId`, `commandSuffix`, `now`, `excluded`, ...); see `RoutineStore::call` in the source and the scenario `routines` in `db-slices-parity.test.ts` for every shape.
+- TS keeps input validation (names, limits, schedule texts with their i18n messages, once-ahead check) and sends the final values; Rust computes the first `next_run_at`, the missed-occurrence counts and the skipped-row merge. `delete` also revokes the webhook routes and forgets their receipts, as `revokeRoutineWebhooks(forget: true)`. The agent `hardDelete` cleanup of routines already lives in Rust `roster.rs` (not changed).
+- Routing: `RoutineStore` (TS base class) methods `listRoutines`, `listRecords`, `getRecord`, `getRoutine`, `createRoutine`, `updateRoutine`, `delete`, `listRunRows`, `skippedRowsBefore`, `pendingRunRows`, `activeRunRows`, `dueRoutines`, `nextDueAt`, `advanceTrigger`, `markPausedByRun`, `completeTrigger`, `skipOccurrenceRow`, `createRunRow`, `attachHandleRow`, `updateRunRow`, `runForHandleRow`, `runRow` ask `routinesGoToRust` (`database/routines-route.ts`): Rust only when the switch is on and `!connection.isTransaction`, else the unchanged TS code (same named rule as threads, same lift condition). Wiring: `db-routines.ts` (`useRustRoutinesBackend`), `db-startup.ts`, area `routines` in `db.ts` and `Areas.routines` in `endpoints.rs`.
+- Still TS (mixed use is safe, same file): `saveRecord` (webhook routes), `receiveWebhook`, `importRunRows`, `skipMissed` (decisions in `codebot_workflows::routines`), `duplicate` and `pauseForAgentsHiddenBeforeWork` (build on the routed methods or are one-off), `queuedRunRows`, `openRunRows`, `failedRunRowsForHandles`, `ownersWithOpenRuns`, the channel store's own routine cleanup in `channel-store.ts`.
+- Tests: scenario `routines` (TS-recorded, 70+ steps: create four schedule kinds, list/get/getRecord incl. a webhook-only routine, update/pause/reactivate, due with excluded owners, next due, scheduled and manual runs with duplicate command replay, attach handle, status changes incl. no-op and unknown run, advance/complete/pause-by-run, skipped rows then extension then a different reason, skippedBefore, delete with webhook revocation and receipt cleanup, and the channel kind) matched by `routine_storage_matches_typescript` (results and table dumps incl. events). Routing: `src/main/rust-bridge/db-routines-routing.test.ts` (a) on outside a transaction equals a TS-only copy, (b) inside a TS transaction no Rust call and rollback works, (c) off.
+- Known differences: Rust-written routine events use the Rust wall clock for `occurred_at` of non-thread events (fixtures mask it); stored enum checks use the same messages as TS; not ported errors for a corrupt stored schedule differ in text only when JSON is not an object.
+
 ## Tests (final run, all green)
 ```
 export CARGO_TARGET_DIR=/Users/ibrahimbisen/CodeBot/cargo-target/shared
 /Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh cargo test -p codebot-db -p codebot-core --lib --bins --test registry --test slices --test endpoints --test memory --test parity --test behaviour --test golden
-  # db: behaviour 9, endpoints 3, golden 1, memory 8, parity 2, slices 13; core lib 3 (+1 ignored), registry 2
+  # db: behaviour 9, endpoints 3, golden 1, memory 8, parity 2, slices 14; core lib 3 (+1 ignored), registry 2
 /Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh cargo test -p codebot-catalog   # behavior 13, conformance 2
-PATH=~/.nvm/versions/node/v24.22.2/bin:$PATH /Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh node node_modules/vitest/vitest.mjs run src/main/rust-bridge/db-threads.test.ts src/main/rust-bridge/db-threads-routing.test.ts src/main/rust-bridge/db-usage.test.ts src/main/rust-bridge/db-roster.test.ts src/main/rust-bridge/db-memory.test.ts src/main/rust-bridge/db-main.test.ts src/main/rust-bridge/db-slices-parity.test.ts src/main/rust-bridge/db-parity.test.ts src/main/rust-bridge/db-roundtrip.test.ts src/backend/codebot-database.test.ts   # 9 files pass, 1 skipped; 117 tests pass, 2 skipped
+PATH=~/.nvm/versions/node/v24.22.2/bin:$PATH /Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh node node_modules/vitest/vitest.mjs run src/main/rust-bridge/db-threads.test.ts src/main/rust-bridge/db-threads-routing.test.ts src/main/rust-bridge/db-routines-routing.test.ts src/main/rust-bridge/db-usage.test.ts src/main/rust-bridge/db-roster.test.ts src/main/rust-bridge/db-memory.test.ts src/main/rust-bridge/db-main.test.ts src/main/rust-bridge/db-slices-parity.test.ts src/main/rust-bridge/db-parity.test.ts src/main/rust-bridge/db-roundtrip.test.ts src/backend/codebot-database.test.ts   # 10 files pass, 1 skipped; 120 tests pass, 2 skipped
 CODEBOT_DB_WRITE_SLICE_FIXTURES=1 node node_modules/vitest/vitest.mjs run src/main/rust-bridge/db-slices-parity.test.ts   # regenerate fixtures
 ```
 Build the helper before the vitest files that use it: `cargo build -p codebot-db --bin codebot-main-db` (a stale binary answers "Unknown method" for new endpoints). Lint: `node node_modules/@biomejs/biome/bin/biome check <files>`. TS typecheck (`bun run typecheck:node`, `typecheck:rust-bridge`) is clean for all db files; remaining errors in the tree belong to browser files of another agent. Temp folders only; the user's real codebot.db was never opened. Commits use `--no-verify`.
@@ -36,6 +59,7 @@ Build the helper before the vitest files that use it: `cargo build -p codebot-db
 ## Remaining
 - Storage usage: `storageThreads`/`storageThreadSize`/`storagePlacementPage` direct calls take `.connection` (storage-usage-queries) and stay TS.
 - Small TS methods still on TS: `threadHasEvent`, `readStagedTurns` helper callers go through `readStagedTurnPage` (routed). Generic stores that use `.connection` directly (the 44 modules).
+- The TS routine store has no direct tests of its own in `routine-store.test.ts` form; parity is the recorded `routines` scenario.
 - Other areas (memory, roster, usage) backends do not look at `isTransaction`; they were written for callers outside transactions. If a TS save step calls them in a transaction the same lock hazard exists; review before enabling those switches in production together with threads.
 - Non-thread events written by Rust (mailbox) use Rust wall-clock `occurred_at`, not TS `now` (fixtures and the routing test mask it).
 
@@ -48,6 +72,7 @@ Deliberate gaps (documented in code): V8 legacy `Date.parse` forms in `autoAnswe
 - Fixture compare allows 1e-15 relative error for numbers.
 
 ## New deps (for p4-core)
+- `codebot-workflows = { path = "../workflows" }` in `crates/db/Cargo.toml` (commit 363ec01b5c; path dependency, no external crate): p4-core: commit the lock after 363ec01b5c.
 - `url = "2.5"` in `crates/db/Cargo.toml` (same version as in Cargo.lock): p4-core: commit the lock after bf5c333797 (I never stage Cargo.lock).
 - Earlier, already in the lock: `regex = "1"` in `crates/db`; `serde_json` features `preserve_order`, `float_roundtrip`; `crates/core` depends on `codebot-db`; `crates/catalog` depends on `codebot-db` (lock committed by p4-core in cc5afe4211).
 - Validators need no dependency (emoji pattern generated from `emoji-regex` 10.6.0 by a script).
