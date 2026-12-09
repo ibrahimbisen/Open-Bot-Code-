@@ -4176,6 +4176,11 @@ async function routineExtrasScenario(): Promise<Scenario> {
 
 async function mcpScenario(): Promise<Scenario> {
   const { database, close } = await open();
+  let counter = 0;
+  const ids = vi.spyOn(globalThis.crypto, "randomUUID").mockImplementation(() => {
+    counter += 1;
+    return `00000000-0000-4000-8000-${String(counter).padStart(12, "0")}`;
+  });
   try {
     const recorder = new Recorder(database);
     const store = new McpServerStore(database, { warn: () => {} });
@@ -4339,6 +4344,7 @@ async function mcpScenario(): Promise<Scenario> {
     dump();
     return { name: "mcp", steps: recorder.steps };
   } finally {
+    ids.mockRestore();
     close();
   }
 }

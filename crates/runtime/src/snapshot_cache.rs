@@ -327,6 +327,18 @@ impl SnapshotCache {
         self.execution.iter().map(|(k, _)| k.to_string()).collect()
     }
 
+    pub fn clear_evicted(&mut self, agent_id: &str) {
+        self.evicted.delete(agent_id);
+    }
+
+    pub fn execution_has_cache(&self, thread_id: &str) -> bool {
+        self.execution.get(thread_id).is_some_and(|e| e.cached.is_some())
+    }
+
+    pub fn has_execution(&self, thread_id: &str) -> bool {
+        self.execution.has(thread_id)
+    }
+
     pub fn evicted_thread(&self, agent_id: &str) -> Option<&str> {
         self.evicted.get(agent_id).map(String::as_str)
     }
@@ -347,6 +359,19 @@ impl SnapshotCache {
             e.cached.used_at = now;
         }
         self.evict();
+    }
+
+    /// Replaces the stored snapshot of an agent without touching the accounting (the caller edited the live value).
+    pub fn replace_agent_snapshot(&mut self, agent_id: &str, snapshot: Value) {
+        if let Some(e) = self.agents.get_mut(agent_id) {
+            e.snapshot = snapshot;
+        }
+    }
+
+    pub fn replace_execution_snapshot(&mut self, thread_id: &str, snapshot: Value) {
+        if let Some(e) = self.execution.get_mut(thread_id) {
+            e.snapshot = snapshot;
+        }
     }
 
     /// `#keepSnapshot`: stores the bounded snapshot for the agent, then evicts what is over the total limit.

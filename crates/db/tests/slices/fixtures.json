@@ -98099,7 +98099,7 @@
     "kind": "call",
     "method": "db:mcp.save",
     "params": {
-     "id": "mcp-2c673e87-505c-4f09-8195-2576206b46d8",
+     "id": "mcp-00000000-0000-4000-8000-000000000001",
      "existing": false,
      "limit": 100,
      "reserved": false,
@@ -98123,7 +98123,7 @@
     "kind": "call",
     "method": "db:mcp.save",
     "params": {
-     "id": "mcp-250f06d0-2b79-474d-bc7c-78b53a952671",
+     "id": "mcp-00000000-0000-4000-8000-000000000002",
      "existing": false,
      "limit": 100,
      "reserved": false,
@@ -98147,7 +98147,7 @@
     "kind": "call",
     "method": "db:mcp.save",
     "params": {
-     "id": "mcp-bfbd5a66-aa43-4dfe-8e84-d611ede92869",
+     "id": "mcp-00000000-0000-4000-8000-000000000003",
      "existing": false,
      "limit": 100,
      "reserved": false,
@@ -98172,23 +98172,7 @@
     "tables": {
      "projection_mcp_servers": [
       {
-       "mcp_server_id": "mcp-250f06d0-2b79-474d-bc7c-78b53a952671",
-       "name": "bravo",
-       "transport": "http",
-       "enabled": 1,
-       "command": "",
-       "args_json": "[]",
-       "env_json": "[]",
-       "env_passthrough_json": "[]",
-       "working_directory": "",
-       "url": "https://mcp.example/b",
-       "headers_json": "[{\"key\":\"Authorization\",\"value\":\"Bearer x\"}]",
-       "position": 1,
-       "created_at": "2026-10-01T08:01:00.000Z",
-       "updated_at": "2026-10-01T08:01:00.000Z"
-      },
-      {
-       "mcp_server_id": "mcp-2c673e87-505c-4f09-8195-2576206b46d8",
+       "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000001",
        "name": "alpha",
        "transport": "stdio",
        "enabled": 1,
@@ -98204,7 +98188,23 @@
        "updated_at": "2026-10-01T08:00:00.000Z"
       },
       {
-       "mcp_server_id": "mcp-bfbd5a66-aa43-4dfe-8e84-d611ede92869",
+       "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000002",
+       "name": "bravo",
+       "transport": "http",
+       "enabled": 1,
+       "command": "",
+       "args_json": "[]",
+       "env_json": "[]",
+       "env_passthrough_json": "[]",
+       "working_directory": "",
+       "url": "https://mcp.example/b",
+       "headers_json": "[{\"key\":\"Authorization\",\"value\":\"Bearer x\"}]",
+       "position": 1,
+       "created_at": "2026-10-01T08:01:00.000Z",
+       "updated_at": "2026-10-01T08:01:00.000Z"
+      },
+      {
+       "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000003",
        "name": "charlie",
        "transport": "stdio",
        "enabled": 0,
@@ -98226,7 +98226,7 @@
     "kind": "call",
     "method": "db:mcp.save",
     "params": {
-     "id": "mcp-2c673e87-505c-4f09-8195-2576206b46d8",
+     "id": "mcp-00000000-0000-4000-8000-000000000001",
      "existing": true,
      "limit": 100,
      "reserved": false,
@@ -98250,7 +98250,7 @@
     "kind": "call",
     "method": "db:mcp.save",
     "params": {
-     "id": "mcp-2c673e87-505c-4f09-8195-2576206b46d8",
+     "id": "mcp-00000000-0000-4000-8000-000000000001",
      "existing": true,
      "limit": 100,
      "reserved": false,
@@ -98275,23 +98275,7 @@
     "tables": {
      "projection_mcp_servers": [
       {
-       "mcp_server_id": "mcp-250f06d0-2b79-474d-bc7c-78b53a952671",
-       "name": "bravo",
-       "transport": "http",
-       "enabled": 1,
-       "command": "",
-       "args_json": "[]",
-       "env_json": "[]",
-       "env_passthrough_json": "[]",
-       "working_directory": "",
-       "url": "https://mcp.example/b",
-       "headers_json": "[{\"key\":\"Authorization\",\"value\":\"Bearer x\"}]",
-       "position": 1,
-       "created_at": "2026-10-01T08:01:00.000Z",
-       "updated_at": "2026-10-01T08:01:00.000Z"
-      },
-      {
-       "mcp_server_id": "mcp-2c673e87-505c-4f09-8195-2576206b46d8",
+       "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000001",
        "name": "alpha-2",
        "transport": "stdio",
        "enabled": 1,
@@ -98307,7 +98291,23 @@
        "updated_at": "2026-10-01T08:03:00.000Z"
       },
       {
-       "mcp_server_id": "mcp-bfbd5a66-aa43-4dfe-8e84-d611ede92869",
+       "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000002",
+       "name": "bravo",
+       "transport": "http",
+       "enabled": 1,
+       "command": "",
+       "args_json": "[]",
+       "env_json": "[]",
+       "env_passthrough_json": "[]",
+       "working_directory": "",
+       "url": "https://mcp.example/b",
+       "headers_json": "[{\"key\":\"Authorization\",\"value\":\"Bearer x\"}]",
+       "position": 1,
+       "created_at": "2026-10-01T08:01:00.000Z",
+       "updated_at": "2026-10-01T08:01:00.000Z"
+      },
+      {
+       "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000003",
        "name": "charlie",
        "transport": "stdio",
        "enabled": 0,
@@ -99420,7 +99420,7 @@
     "kind": "call",
     "method": "db:mcp.save",
     "params": {
-     "id": "mcp-2c673e87-505c-4f09-8195-2576206b46d8",
+     "id": "mcp-00000000-0000-4000-8000-000000000001",
      "existing": true,
      "limit": 100,
      "reserved": false,
@@ -100997,23 +100997,7 @@
        "updated_at": "2026-10-01T09:00:00.000Z"
       },
       {
-       "mcp_server_id": "mcp-250f06d0-2b79-474d-bc7c-78b53a952671",
-       "name": "bravo",
-       "transport": "http",
-       "enabled": 1,
-       "command": "",
-       "args_json": "[]",
-       "env_json": "[]",
-       "env_passthrough_json": "[]",
-       "working_directory": "",
-       "url": "https://mcp.example/b",
-       "headers_json": "[{\"key\":\"Authorization\",\"value\":\"Bearer x\"}]",
-       "position": 1,
-       "created_at": "2026-10-01T08:01:00.000Z",
-       "updated_at": "2026-10-01T08:01:00.000Z"
-      },
-      {
-       "mcp_server_id": "mcp-2c673e87-505c-4f09-8195-2576206b46d8",
+       "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000001",
        "name": "alpha-3",
        "transport": "stdio",
        "enabled": 1,
@@ -101029,7 +101013,23 @@
        "updated_at": "2026-10-01T08:07:00.000Z"
       },
       {
-       "mcp_server_id": "mcp-bfbd5a66-aa43-4dfe-8e84-d611ede92869",
+       "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000002",
+       "name": "bravo",
+       "transport": "http",
+       "enabled": 1,
+       "command": "",
+       "args_json": "[]",
+       "env_json": "[]",
+       "env_passthrough_json": "[]",
+       "working_directory": "",
+       "url": "https://mcp.example/b",
+       "headers_json": "[{\"key\":\"Authorization\",\"value\":\"Bearer x\"}]",
+       "position": 1,
+       "created_at": "2026-10-01T08:01:00.000Z",
+       "updated_at": "2026-10-01T08:01:00.000Z"
+      },
+      {
+       "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000003",
        "name": "charlie",
        "transport": "stdio",
        "enabled": 0,
@@ -101053,7 +101053,7 @@
     "params": {},
     "result": [
      {
-      "mcp_server_id": "mcp-2c673e87-505c-4f09-8195-2576206b46d8",
+      "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000001",
       "name": "alpha-3",
       "transport": "stdio",
       "enabled": 1,
@@ -101069,7 +101069,7 @@
       "updated_at": "2026-10-01T08:07:00.000Z"
      },
      {
-      "mcp_server_id": "mcp-250f06d0-2b79-474d-bc7c-78b53a952671",
+      "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000002",
       "name": "bravo",
       "transport": "http",
       "enabled": 1,
@@ -101085,7 +101085,7 @@
       "updated_at": "2026-10-01T08:01:00.000Z"
      },
      {
-      "mcp_server_id": "mcp-bfbd5a66-aa43-4dfe-8e84-d611ede92869",
+      "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000003",
       "name": "charlie",
       "transport": "stdio",
       "enabled": 0,
@@ -102658,10 +102658,10 @@
     "kind": "call",
     "method": "db:mcp.row",
     "params": {
-     "id": "mcp-2c673e87-505c-4f09-8195-2576206b46d8"
+     "id": "mcp-00000000-0000-4000-8000-000000000001"
     },
     "result": {
-     "mcp_server_id": "mcp-2c673e87-505c-4f09-8195-2576206b46d8",
+     "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000001",
      "name": "alpha-3",
      "transport": "stdio",
      "enabled": 1,
@@ -102689,7 +102689,7 @@
     "kind": "call",
     "method": "db:mcp.setEnabled",
     "params": {
-     "id": "mcp-250f06d0-2b79-474d-bc7c-78b53a952671",
+     "id": "mcp-00000000-0000-4000-8000-000000000002",
      "enabled": false,
      "now": "2026-10-01T08:08:00.000Z"
     },
@@ -102699,7 +102699,7 @@
     "kind": "call",
     "method": "db:mcp.setEnabled",
     "params": {
-     "id": "mcp-250f06d0-2b79-474d-bc7c-78b53a952671",
+     "id": "mcp-00000000-0000-4000-8000-000000000002",
      "enabled": true,
      "now": "2026-10-01T08:09:00.000Z"
     },
@@ -104254,23 +104254,7 @@
        "updated_at": "2026-10-01T09:00:00.000Z"
       },
       {
-       "mcp_server_id": "mcp-250f06d0-2b79-474d-bc7c-78b53a952671",
-       "name": "bravo",
-       "transport": "http",
-       "enabled": 1,
-       "command": "",
-       "args_json": "[]",
-       "env_json": "[]",
-       "env_passthrough_json": "[]",
-       "working_directory": "",
-       "url": "https://mcp.example/b",
-       "headers_json": "[{\"key\":\"Authorization\",\"value\":\"Bearer x\"}]",
-       "position": 1,
-       "created_at": "2026-10-01T08:01:00.000Z",
-       "updated_at": "2026-10-01T08:09:00.000Z"
-      },
-      {
-       "mcp_server_id": "mcp-2c673e87-505c-4f09-8195-2576206b46d8",
+       "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000001",
        "name": "alpha-3",
        "transport": "stdio",
        "enabled": 1,
@@ -104286,7 +104270,23 @@
        "updated_at": "2026-10-01T08:07:00.000Z"
       },
       {
-       "mcp_server_id": "mcp-bfbd5a66-aa43-4dfe-8e84-d611ede92869",
+       "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000002",
+       "name": "bravo",
+       "transport": "http",
+       "enabled": 1,
+       "command": "",
+       "args_json": "[]",
+       "env_json": "[]",
+       "env_passthrough_json": "[]",
+       "working_directory": "",
+       "url": "https://mcp.example/b",
+       "headers_json": "[{\"key\":\"Authorization\",\"value\":\"Bearer x\"}]",
+       "position": 1,
+       "created_at": "2026-10-01T08:01:00.000Z",
+       "updated_at": "2026-10-01T08:09:00.000Z"
+      },
+      {
+       "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000003",
        "name": "charlie",
        "transport": "stdio",
        "enabled": 0,
@@ -106050,23 +106050,7 @@
        "updated_at": "2026-10-01T09:00:00.000Z"
       },
       {
-       "mcp_server_id": "mcp-250f06d0-2b79-474d-bc7c-78b53a952671",
-       "name": "bravo",
-       "transport": "http",
-       "enabled": 1,
-       "command": "",
-       "args_json": "[]",
-       "env_json": "[]",
-       "env_passthrough_json": "[]",
-       "working_directory": "",
-       "url": "https://mcp.example/b",
-       "headers_json": "[{\"key\":\"Authorization\",\"value\":\"Bearer x\"}]",
-       "position": 1,
-       "created_at": "2026-10-01T08:01:00.000Z",
-       "updated_at": "2026-10-01T08:09:00.000Z"
-      },
-      {
-       "mcp_server_id": "mcp-2c673e87-505c-4f09-8195-2576206b46d8",
+       "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000001",
        "name": "alpha-3",
        "transport": "stdio",
        "enabled": 1,
@@ -106082,7 +106066,23 @@
        "updated_at": "2026-10-01T08:07:00.000Z"
       },
       {
-       "mcp_server_id": "mcp-bfbd5a66-aa43-4dfe-8e84-d611ede92869",
+       "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000002",
+       "name": "bravo",
+       "transport": "http",
+       "enabled": 1,
+       "command": "",
+       "args_json": "[]",
+       "env_json": "[]",
+       "env_passthrough_json": "[]",
+       "working_directory": "",
+       "url": "https://mcp.example/b",
+       "headers_json": "[{\"key\":\"Authorization\",\"value\":\"Bearer x\"}]",
+       "position": 1,
+       "created_at": "2026-10-01T08:01:00.000Z",
+       "updated_at": "2026-10-01T08:09:00.000Z"
+      },
+      {
+       "mcp_server_id": "mcp-00000000-0000-4000-8000-000000000003",
        "name": "charlie",
        "transport": "stdio",
        "enabled": 0,
