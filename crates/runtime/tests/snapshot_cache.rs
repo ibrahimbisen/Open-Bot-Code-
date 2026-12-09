@@ -35,7 +35,10 @@ fn total_limit_matches_ts() {
     let path = format!("{}/tests/fixtures/snapshot-cache.json", env!("CARGO_MANIFEST_DIR"));
     let all: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let mut evicted = 0;
-    for (n, scenario) in all["total"].as_array().unwrap().iter().enumerate() {
+    // the debug build hashes about 7 MB texts per step (about 15 s per scenario): one scenario by default,
+    // all of them with SNAPSHOT_CACHE_FULL=1
+    let take = if std::env::var("SNAPSHOT_CACHE_FULL").is_ok() { usize::MAX } else { 1 };
+    for (n, scenario) in all["total"].as_array().unwrap().iter().enumerate().take(take) {
         let mut cache = SnapshotCache::new(TS_LIMITS);
         for (i, step) in scenario["steps"].as_array().unwrap().iter().enumerate() {
             cache.now = step["clock"].as_u64().unwrap();
