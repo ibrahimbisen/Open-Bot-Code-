@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { BROWSER_PROXY_SCHEMES, type BrowserProxyScheme } from "@codebot/contracts/ipc";
-import type { DynamicRecord } from "@codebot/contracts/runtime-values";
+import { type DynamicRecord, isDynamicRecord, isString } from "@codebot/contracts/runtime-values";
 import type { CodeBotDatabase } from "../codebot-database";
+import { browserGoToRust } from "../database/browser-route";
 import {
   checkedColumn,
   databaseRows,
@@ -56,6 +57,8 @@ export class BrowserProxyStore {
   }
 
   list(): BrowserProxyRecord[] {
+    const rust = browserGoToRust(this.#database);
+    if (rust) return databaseRows(rust.call<unknown>("db:browser.proxyList")).map(rustProxyRecord);
     return databaseRows(
       this.#database.connection
         .prepare(
@@ -67,6 +70,11 @@ export class BrowserProxyStore {
   }
 
   get(id: string): BrowserProxyRecord | undefined {
+    const rust = browserGoToRust(this.#database);
+    if (rust) {
+      const found = rust.call<unknown>("db:browser.proxyGet", { id });
+      return isDynamicRecord(found) ? rustProxyRecord(found) : undefined;
+    }
     const [row] = databaseRows(
       this.#database.connection.prepare(`SELECT ${RECORD_COLUMNS} FROM browser_proxies WHERE proxy_id = ?`).all(id),
     );
@@ -75,6 +83,16 @@ export class BrowserProxyStore {
 
   ensureComputer(memberId: string): BrowserProxyComputerRecord {
     const now = new Date().toISOString();
+    const rust = browserGoToRust(this.#database);
+    if (rust) {
+      const record = rustProxyRecord(
+        databaseRowOf(
+          rust.call<unknown>("db:browser.proxyEnsureComputer", { id: randomBytes(16).toString("hex"), memberId, now }),
+        ),
+      );
+      if (record.kind !== "computer") throw new Error("The computer proxy was not saved.");
+      return record;
+    }
     this.#database.connection
       .prepare(
         `INSERT INTO browser_proxies (proxy_id, kind, member_id, created_at, updated_at)
@@ -91,12 +109,23 @@ export class BrowserProxyStore {
   }
 
   password(id: string): Uint8Array | null {
+    const rust = browserGoToRust(this.#database);
+    if (rust) {
+      const encoded = rust.call<unknown>("db:browser.proxyPassword", { id });
+      return isString(encoded) ? new Uint8Array(Buffer.from(encoded, "base64")) : null;
+    }
     const row = this.#database.connection.prepare("SELECT password FROM browser_proxies WHERE proxy_id = ?").get(id);
     const value = row?.password;
     return value instanceof Uint8Array ? value : null;
   }
 
   assignments(): Map<string, string> {
+    const rust = browserGoToRust(this.#database);
+    if (rust) {
+      const assigned = rust.call<unknown>("db:browser.proxyAssignments");
+      if (!isDynamicRecord(assigned)) throw new Error("Invalid proxy assignments.");
+      return new Map(Object.entries(assigned).map(([profileId, proxyId]) => [profileId, requiredString(proxyId)]));
+    }
     return new Map(
       databaseRows(
         this.#database.connection.prepare("SELECT profile_id, proxy_id FROM browser_profile_proxies").all(),
@@ -105,6 +134,11 @@ export class BrowserProxyStore {
   }
 
   proxyOfProfile(profileId: string): string | undefined {
+    const rust = browserGoToRust(this.#database);
+    if (rust) {
+      const proxyId = rust.call<unknown>("db:browser.proxyOfProfile", { profileId });
+      return isString(proxyId) ? proxyId : undefined;
+    }
     const row = this.#database.connection
       .prepare("SELECT proxy_id FROM browser_profile_proxies WHERE profile_id = ?")
       .get(profileId);
@@ -115,6 +149,11 @@ export class BrowserProxyStore {
   create(row: BrowserProxyRow): string {
     const id = randomBytes(16).toString("hex");
     const now = new Date().toISOString();
+    const rust = browserGoToRust(this.#database);
+    if (rust) {
+      rust.call<unknown>("db:browser.proxyCreate", { id, now, ...rustRow(row) });
+      return id;
+    }
     this.#database.connection
       .prepare(
         `INSERT INTO browser_proxies (proxy_id, scheme, host, port, username, password, created_at, updated_at)
@@ -125,6 +164,11 @@ export class BrowserProxyStore {
   }
 
   update(id: string, row: BrowserProxyRow): void {
+    const rust = browserGoToRust(this.#database);
+    if (rust) {
+      rust.call<unknown>("db:browser.proxyUpdate", { id, now: new Date().toISOString(), ...rustRow(row) });
+      return;
+    }
     this.#database.connection
       .prepare(
         `UPDATE browser_proxies SET scheme = ?, host = ?, port = ?, username = ?, password = ?, updated_at = ?
@@ -134,10 +178,20 @@ export class BrowserProxyStore {
   }
 
   delete(id: string): void {
+    const rust = browserGoToRust(this.#database);
+    if (rust) {
+      rust.call<unknown>("db:browser.proxyDelete", { id });
+      return;
+    }
     this.#database.connection.prepare("DELETE FROM browser_proxies WHERE proxy_id = ?").run(id);
   }
 
   assign(profileId: string, proxyId: string | null): void {
+    const rust = browserGoToRust(this.#database);
+    if (rust) {
+      rust.call<unknown>("db:browser.proxyAssign", { profileId, proxyId });
+      return;
+    }
     if (proxyId === null) {
       this.#database.connection.prepare("DELETE FROM browser_profile_proxies WHERE profile_id = ?").run(profileId);
       return;
@@ -169,5 +223,41 @@ function proxyRecord(row: DynamicRecord): BrowserProxyRecord {
     port: requiredNumberColumn(row, "port"),
     username: optionalStringColumn(row, "username"),
     hasPassword: requiredNumberColumn(row, "has_password") === 1,
+  };
+}
+
+/** A record the Rust endpoints already decoded: the same checks as `proxyRecord`. */
+function rustProxyRecord(row: DynamicRecord): BrowserProxyRecord {
+  if (checkedColumn(row, "kind", KINDS) === "computer")
+    return { kind: "computer", id: requiredStringColumn(row, "id"), memberId: requiredStringColumn(row, "memberId") };
+  return {
+    kind: "address",
+    id: requiredStringColumn(row, "id"),
+    scheme: checkedColumn(row, "scheme", BROWSER_PROXY_SCHEMES),
+    host: requiredStringColumn(row, "host"),
+    port: requiredNumberColumn(row, "port"),
+    username: optionalStringColumn(row, "username"),
+    hasPassword: row.hasPassword === true,
+  };
+}
+
+function databaseRowOf(value: unknown): DynamicRecord {
+  if (!isDynamicRecord(value)) throw new Error("Invalid proxy record.");
+  return value;
+}
+
+function requiredString(value: unknown): string {
+  if (!isString(value)) throw new Error("Invalid proxy assignment.");
+  return value;
+}
+
+/** The password travels as base64 text; it is already encrypted by the caller. */
+function rustRow(row: BrowserProxyRow): Record<string, string | number | null> {
+  return {
+    scheme: row.scheme,
+    host: row.host,
+    port: row.port,
+    username: row.username,
+    password: row.password === null ? null : Buffer.from(row.password).toString("base64"),
   };
 }
