@@ -1,4 +1,7 @@
-//! `codebot-browser-host`: line-JSON server over stdin/stdout (see `host.rs`).
+//! `codebot-browser-host`: line-JSON server over stdin/stdout (see `host.rs`). Every request line gets exactly one reply,
+//! also a line that is not JSON (with its id when one can be found), so the caller never waits for nothing.
+mod line_json;
+
 use codebot_browser::host::Host;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -24,18 +27,31 @@ async fn main() {
         }
     });
     let host = Host::new(out_tx.clone());
-    let mut lines = BufReader::new(tokio::io::stdin()).lines();
+    let mut input = BufReader::new(tokio::io::stdin());
+    let mut buffer = Vec::new();
     let mut jobs: JoinSet<()> = JoinSet::new();
     let term = tokio::signal::ctrl_c();
     tokio::pin!(term);
     loop {
-        let line = tokio::select! {
+        buffer.clear();
+        tokio::select! {
             _ = &mut term => break,
-            l = lines.next_line() => match l { Ok(Some(l)) => l, _ => break },
+            // Bytes, not `lines()`: a line that is not UTF-8 must not end the host (it becomes U+FFFD).
+            read = input.read_until(b'\n', &mut buffer) => match read { Ok(0) | Err(_) => break, Ok(_) => {} },
         };
         while jobs.try_join_next().is_some() {}
-        let Ok(req) = serde_json::from_str::<Value>(&line) else {
+        let line = line_json::line_text(&buffer);
+        if line.trim().is_empty() {
             continue;
+        }
+        let req = match line_json::parse_request(&line) {
+            Ok(req) => req,
+            Err((id, message)) => {
+                if !id.is_null() {
+                    let _ = out_tx.send(json!({"id": id, "ok": false, "error": {"code": "BAD_REQUEST", "message": message}})).await;
+                }
+                continue;
+            }
         };
         let id = req["id"].clone();
         if jobs.len() >= MAX_RUNNING {

@@ -17,7 +17,12 @@ path = "src/main.rs"
 [lints]
 workspace = true
 
+[features]
+# `db_call::MainDbCall`: the profile and proxy stores over the main database (needs the db crate, so off by default).
+db = ["dep:codebot-db"]
+
 [dependencies]
+codebot-db = { path = "../db", optional = true }
 base64 = "0.23.1"
 futures-util = "0.3.34"
 rand = "0.9"
@@ -32,4 +37,10 @@ url = "2"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
+# Turns on feature `db` for this crate's own tests (tests/db_stores.rs).
+codebot-browser = { path = ".", features = ["db"] }
 tokio = { version = "1.54.1", features = ["test-util", "rt-multi-thread", "macros"] }
+
+# Windows only: the Job Object that ends the whole browser tree (src/jobobject.rs).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }

@@ -312,13 +312,35 @@ impl Host {
                 if self.browser.lock().await.is_some() {
                     return err("The browser is already launched.");
                 }
-                let root: PathBuf = p["chromeRoot"].as_str().map(Into::into).unwrap_or_else(|| "/Users/ibrahimbisen/CodeBot/browser-spike/chrome".into());
-                let exe = match p["download"] == json!(true) {
-                    true => {
+                // `chromeRoot`: the folder of the pinned Chrome for Testing (default: the app data folder, see `download::default_root`).
+                let root: PathBuf = match p["chromeRoot"].as_str().filter(|v| !v.is_empty()) {
+                    Some(r) => r.into(),
+                    None => download::default_root(std::env::consts::OS, &|name| std::env::var(name).ok()),
+                };
+                // The browser: `chromePath` (a program), else the pinned install under `chromeRoot`, else (`systemChrome:true`) an
+                // installed Chrome, Chromium or Edge, else `download:true` fetches the pinned one.
+                let explicit = p["chromePath"].as_str().filter(|v| !v.is_empty()).map(PathBuf::from);
+                let choice = download::choose_browser(
+                    explicit.as_deref(),
+                    download::find_chrome(&root),
+                    p["download"] == json!(true),
+                    download::pin_for_host().is_ok(),
+                    (p["systemChrome"] == json!(true)).then(download::find_system_chrome).flatten(),
+                );
+                let exe = match choice {
+                    download::Choice::Use(exe) => exe,
+                    download::Choice::Download => {
                         let r = root.clone();
                         tokio::task::spawn_blocking(move || download::ensure_chrome(&r, false)).await??
                     }
-                    false => download::find_chrome(&root).ok_or("Chrome is not installed (pass download:true to fetch it).")?,
+                    download::Choice::ExplicitMissing(path) => return err(format!("The browser program was not found: {}", path.display())),
+                    download::Choice::Missing => {
+                        return err(if p["systemChrome"] == json!(true) {
+                            "Chrome is not installed (pass download:true to fetch it), and no Chrome, Chromium or Edge was found on this computer."
+                        } else {
+                            "Chrome is not installed (pass download:true to fetch it)."
+                        })
+                    }
                 };
                 // Profile: an explicit folder, or a tab session (`{"kind":"agent","key"}` / `{"kind":"profile","profileId"}`) under `profilesRoot`.
                 let profile = match p["session"]["kind"].as_str() {
@@ -365,6 +387,10 @@ impl Host {
                     _ => DialogPolicy::Manual,
                 };
                 let b = Browser::launch(BrowserOpts { exe, profile, launch, download_dir: p["downloadDir"].as_str().map(Into::into), dialog_policy: policy, proxy_sign_in }).await?;
+                // The sign-in of sites (HTTP Basic, Digest) is answered by the app: `tab.httpSignIn` event, `httpSignInAnswer`.
+                if p["siteSignIn"] == json!(true) {
+                    b.enable_site_sign_in();
+                }
                 let (mut rx, out, limits) = (b.events(), self.out.clone(), self.limits.clone());
                 let fwd = tokio::spawn(async move {
                     while let Ok(e) = rx.recv().await {
@@ -414,6 +440,10 @@ impl Host {
                             BrowserEvent::Download(d) => ("download", json!({"guid": d.guid, "url": d.url, "filename": d.suggested_filename, "state": d.state, "received": d.received, "total": d.total, "path": d.path})),
                             BrowserEvent::Cursor { target_id, cursor } => ("cursor", json!({"tabId": target_id, "cursor": cursor})),
                             BrowserEvent::SecretBlocked { target_id } => ("secret.blocked", json!({"tabId": target_id})),
+                            BrowserEvent::HttpSignIn { target_id, challenge } => (
+                                "tab.httpSignIn",
+                                json!({"tabId": target_id, "url": challenge.url, "origin": challenge.origin, "scheme": challenge.scheme, "realm": challenge.realm, "refused": challenge.refused}),
+                            ),
                             BrowserEvent::Exited => ("exited", json!({})),
                         };
                         if out.send(event(ev.0, ev.1)).await.is_err() {
@@ -642,6 +672,11 @@ impl Host {
                 Ok(json!({"url": t.url().await?, "title": t.title().await?}))
             }
             "eval" => Ok(json!({"value": self.tab(&p).await?.eval(need(&p, "expression")?).await?})),
+            // TS `evaluate`: options `awaitPromise`, `timeoutMs`, `undefinedAsNull`, `maxBytes`, `overflowNote`; TS failure texts.
+            "evaluate" => {
+                let options = crate::evaluate::EvalOptions::from_params(&p);
+                Ok(json!({"value": self.tab(&p).await?.evaluate(need(&p, "expression")?, &options).await?}))
+            }
             "snapshot" => {
                 let t = self.tab(&p).await?;
                 let include = p["includeText"] != json!(false);
@@ -697,6 +732,20 @@ impl Host {
             "cursorWatch" => {
                 self.tab(&p).await?.set_cursor_watch(p["enabled"] != json!(false));
                 Ok(json!({"ok": true}))
+            }
+            "httpSignInAnswer" => {
+                self.tab(&p).await?.answer_http_sign_in(crate::signin::SiteAnswer {
+                    origin: need(&p, "origin")?.to_string(),
+                    realm: p["realm"].as_str().unwrap_or("").to_string(),
+                    username: need(&p, "username")?.to_string(),
+                    password: p["password"].as_str().unwrap_or("").to_string(),
+                });
+                Ok(json!({"ok": true}))
+            }
+            "signInCookies" => {
+                let cookies = p["cookies"].as_array().ok_or("cookies must be a list.")?;
+                let set = self.tab(&p).await?.set_sign_in_cookies(cookies).await?;
+                Ok(json!({"set": set}))
             }
             "historyClear" => {
                 self.tab(&p).await?.history_clear().await?;

@@ -9,7 +9,7 @@ use crate::{
     err,
     input::{self, Button, Jitter, Point, Sess},
     launch::{self, LaunchOpts, Launched},
-    settle,
+    settle, signin,
     snapshot::{self, Capture, Snapshot, TargetRecord},
     typing,
     target::{ResolveOpts, Resolved, Target, assert_before, current_deadline},
@@ -111,6 +111,12 @@ pub enum BrowserEvent {
     SecretBlocked {
         target_id: String,
     },
+    /// The main document of the tab asked for a site sign-in (HTTP Basic or Digest) that nobody answered yet; it was cancelled
+    /// and the site's own page is shown. Sent after that page's `TabNavigated`. Answer with `Tab::answer_http_sign_in`, then reload.
+    HttpSignIn {
+        target_id: String,
+        challenge: signin::SiteChallenge,
+    },
     Exited,
 }
 
@@ -169,6 +175,13 @@ pub(crate) struct TabState {
     /// A remote viewer wants the cursor shape under the pointer (`cursor` events from pane pointer input).
     cursor_watch: std::sync::atomic::AtomicBool,
     last_cursor: Mutex<String>,
+    /// What the person typed for a site's HTTP sign-in; used by the next challenge of that origin and realm, then gone.
+    site_answer: Mutex<Option<signin::SiteAnswer>>,
+    /// A cancelled site sign-in, reported when its page has loaded.
+    site_challenge: Mutex<Option<signin::SiteChallenge>>,
+    /// The tab itself already pauses document requests for a sign-in (`Inner::fetch_baseline`), so the secret guard needs
+    /// `Fetch` only for the frames in other processes and must never turn the tab's own `Fetch` off.
+    baseline_fetch: bool,
 }
 
 /// Chrome errors that only mean "the page is between two documents": the caller asks again.
@@ -230,10 +243,8 @@ pub fn url_carries_secret(url: &str, secret: &str) -> bool {
     if url.contains(secret) {
         return true;
     }
-    if let Some(decoded) = percent_decode(&url.replace('+', " "), true) {
-        if decoded.contains(secret) {
-            return true;
-        }
+    if percent_decode(&url.replace('+', " "), true).is_some_and(|decoded| decoded.contains(secret)) {
+        return true;
     }
     let query = url.split_once('?').map(|(_, q)| q).unwrap_or("");
     let query = query.split('#').next().unwrap_or("");
@@ -271,6 +282,21 @@ fn percent_decode(text: &str, strict: bool) -> Option<String> {
     }
 }
 
+impl Inner {
+    /// `Fetch.enable` parameters every tab gets when a sign-in is answered through `Fetch` (a proxy's, or a site's); `None` =
+    /// requests are not paused at all. A proxy needs every request (its challenge can come for any); a site's challenge
+    /// only for a document. Every paused request is continued by the pump (or refused by the secret guard).
+    fn fetch_baseline(&self) -> Option<Value> {
+        if self.proxy_sign_in.is_some() {
+            Some(json!({"handleAuthRequests": true, "patterns": [{"urlPattern": "*"}]}))
+        } else if self.site_sign_in.load(Ordering::Relaxed) {
+            Some(json!({"handleAuthRequests": true, "patterns": [{"urlPattern": "*", "resourceType": "Document", "requestStage": "Request"}]}))
+        } else {
+            None
+        }
+    }
+}
+
 struct Inner {
     cdp: Cdp,
     child: tokio::sync::Mutex<Option<Launched>>,
@@ -285,8 +311,10 @@ struct Inner {
     download_dir: Option<PathBuf>,
     ws_url: String,
     proxy_sign_in: Option<(String, String)>,
-    /// Sign-in answers per request id (a proxy that keeps refusing gets `PROXY_SIGN_IN_ANSWERS` tries).
+    /// Sign-in answers per session and request id (a proxy that keeps refusing gets `PROXY_SIGN_IN_ANSWERS` tries).
     auth_answers: Mutex<HashMap<String, u32>>,
+    /// Tabs attached from now on answer the sign-in of sites (`Fetch.authRequired`, see `signin`): off until `enable_site_sign_in`.
+    site_sign_in: std::sync::atomic::AtomicBool,
     /// Commands sent to every tab right after it is attached (user agent override, location shim): `(method, params)`.
     attach_commands: Mutex<Vec<(String, Value)>>,
 }
@@ -371,7 +399,7 @@ impl Browser {
             Ok(c) => c,
             Err(e) => {
                 let mut l = l;
-                launch::kill_tree(&mut l.child).await;
+                launch::kill_launched(&mut l).await;
                 return Err(e);
             }
         };
@@ -392,6 +420,7 @@ impl Browser {
             ws_url: ws_url.clone(),
             proxy_sign_in: o.proxy_sign_in.clone(),
             auth_answers: Mutex::default(),
+            site_sign_in: false.into(),
             attach_commands: Mutex::default(),
         });
         let rx = cdp.subscribe();
@@ -416,6 +445,13 @@ impl Browser {
     /// type that refuses a command must still be usable.
     pub fn add_attach_command(&self, method: &str, params: Value) {
         self.inner.attach_commands.lock().unwrap().push((method.to_string(), params));
+    }
+
+    /// From now on tabs answer the HTTP sign-in (Basic, Digest) of sites: a challenge of the main document is cancelled and
+    /// reported (`BrowserEvent::HttpSignIn`) unless `Tab::answer_http_sign_in` stored an answer for it. Costs one round trip
+    /// to this process for each document request, so it is off until asked for.
+    pub fn enable_site_sign_in(&self) {
+        self.inner.site_sign_in.store(true, Ordering::Relaxed);
     }
 
     /// The target id of an attached tab session.
@@ -570,6 +606,9 @@ impl Browser {
             viewport: Mutex::new(None),
             cursor_watch: false.into(),
             last_cursor: Mutex::new(String::new()),
+            site_answer: Mutex::new(None),
+            site_challenge: Mutex::new(None),
+            baseline_fetch: self.inner.fetch_baseline().is_some(),
         });
         self.inner
             .by_session
@@ -604,13 +643,8 @@ impl Browser {
                 eprintln!("browser: {method} failed on a new tab: {e}");
             }
         }
-        if self.inner.proxy_sign_in.is_some() {
-            c.send(
-                "Fetch.enable",
-                json!({"handleAuthRequests": true, "patterns": [{"urlPattern": "*"}]}),
-                s,
-            )
-            .await?;
+        if let Some(params) = self.inner.fetch_baseline() {
+            c.send("Fetch.enable", params, s).await?;
         }
         Ok(Tab {
             b: self.clone(),
@@ -636,10 +670,10 @@ impl Browser {
                 .await
                 .is_err()
             {
-                launch::kill_tree(&mut l.child).await;
+                launch::kill_launched(&mut l).await;
             } else {
                 // children of an exited parent: make sure none stay behind
-                launch::kill_tree(&mut l.child).await;
+                launch::kill_launched(&mut l).await;
             }
         }
         i.cdp.close();
@@ -804,6 +838,19 @@ async fn pump(
                     let _ = inner.events.send(BrowserEvent::TabNavigated {
                         target_id: st.target_id.clone(),
                     });
+                    // A new document ends the sign-in attempts of the old one (Electron's `did-navigate`): an answer that nobody
+                    // asked for is dropped, and the counts of this session start again. Then the cancelled sign-in whose page
+                    // this is, if any, is reported (after `TabNavigated`, so the app does not clear it again).
+                    st.site_answer.lock().unwrap().take();
+                    let prefix = format!("{}:", st.session);
+                    inner.auth_answers.lock().unwrap().retain(|key, _| !key.starts_with(&prefix));
+                    let challenge = st.site_challenge.lock().unwrap().take();
+                    if let Some(challenge) = challenge {
+                        let _ = inner.events.send(BrowserEvent::HttpSignIn {
+                            target_id: st.target_id.clone(),
+                            challenge,
+                        });
+                    }
                 }
             }
             "Page.javascriptDialogClosed" => {
@@ -853,38 +900,50 @@ async fn pump(
                 }
             }
             "Fetch.authRequired" => {
-                if let (Some(sess), Some((user, pass))) =
-                    (ev.session_id.clone(), inner.proxy_sign_in.clone())
-                {
-                    let id = p["requestId"].as_str().unwrap_or("").to_string();
-                    let from_proxy = p["authChallenge"]["source"] == json!("Proxy");
-                    let answers = {
-                        let mut m = inner.auth_answers.lock().unwrap();
-                        if m.len() > 1000 {
-                            m.clear();
-                        }
-                        let n = m.entry(id.clone()).or_insert(0);
-                        *n += 1;
-                        *n
-                    };
-                    let response = if from_proxy && answers <= PROXY_SIGN_IN_ANSWERS {
+                // Every challenge of a session with `handleAuthRequests` must be answered, or its request waits for ever.
+                let Some(sess) = ev.session_id.clone() else { continue };
+                let id = p["requestId"].as_str().unwrap_or("").to_string();
+                let from_proxy = p["authChallenge"]["source"] == json!("Proxy");
+                let answers = {
+                    let mut m = inner.auth_answers.lock().unwrap();
+                    if m.len() > 1000 {
+                        m.clear();
+                    }
+                    let n = m.entry(format!("{sess}:{id}")).or_insert(0);
+                    *n += 1;
+                    *n
+                };
+                let owner = inner.by_session.lock().unwrap().get(&sess).cloned();
+                let response = match (&inner.proxy_sign_in, owner) {
+                    (Some((user, pass)), _) if from_proxy && answers <= PROXY_SIGN_IN_ANSWERS => {
                         json!({"response": "ProvideCredentials", "username": user, "password": pass})
-                    } else if from_proxy {
-                        json!({"response": "CancelAuth"})
-                    } else {
-                        json!({"response": "Default"})
-                    };
-                    let cdp = inner.cdp.clone();
-                    jobs.spawn(async move {
-                        let _ = cdp
-                            .send(
-                                "Fetch.continueWithAuth",
-                                json!({"requestId": id, "authChallengeResponse": response}),
-                                Some(&sess),
-                            )
-                            .await;
-                    });
-                }
+                    }
+                    (Some(_), _) if from_proxy => json!({"response": "CancelAuth"}),
+                    (_, Some(tab)) if !from_proxy
+                        && inner.site_sign_in.load(Ordering::Relaxed)
+                        && signin::is_main_document_challenge(p, &tab.target_id) =>
+                    {
+                        // The answer is used up by the first challenge after it was given, matching or not (TS `#siteSignIn`).
+                        let answer = tab.site_answer.lock().unwrap().take();
+                        let url = p["request"]["url"].as_str().unwrap_or("");
+                        let (response, seen) = signin::decide(answer, url, &p["authChallenge"], answers);
+                        if let Some(seen) = seen {
+                            *tab.site_challenge.lock().unwrap() = Some(seen);
+                        }
+                        response
+                    }
+                    _ => json!({"response": "Default"}),
+                };
+                let cdp = inner.cdp.clone();
+                jobs.spawn(async move {
+                    let _ = cdp
+                        .send(
+                            "Fetch.continueWithAuth",
+                            json!({"requestId": id, "authChallengeResponse": response}),
+                            Some(&sess),
+                        )
+                        .await;
+                });
             }
             "Browser.downloadWillBegin" => {
                 let guid = p["guid"].as_str().unwrap_or("").to_string();
@@ -1027,6 +1086,12 @@ impl Tab {
             ));
         }
         Ok(r["result"]["value"].clone())
+    }
+
+    /// `eval` with the options and failure texts of the TS `BrowserCdpEngine.evaluate` (see `evaluate.rs`).
+    pub async fn evaluate(&self, expression: &str, o: &crate::evaluate::EvalOptions) -> Res<Value> {
+        let r = self.call("Runtime.evaluate", o.cdp_params(expression)).await?;
+        crate::evaluate::check_result(&r, o)
     }
 
     pub async fn url(&self) -> Res<String> {
@@ -1907,14 +1972,9 @@ impl Tab {
     /// of `secrets` (as is, decoded, or as a query value) is aborted (the page stays, no error page) until `guard_end`.
     pub async fn guard_start(&self, secrets: Vec<String>) -> Res<()> {
         self.live()?;
-        let keep_fetch = self.b.inner.proxy_sign_in.is_some();
+        let keep_fetch = self.st.baseline_fetch;
         *self.st.guard.lock().unwrap() = Some(NavigationGuard { secrets, leaked: false, keep_fetch });
-        if keep_fetch {
-            return Ok(());
-        }
-        let mut sessions = vec![self.st.session.clone()];
-        sessions.extend(self.st.children.lock().unwrap().iter().map(|c| c.session.clone()));
-        for session in sessions {
+        for session in self.guard_sessions(keep_fetch) {
             self.cdp()
                 .send(
                     "Fetch.enable",
@@ -1930,14 +1990,18 @@ impl Tab {
     pub async fn guard_end(&self) -> bool {
         let ended = self.st.guard.lock().unwrap().take();
         let Some(guard) = ended else { return false };
-        if !guard.keep_fetch {
-            let mut sessions = vec![self.st.session.clone()];
-            sessions.extend(self.st.children.lock().unwrap().iter().map(|c| c.session.clone()));
-            for session in sessions {
-                let _ = self.cdp().send("Fetch.disable", json!({}), Some(&session)).await;
-            }
+        for session in self.guard_sessions(guard.keep_fetch) {
+            let _ = self.cdp().send("Fetch.disable", json!({}), Some(&session)).await;
         }
         guard.leaked
+    }
+
+    /// The sessions the guard turns `Fetch` on for: the page and its frames in other processes, or (the page already pauses
+    /// its documents) only the frames.
+    fn guard_sessions(&self, frames_only: bool) -> Vec<String> {
+        let mut sessions = if frames_only { vec![] } else { vec![self.st.session.clone()] };
+        sessions.extend(self.st.children.lock().unwrap().iter().map(|c| c.session.clone()));
+        sessions
     }
 
     /// Run `declaration(...args)` in the page's automation world (no element); the value comes back by value.
@@ -1965,6 +2029,27 @@ impl Tab {
         self.live()?;
         self.cdp().send("Page.resetNavigationHistory", json!({}), Some(&self.st.session)).await?;
         Ok(())
+    }
+
+    /// Store what the person typed for the HTTP sign-in (Basic, Digest) of `origin` and `realm`, as reported by
+    /// `BrowserEvent::HttpSignIn`. The next challenge of the main document uses it (once, match or not); reload the tab after.
+    pub fn answer_http_sign_in(&self, answer: signin::SiteAnswer) {
+        *self.st.site_answer.lock().unwrap() = Some(answer);
+    }
+
+    /// Add the cookies of a sign-in (shape of TS `BrowserSignInCookie`) to the cookie store of this tab's browser context; the
+    /// number that Chrome accepted comes back (a cookie it refuses, e.g. `SameSite=None` without `Secure`, is not counted).
+    pub async fn set_sign_in_cookies(&self, cookies: &[Value]) -> Res<usize> {
+        self.live()?;
+        let mut set = 0;
+        for cookie in cookies {
+            let Some(params) = signin::cookie_params(cookie) else { continue };
+            let reply = self.cdp().send("Network.setCookie", params, Some(&self.st.session)).await;
+            if matches!(reply, Ok(v) if v["success"] == json!(true)) {
+                set += 1;
+            }
+        }
+        Ok(set)
     }
 
     /// The card/secret scrub of this tab (shared with the host, which applies it to snapshots and titles).
