@@ -325,7 +325,7 @@ Done so far (steps 1 to 4 of the plan, and the scheduler): plan continuation, co
 | --- | --- | --- | --- | --- | --- |
 | 2 | Text left from delivery-content: `displayMessageReferences`, `routineLocalTime`, `memoryContext`, `instructionsFileUpdate` | turn-context 136, delivery-content 825 (part), memory-changes-message | S (about 400) | redaction (done), a time zone library, memory store port | No |
 | 6a | Context compaction runner (timers, refusal holds). DONE: cache expiry timer | context-compaction 789 | M (about 900) | provider request trait, fake clock, thread lifecycle seam | No for the logic; the real provider call needs the providers/claude client API |
-| 6b | Drain scheduler, turn slots, mailbox sync, queue controls rest | drain-scheduler 1,618, turn-slots 91, mailbox-sync 265, queue-controls 402 | L (about 2,000) | p4-db mailbox ports, turn lifecycle, plan continuation (done) | Partly: needs the p4-db mailbox port names |
+| 6b | Drain scheduler, mailbox sync, queue controls rest. DONE: turn slots | drain-scheduler 1,618, mailbox-sync 265, queue-controls 402 | L (about 2,000) | p4-db mailbox ports, turn lifecycle, plan continuation (done) | Partly: needs the p4-db mailbox port names |
 | 7a | Turn lifecycle (the main turn loop). DONE: decision core, finish check, traces. Left: notification handlers, start and finish path, event translation | turn-lifecycle 4,021 (about 3,900 left) | L (about 4,000) | provider client trait (`agent-client.ts` 206), conversation runtime (done), compaction, attention, memories, p4-db ports, providers and claude crates | Partly: needs the provider event stream API of the providers and claude crates |
 | 7b | Thread lifecycle (provider sessions, rotate, load) | thread-lifecycle 1,782, handoff-history 253, provider-status 173 | L (about 2,000) | turn lifecycle, compaction, mcp-tools, providers and claude crates | Same as 7a |
 | 7c | Attention registry and approvals | attention-registry 2,548, approval-automation 19, plan-approval 29 | L (about 2,500) | conversation runtime and thread items (done), waits, user events | No |
@@ -361,3 +361,7 @@ Finish check committed as 9b8c0f37a7. `turn_traces.rs`: `TurnTraces` (begin, obs
 ## Thirty-first pass: cache expiry timer (6a, first slice)
 
 Traces committed as b0fac4f8d0. `cache_expiry.rs`: `CacheExpiryCompaction` as a state machine (injected clock; `next_due`, `fire_due`; ports `used_tokens`, `start`, `enabled`). Recorder `tools/record-cache-expiry.ts` (fake setTimeout and Date, 150 scenarios with stepwise advance and late jumps; 0.14 MB), replay `tests/cache_expiry.rs`. Left of 6a: the runner itself (`context-compaction.ts` 789 lines: holds, refusal holds, usage display, deadlines, retry, rotate and load session through the `AgentClient` trait and the existing `context_budget.rs` as the `BudgetPort`).
+
+## Thirty-second pass: turn slots (6b, first slice)
+
+Cache expiry committed as 9420b2657e. `turn_slots.rs`: `TurnSlots` (`may_start`, `round` with per-round read cache, nested round joins) against `TurnSlotPorts` (limit, lanes, is_running, is_waiting, head as `{person, created_at}`); JS string order by UTF-16 units. Recorder `tools/record-turn-slots.ts` (200 scenarios, 800 steps incl. nested rounds, log of every read compared; 0.35 MB), replay `tests/turn_slots.rs`.
