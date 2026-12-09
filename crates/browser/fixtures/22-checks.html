@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>22-checks</title><body style="margin:8px">
+<label><input id=n type=checkbox onchange="window.__log.push('n:' + this.checked)"> Newsletter</label><br>
+<label><input id=t type=checkbox checked onchange="window.__log.push('t:' + this.checked)"> Terms</label><br>
+<label><input id=ra type=radio name=g checked onchange="window.__log.push('ra:' + this.checked)"> Radio A</label>
+<label><input id=rb type=radio name=g onchange="window.__log.push('rb:' + this.checked)"> Radio B</label><br>
+<label><input id=d type=checkbox disabled> Disabled box</label><br>
+<div id=sw role=switch aria-checked=false tabindex=0 onclick="this.setAttribute('aria-checked', this.getAttribute('aria-checked') === 'false')">Dark mode</div>
+<label><input id=stuck type=checkbox onclick="event.preventDefault()"> Stuck box</label><br>
+<input id=tx aria-label="Text field"><button id=btn>Plain button</button>
+<script>window.__log = [];</script>

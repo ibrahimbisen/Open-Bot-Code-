@@ -1,0 +1,230 @@
+{
+  "scenario": "oopif",
+  "steps": [
+    {
+      "op": "snapshot",
+      "result": {
+        "text": "Outer page Top button Inside the other origin Child button Child agree",
+        "truncated": false,
+        "elements": [
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Top button",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "frame",
+            "role": "button",
+            "name": "Child button",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": {
+              "url": "http://localhost:PORT/20-oopif-child.html"
+            }
+          },
+          {
+            "ref": "frame",
+            "role": "checkbox",
+            "name": "Child agree",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "checked:false"
+            ],
+            "frame": {
+              "url": "http://localhost:PORT/20-oopif-child.html"
+            }
+          },
+          {
+            "ref": "frame",
+            "role": "textbox",
+            "name": "Child name",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "readonly:false",
+              "required:false"
+            ],
+            "frame": {
+              "url": "http://localhost:PORT/20-oopif-child.html"
+            }
+          },
+          {
+            "ref": "frame",
+            "role": "combobox",
+            "name": "Child pick",
+            "description": "",
+            "tag": "select",
+            "value": "Alpha",
+            "disabled": false,
+            "states": [
+              "expanded:false"
+            ],
+            "frame": {
+              "url": "http://localhost:PORT/20-oopif-child.html"
+            }
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "op": "hover",
+      "find": {
+        "role": "button",
+        "name": "Child button"
+      },
+      "ok": true,
+      "log": "[\"child:hover\"]"
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Child button"
+      },
+      "ok": true,
+      "log": "[\"child:hover\",\"child:hover\",\"child:click\"]"
+    },
+    {
+      "op": "setChecked",
+      "find": {
+        "role": "checkbox",
+        "name": "Child agree"
+      },
+      "checked": true,
+      "ok": true,
+      "log": "[\"child:hover\",\"child:hover\",\"child:click\",\"child:change:true\"]"
+    },
+    {
+      "op": "setChecked",
+      "find": {
+        "role": "checkbox",
+        "name": "Child agree"
+      },
+      "checked": false,
+      "ok": true,
+      "log": "[\"child:hover\",\"child:hover\",\"child:click\",\"child:change:true\",\"child:change:false\"]"
+    },
+    {
+      "op": "type",
+      "find": {
+        "role": "textbox",
+        "name": "Child name"
+      },
+      "text": "hello",
+      "ok": true,
+      "log": "[\"child:hover\",\"child:hover\",\"child:click\",\"child:change:true\",\"child:change:false\",\"child:input:h\",\"child:input:he\",\"child:input:hel\",\"child:input:hell\",\"child:input:hello\"]"
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Top button"
+      },
+      "ok": true,
+      "log": "[\"child:hover\",\"child:hover\",\"child:click\",\"child:change:true\",\"child:change:false\",\"child:input:h\",\"child:input:he\",\"child:input:hel\",\"child:input:hell\",\"child:input:hello\",\"top:click\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "JSON.stringify(window.__log)",
+      "result": "[\"child:hover\",\"child:hover\",\"child:click\",\"child:change:true\",\"child:change:false\",\"child:input:h\",\"child:input:he\",\"child:input:hel\",\"child:input:hell\",\"child:input:hello\",\"top:click\"]",
+      "ok": true
+    },
+    {
+      "op": "snapshot",
+      "result": {
+        "text": "Outer page Top button Inside the other origin Child button Child agree",
+        "truncated": false,
+        "elements": [
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Top button",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "focused:true"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "frame",
+            "role": "button",
+            "name": "Child button",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": {
+              "url": "http://localhost:PORT/20-oopif-child.html"
+            }
+          },
+          {
+            "ref": "frame",
+            "role": "checkbox",
+            "name": "Child agree",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "checked:false"
+            ],
+            "frame": {
+              "url": "http://localhost:PORT/20-oopif-child.html"
+            }
+          },
+          {
+            "ref": "frame",
+            "role": "textbox",
+            "name": "Child name",
+            "description": "",
+            "tag": "input",
+            "value": "hello",
+            "disabled": false,
+            "states": [
+              "readonly:false",
+              "required:false"
+            ],
+            "frame": {
+              "url": "http://localhost:PORT/20-oopif-child.html"
+            }
+          },
+          {
+            "ref": "frame",
+            "role": "combobox",
+            "name": "Child pick",
+            "description": "",
+            "tag": "select",
+            "value": "Alpha",
+            "disabled": false,
+            "states": [
+              "expanded:false"
+            ],
+            "frame": {
+              "url": "http://localhost:PORT/20-oopif-child.html"
+            }
+          }
+        ]
+      },
+      "ok": true
+    }
+  ]
+}

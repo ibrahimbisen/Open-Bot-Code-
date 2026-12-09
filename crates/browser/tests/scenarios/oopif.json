@@ -1,0 +1,15 @@
+{
+  "name": "oopif",
+  "fixture": "20-oopif.html",
+  "steps": [
+    { "op": "snapshot" },
+    { "op": "hover", "find": { "role": "button", "name": "Child button" } },
+    { "op": "click", "find": { "role": "button", "name": "Child button" } },
+    { "op": "setChecked", "find": { "role": "checkbox", "name": "Child agree" }, "checked": true },
+    { "op": "setChecked", "find": { "role": "checkbox", "name": "Child agree" }, "checked": false },
+    { "op": "type", "find": { "role": "textbox", "name": "Child name" }, "text": "hello" },
+    { "op": "click", "find": { "role": "button", "name": "Top button" } },
+    { "op": "eval", "expression": "JSON.stringify(window.__log)" },
+    { "op": "snapshot" }
+  ]
+}

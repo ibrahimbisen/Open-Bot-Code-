@@ -119,6 +119,14 @@ impl WaitUntil {
     }
 }
 
+/// An out-of-process iframe target attached through `Target.setAutoAttach`.
+#[derive(Clone, Debug)]
+pub(crate) struct Child {
+    pub target_id: String,
+    pub session: String,
+    pub url: String,
+}
+
 pub(crate) struct TabState {
     target_id: String,
     session: String,
@@ -127,7 +135,10 @@ pub(crate) struct TabState {
     token: CancellationToken,
     targets: Mutex<HashMap<String, TargetRecord>>,
     revision: AtomicU64,
-    pointer: Mutex<Option<Point>>,
+    /// Last pointer position and the session it was sent to (`None` = the page itself).
+    pointer: Mutex<Option<(Point, Option<String>)>>,
+    /// Frames in other processes attached to this tab (TS `#targetSessions`), in attach order.
+    children: Mutex<Vec<Child>>,
     scrub: Mutex<crate::scrub::CardValueScrub>,
     /// Pointer button held by the pane (user view).
     view_button: Mutex<Option<Button>>,
@@ -155,6 +166,9 @@ struct Inner {
     /// Commands sent to every tab right after it is attached (user agent override, location shim): `(method, params)`.
     attach_commands: Mutex<Vec<(String, Value)>>,
 }
+
+/// Most documents (page + frame processes) one snapshot reads, like TS `MAX_SNAPSHOT_FRAMES`.
+const MAX_SNAPSHOT_FRAMES: usize = 12;
 
 /// URL fragment that marks a tab as internal (see `open_hidden_tab`).
 pub const HIDDEN_TAB_MARK: &str = "#codebot-internal";
@@ -378,6 +392,7 @@ impl Browser {
             targets: Mutex::default(),
             revision: AtomicU64::new(0),
             pointer: Mutex::new(None),
+            children: Mutex::default(),
             scrub: Mutex::default(),
             view_button: Mutex::new(None),
             empty_waited: Mutex::new(None),
@@ -398,6 +413,18 @@ impl Browser {
             s,
         )
         .await?;
+        // Frames in other processes (cross-origin iframes) attach as flattened child sessions.
+        if let Err(e) = c
+            .send(
+                "Target.setAutoAttach",
+                json!({"autoAttach": true, "waitForDebuggerOnStart": false, "flatten": true,
+                       "filter": [{"type": "iframe", "exclude": false}]}),
+                s,
+            )
+            .await
+        {
+            eprintln!("browser: frames in other processes are not available: {e}");
+        }
         let extra = self.inner.attach_commands.lock().unwrap().clone();
         for (method, params) in extra {
             if let Err(e) = c.send(&method, params, s).await {
@@ -505,8 +532,42 @@ async fn pump(
                     let _ = inner.events.send(BrowserEvent::TabClosed { target_id: id });
                 }
             }
+            "Target.targetInfoChanged" if p["targetInfo"]["type"] == "iframe" => {
+                // The frame's address is only known after its first navigation (it attaches with an empty one).
+                let id = p["targetInfo"]["targetId"].as_str().unwrap_or("");
+                let url = p["targetInfo"]["url"].as_str().unwrap_or("");
+                for t in inner.by_session.lock().unwrap().values() {
+                    for c in t.children.lock().unwrap().iter_mut().filter(|c| c.target_id == id) {
+                        c.url = url.into();
+                    }
+                }
+            }
+            "Target.attachedToTarget" if p["targetInfo"]["type"] == "iframe" => {
+                let session = p["sessionId"].as_str().unwrap_or("");
+                let target_id = p["targetInfo"]["targetId"].as_str().unwrap_or("");
+                if let (Some(parent), false, false) =
+                    (ev.session_id.as_deref(), session.is_empty(), target_id.is_empty())
+                {
+                    let tabs: Vec<_> = inner.by_session.lock().unwrap().values().cloned().collect();
+                    let owner = tabs.into_iter().find(|t| {
+                        t.session == parent || t.children.lock().unwrap().iter().any(|c| c.session == parent)
+                    });
+                    if let Some(t) = owner {
+                        let mut ch = t.children.lock().unwrap();
+                        ch.retain(|c| c.target_id != target_id);
+                        ch.push(Child {
+                            target_id: target_id.into(),
+                            session: session.into(),
+                            url: p["targetInfo"]["url"].as_str().unwrap_or("").into(),
+                        });
+                    }
+                }
+            }
             "Target.detachedFromTarget" => {
                 let sid = p["sessionId"].as_str().unwrap_or("");
+                for t in inner.by_session.lock().unwrap().values() {
+                    t.children.lock().unwrap().retain(|c| c.session != sid);
+                }
                 if let Some(st) = inner.by_session.lock().unwrap().remove(sid) {
                     st.alive.store(false, Ordering::Relaxed);
                     st.token.cancel();
@@ -956,13 +1017,29 @@ impl Tab {
         self.live()?;
         let revision = self.b.inner.revision.fetch_add(1, Ordering::Relaxed) + 1;
         let url = self.url().await.ok();
-        let cap = Capture {
+        // The page, then its attached frame processes (TS `#snapshotTargets`, at most 12 documents).
+        tokio::task::yield_now().await;
+        let mut caps = vec![Capture {
             session: Some(self.st.session.clone()),
             target_id: None,
             url,
             child: false,
-        };
-        let snap = snapshot::collect(&self.b.inner.cdp, &[cap], revision, include_text).await?;
+        }];
+        caps.extend(
+            self.st
+                .children
+                .lock()
+                .unwrap()
+                .iter()
+                .take(MAX_SNAPSHOT_FRAMES - 1)
+                .map(|c| Capture {
+                    session: Some(c.session.clone()),
+                    target_id: Some(c.target_id.clone()),
+                    url: Some(c.url.clone()),
+                    child: true,
+                }),
+        );
+        let snap = snapshot::collect(&self.b.inner.cdp, &caps, revision, include_text).await?;
         *self.st.targets.lock().unwrap() = snap.targets.clone();
         self.st.revision.store(revision, Ordering::Relaxed);
         Ok(snap)
@@ -981,6 +1058,36 @@ impl Tab {
             Some(t) => Ok(t.clone()),
             None => err("Unknown element reference. Take a fresh snapshot."),
         }
+    }
+
+    /// The record of a ref and the session its element lives in: the page, or the attached frame
+    /// process (TS `#resolveTargetEffect`: a frame that detached makes the ref unavailable).
+    fn resolve(&self, r: &str) -> Res<(TargetRecord, Sess)> {
+        let rec = self.record(r)?;
+        let session = match &rec.target_id {
+            None => self.st.session.clone(),
+            Some(t) => match self.st.children.lock().unwrap().iter().find(|c| &c.target_id == t) {
+                Some(c) => c.session.clone(),
+                None => return err("Element reference is no longer available. Take a fresh snapshot."),
+            },
+        };
+        Ok((
+            rec,
+            Sess {
+                cdp: self.b.inner.cdp.clone(),
+                session: Some(session),
+            },
+        ))
+    }
+
+    fn pointer_in(&self, session: Option<&str>) -> Option<Point> {
+        self.st
+            .pointer
+            .lock()
+            .unwrap()
+            .as_ref()
+            .filter(|(_, s)| s.as_deref() == session)
+            .map(|(p, _)| *p)
     }
 
     // ----- actions -----
@@ -1016,8 +1123,9 @@ impl Tab {
         clicks: u32,
         modifiers: u32,
     ) -> Res<ActionOutcome> {
-        let (s, from) = (self.sess(), *self.st.pointer.lock().unwrap());
-        *self.st.pointer.lock().unwrap() = Some(Point { x, y });
+        let s = self.sess();
+        let from = self.pointer_in(s.session.as_deref());
+        *self.st.pointer.lock().unwrap() = Some((Point { x, y }, s.session.clone()));
         self.run_input(async move {
             input::mouse_click(
                 &s,
@@ -1042,12 +1150,29 @@ impl Tab {
         clicks: u32,
         modifiers: u32,
     ) -> Res<ActionOutcome> {
-        let (s, st) = (self.sess(), self.st.clone());
+        self.click_node_in(self.sess(), backend_node_id, button, clicks, modifiers)
+            .await
+    }
+
+    async fn click_node_in(
+        &self,
+        s: Sess,
+        backend_node_id: i64,
+        button: Button,
+        clicks: u32,
+        modifiers: u32,
+    ) -> Res<ActionOutcome> {
+        let st = self.st.clone();
         self.run_input(async move {
             let ctx = actions::node_frame_context(&s, backend_node_id).await;
             for attempt in 1.. {
                 let at = actions::element_point(&s, backend_node_id, true, true).await?;
-                let from = st.pointer.lock().unwrap().replace(at);
+                let from = {
+                    let mut p = st.pointer.lock().unwrap();
+                    let from = p.as_ref().filter(|(_, ps)| *ps == s.session).map(|(pt, _)| *pt);
+                    *p = Some((at, s.session.clone()));
+                    from
+                };
                 let mut rng = Jitter::seeded();
                 let press = input::mouse_click(&s, at, button, clicks, modifiers, from, &mut rng);
                 let missed = actions::guarded_press(&s, backend_node_id, ctx, press).await?;
@@ -1072,18 +1197,75 @@ impl Tab {
         clicks: u32,
         modifiers: u32,
     ) -> Res<ActionOutcome> {
-        let rec = self.record(r)?;
-        self.click_node(rec.backend_node_id, button, clicks, modifiers)
+        let (rec, s) = self.resolve(r)?;
+        self.click_node_in(s, rec.backend_node_id, button, clicks, modifiers)
             .await
+    }
+
+    /// TS `hover`: scroll the element in, hit-test it and move the pointer there (trusted input).
+    pub async fn hover_ref(&self, r: &str) -> Res<ActionOutcome> {
+        let (rec, s) = self.resolve(r)?;
+        let st = self.st.clone();
+        self.run_input(async move {
+            let at = actions::element_point(&s, rec.backend_node_id, true, true).await?;
+            let from = {
+                let mut p = st.pointer.lock().unwrap();
+                let from = p.as_ref().filter(|(_, ps)| *ps == s.session).map(|(pt, _)| *pt);
+                *p = Some((at, s.session.clone()));
+                from
+            };
+            input::pointer_move(&s, from, at, 0, &mut Jitter::seeded()).await
+        })
+        .await
+    }
+
+    /// TS `setChecked`: checkbox and radio inputs only, clicked once when the state differs.
+    pub async fn set_checked(&self, r: &str, checked: bool) -> Res<ActionOutcome> {
+        let (rec, s) = self.resolve(r)?;
+        let id = rec.backend_node_id;
+        self.run_input(async move {
+            let state = actions::call_on_node(
+                &s,
+                id,
+                "function() {\n          if (this.localName !== 'input' || (this.type !== 'checkbox' && this.type !== 'radio')) {\n            throw new Error('Target is not checkable.');\n          }\n          return {\n            checked: Boolean(this.checked),\n            radio: this.localName === 'input' && this.type === 'radio',\n          };\n        }",
+                vec![],
+                None,
+            )
+            .await?;
+            let (Some(now), Some(radio)) = (state["checked"].as_bool(), state["radio"].as_bool()) else {
+                return err("Target returned an invalid checked state.");
+            };
+            if radio && now && !checked {
+                return err("A selected radio button cannot be cleared directly. Select another radio option instead.");
+            }
+            if now != checked {
+                let at = actions::element_point(&s, id, true, true).await?;
+                for t in ["mousePressed", "mouseReleased"] {
+                    s.call(
+                        "Input.dispatchMouseEvent",
+                        json!({"type": t, "x": at.x, "y": at.y, "button": "left", "clickCount": 1}),
+                    )
+                    .await?;
+                }
+            }
+            let updated = actions::call_on_node(&s, id, "function() { return Boolean(this.checked); }", vec![], None).await?;
+            if updated != json!(checked) {
+                return err("Target did not reach the requested checked state.");
+            }
+            Ok(())
+        })
+        .await
     }
 
     /// Focus the element (when given) and type. Text goes through key events when short and plain.
     pub async fn type_text(&self, r: Option<&str>, text: &str, clear: bool) -> Res<ActionOutcome> {
+        let mut s = self.sess();
         if let Some(r) = r {
-            let rec = self.record(r)?;
-            input::prepare_text_target(&self.sess(), rec.backend_node_id, clear).await?;
+            let (rec, rs) = self.resolve(r)?;
+            input::prepare_text_target(&rs, rec.backend_node_id, clear).await?;
+            s = rs;
         }
-        let (s, text) = (self.sess(), text.to_string());
+        let text = text.to_string();
         self.run_input(async move { input::type_text(&s, &text).await })
             .await
     }
@@ -1116,8 +1298,8 @@ impl Tab {
     }
 
     pub async fn scroll_into_view(&self, r: &str) -> Res<()> {
-        let rec = self.record(r)?;
-        self.call(
+        let (rec, s) = self.resolve(r)?;
+        s.call(
             "DOM.scrollIntoViewIfNeeded",
             json!({"backendNodeId": rec.backend_node_id}),
         )
@@ -1126,8 +1308,8 @@ impl Tab {
     }
 
     pub async fn select(&self, r: &str, values: &[String]) -> Res<Vec<String>> {
-        let rec = self.record(r)?;
-        input::select_options(&self.sess(), rec.backend_node_id, values).await
+        let (rec, s) = self.resolve(r)?;
+        input::select_options(&s, rec.backend_node_id, values).await
     }
 
     pub async fn handle_dialog(&self, accept: bool, prompt_text: Option<&str>) -> Res<()> {
@@ -1211,7 +1393,7 @@ impl Tab {
             ..
         } = input
         {
-            *self.st.pointer.lock().unwrap() = Some(Point { x: *x, y: *y });
+            *self.st.pointer.lock().unwrap() = Some((Point { x: *x, y: *y }, Some(self.st.session.clone())));
             match action {
                 PointerAction::Down => *self.st.view_button.lock().unwrap() = Some(*button),
                 PointerAction::Up => *self.st.view_button.lock().unwrap() = None,
@@ -1228,8 +1410,10 @@ impl Tab {
     }
 
     pub async fn drag(&self, from_ref: &str, to_ref: &str) -> Res<ActionOutcome> {
-        let (a, b) = (self.record(from_ref)?, self.record(to_ref)?);
-        let s = self.sess();
+        let ((a, s), (b, s2)) = (self.resolve(from_ref)?, self.resolve(to_ref)?);
+        if s.session != s2.session {
+            return err("Cross-frame drag is not supported.");
+        }
         self.run_input(async move {
             actions::drag(&s, a.backend_node_id, b.backend_node_id, None).await
         })
@@ -1238,8 +1422,8 @@ impl Tab {
 
     pub async fn upload_files(&self, r: &str, paths: &[String]) -> Res<()> {
         self.live()?;
-        let rec = self.record(r)?;
-        actions::upload_files(&self.sess(), rec.backend_node_id, paths).await
+        let (rec, s) = self.resolve(r)?;
+        actions::upload_files(&s, rec.backend_node_id, paths).await
     }
 
     /// Ambiguity text (own text and list-item text) for refs of the last snapshot.
@@ -1247,11 +1431,18 @@ impl Tab {
         &self,
         refs: &[String],
     ) -> Res<Vec<Option<snapshot::TargetCandidateText>>> {
-        let ids: Res<Vec<i64>> = refs
-            .iter()
-            .map(|r| Ok(self.record(r)?.backend_node_id))
-            .collect();
-        snapshot::describe_target_candidates(self.cdp(), Some(self.session()), &ids?).await
+        let mut out = Vec::with_capacity(refs.len());
+        for r in refs {
+            let (rec, s) = self.resolve(r)?;
+            let mut one = snapshot::describe_target_candidates(
+                self.cdp(),
+                s.session.as_deref(),
+                &[rec.backend_node_id],
+            )
+            .await?;
+            out.push(one.pop().flatten());
+        }
+        Ok(out)
     }
 
     pub(crate) fn token(&self) -> CancellationToken {

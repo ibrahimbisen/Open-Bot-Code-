@@ -1,0 +1,15 @@
+{
+  "name": "hover",
+  "fixture": "21-hover.html",
+  "steps": [
+    { "op": "snapshot" },
+    { "op": "hover", "find": { "role": "button", "name": "Menu" } },
+    { "op": "eval", "expression": "String(document.getElementById('drop').hidden)" },
+    { "op": "hover", "find": { "role": "button", "name": "Second" } },
+    { "op": "hover", "find": { "role": "button", "name": "Covered" } },
+    { "op": "hover", "find": { "role": "button", "name": "Far away" } },
+    { "op": "eval", "expression": "String(Math.round(scrollY) > 1000)" },
+    { "op": "hover", "find": { "role": "button", "name": "Second" } },
+    { "op": "snapshot" }
+  ]
+}

@@ -1,0 +1,386 @@
+{
+  "scenario": "checks",
+  "steps": [
+    {
+      "op": "snapshot",
+      "result": {
+        "text": "Newsletter Terms Radio A Radio B Disabled box Dark mode Stuck box Plain button",
+        "truncated": false,
+        "elements": [
+          {
+            "ref": "main",
+            "role": "checkbox",
+            "name": "Newsletter",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "checked:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "checkbox",
+            "name": "Terms",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "checked:true"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "radio",
+            "name": "Radio A",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "checked:true"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "radio",
+            "name": "Radio B",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "checked:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "checkbox",
+            "name": "Disabled box",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": true,
+            "states": [
+              "disabled:true",
+              "checked:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "switch",
+            "name": "Dark mode",
+            "description": "",
+            "tag": "div",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "checked:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "checkbox",
+            "name": "Stuck box",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "checked:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "textbox",
+            "name": "Text field",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "readonly:false",
+              "required:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Plain button",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "op": "setChecked",
+      "find": {
+        "role": "checkbox",
+        "name": "Newsletter"
+      },
+      "checked": true,
+      "ok": true,
+      "log": "[\"n:true\"]"
+    },
+    {
+      "op": "setChecked",
+      "find": {
+        "role": "checkbox",
+        "name": "Newsletter"
+      },
+      "checked": true,
+      "ok": true,
+      "log": "[\"n:true\"]"
+    },
+    {
+      "op": "setChecked",
+      "find": {
+        "role": "checkbox",
+        "name": "Terms"
+      },
+      "checked": false,
+      "ok": true,
+      "log": "[\"n:true\",\"t:false\"]"
+    },
+    {
+      "op": "setChecked",
+      "find": {
+        "role": "checkbox",
+        "name": "Terms"
+      },
+      "checked": false,
+      "ok": true,
+      "log": "[\"n:true\",\"t:false\"]"
+    },
+    {
+      "op": "setChecked",
+      "find": {
+        "role": "radio",
+        "name": "Radio B"
+      },
+      "checked": true,
+      "ok": true,
+      "log": "[\"n:true\",\"t:false\",\"rb:true\"]"
+    },
+    {
+      "op": "setChecked",
+      "find": {
+        "role": "radio",
+        "name": "Radio B"
+      },
+      "checked": false,
+      "ok": false,
+      "error": "A selected radio button cannot be cleared directly. Select another radio option instead.",
+      "log": "[\"n:true\",\"t:false\",\"rb:true\"]"
+    },
+    {
+      "op": "setChecked",
+      "find": {
+        "role": "radio",
+        "name": "Radio A"
+      },
+      "checked": true,
+      "ok": true,
+      "log": "[\"n:true\",\"t:false\",\"rb:true\",\"ra:true\"]"
+    },
+    {
+      "op": "setChecked",
+      "find": {
+        "role": "checkbox",
+        "name": "Disabled box"
+      },
+      "checked": true,
+      "ok": false,
+      "error": "Target did not reach the requested checked state.",
+      "log": "[\"n:true\",\"t:false\",\"rb:true\",\"ra:true\"]"
+    },
+    {
+      "op": "setChecked",
+      "find": {
+        "role": "switch",
+        "name": "Dark mode"
+      },
+      "checked": true,
+      "ok": false,
+      "error": "Error: Target is not checkable.\n    at HTMLDivElement.<anonymous> (<anonymous>:3:19)",
+      "log": "[\"n:true\",\"t:false\",\"rb:true\",\"ra:true\"]"
+    },
+    {
+      "op": "setChecked",
+      "find": {
+        "role": "checkbox",
+        "name": "Stuck box"
+      },
+      "checked": true,
+      "ok": false,
+      "error": "Target did not reach the requested checked state.",
+      "log": "[\"n:true\",\"t:false\",\"rb:true\",\"ra:true\"]"
+    },
+    {
+      "op": "setChecked",
+      "find": {
+        "role": "button",
+        "name": "Plain button"
+      },
+      "checked": true,
+      "ok": false,
+      "error": "Error: Target is not checkable.\n    at HTMLButtonElement.<anonymous> (<anonymous>:3:19)",
+      "log": "[\"n:true\",\"t:false\",\"rb:true\",\"ra:true\"]"
+    },
+    {
+      "op": "setChecked",
+      "find": {
+        "role": "textbox",
+        "name": "Text field"
+      },
+      "checked": true,
+      "ok": false,
+      "error": "Error: Target is not checkable.\n    at HTMLInputElement.<anonymous> (<anonymous>:3:19)",
+      "log": "[\"n:true\",\"t:false\",\"rb:true\",\"ra:true\"]"
+    },
+    {
+      "op": "snapshot",
+      "result": {
+        "text": "Newsletter Terms Radio A Radio B Disabled box Dark mode Stuck box Plain button",
+        "truncated": false,
+        "elements": [
+          {
+            "ref": "main",
+            "role": "checkbox",
+            "name": "Newsletter",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "checked:true"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "checkbox",
+            "name": "Terms",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "checked:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "radio",
+            "name": "Radio A",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "checked:true"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "radio",
+            "name": "Radio B",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "checked:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "checkbox",
+            "name": "Disabled box",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": true,
+            "states": [
+              "disabled:true",
+              "checked:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "switch",
+            "name": "Dark mode",
+            "description": "",
+            "tag": "div",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "checked:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "checkbox",
+            "name": "Stuck box",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "focused:true",
+              "checked:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "textbox",
+            "name": "Text field",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "readonly:false",
+              "required:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Plain button",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          }
+        ]
+      },
+      "ok": true
+    }
+  ]
+}

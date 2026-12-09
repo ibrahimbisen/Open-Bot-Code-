@@ -529,6 +529,14 @@ export class RustBrowserHost {
   ): Promise<ActionResult> {
     return this.call("click", { tabId, ...target });
   }
+  /** TS `hover`: moves the pointer onto the element of a snapshot ref (page or frame in another process). */
+  hover(tabId: string, ref: string): Promise<ActionResult> {
+    return this.call("hover", { tabId, ref });
+  }
+  /** TS `setChecked`: checkbox or radio input of a snapshot ref; errors carry the TS texts. */
+  setChecked(tabId: string, ref: string, checked: boolean): Promise<ActionResult> {
+    return this.call("setChecked", { tabId, ref, checked });
+  }
   type(tabId: string, text: string, options: { ref?: string; clear?: boolean } = {}): Promise<ActionResult> {
     return this.call("type", { tabId, text, ...options });
   }

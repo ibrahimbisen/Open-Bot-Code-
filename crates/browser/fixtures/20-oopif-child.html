@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><title>20-oopif-child</title><body style="margin:4px">
+<p>Inside the other origin</p>
+<button id=cb onclick="parent.postMessage('click', '*')" onmouseover="parent.postMessage('hover', '*')">Child button</button>
+<label><input id=ag type=checkbox onchange="parent.postMessage('change:' + this.checked, '*')"> Child agree</label>
+<input id=nm aria-label="Child name" oninput="parent.postMessage('input:' + this.value, '*')">
+<select id=sel aria-label="Child pick" onchange="parent.postMessage('select:' + this.value, '*')"><option value=a>Alpha<option value=b>Beta</select>

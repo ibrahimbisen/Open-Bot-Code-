@@ -1,0 +1,20 @@
+{
+  "name": "checks",
+  "fixture": "22-checks.html",
+  "steps": [
+    { "op": "snapshot" },
+    { "op": "setChecked", "find": { "role": "checkbox", "name": "Newsletter" }, "checked": true },
+    { "op": "setChecked", "find": { "role": "checkbox", "name": "Newsletter" }, "checked": true },
+    { "op": "setChecked", "find": { "role": "checkbox", "name": "Terms" }, "checked": false },
+    { "op": "setChecked", "find": { "role": "checkbox", "name": "Terms" }, "checked": false },
+    { "op": "setChecked", "find": { "role": "radio", "name": "Radio B" }, "checked": true },
+    { "op": "setChecked", "find": { "role": "radio", "name": "Radio B" }, "checked": false },
+    { "op": "setChecked", "find": { "role": "radio", "name": "Radio A" }, "checked": true },
+    { "op": "setChecked", "find": { "role": "checkbox", "name": "Disabled box" }, "checked": true },
+    { "op": "setChecked", "find": { "role": "switch", "name": "Dark mode" }, "checked": true },
+    { "op": "setChecked", "find": { "role": "checkbox", "name": "Stuck box" }, "checked": true },
+    { "op": "setChecked", "find": { "role": "button", "name": "Plain button" }, "checked": true },
+    { "op": "setChecked", "find": { "role": "textbox", "name": "Text field" }, "checked": true },
+    { "op": "snapshot" }
+  ]
+}

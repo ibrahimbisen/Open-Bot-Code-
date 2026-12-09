@@ -1,0 +1,171 @@
+{
+  "scenario": "hover",
+  "steps": [
+    {
+      "op": "snapshot",
+      "result": {
+        "text": "Menu Second Covered cover Far away",
+        "truncated": false,
+        "elements": [
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Menu",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Second",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Covered",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Far away",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "op": "hover",
+      "find": {
+        "role": "button",
+        "name": "Menu"
+      },
+      "ok": true,
+      "log": "[\"over:a\",\"enter:a\",\"move:a\",\"move:a\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "String(document.getElementById('drop').hidden)",
+      "result": "false",
+      "ok": true
+    },
+    {
+      "op": "hover",
+      "find": {
+        "role": "button",
+        "name": "Second"
+      },
+      "ok": true,
+      "log": "[\"over:a\",\"enter:a\",\"move:a\",\"move:a\",\"move:a\",\"over:b\"]"
+    },
+    {
+      "op": "hover",
+      "find": {
+        "role": "button",
+        "name": "Covered"
+      },
+      "ok": false,
+      "error": "Target is covered by div (backendNodeId 7). Dismiss the covering layer or choose a visible point.",
+      "log": "[\"over:a\",\"enter:a\",\"move:a\",\"move:a\",\"move:a\",\"over:b\"]"
+    },
+    {
+      "op": "hover",
+      "find": {
+        "role": "button",
+        "name": "Far away"
+      },
+      "ok": true,
+      "log": "[\"over:a\",\"enter:a\",\"move:a\",\"move:a\",\"move:a\",\"over:b\",\"over:far\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "String(Math.round(scrollY) > 1000)",
+      "result": "true",
+      "ok": true
+    },
+    {
+      "op": "hover",
+      "find": {
+        "role": "button",
+        "name": "Second"
+      },
+      "ok": true,
+      "log": "[\"over:a\",\"enter:a\",\"move:a\",\"move:a\",\"move:a\",\"over:b\",\"over:far\",\"over:b\"]"
+    },
+    {
+      "op": "snapshot",
+      "result": {
+        "text": "Menu Submenu Second Covered cover Far away",
+        "truncated": false,
+        "elements": [
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Menu",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Second",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Covered",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Far away",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          }
+        ]
+      },
+      "ok": true
+    }
+  ]
+}

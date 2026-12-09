@@ -1,0 +1,12 @@
+<!doctype html><meta charset=utf-8><title>21-hover</title><body style="margin:8px">
+<button id=a onmouseover="window.__log.push('over:a')" onmouseenter="window.__log.push('enter:a')" onmousemove="window.__log.push('move:a')" onclick="window.__log.push('click:a')">Menu</button>
+<div id=drop hidden style="border:1px solid #000">Submenu</div>
+<script>
+window.__log = [];
+document.getElementById('a').addEventListener('mouseenter', () => { document.getElementById('drop').hidden = false; });
+</script>
+<button id=b onmouseover="window.__log.push('over:b')">Second</button>
+<div style="position:relative;height:60px"><button id=c style="position:absolute;left:0;top:10px" onmouseover="window.__log.push('over:c')">Covered</button>
+<div style="position:absolute;left:0;top:0;width:200px;height:60px;background:#ccc" id=cover>cover</div></div>
+<div style="height:2500px"></div>
+<button id=far onmouseover="window.__log.push('over:far')">Far away</button>

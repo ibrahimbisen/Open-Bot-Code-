@@ -654,6 +654,8 @@ impl Host {
                 };
                 Ok(outcome(o))
             }
+            "hover" => Ok(outcome(self.tab(&p).await?.hover_ref(need(&p, "ref")?).await?)),
+            "setChecked" => Ok(outcome(self.tab(&p).await?.set_checked(need(&p, "ref")?, p["checked"] != json!(false)).await?)),
             "type" => Ok(outcome(self.tab(&p).await?.type_text(p["ref"].as_str(), need(&p, "text")?, p["clear"] == json!(true)).await?)),
             "press" => Ok(outcome(self.tab(&p).await?.press(need(&p, "key")?).await?)),
             "scroll" => {

@@ -48,6 +48,30 @@ describe("rust browser host adapter", () => {
     }
   });
 
+  it.skipIf(!built || !hasChrome)("hovers and sets checkboxes through the host", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "cb-browser-ts-"));
+    const host = new RustBrowserHost(binary);
+    try {
+      await host.launch({ profile: join(dir, "profile"), chromeRoot });
+      const page =
+        "data:text/html,<input type=checkbox id=c aria-label=Agree><button id=b onmouseover=\"document.title='over'\">Menu</button><input id=t aria-label=Name>";
+      const { tabId } = await host.openTab(page);
+      const snapshot = await host.snapshot(tabId);
+      const ref = (name: string) => snapshot.elements.find((element) => element.name === name)?.ref ?? "";
+      await host.hover(tabId, ref("Menu"));
+      expect((await host.location(tabId)).title).toBe("over");
+      await host.setChecked(tabId, ref("Agree"), true);
+      expect(await host.call("eval", { tabId, expression: "document.getElementById('c').checked" })).toEqual({ value: true });
+      await expect(host.setChecked(tabId, ref("Name"), true)).rejects.toMatchObject({
+        message: expect.stringContaining("Target is not checkable."),
+      });
+      await host.closeBrowser();
+    } finally {
+      host.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it.skipIf(!built || !hasChrome)("limits agent tabs, closes the least used and explains why", async () => {
     const dir = mkdtempSync(join(tmpdir(), "cb-browser-ts-"));
     const host = new RustBrowserHost(binary);
