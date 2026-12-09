@@ -352,6 +352,15 @@ export class RustRuntime {
       }),
   };
 
+  /** Tool-schema helpers (crates/runtime/src/schemas.rs): `compact` is the post-zod half of `advertisedJsonSchema`. */
+  readonly schemas = {
+    compact: <S>(schema: S): Promise<S | null> => this.#call("schemas.compact", { schema }),
+    withSchemaTypes: <A extends Record<string, unknown>>(args: A, schema: Record<string, unknown>): Promise<A> =>
+      this.#call("schemas.withSchemaTypes", { args, schema }),
+    nullStructuredItemPaths: (args: Record<string, unknown>, schema: Record<string, unknown>): Promise<string[]> =>
+      this.#call("schemas.nullStructuredItemPaths", { args, schema }),
+  };
+
   readonly usage = {
     estimateCost: (args: {
       provider: string;

@@ -21,7 +21,7 @@ rpc = ["dep:codebot-bridge"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 fancy-regex = "0.14"
 sha2 = "0.10"
 url = "2"

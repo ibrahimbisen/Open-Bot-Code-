@@ -14,6 +14,7 @@ pub mod prompts;
 pub mod queues;
 pub mod quiet_runs;
 pub mod read_gate;
+pub mod schemas;
 pub mod service;
 pub mod start_retry;
 pub mod static_text;

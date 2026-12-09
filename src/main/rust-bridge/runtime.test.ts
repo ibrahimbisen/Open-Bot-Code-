@@ -133,4 +133,15 @@ describe("RustRuntime requests", () => {
       },
     ]);
   });
+  it("sends the schema calls", async () => {
+    const { rpc, calls } = fake(null);
+    const runtime = new RustRuntime(rpc);
+    await runtime.schemas.nullStructuredItemPaths({ a: [null] }, { type: "object" });
+    expect(calls).toEqual([
+      {
+        method: "runtime:schemas.nullStructuredItemPaths",
+        params: { args: { a: [null] }, schema: { type: "object" } },
+      },
+    ]);
+  });
 });
