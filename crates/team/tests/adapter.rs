@@ -275,3 +275,19 @@ fn side_routes() {
     });
     assert!(count > 15_000, "{count}");
 }
+
+#[test]
+fn optional_events() {
+    use codebot_team::events::{optional_team_event, optional_team_event_to_current};
+    let count = replay_adapter("adapter-events.json", |name, _s: &AdapterSample, input: &Value| {
+        let run = |ui: bool| optional_team_event(input, ui).map_err(|e| e.0);
+        let show = |event: Option<Value>| event.map_or_else(|| "null".to_string(), |v| stringify(&v));
+        match name {
+            "ev.opt" => run(false).map(show),
+            "ev.optUi" => run(true).map(show),
+            "ev.optCur" => run(false).map(|event| show(event.map(|e| optional_team_event_to_current(&e)))),
+            other => panic!("unknown function {other}"),
+        }
+    });
+    assert!(count > 4_000, "{count}");
+}
