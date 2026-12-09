@@ -1534,7 +1534,7 @@ async function writerScenario(): Promise<Scenario> {
     dump();
 
     // persistConversationChanges: generated command ids supersede each other; deletions and removals.
-    const change = (extra: Record<string, unknown>) => {
+    const change = (extra: Record<string, unknown>, ids = true) => {
       const input = {
         agentId: "a1",
         threadId: "th1",
@@ -1548,6 +1548,7 @@ async function writerScenario(): Promise<Scenario> {
         now,
         { ...input, commandIdGiven: "commandId" in input },
         () => database.persistConversationChanges(input as never),
+        ids,
       );
       return result;
     };

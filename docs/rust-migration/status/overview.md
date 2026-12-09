@@ -1,4 +1,4 @@
-# Rust migration overview (refreshed 2026-12-08 by p4-core, seventh round)
+# Rust migration overview (refreshed 2026-12-08 by p4-core, eighth round)
 
 Percentages are the integration owner's estimate of how much of the section's TypeScript behavior has a tested Rust equivalent, NOT of how much is switched on. Every flag is off by default; nothing here changes the shipped app. "Wired" means a TS call site uses the Rust part when its flag is on.
 
@@ -25,7 +25,7 @@ Percentages are the integration owner's estimate of how much of the section's Ty
 ## Decisions (user, 2026-12-08)
 - Custom ACP agents use the Rust ACP facade. Routing in `src/backend/provider-drivers.ts` `acpClient()`: `CODEBOT_RUST_PROVIDERS` on and `CODEBOT_RUST_ACP_FACADE` on gives the facade (provider `acp` only; other flavors and a null facade fall to the pipe); providers on, facade off gives the older direct pipe connection; providers off gives TypeScript. Checked: the code does exactly this; `flags-routing.test.ts` covers all three.
 - `CODEBOT_RUST_REMOTE` stays off by default. No default was changed.
-- `team:*` is registered in core (names pinned in `domain_endpoints.rs` `TEAM_METHODS`, test in `crates/core/tests/registry.rs`). The team crate has no METHODS list of its own: p4-team should add `pub const METHODS` in `crates/team/src/dispatch.rs` so core can use it (until then the list is mirrored in core).
+- `team:*` is registered in core by looping over `codebot_team::dispatch::METHODS` (the team crate's own list, kept in step with its router by a team test); core's mirrored list is gone. Test in `crates/core/tests/registry.rs`. `team.ts` uses the shared core connection (p4-team fceb7d18ba).
 
 ## Switch-on order that is realistic today (macOS, dev only)
 1. `CODEBOT_RUST_CORE=1 CODEBOT_RUST_GROUPS=explorer` (smoke passed in Electron dev with a copied profile).
@@ -39,4 +39,5 @@ Everything else needs the blocks in the table first.
 ## Known environment facts
 - Plain Electron dev start hangs in this environment because `safeStorage.isEncryptionAvailable()` blocks in the macOS Keychain (unsigned Electron is not in the item's ACL). Smoke runs use `--use-mock-keychain`. Not a Rust problem; flags off changes nothing.
 - The pre-commit hook runs when biome is on PATH: `export PATH="$PWD/node_modules/@biomejs/biome/bin:$HOME/.nvm/versions/node/v24.22.2/bin:$PATH"` (used for cc5afe4211). Older commits used `--no-verify`.
-- Build state (2026-12-08, seventh round): `cargo check --workspace` passes; bridge vitest (Node 24) 26 files pass, 4 skipped, 109 tests pass, 0 fail.
+- Build state (2026-12-08, eighth round): `cargo check --workspace` passes; `cargo test -p codebot-core -p codebot-tauri-shell -p codebot-team` passes; bridge vitest (Node 24) 29 files pass, 1 skipped, 150 tests pass, 0 fail.
+- `serde_json` `preserve_order` (added by runtime) is unified by cargo for every crate in the same build, so all Rust JSON objects now keep insertion order. Team, core and bridge tests still pass with it.

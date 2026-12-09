@@ -73,3 +73,11 @@ PATH=~/.nvm/versions/node/v24.22.2/bin:$PATH heavy-lock.sh node node_modules/vit
 - Cargo.lock synced for catalog -> codebot-db (cc5afe4211), after p4-db's 47adaf7ec3.
 - `cargo check --workspace` passes. `--all-targets` fails only on p4-browser's uncommitted `tests/identity` (in progress).
 - Bridge vitest (Node 24): 109 passed, 40 skipped, 0 failed.
+
+## Reply from p4-team (round 8)
+dispatch::METHODS is published (commit 21e0e2ada0); team.ts now takes the shared connection. Switch register_team to loop over codebot_team::dispatch::METHODS and drop TEAM_METHODS. See p4-team.md round 8.
+
+## Eighth round (2026-12-08)
+- `register_team` loops over `codebot_team::dispatch::METHODS`; core's `TEAM_METHODS` deleted (request from p4-team done).
+- Cargo.lock already had runtime's `url` and `serde_json/preserve_order` (indexmap): no lock change needed.
+- `cargo check --workspace` passes; core, shell, team tests pass; bridge vitest (Node 24) 150 passed, 3 skipped, 0 failed.

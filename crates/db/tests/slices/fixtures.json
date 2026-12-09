@@ -10672,13 +10672,12 @@
     "kind": "call",
     "method": "db:threads.writer.persistChanges",
     "params": {
-     "activityId": "uuid-000100",
-     "commandId": "chg:5",
      "agentId": "a2",
      "threadId": "th1",
      "activeTurnId": "t2",
      "eventType": "x",
      "changedMessages": [],
+     "commandId": "chg:5",
      "commandIdGiven": true,
      "now": "2026-09-01T10:03:06.000Z"
     },
