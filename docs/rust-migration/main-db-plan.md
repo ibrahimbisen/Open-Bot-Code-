@@ -51,3 +51,6 @@ Rust owns one AREA of `codebot.db` at a time, behind its own switch, all off by 
 - JSON written by Rust uses `serde_json`: numbers like `1.0` keep their text where JS prints `1` (only matters for hand edited payloads; migration 0008 keeps raw value text to stay exact).
 - JS string length rules use UTF-16 units; the Rust code counts the same way where the contract needs it (memory text 500).
 - `toLocaleLowerCase` is approximated by Rust `to_lowercase` (root locale); the SQL function is only used for matching.
+
+## Policy: TS fallbacks stay for one more release
+Decided by the user (Phase 7 batch 3): no TS path is deleted until the release after all areas are on. Each ported area keeps its TS code behind its switch (`CODEBOT_RUST_DB_<AREA>`) and the outside-save-step guard. Removing the TS fallbacks, the guards, and opening `codebot.db` from TS (`DatabaseCore`) happens one release after every area is on by default.
