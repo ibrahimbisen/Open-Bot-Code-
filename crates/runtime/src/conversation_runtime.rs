@@ -42,9 +42,12 @@ pub trait ConversationStore {
     fn persist_streaming_message(&mut self, input: &Value) -> Res<i64>;
     /// `connection.isTransaction`.
     fn in_transaction(&mut self) -> bool;
-    fn begin_transaction(&mut self) -> Res<()>;
-    fn commit_transaction(&mut self) -> Res<()>;
-    fn rollback_transaction(&mut self);
+    /// `BEGIN IMMEDIATE` (`nested` false) or `SAVEPOINT` (true).
+    fn begin_transaction(&mut self, nested: bool) -> Res<()>;
+    /// `COMMIT` or `RELEASE`.
+    fn commit_transaction(&mut self, nested: bool) -> Res<()>;
+    /// `ROLLBACK` or `ROLLBACK TO` + `RELEASE`.
+    fn rollback_transaction(&mut self, nested: bool);
 }
 
 /// A snapshot of the runtime that a caller changes and emits.
@@ -617,7 +620,11 @@ impl<S: ConversationStore> ConversationRuntime<S> {
             self.signatures.delete(&thread);
             self.deleted_ids.delete(&thread);
         }
-        let thread = self.cache.agent_snapshot(agent_id).and_then(|s| s_of(s, "threadId")).or_else(|| self.cache.evicted_thread(agent_id)).map(str::to_string);
+        let thread = match self.cache.agent_snapshot(agent_id) {
+            Some(s) => s_of(s, "threadId"),
+            None => self.cache.evicted_thread(agent_id),
+        }
+        .map(str::to_string);
         if let Some(thread) = thread {
             self.signatures.delete(&thread);
             self.deleted_ids.delete(&thread);
@@ -649,8 +656,8 @@ impl<S: ConversationStore> ConversationRuntime<S> {
         let nested = self.store.in_transaction();
         let owned = nested && self.scope.is_some();
         let (rollback_mark, commit_mark) = self.scope.as_ref().map_or((0, 0), |sc| (sc.rollback.len(), sc.commit.len()));
+        self.store.begin_transaction(nested)?;
         if !nested {
-            self.store.begin_transaction()?;
             self.scope = Some(Scope::default());
         }
         let opened = (|| -> Res<Transaction> {
@@ -686,7 +693,20 @@ impl<S: ConversationStore> ConversationRuntime<S> {
                     self.cache.keep_agent(&agent_id, &snapshot, None);
                 }
                 let signature = content_signature(&snapshot);
-                self.publish_inner(&mut snapshot, Some(&signature)).map(|_| ())
+                let before = messages_of(&snapshot).len();
+                let published = self.publish_inner(&mut snapshot, Some(&signature)).map(|_| ());
+                // the TS publishes the very object the cache keeps, so messages dropped while publishing leave the cache too
+                if messages_of(&snapshot).len() != before {
+                    let thread = s_of(&snapshot, "threadId").map(str::to_string);
+                    if let Some(t) = thread.as_deref().filter(|t| self.cache.has_execution(t)) {
+                        if self.cache.execution_snapshot(t).is_some_and(|c| messages_of(c).len() == before) {
+                            self.cache.replace_execution_snapshot(t, snapshot.clone());
+                        }
+                    } else if self.cache.agent_snapshot(&agent_id).is_some_and(|c| messages_of(c).len() == before) {
+                        self.cache.replace_agent_snapshot(&agent_id, snapshot.clone());
+                    }
+                }
+                published
             }
             Effect::Restore { agent_id, previous_agent, previous_snapshot } => {
                 if let Some(prev) = &previous_agent
@@ -707,14 +727,15 @@ impl<S: ConversationStore> ConversationRuntime<S> {
     /// restore the earlier state.
     fn fail(&mut self, _tx: Option<Transaction>) {
         let Some(p) = self.pending.pop() else { return };
-        if !p.nested {
-            self.store.rollback_transaction();
-            self.scope = None;
-        }
-        if let Some(sc) = self.scope.as_mut() {
+        self.store.rollback_transaction(p.nested);
+        let mut scope = self.scope.take();
+        if let Some(sc) = scope.as_mut() {
             sc.commit.truncate(p.commit_mark);
         }
-        let restores: Vec<Effect> = self.scope.as_mut().map(|sc| sc.rollback.drain(p.rollback_mark.min(sc.rollback.len())..).rev().collect()).unwrap_or_default();
+        let restores: Vec<Effect> = scope.as_mut().map(|sc| sc.rollback.drain(p.rollback_mark.min(sc.rollback.len())..).rev().collect()).unwrap_or_default();
+        if p.nested {
+            self.scope = scope;
+        }
         for e in restores {
             let _ = self.run_effect(e);
         }
@@ -737,6 +758,9 @@ impl<S: ConversationStore> ConversationRuntime<S> {
         let side = p.side_thread.is_some();
         let publish = Effect::Publish { agent_id: p.agent_id.clone(), side, snapshot: tx.snapshot };
         let restore = (!side).then(|| Effect::Restore { agent_id: p.agent_id.clone(), previous_agent: p.previous_agent.clone(), previous_snapshot: p.previous_snapshot.clone() });
+        if p.nested {
+            self.store.commit_transaction(true)?;
+        }
         if p.owned {
             let sc = self.scope.as_mut().expect("owned scope");
             if let Some(r) = restore {
@@ -748,7 +772,7 @@ impl<S: ConversationStore> ConversationRuntime<S> {
         if p.nested {
             return self.run_effect(publish);
         }
-        self.store.commit_transaction()?;
+        self.store.commit_transaction(false)?;
         let scope = self.scope.take().unwrap_or_default();
         let mut failures: Vec<String> = Vec::new();
         for effect in scope.commit.into_iter().chain(std::iter::once(publish)) {

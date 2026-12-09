@@ -60,17 +60,26 @@ impl ConversationStore for Store {
     fn in_transaction(&mut self) -> bool {
         self.tx
     }
-    fn begin_transaction(&mut self) -> Res<()> {
+    fn begin_transaction(&mut self, nested: bool) -> Res<()> {
+        if nested {
+            return Ok(());
+        }
         self.tx = true;
         self.tx_log.push("begin");
         Ok(())
     }
-    fn commit_transaction(&mut self) -> Res<()> {
+    fn commit_transaction(&mut self, nested: bool) -> Res<()> {
+        if nested {
+            return Ok(());
+        }
         self.tx = false;
         self.tx_log.push("commit");
         Ok(())
     }
-    fn rollback_transaction(&mut self) {
+    fn rollback_transaction(&mut self, nested: bool) {
+        if nested {
+            return;
+        }
         self.tx = false;
         self.tx_log.push("rollback");
     }
