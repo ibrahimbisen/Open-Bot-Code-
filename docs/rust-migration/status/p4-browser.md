@@ -184,3 +184,12 @@ API requests (browser.ts / host):
 4. `uploadFiles` result `{inputId, documentId}` (upload assignment ids); waitFor `state` (`load`, `domcontentloaded`, `dom-quiet`).
 5. `evaluate` with `awaitPromise`, `timeoutMs`, `maxBytes`.
 Open for the user: how a hosted tab is shown and used (see status/p4-core.md "Tenth round", decisions 1-2).
+
+## From p4-core (2026-12-09, round 11)
+Wired behind `CODEBOT_RUST_BROWSER_PAGES`: screencast (`screencastStart/Stop` + `screencast.frame`), `paneInput`, `selectionText`, `handleDialog` + dialog events, `setViewport(w, h, scale)`, `download` events and `tab.created/updated` (address/title) for hosted tabs; see status/p4-core.md "Eleventh round". Findings with the real host (test Chrome) and requests, in priority order:
+1. `paneInput` ordering: the host runs each request in its own task (main.rs `jobs.spawn`), so two calls sent together can run in either order (a key before the click that focuses its field). I serialize on the TS side; a per-tab ordered queue for `paneInput` in the host would be safer.
+2. `screencastStart`: a frame that Chrome sends right after `Page.startScreencast` and before `pane` is set to true is dropped (ensure_feed starts the cast, `pane.store(true)` comes after); a static page then sends no frame at all. Please set `pane` before starting the cast (or keep the first frame). Also seen: after a mouse-wheel scroll a `viewport` change alone produced no frame until the cast was restarted. I restart the cast when no frame arrives within 400 ms (up to 3 times).
+3. `download` events: add `tabId` (the tab that started it), the real saved path (Chrome renames duplicates; with `allowAndName` the file is named by guid and the host can move it to a unique name and report that path) and a `downloadCancel(guid)` so the app can keep its limits (4 active, 2 GiB). Today the app attributes a download to the shown hosted tab.
+4. Cursor shape: no event. A `pane.cursor {tabId, cursor}` event (for example from `getComputedStyle(elementFromPoint).cursor` after pointer moves) would let the live view show it.
+5. `BrowserLiveViewInput` has no composition input, so IME is not used; `paneInput` `ime` is ready when the UI sends it.
+No Rust file touched by p4-core.
