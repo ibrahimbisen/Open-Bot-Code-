@@ -95,7 +95,7 @@ All additions by p4-runtime (none touch `Cargo.lock` in my commits; cargo update
 
 ## Done in the seventh pass: RoutineStartRetry with an injected clock
 - `src/start_retry.rs`, recorder `tools/record-start-retry.ts` (fake clock, real class), fixture `tests/fixtures/start-retry.json` (1.2 MB, 150 traces x 40 ops, 788 retries), replay `tests/start_retry.rs`. Service `runtime:startRetry.*` (8 methods, answers `{ retries, result }`), adapter `rust.startRetry.call`. Not wired in TS.
-- Next sub-modules by plan order (not started): queue-controls remainder, delta-buffer, step-labels, routine schedule math (`routine-timer`, `routine-quiet-runs`), tool catalog schemas.
+- Next sub-modules by plan order: routine scheduler (schedule math), threads/conversation runtime, the zod-dependent rest of the tool catalog. Not started.
 
 ## Not done (honest list)
 - Still to do outside this crate: `src/main/index.ts` (shared) must pass `rustRuntime: createRustRuntime(client)` in the AgentService options, and `crates/core` must register `runtime::rpc::register` (exact patch below; `crates/core` is p4-core's, AGENT-RULES forbids editing it from here). Until then the flag has no effect. Also: call `rust.budget.reset()` is done by `ContextCompaction.dispose()`; after a sidecar restart the budgets are empty (`plan.init(5)` and nothing else needs replay).
@@ -152,3 +152,9 @@ Remember: registering costs nothing while the TS side does not call. The state l
 - Do not run `cargo fmt` on the whole crate: the earlier files are not rustfmt-formatted and it rewrites them.
 - Commits here use `--no-verify`: the pre-commit hook needs `biome` on PATH and the typecheck, neither works in this worktree. Run `node_modules/@biomejs/cli-darwin-arm64/biome check` by hand.
 - `Cargo.lock` is not committed by this agent (shared with other agents' uncommitted changes); cargo updates it on build (`sha2`, `codebot-bridge` entries for codebot-runtime).
+
+## Done in the twelfth pass: memory review prompt
+- `src/memory_review.rs`: `memoryReviewPrompt`, `acceptedSuggestion`, and the helpers it uses from `side-question.ts` (`promptJson`, `chatTranscript`) and `skill-suggestion.ts` (`workSteps`), on JSON values. The memory ranking (word score, then `updatedAt`, 12,000 character budget), skill rules, browsing lines (ISO minute computed by hand) and the `<` escape are ported.
+- Recorder `tools/record-memory-review.ts` (real functions; 55 prompts, 200 accepted-suggestion cases, 45 transcripts; first 6 prompts in full, the rest by length and sha256; 1.4 MB). Replay `tests/memory_review.rs` (3 tests) through `runtime:memory.*` (4 methods). Adapter `rust.memory.*`. Not wired in TS.
+- Known differences: `updatedAt` ordering uses byte order instead of `localeCompare` (equal for ISO dates); `toLocaleLowerCase` is `to_lowercase` (locale-neutral). No new deps.
+- Left: the other memory modules (`agent-memories.ts` store, tools, selection) read the database and are not pure; they wait for the storage port.

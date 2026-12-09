@@ -133,6 +133,16 @@ describe("RustRuntime requests", () => {
       },
     ]);
   });
+  it("sends the memory review calls", async () => {
+    const { rpc, calls } = fake(null);
+    const runtime = new RustRuntime(rpc);
+    await runtime.memory.chatTranscript("Ada", [], 100);
+    await runtime.memory.acceptedSuggestion(undefined, [], true);
+    expect(calls).toEqual([
+      { method: "runtime:memory.chatTranscript", params: { agentName: "Ada", messages: [], budget: 100 } },
+      { method: "runtime:memory.acceptedSuggestion", params: { suggestion: null, skills: [], canCreate: true } },
+    ]);
+  });
   it("sends the schema calls", async () => {
     const { rpc, calls } = fake(null);
     const runtime = new RustRuntime(rpc);

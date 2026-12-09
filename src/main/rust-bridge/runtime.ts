@@ -361,6 +361,23 @@ export class RustRuntime {
       this.#call("schemas.nullStructuredItemPaths", { args, schema }),
   };
 
+  /** Memory review prompt of memory-review-prompt.ts (crates/runtime/src/memory_review.rs). Pure, not wired in TS. */
+  readonly memory = {
+    memoryReviewPrompt: (input: {
+      agent: unknown;
+      base: unknown;
+      messages: readonly unknown[];
+      skillInput?: unknown;
+      browsing?: readonly unknown[];
+    }): Promise<string> =>
+      this.#call("memory.memoryReviewPrompt", { ...input, skillInput: input.skillInput ?? null, browsing: input.browsing ?? [] }),
+    acceptedSuggestion: <R = unknown>(suggestion: unknown, skills: readonly unknown[], canCreate: boolean): Promise<R | null> =>
+      this.#call("memory.acceptedSuggestion", { suggestion: suggestion ?? null, skills, canCreate }),
+    chatTranscript: <R = unknown>(agentName: string, messages: readonly unknown[], budget?: number): Promise<R> =>
+      this.#call("memory.chatTranscript", { agentName, messages, budget: budget ?? null }),
+    workSteps: <R = unknown>(messages: readonly unknown[]): Promise<R> => this.#call("memory.workSteps", { messages }),
+  } as const;
+
   /** Secret redaction of packages/logging (crates/runtime/src/redaction.rs). The service keeps the registered secrets. */
   readonly redaction = {
     registerSecretValues: (values: readonly string[], allowShort = false): Promise<null> =>

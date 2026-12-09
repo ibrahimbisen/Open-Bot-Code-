@@ -9,6 +9,7 @@ pub mod delivery;
 pub mod delta_buffer;
 pub mod developer;
 pub mod js_text;
+pub mod memory_review;
 pub mod plan_continuation;
 pub mod prompts;
 pub mod queues;
