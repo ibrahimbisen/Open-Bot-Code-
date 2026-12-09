@@ -33,13 +33,14 @@ export function WindowPageView() {
   const livePages = () => windowPage.page() === "livePages";
   const browsers = () => windowPage.page() === "browsers";
   const computers = () => windowPage.page() === "computers";
+  const velm = () => windowPage.page() === "velm";
   return (
     <Show
       when={windowPage.page() !== "pricing"}
       fallback={<div class="window-page-portal" ref={windowPage.setPricingMount} />}
     >
       <Show
-        when={settingsKind() || livePages() || browsers() || computers() ? null : usage.state.serverId}
+        when={settingsKind() || livePages() || browsers() || computers() || velm() ? null : usage.state.serverId}
         fallback={
           <Show
             when={settingsKind()}
@@ -61,6 +62,7 @@ export function WindowPageView() {
                     <ComputersPage />
                   </Loading>
                 </Match>
+                <Match when={velm()}>{null}</Match>
               </Switch>
             }
           >

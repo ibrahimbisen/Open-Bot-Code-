@@ -2,6 +2,9 @@ import {
   MESSAGING_LIMITS,
   type MessagingConnection,
   type MessagingDesktopApi,
+  type MessagingDirectFailure,
+  type MessagingDirectInput,
+  type MessagingDirectPlace,
   type MessagingPlatform,
   type MessagingRole,
   parseWhatsAppPhoneNumber,
@@ -36,6 +39,22 @@ const PREVIEW_ROLES: readonly MessagingRole[] = [
   { id: "200000000000000002", name: "Moderator" },
   { id: "200000000000000003", name: "Member" },
 ];
+
+/** The places of the preview's own bots (direct mode). */
+const PREVIEW_DIRECT_PLACES = {
+  slack: [{ id: "T0DIRECT", name: "Your Slack workspace", kind: "workspace" }],
+  discord: [{ id: "100000000000000099", name: "Your Discord server", kind: "server" }],
+  telegram: [{ id: "700099", name: "Your Telegram chat", kind: "private" }],
+} as const satisfies Record<MessagingDirectInput["platform"], readonly MessagingDirectPlace[]>;
+
+function previewDirectFailure(input: MessagingDirectInput): MessagingDirectFailure | null {
+  if (!input.botToken.trim()) return { ok: false, code: "invalid_format", message: "The bot token is empty." };
+  if (input.platform === "slack" && !input.appToken?.trim())
+    return { ok: false, code: "missing_app_token", message: "Slack needs the app-level token (xapp-)." };
+  if (input.place && !PREVIEW_DIRECT_PLACES[input.platform].some((place) => place.id === input.place))
+    return { ok: false, code: "not_in_place", message: "The bot is not in that place." };
+  return null;
+}
 
 const TELEGRAM_LINK_MS = 1_500;
 
@@ -89,6 +108,21 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
       },
       connected: (workspaceId: string) => {
         if (!connections.has(workspaceId)) throw new Error(notConnected);
+      },
+      connectDirect: (place: MessagingDirectPlace) => {
+        connections.set(place.id, {
+          workspaceId: place.id,
+          workspaceName: place.name,
+          botUserId: PREVIEW_WORKSPACE[name](1).botUserId,
+          platform: name,
+          enabled: true,
+          state: "connected",
+          missingScopes: [],
+          retryAt: null,
+          credentials: "saved",
+          orchestratorAgentId: connections.values().next().value?.orchestratorAgentId ?? null,
+          mode: "direct",
+        });
       },
     };
   };
@@ -216,6 +250,46 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     reconnectTelegramChat: async ({ workspaceId }) => changeChat(workspaceId, { enabled: true, state: "connected" }),
     setTelegramEnabled: async ({ workspaceId, enabled }) =>
       changeChat(workspaceId, { enabled, state: enabled ? "connected" : "paused" }),
+    getDirectMode: async () => ({ available: true }),
+    probeDirect: async (input) => {
+      const failure = previewDirectFailure(input);
+      if (failure) return failure;
+      const places = PREVIEW_DIRECT_PLACES[input.platform];
+      const place = input.platform === "slack" ? places[0] : places.find((entry) => entry.id === input.place);
+      return clone({
+        ok: true,
+        probe: {
+          botUserId: "PREVIEWBOT",
+          botName: "preview_bot",
+          places: [...places],
+          place: place ?? null,
+          missingScopes: [],
+        },
+      });
+    },
+    connectDirect: async (input) => {
+      const failure = previewDirectFailure(input);
+      if (failure) return failure;
+      const places = PREVIEW_DIRECT_PLACES[input.platform];
+      const place = input.platform === "slack" ? places[0] : places.find((entry) => entry.id === input.place);
+      if (!place) return { ok: false, code: "place_required", message: "Pick the place of the bot." };
+      if (input.platform === "telegram")
+        chats.set(place.id, {
+          workspaceId: place.id,
+          workspaceName: place.name,
+          platform: "telegram",
+          enabled: true,
+          state: "connected",
+          botUserId: "7000000099",
+          missingScopes: [],
+          retryAt: null,
+          credentials: "saved",
+          orchestratorAgentId: telegramOrchestrator,
+          mode: "direct",
+        });
+      else (input.platform === "slack" ? slack : discord).connectDirect(place);
+      return { ok: true, workspaceId: place.id, workspaceName: place.name, missingScopes: [] };
+    },
     addTelegramOrchestrator: async () => {
       const agentId = orchestrator();
       telegramOrchestrator = agentId;

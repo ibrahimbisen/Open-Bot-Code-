@@ -4,11 +4,16 @@ import type {
   DiscordAccess,
   DiscordRoleList,
   MessagingDesktopApi,
+  MessagingDirectConnectResult,
+  MessagingDirectInput,
+  MessagingDirectMode,
+  MessagingDirectProbeResult,
   MessagingOverview,
   MessagingRole,
 } from "@codebot/contracts/ipc";
 import { sourceText } from "@codebot/i18n/source";
 import type { AgentProfile } from "@codebot/ui/data";
+import type { DirectConnectControl } from "@codebot/ui/features/settings/DirectConnectForm";
 import type {
   DiscordAccessControl,
   SlackOrchestratorChoice,
@@ -18,6 +23,7 @@ import type {
 import type { TelegramChatPlace } from "@codebot/ui/features/settings/TelegramIntegrationPanel";
 import { currentText } from "@codebot/ui/text";
 import { createSignal, createStore, untrack } from "solid-js";
+import { desktopAnalytics } from "../../analytics";
 import {
   type ConnectorAnalyticsAction,
   type ConnectorController,
@@ -41,6 +47,14 @@ export interface MessagingApi {
   discordAccess: (workspaceId: string) => Promise<DiscordAccess>;
   discordRoles: (workspaceId: string) => Promise<DiscordRoleList>;
   setDiscordAccess: (workspaceId: string, allowedRoles: MessagingRole[]) => Promise<DiscordAccess>;
+  /** Direct mode (the user's own bots). Only this computer has it: a remote server's API leaves it out. */
+  direct?: MessagingDirectApi | undefined;
+}
+
+export interface MessagingDirectApi {
+  mode: () => Promise<MessagingDirectMode>;
+  probe: (input: MessagingDirectInput) => Promise<MessagingDirectProbeResult>;
+  connect: (input: MessagingDirectInput) => Promise<MessagingDirectConnectResult>;
 }
 
 export function localMessagingApi(messaging: () => MessagingDesktopApi = () => window.codebot.messaging): MessagingApi {
@@ -84,6 +98,11 @@ export function localMessagingApi(messaging: () => MessagingDesktopApi = () => w
     discordAccess: (workspaceId) => messaging().getDiscordAccess({ workspaceId }),
     discordRoles: (workspaceId) => messaging().listDiscordRoles({ workspaceId }),
     setDiscordAccess: (workspaceId, allowedRoles) => messaging().setDiscordAccess({ workspaceId, allowedRoles }),
+    direct: {
+      mode: () => messaging().getDirectMode(),
+      probe: (input) => messaging().probeDirect(input),
+      connect: (input) => messaging().connectDirect(input),
+    },
   };
 }
 
@@ -170,7 +189,54 @@ export function createMessagingConnector(
     }
   };
 
+  const directApi = api.direct;
+  const [directOn, setDirectOn] = createSignal(false);
+  let directAsked = false;
+  const loadDirectMode = () => {
+    if (!directApi || directAsked) return;
+    directAsked = true;
+    void directApi.mode().then(
+      (mode) => {
+        if (!actions.disposed()) setDirectOn(mode.available);
+      },
+      () => {
+        directAsked = false;
+      },
+    );
+  };
+  /** Runs a direct-mode call as the connector's action (busy, failures reported). `null`: it failed. */
+  const directCall = <T>(call: () => Promise<T>) =>
+    new Promise<T | null>((resolve) => {
+      if (actions.busy()) {
+        resolve(null);
+        return;
+      }
+      let result: T | null = null;
+      actions.run(call, {
+        done: (value) => {
+          result = value;
+        },
+        settled: () => resolve(result),
+      });
+    });
+  const directControl: DirectConnectControl | undefined = directApi && {
+    probe: (input) => directCall(() => directApi.probe(input)),
+    connect: async (input) => {
+      const result = await directCall(() => directApi.connect(input));
+      desktopAnalytics.track("connector_action", {
+        connector: platform,
+        action: "connect_started",
+        result: result?.ok ? "succeeded" : "failed",
+      });
+      reload();
+      return result;
+    },
+  };
+  /** Direct mode for this computer only: never for a remote server. */
+  const direct = () => (directOn() && options.serverId?.() === undefined ? directControl : undefined);
+
   const reload = () => {
+    loadDirectMode();
     const read = ++reads;
     const serverId = untrack(() => options.serverId?.());
     void api
@@ -254,6 +320,9 @@ export function createMessagingConnector(
             return current()?.error ?? null;
           },
           onRetry: reload,
+          get direct() {
+            return direct();
+          },
           onConnectChat: (place) =>
             new Promise<boolean>((resolve) => {
               let opened = false;
@@ -328,6 +397,9 @@ export function createMessagingConnector(
         onSetEnabled: shared.setEnabled,
         onAddOrchestrator: (workspaceId, choice) => addOrchestrator({ platform, workspaceId }, choice),
         access: platform === "discord" ? discordAccess : undefined,
+        get direct() {
+          return direct();
+        },
       },
     },
   };

@@ -281,6 +281,7 @@ import { createMockStorage } from "./mock-storage";
 import { clone, type Listener, type MockRuntime, matchesQuery } from "./mock-support";
 import { createMockTeam, type MockTeamOptions } from "./mock-team";
 import { createMockVault } from "./mock-vault";
+import { createMockVelm } from "./mock-velm";
 import { createMockVoice, type MockVoiceOptions } from "./mock-voice";
 import { type MockWorkflowSeed, mockWorkflows } from "./mock-workflows";
 
@@ -4020,6 +4021,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
     remoteDesktop: mockTeam.remoteDesktop,
     replies: createMockReplies(options.turnStepDetails).api,
     hostBorrow: createMockHostBorrow(),
+    velm: createMockVelm(),
   };
 
   return {

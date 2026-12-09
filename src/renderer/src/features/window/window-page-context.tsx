@@ -16,13 +16,14 @@ export type WindowPage =
   | "livePages"
   | "browsers"
   | "computers"
+  | "velm"
   | "crm"
   | "marketplace"
   | "settings"
   | "server-settings"
   | "pricing";
 
-type LocalPage = "livePages" | "browsers" | "computers";
+type LocalPage = "livePages" | "browsers" | "computers" | "velm";
 
 export type WindowPageKind = "agents" | "settings" | "titled";
 
@@ -231,6 +232,12 @@ const context = createSimpleContext({
         openLocalPage("computers", source);
       },
       closeComputers() {
+        leaveLocalPage();
+      },
+      openVelm(source: HTMLElement | null) {
+        openLocalPage("velm", source);
+      },
+      closeVelm() {
         leaveLocalPage();
       },
       openCrm(source: HTMLElement | null, connectors = false) {

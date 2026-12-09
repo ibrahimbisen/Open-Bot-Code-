@@ -8,7 +8,7 @@ import { useText } from "@codebot/ui/text";
 import { Show } from "solid-js";
 import { appPort } from "../../app-port";
 import { useLayout } from "../../layout";
-import { ComputersPage, LivePagesPage, WorkflowsPage } from "../../lazy-views";
+import { ComputersPage, LivePagesPage, VelmPage, WorkflowsPage } from "../../lazy-views";
 import { usePlatform } from "../../platform";
 import { useProviders } from "../../providers";
 import { useAdvancedFeatures } from "../advanced/advanced-features-context";
@@ -30,6 +30,7 @@ import { useUpdates } from "../updates/updates-context";
 import { useWhatsNew } from "../updates/whats-new-context";
 import { usePlanLimitRows } from "../usage/plan-limit-rows";
 import { useUsage } from "../usage/usage-context";
+import { useVelmActions } from "../velm/velm-actions";
 import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits";
 import { desktopMediaCredits } from "../workflows/workflows-port";
 import { RailHelpMenu } from "./RailHelpMenu";
@@ -74,6 +75,7 @@ export function WorkspacePageRail(props: { hidden: boolean; projects?: boolean }
     return (button: HTMLElement) => openServerSettings(server.id, button, "providers");
   };
   const { agentStatus } = useAgents();
+  const velm = useVelmActions();
   const browserTabs = useBrowserTabs();
   const browsersAvailable = () => browserTabs.supportsBrowser(activeServer()) && platform.chatWindow === null;
   const providers = useProviders();
@@ -138,6 +140,8 @@ export function WorkspacePageRail(props: { hidden: boolean; projects?: boolean }
       browserTabCount={advanced.browserEnabled() ? browserTabs.browserTabs().filter(agentBrowserTab).length : 0}
       onComputers={platform.chatWindow === null ? windowPage.openComputers : undefined}
       onPreloadComputers={() => void ComputersPage.preload()}
+      onVelm={velm.available() ? velm.open : undefined}
+      onPreloadVelm={() => void VelmPage.preload()}
       onProviders={openProviders()}
       onCrm={crmRailAction()}
       onCrmConnectors={crmConnectorsAction()}
