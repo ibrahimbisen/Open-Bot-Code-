@@ -147,8 +147,15 @@ pub fn stringify(value: &Value) -> String {
     out
 }
 
-fn is_js_space(ch: char) -> bool {
-    ch.is_whitespace() || ch == '\u{feff}'
+/// `String.prototype.trim` and `Number(text)` white space: WhiteSpace and LineTerminator. Unlike `char::is_whitespace`
+/// this has U+FEFF and not U+0085 (NEXT LINE).
+pub fn is_js_space(ch: char) -> bool {
+    crate::wire::js_space(ch)
+}
+
+/// `text.trim()` in JavaScript.
+pub fn js_trim(text: &str) -> &str {
+    text.trim_matches(is_js_space)
 }
 
 /// `Number(text)` for the forms a header can hold. `None` is NaN.

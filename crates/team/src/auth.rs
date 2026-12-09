@@ -267,7 +267,8 @@ impl RateLimiter {
     }
 
     pub fn check(&mut self, source: &str, username: &str, now: i64) -> Result<(), HttpError> {
-        let key = format!("{source}:{}", username.trim().to_lowercase());
+        // `username.trim().toLowerCase()`: JS trim (U+FEFF goes, U+0085 stays), as `TeamStore::login` reads the name.
+        let key = format!("{source}:{}", crate::js::js_trim(username).to_lowercase());
         self.prune(now, self.entries.len() >= self.capacity);
         let too_many = || HttpError::new(429, MSG_TOO_MANY_SIGN_IN_ATTEMPTS);
         match self.entries.get_mut(&key) {

@@ -23,12 +23,19 @@ subtle = "2"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 url = "2"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
-tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
+# net, io-util: the sockets of the browser egress streams (egress_link.rs).
+tokio = { version = "1", features = ["rt", "macros", "sync", "time", "net", "io-util"] }
 regex = "1"
-# IANA time zone names for the Intl.DateTimeFormat checks of the analytics and message codecs (already in the lock via the workflows crate).
-chrono-tz = { version = "0.10", features = ["case-insensitive"] }
+# Time zone names (`tz.rs`) and `Date.parse` (`jsdate`) are shared with the routine schedules.
+codebot-workflows = { path = "../workflows" }
+# Team store: ed25519 host key (ring), scrypt password hashes, random ids.
+ring = "0.17"
+scrypt = { version = "0.11", default-features = false }
+uuid = { version = "1", features = ["v4"] }
+unicode-normalization = "0.1"
 
 [dev-dependencies]
+tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time"] }
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"

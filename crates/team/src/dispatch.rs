@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use crate::auth::{AccessMember, AgentAccess, agent_access_level, bearer_token, hash_token};
 use crate::capabilities::registry;
+use crate::client_events::{self, Form};
 use crate::framing::{self, FileChunk, FrameInput};
 use crate::support::{self, HeaderValue, ProtocolRange};
 
@@ -32,6 +33,14 @@ fn text<'a>(params: &'a Value, key: &str) -> Result<&'a str, CallError> {
     params.get(key).and_then(Value::as_str).ok_or_else(|| bad(format!("{key} must be text")))
 }
 
+fn client_form(params: &Value) -> Result<Form, CallError> {
+    match params.get("form").and_then(Value::as_str).unwrap_or("wire") {
+        "wire" => Ok(Form::Wire),
+        "current" => Ok(Form::Current),
+        other => Err(bad(format!("unknown form {other}"))),
+    }
+}
+
 fn failed<T, E: ToString>(result: Result<T, E>) -> Result<T, CallError> {
     result.map_err(|e| CallError { code: 1, message: e.to_string() })
 }
@@ -51,6 +60,8 @@ pub const METHODS: &[&str] = &[
     "team:auth.bearerToken",
     "team:auth.hashToken",
     "team:auth.accessLevel",
+    "team:clientEvent.decode",
+    "team:clientEvent.encode",
 ];
 
 pub fn call(method: &str, params: &Value) -> Result<Value, CallError> {
@@ -78,13 +89,15 @@ pub fn call(method: &str, params: &Value) -> Result<Value, CallError> {
             Ok(json!(registry().for_protocol(params.get("protocol").and_then(Value::as_i64))))
         }
         "team:capabilities.headers" => {
-            let capabilities: Vec<String> = serde_json::from_value(params.get("capabilities").cloned().unwrap_or_default())
-                .map_err(|_| bad("capabilities must be a list of text"))?;
+            let capabilities: Vec<String> =
+                serde_json::from_value(params.get("capabilities").cloned().unwrap_or_default())
+                    .map_err(|_| bad("capabilities must be a list of text"))?;
             let headers = support::capability_headers(params.get("protocol").and_then(Value::as_i64), &capabilities);
             Ok(Value::Object(headers.into_iter().map(|(k, v)| (k, Value::from(v))).collect()))
         }
         "team:capabilities.fromHeaders" => {
-            let headers = params.get("headers").and_then(Value::as_object).ok_or_else(|| bad("headers must be an object"))?;
+            let headers =
+                params.get("headers").and_then(Value::as_object).ok_or_else(|| bad("headers must be an object"))?;
             let lookup = |name: &str| {
                 headers.iter().find(|(key, _)| key.eq_ignore_ascii_case(name)).and_then(|(_, value)| match value {
                     Value::String(text) => Some(HeaderValue::One(text.clone())),
@@ -118,7 +131,10 @@ pub fn call(method: &str, params: &Value) -> Result<Value, CallError> {
             let bytes = STANDARD.decode(text(params, "bytesBase64")?).map_err(|e| bad(e.to_string()))?;
             let chunk = FileChunk {
                 transfer_id: text(params, "transferId")?.to_string(),
-                offset: params.get("offset").and_then(Value::as_u64).ok_or_else(|| bad("offset must be a whole number"))?,
+                offset: params
+                    .get("offset")
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| bad("offset must be a whole number"))?,
                 bytes,
             };
             let maximum = params.get("maximumMessageSize").and_then(Value::as_u64).map(|n| n as usize);
@@ -127,19 +143,39 @@ pub fn call(method: &str, params: &Value) -> Result<Value, CallError> {
         "team:chunk.decode" => {
             let frame = STANDARD.decode(text(params, "frameBase64")?).map_err(|e| bad(e.to_string()))?;
             let chunk = failed(framing::decode_file_chunk(&frame))?;
-            Ok(json!({"transferId": chunk.transfer_id, "offset": chunk.offset, "bytesBase64": STANDARD.encode(chunk.bytes)}))
+            Ok(
+                json!({"transferId": chunk.transfer_id, "offset": chunk.offset, "bytesBase64": STANDARD.encode(chunk.bytes)}),
+            )
+        }
+        "team:clientEvent.decode" => {
+            let form = client_form(params)?;
+            let value = params.get("value").unwrap_or(&Value::Null);
+            let event = failed(client_events::decode(value))?;
+            serde_json::from_str(&client_events::to_json(&event, form)).map_err(|e| bad(e.to_string()))
+        }
+        "team:clientEvent.encode" => {
+            let value = params.get("event").unwrap_or(&Value::Null);
+            let event = match client_form(params)? {
+                Form::Wire => failed(client_events::decode(value))?,
+                Form::Current => failed(client_events::from_current(value))?,
+            };
+            // `encodeTeamProtocolV1CurrentClientEvent` writes the wire names: `botId` for the typing target.
+            Ok(Value::from(client_events::to_json(&event, Form::Wire)))
         }
         "team:auth.bearerToken" => Ok(json!(bearer_token(params.get("header").and_then(Value::as_str)))),
         "team:auth.hashToken" => Ok(json!(hash_token(text(params, "token")?))),
         "team:auth.accessLevel" => {
             let state = match params.get("state") {
                 Some(Value::String(s)) if s == "closed" => AgentAccess::Closed,
-                Some(other) => AgentAccess::Open(serde_json::from_value(other.clone()).map_err(|e| bad(e.to_string()))?),
+                Some(other) => {
+                    AgentAccess::Open(serde_json::from_value(other.clone()).map_err(|e| bad(e.to_string()))?)
+                }
                 None => return Err(bad("state is required")),
             };
             let member: AccessMember = serde_json::from_value(params.get("member").cloned().unwrap_or_default())
                 .map_err(|e| bad(e.to_string()))?;
-            Ok(serde_json::to_value(agent_access_level(&state, &member, text(params, "agentId")?)).unwrap_or(Value::Null))
+            Ok(serde_json::to_value(agent_access_level(&state, &member, text(params, "agentId")?))
+                .unwrap_or(Value::Null))
         }
         other => Err(CallError { code: -32601, message: format!("no such method: {other}") }),
     }
@@ -176,6 +212,6 @@ mod tests {
         routed.sort_unstable();
         listed.sort_unstable();
         assert_eq!(routed, listed);
-        assert_eq!(listed.len(), 12);
+        assert_eq!(listed.len(), 14);
     }
 }

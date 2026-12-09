@@ -313,7 +313,7 @@ impl HeaderValue {
             HeaderValue::One(text) => text.split(',').next().map(str::to_string),
             HeaderValue::Many(items) => items.first().cloned(),
         };
-        first.map(|text| text.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}').to_string())
+        first.map(|text| crate::js::js_trim(&text).to_string())
     }
 }
 
@@ -335,7 +335,7 @@ fn header_capability_list(header: &impl Fn(&str) -> Option<HeaderValue>, name: &
     if utf16_len(&value) > 8_192 {
         return None;
     }
-    Some(value.split(',').map(|item| item.trim().to_string()).collect())
+    Some(value.split(',').map(|item| crate::js::js_trim(item).to_string()).collect())
 }
 
 /// `requestCapabilityListsV10`.
@@ -360,7 +360,7 @@ pub fn request_capabilities(header: impl Fn(&str) -> Option<HeaderValue>) -> Vec
     if value.is_empty() || utf16_len(&value) > max_text {
         return Vec::new();
     }
-    let items: Vec<String> = value.split(',').map(|item| item.trim().to_string()).collect();
+    let items: Vec<String> = value.split(',').map(|item| crate::js::js_trim(item).to_string()).collect();
     if items.len() > reg.capability_limit(Some(protocol)) {
         return Vec::new();
     }

@@ -1,0 +1,59 @@
+{
+  "keys": [
+    {
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAj1LGdPIlzYhQTowJWXkqZni0DsB1mquj1K9SP8C5v1k=\n-----END PUBLIC KEY-----\n",
+      "privateKey": "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIByrALRmW7xUY4CoHSgintSofNanQeeFNqQADFHlPAN7\n-----END PRIVATE KEY-----\n",
+      "fingerprint": "3jNdi_4Z2qWLqRtj7INZpz4Uokw6jnCXhfliMws2IFE",
+      "message": "transcript 0 oLRNGISXF38",
+      "signature": "eryERpiJwBYdKW1nIUG1fmgnQuXUCvT1mZbVRwcx6_wZ43W41aj7_LVvk571rqMOKu2gqAkHiM2sZYmRNUoDDA"
+    },
+    {
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAXH3yTXJdmvvGhE5ZM+DfT0sBIV7o+vVdWxHkcEFYPa0=\n-----END PUBLIC KEY-----\n",
+      "privateKey": "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIEbG6uFKWLVkGEDedKZsA5/oOlPjMa6JgQT5PRBsDw3/\n-----END PRIVATE KEY-----\n",
+      "fingerprint": "pKXKHIGKF-xzlR_bgeDbRZTsrweQo8_OS1cZohA0m4Y",
+      "message": "transcript 1 1NX8jvlmUd8",
+      "signature": "a4c9doJPNIneN_Z8pWptVQQGl6uSo7MFEVr5Rsh0kxzgQkKToGmHiRTXiHx7na3UvJunkXeR5q1aVHCmKJ8TCA"
+    },
+    {
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAZUu4xVEnpIHheJ1ymuLTv7ErecribIB4v0BRfz3RVtI=\n-----END PUBLIC KEY-----\n",
+      "privateKey": "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIOR2AcnnxNHjNyPOW46VEqx6RAicLbSPvegGGhCA59ZQ\n-----END PRIVATE KEY-----\n",
+      "fingerprint": "Iq_1fN4e5xBfUcVBnSQjjTMSxdQZs3-fIDp8elBdtQU",
+      "message": "transcript 2 iaGfxkDwpro",
+      "signature": "iPCjMOJeq-MwOxw7q95PpNsuSy0wDM5bqYYZFTybBUa-CETJRSNhiI0vrUvGNbqerMlP5h7qFV8SAc0cV7g-Ag"
+    },
+    {
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAvtpIYi9MdZRMiwctq9FaFcFMdTAqUBwqFnu4Q8TiHtU=\n-----END PUBLIC KEY-----\n",
+      "privateKey": "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIEub+g4pUrSXvzVJmyLV7SWrZU1FBov5dDwT4gsuXjip\n-----END PRIVATE KEY-----\n",
+      "fingerprint": "LpnFXkD2-oQeQOcvpigbQfbGYaNl0w10OXKT2RcDcZg",
+      "message": "transcript 3 Iz4GQ9jty6A",
+      "signature": "89jqOJ8PGr38Y0tDuLCa7t7b78UvMcng4510HDLm_gCeVbBu_znBBOga32rvIB5XJlxPsEVvk6g5PpnNsGoQBQ"
+    }
+  ],
+  "passwords": [
+    {
+      "password": "correct horse battery",
+      "salt": "e1cm567wT7NZKbKcNi3rdg",
+      "hash": "NR4UYAnX0ztKHR07lgkUJiPCQsxoXPsULy0PNK6FKx-ViNd0LIR4bR0xko4DhkZj2-0Ct6VYXtkCRAlY3d_UQQ"
+    },
+    {
+      "password": "pässwörd-with-ünicode-123",
+      "salt": "ToYHcD-ZziWRfrwBpnRweg",
+      "hash": "4ZhoFf4VDhuoJwb6-YflV-0PhuZIiRBkLGU_cZb646swgcnEuJdcheOWobLvCJlM1fDq3ReYFs1t6UZMvWePRg"
+    },
+    {
+      "password": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "salt": "V9zeeqW7FnUO75odBKbttg",
+      "hash": "sT2NiKCc3EEAZ1nWrvqSydNRYYjDyIjRcE82NtHQejS5PEmsKRuStZT6jQa78Xlt10ot0IsTp_QxXOWCjEPNkg"
+    }
+  ],
+  "tokens": [
+    {
+      "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "hash": "ZtNPunH49FD35FWYhT5Tv8I7vRKQJ8uxMaL0_9eHjNA"
+    },
+    {
+      "token": "Zm9v-_Bar0123456789",
+      "hash": "RrC0g4ULjo0FG1wwZsn5Il5Y9FTor999WCSvp3PrLz4"
+    }
+  ]
+}
