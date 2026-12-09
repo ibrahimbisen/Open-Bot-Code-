@@ -34,6 +34,15 @@ pub const METHODS: &[&str] = &[
     "workflows:walk.text",
     "workflows:runstore.scenario",
     "workflows:routes.scenario",
+    "workflows:events.validateTrigger",
+    "workflows:events.mismatch",
+    "workflows:events.runInstruction",
+    "workflows:events.workflowPayload",
+    "workflows:events.parseFilters",
+    "workflows:events.parseInput",
+    "workflows:events.localTime",
+    "workflows:events.scheduleOutput",
+    "workflows:events.scheduleRecord",
     "workflows:routine.skipMissed",
     "workflows:routine.missedOccurrences",
     "workflows:routine.timerDelay",
@@ -231,6 +240,7 @@ pub fn call(method: &str, params: &Value) -> Result<Value, WorkflowError> {
         m if m.starts_with("workflows:walk.") => walk(&m["workflows:walk.".len()..], params),
         "workflows:runstore.scenario" => Ok(crate::runstore::run_scenario(params)),
         "workflows:routes.scenario" => Ok(crate::routes::run_scenario(params)),
+        m if m.starts_with("workflows:events.") => events(&m["workflows:events.".len()..], params),
         "workflows:routine.skipMissed" => sched(crate::routines::run_scenario(params)),
         "workflows:routine.missedOccurrences" => {
             let p: ScheduleParams = decode(params)?;
@@ -396,5 +406,48 @@ fn walk_text(p: &Value) -> Result<Value, WorkflowError> {
         "mediaVoice" => json!(g::media_voice(&fields, str_of(a, "kind"), a["voices"].as_bool().unwrap_or(false))),
         "mediaAccount" => json!(g::media_account(&fields)),
         other => return Err(WorkflowError::new(METHOD_NOT_FOUND, format!("No such text function: {other}"))),
+    })
+}
+
+fn ev<T>(r: Result<T, String>) -> Result<Value, WorkflowError>
+where
+    Value: From<T>,
+{
+    r.map(Value::from).map_err(WorkflowError::failed)
+}
+
+/// `workflows:events.*`: webhook trigger rules, event input parsers and workflow trigger texts.
+fn events(name: &str, p: &Value) -> Result<Value, WorkflowError> {
+    use crate::events as e;
+    Ok(match name {
+        "validateTrigger" => ev(e::validate_webhook_trigger(p["eventType"].as_str(), p["filterCount"].as_u64().unwrap_or(0) as usize).map(|()| Value::Null))?,
+        "mismatch" => {
+            let filters: Vec<(String, Value)> = p["filters"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|f| (str_of(f, "pointer").to_owned(), f["value"].clone()))
+                .collect();
+            json!(e::webhook_mismatch(p["eventType"].as_str(), &filters, str_of(p, "type"), &p["data"]))
+        }
+        "runInstruction" => json!(e::webhook_run_instruction(str_of(p, "instruction"), str_of(p, "envelopeJson"))),
+        "workflowPayload" => json!(e::workflow_webhook_payload(str_of(p, "envelopeJson"))),
+        "parseFilters" => ev(e::parse_event_filters(&p["value"]).map(Value::Array))?,
+        "parseInput" => {
+            let v = &p["value"];
+            match str_of(p, "parser") {
+                "listRoutines" => ev(e::parse_list_event_routines(v))?,
+                "routineRef" => ev(e::parse_event_routine_ref(v))?,
+                "setSecret" => ev(e::parse_set_webhook_secret(v))?,
+                "save" => ev(e::parse_save_event_routine(v))?,
+                "activity" => ev(e::parse_list_event_activity(v))?,
+                "runs" => ev(e::parse_list_event_routine_runs(v))?,
+                other => return Err(WorkflowError::invalid(format!("No such parser: {other}"))),
+            }
+        }
+        "localTime" => json!(e::routine_local_time(str_of(p, "scheduledFor"), p["timeZone"].as_str())),
+        "scheduleOutput" => json!(e::workflow_schedule_output(str_of(p, "runAt"), str_of(p, "timeZone"))),
+        "scheduleRecord" => e::workflow_schedule_record(str_of(p, "output")),
+        other => return Err(WorkflowError::new(METHOD_NOT_FOUND, format!("No such method: workflows:events.{other}"))),
     })
 }

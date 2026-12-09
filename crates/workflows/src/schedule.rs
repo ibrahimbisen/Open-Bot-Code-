@@ -415,7 +415,7 @@ struct Parts {
     minute: i64,
 }
 
-fn parse_timezone(timezone: &str) -> Result<Tz> {
+pub(crate) fn parse_timezone(timezone: &str) -> Result<Tz> {
     timezone.parse::<Tz>().map_err(|_| ScheduleError::TimezoneInvalid)
 }
 
