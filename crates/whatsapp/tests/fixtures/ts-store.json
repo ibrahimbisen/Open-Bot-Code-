@@ -1,0 +1,71 @@
+{
+ "note": "Written by crates/whatsapp/tools/record-store.ts from packages/whatsapp/src/auth-store.ts.",
+ "key": "0707070707070707070707070707070707070707070707070707070707070707",
+ "now": 1900000000000,
+ "creds": {
+  "noiseKey": {
+   "private": {
+    "type": "Buffer",
+    "data": "+DNuxmFnzLPRGEahEanjWqp8Zfr51Hg/ss60gScwf2Q="
+   },
+   "public": {
+    "type": "Buffer",
+    "data": "M6PI1vVKT8NqW0NSSXXf0nD4WUIFVIPt9ci1D8El71o="
+   }
+  },
+  "pairingEphemeralKeyPair": {
+   "private": {
+    "type": "Buffer",
+    "data": "WM28b4WTQqEe8NzfiiEb0N672zp/ux4vw4XsgHhKrFU="
+   },
+   "public": {
+    "type": "Buffer",
+    "data": "KSchJvC/l2o+DeOq+jl++dyIPxjzG9ykOK+xVYG/rm4="
+   }
+  },
+  "signedIdentityKey": {
+   "private": {
+    "type": "Buffer",
+    "data": "MBJOUHX3kpVg7UVkIi3c59OWnaBlZvuNpNQBMyDNHkg="
+   },
+   "public": {
+    "type": "Buffer",
+    "data": "tl+LCENqp5zcsWpwXhd8ZTJH2t+J1z5Hju1/nXykMGc="
+   }
+  },
+  "signedPreKey": {
+   "keyPair": {
+    "private": {
+     "type": "Buffer",
+     "data": "ICMJp6SszHkv5SwRIygHSSLFk0PHz/fAg5M7Zi6w9W0="
+    },
+    "public": {
+     "type": "Buffer",
+     "data": "N/qgoT5YpT4tyfeX0Jh5wp+IhUNAO7YLGhnhYsiq/18="
+    }
+   },
+   "signature": {
+    "type": "Buffer",
+    "data": "tD1pbvg8Iasi5vgnkSiwUxHQLpTOH+jttByEdwbM4wmZcG0axQoA+FxKiXBetyKA/M/y4iEgVfHteH2HbaQWCw=="
+   },
+   "keyId": 1
+  },
+  "registrationId": 183,
+  "advSecretKey": "v4lkZL7gVzm4pZf5ZPv3rnFnVoVnpgC01bUzbkKKYwE=",
+  "processedHistoryMessages": [],
+  "nextPreKeyId": 1,
+  "firstUnuploadedPreKeyId": 1,
+  "accountSyncCounter": 0,
+  "accountSettings": {
+   "unarchiveChats": false
+  },
+  "registered": true,
+  "me": {
+   "id": "15550001111:7@s.whatsapp.net",
+   "lid": "999888777666555:7@lid",
+   "name": "Shop"
+  }
+ },
+ "session": "YSBzZXNzaW9uIHJlY29yZA==",
+ "outbound": "ChBrZXB0IGZvciByZXRyaWVz"
+}
