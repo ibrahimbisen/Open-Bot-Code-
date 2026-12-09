@@ -19,6 +19,11 @@ import {
   recordDeletedThreadHistory,
   recordDeletedThreadMessage,
 } from "../../backend/database/deleted-thread-messages";
+import {
+  storagePlacementPage,
+  storageThreads,
+  storageThreadSize,
+} from "../../backend/database/storage-usage-queries";
 import { refreshThreadOrder } from "../../backend/database/thread-message-order";
 import { usageRecordParams } from "./db-usage";
 
@@ -1035,6 +1040,210 @@ async function threadMessagesScenario(): Promise<Scenario> {
   }
 }
 
+const THREAD_MISC_TABLES = {
+  projection_provider_sessions:
+    "SELECT id, thread_id, provider, external_session_id, model, effort, state, created_at, updated_at, resume_cursor, last_event_sequence FROM projection_provider_sessions ORDER BY id",
+  orchestration_events:
+    "SELECT sequence, command_id, aggregate_type, aggregate_id, event_type, payload_json FROM orchestration_events ORDER BY sequence",
+  orchestration_command_receipts:
+    "SELECT command_id, first_sequence, last_sequence, result_json FROM orchestration_command_receipts ORDER BY command_id",
+};
+
+async function threadMiscScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const recorder = new Recorder(database);
+    const at = (time: string) => `2026-08-01T${time}.000Z`;
+    for (const [threadId, agentId] of [
+      ["th1", "ag"],
+      ["th2", "ag"],
+      ["th3", "bg"],
+    ])
+      recorder.sql(
+        "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, ?, ?, 0)",
+        threadId ?? "",
+        agentId ?? "",
+        `Title ${threadId}`,
+        at("00:00:00"),
+        at("00:00:00"),
+      );
+    // Provider sessions.
+    const bind = (threadId: string, provider: "codex" | "claude", external: string, time: string) => {
+      vi.setSystemTime(new Date(at(time)));
+      const input = { threadId, provider, externalSessionId: external, model: "m-1", effort: "high" } as const;
+      const session = database.bindProviderSession(input);
+      recorder.steps.push({
+        kind: "call",
+        method: "db:threads.sessions.bind",
+        params: { session, payloadJson: JSON.stringify(session) },
+        result: json(session),
+      });
+    };
+    bind("th1", "codex", "ext-1", "01:00:00");
+    bind("th1", "claude", "ext-2", "01:01:00");
+    bind("th2", "claude", "ext-3", "01:02:00");
+    bind("th3", "codex", "ext-4", "01:03:00");
+    bind("th1", "claude", "ext-2", "01:04:00");
+    recorder.dump(THREAD_MISC_TABLES);
+    const [sessionOf2] = database.listProviderSessions("th2");
+    vi.setSystemTime(new Date(at("02:00:00")));
+    database.updateProviderSessionConfig(sessionOf2?.id ?? "", "th2", "m-2", "low");
+    recorder.steps.push({
+      kind: "call",
+      method: "db:threads.sessions.updateConfig",
+      params: { sessionId: sessionOf2?.id, threadId: "th2", model: "m-2", effort: "low", now: at("02:00:00") },
+      result: "<ignore>",
+    });
+    vi.setSystemTime(new Date(at("02:30:00")));
+    database.deactivateProviderSessions("th1");
+    const command = database.connection
+      .prepare("SELECT command_id FROM orchestration_events ORDER BY sequence DESC LIMIT 1")
+      .get() as { command_id: string };
+    recorder.steps.push({
+      kind: "call",
+      method: "db:threads.sessions.deactivate",
+      params: { threadId: "th1", commandId: command.command_id, now: at("02:30:00") },
+      result: "<ignore>",
+    });
+    // A thread without an active session changes nothing.
+    database.deactivateProviderSessions("th1");
+    recorder.steps.push({
+      kind: "call",
+      method: "db:threads.sessions.deactivate",
+      params: { threadId: "th1", commandId: "unused", now: at("02:31:00") },
+      result: "<ignore>",
+    });
+    recorder.dump(THREAD_MISC_TABLES);
+    for (const [threadId, provider] of [
+      ["th1", "claude"],
+      ["th2", "claude"],
+      ["th3", "codex"],
+      ["th3", "claude"],
+    ] as const)
+      recorder.call("db:threads.sessions.active", { threadId, provider }, () =>
+        database.activeProviderSession(threadId, provider),
+      );
+    for (const threadId of ["th1", "th2", "none"])
+      recorder.call("db:threads.sessions.list", { threadId }, () => database.listProviderSessions(threadId));
+    recorder.call("db:threads.sessions.ids", {}, () => database.listProviderSessionIds());
+    recorder.call("db:threads.sessions.ids", { externalSessionId: "ext-2" }, () =>
+      database.listProviderSessionIds("ext-2"),
+    );
+    recorder.call("db:threads.sessions.externalIds", {}, () => database.listExternalSessionIds());
+    recorder.call("db:threads.sessions.activeThreads", { agentId: "ag" }, () =>
+      database.activeProviderSessionThreads("ag"),
+    );
+    recorder.call("db:threads.sessions.activeThreads", { agentId: "bg" }, () =>
+      database.activeProviderSessionThreads("bg"),
+    );
+
+    // Storage usage.
+    const message = (id: string, author: string, time: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      text: `text of ${id}`,
+      createdAt: at(time),
+      author,
+      status: "completed",
+      ...extra,
+    });
+    const rows: [string, Record<string, unknown>][] = [
+      ["th1", message("a1", "user", "03:00:00", { turnId: "t1" })],
+      ["th1", message("a2", "assistant", "03:01:00", { turnId: "t1", text: "ünïcode answer 日本語" })],
+      ["th1", message("a3", "system", "03:02:00", { itemType: "context-reset", source: "system" })],
+      ["th1", message("a4", "user", "03:03:00", { turnId: "t2" })],
+      ["th1", message("a5", "assistant", "03:04:00", { turnId: "t2", delivery: undefined })],
+      ["th1", message("a6", "user", "03:05:00", { text: "plain" })],
+      ["th2", message("b1", "user", "04:00:00", { turnId: "u1" })],
+    ];
+    rows.forEach(([threadId, value], ordinal) => {
+      recorder.sql(
+        `INSERT INTO projection_thread_messages
+          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+        threadId,
+        String(value.id),
+        typeof value.turnId === "string" ? value.turnId : null,
+        String(value.author),
+        "completed",
+        typeof value.itemType === "string" ? value.itemType : null,
+        String(value.createdAt),
+        ordinal,
+        JSON.stringify(value),
+      );
+    });
+    recorder.callEffect("db:threads.refreshOrder", { threadId: "th1" }, () =>
+      refreshThreadOrder(database.connection, "th1"),
+    );
+    recorder.callEffect("db:threads.refreshOrder", { threadId: "th2" }, () =>
+      refreshThreadOrder(database.connection, "th2"),
+    );
+    const activeSession = database.activeProviderSession("th2", "claude");
+    recorder.sql(
+      "INSERT INTO projection_turns (turn_id, thread_id, provider_session_id, status, started_at, completed_at, last_event_sequence) VALUES (?, ?, ?, 'completed', ?, NULL, 0)",
+      "t2",
+      "th1",
+      activeSession?.id ?? null,
+      at("03:00:00"),
+    );
+    for (const [id, owner, created] of [
+      ["th1:a1:att1", "th1:a1", "03:00:10"],
+      ["th1:a1:att2", "th1:a1", "03:00:11"],
+      ["th1:a2:x", "th1:a2", "03:01:10"],
+      ["broken", "nosep", "03:01:20"],
+      ["th2:b1:att1", "th2:b1", "04:00:10"],
+      ["th2:b1:mismatch", "th9:b1", "04:00:11"],
+    ] as const)
+      recorder.sql(
+        "INSERT INTO projection_attachments (attachment_id, owner_kind, owner_id, name, path, metadata_json, created_at, last_event_sequence) VALUES (?, 'thread-message', ?, 'n', '', '{}', ?, 0)",
+        id,
+        owner,
+        at(created),
+      );
+    recorder.call("db:threads.storage.threads", {}, () => storageThreads(database.connection));
+    recorder.call("db:threads.storage.threads", { agentId: "ag" }, () => storageThreads(database.connection, "ag"));
+    for (const threadId of ["th1", "th2", "none"])
+      recorder.call("db:threads.storage.threadSize", { threadId }, () =>
+        storageThreadSize(database.connection, threadId),
+      );
+    for (const [afterId, limit] of [
+      ["", 500],
+      ["", 2],
+      ["th1:a1:att2", 2],
+      ["zzz", 5],
+    ] as const)
+      recorder.call("db:threads.storage.placementPage", { afterId, limit }, () =>
+        storagePlacementPage(database.connection, afterId, limit),
+      );
+
+    // Agent history.
+    const history = (selection: Record<string, unknown>, agentId = "ag", threadId = "th1") =>
+      recorder.call("db:threads.history.read", { agentId, threadId, selection }, () =>
+        database.readAgentHistory(agentId, threadId, selection as never),
+      );
+    history({ limit: 10 });
+    history({ limit: 10, acrossResets: true });
+    history({ limit: 2 });
+    history({ limit: 10, before: "a5" });
+    history({ limit: 10, before: "a2", acrossResets: true });
+    history({ limit: 10, messageId: "a4" });
+    history({ limit: 10, messageId: "a1" });
+    history({ limit: 10, messageId: "a1", acrossResets: true });
+    history({ limit: 10, author: "assistant", acrossResets: true });
+    history({ limit: 10, outgoing: true });
+    history({ limit: 10, before: "missing" });
+    history({ limit: 10 }, "bg", "th1");
+    history({ limit: 10 }, "ag", "th2");
+    recorder.call("db:threads.history.turnTrace", { threadId: "th1", turnId: "t1" }, () =>
+      database.readTurnTrace("th1", "t1"),
+    );
+    return { name: "thread-misc", steps: recorder.steps };
+  } finally {
+    vi.useRealTimers();
+    close();
+  }
+}
+
 async function build(): Promise<Scenario[]> {
   return [
     await memoryScenario(),
@@ -1043,6 +1252,7 @@ async function build(): Promise<Scenario[]> {
     await memoryWritesScenario(),
     await threadsScenario(),
     await threadMessagesScenario(),
+    await threadMiscScenario(),
   ];
 }
 

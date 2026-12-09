@@ -56,6 +56,19 @@ pub const METHODS: &[&str] = &[
     "db:threads.recordDeletedMessage",
     "db:threads.recordDeletedHistory",
     "db:threads.refreshOrder",
+    "db:threads.sessions.active",
+    "db:threads.sessions.list",
+    "db:threads.sessions.ids",
+    "db:threads.sessions.externalIds",
+    "db:threads.sessions.activeThreads",
+    "db:threads.sessions.bind",
+    "db:threads.sessions.deactivate",
+    "db:threads.sessions.updateConfig",
+    "db:threads.storage.threads",
+    "db:threads.storage.threadSize",
+    "db:threads.storage.placementPage",
+    "db:threads.history.read",
+    "db:threads.history.turnTrace",
     "db:usage.collectionStartedAt",
     "db:usage.reroute",
     "db:usage.turnModel",
@@ -717,6 +730,9 @@ fn threads_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             let p: P = params(input)?;
             to_json(&summaries.latest(&p.thread_id)?)
         }
+        other if other.starts_with("sessions.") || other.starts_with("storage.") || other.starts_with("history.") => {
+            thread_misc_call(db, other, input)
+        }
         other => thread_messages_call(db, other, input),
     }
 }
@@ -757,6 +773,55 @@ fn thread_messages_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             tx.commit().map_err(DbError::from)?;
             Ok(Value::Null)
         }
+        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.{op}"), reason: None }),
+    }
+}
+
+/// Thread piece 3 (WIP, not routed from TypeScript yet): provider sessions, storage queries, agent history.
+fn thread_misc_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
+    use crate::thread_misc as tm;
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    struct P {
+        thread_id: String,
+        agent_id: Option<String>,
+        provider: String,
+        external_session_id: Option<String>,
+        session: Value,
+        payload_json: String,
+        command_id: String,
+        now: String,
+        session_id: String,
+        model: String,
+        effort: String,
+        after_id: String,
+        limit: Option<i64>,
+        selection: Value,
+        turn_id: String,
+    }
+    let p: P = params(input)?;
+    let sessions = tm::ProviderSessions::new(db);
+    let conn = db.connection();
+    match op {
+        "sessions.active" => to_json(&sessions.active(&p.thread_id, &p.provider)?),
+        "sessions.list" => to_json(&sessions.list(&p.thread_id)?),
+        "sessions.ids" => to_json(&sessions.ids(p.external_session_id.as_deref())?),
+        "sessions.externalIds" => to_json(&sessions.external_ids()?),
+        "sessions.activeThreads" => to_json(&sessions.active_threads(p.agent_id.as_deref().unwrap_or(""))?),
+        "sessions.bind" => to_json(&sessions.bind(&p.session, &p.payload_json)?),
+        "sessions.deactivate" => {
+            sessions.deactivate(&p.thread_id, &p.command_id, &p.now)?;
+            Ok(Value::Null)
+        }
+        "sessions.updateConfig" => {
+            sessions.update_config(&p.session_id, &p.thread_id, &p.model, &p.effort, &p.now)?;
+            Ok(Value::Null)
+        }
+        "storage.threads" => to_json(&tm::storage_threads(conn, p.agent_id.as_deref())?),
+        "storage.threadSize" => to_json(&tm::storage_thread_size(conn, &p.thread_id)?),
+        "storage.placementPage" => to_json(&tm::storage_placement_page(conn, &p.after_id, p.limit.unwrap_or(500))?),
+        "history.read" => to_json(&tm::read_agent_history(conn, p.agent_id.as_deref().unwrap_or(""), &p.thread_id, &p.selection)?),
+        "history.turnTrace" => to_json(&tm::turn_trace(conn, &p.thread_id, &p.turn_id)?),
         _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.{op}"), reason: None }),
     }
 }

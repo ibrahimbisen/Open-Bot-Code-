@@ -7389,5 +7389,1479 @@
     ]
    }
   ]
+ },
+ {
+  "name": "thread-misc",
+  "steps": [
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, ?, ?, 0)",
+    "params": [
+     "th1",
+     "ag",
+     "Title th1",
+     "2026-08-01T00:00:00.000Z",
+     "2026-08-01T00:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, ?, ?, 0)",
+    "params": [
+     "th2",
+     "ag",
+     "Title th2",
+     "2026-08-01T00:00:00.000Z",
+     "2026-08-01T00:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, NULL, ?, ?, 0)",
+    "params": [
+     "th3",
+     "bg",
+     "Title th3",
+     "2026-08-01T00:00:00.000Z",
+     "2026-08-01T00:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.bind",
+    "params": {
+     "session": {
+      "id": "uuid-000054",
+      "threadId": "th1",
+      "provider": "codex",
+      "externalSessionId": "ext-1",
+      "model": "m-1",
+      "effort": "high",
+      "state": "active",
+      "createdAt": "2026-08-01T01:00:00.000Z",
+      "updatedAt": "2026-08-01T01:00:00.000Z",
+      "resumeCursor": "ext-1"
+     },
+     "payloadJson": "{\"id\":\"uuid-000054\",\"threadId\":\"th1\",\"provider\":\"codex\",\"externalSessionId\":\"ext-1\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:00:00.000Z\",\"updatedAt\":\"2026-08-01T01:00:00.000Z\",\"resumeCursor\":\"ext-1\"}"
+    },
+    "result": {
+     "id": "uuid-000054",
+     "threadId": "th1",
+     "provider": "codex",
+     "externalSessionId": "ext-1",
+     "model": "m-1",
+     "effort": "high",
+     "state": "active",
+     "createdAt": "2026-08-01T01:00:00.000Z",
+     "updatedAt": "2026-08-01T01:00:00.000Z",
+     "resumeCursor": "ext-1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.bind",
+    "params": {
+     "session": {
+      "id": "uuid-000056",
+      "threadId": "th1",
+      "provider": "claude",
+      "externalSessionId": "ext-2",
+      "model": "m-1",
+      "effort": "high",
+      "state": "active",
+      "createdAt": "2026-08-01T01:01:00.000Z",
+      "updatedAt": "2026-08-01T01:01:00.000Z",
+      "resumeCursor": "ext-2"
+     },
+     "payloadJson": "{\"id\":\"uuid-000056\",\"threadId\":\"th1\",\"provider\":\"claude\",\"externalSessionId\":\"ext-2\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:01:00.000Z\",\"updatedAt\":\"2026-08-01T01:01:00.000Z\",\"resumeCursor\":\"ext-2\"}"
+    },
+    "result": {
+     "id": "uuid-000056",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-2",
+     "model": "m-1",
+     "effort": "high",
+     "state": "active",
+     "createdAt": "2026-08-01T01:01:00.000Z",
+     "updatedAt": "2026-08-01T01:01:00.000Z",
+     "resumeCursor": "ext-2"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.bind",
+    "params": {
+     "session": {
+      "id": "uuid-000058",
+      "threadId": "th2",
+      "provider": "claude",
+      "externalSessionId": "ext-3",
+      "model": "m-1",
+      "effort": "high",
+      "state": "active",
+      "createdAt": "2026-08-01T01:02:00.000Z",
+      "updatedAt": "2026-08-01T01:02:00.000Z",
+      "resumeCursor": "ext-3"
+     },
+     "payloadJson": "{\"id\":\"uuid-000058\",\"threadId\":\"th2\",\"provider\":\"claude\",\"externalSessionId\":\"ext-3\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:02:00.000Z\",\"updatedAt\":\"2026-08-01T01:02:00.000Z\",\"resumeCursor\":\"ext-3\"}"
+    },
+    "result": {
+     "id": "uuid-000058",
+     "threadId": "th2",
+     "provider": "claude",
+     "externalSessionId": "ext-3",
+     "model": "m-1",
+     "effort": "high",
+     "state": "active",
+     "createdAt": "2026-08-01T01:02:00.000Z",
+     "updatedAt": "2026-08-01T01:02:00.000Z",
+     "resumeCursor": "ext-3"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.bind",
+    "params": {
+     "session": {
+      "id": "uuid-000060",
+      "threadId": "th3",
+      "provider": "codex",
+      "externalSessionId": "ext-4",
+      "model": "m-1",
+      "effort": "high",
+      "state": "active",
+      "createdAt": "2026-08-01T01:03:00.000Z",
+      "updatedAt": "2026-08-01T01:03:00.000Z",
+      "resumeCursor": "ext-4"
+     },
+     "payloadJson": "{\"id\":\"uuid-000060\",\"threadId\":\"th3\",\"provider\":\"codex\",\"externalSessionId\":\"ext-4\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:03:00.000Z\",\"updatedAt\":\"2026-08-01T01:03:00.000Z\",\"resumeCursor\":\"ext-4\"}"
+    },
+    "result": {
+     "id": "uuid-000060",
+     "threadId": "th3",
+     "provider": "codex",
+     "externalSessionId": "ext-4",
+     "model": "m-1",
+     "effort": "high",
+     "state": "active",
+     "createdAt": "2026-08-01T01:03:00.000Z",
+     "updatedAt": "2026-08-01T01:03:00.000Z",
+     "resumeCursor": "ext-4"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.bind",
+    "params": {
+     "session": {
+      "id": "uuid-000056",
+      "threadId": "th1",
+      "provider": "claude",
+      "externalSessionId": "ext-2",
+      "model": "m-1",
+      "effort": "high",
+      "state": "active",
+      "createdAt": "2026-08-01T01:01:00.000Z",
+      "updatedAt": "2026-08-01T01:01:00.000Z",
+      "resumeCursor": "ext-2"
+     },
+     "payloadJson": "{\"id\":\"uuid-000056\",\"threadId\":\"th1\",\"provider\":\"claude\",\"externalSessionId\":\"ext-2\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:01:00.000Z\",\"updatedAt\":\"2026-08-01T01:01:00.000Z\",\"resumeCursor\":\"ext-2\"}"
+    },
+    "result": {
+     "id": "uuid-000056",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-2",
+     "model": "m-1",
+     "effort": "high",
+     "state": "active",
+     "createdAt": "2026-08-01T01:01:00.000Z",
+     "updatedAt": "2026-08-01T01:01:00.000Z",
+     "resumeCursor": "ext-2"
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_provider_sessions": [
+      {
+       "id": "uuid-000054",
+       "thread_id": "th1",
+       "provider": "codex",
+       "external_session_id": "ext-1",
+       "model": "m-1",
+       "effort": "high",
+       "state": "inactive",
+       "created_at": "2026-08-01T01:00:00.000Z",
+       "updated_at": "2026-08-01T01:01:00.000Z",
+       "resume_cursor": "ext-1",
+       "last_event_sequence": 1
+      },
+      {
+       "id": "uuid-000056",
+       "thread_id": "th1",
+       "provider": "claude",
+       "external_session_id": "ext-2",
+       "model": "m-1",
+       "effort": "high",
+       "state": "active",
+       "created_at": "2026-08-01T01:01:00.000Z",
+       "updated_at": "2026-08-01T01:01:00.000Z",
+       "resume_cursor": "ext-2",
+       "last_event_sequence": 2
+      },
+      {
+       "id": "uuid-000058",
+       "thread_id": "th2",
+       "provider": "claude",
+       "external_session_id": "ext-3",
+       "model": "m-1",
+       "effort": "high",
+       "state": "active",
+       "created_at": "2026-08-01T01:02:00.000Z",
+       "updated_at": "2026-08-01T01:02:00.000Z",
+       "resume_cursor": "ext-3",
+       "last_event_sequence": 3
+      },
+      {
+       "id": "uuid-000060",
+       "thread_id": "th3",
+       "provider": "codex",
+       "external_session_id": "ext-4",
+       "model": "m-1",
+       "effort": "high",
+       "state": "active",
+       "created_at": "2026-08-01T01:03:00.000Z",
+       "updated_at": "2026-08-01T01:03:00.000Z",
+       "resume_cursor": "ext-4",
+       "last_event_sequence": 4
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "provider-session:bind:th1:codex:ext-1",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-session.bound",
+       "payload_json": "{\"id\":\"uuid-000054\",\"threadId\":\"th1\",\"provider\":\"codex\",\"externalSessionId\":\"ext-1\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:00:00.000Z\",\"updatedAt\":\"2026-08-01T01:00:00.000Z\",\"resumeCursor\":\"ext-1\"}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "provider-session:bind:th1:claude:ext-2",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-session.bound",
+       "payload_json": "{\"id\":\"uuid-000056\",\"threadId\":\"th1\",\"provider\":\"claude\",\"externalSessionId\":\"ext-2\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:01:00.000Z\",\"updatedAt\":\"2026-08-01T01:01:00.000Z\",\"resumeCursor\":\"ext-2\"}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "provider-session:bind:th2:claude:ext-3",
+       "aggregate_type": "thread",
+       "aggregate_id": "th2",
+       "event_type": "provider-session.bound",
+       "payload_json": "{\"id\":\"uuid-000058\",\"threadId\":\"th2\",\"provider\":\"claude\",\"externalSessionId\":\"ext-3\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:02:00.000Z\",\"updatedAt\":\"2026-08-01T01:02:00.000Z\",\"resumeCursor\":\"ext-3\"}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "provider-session:bind:th3:codex:ext-4",
+       "aggregate_type": "thread",
+       "aggregate_id": "th3",
+       "event_type": "provider-session.bound",
+       "payload_json": "{\"id\":\"uuid-000060\",\"threadId\":\"th3\",\"provider\":\"codex\",\"externalSessionId\":\"ext-4\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:03:00.000Z\",\"updatedAt\":\"2026-08-01T01:03:00.000Z\",\"resumeCursor\":\"ext-4\"}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "provider-session:bind:th1:claude:ext-2",
+       "first_sequence": 2,
+       "last_sequence": 2,
+       "result_json": "{\"id\":\"uuid-000056\",\"threadId\":\"th1\",\"provider\":\"claude\",\"externalSessionId\":\"ext-2\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:01:00.000Z\",\"updatedAt\":\"2026-08-01T01:01:00.000Z\",\"resumeCursor\":\"ext-2\"}"
+      },
+      {
+       "command_id": "provider-session:bind:th1:codex:ext-1",
+       "first_sequence": 1,
+       "last_sequence": 1,
+       "result_json": "{\"id\":\"uuid-000054\",\"threadId\":\"th1\",\"provider\":\"codex\",\"externalSessionId\":\"ext-1\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:00:00.000Z\",\"updatedAt\":\"2026-08-01T01:00:00.000Z\",\"resumeCursor\":\"ext-1\"}"
+      },
+      {
+       "command_id": "provider-session:bind:th2:claude:ext-3",
+       "first_sequence": 3,
+       "last_sequence": 3,
+       "result_json": "{\"id\":\"uuid-000058\",\"threadId\":\"th2\",\"provider\":\"claude\",\"externalSessionId\":\"ext-3\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:02:00.000Z\",\"updatedAt\":\"2026-08-01T01:02:00.000Z\",\"resumeCursor\":\"ext-3\"}"
+      },
+      {
+       "command_id": "provider-session:bind:th3:codex:ext-4",
+       "first_sequence": 4,
+       "last_sequence": 4,
+       "result_json": "{\"id\":\"uuid-000060\",\"threadId\":\"th3\",\"provider\":\"codex\",\"externalSessionId\":\"ext-4\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:03:00.000Z\",\"updatedAt\":\"2026-08-01T01:03:00.000Z\",\"resumeCursor\":\"ext-4\"}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.updateConfig",
+    "params": {
+     "sessionId": "uuid-000058",
+     "threadId": "th2",
+     "model": "m-2",
+     "effort": "low",
+     "now": "2026-08-01T02:00:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.deactivate",
+    "params": {
+     "threadId": "th1",
+     "commandId": "provider-session:deactivate:th1:uuid-000064",
+     "now": "2026-08-01T02:30:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.deactivate",
+    "params": {
+     "threadId": "th1",
+     "commandId": "unused",
+     "now": "2026-08-01T02:31:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_provider_sessions": [
+      {
+       "id": "uuid-000054",
+       "thread_id": "th1",
+       "provider": "codex",
+       "external_session_id": "ext-1",
+       "model": "m-1",
+       "effort": "high",
+       "state": "inactive",
+       "created_at": "2026-08-01T01:00:00.000Z",
+       "updated_at": "2026-08-01T01:01:00.000Z",
+       "resume_cursor": "ext-1",
+       "last_event_sequence": 1
+      },
+      {
+       "id": "uuid-000056",
+       "thread_id": "th1",
+       "provider": "claude",
+       "external_session_id": "ext-2",
+       "model": "m-1",
+       "effort": "high",
+       "state": "inactive",
+       "created_at": "2026-08-01T01:01:00.000Z",
+       "updated_at": "2026-08-01T02:30:00.000Z",
+       "resume_cursor": "ext-2",
+       "last_event_sequence": 6
+      },
+      {
+       "id": "uuid-000058",
+       "thread_id": "th2",
+       "provider": "claude",
+       "external_session_id": "ext-3",
+       "model": "m-2",
+       "effort": "low",
+       "state": "active",
+       "created_at": "2026-08-01T01:02:00.000Z",
+       "updated_at": "2026-08-01T02:00:00.000Z",
+       "resume_cursor": "ext-3",
+       "last_event_sequence": 5
+      },
+      {
+       "id": "uuid-000060",
+       "thread_id": "th3",
+       "provider": "codex",
+       "external_session_id": "ext-4",
+       "model": "m-1",
+       "effort": "high",
+       "state": "active",
+       "created_at": "2026-08-01T01:03:00.000Z",
+       "updated_at": "2026-08-01T01:03:00.000Z",
+       "resume_cursor": "ext-4",
+       "last_event_sequence": 4
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "provider-session:bind:th1:codex:ext-1",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-session.bound",
+       "payload_json": "{\"id\":\"uuid-000054\",\"threadId\":\"th1\",\"provider\":\"codex\",\"externalSessionId\":\"ext-1\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:00:00.000Z\",\"updatedAt\":\"2026-08-01T01:00:00.000Z\",\"resumeCursor\":\"ext-1\"}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "provider-session:bind:th1:claude:ext-2",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-session.bound",
+       "payload_json": "{\"id\":\"uuid-000056\",\"threadId\":\"th1\",\"provider\":\"claude\",\"externalSessionId\":\"ext-2\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:01:00.000Z\",\"updatedAt\":\"2026-08-01T01:01:00.000Z\",\"resumeCursor\":\"ext-2\"}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "provider-session:bind:th2:claude:ext-3",
+       "aggregate_type": "thread",
+       "aggregate_id": "th2",
+       "event_type": "provider-session.bound",
+       "payload_json": "{\"id\":\"uuid-000058\",\"threadId\":\"th2\",\"provider\":\"claude\",\"externalSessionId\":\"ext-3\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:02:00.000Z\",\"updatedAt\":\"2026-08-01T01:02:00.000Z\",\"resumeCursor\":\"ext-3\"}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "provider-session:bind:th3:codex:ext-4",
+       "aggregate_type": "thread",
+       "aggregate_id": "th3",
+       "event_type": "provider-session.bound",
+       "payload_json": "{\"id\":\"uuid-000060\",\"threadId\":\"th3\",\"provider\":\"codex\",\"externalSessionId\":\"ext-4\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:03:00.000Z\",\"updatedAt\":\"2026-08-01T01:03:00.000Z\",\"resumeCursor\":\"ext-4\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "provider-session:config:uuid-000058:m-2:low",
+       "aggregate_type": "thread",
+       "aggregate_id": "th2",
+       "event_type": "provider-session.config-updated",
+       "payload_json": "{\"sessionId\":\"uuid-000058\",\"model\":\"m-2\",\"effort\":\"low\"}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "provider-session:deactivate:th1:uuid-000064",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-session.deactivated",
+       "payload_json": "{\"sessionIds\":[\"uuid-000056\"]}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "provider-session:bind:th1:claude:ext-2",
+       "first_sequence": 2,
+       "last_sequence": 2,
+       "result_json": "{\"id\":\"uuid-000056\",\"threadId\":\"th1\",\"provider\":\"claude\",\"externalSessionId\":\"ext-2\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:01:00.000Z\",\"updatedAt\":\"2026-08-01T01:01:00.000Z\",\"resumeCursor\":\"ext-2\"}"
+      },
+      {
+       "command_id": "provider-session:bind:th1:codex:ext-1",
+       "first_sequence": 1,
+       "last_sequence": 1,
+       "result_json": "{\"id\":\"uuid-000054\",\"threadId\":\"th1\",\"provider\":\"codex\",\"externalSessionId\":\"ext-1\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:00:00.000Z\",\"updatedAt\":\"2026-08-01T01:00:00.000Z\",\"resumeCursor\":\"ext-1\"}"
+      },
+      {
+       "command_id": "provider-session:bind:th2:claude:ext-3",
+       "first_sequence": 3,
+       "last_sequence": 3,
+       "result_json": "{\"id\":\"uuid-000058\",\"threadId\":\"th2\",\"provider\":\"claude\",\"externalSessionId\":\"ext-3\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:02:00.000Z\",\"updatedAt\":\"2026-08-01T01:02:00.000Z\",\"resumeCursor\":\"ext-3\"}"
+      },
+      {
+       "command_id": "provider-session:bind:th3:codex:ext-4",
+       "first_sequence": 4,
+       "last_sequence": 4,
+       "result_json": "{\"id\":\"uuid-000060\",\"threadId\":\"th3\",\"provider\":\"codex\",\"externalSessionId\":\"ext-4\",\"model\":\"m-1\",\"effort\":\"high\",\"state\":\"active\",\"createdAt\":\"2026-08-01T01:03:00.000Z\",\"updatedAt\":\"2026-08-01T01:03:00.000Z\",\"resumeCursor\":\"ext-4\"}"
+      },
+      {
+       "command_id": "provider-session:config:uuid-000058:m-2:low",
+       "first_sequence": 5,
+       "last_sequence": 5,
+       "result_json": "null"
+      },
+      {
+       "command_id": "provider-session:deactivate:th1:uuid-000064",
+       "first_sequence": 6,
+       "last_sequence": 6,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.active",
+    "params": {
+     "threadId": "th1",
+     "provider": "claude"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.active",
+    "params": {
+     "threadId": "th2",
+     "provider": "claude"
+    },
+    "result": {
+     "id": "uuid-000058",
+     "threadId": "th2",
+     "provider": "claude",
+     "externalSessionId": "ext-3",
+     "model": "m-2",
+     "effort": "low",
+     "state": "active",
+     "createdAt": "2026-08-01T01:02:00.000Z",
+     "updatedAt": "2026-08-01T02:00:00.000Z",
+     "resumeCursor": "ext-3"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.active",
+    "params": {
+     "threadId": "th3",
+     "provider": "codex"
+    },
+    "result": {
+     "id": "uuid-000060",
+     "threadId": "th3",
+     "provider": "codex",
+     "externalSessionId": "ext-4",
+     "model": "m-1",
+     "effort": "high",
+     "state": "active",
+     "createdAt": "2026-08-01T01:03:00.000Z",
+     "updatedAt": "2026-08-01T01:03:00.000Z",
+     "resumeCursor": "ext-4"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.active",
+    "params": {
+     "threadId": "th3",
+     "provider": "claude"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.list",
+    "params": {
+     "threadId": "th1"
+    },
+    "result": [
+     {
+      "id": "uuid-000054",
+      "threadId": "th1",
+      "provider": "codex",
+      "externalSessionId": "ext-1",
+      "model": "m-1",
+      "effort": "high",
+      "state": "inactive",
+      "createdAt": "2026-08-01T01:00:00.000Z",
+      "updatedAt": "2026-08-01T01:01:00.000Z",
+      "resumeCursor": "ext-1"
+     },
+     {
+      "id": "uuid-000056",
+      "threadId": "th1",
+      "provider": "claude",
+      "externalSessionId": "ext-2",
+      "model": "m-1",
+      "effort": "high",
+      "state": "inactive",
+      "createdAt": "2026-08-01T01:01:00.000Z",
+      "updatedAt": "2026-08-01T02:30:00.000Z",
+      "resumeCursor": "ext-2"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.list",
+    "params": {
+     "threadId": "th2"
+    },
+    "result": [
+     {
+      "id": "uuid-000058",
+      "threadId": "th2",
+      "provider": "claude",
+      "externalSessionId": "ext-3",
+      "model": "m-2",
+      "effort": "low",
+      "state": "active",
+      "createdAt": "2026-08-01T01:02:00.000Z",
+      "updatedAt": "2026-08-01T02:00:00.000Z",
+      "resumeCursor": "ext-3"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.list",
+    "params": {
+     "threadId": "none"
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.ids",
+    "params": {},
+    "result": [
+     "uuid-000054",
+     "uuid-000056",
+     "uuid-000058",
+     "uuid-000060"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.ids",
+    "params": {
+     "externalSessionId": "ext-2"
+    },
+    "result": [
+     "uuid-000056"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.externalIds",
+    "params": {},
+    "result": [
+     "ext-2",
+     "ext-3",
+     "ext-1",
+     "ext-4"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.activeThreads",
+    "params": {
+     "agentId": "ag"
+    },
+    "result": [
+     "th2"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.sessions.activeThreads",
+    "params": {
+     "agentId": "bg"
+    },
+    "result": [
+     "th3"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th1",
+     "a1",
+     "t1",
+     "user",
+     "completed",
+     null,
+     "2026-08-01T03:00:00.000Z",
+     0,
+     "{\"id\":\"a1\",\"text\":\"text of a1\",\"createdAt\":\"2026-08-01T03:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th1",
+     "a2",
+     "t1",
+     "assistant",
+     "completed",
+     null,
+     "2026-08-01T03:01:00.000Z",
+     1,
+     "{\"id\":\"a2\",\"text\":\"ünïcode answer 日本語\",\"createdAt\":\"2026-08-01T03:01:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th1",
+     "a3",
+     null,
+     "system",
+     "completed",
+     "context-reset",
+     "2026-08-01T03:02:00.000Z",
+     2,
+     "{\"id\":\"a3\",\"text\":\"text of a3\",\"createdAt\":\"2026-08-01T03:02:00.000Z\",\"author\":\"system\",\"status\":\"completed\",\"itemType\":\"context-reset\",\"source\":\"system\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th1",
+     "a4",
+     "t2",
+     "user",
+     "completed",
+     null,
+     "2026-08-01T03:03:00.000Z",
+     3,
+     "{\"id\":\"a4\",\"text\":\"text of a4\",\"createdAt\":\"2026-08-01T03:03:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t2\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th1",
+     "a5",
+     "t2",
+     "assistant",
+     "completed",
+     null,
+     "2026-08-01T03:04:00.000Z",
+     4,
+     "{\"id\":\"a5\",\"text\":\"text of a5\",\"createdAt\":\"2026-08-01T03:04:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th1",
+     "a6",
+     null,
+     "user",
+     "completed",
+     null,
+     "2026-08-01T03:05:00.000Z",
+     5,
+     "{\"id\":\"a6\",\"text\":\"plain\",\"createdAt\":\"2026-08-01T03:05:00.000Z\",\"author\":\"user\",\"status\":\"completed\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_thread_messages\n          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+    "params": [
+     "th2",
+     "b1",
+     "u1",
+     "user",
+     "completed",
+     null,
+     "2026-08-01T04:00:00.000Z",
+     6,
+     "{\"id\":\"b1\",\"text\":\"text of b1\",\"createdAt\":\"2026-08-01T04:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"u1\"}"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.refreshOrder",
+    "params": {
+     "threadId": "th1"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.refreshOrder",
+    "params": {
+     "threadId": "th2"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_turns (turn_id, thread_id, provider_session_id, status, started_at, completed_at, last_event_sequence) VALUES (?, ?, ?, 'completed', ?, NULL, 0)",
+    "params": [
+     "t2",
+     "th1",
+     "uuid-000058",
+     "2026-08-01T03:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_attachments (attachment_id, owner_kind, owner_id, name, path, metadata_json, created_at, last_event_sequence) VALUES (?, 'thread-message', ?, 'n', '', '{}', ?, 0)",
+    "params": [
+     "th1:a1:att1",
+     "th1:a1",
+     "2026-08-01T03:00:10.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_attachments (attachment_id, owner_kind, owner_id, name, path, metadata_json, created_at, last_event_sequence) VALUES (?, 'thread-message', ?, 'n', '', '{}', ?, 0)",
+    "params": [
+     "th1:a1:att2",
+     "th1:a1",
+     "2026-08-01T03:00:11.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_attachments (attachment_id, owner_kind, owner_id, name, path, metadata_json, created_at, last_event_sequence) VALUES (?, 'thread-message', ?, 'n', '', '{}', ?, 0)",
+    "params": [
+     "th1:a2:x",
+     "th1:a2",
+     "2026-08-01T03:01:10.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_attachments (attachment_id, owner_kind, owner_id, name, path, metadata_json, created_at, last_event_sequence) VALUES (?, 'thread-message', ?, 'n', '', '{}', ?, 0)",
+    "params": [
+     "broken",
+     "nosep",
+     "2026-08-01T03:01:20.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_attachments (attachment_id, owner_kind, owner_id, name, path, metadata_json, created_at, last_event_sequence) VALUES (?, 'thread-message', ?, 'n', '', '{}', ?, 0)",
+    "params": [
+     "th2:b1:att1",
+     "th2:b1",
+     "2026-08-01T04:00:10.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_attachments (attachment_id, owner_kind, owner_id, name, path, metadata_json, created_at, last_event_sequence) VALUES (?, 'thread-message', ?, 'n', '', '{}', ?, 0)",
+    "params": [
+     "th2:b1:mismatch",
+     "th9:b1",
+     "2026-08-01T04:00:11.000Z"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.storage.threads",
+    "params": {},
+    "result": [
+     {
+      "threadId": "th1",
+      "agentId": "ag",
+      "title": "Title th1"
+     },
+     {
+      "threadId": "th2",
+      "agentId": "ag",
+      "title": "Title th2"
+     },
+     {
+      "threadId": "th3",
+      "agentId": "bg",
+      "title": "Title th3"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.storage.threads",
+    "params": {
+     "agentId": "ag"
+    },
+    "result": [
+     {
+      "threadId": "th1",
+      "agentId": "ag",
+      "title": "Title th1"
+     },
+     {
+      "threadId": "th2",
+      "agentId": "ag",
+      "title": "Title th2"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.storage.threadSize",
+    "params": {
+     "threadId": "th1"
+    },
+    "result": {
+     "messageCount": 6,
+     "bytes": 766
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.storage.threadSize",
+    "params": {
+     "threadId": "th2"
+    },
+    "result": {
+     "messageCount": 1,
+     "bytes": 121
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.storage.threadSize",
+    "params": {
+     "threadId": "none"
+    },
+    "result": {
+     "messageCount": 0,
+     "bytes": 0
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.storage.placementPage",
+    "params": {
+     "afterId": "",
+     "limit": 500
+    },
+    "result": {
+     "placements": [
+      {
+       "attachmentId": "att1",
+       "threadId": "th1",
+       "messageId": "a1",
+       "createdAt": "2026-08-01T03:00:10.000Z"
+      },
+      {
+       "attachmentId": "att2",
+       "threadId": "th1",
+       "messageId": "a1",
+       "createdAt": "2026-08-01T03:00:11.000Z"
+      },
+      {
+       "attachmentId": "x",
+       "threadId": "th1",
+       "messageId": "a2",
+       "createdAt": "2026-08-01T03:01:10.000Z"
+      },
+      {
+       "attachmentId": "att1",
+       "threadId": "th2",
+       "messageId": "b1",
+       "createdAt": "2026-08-01T04:00:10.000Z"
+      }
+     ],
+     "nextId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.storage.placementPage",
+    "params": {
+     "afterId": "",
+     "limit": 2
+    },
+    "result": {
+     "placements": [
+      {
+       "attachmentId": "att1",
+       "threadId": "th1",
+       "messageId": "a1",
+       "createdAt": "2026-08-01T03:00:10.000Z"
+      }
+     ],
+     "nextId": "th1:a1:att1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.storage.placementPage",
+    "params": {
+     "afterId": "th1:a1:att2",
+     "limit": 2
+    },
+    "result": {
+     "placements": [
+      {
+       "attachmentId": "x",
+       "threadId": "th1",
+       "messageId": "a2",
+       "createdAt": "2026-08-01T03:01:10.000Z"
+      },
+      {
+       "attachmentId": "att1",
+       "threadId": "th2",
+       "messageId": "b1",
+       "createdAt": "2026-08-01T04:00:10.000Z"
+      }
+     ],
+     "nextId": "th2:b1:att1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.storage.placementPage",
+    "params": {
+     "afterId": "zzz",
+     "limit": 5
+    },
+    "result": {
+     "placements": [],
+     "nextId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.history.read",
+    "params": {
+     "agentId": "ag",
+     "threadId": "th1",
+     "selection": {
+      "limit": 10
+     }
+    },
+    "result": {
+     "resetMessageId": "a3",
+     "messages": [
+      {
+       "message": {
+        "id": "a6",
+        "text": "plain",
+        "createdAt": "2026-08-01T03:05:00.000Z",
+        "author": "user",
+        "status": "completed"
+       },
+       "providerSessionId": null,
+       "beforeReset": false
+      },
+      {
+       "message": {
+        "id": "a5",
+        "text": "text of a5",
+        "createdAt": "2026-08-01T03:04:00.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       "providerSessionId": "uuid-000058",
+       "beforeReset": false
+      },
+      {
+       "message": {
+        "id": "a4",
+        "text": "text of a4",
+        "createdAt": "2026-08-01T03:03:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       "providerSessionId": "uuid-000058",
+       "beforeReset": false
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.history.read",
+    "params": {
+     "agentId": "ag",
+     "threadId": "th1",
+     "selection": {
+      "limit": 10,
+      "acrossResets": true
+     }
+    },
+    "result": {
+     "resetMessageId": "a3",
+     "messages": [
+      {
+       "message": {
+        "id": "a6",
+        "text": "plain",
+        "createdAt": "2026-08-01T03:05:00.000Z",
+        "author": "user",
+        "status": "completed"
+       },
+       "providerSessionId": null,
+       "beforeReset": false
+      },
+      {
+       "message": {
+        "id": "a5",
+        "text": "text of a5",
+        "createdAt": "2026-08-01T03:04:00.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       "providerSessionId": "uuid-000058",
+       "beforeReset": false
+      },
+      {
+       "message": {
+        "id": "a4",
+        "text": "text of a4",
+        "createdAt": "2026-08-01T03:03:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       "providerSessionId": "uuid-000058",
+       "beforeReset": false
+      },
+      {
+       "message": {
+        "id": "a2",
+        "text": "ünïcode answer 日本語",
+        "createdAt": "2026-08-01T03:01:00.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t1"
+       },
+       "providerSessionId": null,
+       "beforeReset": true
+      },
+      {
+       "message": {
+        "id": "a1",
+        "text": "text of a1",
+        "createdAt": "2026-08-01T03:00:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t1"
+       },
+       "providerSessionId": null,
+       "beforeReset": true
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.history.read",
+    "params": {
+     "agentId": "ag",
+     "threadId": "th1",
+     "selection": {
+      "limit": 2
+     }
+    },
+    "result": {
+     "resetMessageId": "a3",
+     "messages": [
+      {
+       "message": {
+        "id": "a6",
+        "text": "plain",
+        "createdAt": "2026-08-01T03:05:00.000Z",
+        "author": "user",
+        "status": "completed"
+       },
+       "providerSessionId": null,
+       "beforeReset": false
+      },
+      {
+       "message": {
+        "id": "a5",
+        "text": "text of a5",
+        "createdAt": "2026-08-01T03:04:00.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       "providerSessionId": "uuid-000058",
+       "beforeReset": false
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.history.read",
+    "params": {
+     "agentId": "ag",
+     "threadId": "th1",
+     "selection": {
+      "limit": 10,
+      "before": "a5"
+     }
+    },
+    "result": {
+     "resetMessageId": "a3",
+     "messages": [
+      {
+       "message": {
+        "id": "a4",
+        "text": "text of a4",
+        "createdAt": "2026-08-01T03:03:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       "providerSessionId": "uuid-000058",
+       "beforeReset": false
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.history.read",
+    "params": {
+     "agentId": "ag",
+     "threadId": "th1",
+     "selection": {
+      "limit": 10,
+      "before": "a2",
+      "acrossResets": true
+     }
+    },
+    "result": {
+     "resetMessageId": "a3",
+     "messages": [
+      {
+       "message": {
+        "id": "a1",
+        "text": "text of a1",
+        "createdAt": "2026-08-01T03:00:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t1"
+       },
+       "providerSessionId": null,
+       "beforeReset": true
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.history.read",
+    "params": {
+     "agentId": "ag",
+     "threadId": "th1",
+     "selection": {
+      "limit": 10,
+      "messageId": "a4"
+     }
+    },
+    "result": {
+     "resetMessageId": "a3",
+     "messages": [
+      {
+       "message": {
+        "id": "a4",
+        "text": "text of a4",
+        "createdAt": "2026-08-01T03:03:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       "providerSessionId": "uuid-000058",
+       "beforeReset": false
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.history.read",
+    "params": {
+     "agentId": "ag",
+     "threadId": "th1",
+     "selection": {
+      "limit": 10,
+      "messageId": "a1"
+     }
+    },
+    "result": {
+     "error": "History reference is unavailable. Read recent history again."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.history.read",
+    "params": {
+     "agentId": "ag",
+     "threadId": "th1",
+     "selection": {
+      "limit": 10,
+      "messageId": "a1",
+      "acrossResets": true
+     }
+    },
+    "result": {
+     "resetMessageId": "a3",
+     "messages": [
+      {
+       "message": {
+        "id": "a1",
+        "text": "text of a1",
+        "createdAt": "2026-08-01T03:00:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t1"
+       },
+       "providerSessionId": null,
+       "beforeReset": true
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.history.read",
+    "params": {
+     "agentId": "ag",
+     "threadId": "th1",
+     "selection": {
+      "limit": 10,
+      "author": "assistant",
+      "acrossResets": true
+     }
+    },
+    "result": {
+     "resetMessageId": "a3",
+     "messages": [
+      {
+       "message": {
+        "id": "a5",
+        "text": "text of a5",
+        "createdAt": "2026-08-01T03:04:00.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       "providerSessionId": "uuid-000058",
+       "beforeReset": false
+      },
+      {
+       "message": {
+        "id": "a2",
+        "text": "ünïcode answer 日本語",
+        "createdAt": "2026-08-01T03:01:00.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t1"
+       },
+       "providerSessionId": null,
+       "beforeReset": true
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.history.read",
+    "params": {
+     "agentId": "ag",
+     "threadId": "th1",
+     "selection": {
+      "limit": 10,
+      "outgoing": true
+     }
+    },
+    "result": {
+     "resetMessageId": "a3",
+     "messages": [
+      {
+       "message": {
+        "id": "a6",
+        "text": "plain",
+        "createdAt": "2026-08-01T03:05:00.000Z",
+        "author": "user",
+        "status": "completed"
+       },
+       "providerSessionId": null,
+       "beforeReset": false
+      },
+      {
+       "message": {
+        "id": "a5",
+        "text": "text of a5",
+        "createdAt": "2026-08-01T03:04:00.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       "providerSessionId": "uuid-000058",
+       "beforeReset": false
+      },
+      {
+       "message": {
+        "id": "a4",
+        "text": "text of a4",
+        "createdAt": "2026-08-01T03:03:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       "providerSessionId": "uuid-000058",
+       "beforeReset": false
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.history.read",
+    "params": {
+     "agentId": "ag",
+     "threadId": "th1",
+     "selection": {
+      "limit": 10,
+      "before": "missing"
+     }
+    },
+    "result": {
+     "error": "History reference is unavailable. Read recent history again."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.history.read",
+    "params": {
+     "agentId": "bg",
+     "threadId": "th1",
+     "selection": {
+      "limit": 10
+     }
+    },
+    "result": {
+     "error": "History is unavailable in this conversation."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.history.read",
+    "params": {
+     "agentId": "ag",
+     "threadId": "th2",
+     "selection": {
+      "limit": 10
+     }
+    },
+    "result": {
+     "resetMessageId": null,
+     "messages": [
+      {
+       "message": {
+        "id": "b1",
+        "text": "text of b1",
+        "createdAt": "2026-08-01T04:00:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "u1"
+       },
+       "providerSessionId": null,
+       "beforeReset": false
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.history.turnTrace",
+    "params": {
+     "threadId": "th1",
+     "turnId": "t1"
+    },
+    "result": null
+   }
+  ]
  }
 ]

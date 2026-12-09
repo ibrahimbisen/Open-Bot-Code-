@@ -64,6 +64,7 @@ fn dump(db: &codebot_db::store::CodeBotDb, tables: &Map<String, Value>) -> Value
             "projection_thread_reads" => "thread_id, member_id".into(),
             "projection_thread_read_baselines" => "thread_id".into(),
             "projection_thread_activities" => "activity_id".into(),
+            "projection_provider_sessions" => "id".into(),
             "projection_agent_memories" | "agent_memory_selections" => "memory_id".into(),
             "projection_agent_routines" | "projection_routine_webhooks" => "routine_id".into(),
             "projection_webhook_route_revocations" => "route_id".into(),
@@ -156,6 +157,11 @@ fn run(name: &str) {
 #[test]
 fn thread_messages_match_typescript() {
     run("thread-messages");
+}
+
+#[test]
+fn thread_sessions_storage_and_history_match_typescript() {
+    run("thread-misc");
 }
 
 #[test]
