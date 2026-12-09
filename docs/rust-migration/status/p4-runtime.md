@@ -95,7 +95,7 @@ All additions by p4-runtime (none touch `Cargo.lock` in my commits; cargo update
 
 ## Done in the seventh pass: RoutineStartRetry with an injected clock
 - `src/start_retry.rs`, recorder `tools/record-start-retry.ts` (fake clock, real class), fixture `tests/fixtures/start-retry.json` (1.2 MB, 150 traces x 40 ops, 788 retries), replay `tests/start_retry.rs`. Service `runtime:startRetry.*` (8 methods, answers `{ retries, result }`), adapter `rust.startRetry.call`. Not wired in TS.
-- Next sub-modules by plan order: routine scheduler (schedule math), threads/conversation runtime, the zod-dependent rest of the tool catalog. Not started.
+- Next sub-modules by plan order: threads/conversation runtime, the zod-dependent rest of the tool catalog. Not started. The routine scheduler is in the thirteenth pass onward.
 
 ## Not done (honest list)
 - Still to do outside this crate: `src/main/index.ts` (shared) must pass `rustRuntime: createRustRuntime(client)` in the AgentService options, and `crates/core` must register `runtime::rpc::register` (exact patch below; `crates/core` is p4-core's, AGENT-RULES forbids editing it from here). Until then the flag has no effect. Also: call `rust.budget.reset()` is done by `ContextCompaction.dispose()`; after a sidecar restart the budgets are empty (`plan.init(5)` and nothing else needs replay).
@@ -157,4 +157,24 @@ Remember: registering costs nothing while the TS side does not call. The state l
 - `src/memory_review.rs`: `memoryReviewPrompt`, `acceptedSuggestion`, and the helpers it uses from `side-question.ts` (`promptJson`, `chatTranscript`) and `skill-suggestion.ts` (`workSteps`), on JSON values. The memory ranking (word score, then `updatedAt`, 12,000 character budget), skill rules, browsing lines (ISO minute computed by hand) and the `<` escape are ported.
 - Recorder `tools/record-memory-review.ts` (real functions; 55 prompts, 200 accepted-suggestion cases, 45 transcripts; first 6 prompts in full, the rest by length and sha256; 1.4 MB). Replay `tests/memory_review.rs` (3 tests) through `runtime:memory.*` (4 methods). Adapter `rust.memory.*`. Not wired in TS.
 - Known differences: `updatedAt` ordering uses byte order instead of `localeCompare` (equal for ISO dates); `toLocaleLowerCase` is `to_lowercase` (locale-neutral). No new deps.
+- Decision (user): the 1.4 MB memory-review fixture stays as it is.
 - Left: the other memory modules (`agent-memories.ts` store, tools, selection) read the database and are not pure; they wait for the storage port.
+
+## Done in the thirteenth pass: routine timer (`routine-timer.ts`)
+- `src/routine_timer.rs`: `RoutineTimer` as a state machine with an injected clock (`set_now`, `advance_to`; `performance.now() = now + perf_offset`) and one timer field. `arm` (delay = max(0, min(due - now, 60 s), refire gap of 2 s), `setTimeout` clamp to 1 ms), `suspend`, `resume`, `hold`, `release`, `dispose`, `next_due_at` (earliest ISO string), and `fire` (sources in order, stops when paused, errors go to `on_error("routine_scheduler_failed", ..)`, re-arm after). `parse_iso` reads the ISO form the stores write.
+- The sources are the host trait `RoutineHost` (below). p4-workflows already has the delay arithmetic in `crates/workflows/src/routines.rs`; this is the whole state machine, so the two agree but do not depend on each other (runtime must not depend on the workflows crate).
+- Recorder `tools/record-routine-timer.ts` runs the real `RoutineTimer` with fake `Date.now`, `new Date()`, `performance.now`, `setTimeout`, `clearTimeout`; 70 traces of 40 operations (set due, scripted source behaviors that hold/suspend/fail/change due during processing, arm, suspend, resume, hold, release, running flag, dispose, advance); 0.9 MB. Replay `tests/routine_timer.rs` (1 test, 142 fires) compares the log, the pending timer, `held`, `now` and the earliest due after every operation.
+- No `runtime:*` method or adapter wrapper: the timer owns a clock and calls back into the host, so it is not a pure JSON call. TS keeps its own timer until the storage port is filled.
+
+### Storage / host port for the db and workflows owners (exact trait)
+```rust
+// crates/runtime/src/routine_timer.rs
+pub trait RoutineHost {
+    fn source_count(&self) -> usize;                       // sources() length, read at each arm and fire
+    fn next_due_at(&self, source: usize) -> Option<String>; // RoutineDueSource.nextDueAt(): ISO UTC, `YYYY-MM-DDTHH:MM:SS.mmmZ`
+    fn is_running(&self) -> bool;                          // isRunning()
+    fn process_due(&mut self, source: usize, now_ms: f64, control: &mut Control) -> Result<(), String>; // processDue(now, active)
+    fn on_error(&mut self, code: &str, error: &str);       // onError
+}
+```
+The db/workflows side implements `next_due_at` (the earliest `next_run_at` of active triggers that are not excluded) and `process_due` (the scheduler's due-routine pass; ported next as `RoutineStorage`).
