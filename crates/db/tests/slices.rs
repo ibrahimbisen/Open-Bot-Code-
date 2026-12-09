@@ -65,6 +65,8 @@ fn dump(db: &codebot_db::store::CodeBotDb, tables: &Map<String, Value>) -> Value
             "projection_thread_read_baselines" => "thread_id".into(),
             "projection_thread_activities" => "activity_id".into(),
             "projection_provider_sessions" => "id".into(),
+            "projection_turns" => "turn_id".into(),
+            "projection_attachments" => "attachment_id".into(),
             "projection_agent_memories" | "agent_memory_selections" => "memory_id".into(),
             "projection_agent_routines" | "projection_routine_webhooks" => "routine_id".into(),
             "projection_webhook_route_revocations" => "route_id".into(),
@@ -76,7 +78,20 @@ fn dump(db: &codebot_db::store::CodeBotDb, tables: &Map<String, Value>) -> Value
             Some(agent) => format!(
                 "SELECT m.text, m.origin, m.site, s.inclusion, s.user_controlled, s.revision FROM projection_agent_memories m JOIN agent_memory_selections s USING(memory_id) WHERE m.agent_id = '{agent}' ORDER BY {order}"
             ),
-            None => format!("SELECT {} FROM {table} ORDER BY {order}", columns.join(", ")),
+            None => {
+                // Roster events take the wall clock in both implementations; only thread events carry a given time.
+                let select: Vec<String> = columns
+                    .iter()
+                    .map(|c| {
+                        if table == "orchestration_events" && c == "occurred_at" {
+                            "CASE WHEN aggregate_type = 'thread' THEN occurred_at END AS occurred_at".to_string()
+                        } else {
+                            c.clone()
+                        }
+                    })
+                    .collect();
+                format!("SELECT {} FROM {table} ORDER BY {order}", select.join(", "))
+            }
         };
         let mut statement = db.connection().prepare(&sql).unwrap();
         let rows: Vec<Value> = statement
@@ -162,6 +177,11 @@ fn thread_messages_match_typescript() {
 #[test]
 fn thread_sessions_storage_and_history_match_typescript() {
     run("thread-misc");
+}
+
+#[test]
+fn conversation_writer_matches_typescript() {
+    run("writer");
 }
 
 #[test]

@@ -416,3 +416,8 @@ fn prune_roster_events(conn: &rusqlite::Connection, retained: i64) -> Result<()>
     }
     Ok(())
 }
+
+/// `AgentRoster.ensureThreadProjection` for the conversation writer: `agent_json` is the stored agent.
+pub(crate) fn ensure_projection_of(conn: &rusqlite::Connection, agent_json: &str, sequence: i64) -> Result<()> {
+    ensure_thread_projection(conn, &parse_agent(agent_json)?, sequence)
+}

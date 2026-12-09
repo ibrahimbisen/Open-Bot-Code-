@@ -8863,5 +8863,3834 @@
     "result": null
    }
   ]
+ },
+ {
+  "name": "writer",
+  "steps": [
+   {
+    "kind": "call",
+    "method": "db:roster.replace",
+    "params": {
+     "commandId": "roster:1",
+     "agentsJson": [
+      "{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"}",
+      "{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ],
+     "eventType": "agents.synced",
+     "payloadJson": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistConversation",
+    "params": {
+     "activityId": "uuid-000068",
+     "commandId": "conv:1",
+     "snapshot": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "activeTurnId": "t1",
+      "revision": 0,
+      "messages": [
+       {
+        "id": "u1",
+        "text": "text of u1",
+        "createdAt": "2026-09-01T10:00:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t1",
+        "attachments": [
+         {
+          "id": "f1",
+          "name": "f1.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         }
+        ]
+       },
+       {
+        "id": "c1",
+        "text": "text of c1",
+        "createdAt": "2026-09-01T10:00:05.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t1",
+        "itemType": "commentary"
+       },
+       {
+        "id": "r1",
+        "text": "text of r1",
+        "createdAt": "2026-09-01T10:00:09.000Z",
+        "author": "assistant",
+        "status": "streaming",
+        "turnId": "t1"
+       }
+      ]
+     },
+     "eventType": "turn.started",
+     "payload": {
+      "turnId": "t1"
+     },
+     "now": "2026-09-01T10:00:00.000Z"
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t1",
+     "revision": 2,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-01T10:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "f1.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "text": "text of c1",
+       "createdAt": "2026-09-01T10:00:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r1",
+       "text": "text of r1",
+       "createdAt": "2026-09-01T10:00:09.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t1"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_threads": [
+      {
+       "thread_id": "th1",
+       "agent_id": "a1",
+       "title": "Alpha",
+       "active_turn_id": "t1",
+       "last_event_sequence": 2
+      },
+      {
+       "thread_id": "th2",
+       "agent_id": "a2",
+       "title": "Beta",
+       "active_turn_id": null,
+       "last_event_sequence": 1
+      }
+     ],
+     "projection_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "c1",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "commentary",
+       "created_at": "2026-09-01T10:00:05.000Z",
+       "ordinal": 1,
+       "message_json": "{\"id\":\"c1\",\"text\":\"text of c1\",\"createdAt\":\"2026-09-01T10:00:05.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"commentary\"}",
+       "last_event_sequence": 2,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 1
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "r1",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "streaming",
+       "item_type": null,
+       "created_at": "2026-09-01T10:00:09.000Z",
+       "ordinal": 2,
+       "message_json": "{\"id\":\"r1\",\"text\":\"text of r1\",\"createdAt\":\"2026-09-01T10:00:09.000Z\",\"author\":\"assistant\",\"status\":\"streaming\",\"turnId\":\"t1\"}",
+       "last_event_sequence": 2,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "u1",
+       "turn_id": "t1",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:00:00.000Z",
+       "ordinal": 0,
+       "message_json": "{\"id\":\"u1\",\"text\":\"text of u1\",\"createdAt\":\"2026-09-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"attachments\":[{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}",
+       "last_event_sequence": 2,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 0
+      }
+     ],
+     "projection_turns": [
+      {
+       "turn_id": "t1",
+       "thread_id": "th1",
+       "provider_session_id": null,
+       "status": "running",
+       "started_at": "2026-09-01T10:00:00.000Z",
+       "completed_at": null,
+       "last_event_sequence": 2
+      }
+     ],
+     "projection_thread_activities": [
+      {
+       "activity_id": "uuid-000068",
+       "thread_id": "th1",
+       "turn_id": "t1",
+       "activity_type": "turn.started",
+       "payload_json": "{\"turnId\":\"t1\"}",
+       "created_at": "2026-09-01T10:00:00.000Z",
+       "last_event_sequence": 2
+      }
+     ],
+     "projection_attachments": [
+      {
+       "attachment_id": "th1:u1:f1",
+       "owner_kind": "thread-message",
+       "owner_id": "th1:u1",
+       "name": "f1.txt",
+       "metadata_json": "{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-09-01T10:00:00.000Z",
+       "last_event_sequence": 2
+      }
+     ],
+     "agent_usage_activity": [],
+     "projection_deleted_thread_messages": [],
+     "projection_thread_summaries": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "conv:1",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "turn.started",
+       "occurred_at": "2026-09-01T10:00:00.000Z",
+       "payload_json": "{\"detail\":{\"turnId\":\"t1\"},\"snapshot\":{\"agentId\":\"a1\",\"threadId\":\"th1\",\"activeTurnId\":\"t1\",\"revision\":0,\"messages\":[{\"id\":\"u1\",\"text\":\"text of u1\",\"createdAt\":\"2026-09-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"attachments\":[{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]},{\"id\":\"c1\",\"text\":\"text of c1\",\"createdAt\":\"2026-09-01T10:00:05.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"commentary\"},{\"id\":\"r1\",\"text\":\"text of r1\",\"createdAt\":\"2026-09-01T10:00:09.000Z\",\"author\":\"assistant\",\"status\":\"streaming\",\"turnId\":\"t1\"}]},\"recovery\":{\"turnProviderSessionIds\":{\"t1\":null}}}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "conv:1",
+       "first_sequence": 2,
+       "last_sequence": 2,
+       "result_json": "{\"revision\":2}"
+      },
+      {
+       "command_id": "roster:1",
+       "first_sequence": 1,
+       "last_sequence": 1,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistConversation",
+    "params": {
+     "activityId": "uuid-000070",
+     "commandId": "conv:2",
+     "snapshot": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "activeTurnId": null,
+      "revision": 0,
+      "messages": [
+       {
+        "id": "u1",
+        "text": "text of u1",
+        "createdAt": "2026-09-01T10:00:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t1",
+        "attachments": [
+         {
+          "id": "f1",
+          "name": "f1.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         }
+        ]
+       },
+       {
+        "id": "r1",
+        "text": "done",
+        "createdAt": "2026-09-01T10:00:09.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t1"
+       },
+       {
+        "id": "a9",
+        "text": "text of a9",
+        "createdAt": "2026-09-01T10:00:30.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t1",
+        "itemType": "final_answer"
+       }
+      ]
+     },
+     "eventType": "turn.completed",
+     "payload": {
+      "turnId": "t1",
+      "status": "completed"
+     },
+     "now": "2026-09-01T10:01:00.000Z"
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": null,
+     "revision": 3,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-01T10:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "f1.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r1",
+       "text": "done",
+       "createdAt": "2026-09-01T10:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      {
+       "id": "a9",
+       "text": "text of a9",
+       "createdAt": "2026-09-01T10:00:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "final_answer"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistConversation",
+    "params": {
+     "activityId": "uuid-000070",
+     "commandId": "conv:2",
+     "snapshot": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "activeTurnId": null,
+      "revision": 0,
+      "messages": [
+       {
+        "id": "u1",
+        "text": "text of u1",
+        "createdAt": "2026-09-01T10:00:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t1",
+        "attachments": [
+         {
+          "id": "f1",
+          "name": "f1.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         }
+        ]
+       },
+       {
+        "id": "r1",
+        "text": "done",
+        "createdAt": "2026-09-01T10:00:09.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t1"
+       },
+       {
+        "id": "a9",
+        "text": "text of a9",
+        "createdAt": "2026-09-01T10:00:30.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t1",
+        "itemType": "final_answer"
+       }
+      ]
+     },
+     "eventType": "turn.completed",
+     "payload": {
+      "turnId": "t1",
+      "status": "completed"
+     },
+     "now": "2026-09-01T10:01:00.000Z"
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": null,
+     "revision": 3,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-09-01T10:00:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "f1.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r1",
+       "text": "done",
+       "createdAt": "2026-09-01T10:00:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1"
+      },
+      {
+       "id": "a9",
+       "text": "text of a9",
+       "createdAt": "2026-09-01T10:00:30.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "itemType": "final_answer"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistConversation",
+    "params": {
+     "activityId": "uuid-000070",
+     "commandId": "n",
+     "snapshot": {
+      "agentId": "a1",
+      "threadId": null,
+      "activeTurnId": null,
+      "revision": 0,
+      "messages": []
+     },
+     "eventType": "x",
+     "payload": {},
+     "now": "2026-09-01T10:01:00.000Z"
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": null,
+     "activeTurnId": null,
+     "revision": 0,
+     "messages": []
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistConversation",
+    "params": {
+     "snapshot": {
+      "agentId": "ghost",
+      "threadId": "th1",
+      "activeTurnId": null,
+      "revision": 0,
+      "messages": [
+       {
+        "id": "g1",
+        "text": "text of g1",
+        "createdAt": "2026-09-01T10:01:30.000Z",
+        "author": "user",
+        "status": "completed"
+       }
+      ]
+     },
+     "eventType": "x",
+     "payload": {},
+     "commandId": "ghost:1",
+     "now": "2026-09-01T10:01:00.000Z"
+    },
+    "result": {
+     "error": "Unknown agent for conversation: ghost"
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_threads": [
+      {
+       "thread_id": "th1",
+       "agent_id": "a1",
+       "title": "Alpha",
+       "active_turn_id": null,
+       "last_event_sequence": 3
+      },
+      {
+       "thread_id": "th2",
+       "agent_id": "a2",
+       "title": "Beta",
+       "active_turn_id": null,
+       "last_event_sequence": 1
+      }
+     ],
+     "projection_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "a9",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "final_answer",
+       "created_at": "2026-09-01T10:00:30.000Z",
+       "ordinal": 2,
+       "message_json": "{\"id\":\"a9\",\"text\":\"text of a9\",\"createdAt\":\"2026-09-01T10:00:30.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"final_answer\"}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "r1",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:00:09.000Z",
+       "ordinal": 1,
+       "message_json": "{\"id\":\"r1\",\"text\":\"done\",\"createdAt\":\"2026-09-01T10:00:09.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "u1",
+       "turn_id": "t1",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:00:00.000Z",
+       "ordinal": 0,
+       "message_json": "{\"id\":\"u1\",\"text\":\"text of u1\",\"createdAt\":\"2026-09-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"attachments\":[{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 0
+      }
+     ],
+     "projection_turns": [
+      {
+       "turn_id": "t1",
+       "thread_id": "th1",
+       "provider_session_id": null,
+       "status": "completed",
+       "started_at": "2026-09-01T10:00:00.000Z",
+       "completed_at": "2026-09-01T10:01:00.000Z",
+       "last_event_sequence": 3
+      }
+     ],
+     "projection_thread_activities": [
+      {
+       "activity_id": "uuid-000070",
+       "thread_id": "th1",
+       "turn_id": "t1",
+       "activity_type": "turn.completed",
+       "payload_json": "{\"turnId\":\"t1\",\"status\":\"completed\"}",
+       "created_at": "2026-09-01T10:01:00.000Z",
+       "last_event_sequence": 3
+      }
+     ],
+     "projection_attachments": [
+      {
+       "attachment_id": "th1:u1:f1",
+       "owner_kind": "thread-message",
+       "owner_id": "th1:u1",
+       "name": "f1.txt",
+       "metadata_json": "{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-09-01T10:00:00.000Z",
+       "last_event_sequence": 3
+      }
+     ],
+     "agent_usage_activity": [],
+     "projection_deleted_thread_messages": [],
+     "projection_thread_summaries": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "conv:2",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "turn.completed",
+       "occurred_at": "2026-09-01T10:01:00.000Z",
+       "payload_json": "{\"detail\":{\"turnId\":\"t1\",\"status\":\"completed\"},\"snapshot\":{\"agentId\":\"a1\",\"threadId\":\"th1\",\"activeTurnId\":null,\"revision\":0,\"messages\":[{\"id\":\"u1\",\"text\":\"text of u1\",\"createdAt\":\"2026-09-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"attachments\":[{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]},{\"id\":\"r1\",\"text\":\"done\",\"createdAt\":\"2026-09-01T10:00:09.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"},{\"id\":\"a9\",\"text\":\"text of a9\",\"createdAt\":\"2026-09-01T10:00:30.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"final_answer\"}]},\"recovery\":{\"turnProviderSessionIds\":{\"t1\":null}}}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "conv:2",
+       "first_sequence": 3,
+       "last_sequence": 3,
+       "result_json": "{\"revision\":3}"
+      },
+      {
+       "command_id": "roster:1",
+       "first_sequence": 1,
+       "last_sequence": 1,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.appendMessage",
+    "params": {
+     "activityId": "uuid-000073",
+     "commandId": "app:1",
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "message": {
+      "id": "u2",
+      "text": "text of u2",
+      "createdAt": "2026-09-01T10:02:00.000Z",
+      "author": "user",
+      "status": "completed",
+      "turnId": "t2",
+      "attachments": [
+       {
+        "id": "f2",
+        "name": "f2.txt",
+        "size": 3,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null
+       },
+       {
+        "id": "f3",
+        "name": "f3.txt",
+        "size": 3,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null
+       }
+      ]
+     },
+     "eventType": "message.appended",
+     "detail": {
+      "why": 1
+     },
+     "now": "2026-09-01T10:02:00.000Z"
+    },
+    "result": 4
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.appendMessage",
+    "params": {
+     "agentId": "a2",
+     "threadId": "th1",
+     "activeTurnId": null,
+     "message": {
+      "id": "u2",
+      "text": "text of u2",
+      "createdAt": "2026-09-01T10:02:00.000Z",
+      "author": "user",
+      "status": "completed",
+      "turnId": "t2",
+      "attachments": [
+       {
+        "id": "f2",
+        "name": "f2.txt",
+        "size": 3,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null
+       },
+       {
+        "id": "f3",
+        "name": "f3.txt",
+        "size": 3,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null
+       }
+      ]
+     },
+     "eventType": "message.appended",
+     "commandId": "app:2",
+     "now": "2026-09-01T10:02:00.000Z"
+    },
+    "result": {
+     "error": "Unknown agent thread for conversation append: a2"
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_threads": [
+      {
+       "thread_id": "th1",
+       "agent_id": "a1",
+       "title": "Alpha",
+       "active_turn_id": "t2",
+       "last_event_sequence": 4
+      },
+      {
+       "thread_id": "th2",
+       "agent_id": "a2",
+       "title": "Beta",
+       "active_turn_id": null,
+       "last_event_sequence": 1
+      }
+     ],
+     "projection_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "a9",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "final_answer",
+       "created_at": "2026-09-01T10:00:30.000Z",
+       "ordinal": 2,
+       "message_json": "{\"id\":\"a9\",\"text\":\"text of a9\",\"createdAt\":\"2026-09-01T10:00:30.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"final_answer\"}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "r1",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:00:09.000Z",
+       "ordinal": 1,
+       "message_json": "{\"id\":\"r1\",\"text\":\"done\",\"createdAt\":\"2026-09-01T10:00:09.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "u1",
+       "turn_id": "t1",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:00:00.000Z",
+       "ordinal": 0,
+       "message_json": "{\"id\":\"u1\",\"text\":\"text of u1\",\"createdAt\":\"2026-09-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"attachments\":[{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 0
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "u2",
+       "turn_id": "t2",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:02:00.000Z",
+       "ordinal": 3,
+       "message_json": "{\"id\":\"u2\",\"text\":\"text of u2\",\"createdAt\":\"2026-09-01T10:02:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t2\",\"attachments\":[{\"id\":\"f2\",\"name\":\"f2.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null},{\"id\":\"f3\",\"name\":\"f3.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}",
+       "last_event_sequence": 4,
+       "group_start": "2026-09-01T10:02:00.000Z",
+       "group_first": 3,
+       "group_id": "turn:t2",
+       "turn_rank": 0
+      }
+     ],
+     "projection_turns": [
+      {
+       "turn_id": "t1",
+       "thread_id": "th1",
+       "provider_session_id": null,
+       "status": "completed",
+       "started_at": "2026-09-01T10:00:00.000Z",
+       "completed_at": "2026-09-01T10:01:00.000Z",
+       "last_event_sequence": 3
+      }
+     ],
+     "projection_thread_activities": [
+      {
+       "activity_id": "uuid-000070",
+       "thread_id": "th1",
+       "turn_id": "t1",
+       "activity_type": "turn.completed",
+       "payload_json": "{\"turnId\":\"t1\",\"status\":\"completed\"}",
+       "created_at": "2026-09-01T10:01:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "activity_id": "uuid-000073",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "message.appended",
+       "payload_json": "{\"why\":1}",
+       "created_at": "2026-09-01T10:02:00.000Z",
+       "last_event_sequence": 4
+      }
+     ],
+     "projection_attachments": [
+      {
+       "attachment_id": "th1:u1:f1",
+       "owner_kind": "thread-message",
+       "owner_id": "th1:u1",
+       "name": "f1.txt",
+       "metadata_json": "{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-09-01T10:00:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "attachment_id": "th1:u2:f2",
+       "owner_kind": "thread-message",
+       "owner_id": "th1:u2",
+       "name": "f2.txt",
+       "metadata_json": "{\"id\":\"f2\",\"name\":\"f2.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-09-01T10:02:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "attachment_id": "th1:u2:f3",
+       "owner_kind": "thread-message",
+       "owner_id": "th1:u2",
+       "name": "f3.txt",
+       "metadata_json": "{\"id\":\"f3\",\"name\":\"f3.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-09-01T10:02:00.000Z",
+       "last_event_sequence": 4
+      }
+     ],
+     "agent_usage_activity": [],
+     "projection_deleted_thread_messages": [],
+     "projection_thread_summaries": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "conv:2",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "turn.completed",
+       "occurred_at": "2026-09-01T10:01:00.000Z",
+       "payload_json": "{\"detail\":{\"turnId\":\"t1\",\"status\":\"completed\"},\"snapshot\":{\"agentId\":\"a1\",\"threadId\":\"th1\",\"activeTurnId\":null,\"revision\":0,\"messages\":[{\"id\":\"u1\",\"text\":\"text of u1\",\"createdAt\":\"2026-09-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"attachments\":[{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]},{\"id\":\"r1\",\"text\":\"done\",\"createdAt\":\"2026-09-01T10:00:09.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"},{\"id\":\"a9\",\"text\":\"text of a9\",\"createdAt\":\"2026-09-01T10:00:30.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"final_answer\"}]},\"recovery\":{\"turnProviderSessionIds\":{\"t1\":null}}}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "app:1",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.appended",
+       "occurred_at": "2026-09-01T10:02:00.000Z",
+       "payload_json": "{\"detail\":{\"why\":1},\"appendedMessage\":{\"id\":\"u2\",\"text\":\"text of u2\",\"createdAt\":\"2026-09-01T10:02:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t2\",\"attachments\":[{\"id\":\"f2\",\"name\":\"f2.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null},{\"id\":\"f3\",\"name\":\"f3.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]},\"activeTurnId\":\"t2\"}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "app:1",
+       "first_sequence": 4,
+       "last_sequence": 4,
+       "result_json": "{\"revision\":4}"
+      },
+      {
+       "command_id": "conv:2",
+       "first_sequence": 3,
+       "last_sequence": 3,
+       "result_json": "{\"revision\":3}"
+      },
+      {
+       "command_id": "roster:1",
+       "first_sequence": 1,
+       "last_sequence": 1,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistStreamingMessage",
+    "params": {
+     "activityId": "uuid-000073",
+     "commandId": "conversation:message.streamed:uuid-000075",
+     "snapshot": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "activeTurnId": "t2",
+      "revision": 0,
+      "messages": [
+       {
+        "id": "u2",
+        "text": "text of u2",
+        "createdAt": "2026-09-01T10:02:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2",
+        "attachments": [
+         {
+          "id": "f2",
+          "name": "f2.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         },
+         {
+          "id": "f3",
+          "name": "f3.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         }
+        ]
+       },
+       {
+        "id": "s1",
+        "text": "a",
+        "createdAt": "2026-09-01T10:02:10.000Z",
+        "author": "assistant",
+        "status": "streaming",
+        "turnId": "t2"
+       }
+      ]
+     },
+     "messageId": "s1",
+     "eventType": "message.streamed",
+     "detail": {
+      "text": "a"
+     },
+     "now": "2026-09-01T10:02:11.000Z"
+    },
+    "result": 5
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistStreamingMessage",
+    "params": {
+     "activityId": "uuid-000073",
+     "commandId": "conversation:message.streamed:uuid-000077",
+     "snapshot": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "activeTurnId": "t2",
+      "revision": 0,
+      "messages": [
+       {
+        "id": "u2",
+        "text": "text of u2",
+        "createdAt": "2026-09-01T10:02:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2",
+        "attachments": [
+         {
+          "id": "f2",
+          "name": "f2.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         },
+         {
+          "id": "f3",
+          "name": "f3.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         }
+        ]
+       },
+       {
+        "id": "s1",
+        "text": "ab",
+        "createdAt": "2026-09-01T10:02:10.000Z",
+        "author": "assistant",
+        "status": "streaming",
+        "turnId": "t2"
+       }
+      ]
+     },
+     "messageId": "s1",
+     "eventType": "message.streamed",
+     "detail": {
+      "text": "ab"
+     },
+     "now": "2026-09-01T10:02:12.000Z"
+    },
+    "result": 6
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistStreamingMessage",
+    "params": {
+     "activityId": "uuid-000073",
+     "commandId": "conversation:message.streamed:uuid-000079",
+     "snapshot": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "activeTurnId": "t2",
+      "revision": 0,
+      "messages": [
+       {
+        "id": "u2",
+        "text": "text of u2",
+        "createdAt": "2026-09-01T10:02:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2",
+        "attachments": [
+         {
+          "id": "f2",
+          "name": "f2.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         },
+         {
+          "id": "f3",
+          "name": "f3.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         }
+        ]
+       },
+       {
+        "id": "s1",
+        "text": "abc",
+        "createdAt": "2026-09-01T10:02:10.000Z",
+        "author": "assistant",
+        "status": "streaming",
+        "turnId": "t2"
+       }
+      ]
+     },
+     "messageId": "s1",
+     "eventType": "message.streamed",
+     "detail": {
+      "text": "abc"
+     },
+     "now": "2026-09-01T10:02:13.000Z"
+    },
+    "result": 7
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistStreamingMessage",
+    "params": {
+     "activityId": "uuid-000073",
+     "commandId": "conversation:message.streamed:uuid-000081",
+     "snapshot": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "activeTurnId": "t2",
+      "revision": 0,
+      "messages": [
+       {
+        "id": "u2",
+        "text": "text of u2",
+        "createdAt": "2026-09-01T10:02:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2",
+        "attachments": [
+         {
+          "id": "f2",
+          "name": "f2.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         },
+         {
+          "id": "f3",
+          "name": "f3.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         }
+        ]
+       },
+       {
+        "id": "s1",
+        "text": "abcd",
+        "createdAt": "2026-09-01T10:02:10.000Z",
+        "author": "assistant",
+        "status": "streaming",
+        "turnId": "t2",
+        "itemType": "commentary"
+       }
+      ]
+     },
+     "messageId": "s1",
+     "eventType": "message.streamed",
+     "detail": {
+      "text": "abcd"
+     },
+     "now": "2026-09-01T10:02:14.000Z"
+    },
+    "result": 8
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistStreamingMessage",
+    "params": {
+     "activityId": "uuid-000073",
+     "commandId": "conversation:message.streamed:uuid-000083",
+     "snapshot": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "activeTurnId": "t2",
+      "revision": 0,
+      "messages": [
+       {
+        "id": "u2",
+        "text": "text of u2",
+        "createdAt": "2026-09-01T10:02:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2",
+        "attachments": [
+         {
+          "id": "f2",
+          "name": "f2.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         },
+         {
+          "id": "f3",
+          "name": "f3.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         }
+        ]
+       },
+       {
+        "id": "s1",
+        "text": "abcde",
+        "createdAt": "2026-09-01T10:02:10.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t2",
+        "itemType": "commentary"
+       }
+      ]
+     },
+     "messageId": "s1",
+     "eventType": "message.streamed",
+     "detail": {
+      "text": "abcde"
+     },
+     "now": "2026-09-01T10:02:15.000Z"
+    },
+    "result": 9
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistStreamingMessage",
+    "params": {
+     "activityId": "uuid-000073",
+     "commandId": "conversation:message.streamed:uuid-000083",
+     "snapshot": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "activeTurnId": "t2",
+      "revision": 0,
+      "messages": [
+       {
+        "id": "u2",
+        "text": "text of u2",
+        "createdAt": "2026-09-01T10:02:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2",
+        "attachments": [
+         {
+          "id": "f2",
+          "name": "f2.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         },
+         {
+          "id": "f3",
+          "name": "f3.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         }
+        ]
+       }
+      ]
+     },
+     "messageId": "absent",
+     "eventType": "message.streamed",
+     "now": "2026-09-01T10:02:15.000Z"
+    },
+    "result": 9
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistStreamingMessages",
+    "params": {
+     "inputs": [
+      {
+       "snapshot": {
+        "agentId": "a1",
+        "threadId": "th1",
+        "activeTurnId": "t2",
+        "revision": 0,
+        "messages": [
+         {
+          "id": "s2",
+          "text": "text of s2",
+          "createdAt": "2026-09-01T10:02:18.000Z",
+          "author": "assistant",
+          "status": "streaming",
+          "turnId": "t2"
+         }
+        ]
+       },
+       "messageId": "s2",
+       "eventType": "message.streamed",
+       "now": "2026-09-01T10:02:20.000Z",
+       "commandId": "batch:0"
+      },
+      {
+       "snapshot": {
+        "agentId": "ghost",
+        "threadId": "th1",
+        "activeTurnId": "t2",
+        "revision": 0,
+        "messages": [
+         {
+          "id": "s3",
+          "text": "text of s3",
+          "createdAt": "2026-09-01T10:02:19.000Z",
+          "author": "assistant",
+          "status": "completed",
+          "turnId": "t2"
+         }
+        ]
+       },
+       "messageId": "s3",
+       "eventType": "message.streamed",
+       "now": "2026-09-01T10:02:20.000Z",
+       "commandId": "batch:1"
+      }
+     ]
+    },
+    "result": [
+     {
+      "revision": 10
+     },
+     {
+      "error": "Unknown agent for conversation: ghost"
+     }
+    ]
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_threads": [
+      {
+       "thread_id": "th1",
+       "agent_id": "a1",
+       "title": "Alpha",
+       "active_turn_id": "t2",
+       "last_event_sequence": 10
+      },
+      {
+       "thread_id": "th2",
+       "agent_id": "a2",
+       "title": "Beta",
+       "active_turn_id": null,
+       "last_event_sequence": 1
+      }
+     ],
+     "projection_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "a9",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "final_answer",
+       "created_at": "2026-09-01T10:00:30.000Z",
+       "ordinal": 2,
+       "message_json": "{\"id\":\"a9\",\"text\":\"text of a9\",\"createdAt\":\"2026-09-01T10:00:30.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"final_answer\"}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "r1",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:00:09.000Z",
+       "ordinal": 1,
+       "message_json": "{\"id\":\"r1\",\"text\":\"done\",\"createdAt\":\"2026-09-01T10:00:09.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "s1",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "commentary",
+       "created_at": "2026-09-01T10:02:10.000Z",
+       "ordinal": 4,
+       "message_json": "{\"id\":\"s1\",\"text\":\"abcde\",\"createdAt\":\"2026-09-01T10:02:10.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"itemType\":\"commentary\"}",
+       "last_event_sequence": 9,
+       "group_start": "2026-09-01T10:02:00.000Z",
+       "group_first": 3,
+       "group_id": "turn:t2",
+       "turn_rank": 1
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "s2",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "streaming",
+       "item_type": null,
+       "created_at": "2026-09-01T10:02:18.000Z",
+       "ordinal": 5,
+       "message_json": "{\"id\":\"s2\",\"text\":\"text of s2\",\"createdAt\":\"2026-09-01T10:02:18.000Z\",\"author\":\"assistant\",\"status\":\"streaming\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 10,
+       "group_start": "2026-09-01T10:02:00.000Z",
+       "group_first": 3,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "u1",
+       "turn_id": "t1",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:00:00.000Z",
+       "ordinal": 0,
+       "message_json": "{\"id\":\"u1\",\"text\":\"text of u1\",\"createdAt\":\"2026-09-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"attachments\":[{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 0
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "u2",
+       "turn_id": "t2",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:02:00.000Z",
+       "ordinal": 3,
+       "message_json": "{\"id\":\"u2\",\"text\":\"text of u2\",\"createdAt\":\"2026-09-01T10:02:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t2\",\"attachments\":[{\"id\":\"f2\",\"name\":\"f2.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null},{\"id\":\"f3\",\"name\":\"f3.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}",
+       "last_event_sequence": 4,
+       "group_start": "2026-09-01T10:02:00.000Z",
+       "group_first": 3,
+       "group_id": "turn:t2",
+       "turn_rank": 0
+      }
+     ],
+     "projection_turns": [
+      {
+       "turn_id": "t1",
+       "thread_id": "th1",
+       "provider_session_id": null,
+       "status": "completed",
+       "started_at": "2026-09-01T10:00:00.000Z",
+       "completed_at": "2026-09-01T10:01:00.000Z",
+       "last_event_sequence": 3
+      }
+     ],
+     "projection_thread_activities": [
+      {
+       "activity_id": "uuid-000070",
+       "thread_id": "th1",
+       "turn_id": "t1",
+       "activity_type": "turn.completed",
+       "payload_json": "{\"turnId\":\"t1\",\"status\":\"completed\"}",
+       "created_at": "2026-09-01T10:01:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "activity_id": "uuid-000073",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "message.appended",
+       "payload_json": "{\"why\":1}",
+       "created_at": "2026-09-01T10:02:00.000Z",
+       "last_event_sequence": 4
+      }
+     ],
+     "projection_attachments": [
+      {
+       "attachment_id": "th1:u1:f1",
+       "owner_kind": "thread-message",
+       "owner_id": "th1:u1",
+       "name": "f1.txt",
+       "metadata_json": "{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-09-01T10:00:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "attachment_id": "th1:u2:f2",
+       "owner_kind": "thread-message",
+       "owner_id": "th1:u2",
+       "name": "f2.txt",
+       "metadata_json": "{\"id\":\"f2\",\"name\":\"f2.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-09-01T10:02:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "attachment_id": "th1:u2:f3",
+       "owner_kind": "thread-message",
+       "owner_id": "th1:u2",
+       "name": "f3.txt",
+       "metadata_json": "{\"id\":\"f3\",\"name\":\"f3.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-09-01T10:02:00.000Z",
+       "last_event_sequence": 4
+      }
+     ],
+     "agent_usage_activity": [],
+     "projection_deleted_thread_messages": [],
+     "projection_thread_summaries": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "conv:2",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "turn.completed",
+       "occurred_at": "2026-09-01T10:01:00.000Z",
+       "payload_json": "{\"detail\":{\"turnId\":\"t1\",\"status\":\"completed\"},\"snapshot\":{\"agentId\":\"a1\",\"threadId\":\"th1\",\"activeTurnId\":null,\"revision\":0,\"messages\":[{\"id\":\"u1\",\"text\":\"text of u1\",\"createdAt\":\"2026-09-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"attachments\":[{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]},{\"id\":\"r1\",\"text\":\"done\",\"createdAt\":\"2026-09-01T10:00:09.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"},{\"id\":\"a9\",\"text\":\"text of a9\",\"createdAt\":\"2026-09-01T10:00:30.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"final_answer\"}]},\"recovery\":{\"turnProviderSessionIds\":{\"t1\":null}}}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "app:1",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.appended",
+       "occurred_at": "2026-09-01T10:02:00.000Z",
+       "payload_json": "{\"detail\":{\"why\":1},\"appendedMessage\":{\"id\":\"u2\",\"text\":\"text of u2\",\"createdAt\":\"2026-09-01T10:02:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t2\",\"attachments\":[{\"id\":\"f2\",\"name\":\"f2.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null},{\"id\":\"f3\",\"name\":\"f3.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]},\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "conversation:message.streamed:uuid-000083",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.streamed",
+       "occurred_at": "2026-09-01T10:02:15.000Z",
+       "payload_json": "{\"detail\":{\"text\":\"abcde\"},\"streamedMessage\":{\"id\":\"s1\",\"text\":\"abcde\",\"createdAt\":\"2026-09-01T10:02:10.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"itemType\":\"commentary\"},\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "batch:0",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.streamed",
+       "occurred_at": "2026-09-01T10:02:20.000Z",
+       "payload_json": "{\"detail\":{},\"streamedMessage\":{\"id\":\"s2\",\"text\":\"text of s2\",\"createdAt\":\"2026-09-01T10:02:18.000Z\",\"author\":\"assistant\",\"status\":\"streaming\",\"turnId\":\"t2\"},\"activeTurnId\":\"t2\"}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "app:1",
+       "first_sequence": 4,
+       "last_sequence": 4,
+       "result_json": "{\"revision\":4}"
+      },
+      {
+       "command_id": "batch:0",
+       "first_sequence": 10,
+       "last_sequence": 10,
+       "result_json": "{\"revision\":10}"
+      },
+      {
+       "command_id": "conv:2",
+       "first_sequence": 3,
+       "last_sequence": 3,
+       "result_json": "{\"revision\":3}"
+      },
+      {
+       "command_id": "conversation:message.streamed:uuid-000083",
+       "first_sequence": 9,
+       "last_sequence": 9,
+       "result_json": "{\"revision\":9}"
+      },
+      {
+       "command_id": "roster:1",
+       "first_sequence": 1,
+       "last_sequence": 1,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistChanges",
+    "params": {
+     "activityId": "conversation.snapshot-updated:11",
+     "commandId": "conversation:conversation.snapshot-updated:uuid-000087",
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "eventType": "conversation.snapshot-updated",
+     "changedMessages": [
+      {
+       "id": "s1",
+       "text": "edited",
+       "createdAt": "2026-09-01T10:02:10.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2"
+      }
+     ],
+     "commandIdGiven": false,
+     "now": "2026-09-01T10:03:00.000Z"
+    },
+    "result": 11
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistChanges",
+    "params": {
+     "activityId": "conversation.snapshot-updated:12",
+     "commandId": "conversation:conversation.snapshot-updated:uuid-000089",
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "eventType": "conversation.snapshot-updated",
+     "changedMessages": [
+      {
+       "id": "s1",
+       "text": "edited again",
+       "createdAt": "2026-09-01T10:02:10.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "n1",
+       "text": "text of n1",
+       "createdAt": "2026-09-01T10:03:01.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "attachments": [
+        {
+         "id": "f9",
+         "name": "f9.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      }
+     ],
+     "commandIdGiven": false,
+     "now": "2026-09-01T10:03:01.000Z"
+    },
+    "result": 12
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistChanges",
+    "params": {
+     "activityId": "conversation.snapshot-updated:13",
+     "commandId": "conversation:conversation.snapshot-updated:uuid-000091",
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t3",
+     "eventType": "conversation.snapshot-updated",
+     "changedMessages": [
+      {
+       "id": "n2",
+       "text": "text of n2",
+       "createdAt": "2026-09-01T10:03:02.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3"
+      }
+     ],
+     "commandIdGiven": false,
+     "now": "2026-09-01T10:03:02.000Z"
+    },
+    "result": 13
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistChanges",
+    "params": {
+     "activityId": "uuid-000094",
+     "commandId": "chg:1",
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "eventType": "message.edited",
+     "changedMessages": [
+      {
+       "id": "n1",
+       "text": "edited by hand",
+       "createdAt": "2026-09-01T10:03:01.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2"
+      }
+     ],
+     "removedMessageIds": [
+      "u2"
+     ],
+     "detail": {
+      "by": "user"
+     },
+     "commandIdGiven": true,
+     "now": "2026-09-01T10:03:03.000Z"
+    },
+    "result": 14
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistChanges",
+    "params": {
+     "activityId": "uuid-000096",
+     "commandId": "chg:2",
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "eventType": "message.deleted",
+     "changedMessages": [
+      {
+       "id": "n2",
+       "text": "deleted soon",
+       "createdAt": "2026-09-01T10:03:02.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3"
+      }
+     ],
+     "deletedMessageIds": [
+      "n2"
+     ],
+     "commandIdGiven": true,
+     "now": "2026-09-01T10:03:04.000Z"
+    },
+    "result": 15
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistChanges",
+    "params": {
+     "activityId": "uuid-000098",
+     "commandId": "chg:3",
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": null,
+     "eventType": "turn.completed",
+     "changedMessages": [],
+     "detail": {
+      "turnId": "t3",
+      "status": "failed"
+     },
+     "commandIdGiven": true,
+     "now": "2026-09-01T10:03:05.000Z"
+    },
+    "result": 16
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistChanges",
+    "params": {
+     "activityId": "uuid-000100",
+     "commandId": "chg:4",
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t4",
+     "eventType": "turn.interrupted-by-restart",
+     "changedMessages": [],
+     "detail": {
+      "turnId": "t2"
+     },
+     "commandIdGiven": true,
+     "now": "2026-09-01T10:03:06.000Z"
+    },
+    "result": 17
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistChanges",
+    "params": {
+     "activityId": "uuid-000100",
+     "commandId": "chg:5",
+     "agentId": "a2",
+     "threadId": "th1",
+     "activeTurnId": "t2",
+     "eventType": "x",
+     "changedMessages": [],
+     "commandIdGiven": true,
+     "now": "2026-09-01T10:03:06.000Z"
+    },
+    "result": {
+     "error": "Unknown agent for conversation changes: a2"
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_threads": [
+      {
+       "thread_id": "th1",
+       "agent_id": "a1",
+       "title": "Alpha",
+       "active_turn_id": "t4",
+       "last_event_sequence": 17
+      },
+      {
+       "thread_id": "th2",
+       "agent_id": "a2",
+       "title": "Beta",
+       "active_turn_id": null,
+       "last_event_sequence": 1
+      }
+     ],
+     "projection_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "a9",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "final_answer",
+       "created_at": "2026-09-01T10:00:30.000Z",
+       "ordinal": 2,
+       "message_json": "{\"id\":\"a9\",\"text\":\"text of a9\",\"createdAt\":\"2026-09-01T10:00:30.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"final_answer\"}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "n1",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:03:01.000Z",
+       "ordinal": 6,
+       "message_json": "{\"id\":\"n1\",\"text\":\"edited by hand\",\"createdAt\":\"2026-09-01T10:03:01.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"attachments\":[{\"id\":\"f9\",\"name\":\"f9.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}",
+       "last_event_sequence": 14,
+       "group_start": "2026-09-01T10:02:10.000Z",
+       "group_first": 4,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "r1",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:00:09.000Z",
+       "ordinal": 1,
+       "message_json": "{\"id\":\"r1\",\"text\":\"done\",\"createdAt\":\"2026-09-01T10:00:09.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "s1",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "commentary",
+       "created_at": "2026-09-01T10:02:10.000Z",
+       "ordinal": 4,
+       "message_json": "{\"id\":\"s1\",\"text\":\"edited again\",\"createdAt\":\"2026-09-01T10:02:10.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"itemType\":\"commentary\"}",
+       "last_event_sequence": 12,
+       "group_start": "2026-09-01T10:02:10.000Z",
+       "group_first": 4,
+       "group_id": "turn:t2",
+       "turn_rank": 1
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "s2",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "streaming",
+       "item_type": null,
+       "created_at": "2026-09-01T10:02:18.000Z",
+       "ordinal": 5,
+       "message_json": "{\"id\":\"s2\",\"text\":\"text of s2\",\"createdAt\":\"2026-09-01T10:02:18.000Z\",\"author\":\"assistant\",\"status\":\"streaming\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 10,
+       "group_start": "2026-09-01T10:02:10.000Z",
+       "group_first": 4,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "u1",
+       "turn_id": "t1",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:00:00.000Z",
+       "ordinal": 0,
+       "message_json": "{\"id\":\"u1\",\"text\":\"text of u1\",\"createdAt\":\"2026-09-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"attachments\":[{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 0
+      }
+     ],
+     "projection_turns": [
+      {
+       "turn_id": "t1",
+       "thread_id": "th1",
+       "provider_session_id": null,
+       "status": "completed",
+       "started_at": "2026-09-01T10:00:00.000Z",
+       "completed_at": "2026-09-01T10:01:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "turn_id": "t2",
+       "thread_id": "th1",
+       "provider_session_id": null,
+       "status": "interrupted",
+       "started_at": "2026-09-01T10:03:00.000Z",
+       "completed_at": "2026-09-01T10:03:06.000Z",
+       "last_event_sequence": 17
+      },
+      {
+       "turn_id": "t3",
+       "thread_id": "th1",
+       "provider_session_id": null,
+       "status": "failed",
+       "started_at": "2026-09-01T10:03:02.000Z",
+       "completed_at": "2026-09-01T10:03:05.000Z",
+       "last_event_sequence": 16
+      },
+      {
+       "turn_id": "t4",
+       "thread_id": "th1",
+       "provider_session_id": null,
+       "status": "interrupted",
+       "started_at": "2026-09-01T10:03:06.000Z",
+       "completed_at": "2026-09-01T10:03:06.000Z",
+       "last_event_sequence": 17
+      }
+     ],
+     "projection_thread_activities": [
+      {
+       "activity_id": "conversation.snapshot-updated:11",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "conversation.snapshot-updated",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:03:00.000Z",
+       "last_event_sequence": 11
+      },
+      {
+       "activity_id": "conversation.snapshot-updated:12",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "conversation.snapshot-updated",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:03:01.000Z",
+       "last_event_sequence": 12
+      },
+      {
+       "activity_id": "conversation.snapshot-updated:13",
+       "thread_id": "th1",
+       "turn_id": "t3",
+       "activity_type": "conversation.snapshot-updated",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:03:02.000Z",
+       "last_event_sequence": 13
+      },
+      {
+       "activity_id": "uuid-000070",
+       "thread_id": "th1",
+       "turn_id": "t1",
+       "activity_type": "turn.completed",
+       "payload_json": "{\"turnId\":\"t1\",\"status\":\"completed\"}",
+       "created_at": "2026-09-01T10:01:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "activity_id": "uuid-000073",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "message.appended",
+       "payload_json": "{\"why\":1}",
+       "created_at": "2026-09-01T10:02:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "activity_id": "uuid-000094",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "message.edited",
+       "payload_json": "{\"by\":\"user\"}",
+       "created_at": "2026-09-01T10:03:03.000Z",
+       "last_event_sequence": 14
+      },
+      {
+       "activity_id": "uuid-000096",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "message.deleted",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:03:04.000Z",
+       "last_event_sequence": 15
+      },
+      {
+       "activity_id": "uuid-000098",
+       "thread_id": "th1",
+       "turn_id": "t3",
+       "activity_type": "turn.completed",
+       "payload_json": "{\"turnId\":\"t3\",\"status\":\"failed\"}",
+       "created_at": "2026-09-01T10:03:05.000Z",
+       "last_event_sequence": 16
+      },
+      {
+       "activity_id": "uuid-000100",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "turn.interrupted-by-restart",
+       "payload_json": "{\"turnId\":\"t2\"}",
+       "created_at": "2026-09-01T10:03:06.000Z",
+       "last_event_sequence": 17
+      }
+     ],
+     "projection_attachments": [
+      {
+       "attachment_id": "th1:n1:f9",
+       "owner_kind": "thread-message",
+       "owner_id": "th1:n1",
+       "name": "f9.txt",
+       "metadata_json": "{\"id\":\"f9\",\"name\":\"f9.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-09-01T10:03:01.000Z",
+       "last_event_sequence": 14
+      },
+      {
+       "attachment_id": "th1:u1:f1",
+       "owner_kind": "thread-message",
+       "owner_id": "th1:u1",
+       "name": "f1.txt",
+       "metadata_json": "{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-09-01T10:00:00.000Z",
+       "last_event_sequence": 3
+      }
+     ],
+     "agent_usage_activity": [],
+     "projection_deleted_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "n2",
+       "deleted_at": "2026-09-01T10:03:04.000Z"
+      }
+     ],
+     "projection_thread_summaries": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "conv:2",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "turn.completed",
+       "occurred_at": "2026-09-01T10:01:00.000Z",
+       "payload_json": "{\"detail\":{\"turnId\":\"t1\",\"status\":\"completed\"},\"snapshot\":{\"agentId\":\"a1\",\"threadId\":\"th1\",\"activeTurnId\":null,\"revision\":0,\"messages\":[{\"id\":\"u1\",\"text\":\"text of u1\",\"createdAt\":\"2026-09-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"attachments\":[{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]},{\"id\":\"r1\",\"text\":\"done\",\"createdAt\":\"2026-09-01T10:00:09.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"},{\"id\":\"a9\",\"text\":\"text of a9\",\"createdAt\":\"2026-09-01T10:00:30.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"final_answer\"}]},\"recovery\":{\"turnProviderSessionIds\":{\"t1\":null}}}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "app:1",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.appended",
+       "occurred_at": "2026-09-01T10:02:00.000Z",
+       "payload_json": "{\"detail\":{\"why\":1},\"appendedMessage\":{\"id\":\"u2\",\"text\":\"text of u2\",\"createdAt\":\"2026-09-01T10:02:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t2\",\"attachments\":[{\"id\":\"f2\",\"name\":\"f2.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null},{\"id\":\"f3\",\"name\":\"f3.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]},\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "conversation:message.streamed:uuid-000083",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.streamed",
+       "occurred_at": "2026-09-01T10:02:15.000Z",
+       "payload_json": "{\"detail\":{\"text\":\"abcde\"},\"streamedMessage\":{\"id\":\"s1\",\"text\":\"abcde\",\"createdAt\":\"2026-09-01T10:02:10.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"itemType\":\"commentary\"},\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "batch:0",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.streamed",
+       "occurred_at": "2026-09-01T10:02:20.000Z",
+       "payload_json": "{\"detail\":{},\"streamedMessage\":{\"id\":\"s2\",\"text\":\"text of s2\",\"createdAt\":\"2026-09-01T10:02:18.000Z\",\"author\":\"assistant\",\"status\":\"streaming\",\"turnId\":\"t2\"},\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 11,
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000087",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "conversation.snapshot-updated",
+       "occurred_at": "2026-09-01T10:03:00.000Z",
+       "payload_json": "{\"detail\":{},\"changedMessages\":[{\"id\":\"s1\",\"text\":\"edited\",\"createdAt\":\"2026-09-01T10:02:10.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}],\"removedMessageIds\":[],\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 12,
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000089",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "conversation.snapshot-updated",
+       "occurred_at": "2026-09-01T10:03:01.000Z",
+       "payload_json": "{\"detail\":{},\"changedMessages\":[{\"id\":\"s1\",\"text\":\"edited again\",\"createdAt\":\"2026-09-01T10:02:10.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"},{\"id\":\"n1\",\"text\":\"text of n1\",\"createdAt\":\"2026-09-01T10:03:01.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"attachments\":[{\"id\":\"f9\",\"name\":\"f9.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}],\"removedMessageIds\":[],\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 13,
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000091",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "conversation.snapshot-updated",
+       "occurred_at": "2026-09-01T10:03:02.000Z",
+       "payload_json": "{\"detail\":{},\"changedMessages\":[],\"removedMessageIds\":[],\"activeTurnId\":\"t3\"}"
+      },
+      {
+       "sequence": 14,
+       "command_id": "chg:1",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.edited",
+       "occurred_at": "2026-09-01T10:03:03.000Z",
+       "payload_json": "{\"detail\":{\"by\":\"user\"},\"changedMessages\":[{\"id\":\"n1\",\"text\":\"edited by hand\",\"createdAt\":\"2026-09-01T10:03:01.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}],\"removedMessageIds\":[\"u2\"],\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 15,
+       "command_id": "chg:2",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.deleted",
+       "occurred_at": "2026-09-01T10:03:04.000Z",
+       "payload_json": "{\"detail\":{},\"changedMessages\":[],\"removedMessageIds\":[\"n2\"],\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 16,
+       "command_id": "chg:3",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "turn.completed",
+       "occurred_at": "2026-09-01T10:03:05.000Z",
+       "payload_json": "{\"detail\":{\"turnId\":\"t3\",\"status\":\"failed\"},\"changedMessages\":[],\"removedMessageIds\":[],\"activeTurnId\":null}"
+      },
+      {
+       "sequence": 17,
+       "command_id": "chg:4",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "turn.interrupted-by-restart",
+       "occurred_at": "2026-09-01T10:03:06.000Z",
+       "payload_json": "{\"detail\":{\"turnId\":\"t2\"},\"changedMessages\":[],\"removedMessageIds\":[],\"activeTurnId\":\"t4\"}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "app:1",
+       "first_sequence": 4,
+       "last_sequence": 4,
+       "result_json": "{\"revision\":4}"
+      },
+      {
+       "command_id": "batch:0",
+       "first_sequence": 10,
+       "last_sequence": 10,
+       "result_json": "{\"revision\":10}"
+      },
+      {
+       "command_id": "chg:1",
+       "first_sequence": 14,
+       "last_sequence": 14,
+       "result_json": "{\"revision\":14}"
+      },
+      {
+       "command_id": "chg:2",
+       "first_sequence": 15,
+       "last_sequence": 15,
+       "result_json": "{\"revision\":15}"
+      },
+      {
+       "command_id": "chg:3",
+       "first_sequence": 16,
+       "last_sequence": 16,
+       "result_json": "{\"revision\":16}"
+      },
+      {
+       "command_id": "chg:4",
+       "first_sequence": 17,
+       "last_sequence": 17,
+       "result_json": "{\"revision\":17}"
+      },
+      {
+       "command_id": "conv:2",
+       "first_sequence": 3,
+       "last_sequence": 3,
+       "result_json": "{\"revision\":3}"
+      },
+      {
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000087",
+       "first_sequence": 11,
+       "last_sequence": 11,
+       "result_json": "{\"revision\":11}"
+      },
+      {
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000089",
+       "first_sequence": 12,
+       "last_sequence": 12,
+       "result_json": "{\"revision\":12}"
+      },
+      {
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000091",
+       "first_sequence": 13,
+       "last_sequence": 13,
+       "result_json": "{\"revision\":13}"
+      },
+      {
+       "command_id": "conversation:message.streamed:uuid-000083",
+       "first_sequence": 9,
+       "last_sequence": 9,
+       "result_json": "{\"revision\":9}"
+      },
+      {
+       "command_id": "roster:1",
+       "first_sequence": 1,
+       "last_sequence": 1,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.changedMessages",
+    "params": {
+     "threadId": "th1",
+     "messages": [
+      {
+       "id": "n1",
+       "text": "edited by hand",
+       "createdAt": "2026-09-01T10:03:01.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2"
+      }
+     ]
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.changedMessages",
+    "params": {
+     "threadId": "th1",
+     "messages": [
+      {
+       "id": "n1",
+       "text": "different",
+       "createdAt": "2026-09-01T10:03:01.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "z9",
+       "text": "text of z9",
+       "createdAt": "2026-09-01T10:04:00.000Z",
+       "author": "user",
+       "status": "completed"
+      }
+     ]
+    },
+    "result": [
+     {
+      "id": "n1",
+      "text": "different",
+      "createdAt": "2026-09-01T10:03:01.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "turnId": "t2"
+     },
+     {
+      "id": "z9",
+      "text": "text of z9",
+      "createdAt": "2026-09-01T10:04:00.000Z",
+      "author": "user",
+      "status": "completed"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.changedMessages",
+    "params": {
+     "threadId": "th1",
+     "messages": [
+      {
+       "id": "n2",
+       "text": "text of n2",
+       "createdAt": "2026-09-01T10:03:02.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3"
+      }
+     ]
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.changedMessages",
+    "params": {
+     "threadId": "th1",
+     "messages": []
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.upsertProviderHistory",
+    "params": {
+     "activityId": "uuid-000103",
+     "commandId": "ph:1",
+     "agentId": "a1",
+     "threadId": "th1",
+     "message": {
+      "id": "p1",
+      "text": "imported",
+      "createdAt": "2026-09-01T10:05:00.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "turnId": "t5"
+     },
+     "now": "2026-09-01T10:05:00.000Z"
+    },
+    "result": 18
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.upsertProviderHistory",
+    "params": {
+     "activityId": "uuid-000105",
+     "commandId": "ph:2",
+     "agentId": "a1",
+     "threadId": "th1",
+     "message": {
+      "id": "p1",
+      "text": "imported",
+      "createdAt": "2026-09-01T10:05:00.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "turnId": "t5",
+      "attachments": [
+       {
+        "id": "f5",
+        "name": "f5.txt",
+        "size": 3,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null
+       }
+      ]
+     },
+     "now": "2026-09-01T10:05:01.000Z"
+    },
+    "result": 19
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.upsertProviderHistory",
+    "params": {
+     "activityId": "uuid-000105",
+     "commandId": "ph:3",
+     "agentId": "a1",
+     "threadId": "th1",
+     "message": {
+      "id": "p1",
+      "text": "imported",
+      "createdAt": "2026-09-01T10:05:00.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "turnId": "t5",
+      "attachments": [
+       {
+        "id": "f5",
+        "name": "f5.txt",
+        "size": 3,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null
+       }
+      ]
+     },
+     "now": "2026-09-01T10:05:02.000Z"
+    },
+    "result": 19
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.upsertProviderHistory",
+    "params": {
+     "activityId": "uuid-000107",
+     "commandId": "ph:4",
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": "t5",
+     "message": {
+      "id": "p1",
+      "text": "again",
+      "createdAt": "2026-09-01T10:05:00.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "turnId": "t5"
+     },
+     "now": "2026-09-01T10:05:03.000Z"
+    },
+    "result": 20
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.upsertProviderHistory",
+    "params": {
+     "activityId": "uuid-000109",
+     "commandId": "ph:5",
+     "agentId": "a1",
+     "threadId": "th1",
+     "activeTurnId": null,
+     "message": {
+      "id": "p1",
+      "text": "last",
+      "createdAt": "2026-09-01T10:05:00.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "turnId": "t5"
+     },
+     "now": "2026-09-01T10:05:04.000Z"
+    },
+    "result": 21
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.upsertProviderHistory",
+    "params": {
+     "agentId": "a2",
+     "threadId": "th1",
+     "message": {
+      "id": "p1",
+      "text": "imported",
+      "createdAt": "2026-09-01T10:05:00.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "turnId": "t5"
+     },
+     "commandId": "ph:6",
+     "now": "2026-09-01T10:05:05.000Z"
+    },
+    "result": {
+     "error": "Provider history thread belongs to another agent: th1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.upsertProviderHistory",
+    "params": {
+     "activityId": "uuid-000112",
+     "commandId": "ph:7",
+     "agentId": "a2",
+     "threadId": "th2",
+     "message": {
+      "id": "q1",
+      "text": "text of q1",
+      "createdAt": "2026-09-01T10:06:00.000Z",
+      "author": "user",
+      "status": "completed",
+      "turnId": "t6"
+     },
+     "now": "2026-09-01T10:06:00.000Z"
+    },
+    "result": 22
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.upsertProviderHistory",
+    "params": {
+     "agentId": "a2",
+     "threadId": "thX",
+     "message": {
+      "id": "q2",
+      "text": "text of q2",
+      "createdAt": "2026-09-01T10:06:01.000Z",
+      "author": "user",
+      "status": "completed"
+     },
+     "commandId": "ph:8",
+     "now": "2026-09-01T10:06:01.000Z"
+    },
+    "result": {
+     "error": "Unknown provider history thread: thX"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.upsertProviderHistory",
+    "params": {
+     "agentId": "a1",
+     "threadId": "th1",
+     "message": {
+      "id": "n2",
+      "text": "text of n2",
+      "createdAt": "2026-09-01T10:03:02.000Z",
+      "author": "user",
+      "status": "completed"
+     },
+     "commandId": "ph:9",
+     "now": "2026-09-01T10:06:02.000Z"
+    },
+    "result": 21
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_threads": [
+      {
+       "thread_id": "th1",
+       "agent_id": "a1",
+       "title": "Alpha",
+       "active_turn_id": null,
+       "last_event_sequence": 21
+      },
+      {
+       "thread_id": "th2",
+       "agent_id": "a2",
+       "title": "Beta",
+       "active_turn_id": null,
+       "last_event_sequence": 22
+      }
+     ],
+     "projection_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "a9",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "final_answer",
+       "created_at": "2026-09-01T10:00:30.000Z",
+       "ordinal": 2,
+       "message_json": "{\"id\":\"a9\",\"text\":\"text of a9\",\"createdAt\":\"2026-09-01T10:00:30.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"final_answer\"}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "n1",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:03:01.000Z",
+       "ordinal": 6,
+       "message_json": "{\"id\":\"n1\",\"text\":\"edited by hand\",\"createdAt\":\"2026-09-01T10:03:01.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"attachments\":[{\"id\":\"f9\",\"name\":\"f9.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}",
+       "last_event_sequence": 14,
+       "group_start": "2026-09-01T10:02:10.000Z",
+       "group_first": 4,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "p1",
+       "turn_id": "t5",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:05:00.000Z",
+       "ordinal": 7,
+       "message_json": "{\"id\":\"p1\",\"text\":\"last\",\"createdAt\":\"2026-09-01T10:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t5\",\"attachments\":[{\"id\":\"f5\",\"name\":\"f5.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}",
+       "last_event_sequence": 21,
+       "group_start": "2026-09-01T10:05:00.000Z",
+       "group_first": 7,
+       "group_id": "turn:t5",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "r1",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:00:09.000Z",
+       "ordinal": 1,
+       "message_json": "{\"id\":\"r1\",\"text\":\"done\",\"createdAt\":\"2026-09-01T10:00:09.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "s1",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "commentary",
+       "created_at": "2026-09-01T10:02:10.000Z",
+       "ordinal": 4,
+       "message_json": "{\"id\":\"s1\",\"text\":\"edited again\",\"createdAt\":\"2026-09-01T10:02:10.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"itemType\":\"commentary\"}",
+       "last_event_sequence": 12,
+       "group_start": "2026-09-01T10:02:10.000Z",
+       "group_first": 4,
+       "group_id": "turn:t2",
+       "turn_rank": 1
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "s2",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "streaming",
+       "item_type": null,
+       "created_at": "2026-09-01T10:02:18.000Z",
+       "ordinal": 5,
+       "message_json": "{\"id\":\"s2\",\"text\":\"text of s2\",\"createdAt\":\"2026-09-01T10:02:18.000Z\",\"author\":\"assistant\",\"status\":\"streaming\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 10,
+       "group_start": "2026-09-01T10:02:10.000Z",
+       "group_first": 4,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "u1",
+       "turn_id": "t1",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:00:00.000Z",
+       "ordinal": 0,
+       "message_json": "{\"id\":\"u1\",\"text\":\"text of u1\",\"createdAt\":\"2026-09-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"attachments\":[{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 0
+      },
+      {
+       "thread_id": "th2",
+       "message_id": "q1",
+       "turn_id": "t6",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:06:00.000Z",
+       "ordinal": 0,
+       "message_json": "{\"id\":\"q1\",\"text\":\"text of q1\",\"createdAt\":\"2026-09-01T10:06:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t6\"}",
+       "last_event_sequence": 22,
+       "group_start": "2026-09-01T10:06:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t6",
+       "turn_rank": 0
+      }
+     ],
+     "projection_turns": [
+      {
+       "turn_id": "t1",
+       "thread_id": "th1",
+       "provider_session_id": null,
+       "status": "completed",
+       "started_at": "2026-09-01T10:00:00.000Z",
+       "completed_at": "2026-09-01T10:01:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "turn_id": "t2",
+       "thread_id": "th1",
+       "provider_session_id": null,
+       "status": "interrupted",
+       "started_at": "2026-09-01T10:03:00.000Z",
+       "completed_at": "2026-09-01T10:03:06.000Z",
+       "last_event_sequence": 17
+      },
+      {
+       "turn_id": "t3",
+       "thread_id": "th1",
+       "provider_session_id": null,
+       "status": "failed",
+       "started_at": "2026-09-01T10:03:02.000Z",
+       "completed_at": "2026-09-01T10:03:05.000Z",
+       "last_event_sequence": 16
+      },
+      {
+       "turn_id": "t4",
+       "thread_id": "th1",
+       "provider_session_id": null,
+       "status": "interrupted",
+       "started_at": "2026-09-01T10:03:06.000Z",
+       "completed_at": "2026-09-01T10:03:06.000Z",
+       "last_event_sequence": 17
+      }
+     ],
+     "projection_thread_activities": [
+      {
+       "activity_id": "conversation.snapshot-updated:11",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "conversation.snapshot-updated",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:03:00.000Z",
+       "last_event_sequence": 11
+      },
+      {
+       "activity_id": "conversation.snapshot-updated:12",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "conversation.snapshot-updated",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:03:01.000Z",
+       "last_event_sequence": 12
+      },
+      {
+       "activity_id": "conversation.snapshot-updated:13",
+       "thread_id": "th1",
+       "turn_id": "t3",
+       "activity_type": "conversation.snapshot-updated",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:03:02.000Z",
+       "last_event_sequence": 13
+      },
+      {
+       "activity_id": "uuid-000070",
+       "thread_id": "th1",
+       "turn_id": "t1",
+       "activity_type": "turn.completed",
+       "payload_json": "{\"turnId\":\"t1\",\"status\":\"completed\"}",
+       "created_at": "2026-09-01T10:01:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "activity_id": "uuid-000073",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "message.appended",
+       "payload_json": "{\"why\":1}",
+       "created_at": "2026-09-01T10:02:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "activity_id": "uuid-000094",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "message.edited",
+       "payload_json": "{\"by\":\"user\"}",
+       "created_at": "2026-09-01T10:03:03.000Z",
+       "last_event_sequence": 14
+      },
+      {
+       "activity_id": "uuid-000096",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "message.deleted",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:03:04.000Z",
+       "last_event_sequence": 15
+      },
+      {
+       "activity_id": "uuid-000098",
+       "thread_id": "th1",
+       "turn_id": "t3",
+       "activity_type": "turn.completed",
+       "payload_json": "{\"turnId\":\"t3\",\"status\":\"failed\"}",
+       "created_at": "2026-09-01T10:03:05.000Z",
+       "last_event_sequence": 16
+      },
+      {
+       "activity_id": "uuid-000100",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "turn.interrupted-by-restart",
+       "payload_json": "{\"turnId\":\"t2\"}",
+       "created_at": "2026-09-01T10:03:06.000Z",
+       "last_event_sequence": 17
+      },
+      {
+       "activity_id": "uuid-000103",
+       "thread_id": "th1",
+       "turn_id": "t5",
+       "activity_type": "provider-history.message-imported",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:05:00.000Z",
+       "last_event_sequence": 18
+      },
+      {
+       "activity_id": "uuid-000105",
+       "thread_id": "th1",
+       "turn_id": "t5",
+       "activity_type": "provider-history.message-imported",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:05:00.000Z",
+       "last_event_sequence": 19
+      },
+      {
+       "activity_id": "uuid-000107",
+       "thread_id": "th1",
+       "turn_id": "t5",
+       "activity_type": "provider-history.message-imported",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:05:00.000Z",
+       "last_event_sequence": 20
+      },
+      {
+       "activity_id": "uuid-000109",
+       "thread_id": "th1",
+       "turn_id": "t5",
+       "activity_type": "provider-history.message-imported",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:05:00.000Z",
+       "last_event_sequence": 21
+      },
+      {
+       "activity_id": "uuid-000112",
+       "thread_id": "th2",
+       "turn_id": "t6",
+       "activity_type": "provider-history.message-imported",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:06:00.000Z",
+       "last_event_sequence": 22
+      }
+     ],
+     "projection_attachments": [
+      {
+       "attachment_id": "th1:n1:f9",
+       "owner_kind": "thread-message",
+       "owner_id": "th1:n1",
+       "name": "f9.txt",
+       "metadata_json": "{\"id\":\"f9\",\"name\":\"f9.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-09-01T10:03:01.000Z",
+       "last_event_sequence": 14
+      },
+      {
+       "attachment_id": "th1:p1:f5",
+       "owner_kind": "thread-message",
+       "owner_id": "th1:p1",
+       "name": "f5.txt",
+       "metadata_json": "{\"id\":\"f5\",\"name\":\"f5.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-09-01T10:05:00.000Z",
+       "last_event_sequence": 21
+      },
+      {
+       "attachment_id": "th1:u1:f1",
+       "owner_kind": "thread-message",
+       "owner_id": "th1:u1",
+       "name": "f1.txt",
+       "metadata_json": "{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-09-01T10:00:00.000Z",
+       "last_event_sequence": 3
+      }
+     ],
+     "agent_usage_activity": [],
+     "projection_deleted_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "n2",
+       "deleted_at": "2026-09-01T10:03:04.000Z"
+      }
+     ],
+     "projection_thread_summaries": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "conv:2",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "turn.completed",
+       "occurred_at": "2026-09-01T10:01:00.000Z",
+       "payload_json": "{\"detail\":{\"turnId\":\"t1\",\"status\":\"completed\"},\"snapshot\":{\"agentId\":\"a1\",\"threadId\":\"th1\",\"activeTurnId\":null,\"revision\":0,\"messages\":[{\"id\":\"u1\",\"text\":\"text of u1\",\"createdAt\":\"2026-09-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"attachments\":[{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]},{\"id\":\"r1\",\"text\":\"done\",\"createdAt\":\"2026-09-01T10:00:09.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"},{\"id\":\"a9\",\"text\":\"text of a9\",\"createdAt\":\"2026-09-01T10:00:30.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"final_answer\"}]},\"recovery\":{\"turnProviderSessionIds\":{\"t1\":null}}}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "app:1",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.appended",
+       "occurred_at": "2026-09-01T10:02:00.000Z",
+       "payload_json": "{\"detail\":{\"why\":1},\"appendedMessage\":{\"id\":\"u2\",\"text\":\"text of u2\",\"createdAt\":\"2026-09-01T10:02:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t2\",\"attachments\":[{\"id\":\"f2\",\"name\":\"f2.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null},{\"id\":\"f3\",\"name\":\"f3.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]},\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "conversation:message.streamed:uuid-000083",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.streamed",
+       "occurred_at": "2026-09-01T10:02:15.000Z",
+       "payload_json": "{\"detail\":{\"text\":\"abcde\"},\"streamedMessage\":{\"id\":\"s1\",\"text\":\"abcde\",\"createdAt\":\"2026-09-01T10:02:10.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"itemType\":\"commentary\"},\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "batch:0",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.streamed",
+       "occurred_at": "2026-09-01T10:02:20.000Z",
+       "payload_json": "{\"detail\":{},\"streamedMessage\":{\"id\":\"s2\",\"text\":\"text of s2\",\"createdAt\":\"2026-09-01T10:02:18.000Z\",\"author\":\"assistant\",\"status\":\"streaming\",\"turnId\":\"t2\"},\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 11,
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000087",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "conversation.snapshot-updated",
+       "occurred_at": "2026-09-01T10:03:00.000Z",
+       "payload_json": "{\"detail\":{},\"changedMessages\":[{\"id\":\"s1\",\"text\":\"edited\",\"createdAt\":\"2026-09-01T10:02:10.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}],\"removedMessageIds\":[],\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 12,
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000089",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "conversation.snapshot-updated",
+       "occurred_at": "2026-09-01T10:03:01.000Z",
+       "payload_json": "{\"detail\":{},\"changedMessages\":[{\"id\":\"s1\",\"text\":\"edited again\",\"createdAt\":\"2026-09-01T10:02:10.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"},{\"id\":\"n1\",\"text\":\"text of n1\",\"createdAt\":\"2026-09-01T10:03:01.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"attachments\":[{\"id\":\"f9\",\"name\":\"f9.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}],\"removedMessageIds\":[],\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 13,
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000091",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "conversation.snapshot-updated",
+       "occurred_at": "2026-09-01T10:03:02.000Z",
+       "payload_json": "{\"detail\":{},\"changedMessages\":[],\"removedMessageIds\":[],\"activeTurnId\":\"t3\"}"
+      },
+      {
+       "sequence": 14,
+       "command_id": "chg:1",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.edited",
+       "occurred_at": "2026-09-01T10:03:03.000Z",
+       "payload_json": "{\"detail\":{\"by\":\"user\"},\"changedMessages\":[{\"id\":\"n1\",\"text\":\"edited by hand\",\"createdAt\":\"2026-09-01T10:03:01.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}],\"removedMessageIds\":[\"u2\"],\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 15,
+       "command_id": "chg:2",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.deleted",
+       "occurred_at": "2026-09-01T10:03:04.000Z",
+       "payload_json": "{\"detail\":{},\"changedMessages\":[],\"removedMessageIds\":[\"n2\"],\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 16,
+       "command_id": "chg:3",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "turn.completed",
+       "occurred_at": "2026-09-01T10:03:05.000Z",
+       "payload_json": "{\"detail\":{\"turnId\":\"t3\",\"status\":\"failed\"},\"changedMessages\":[],\"removedMessageIds\":[],\"activeTurnId\":null}"
+      },
+      {
+       "sequence": 17,
+       "command_id": "chg:4",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "turn.interrupted-by-restart",
+       "occurred_at": "2026-09-01T10:03:06.000Z",
+       "payload_json": "{\"detail\":{\"turnId\":\"t2\"},\"changedMessages\":[],\"removedMessageIds\":[],\"activeTurnId\":\"t4\"}"
+      },
+      {
+       "sequence": 18,
+       "command_id": "ph:1",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-01T10:05:00.000Z",
+       "payload_json": "{\"detail\":{},\"importedMessage\":{\"id\":\"p1\",\"text\":\"imported\",\"createdAt\":\"2026-09-01T10:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t5\"}}"
+      },
+      {
+       "sequence": 19,
+       "command_id": "ph:2",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-01T10:05:00.000Z",
+       "payload_json": "{\"detail\":{},\"importedMessage\":{\"id\":\"p1\",\"text\":\"imported\",\"createdAt\":\"2026-09-01T10:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t5\",\"attachments\":[{\"id\":\"f5\",\"name\":\"f5.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}}"
+      },
+      {
+       "sequence": 20,
+       "command_id": "ph:4",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-01T10:05:00.000Z",
+       "payload_json": "{\"detail\":{},\"importedMessage\":{\"id\":\"p1\",\"text\":\"again\",\"createdAt\":\"2026-09-01T10:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t5\"},\"activeTurnId\":\"t5\"}"
+      },
+      {
+       "sequence": 21,
+       "command_id": "ph:5",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-01T10:05:00.000Z",
+       "payload_json": "{\"detail\":{},\"importedMessage\":{\"id\":\"p1\",\"text\":\"last\",\"createdAt\":\"2026-09-01T10:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t5\"},\"activeTurnId\":null}"
+      },
+      {
+       "sequence": 22,
+       "command_id": "ph:7",
+       "aggregate_type": "thread",
+       "aggregate_id": "th2",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-01T10:06:00.000Z",
+       "payload_json": "{\"detail\":{},\"importedMessage\":{\"id\":\"q1\",\"text\":\"text of q1\",\"createdAt\":\"2026-09-01T10:06:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t6\"}}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "app:1",
+       "first_sequence": 4,
+       "last_sequence": 4,
+       "result_json": "{\"revision\":4}"
+      },
+      {
+       "command_id": "batch:0",
+       "first_sequence": 10,
+       "last_sequence": 10,
+       "result_json": "{\"revision\":10}"
+      },
+      {
+       "command_id": "chg:1",
+       "first_sequence": 14,
+       "last_sequence": 14,
+       "result_json": "{\"revision\":14}"
+      },
+      {
+       "command_id": "chg:2",
+       "first_sequence": 15,
+       "last_sequence": 15,
+       "result_json": "{\"revision\":15}"
+      },
+      {
+       "command_id": "chg:3",
+       "first_sequence": 16,
+       "last_sequence": 16,
+       "result_json": "{\"revision\":16}"
+      },
+      {
+       "command_id": "chg:4",
+       "first_sequence": 17,
+       "last_sequence": 17,
+       "result_json": "{\"revision\":17}"
+      },
+      {
+       "command_id": "conv:2",
+       "first_sequence": 3,
+       "last_sequence": 3,
+       "result_json": "{\"revision\":3}"
+      },
+      {
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000087",
+       "first_sequence": 11,
+       "last_sequence": 11,
+       "result_json": "{\"revision\":11}"
+      },
+      {
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000089",
+       "first_sequence": 12,
+       "last_sequence": 12,
+       "result_json": "{\"revision\":12}"
+      },
+      {
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000091",
+       "first_sequence": 13,
+       "last_sequence": 13,
+       "result_json": "{\"revision\":13}"
+      },
+      {
+       "command_id": "conversation:message.streamed:uuid-000083",
+       "first_sequence": 9,
+       "last_sequence": 9,
+       "result_json": "{\"revision\":9}"
+      },
+      {
+       "command_id": "ph:1",
+       "first_sequence": 18,
+       "last_sequence": 18,
+       "result_json": "{\"revision\":18}"
+      },
+      {
+       "command_id": "ph:2",
+       "first_sequence": 19,
+       "last_sequence": 19,
+       "result_json": "{\"revision\":19}"
+      },
+      {
+       "command_id": "ph:4",
+       "first_sequence": 20,
+       "last_sequence": 20,
+       "result_json": "{\"revision\":20}"
+      },
+      {
+       "command_id": "ph:5",
+       "first_sequence": 21,
+       "last_sequence": 21,
+       "result_json": "{\"revision\":21}"
+      },
+      {
+       "command_id": "ph:7",
+       "first_sequence": 22,
+       "last_sequence": 22,
+       "result_json": "{\"revision\":22}"
+      },
+      {
+       "command_id": "roster:1",
+       "first_sequence": 1,
+       "last_sequence": 1,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.saveSummary",
+    "params": {
+     "id": "uuid-000114",
+     "threadId": "th2",
+     "throughMessageId": "q1",
+     "text": "Summary of th2",
+     "estimatedTokens": 12,
+     "createdAt": "2026-09-01T10:07:00.000Z",
+     "payloadJson": "{\"id\":\"uuid-000114\",\"threadId\":\"th2\",\"throughMessageId\":\"q1\",\"text\":\"Summary of th2\",\"estimatedTokens\":12,\"createdAt\":\"2026-09-01T10:07:00.000Z\"}"
+    },
+    "result": {
+     "id": "uuid-000114",
+     "threadId": "th2",
+     "throughMessageId": "q1",
+     "text": "Summary of th2",
+     "estimatedTokens": 12,
+     "createdAt": "2026-09-01T10:07:00.000Z"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.deleteHistory",
+    "params": {
+     "activityId": "uuid-000112",
+     "commandId": "conversation:conversation.history-deleted:uuid-000116",
+     "agentId": "a2",
+     "threadId": "th2",
+     "now": "2026-09-01T10:07:30.000Z"
+    },
+    "result": 24
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_threads": [
+      {
+       "thread_id": "th1",
+       "agent_id": "a1",
+       "title": "Alpha",
+       "active_turn_id": null,
+       "last_event_sequence": 21
+      },
+      {
+       "thread_id": "th2",
+       "agent_id": "a2",
+       "title": "Beta",
+       "active_turn_id": null,
+       "last_event_sequence": 24
+      }
+     ],
+     "projection_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "a9",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "final_answer",
+       "created_at": "2026-09-01T10:00:30.000Z",
+       "ordinal": 2,
+       "message_json": "{\"id\":\"a9\",\"text\":\"text of a9\",\"createdAt\":\"2026-09-01T10:00:30.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"final_answer\"}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "n1",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:03:01.000Z",
+       "ordinal": 6,
+       "message_json": "{\"id\":\"n1\",\"text\":\"edited by hand\",\"createdAt\":\"2026-09-01T10:03:01.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"attachments\":[{\"id\":\"f9\",\"name\":\"f9.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}",
+       "last_event_sequence": 14,
+       "group_start": "2026-09-01T10:02:10.000Z",
+       "group_first": 4,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "p1",
+       "turn_id": "t5",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:05:00.000Z",
+       "ordinal": 7,
+       "message_json": "{\"id\":\"p1\",\"text\":\"last\",\"createdAt\":\"2026-09-01T10:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t5\",\"attachments\":[{\"id\":\"f5\",\"name\":\"f5.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}",
+       "last_event_sequence": 21,
+       "group_start": "2026-09-01T10:05:00.000Z",
+       "group_first": 7,
+       "group_id": "turn:t5",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "r1",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:00:09.000Z",
+       "ordinal": 1,
+       "message_json": "{\"id\":\"r1\",\"text\":\"done\",\"createdAt\":\"2026-09-01T10:00:09.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "s1",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "commentary",
+       "created_at": "2026-09-01T10:02:10.000Z",
+       "ordinal": 4,
+       "message_json": "{\"id\":\"s1\",\"text\":\"edited again\",\"createdAt\":\"2026-09-01T10:02:10.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"itemType\":\"commentary\"}",
+       "last_event_sequence": 12,
+       "group_start": "2026-09-01T10:02:10.000Z",
+       "group_first": 4,
+       "group_id": "turn:t2",
+       "turn_rank": 1
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "s2",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "streaming",
+       "item_type": null,
+       "created_at": "2026-09-01T10:02:18.000Z",
+       "ordinal": 5,
+       "message_json": "{\"id\":\"s2\",\"text\":\"text of s2\",\"createdAt\":\"2026-09-01T10:02:18.000Z\",\"author\":\"assistant\",\"status\":\"streaming\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 10,
+       "group_start": "2026-09-01T10:02:10.000Z",
+       "group_first": 4,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "u1",
+       "turn_id": "t1",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-01T10:00:00.000Z",
+       "ordinal": 0,
+       "message_json": "{\"id\":\"u1\",\"text\":\"text of u1\",\"createdAt\":\"2026-09-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"attachments\":[{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-01T10:00:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 0
+      }
+     ],
+     "projection_turns": [
+      {
+       "turn_id": "t1",
+       "thread_id": "th1",
+       "provider_session_id": null,
+       "status": "completed",
+       "started_at": "2026-09-01T10:00:00.000Z",
+       "completed_at": "2026-09-01T10:01:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "turn_id": "t2",
+       "thread_id": "th1",
+       "provider_session_id": null,
+       "status": "interrupted",
+       "started_at": "2026-09-01T10:03:00.000Z",
+       "completed_at": "2026-09-01T10:03:06.000Z",
+       "last_event_sequence": 17
+      },
+      {
+       "turn_id": "t3",
+       "thread_id": "th1",
+       "provider_session_id": null,
+       "status": "failed",
+       "started_at": "2026-09-01T10:03:02.000Z",
+       "completed_at": "2026-09-01T10:03:05.000Z",
+       "last_event_sequence": 16
+      },
+      {
+       "turn_id": "t4",
+       "thread_id": "th1",
+       "provider_session_id": null,
+       "status": "interrupted",
+       "started_at": "2026-09-01T10:03:06.000Z",
+       "completed_at": "2026-09-01T10:03:06.000Z",
+       "last_event_sequence": 17
+      }
+     ],
+     "projection_thread_activities": [
+      {
+       "activity_id": "conversation.snapshot-updated:11",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "conversation.snapshot-updated",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:03:00.000Z",
+       "last_event_sequence": 11
+      },
+      {
+       "activity_id": "conversation.snapshot-updated:12",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "conversation.snapshot-updated",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:03:01.000Z",
+       "last_event_sequence": 12
+      },
+      {
+       "activity_id": "conversation.snapshot-updated:13",
+       "thread_id": "th1",
+       "turn_id": "t3",
+       "activity_type": "conversation.snapshot-updated",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:03:02.000Z",
+       "last_event_sequence": 13
+      },
+      {
+       "activity_id": "uuid-000070",
+       "thread_id": "th1",
+       "turn_id": "t1",
+       "activity_type": "turn.completed",
+       "payload_json": "{\"turnId\":\"t1\",\"status\":\"completed\"}",
+       "created_at": "2026-09-01T10:01:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "activity_id": "uuid-000073",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "message.appended",
+       "payload_json": "{\"why\":1}",
+       "created_at": "2026-09-01T10:02:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "activity_id": "uuid-000094",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "message.edited",
+       "payload_json": "{\"by\":\"user\"}",
+       "created_at": "2026-09-01T10:03:03.000Z",
+       "last_event_sequence": 14
+      },
+      {
+       "activity_id": "uuid-000096",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "message.deleted",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:03:04.000Z",
+       "last_event_sequence": 15
+      },
+      {
+       "activity_id": "uuid-000098",
+       "thread_id": "th1",
+       "turn_id": "t3",
+       "activity_type": "turn.completed",
+       "payload_json": "{\"turnId\":\"t3\",\"status\":\"failed\"}",
+       "created_at": "2026-09-01T10:03:05.000Z",
+       "last_event_sequence": 16
+      },
+      {
+       "activity_id": "uuid-000100",
+       "thread_id": "th1",
+       "turn_id": "t2",
+       "activity_type": "turn.interrupted-by-restart",
+       "payload_json": "{\"turnId\":\"t2\"}",
+       "created_at": "2026-09-01T10:03:06.000Z",
+       "last_event_sequence": 17
+      },
+      {
+       "activity_id": "uuid-000103",
+       "thread_id": "th1",
+       "turn_id": "t5",
+       "activity_type": "provider-history.message-imported",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:05:00.000Z",
+       "last_event_sequence": 18
+      },
+      {
+       "activity_id": "uuid-000105",
+       "thread_id": "th1",
+       "turn_id": "t5",
+       "activity_type": "provider-history.message-imported",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:05:00.000Z",
+       "last_event_sequence": 19
+      },
+      {
+       "activity_id": "uuid-000107",
+       "thread_id": "th1",
+       "turn_id": "t5",
+       "activity_type": "provider-history.message-imported",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:05:00.000Z",
+       "last_event_sequence": 20
+      },
+      {
+       "activity_id": "uuid-000109",
+       "thread_id": "th1",
+       "turn_id": "t5",
+       "activity_type": "provider-history.message-imported",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:05:00.000Z",
+       "last_event_sequence": 21
+      },
+      {
+       "activity_id": "uuid-000112",
+       "thread_id": "th2",
+       "turn_id": "t6",
+       "activity_type": "provider-history.message-imported",
+       "payload_json": "{}",
+       "created_at": "2026-09-01T10:06:00.000Z",
+       "last_event_sequence": 22
+      }
+     ],
+     "projection_attachments": [
+      {
+       "attachment_id": "th1:n1:f9",
+       "owner_kind": "thread-message",
+       "owner_id": "th1:n1",
+       "name": "f9.txt",
+       "metadata_json": "{\"id\":\"f9\",\"name\":\"f9.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-09-01T10:03:01.000Z",
+       "last_event_sequence": 14
+      },
+      {
+       "attachment_id": "th1:p1:f5",
+       "owner_kind": "thread-message",
+       "owner_id": "th1:p1",
+       "name": "f5.txt",
+       "metadata_json": "{\"id\":\"f5\",\"name\":\"f5.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-09-01T10:05:00.000Z",
+       "last_event_sequence": 21
+      },
+      {
+       "attachment_id": "th1:u1:f1",
+       "owner_kind": "thread-message",
+       "owner_id": "th1:u1",
+       "name": "f1.txt",
+       "metadata_json": "{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-09-01T10:00:00.000Z",
+       "last_event_sequence": 3
+      }
+     ],
+     "agent_usage_activity": [],
+     "projection_deleted_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "n2",
+       "deleted_at": "2026-09-01T10:03:04.000Z"
+      },
+      {
+       "thread_id": "th2",
+       "message_id": "q1",
+       "deleted_at": "2026-09-01T10:07:30.000Z"
+      }
+     ],
+     "projection_thread_summaries": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "conv:2",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "turn.completed",
+       "occurred_at": "2026-09-01T10:01:00.000Z",
+       "payload_json": "{\"detail\":{\"turnId\":\"t1\",\"status\":\"completed\"},\"snapshot\":{\"agentId\":\"a1\",\"threadId\":\"th1\",\"activeTurnId\":null,\"revision\":0,\"messages\":[{\"id\":\"u1\",\"text\":\"text of u1\",\"createdAt\":\"2026-09-01T10:00:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"attachments\":[{\"id\":\"f1\",\"name\":\"f1.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]},{\"id\":\"r1\",\"text\":\"done\",\"createdAt\":\"2026-09-01T10:00:09.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\"},{\"id\":\"a9\",\"text\":\"text of a9\",\"createdAt\":\"2026-09-01T10:00:30.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"itemType\":\"final_answer\"}]},\"recovery\":{\"turnProviderSessionIds\":{\"t1\":null}}}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "app:1",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.appended",
+       "occurred_at": "2026-09-01T10:02:00.000Z",
+       "payload_json": "{\"detail\":{\"why\":1},\"appendedMessage\":{\"id\":\"u2\",\"text\":\"text of u2\",\"createdAt\":\"2026-09-01T10:02:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t2\",\"attachments\":[{\"id\":\"f2\",\"name\":\"f2.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null},{\"id\":\"f3\",\"name\":\"f3.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]},\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "conversation:message.streamed:uuid-000083",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.streamed",
+       "occurred_at": "2026-09-01T10:02:15.000Z",
+       "payload_json": "{\"detail\":{\"text\":\"abcde\"},\"streamedMessage\":{\"id\":\"s1\",\"text\":\"abcde\",\"createdAt\":\"2026-09-01T10:02:10.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"itemType\":\"commentary\"},\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "batch:0",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.streamed",
+       "occurred_at": "2026-09-01T10:02:20.000Z",
+       "payload_json": "{\"detail\":{},\"streamedMessage\":{\"id\":\"s2\",\"text\":\"text of s2\",\"createdAt\":\"2026-09-01T10:02:18.000Z\",\"author\":\"assistant\",\"status\":\"streaming\",\"turnId\":\"t2\"},\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 11,
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000087",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "conversation.snapshot-updated",
+       "occurred_at": "2026-09-01T10:03:00.000Z",
+       "payload_json": "{\"detail\":{},\"changedMessages\":[{\"id\":\"s1\",\"text\":\"edited\",\"createdAt\":\"2026-09-01T10:02:10.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}],\"removedMessageIds\":[],\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 12,
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000089",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "conversation.snapshot-updated",
+       "occurred_at": "2026-09-01T10:03:01.000Z",
+       "payload_json": "{\"detail\":{},\"changedMessages\":[{\"id\":\"s1\",\"text\":\"edited again\",\"createdAt\":\"2026-09-01T10:02:10.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"},{\"id\":\"n1\",\"text\":\"text of n1\",\"createdAt\":\"2026-09-01T10:03:01.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"attachments\":[{\"id\":\"f9\",\"name\":\"f9.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}],\"removedMessageIds\":[],\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 13,
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000091",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "conversation.snapshot-updated",
+       "occurred_at": "2026-09-01T10:03:02.000Z",
+       "payload_json": "{\"detail\":{},\"changedMessages\":[],\"removedMessageIds\":[],\"activeTurnId\":\"t3\"}"
+      },
+      {
+       "sequence": 14,
+       "command_id": "chg:1",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.edited",
+       "occurred_at": "2026-09-01T10:03:03.000Z",
+       "payload_json": "{\"detail\":{\"by\":\"user\"},\"changedMessages\":[{\"id\":\"n1\",\"text\":\"edited by hand\",\"createdAt\":\"2026-09-01T10:03:01.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}],\"removedMessageIds\":[\"u2\"],\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 15,
+       "command_id": "chg:2",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "message.deleted",
+       "occurred_at": "2026-09-01T10:03:04.000Z",
+       "payload_json": "{\"detail\":{},\"changedMessages\":[],\"removedMessageIds\":[\"n2\"],\"activeTurnId\":\"t2\"}"
+      },
+      {
+       "sequence": 16,
+       "command_id": "chg:3",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "turn.completed",
+       "occurred_at": "2026-09-01T10:03:05.000Z",
+       "payload_json": "{\"detail\":{\"turnId\":\"t3\",\"status\":\"failed\"},\"changedMessages\":[],\"removedMessageIds\":[],\"activeTurnId\":null}"
+      },
+      {
+       "sequence": 17,
+       "command_id": "chg:4",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "turn.interrupted-by-restart",
+       "occurred_at": "2026-09-01T10:03:06.000Z",
+       "payload_json": "{\"detail\":{\"turnId\":\"t2\"},\"changedMessages\":[],\"removedMessageIds\":[],\"activeTurnId\":\"t4\"}"
+      },
+      {
+       "sequence": 18,
+       "command_id": "ph:1",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-01T10:05:00.000Z",
+       "payload_json": "{\"detail\":{},\"importedMessage\":{\"id\":\"p1\",\"text\":\"imported\",\"createdAt\":\"2026-09-01T10:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t5\"}}"
+      },
+      {
+       "sequence": 19,
+       "command_id": "ph:2",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-01T10:05:00.000Z",
+       "payload_json": "{\"detail\":{},\"importedMessage\":{\"id\":\"p1\",\"text\":\"imported\",\"createdAt\":\"2026-09-01T10:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t5\",\"attachments\":[{\"id\":\"f5\",\"name\":\"f5.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}}"
+      },
+      {
+       "sequence": 20,
+       "command_id": "ph:4",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-01T10:05:00.000Z",
+       "payload_json": "{\"detail\":{},\"importedMessage\":{\"id\":\"p1\",\"text\":\"again\",\"createdAt\":\"2026-09-01T10:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t5\"},\"activeTurnId\":\"t5\"}"
+      },
+      {
+       "sequence": 21,
+       "command_id": "ph:5",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-01T10:05:00.000Z",
+       "payload_json": "{\"detail\":{},\"importedMessage\":{\"id\":\"p1\",\"text\":\"last\",\"createdAt\":\"2026-09-01T10:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t5\"},\"activeTurnId\":null}"
+      },
+      {
+       "sequence": 22,
+       "command_id": "ph:7",
+       "aggregate_type": "thread",
+       "aggregate_id": "th2",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-01T10:06:00.000Z",
+       "payload_json": "{\"detail\":{},\"changedMessages\":[]}"
+      },
+      {
+       "sequence": 24,
+       "command_id": "conversation:conversation.history-deleted:uuid-000116",
+       "aggregate_type": "thread",
+       "aggregate_id": "th2",
+       "event_type": "conversation.history-deleted",
+       "occurred_at": "2026-09-01T10:07:30.000Z",
+       "payload_json": "{\"detail\":{},\"changedMessages\":[],\"removedMessageIds\":[],\"activeTurnId\":null}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "app:1",
+       "first_sequence": 4,
+       "last_sequence": 4,
+       "result_json": "{\"revision\":4}"
+      },
+      {
+       "command_id": "batch:0",
+       "first_sequence": 10,
+       "last_sequence": 10,
+       "result_json": "{\"revision\":10}"
+      },
+      {
+       "command_id": "chg:1",
+       "first_sequence": 14,
+       "last_sequence": 14,
+       "result_json": "{\"revision\":14}"
+      },
+      {
+       "command_id": "chg:2",
+       "first_sequence": 15,
+       "last_sequence": 15,
+       "result_json": "{\"revision\":15}"
+      },
+      {
+       "command_id": "chg:3",
+       "first_sequence": 16,
+       "last_sequence": 16,
+       "result_json": "{\"revision\":16}"
+      },
+      {
+       "command_id": "chg:4",
+       "first_sequence": 17,
+       "last_sequence": 17,
+       "result_json": "{\"revision\":17}"
+      },
+      {
+       "command_id": "conv:2",
+       "first_sequence": 3,
+       "last_sequence": 3,
+       "result_json": "{\"revision\":3}"
+      },
+      {
+       "command_id": "conversation:conversation.history-deleted:uuid-000116",
+       "first_sequence": 24,
+       "last_sequence": 24,
+       "result_json": "24"
+      },
+      {
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000087",
+       "first_sequence": 11,
+       "last_sequence": 11,
+       "result_json": "{\"revision\":11}"
+      },
+      {
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000089",
+       "first_sequence": 12,
+       "last_sequence": 12,
+       "result_json": "{\"revision\":12}"
+      },
+      {
+       "command_id": "conversation:conversation.snapshot-updated:uuid-000091",
+       "first_sequence": 13,
+       "last_sequence": 13,
+       "result_json": "{\"revision\":13}"
+      },
+      {
+       "command_id": "conversation:message.streamed:uuid-000083",
+       "first_sequence": 9,
+       "last_sequence": 9,
+       "result_json": "{\"revision\":9}"
+      },
+      {
+       "command_id": "ph:1",
+       "first_sequence": 18,
+       "last_sequence": 18,
+       "result_json": "{\"revision\":18}"
+      },
+      {
+       "command_id": "ph:2",
+       "first_sequence": 19,
+       "last_sequence": 19,
+       "result_json": "{\"revision\":19}"
+      },
+      {
+       "command_id": "ph:4",
+       "first_sequence": 20,
+       "last_sequence": 20,
+       "result_json": "{\"revision\":20}"
+      },
+      {
+       "command_id": "ph:5",
+       "first_sequence": 21,
+       "last_sequence": 21,
+       "result_json": "{\"revision\":21}"
+      },
+      {
+       "command_id": "ph:7",
+       "first_sequence": 22,
+       "last_sequence": 22,
+       "result_json": "{\"revision\":22}"
+      },
+      {
+       "command_id": "roster:1",
+       "first_sequence": 1,
+       "last_sequence": 1,
+       "result_json": "null"
+      }
+     ]
+    }
+   }
+  ]
  }
 ]

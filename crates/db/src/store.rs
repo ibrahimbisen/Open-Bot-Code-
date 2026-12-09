@@ -51,6 +51,31 @@ pub struct EventInput {
 pub struct CodeBotDb {
     pub path: PathBuf,
     conn: Connection,
+    /// Remembered sequence of the last streamed event per (thread, event type, message), like the TS writer's map.
+    pub streamed_events: std::cell::RefCell<StreamedEvents>,
+}
+
+/// At most 1024 entries; the oldest set goes first (`StreamedEventSequences`).
+#[derive(Default)]
+pub struct StreamedEvents {
+    entries: std::collections::HashMap<String, (u64, i64)>,
+    counter: u64,
+}
+
+impl StreamedEvents {
+    pub fn get(&self, key: &str) -> Option<i64> {
+        self.entries.get(key).map(|(_, sequence)| *sequence)
+    }
+
+    pub fn set(&mut self, key: String, sequence: i64) {
+        self.counter += 1;
+        self.entries.insert(key, (self.counter, sequence));
+        if self.entries.len() > 1024
+            && let Some(oldest) = self.entries.iter().min_by_key(|(_, (order, _))| *order).map(|(k, _)| k.clone())
+        {
+            self.entries.remove(&oldest);
+        }
+    }
 }
 
 impl CodeBotDb {
@@ -90,7 +115,7 @@ impl CodeBotDb {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
         }
-        Ok(CodeBotDb { path, conn })
+        Ok(CodeBotDb { path, conn, streamed_events: Default::default() })
     }
 
     fn configure(conn: &Connection, closed_cleanly: bool, options: &MigrationOptions) -> Result<()> {

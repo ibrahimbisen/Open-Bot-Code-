@@ -69,6 +69,14 @@ pub const METHODS: &[&str] = &[
     "db:threads.storage.placementPage",
     "db:threads.history.read",
     "db:threads.history.turnTrace",
+    "db:threads.writer.persistConversation",
+    "db:threads.writer.persistStreamingMessage",
+    "db:threads.writer.persistStreamingMessages",
+    "db:threads.writer.appendMessage",
+    "db:threads.writer.changedMessages",
+    "db:threads.writer.persistChanges",
+    "db:threads.writer.deleteHistory",
+    "db:threads.writer.upsertProviderHistory",
     "db:usage.collectionStartedAt",
     "db:usage.reroute",
     "db:usage.turnModel",
@@ -730,7 +738,7 @@ fn threads_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             let p: P = params(input)?;
             to_json(&summaries.latest(&p.thread_id)?)
         }
-        other if other.starts_with("sessions.") || other.starts_with("storage.") || other.starts_with("history.") => {
+        other if other.starts_with("sessions.") || other.starts_with("storage.") || other.starts_with("history.") || other.starts_with("writer.") => {
             thread_misc_call(db, other, input)
         }
         other => thread_messages_call(db, other, input),
@@ -779,7 +787,27 @@ fn thread_messages_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
 
 /// Thread piece 3 (WIP, not routed from TypeScript yet): provider sessions, storage queries, agent history.
 fn thread_misc_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
+    use crate::conversation_writer as cw;
     use crate::thread_misc as tm;
+    if let Some(write) = op.strip_prefix("writer.") {
+        return match write {
+            "persistConversation" => Ok(cw::persist_conversation(db, input)?),
+            "persistStreamingMessage" => to_json(&cw::persist_streaming_message(db, input)?),
+            "persistStreamingMessages" => {
+                let inputs = input.get("inputs").and_then(Value::as_array).cloned().unwrap_or_default();
+                Ok(cw::persist_streaming_messages(db, &inputs)?)
+            }
+            "appendMessage" => to_json(&cw::append_conversation_message(db, input)?),
+            "changedMessages" => {
+                let messages = input.get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
+                to_json(&cw::changed_conversation_messages(db, input.get("threadId").and_then(Value::as_str).unwrap_or(""), &messages)?)
+            }
+            "persistChanges" => to_json(&cw::persist_conversation_changes(db, input)?),
+            "deleteHistory" => to_json(&cw::delete_thread_history(db, input)?),
+            "upsertProviderHistory" => to_json(&cw::upsert_provider_history_message(db, input)?),
+            _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.{op}"), reason: None }),
+        };
+    }
     #[derive(Deserialize, Default)]
     #[serde(rename_all = "camelCase", default)]
     struct P {

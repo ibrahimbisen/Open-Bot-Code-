@@ -15,15 +15,9 @@ import { commitRemember } from "../../backend/agent-memory-backend";
 import { AgentMemoryStore } from "../../backend/agent-memory-store";
 import { CodeBotDatabase } from "../../backend/codebot-database";
 import { recordUsageMessage, type UsageSample } from "../../backend/database/agent-usage";
-import {
-  recordDeletedThreadHistory,
-  recordDeletedThreadMessage,
-} from "../../backend/database/deleted-thread-messages";
-import {
-  storagePlacementPage,
-  storageThreads,
-  storageThreadSize,
-} from "../../backend/database/storage-usage-queries";
+import { CONVERSATION_UPDATED } from "../../backend/database/conversation-writer";
+import { recordDeletedThreadHistory, recordDeletedThreadMessage } from "../../backend/database/deleted-thread-messages";
+import { storagePlacementPage, storageThreadSize, storageThreads } from "../../backend/database/storage-usage-queries";
 import { refreshThreadOrder } from "../../backend/database/thread-message-order";
 import { usageRecordParams } from "./db-usage";
 
@@ -984,7 +978,10 @@ async function threadMessagesScenario(): Promise<Scenario> {
     const events: [string, unknown][] = [
       [
         "thread.snapshot",
-        { detail: {}, snapshot: { agentId: "ag", threadId: "th1", activeTurnId: null, revision: 3, messages: [m("m1"), m("m3")] } },
+        {
+          detail: {},
+          snapshot: { agentId: "ag", threadId: "th1", activeTurnId: null, revision: 3, messages: [m("m1"), m("m3")] },
+        },
       ],
       ["thread.appended", { detail: {}, appendedMessage: m("m3"), activeTurnId: null }],
       ["thread.changed", { changedMessages: [m("m3"), m("m2")], removedMessageIds: [] }],
@@ -1015,8 +1012,10 @@ async function threadMessagesScenario(): Promise<Scenario> {
         at("14:31:00"),
       );
     }
-    recorder.callEffect("db:threads.recordDeletedMessage", { threadId: "th1", messageId: "m3", deletedAt: at("15:00:00") }, () =>
-      recordDeletedThreadMessage(database.connection, "th1", "m3", at("15:00:00")),
+    recorder.callEffect(
+      "db:threads.recordDeletedMessage",
+      { threadId: "th1", messageId: "m3", deletedAt: at("15:00:00") },
+      () => recordDeletedThreadMessage(database.connection, "th1", "m3", at("15:00:00")),
     );
     recorder.dump({
       projection_deleted_thread_messages: THREAD_MESSAGE_TABLES.projection_deleted_thread_messages,
@@ -1025,14 +1024,18 @@ async function threadMessagesScenario(): Promise<Scenario> {
       projection_thread_read_baselines: THREAD_MESSAGE_TABLES.projection_thread_read_baselines,
       orchestration_events: THREAD_MESSAGE_TABLES.orchestration_events,
     });
-    recorder.callEffect("db:threads.recordDeletedMessage", { threadId: "th1", messageId: "m6", deletedAt: at("15:01:00") }, () =>
-      recordDeletedThreadMessage(database.connection, "th1", "m6", at("15:01:00")),
+    recorder.callEffect(
+      "db:threads.recordDeletedMessage",
+      { threadId: "th1", messageId: "m6", deletedAt: at("15:01:00") },
+      () => recordDeletedThreadMessage(database.connection, "th1", "m6", at("15:01:00")),
     );
     recorder.callEffect("db:threads.recordDeletedHistory", { threadId: "th1", deletedAt: at("15:02:00") }, () =>
       recordDeletedThreadHistory(database.connection, "th1", at("15:02:00")),
     );
     recorder.dump(THREAD_MESSAGE_TABLES);
-    recorder.call("db:threads.deletedIds", { threadId: "th1" }, () => [...database.deletedConversationMessageIds("th1")]);
+    recorder.call("db:threads.deletedIds", { threadId: "th1" }, () => [
+      ...database.deletedConversationMessageIds("th1"),
+    ]);
     recorder.call("db:threads.messageIds", { threadId: "th1" }, () => database.threadMessageIds("th1"));
     return { name: "thread-messages", steps: recorder.steps };
   } finally {
@@ -1244,6 +1247,431 @@ async function threadMiscScenario(): Promise<Scenario> {
   }
 }
 
+const WRITER_TABLES = {
+  projection_threads:
+    "SELECT thread_id, agent_id, title, active_turn_id, last_event_sequence FROM projection_threads ORDER BY thread_id",
+  projection_thread_messages:
+    "SELECT thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence, group_start, group_first, group_id, turn_rank FROM projection_thread_messages ORDER BY thread_id, message_id",
+  projection_turns:
+    "SELECT turn_id, thread_id, provider_session_id, status, started_at, completed_at, last_event_sequence FROM projection_turns ORDER BY turn_id",
+  projection_thread_activities:
+    "SELECT activity_id, thread_id, turn_id, activity_type, payload_json, created_at, last_event_sequence FROM projection_thread_activities ORDER BY activity_id",
+  projection_attachments:
+    "SELECT attachment_id, owner_kind, owner_id, name, metadata_json, created_at, last_event_sequence FROM projection_attachments ORDER BY attachment_id",
+  agent_usage_activity:
+    "SELECT agent_id, activity_id, turn_id, provider, model, kind, occurred_at FROM agent_usage_activity ORDER BY agent_id, activity_id",
+  projection_deleted_thread_messages:
+    "SELECT thread_id, message_id, deleted_at FROM projection_deleted_thread_messages ORDER BY thread_id, message_id",
+  projection_thread_summaries:
+    "SELECT summary_id, thread_id, through_message_id, summary_text, estimated_tokens, created_at, last_event_sequence FROM projection_thread_summaries ORDER BY summary_id",
+  orchestration_events:
+    "SELECT sequence, command_id, aggregate_type, aggregate_id, event_type, CASE WHEN aggregate_type = 'thread' THEN occurred_at END AS occurred_at, payload_json FROM orchestration_events ORDER BY sequence",
+  orchestration_command_receipts:
+    "SELECT command_id, first_sequence, last_sequence, result_json FROM orchestration_command_receipts ORDER BY command_id",
+};
+
+async function writerScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const recorder = new Recorder(database);
+    const at = (time: string) => `2026-09-01T${time}.000Z`;
+    const tick = (time: string) => {
+      vi.setSystemTime(new Date(at(time)));
+      return at(time);
+    };
+    const a1 = agent("a1", "Alpha", { provider: "claude", model: "claude-sonnet-5-5", threadId: "th1" });
+    const a2 = agent("a2", "Beta", { provider: "codex", model: "gpt-5", threadId: "th2" });
+    recorder.callEffect(
+      "db:roster.replace",
+      {
+        commandId: "roster:1",
+        agentsJson: [JSON.stringify(a1), JSON.stringify(a2)],
+        eventType: "agents.synced",
+        payloadJson: JSON.stringify({ agents: [a1, a2] }),
+      },
+      () => database.replaceAgents("roster:1", [a1, a2] as never, "agents.synced"),
+    );
+    const newest = () => {
+      const activity = database.connection
+        .prepare("SELECT activity_id FROM projection_thread_activities ORDER BY rowid DESC LIMIT 1")
+        .get() as { activity_id: string } | undefined;
+      const command = database.connection
+        .prepare("SELECT command_id FROM orchestration_events ORDER BY sequence DESC LIMIT 1")
+        .get() as { command_id: string } | undefined;
+      return { activityId: activity?.activity_id ?? "", commandId: command?.command_id ?? "" };
+    };
+    const message = (id: string, author: string, time: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      text: `text of ${id}`,
+      createdAt: at(time),
+      author,
+      status: "completed",
+      ...extra,
+    });
+    const file = (id: string) => ({
+      id,
+      name: `${id}.txt`,
+      size: 3,
+      kind: "file",
+      mimeType: "text/plain",
+      previewKind: "text",
+      previewUrl: null,
+    });
+    const snapshot = (
+      agentId: string,
+      threadId: string,
+      activeTurnId: string | null,
+      messages: unknown[],
+      revision = 0,
+    ) => ({
+      agentId,
+      threadId,
+      activeTurnId,
+      revision,
+      messages,
+    });
+    /** Runs a TS write and records the Rust call with the ids and time TS made. */
+    const record = <T>(method: string, now: string, params: Record<string, unknown>, run: () => T, ids = true) => {
+      let result: unknown;
+      try {
+        result = json(run());
+      } catch (error) {
+        result = { error: error instanceof Error ? error.message : String(error) };
+      }
+      recorder.steps.push({
+        kind: "call",
+        method,
+        params: ids ? { ...newest(), ...params, now } : { ...params, now },
+        result,
+      });
+      return result;
+    };
+    const dump = () => recorder.dump(WRITER_TABLES);
+
+    // persistConversation: first snapshot, then a completed turn with a removed message.
+    let now = tick("10:00:00");
+    const turn1 = [
+      message("u1", "user", "10:00:00", { turnId: "t1", attachments: [file("f1")] }),
+      message("c1", "assistant", "10:00:05", { turnId: "t1", itemType: "commentary" }),
+      message("r1", "assistant", "10:00:09", { turnId: "t1", status: "streaming" }),
+    ];
+    const first = snapshot("a1", "th1", "t1", turn1);
+    record(
+      "db:threads.writer.persistConversation",
+      now,
+      { snapshot: first, eventType: "turn.started", payload: { turnId: "t1" }, commandId: "conv:1" },
+      () => database.persistConversation(first as never, "turn.started", { turnId: "t1" }, "conv:1"),
+    );
+    dump();
+    now = tick("10:01:00");
+    const second = snapshot("a1", "th1", null, [
+      turn1[0],
+      message("r1", "assistant", "10:00:09", { turnId: "t1", text: "done" }),
+      message("a9", "assistant", "10:00:30", { turnId: "t1", itemType: "final_answer" }),
+    ]);
+    record(
+      "db:threads.writer.persistConversation",
+      now,
+      {
+        snapshot: second,
+        eventType: "turn.completed",
+        payload: { turnId: "t1", status: "completed" },
+        commandId: "conv:2",
+      },
+      () =>
+        database.persistConversation(
+          second as never,
+          "turn.completed",
+          { turnId: "t1", status: "completed" },
+          "conv:2",
+        ),
+    );
+    // Replaying a command id returns the stored revision and changes nothing.
+    record(
+      "db:threads.writer.persistConversation",
+      now,
+      {
+        snapshot: second,
+        eventType: "turn.completed",
+        payload: { turnId: "t1", status: "completed" },
+        commandId: "conv:2",
+      },
+      () =>
+        database.persistConversation(
+          second as never,
+          "turn.completed",
+          { turnId: "t1", status: "completed" },
+          "conv:2",
+        ),
+    );
+    // No thread: returned unchanged. Unknown agent: error.
+    const none = snapshot("a1", null as never, null, []);
+    record(
+      "db:threads.writer.persistConversation",
+      now,
+      { snapshot: none, eventType: "x", payload: {}, commandId: "n" },
+      () => database.persistConversation(none as never, "x", {}, "n"),
+    );
+    const stranger = snapshot("ghost", "th1", null, [message("g1", "user", "10:01:30")]);
+    record(
+      "db:threads.writer.persistConversation",
+      now,
+      { snapshot: stranger, eventType: "x", payload: {}, commandId: "ghost:1" },
+      () => database.persistConversation(stranger as never, "x", {}, "ghost:1"),
+      false,
+    );
+    dump();
+
+    // appendConversationMessage.
+    now = tick("10:02:00");
+    const appended = message("u2", "user", "10:02:00", { turnId: "t2", attachments: [file("f2"), file("f3")] });
+    record(
+      "db:threads.writer.appendMessage",
+      now,
+      {
+        agentId: "a1",
+        threadId: "th1",
+        activeTurnId: "t2",
+        message: appended,
+        eventType: "message.appended",
+        detail: { why: 1 },
+        commandId: "app:1",
+      },
+      () =>
+        database.appendConversationMessage({
+          agentId: "a1",
+          threadId: "th1",
+          activeTurnId: "t2",
+          message: appended as never,
+          eventType: "message.appended",
+          detail: { why: 1 },
+          commandId: "app:1",
+        }),
+    );
+    record(
+      "db:threads.writer.appendMessage",
+      now,
+      {
+        agentId: "a2",
+        threadId: "th1",
+        activeTurnId: null,
+        message: appended,
+        eventType: "message.appended",
+        commandId: "app:2",
+      },
+      () =>
+        database.appendConversationMessage({
+          agentId: "a2",
+          threadId: "th1",
+          activeTurnId: null,
+          message: appended as never,
+          eventType: "message.appended",
+          commandId: "app:2",
+        }),
+      false,
+    );
+    dump();
+
+    // Streaming: the same message several times (older streamed events are superseded), a key change, a batch.
+    const stream = (text: string, time: string, extra: Record<string, unknown> = {}) => {
+      now = tick(time);
+      const input = {
+        snapshot: snapshot("a1", "th1", "t2", [
+          appended,
+          message("s1", "assistant", "10:02:10", { turnId: "t2", status: "streaming", text, ...extra }),
+        ]),
+        messageId: "s1",
+        eventType: "message.streamed",
+        detail: { text },
+      };
+      record("db:threads.writer.persistStreamingMessage", now, { ...input }, () =>
+        database.persistStreamingMessage(input as never),
+      );
+    };
+    stream("a", "10:02:11");
+    stream("ab", "10:02:12");
+    stream("abc", "10:02:13");
+    stream("abcd", "10:02:14", { itemType: "commentary" });
+    stream("abcde", "10:02:15", { itemType: "commentary", status: "completed" });
+    const missing = {
+      snapshot: snapshot("a1", "th1", "t2", [appended]),
+      messageId: "absent",
+      eventType: "message.streamed",
+    };
+    record("db:threads.writer.persistStreamingMessage", now, { ...missing }, () =>
+      database.persistStreamingMessage(missing as never),
+    );
+    now = tick("10:02:20");
+    const batch = [
+      {
+        snapshot: snapshot("a1", "th1", "t2", [
+          message("s2", "assistant", "10:02:18", { turnId: "t2", status: "streaming" }),
+        ]),
+        messageId: "s2",
+        eventType: "message.streamed",
+      },
+      {
+        snapshot: snapshot("ghost", "th1", "t2", [message("s3", "assistant", "10:02:19", { turnId: "t2" })]),
+        messageId: "s3",
+        eventType: "message.streamed",
+      },
+    ];
+    recorder.steps.push({
+      kind: "call",
+      method: "db:threads.writer.persistStreamingMessages",
+      params: { inputs: batch.map((input, index) => ({ ...input, now, commandId: `batch:${index}` })) },
+      result: json(
+        database
+          .persistStreamingMessages(batch.map((input, index) => ({ ...input, commandId: `batch:${index}` })) as never)
+          .map((entry) => ("error" in entry ? { error: (entry.error as Error).message } : entry)),
+      ),
+    });
+    dump();
+
+    // persistConversationChanges: generated command ids supersede each other; deletions and removals.
+    const change = (extra: Record<string, unknown>, ids = true) => {
+      const input = {
+        agentId: "a1",
+        threadId: "th1",
+        activeTurnId: "t2",
+        eventType: CONVERSATION_UPDATED,
+        changedMessages: [] as unknown[],
+        ...extra,
+      };
+      const result = record(
+        "db:threads.writer.persistChanges",
+        now,
+        { ...input, commandIdGiven: "commandId" in input },
+        () => database.persistConversationChanges(input as never),
+      );
+      return result;
+    };
+    now = tick("10:03:00");
+    change({ changedMessages: [message("s1", "assistant", "10:02:10", { turnId: "t2", text: "edited" })] });
+    now = tick("10:03:01");
+    change({
+      changedMessages: [
+        message("s1", "assistant", "10:02:10", { turnId: "t2", text: "edited again" }),
+        message("n1", "assistant", "10:03:01", { turnId: "t2", attachments: [file("f9")] }),
+      ],
+    });
+    now = tick("10:03:02");
+    change({ changedMessages: [message("n2", "user", "10:03:02", { turnId: "t3" })], activeTurnId: "t3" });
+    now = tick("10:03:03");
+    change({
+      eventType: "message.edited",
+      changedMessages: [message("n1", "assistant", "10:03:01", { turnId: "t2", text: "edited by hand" })],
+      removedMessageIds: ["u2"],
+      detail: { by: "user" },
+      commandId: "chg:1",
+    });
+    now = tick("10:03:04");
+    change({
+      eventType: "message.deleted",
+      changedMessages: [message("n2", "user", "10:03:02", { turnId: "t3", text: "deleted soon" })],
+      deletedMessageIds: ["n2"],
+      commandId: "chg:2",
+    });
+    now = tick("10:03:05");
+    change({
+      eventType: "turn.completed",
+      activeTurnId: null,
+      detail: { turnId: "t3", status: "failed" },
+      commandId: "chg:3",
+    });
+    now = tick("10:03:06");
+    change({
+      eventType: "turn.interrupted-by-restart",
+      activeTurnId: "t4",
+      detail: { turnId: "t2" },
+      commandId: "chg:4",
+    });
+    change({ agentId: "a2", eventType: "x", commandId: "chg:5" }, false);
+    dump();
+    for (const messages of [
+      [message("n1", "assistant", "10:03:01", { turnId: "t2", text: "edited by hand" })],
+      [message("n1", "assistant", "10:03:01", { turnId: "t2", text: "different" }), message("z9", "user", "10:04:00")],
+      [message("n2", "user", "10:03:02", { turnId: "t3" })],
+      [],
+    ])
+      recorder.call("db:threads.writer.changedMessages", { threadId: "th1", messages }, () =>
+        database.changedConversationMessages("th1", messages as never),
+      );
+
+    // upsertProviderHistoryMessage: new, merged, unchanged, with activeTurnId, deleted, wrong thread.
+    const imported = (extra: Record<string, unknown> = {}) =>
+      message("p1", "assistant", "10:05:00", { turnId: "t5", text: "imported", ...extra });
+    const upsert = (input: Record<string, unknown>, time: string, ids = true) => {
+      now = tick(time);
+      return record(
+        "db:threads.writer.upsertProviderHistory",
+        now,
+        input,
+        () => database.upsertProviderHistoryMessage(input as never),
+        ids,
+      );
+    };
+    upsert({ agentId: "a1", threadId: "th1", message: imported(), commandId: "ph:1" }, "10:05:00");
+    upsert(
+      { agentId: "a1", threadId: "th1", message: imported({ attachments: [file("f5")] }), commandId: "ph:2" },
+      "10:05:01",
+    );
+    upsert(
+      { agentId: "a1", threadId: "th1", message: imported({ attachments: [file("f5")] }), commandId: "ph:3" },
+      "10:05:02",
+    );
+    upsert(
+      { agentId: "a1", threadId: "th1", activeTurnId: "t5", message: imported({ text: "again" }), commandId: "ph:4" },
+      "10:05:03",
+    );
+    upsert(
+      { agentId: "a1", threadId: "th1", activeTurnId: null, message: imported({ text: "last" }), commandId: "ph:5" },
+      "10:05:04",
+    );
+    upsert({ agentId: "a2", threadId: "th1", message: imported(), commandId: "ph:6" }, "10:05:05", false);
+    upsert(
+      {
+        agentId: "a2",
+        threadId: "th2",
+        message: message("q1", "user", "10:06:00", { turnId: "t6" }),
+        commandId: "ph:7",
+      },
+      "10:06:00",
+    );
+    upsert(
+      { agentId: "a2", threadId: "thX", message: message("q2", "user", "10:06:01"), commandId: "ph:8" },
+      "10:06:01",
+      false,
+    );
+    upsert(
+      { agentId: "a1", threadId: "th1", message: message("n2", "user", "10:03:02"), commandId: "ph:9" },
+      "10:06:02",
+      false,
+    );
+    dump();
+
+    // deleteThreadHistory: summaries and their events disappear with the messages.
+    now = tick("10:07:00");
+    const saved = database.saveThreadSummary("th2", "q1", "Summary of th2", 12);
+    recorder.steps.push({
+      kind: "call",
+      method: "db:threads.saveSummary",
+      params: { ...saved, payloadJson: JSON.stringify(saved) },
+      result: json(saved),
+    });
+    now = tick("10:07:30");
+    record("db:threads.writer.deleteHistory", now, { agentId: "a2", threadId: "th2" }, () =>
+      database.deleteThreadHistory({ agentId: "a2", threadId: "th2" }),
+    );
+    dump();
+    return { name: "writer", steps: recorder.steps };
+  } finally {
+    vi.useRealTimers();
+    close();
+  }
+}
+
 async function build(): Promise<Scenario[]> {
   return [
     await memoryScenario(),
@@ -1253,6 +1681,7 @@ async function build(): Promise<Scenario[]> {
     await threadsScenario(),
     await threadMessagesScenario(),
     await threadMiscScenario(),
+    await writerScenario(),
   ];
 }
 
