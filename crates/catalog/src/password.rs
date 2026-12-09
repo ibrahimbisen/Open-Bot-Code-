@@ -111,15 +111,26 @@ pub fn allowed_sign_in_page(url: Option<&str>, hosts: &[&str]) -> Option<String>
     hosts.contains(&page.host_str()?).then(|| page.to_string())
 }
 
-// ---- shared CLI runner ----------------------------------------------------------------------
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StreamKind {
+    Stdout,
+    Stderr,
+}
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutputCap {
+    PerStreamBytes(usize),
+    CombinedUnits(usize),
+}
+
+#[derive(Debug, Default)]
 pub struct CliOutput {
     pub code: Option<i32>,
     pub stdout: String,
     pub stderr: String,
-    /// True when the child was killed because it ran past its time or output limit.
     pub killed: bool,
+    pub overflow: Option<StreamKind>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -128,52 +139,237 @@ pub enum CliRunError {
     Spawn(String),
 }
 
-async fn read_capped<R: tokio::io::AsyncRead + Unpin>(mut stream: R, cap: usize, over: tokio::sync::mpsc::Sender<()>) -> Vec<u8> {
-    let mut out = Vec::new();
-    let mut chunk = [0u8; 8192];
+#[derive(Default)]
+struct Utf8Stream {
+    carry: Vec<u8>,
+}
+
+impl Utf8Stream {
+    fn push(&mut self, bytes: &[u8]) -> String {
+        self.carry.extend_from_slice(bytes);
+        let mut cut = self.carry.len();
+        let mut pos = 0;
+        while pos < self.carry.len() {
+            match std::str::from_utf8(&self.carry[pos..]) {
+                Ok(_) => break,
+                Err(e) => match e.error_len() {
+                    None => {
+                        cut = pos + e.valid_up_to();
+                        break;
+                    }
+                    Some(len) => pos += e.valid_up_to() + len,
+                },
+            }
+        }
+        let text = String::from_utf8_lossy(&self.carry[..cut]).into_owned();
+        self.carry.drain(..cut);
+        text
+    }
+
+    fn finish(&mut self) -> String {
+        let text = String::from_utf8_lossy(&self.carry).into_owned();
+        self.carry.clear();
+        text
+    }
+}
+
+fn utf16_prefix(text: &str, units: usize) -> &str {
+    let mut count = 0;
+    for (index, c) in text.char_indices() {
+        count += c.len_utf16();
+        if count > units {
+            return &text[..index];
+        }
+    }
+    text
+}
+
+struct Collector {
+    cap: OutputCap,
+    output: CliOutput,
+    bytes: [usize; 2],
+    units: usize,
+    closed: bool,
+    forward: Option<tokio::sync::mpsc::UnboundedSender<(StreamKind, String)>>,
+}
+
+impl Collector {
+    fn take(&mut self, kind: StreamKind, text: String) -> bool {
+        if text.is_empty() || self.closed {
+            return false;
+        }
+        let slot = usize::from(kind == StreamKind::Stderr);
+        let (accepted, over) = match self.cap {
+            OutputCap::PerStreamBytes(max) => {
+                let before = self.bytes[slot];
+                self.bytes[slot] += text.len();
+                if self.bytes[slot] > max {
+                    self.output.overflow = Some(kind);
+                    self.closed = true;
+                    (utf16_prefix(&text, max - before).to_owned(), true)
+                } else {
+                    (text, false)
+                }
+            }
+            OutputCap::CombinedUnits(max) => {
+                self.units += text.encode_utf16().count();
+                if self.units > max {
+                    self.output.overflow.get_or_insert(kind);
+                    (String::new(), true)
+                } else {
+                    (text, false)
+                }
+            }
+        };
+        if !accepted.is_empty() {
+            if let Some(forward) = &self.forward {
+                let _ = forward.send((kind, accepted.clone()));
+            }
+            match kind {
+                StreamKind::Stdout => self.output.stdout.push_str(&accepted),
+                StreamKind::Stderr => self.output.stderr.push_str(&accepted),
+            }
+        }
+        over
+    }
+
+    fn killed(&mut self) {
+        if matches!(self.cap, OutputCap::PerStreamBytes(_)) {
+            self.closed = true;
+        }
+    }
+}
+
+async fn pump<R: tokio::io::AsyncRead + Unpin>(mut stream: R, kind: StreamKind, sink: tokio::sync::mpsc::UnboundedSender<(StreamKind, Vec<u8>)>) {
+    let mut chunk = vec![0u8; 65536];
     loop {
         match stream.read(&mut chunk).await {
             Ok(0) | Err(_) => break,
             Ok(n) => {
-                out.extend_from_slice(&chunk[..n]);
-                if out.len() > cap {
-                    let _ = over.send(()).await;
+                if sink.send((kind, chunk[..n].to_vec())).is_err() {
                     break;
                 }
             }
         }
     }
-    out
 }
 
-/// Spawns `executable args` with exactly `env` (no inherited variables), no stdin, and waits.
-/// Kills the child on cancel, on timeout, or when stdout+stderr pass `max_bytes`.
-pub async fn run_cli(executable: &Path, args: &[String], env: &BTreeMap<String, String>, timeout: Duration, max_bytes: usize, cancel: &CancellationToken) -> Result<CliOutput, CliRunError> {
+pub async fn run_cli_streaming(
+    executable: &Path,
+    args: &[String],
+    env: &BTreeMap<String, String>,
+    timeout: Duration,
+    cap: OutputCap,
+    cancel: &CancellationToken,
+    forward: Option<tokio::sync::mpsc::UnboundedSender<(StreamKind, String)>>,
+) -> Result<CliOutput, CliRunError> {
     let mut command = Command::new(executable);
     command.args(args).env_clear().envs(env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     #[cfg(windows)]
     command.creation_flags(0x0800_0000);
-    let mut child = command.spawn().map_err(|e| CliRunError::Spawn(e.to_string()))?;
-    let (over_tx, mut over_rx) = tokio::sync::mpsc::channel::<()>(2);
-    let out_task = tokio::spawn(read_capped(child.stdout.take().expect("piped"), max_bytes, over_tx.clone()));
-    let err_task = tokio::spawn(read_capped(child.stderr.take().expect("piped"), max_bytes, over_tx));
+    let mut child = command.spawn().map_err(|e| CliRunError::Spawn(spawn_error_text(executable, &e)))?;
+    let (sink, mut chunks) = tokio::sync::mpsc::unbounded_channel();
+    let mut readers = Vec::new();
+    if let Some(stdout) = child.stdout.take() {
+        readers.push(tokio::spawn(pump(stdout, StreamKind::Stdout, sink.clone())));
+    }
+    if let Some(stderr) = child.stderr.take() {
+        readers.push(tokio::spawn(pump(stderr, StreamKind::Stderr, sink)));
+    } else {
+        drop(sink);
+    }
+    let mut collector = Collector { cap, output: CliOutput::default(), bytes: [0, 0], units: 0, closed: false, forward };
+    let mut decoders = [Utf8Stream::default(), Utf8Stream::default()];
+    let deadline = tokio::time::sleep(timeout);
+    tokio::pin!(deadline);
+    let mut status = None;
+    let mut streams_open = true;
     let mut killed = false;
-    let status = tokio::select! {
-        status = child.wait() => status.ok(),
-        () = cancel.cancelled() => { let _ = child.kill().await; out_task.abort(); err_task.abort(); return Err(CliRunError::Cancelled); }
-        () = tokio::time::sleep(timeout) => { killed = true; let _ = child.kill().await; None }
-        Some(()) = over_rx.recv() => { killed = true; let _ = child.kill().await; None }
-    };
-    // A grandchild can keep the pipes open after the child is gone; do not wait for it past a short grace.
-    let grace = if killed { Duration::from_millis(300) } else { Duration::from_secs(5) };
-    let stdout = tokio::time::timeout(grace, out_task).await.ok().and_then(Result::ok).unwrap_or_default();
-    let stderr = tokio::time::timeout(grace, err_task).await.ok().and_then(Result::ok).unwrap_or_default();
-    Ok(CliOutput { code: status.and_then(|s| s.code()), stdout: String::from_utf8_lossy(&stdout).into_owned(), stderr: String::from_utf8_lossy(&stderr).into_owned(), killed })
+    let mut drain_until: Option<tokio::time::Instant> = None;
+    loop {
+        if status.is_some() && !streams_open {
+            break;
+        }
+        tokio::select! {
+            () = cancel.cancelled() => {
+                let _ = child.kill().await;
+                for reader in &readers {
+                    reader.abort();
+                }
+                return Err(CliRunError::Cancelled);
+            }
+            () = &mut deadline, if !killed && status.is_none() => {
+                killed = true;
+                collector.killed();
+                let _ = child.kill().await;
+            }
+            exit = child.wait(), if status.is_none() => {
+                status = Some(exit.ok().and_then(|s| s.code()));
+                drain_until = Some(tokio::time::Instant::now() + if killed { Duration::from_millis(300) } else { Duration::from_secs(5) });
+            }
+            chunk = chunks.recv(), if streams_open => match chunk {
+                Some((kind, bytes)) => {
+                    let text = decoders[usize::from(kind == StreamKind::Stderr)].push(&bytes);
+                    if collector.take(kind, text) && !killed {
+                        killed = true;
+                        let _ = child.kill().await;
+                    }
+                }
+                None => streams_open = false,
+            },
+            () = tokio::time::sleep_until(drain_until.unwrap_or_else(tokio::time::Instant::now)), if drain_until.is_some() && streams_open => {
+                for reader in &readers {
+                    reader.abort();
+                }
+                streams_open = false;
+            }
+        }
+    }
+    for (slot, kind) in [(0, StreamKind::Stdout), (1, StreamKind::Stderr)] {
+        let rest = decoders[slot].finish();
+        collector.take(kind, rest);
+    }
+    let mut output = collector.output;
+    output.code = if killed { None } else { status.flatten() };
+    output.killed = killed;
+    Ok(output)
 }
 
-/// Parent environment as a map (Windows variable names compare case-insensitively in TS; kept as given).
-fn parent_env() -> BTreeMap<String, String> {
-    std::env::vars().collect()
+pub async fn run_cli(executable: &Path, args: &[String], env: &BTreeMap<String, String>, timeout: Duration, max_bytes: usize, cancel: &CancellationToken) -> Result<CliOutput, CliRunError> {
+    run_cli_streaming(executable, args, env, timeout, OutputCap::PerStreamBytes(max_bytes), cancel, None).await
+}
+
+fn spawn_error_text(executable: &Path, error: &std::io::Error) -> String {
+    let code = match error.kind() {
+        std::io::ErrorKind::NotFound => "ENOENT",
+        std::io::ErrorKind::PermissionDenied => "EACCES",
+        _ => unix_error_name(error).unwrap_or("UNKNOWN"),
+    };
+    format!("spawn {} {code}", executable.display())
+}
+
+#[cfg(unix)]
+fn unix_error_name(error: &std::io::Error) -> Option<&'static str> {
+    match error.raw_os_error()? {
+        7 => Some("E2BIG"),
+        8 => Some("ENOEXEC"),
+        20 => Some("ENOTDIR"),
+        26 => Some("ETXTBSY"),
+        _ => None,
+    }
+}
+
+#[cfg(not(unix))]
+fn unix_error_name(_error: &std::io::Error) -> Option<&'static str> {
+    None
+}
+
+pub fn process_env() -> BTreeMap<String, String> {
+    std::env::vars_os().map(|(name, value)| (name.to_string_lossy().into_owned(), value.to_string_lossy().into_owned())).collect()
+}
+
+fn env_value<'a>(env: &'a BTreeMap<String, String>, name: &str) -> Option<&'a String> {
+    if cfg!(windows) { env.iter().find(|(key, _)| key.eq_ignore_ascii_case(name)).map(|(_, value)| value) } else { env.get(name) }
 }
 
 // ---- 1Password (op) -------------------------------------------------------------------------
@@ -190,19 +386,17 @@ pub const OP_IDENTITY_VARIABLES: [&str; 3] = ["OP_SERVICE_ACCOUNT_TOKEN", "OP_CO
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OpFailure {
-    /// "cannot connect to 1Password app": retried by the caller.
-    AppUnreachable,
-    /// Any other CLI failure. `forbidden` is true for HTTP 403.
+    AppUnreachable { stderr: String },
     Cli { detail: String, forbidden: bool },
     Cancelled,
-    Spawn(String),
 }
 
 /// `cliVersionSupported(output)`.
 pub fn op_cli_version_supported(output: &str) -> bool {
-    let mut numbers = crate::skills::js_trim(output).split('.').map(|p| p.parse::<u64>().unwrap_or(0));
-    let (major, minor) = (numbers.next().unwrap_or(0), numbers.next().unwrap_or(0));
-    major > OP_MIN_CLI_VERSION.0 || (major == OP_MIN_CLI_VERSION.0 && minor >= OP_MIN_CLI_VERSION.1)
+    let numbers: Vec<f64> = crate::skills::js_trim(output).split('.').map(crate::js_number).collect();
+    let (major, minor) = (numbers.first().copied().unwrap_or(0.0), numbers.get(1).copied().unwrap_or(0.0));
+    let (want_major, want_minor) = (OP_MIN_CLI_VERSION.0 as f64, OP_MIN_CLI_VERSION.1 as f64);
+    major > want_major || (major == want_major && minor >= want_minor)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -241,9 +435,9 @@ pub fn parse_op_vaults(output: &str) -> Result<Vec<OpVault>, CatalogError> {
 
 /// `accountLabel(account)`.
 pub fn op_account_label(account: &OpAccount) -> String {
-    match (account.email.as_deref().filter(|s| !s.is_empty()), account.url.as_deref().filter(|s| !s.is_empty())) {
-        (Some(email), Some(url)) => format!("{email} ({url})"),
-        (Some(email), None) => email.to_owned(),
+    match (account.email.as_deref(), account.url.as_deref()) {
+        (Some(email), Some(url)) if !email.is_empty() && !url.is_empty() => format!("{email} ({url})"),
+        (Some(email), _) => email.to_owned(),
         (None, Some(url)) => url.to_owned(),
         (None, None) => account.account_uuid.clone(),
     }
@@ -256,19 +450,24 @@ pub fn redact_basic(text: &str) -> String {
     TOKEN.replace_all(text, "[redacted]").into_owned()
 }
 
-/// `findCliExecutables`: `op` in each PATH folder plus the two Homebrew folders, then the managed copy.
+pub const OP_EXTRA_DIRECTORIES: [&str; 2] = ["/opt/homebrew/bin", "/usr/local/bin"];
+
 pub fn find_op_executables(path_env: &str, managed: Option<PathBuf>) -> Vec<PathBuf> {
+    find_op_executables_in(path_env, &OP_EXTRA_DIRECTORIES, managed)
+}
+
+pub fn find_op_executables_in(path_env: &str, extra: &[&str], managed: Option<PathBuf>) -> Vec<PathBuf> {
     let name = if cfg!(windows) { "op.exe" } else { "op" };
-    let mut dirs: Vec<PathBuf> = std::env::split_paths(path_env).filter(|p| !p.as_os_str().is_empty()).collect();
-    dirs.push("/opt/homebrew/bin".into());
-    dirs.push("/usr/local/bin".into());
+    let delimiter = if cfg!(windows) { ';' } else { ':' };
+    let mut directories: Vec<&str> = path_env.split(delimiter).collect();
+    directories.extend(extra);
     let mut seen = std::collections::BTreeSet::new();
     let mut found = Vec::new();
-    for dir in dirs {
-        if !seen.insert(dir.clone()) {
+    for directory in directories.into_iter().filter(|d| !d.is_empty()) {
+        if !seen.insert(directory) {
             continue;
         }
-        let candidate = dir.join(name);
+        let candidate = PathBuf::from(crate::nodepath::join(&[directory, name]));
         if is_executable_file(&candidate) {
             found.push(candidate);
         }
@@ -278,54 +477,82 @@ pub fn find_op_executables(path_env: &str, managed: Option<PathBuf>) -> Vec<Path
 }
 
 fn is_executable_file(path: &Path) -> bool {
-    let Ok(meta) = std::fs::metadata(path) else { return false };
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        meta.permissions().mode() & 0o111 != 0
+        rustix::fs::access(path, rustix::fs::Access::EXEC_OK).is_ok()
     }
     #[cfg(not(unix))]
     {
-        meta.is_file()
+        std::fs::symlink_metadata(path).is_ok()
     }
 }
 
-/// Runs the `op` CLI like `runOnePasswordCli`: parent environment without the identity variables,
-/// 2 minute limit (or `timeout`), 4 MB buffer. Success gives stdout.
-pub async fn run_op_cli(executable: &Path, args: &[String], timeout: Duration, cancel: &CancellationToken, redact: &dyn Fn(&str) -> String) -> Result<String, OpFailure> {
+fn command_text(executable: &Path, args: &[String]) -> String {
+    let mut text = executable.display().to_string();
+    if !args.is_empty() {
+        text.push(' ');
+        text.push_str(&args.join(" "));
+    }
+    text
+}
+
+pub fn op_environment(parent: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    parent
+        .iter()
+        .filter(|(name, _)| !OP_IDENTITY_VARIABLES.iter().any(|v| if cfg!(windows) { v.eq_ignore_ascii_case(name) } else { v == name }))
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect()
+}
+
+pub fn op_failure(executable: &Path, args: &[String], output: &CliOutput, redact: &(dyn Fn(&str) -> String + Sync)) -> OpFailure {
     static UNREACHABLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)cannot connect to 1Password app").expect("regex"));
     static FORBIDDEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\(403\)|\bforbidden\b").expect("regex"));
-    let mut env = parent_env();
-    for name in OP_IDENTITY_VARIABLES {
-        env.remove(name);
+    if UNREACHABLE.is_match(&output.stderr) {
+        return OpFailure::AppUnreachable { stderr: output.stderr.clone() };
     }
-    let output = run_cli(executable, args, &env, timeout, OP_MAX_BUFFER, cancel).await.map_err(|e| match e {
-        CliRunError::Cancelled => OpFailure::Cancelled,
-        CliRunError::Spawn(m) => OpFailure::Spawn(m),
-    })?;
+    let error_message = match output.overflow {
+        Some(StreamKind::Stdout) => "stdout maxBuffer length exceeded".to_owned(),
+        Some(StreamKind::Stderr) => "stderr maxBuffer length exceeded".to_owned(),
+        None => format!("Command failed: {}\n{}", command_text(executable, args), output.stderr),
+    };
+    let last = crate::skills::js_trim(&output.stderr).split('\n').next_back().unwrap_or_default();
+    let detail = if last.is_empty() { error_message } else { last.to_owned() };
+    OpFailure::Cli { detail: redact(&detail), forbidden: FORBIDDEN.is_match(&output.stderr) }
+}
+
+pub async fn run_op_cli(
+    executable: &Path,
+    args: &[String],
+    parent: &BTreeMap<String, String>,
+    timeout: Duration,
+    cancel: &CancellationToken,
+    redact: &(dyn Fn(&str) -> String + Sync),
+) -> Result<String, OpFailure> {
+    let env = op_environment(parent);
+    let output = match run_cli(executable, args, &env, timeout, OP_MAX_BUFFER, cancel).await {
+        Ok(output) => output,
+        Err(CliRunError::Cancelled) => return Err(OpFailure::Cancelled),
+        Err(CliRunError::Spawn(message)) => return Err(OpFailure::Cli { detail: redact(&message), forbidden: false }),
+    };
     if output.code == Some(0) && !output.killed {
         return Ok(output.stdout);
     }
-    if UNREACHABLE.is_match(&output.stderr) {
-        return Err(OpFailure::AppUnreachable);
-    }
-    let last = output.stderr.trim().lines().last().unwrap_or("").to_owned();
-    let detail = if last.is_empty() {
-        if output.killed { "Command failed: the CLI was stopped after its time or output limit.".to_owned() } else { format!("Command failed with exit code {}", output.code.unwrap_or(-1)) }
-    } else {
-        last
-    };
-    Err(OpFailure::Cli { detail: redact(&detail), forbidden: FORBIDDEN.is_match(&output.stderr) })
+    Err(op_failure(executable, args, &output, redact))
 }
 
-/// `#run` of the connector: `run_op_cli` retried while the 1Password app is unreachable
-/// (3 retries, 250 ms then doubling).
-pub async fn run_op_cli_with_retry(executable: &Path, args: &[String], timeout: Duration, cancel: &CancellationToken, redact: &dyn Fn(&str) -> String) -> Result<String, OpFailure> {
+pub async fn run_op_cli_with_retry(
+    executable: &Path,
+    args: &[String],
+    parent: &BTreeMap<String, String>,
+    timeout: Duration,
+    cancel: &CancellationToken,
+    redact: &(dyn Fn(&str) -> String + Sync),
+) -> Result<String, OpFailure> {
     let mut wait = OP_APP_UNREACHABLE_FIRST_WAIT;
     let mut attempt = 0;
     loop {
-        match run_op_cli(executable, args, timeout, cancel, redact).await {
-            Err(OpFailure::AppUnreachable) if attempt < OP_APP_UNREACHABLE_RETRIES => {
+        match run_op_cli(executable, args, parent, timeout, cancel, redact).await {
+            Err(OpFailure::AppUnreachable { .. }) if attempt < OP_APP_UNREACHABLE_RETRIES => {
                 attempt += 1;
                 tokio::select! { () = tokio::time::sleep(wait) => {}, () = cancel.cancelled() => return Err(OpFailure::Cancelled) }
                 wait *= 2;
@@ -375,12 +602,10 @@ pub const PROTON_MAX_OUTPUT_BYTES: usize = 8 * 1024 * 1024;
 /// Parent variables passed to `pass-cli`; everything else is dropped.
 pub const PROTON_PARENT_ENV: [&str; 7] = ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "SystemRoot", "TEMP", "TMP"];
 
-/// The environment of one `pass-cli` call: update-check and telemetry off, a short list of parent
-/// variables (`TMPDIR` and `PATH` included), then the caller's variables on top.
 pub fn proton_pass_env(parent: &BTreeMap<String, String>, extra: &BTreeMap<String, String>) -> BTreeMap<String, String> {
     let mut env = BTreeMap::from([("PROTON_PASS_NO_UPDATE_CHECK".to_owned(), "1".to_owned()), ("PROTON_PASS_DISABLE_TELEMETRY".to_owned(), "1".to_owned())]);
     for name in PROTON_PARENT_ENV.iter().chain(["TMPDIR", "PATH"].iter()) {
-        if let Some(value) = parent.get(*name).filter(|v| !v.is_empty()) {
+        if let Some(value) = env_value(parent, name).filter(|v| !v.is_empty()) {
             env.insert((*name).to_owned(), value.clone());
         }
     }
@@ -419,11 +644,28 @@ pub fn proton_cli_failure(stdout: &str, stderr: &str) -> ProtonFailure {
     ProtonFailure { code: None, message: "Could not connect Proton Pass. Connect again." }
 }
 
-/// `runProtonPassCli`: `env` is the call's own variables (see `proton_pass_env`, built from the real
-/// parent environment by `run_proton_pass_cli`).
-pub async fn run_proton_pass_cli(executable: &Path, args: &[String], extra_env: &BTreeMap<String, String>, timeout: Duration, cancel: &CancellationToken) -> Result<CliOutput, CliRunError> {
-    let env = proton_pass_env(&parent_env(), extra_env);
-    run_cli(executable, args, &env, timeout, PROTON_MAX_OUTPUT_BYTES, cancel).await
+pub async fn run_proton_pass_cli(
+    executable: &Path,
+    args: &[String],
+    parent: &BTreeMap<String, String>,
+    extra_env: &BTreeMap<String, String>,
+    timeout: Duration,
+    cancel: &CancellationToken,
+) -> Result<CliOutput, CliRunError> {
+    run_proton_pass_cli_streaming(executable, args, parent, extra_env, timeout, cancel, None).await
+}
+
+pub async fn run_proton_pass_cli_streaming(
+    executable: &Path,
+    args: &[String],
+    parent: &BTreeMap<String, String>,
+    extra_env: &BTreeMap<String, String>,
+    timeout: Duration,
+    cancel: &CancellationToken,
+    forward: Option<tokio::sync::mpsc::UnboundedSender<(StreamKind, String)>>,
+) -> Result<CliOutput, CliRunError> {
+    let env = proton_pass_env(parent, extra_env);
+    run_cli_streaming(executable, args, &env, timeout, OutputCap::CombinedUnits(PROTON_MAX_OUTPUT_BYTES), cancel, forward).await
 }
 
 /// Arguments the driver uses.
@@ -447,11 +689,138 @@ pub mod proton_args {
 
 /// `protonPassAccessKey(value)`: accepts `pst_...::...` with an optional `PROTON_PASS_PERSONAL_ACCESS_TOKEN=` prefix.
 pub fn proton_pass_access_key(value: &str) -> Option<String> {
-    static KEY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^pst_[^\s:]+::\S+$").expect("regex"));
+    static KEY: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"^pst_[^{0}:]+::[^{0}]+$", crate::JS_SPACE_CLASS)).expect("regex"));
     const TOKEN_VARIABLE: &str = "PROTON_PASS_PERSONAL_ACCESS_TOKEN";
     let mut key = crate::skills::js_trim(value);
     if let Some(rest) = key.strip_prefix(&format!("{TOKEN_VARIABLE}=")) {
         key = crate::skills::js_trim(rest);
     }
     KEY.is_match(key).then(|| key.to_owned())
+}
+
+pub const PROTON_ID_PATTERN: &str = r"^[A-Za-z0-9_=-]{1,256}$";
+
+fn proton_id(value: &str) -> bool {
+    static ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(PROTON_ID_PATTERN).expect("regex"));
+    ID.is_match(value)
+}
+
+fn json_output(output: &str) -> Result<serde_json::Value, CatalogError> {
+    serde_json::from_str(output).map_err(|e| CatalogError::failed(format!("The Proton Pass CLI answered in an unexpected form: {e}")))
+}
+
+fn proton_vaults(value: &serde_json::Value) -> Vec<&serde_json::Map<String, serde_json::Value>> {
+    let list = match value {
+        serde_json::Value::Array(items) => Some(items),
+        serde_json::Value::Object(map) => crate::js_ordered(map).into_iter().find_map(|(_, child)| child.as_array()),
+        _ => None,
+    };
+    list.map(|items| items.iter().filter_map(serde_json::Value::as_object).collect()).unwrap_or_default()
+}
+
+pub fn proton_vault_names(output: &str) -> Result<Vec<String>, CatalogError> {
+    let value = json_output(output)?;
+    Ok(proton_vaults(&value)
+        .into_iter()
+        .filter_map(|vault| match vault.get("name").filter(|name| !name.is_null()).or_else(|| vault.get("title")) {
+            Some(serde_json::Value::String(name)) => Some(name.clone()),
+            _ => None,
+        })
+        .collect())
+}
+
+pub fn proton_vault_share_ids(output: &str) -> Result<Vec<String>, CatalogError> {
+    let value = json_output(output)?;
+    Ok(proton_vaults(&value).into_iter().filter_map(|vault| vault.get("share_id")?.as_str().filter(|id| proton_id(id)).map(str::to_owned)).collect())
+}
+
+pub fn proton_created_access_key(output: &str) -> Option<String> {
+    static KEY: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r#"pst_[^{0}:"]+::[^{0}"]+"#, crate::JS_SPACE_CLASS)).expect("regex"));
+    if let Ok(value) = serde_json::from_str::<serde_json::Value>(output)
+        && let Some(key) = value.as_object().and_then(|map| map.get("token")).and_then(serde_json::Value::as_str).and_then(proton_pass_access_key)
+    {
+        return Some(key);
+    }
+    KEY.find(output).and_then(|found| proton_pass_access_key(found.as_str()))
+}
+
+pub fn proton_item_active(state: Option<&serde_json::Value>) -> bool {
+    static ACTIVE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^active$").expect("regex"));
+    match state {
+        None | Some(serde_json::Value::Null) => true,
+        Some(serde_json::Value::Number(number)) => number.as_f64() == Some(1.0),
+        Some(serde_json::Value::String(text)) => ACTIVE.is_match(text),
+        Some(_) => false,
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProtonLoginDetails {
+    pub username: Option<String>,
+    pub urls: Vec<String>,
+    pub has_totp: bool,
+}
+
+pub fn proton_login_details(value: &serde_json::Value) -> ProtonLoginDetails {
+    #[derive(Default)]
+    struct Found {
+        username: Option<String>,
+        email: Option<String>,
+        urls: Vec<String>,
+        has_totp: bool,
+    }
+    fn visit(node: &serde_json::Value, depth: usize, found: &mut Found) {
+        if depth > 8 {
+            return;
+        }
+        match node {
+            serde_json::Value::Array(children) => children.iter().for_each(|child| visit(child, depth + 1, found)),
+            serde_json::Value::Object(map) => {
+                for (key, child) in crate::js_ordered(map) {
+                    let text = child.as_str().filter(|text| !text.is_empty());
+                    match key {
+                        "password" => {}
+                        "urls" if child.is_array() => found.urls.extend(child.as_array().into_iter().flatten().filter_map(|url| url.as_str().map(str::to_owned))),
+                        "username" if text.is_some() => {
+                            found.username.get_or_insert_with(|| text.unwrap_or_default().to_owned());
+                        }
+                        "email" if text.is_some() => {
+                            found.email.get_or_insert_with(|| text.unwrap_or_default().to_owned());
+                        }
+                        "totp_uri" | "totp" if text.is_some() => found.has_totp = true,
+                        _ => visit(child, depth + 1, found),
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut found = Found::default();
+    visit(value, 0, &mut found);
+    ProtonLoginDetails { username: found.username.or(found.email), urls: found.urls, has_totp: found.has_totp }
+}
+
+pub fn proton_login_password(node: &serde_json::Value) -> Option<String> {
+    fn find(node: &serde_json::Value, depth: usize) -> Option<String> {
+        if depth > 8 {
+            return None;
+        }
+        match node {
+            serde_json::Value::Array(children) => children.iter().find_map(|child| find(child, depth + 1)),
+            serde_json::Value::Object(map) => {
+                for (key, child) in crate::js_ordered(map) {
+                    if key == "password" {
+                        return child.as_str().filter(|text| !text.is_empty()).map(str::to_owned);
+                    }
+                    if let Some(found) = find(child, depth + 1) {
+                        return Some(found);
+                    }
+                }
+                None
+            }
+            _ => None,
+        }
+    }
+    find(node, 0)
 }

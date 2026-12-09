@@ -1,0 +1,7993 @@
+{
+  "node": "v24.24.0",
+  "icu": "78.3",
+  "tz": "2026e",
+  "numbers": [
+    {
+      "text": "",
+      "value": "0"
+    },
+    {
+      "text": " 2 ",
+      "value": "2"
+    },
+    {
+      "text": "18abc",
+      "value": "NaN"
+    },
+    {
+      "text": "+2",
+      "value": "2"
+    },
+    {
+      "text": "0x12",
+      "value": "18"
+    },
+    {
+      "text": "0X1f",
+      "value": "31"
+    },
+    {
+      "text": "0o17",
+      "value": "15"
+    },
+    {
+      "text": "0b101",
+      "value": "5"
+    },
+    {
+      "text": "1e1",
+      "value": "10"
+    },
+    {
+      "text": "1E+1",
+      "value": "10"
+    },
+    {
+      "text": "1e-1",
+      "value": "0.1"
+    },
+    {
+      "text": ".5",
+      "value": "0.5"
+    },
+    {
+      "text": "5.",
+      "value": "5"
+    },
+    {
+      "text": ".",
+      "value": "NaN"
+    },
+    {
+      "text": "e5",
+      "value": "NaN"
+    },
+    {
+      "text": "1e",
+      "value": "NaN"
+    },
+    {
+      "text": "infinity",
+      "value": "NaN"
+    },
+    {
+      "text": "NaN",
+      "value": "NaN"
+    },
+    {
+      "text": "0x",
+      "value": "NaN"
+    },
+    {
+      "text": "-0x5",
+      "value": "NaN"
+    },
+    {
+      "text": "1_000",
+      "value": "NaN"
+    },
+    {
+      "text": "١٢",
+      "value": "NaN"
+    },
+    {
+      "text": "1.2.3",
+      "value": "NaN"
+    },
+    {
+      "text": "18",
+      "value": "NaN"
+    },
+    {
+      "text": "+Infinity",
+      "value": "Infinity"
+    },
+    {
+      "text": "-Infinity",
+      "value": "-Infinity"
+    },
+    {
+      "text": "  18﻿",
+      "value": "18"
+    },
+    {
+      "text": "0012",
+      "value": "12"
+    },
+    {
+      "text": "-0",
+      "value": "-0"
+    },
+    {
+      "text": "+0",
+      "value": "0"
+    },
+    {
+      "text": "0x1fffffffffffff",
+      "value": "9007199254740991"
+    },
+    {
+      "text": "0x20000000000001",
+      "value": "9007199254740992"
+    },
+    {
+      "text": "0x20000000000003",
+      "value": "9007199254740996"
+    },
+    {
+      "text": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "value": "Infinity"
+    },
+    {
+      "text": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "value": "Infinity"
+    },
+    {
+      "text": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "value": "1.1235582092889474e+307"
+    },
+    {
+      "text": "0b111111111111111111111111111111111111111111111111111111111111",
+      "value": "1152921504606847000"
+    },
+    {
+      "text": "0o777777777777777777777",
+      "value": "9223372036854776000"
+    },
+    {
+      "text": "0x10000000000000800000000000000001",
+      "value": "2.126764793255866e+37"
+    },
+    {
+      "text": "0x1000000000000080000000000000000000000001",
+      "value": "9.134385233318145e+46"
+    },
+    {
+      "text": "0x100000000000008",
+      "value": "72057594037927940"
+    },
+    {
+      "text": "0x100000000000018",
+      "value": "72057594037927970"
+    },
+    {
+      "text": "0x10000000000000800000000000000000",
+      "value": "2.1267647932558654e+37"
+    },
+    {
+      "text": "0x00000000000000000000000000000000000000001f",
+      "value": "31"
+    },
+    {
+      "text": "1e400",
+      "value": "Infinity"
+    },
+    {
+      "text": "-1e400",
+      "value": "-Infinity"
+    },
+    {
+      "text": "2e-400",
+      "value": "0"
+    },
+    {
+      "text": "123456789012345678901234567890",
+      "value": "1.2345678901234568e+29"
+    },
+    {
+      "text": "0.1",
+      "value": "0.1"
+    },
+    {
+      "text": "\t\n\u000b\f\r 7  ",
+      "value": "7"
+    },
+    {
+      "text": "᠎7",
+      "value": "NaN"
+    },
+    {
+      "text": "​7",
+      "value": "NaN"
+    },
+    {
+      "text": "2.18",
+      "value": "2.18"
+    },
+    {
+      "text": "18",
+      "value": "18"
+    },
+    {
+      "text": "0.30000000000000004",
+      "value": "0.30000000000000004"
+    },
+    {
+      "text": "1e+21",
+      "value": "1e+21"
+    },
+    {
+      "text": "4.9e-324",
+      "value": "5e-324"
+    },
+    {
+      "text": "2.4703282292062328e-324",
+      "value": "5e-324"
+    },
+    {
+      "text": "1.7976931348623157e308",
+      "value": "1.7976931348623157e+308"
+    },
+    {
+      "text": "1.7976931348623158e308",
+      "value": "1.7976931348623157e+308"
+    },
+    {
+      "text": "1.7976931348623159e308",
+      "value": "Infinity"
+    },
+    {
+      "text": "Infinityx",
+      "value": "NaN"
+    },
+    {
+      "text": "+-1",
+      "value": "NaN"
+    },
+    {
+      "text": "--1",
+      "value": "NaN"
+    },
+    {
+      "text": "0x+1",
+      "value": "NaN"
+    },
+    {
+      "text": "0xg",
+      "value": "NaN"
+    },
+    {
+      "text": "00x1",
+      "value": "NaN"
+    },
+    {
+      "text": "1e+",
+      "value": "NaN"
+    },
+    {
+      "text": "1e-",
+      "value": "NaN"
+    },
+    {
+      "text": "+.5",
+      "value": "0.5"
+    },
+    {
+      "text": "-.5e1",
+      "value": "-5"
+    },
+    {
+      "text": " ",
+      "value": "0"
+    },
+    {
+      "text": "\n",
+      "value": "0"
+    }
+  ],
+  "joins": [
+    {
+      "parts": ["/usr/bin", "op"],
+      "posix": "/usr/bin/op",
+      "win32": "\\usr\\bin\\op"
+    },
+    {
+      "parts": ["/usr/bin", "op.exe"],
+      "posix": "/usr/bin/op.exe",
+      "win32": "\\usr\\bin\\op.exe"
+    },
+    {
+      "parts": ["/usr/bin", ""],
+      "posix": "/usr/bin",
+      "win32": "\\usr\\bin"
+    },
+    {
+      "parts": ["/usr/bin", ":"],
+      "posix": "/usr/bin/:",
+      "win32": "\\usr\\bin\\:"
+    },
+    {
+      "parts": ["/usr/bin", ".."],
+      "posix": "/usr",
+      "win32": "\\usr"
+    },
+    {
+      "parts": ["/usr/bin", "/"],
+      "posix": "/usr/bin/",
+      "win32": "\\usr\\bin\\"
+    },
+    {
+      "parts": ["/usr/bin", ".agents/skills"],
+      "posix": "/usr/bin/.agents/skills",
+      "win32": "\\usr\\bin\\.agents\\skills"
+    },
+    {
+      "parts": ["/usr/bin", "SKILL.md"],
+      "posix": "/usr/bin/SKILL.md",
+      "win32": "\\usr\\bin\\SKILL.md"
+    },
+    {
+      "parts": ["/usr/bin/", "op"],
+      "posix": "/usr/bin/op",
+      "win32": "\\usr\\bin\\op"
+    },
+    {
+      "parts": ["/usr/bin/", "op.exe"],
+      "posix": "/usr/bin/op.exe",
+      "win32": "\\usr\\bin\\op.exe"
+    },
+    {
+      "parts": ["/usr/bin/", ""],
+      "posix": "/usr/bin/",
+      "win32": "\\usr\\bin\\"
+    },
+    {
+      "parts": ["/usr/bin/", ":"],
+      "posix": "/usr/bin/:",
+      "win32": "\\usr\\bin\\:"
+    },
+    {
+      "parts": ["/usr/bin/", ".."],
+      "posix": "/usr",
+      "win32": "\\usr"
+    },
+    {
+      "parts": ["/usr/bin/", "/"],
+      "posix": "/usr/bin/",
+      "win32": "\\usr\\bin\\"
+    },
+    {
+      "parts": ["/usr/bin/", ".agents/skills"],
+      "posix": "/usr/bin/.agents/skills",
+      "win32": "\\usr\\bin\\.agents\\skills"
+    },
+    {
+      "parts": ["/usr/bin/", "SKILL.md"],
+      "posix": "/usr/bin/SKILL.md",
+      "win32": "\\usr\\bin\\SKILL.md"
+    },
+    {
+      "parts": ["./bin", "op"],
+      "posix": "bin/op",
+      "win32": "bin\\op"
+    },
+    {
+      "parts": ["./bin", "op.exe"],
+      "posix": "bin/op.exe",
+      "win32": "bin\\op.exe"
+    },
+    {
+      "parts": ["./bin", ""],
+      "posix": "bin",
+      "win32": "bin"
+    },
+    {
+      "parts": ["./bin", ":"],
+      "posix": "bin/:",
+      "win32": ".\\bin\\:"
+    },
+    {
+      "parts": ["./bin", ".."],
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "parts": ["./bin", "/"],
+      "posix": "bin/",
+      "win32": "bin\\"
+    },
+    {
+      "parts": ["./bin", ".agents/skills"],
+      "posix": "bin/.agents/skills",
+      "win32": "bin\\.agents\\skills"
+    },
+    {
+      "parts": ["./bin", "SKILL.md"],
+      "posix": "bin/SKILL.md",
+      "win32": "bin\\SKILL.md"
+    },
+    {
+      "parts": ["bin/../x", "op"],
+      "posix": "x/op",
+      "win32": "x\\op"
+    },
+    {
+      "parts": ["bin/../x", "op.exe"],
+      "posix": "x/op.exe",
+      "win32": "x\\op.exe"
+    },
+    {
+      "parts": ["bin/../x", ""],
+      "posix": "x",
+      "win32": "x"
+    },
+    {
+      "parts": ["bin/../x", ":"],
+      "posix": "x/:",
+      "win32": ".\\x\\:"
+    },
+    {
+      "parts": ["bin/../x", ".."],
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "parts": ["bin/../x", "/"],
+      "posix": "x/",
+      "win32": "x\\"
+    },
+    {
+      "parts": ["bin/../x", ".agents/skills"],
+      "posix": "x/.agents/skills",
+      "win32": "x\\.agents\\skills"
+    },
+    {
+      "parts": ["bin/../x", "SKILL.md"],
+      "posix": "x/SKILL.md",
+      "win32": "x\\SKILL.md"
+    },
+    {
+      "parts": ["a//b", "op"],
+      "posix": "a/b/op",
+      "win32": "a\\b\\op"
+    },
+    {
+      "parts": ["a//b", "op.exe"],
+      "posix": "a/b/op.exe",
+      "win32": "a\\b\\op.exe"
+    },
+    {
+      "parts": ["a//b", ""],
+      "posix": "a/b",
+      "win32": "a\\b"
+    },
+    {
+      "parts": ["a//b", ":"],
+      "posix": "a/b/:",
+      "win32": ".\\a\\b\\:"
+    },
+    {
+      "parts": ["a//b", ".."],
+      "posix": "a",
+      "win32": "a"
+    },
+    {
+      "parts": ["a//b", "/"],
+      "posix": "a/b/",
+      "win32": "a\\b\\"
+    },
+    {
+      "parts": ["a//b", ".agents/skills"],
+      "posix": "a/b/.agents/skills",
+      "win32": "a\\b\\.agents\\skills"
+    },
+    {
+      "parts": ["a//b", "SKILL.md"],
+      "posix": "a/b/SKILL.md",
+      "win32": "a\\b\\SKILL.md"
+    },
+    {
+      "parts": ["/../x", "op"],
+      "posix": "/x/op",
+      "win32": "\\x\\op"
+    },
+    {
+      "parts": ["/../x", "op.exe"],
+      "posix": "/x/op.exe",
+      "win32": "\\x\\op.exe"
+    },
+    {
+      "parts": ["/../x", ""],
+      "posix": "/x",
+      "win32": "\\x"
+    },
+    {
+      "parts": ["/../x", ":"],
+      "posix": "/x/:",
+      "win32": "\\x\\:"
+    },
+    {
+      "parts": ["/../x", ".."],
+      "posix": "/",
+      "win32": "\\"
+    },
+    {
+      "parts": ["/../x", "/"],
+      "posix": "/x/",
+      "win32": "\\x\\"
+    },
+    {
+      "parts": ["/../x", ".agents/skills"],
+      "posix": "/x/.agents/skills",
+      "win32": "\\x\\.agents\\skills"
+    },
+    {
+      "parts": ["/../x", "SKILL.md"],
+      "posix": "/x/SKILL.md",
+      "win32": "\\x\\SKILL.md"
+    },
+    {
+      "parts": ["..", "op"],
+      "posix": "../op",
+      "win32": "..\\op"
+    },
+    {
+      "parts": ["..", "op.exe"],
+      "posix": "../op.exe",
+      "win32": "..\\op.exe"
+    },
+    {
+      "parts": ["..", ""],
+      "posix": "..",
+      "win32": ".."
+    },
+    {
+      "parts": ["..", ":"],
+      "posix": "../:",
+      "win32": ".\\..\\:"
+    },
+    {
+      "parts": ["..", ".."],
+      "posix": "../..",
+      "win32": "..\\.."
+    },
+    {
+      "parts": ["..", "/"],
+      "posix": "../",
+      "win32": "..\\"
+    },
+    {
+      "parts": ["..", ".agents/skills"],
+      "posix": "../.agents/skills",
+      "win32": "..\\.agents\\skills"
+    },
+    {
+      "parts": ["..", "SKILL.md"],
+      "posix": "../SKILL.md",
+      "win32": "..\\SKILL.md"
+    },
+    {
+      "parts": ["../..", "op"],
+      "posix": "../../op",
+      "win32": "..\\..\\op"
+    },
+    {
+      "parts": ["../..", "op.exe"],
+      "posix": "../../op.exe",
+      "win32": "..\\..\\op.exe"
+    },
+    {
+      "parts": ["../..", ""],
+      "posix": "../..",
+      "win32": "..\\.."
+    },
+    {
+      "parts": ["../..", ":"],
+      "posix": "../../:",
+      "win32": ".\\..\\..\\:"
+    },
+    {
+      "parts": ["../..", ".."],
+      "posix": "../../..",
+      "win32": "..\\..\\.."
+    },
+    {
+      "parts": ["../..", "/"],
+      "posix": "../../",
+      "win32": "..\\..\\"
+    },
+    {
+      "parts": ["../..", ".agents/skills"],
+      "posix": "../../.agents/skills",
+      "win32": "..\\..\\.agents\\skills"
+    },
+    {
+      "parts": ["../..", "SKILL.md"],
+      "posix": "../../SKILL.md",
+      "win32": "..\\..\\SKILL.md"
+    },
+    {
+      "parts": ["a/../..", "op"],
+      "posix": "../op",
+      "win32": "..\\op"
+    },
+    {
+      "parts": ["a/../..", "op.exe"],
+      "posix": "../op.exe",
+      "win32": "..\\op.exe"
+    },
+    {
+      "parts": ["a/../..", ""],
+      "posix": "..",
+      "win32": ".."
+    },
+    {
+      "parts": ["a/../..", ":"],
+      "posix": "../:",
+      "win32": ".\\..\\:"
+    },
+    {
+      "parts": ["a/../..", ".."],
+      "posix": "../..",
+      "win32": "..\\.."
+    },
+    {
+      "parts": ["a/../..", "/"],
+      "posix": "../",
+      "win32": "..\\"
+    },
+    {
+      "parts": ["a/../..", ".agents/skills"],
+      "posix": "../.agents/skills",
+      "win32": "..\\.agents\\skills"
+    },
+    {
+      "parts": ["a/../..", "SKILL.md"],
+      "posix": "../SKILL.md",
+      "win32": "..\\SKILL.md"
+    },
+    {
+      "parts": [".", "op"],
+      "posix": "op",
+      "win32": "op"
+    },
+    {
+      "parts": [".", "op.exe"],
+      "posix": "op.exe",
+      "win32": "op.exe"
+    },
+    {
+      "parts": [".", ""],
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "parts": [".", ":"],
+      "posix": ":",
+      "win32": ".\\:"
+    },
+    {
+      "parts": [".", ".."],
+      "posix": "..",
+      "win32": ".."
+    },
+    {
+      "parts": [".", "/"],
+      "posix": "./",
+      "win32": ".\\"
+    },
+    {
+      "parts": [".", ".agents/skills"],
+      "posix": ".agents/skills",
+      "win32": ".agents\\skills"
+    },
+    {
+      "parts": [".", "SKILL.md"],
+      "posix": "SKILL.md",
+      "win32": "SKILL.md"
+    },
+    {
+      "parts": ["/", "op"],
+      "posix": "/op",
+      "win32": "\\op"
+    },
+    {
+      "parts": ["/", "op.exe"],
+      "posix": "/op.exe",
+      "win32": "\\op.exe"
+    },
+    {
+      "parts": ["/", ""],
+      "posix": "/",
+      "win32": "\\"
+    },
+    {
+      "parts": ["/", ":"],
+      "posix": "/:",
+      "win32": "\\:"
+    },
+    {
+      "parts": ["/", ".."],
+      "posix": "/",
+      "win32": "\\"
+    },
+    {
+      "parts": ["/", "/"],
+      "posix": "/",
+      "win32": "\\"
+    },
+    {
+      "parts": ["/", ".agents/skills"],
+      "posix": "/.agents/skills",
+      "win32": "\\.agents\\skills"
+    },
+    {
+      "parts": ["/", "SKILL.md"],
+      "posix": "/SKILL.md",
+      "win32": "\\SKILL.md"
+    },
+    {
+      "parts": ["~/bin", "op"],
+      "posix": "~/bin/op",
+      "win32": "~\\bin\\op"
+    },
+    {
+      "parts": ["~/bin", "op.exe"],
+      "posix": "~/bin/op.exe",
+      "win32": "~\\bin\\op.exe"
+    },
+    {
+      "parts": ["~/bin", ""],
+      "posix": "~/bin",
+      "win32": "~\\bin"
+    },
+    {
+      "parts": ["~/bin", ":"],
+      "posix": "~/bin/:",
+      "win32": ".\\~\\bin\\:"
+    },
+    {
+      "parts": ["~/bin", ".."],
+      "posix": "~",
+      "win32": "~"
+    },
+    {
+      "parts": ["~/bin", "/"],
+      "posix": "~/bin/",
+      "win32": "~\\bin\\"
+    },
+    {
+      "parts": ["~/bin", ".agents/skills"],
+      "posix": "~/bin/.agents/skills",
+      "win32": "~\\bin\\.agents\\skills"
+    },
+    {
+      "parts": ["~/bin", "SKILL.md"],
+      "posix": "~/bin/SKILL.md",
+      "win32": "~\\bin\\SKILL.md"
+    },
+    {
+      "parts": ["/a/./b/../c", "op"],
+      "posix": "/a/c/op",
+      "win32": "\\a\\c\\op"
+    },
+    {
+      "parts": ["/a/./b/../c", "op.exe"],
+      "posix": "/a/c/op.exe",
+      "win32": "\\a\\c\\op.exe"
+    },
+    {
+      "parts": ["/a/./b/../c", ""],
+      "posix": "/a/c",
+      "win32": "\\a\\c"
+    },
+    {
+      "parts": ["/a/./b/../c", ":"],
+      "posix": "/a/c/:",
+      "win32": "\\a\\c\\:"
+    },
+    {
+      "parts": ["/a/./b/../c", ".."],
+      "posix": "/a",
+      "win32": "\\a"
+    },
+    {
+      "parts": ["/a/./b/../c", "/"],
+      "posix": "/a/c/",
+      "win32": "\\a\\c\\"
+    },
+    {
+      "parts": ["/a/./b/../c", ".agents/skills"],
+      "posix": "/a/c/.agents/skills",
+      "win32": "\\a\\c\\.agents\\skills"
+    },
+    {
+      "parts": ["/a/./b/../c", "SKILL.md"],
+      "posix": "/a/c/SKILL.md",
+      "win32": "\\a\\c\\SKILL.md"
+    },
+    {
+      "parts": ["", "op"],
+      "posix": "op",
+      "win32": "op"
+    },
+    {
+      "parts": ["", "op.exe"],
+      "posix": "op.exe",
+      "win32": "op.exe"
+    },
+    {
+      "parts": ["", ""],
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "parts": ["", ":"],
+      "posix": ":",
+      "win32": ":"
+    },
+    {
+      "parts": ["", ".."],
+      "posix": "..",
+      "win32": ".."
+    },
+    {
+      "parts": ["", "/"],
+      "posix": "/",
+      "win32": "\\"
+    },
+    {
+      "parts": ["", ".agents/skills"],
+      "posix": ".agents/skills",
+      "win32": ".agents\\skills"
+    },
+    {
+      "parts": ["", "SKILL.md"],
+      "posix": "SKILL.md",
+      "win32": "SKILL.md"
+    },
+    {
+      "parts": ["a/b/../../..", "op"],
+      "posix": "../op",
+      "win32": "..\\op"
+    },
+    {
+      "parts": ["a/b/../../..", "op.exe"],
+      "posix": "../op.exe",
+      "win32": "..\\op.exe"
+    },
+    {
+      "parts": ["a/b/../../..", ""],
+      "posix": "..",
+      "win32": ".."
+    },
+    {
+      "parts": ["a/b/../../..", ":"],
+      "posix": "../:",
+      "win32": ".\\..\\:"
+    },
+    {
+      "parts": ["a/b/../../..", ".."],
+      "posix": "../..",
+      "win32": "..\\.."
+    },
+    {
+      "parts": ["a/b/../../..", "/"],
+      "posix": "../",
+      "win32": "..\\"
+    },
+    {
+      "parts": ["a/b/../../..", ".agents/skills"],
+      "posix": "../.agents/skills",
+      "win32": "..\\.agents\\skills"
+    },
+    {
+      "parts": ["a/b/../../..", "SKILL.md"],
+      "posix": "../SKILL.md",
+      "win32": "..\\SKILL.md"
+    },
+    {
+      "parts": ["//x", "op"],
+      "posix": "/x/op",
+      "win32": "\\\\x\\op\\"
+    },
+    {
+      "parts": ["//x", "op.exe"],
+      "posix": "/x/op.exe",
+      "win32": "\\\\x\\op.exe\\"
+    },
+    {
+      "parts": ["//x", ""],
+      "posix": "/x",
+      "win32": "\\x"
+    },
+    {
+      "parts": ["//x", ":"],
+      "posix": "/x/:",
+      "win32": "\\\\x\\:\\"
+    },
+    {
+      "parts": ["//x", ".."],
+      "posix": "/",
+      "win32": "\\\\x\\..\\"
+    },
+    {
+      "parts": ["//x", "/"],
+      "posix": "/x/",
+      "win32": "\\x\\"
+    },
+    {
+      "parts": ["//x", ".agents/skills"],
+      "posix": "/x/.agents/skills",
+      "win32": "\\\\x\\.agents\\skills"
+    },
+    {
+      "parts": ["//x", "SKILL.md"],
+      "posix": "/x/SKILL.md",
+      "win32": "\\\\x\\SKILL.md\\"
+    },
+    {
+      "parts": ["x/./", "op"],
+      "posix": "x/op",
+      "win32": "x\\op"
+    },
+    {
+      "parts": ["x/./", "op.exe"],
+      "posix": "x/op.exe",
+      "win32": "x\\op.exe"
+    },
+    {
+      "parts": ["x/./", ""],
+      "posix": "x/",
+      "win32": "x\\"
+    },
+    {
+      "parts": ["x/./", ":"],
+      "posix": "x/:",
+      "win32": ".\\x\\:"
+    },
+    {
+      "parts": ["x/./", ".."],
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "parts": ["x/./", "/"],
+      "posix": "x/",
+      "win32": "x\\"
+    },
+    {
+      "parts": ["x/./", ".agents/skills"],
+      "posix": "x/.agents/skills",
+      "win32": "x\\.agents\\skills"
+    },
+    {
+      "parts": ["x/./", "SKILL.md"],
+      "posix": "x/SKILL.md",
+      "win32": "x\\SKILL.md"
+    },
+    {
+      "parts": ["C:\\tools", "op"],
+      "posix": "C:\\tools/op",
+      "win32": "C:\\tools\\op"
+    },
+    {
+      "parts": ["C:\\tools", "op.exe"],
+      "posix": "C:\\tools/op.exe",
+      "win32": "C:\\tools\\op.exe"
+    },
+    {
+      "parts": ["C:\\tools", ""],
+      "posix": "C:\\tools",
+      "win32": "C:\\tools"
+    },
+    {
+      "parts": ["C:\\tools", ":"],
+      "posix": "C:\\tools/:",
+      "win32": "C:\\tools\\:"
+    },
+    {
+      "parts": ["C:\\tools", ".."],
+      "posix": ".",
+      "win32": "C:\\"
+    },
+    {
+      "parts": ["C:\\tools", "/"],
+      "posix": "C:\\tools/",
+      "win32": "C:\\tools\\"
+    },
+    {
+      "parts": ["C:\\tools", ".agents/skills"],
+      "posix": "C:\\tools/.agents/skills",
+      "win32": "C:\\tools\\.agents\\skills"
+    },
+    {
+      "parts": ["C:\\tools", "SKILL.md"],
+      "posix": "C:\\tools/SKILL.md",
+      "win32": "C:\\tools\\SKILL.md"
+    },
+    {
+      "parts": ["C:/tools/", "op"],
+      "posix": "C:/tools/op",
+      "win32": "C:\\tools\\op"
+    },
+    {
+      "parts": ["C:/tools/", "op.exe"],
+      "posix": "C:/tools/op.exe",
+      "win32": "C:\\tools\\op.exe"
+    },
+    {
+      "parts": ["C:/tools/", ""],
+      "posix": "C:/tools/",
+      "win32": "C:\\tools\\"
+    },
+    {
+      "parts": ["C:/tools/", ":"],
+      "posix": "C:/tools/:",
+      "win32": "C:\\tools\\:"
+    },
+    {
+      "parts": ["C:/tools/", ".."],
+      "posix": "C:",
+      "win32": "C:\\"
+    },
+    {
+      "parts": ["C:/tools/", "/"],
+      "posix": "C:/tools/",
+      "win32": "C:\\tools\\"
+    },
+    {
+      "parts": ["C:/tools/", ".agents/skills"],
+      "posix": "C:/tools/.agents/skills",
+      "win32": "C:\\tools\\.agents\\skills"
+    },
+    {
+      "parts": ["C:/tools/", "SKILL.md"],
+      "posix": "C:/tools/SKILL.md",
+      "win32": "C:\\tools\\SKILL.md"
+    },
+    {
+      "parts": ["C:", "op"],
+      "posix": "C:/op",
+      "win32": "C:\\op"
+    },
+    {
+      "parts": ["C:", "op.exe"],
+      "posix": "C:/op.exe",
+      "win32": "C:\\op.exe"
+    },
+    {
+      "parts": ["C:", ""],
+      "posix": "C:",
+      "win32": "C:."
+    },
+    {
+      "parts": ["C:", ":"],
+      "posix": "C:/:",
+      "win32": "C:\\:"
+    },
+    {
+      "parts": ["C:", ".."],
+      "posix": ".",
+      "win32": "C:\\"
+    },
+    {
+      "parts": ["C:", "/"],
+      "posix": "C:/",
+      "win32": "C:\\"
+    },
+    {
+      "parts": ["C:", ".agents/skills"],
+      "posix": "C:/.agents/skills",
+      "win32": "C:\\.agents\\skills"
+    },
+    {
+      "parts": ["C:", "SKILL.md"],
+      "posix": "C:/SKILL.md",
+      "win32": "C:\\SKILL.md"
+    },
+    {
+      "parts": ["\\\\srv\\share\\bin", "op"],
+      "posix": "\\\\srv\\share\\bin/op",
+      "win32": "\\\\srv\\share\\bin\\op"
+    },
+    {
+      "parts": ["\\\\srv\\share\\bin", "op.exe"],
+      "posix": "\\\\srv\\share\\bin/op.exe",
+      "win32": "\\\\srv\\share\\bin\\op.exe"
+    },
+    {
+      "parts": ["\\\\srv\\share\\bin", ""],
+      "posix": "\\\\srv\\share\\bin",
+      "win32": "\\\\srv\\share\\bin"
+    },
+    {
+      "parts": ["\\\\srv\\share\\bin", ":"],
+      "posix": "\\\\srv\\share\\bin/:",
+      "win32": "\\\\srv\\share\\bin\\:"
+    },
+    {
+      "parts": ["\\\\srv\\share\\bin", ".."],
+      "posix": ".",
+      "win32": "\\\\srv\\share\\"
+    },
+    {
+      "parts": ["\\\\srv\\share\\bin", "/"],
+      "posix": "\\\\srv\\share\\bin/",
+      "win32": "\\\\srv\\share\\bin\\"
+    },
+    {
+      "parts": ["\\\\srv\\share\\bin", ".agents/skills"],
+      "posix": "\\\\srv\\share\\bin/.agents/skills",
+      "win32": "\\\\srv\\share\\bin\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\srv\\share\\bin", "SKILL.md"],
+      "posix": "\\\\srv\\share\\bin/SKILL.md",
+      "win32": "\\\\srv\\share\\bin\\SKILL.md"
+    },
+    {
+      "parts": ["\\\\srv\\share", "op"],
+      "posix": "\\\\srv\\share/op",
+      "win32": "\\\\srv\\share\\op"
+    },
+    {
+      "parts": ["\\\\srv\\share", "op.exe"],
+      "posix": "\\\\srv\\share/op.exe",
+      "win32": "\\\\srv\\share\\op.exe"
+    },
+    {
+      "parts": ["\\\\srv\\share", ""],
+      "posix": "\\\\srv\\share",
+      "win32": "\\\\srv\\share\\"
+    },
+    {
+      "parts": ["\\\\srv\\share", ":"],
+      "posix": "\\\\srv\\share/:",
+      "win32": "\\\\srv\\share\\:"
+    },
+    {
+      "parts": ["\\\\srv\\share", ".."],
+      "posix": ".",
+      "win32": "\\\\srv\\share\\"
+    },
+    {
+      "parts": ["\\\\srv\\share", "/"],
+      "posix": "\\\\srv\\share/",
+      "win32": "\\\\srv\\share\\"
+    },
+    {
+      "parts": ["\\\\srv\\share", ".agents/skills"],
+      "posix": "\\\\srv\\share/.agents/skills",
+      "win32": "\\\\srv\\share\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\srv\\share", "SKILL.md"],
+      "posix": "\\\\srv\\share/SKILL.md",
+      "win32": "\\\\srv\\share\\SKILL.md"
+    },
+    {
+      "parts": ["\\bin", "op"],
+      "posix": "\\bin/op",
+      "win32": "\\bin\\op"
+    },
+    {
+      "parts": ["\\bin", "op.exe"],
+      "posix": "\\bin/op.exe",
+      "win32": "\\bin\\op.exe"
+    },
+    {
+      "parts": ["\\bin", ""],
+      "posix": "\\bin",
+      "win32": "\\bin"
+    },
+    {
+      "parts": ["\\bin", ":"],
+      "posix": "\\bin/:",
+      "win32": "\\bin\\:"
+    },
+    {
+      "parts": ["\\bin", ".."],
+      "posix": ".",
+      "win32": "\\"
+    },
+    {
+      "parts": ["\\bin", "/"],
+      "posix": "\\bin/",
+      "win32": "\\bin\\"
+    },
+    {
+      "parts": ["\\bin", ".agents/skills"],
+      "posix": "\\bin/.agents/skills",
+      "win32": "\\bin\\.agents\\skills"
+    },
+    {
+      "parts": ["\\bin", "SKILL.md"],
+      "posix": "\\bin/SKILL.md",
+      "win32": "\\bin\\SKILL.md"
+    },
+    {
+      "parts": ["bin\\..\\x", "op"],
+      "posix": "bin\\..\\x/op",
+      "win32": "x\\op"
+    },
+    {
+      "parts": ["bin\\..\\x", "op.exe"],
+      "posix": "bin\\..\\x/op.exe",
+      "win32": "x\\op.exe"
+    },
+    {
+      "parts": ["bin\\..\\x", ""],
+      "posix": "bin\\..\\x",
+      "win32": "x"
+    },
+    {
+      "parts": ["bin\\..\\x", ":"],
+      "posix": "bin\\..\\x/:",
+      "win32": ".\\x\\:"
+    },
+    {
+      "parts": ["bin\\..\\x", ".."],
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "parts": ["bin\\..\\x", "/"],
+      "posix": "bin\\..\\x/",
+      "win32": "x\\"
+    },
+    {
+      "parts": ["bin\\..\\x", ".agents/skills"],
+      "posix": "bin\\..\\x/.agents/skills",
+      "win32": "x\\.agents\\skills"
+    },
+    {
+      "parts": ["bin\\..\\x", "SKILL.md"],
+      "posix": "bin\\..\\x/SKILL.md",
+      "win32": "x\\SKILL.md"
+    },
+    {
+      "parts": ["C:\\a\\..\\..\\b", "op"],
+      "posix": "C:\\a\\..\\..\\b/op",
+      "win32": "C:\\b\\op"
+    },
+    {
+      "parts": ["C:\\a\\..\\..\\b", "op.exe"],
+      "posix": "C:\\a\\..\\..\\b/op.exe",
+      "win32": "C:\\b\\op.exe"
+    },
+    {
+      "parts": ["C:\\a\\..\\..\\b", ""],
+      "posix": "C:\\a\\..\\..\\b",
+      "win32": "C:\\b"
+    },
+    {
+      "parts": ["C:\\a\\..\\..\\b", ":"],
+      "posix": "C:\\a\\..\\..\\b/:",
+      "win32": "C:\\b\\:"
+    },
+    {
+      "parts": ["C:\\a\\..\\..\\b", ".."],
+      "posix": ".",
+      "win32": "C:\\"
+    },
+    {
+      "parts": ["C:\\a\\..\\..\\b", "/"],
+      "posix": "C:\\a\\..\\..\\b/",
+      "win32": "C:\\b\\"
+    },
+    {
+      "parts": ["C:\\a\\..\\..\\b", ".agents/skills"],
+      "posix": "C:\\a\\..\\..\\b/.agents/skills",
+      "win32": "C:\\b\\.agents\\skills"
+    },
+    {
+      "parts": ["C:\\a\\..\\..\\b", "SKILL.md"],
+      "posix": "C:\\a\\..\\..\\b/SKILL.md",
+      "win32": "C:\\b\\SKILL.md"
+    },
+    {
+      "parts": ["..\\x", "op"],
+      "posix": "..\\x/op",
+      "win32": "..\\x\\op"
+    },
+    {
+      "parts": ["..\\x", "op.exe"],
+      "posix": "..\\x/op.exe",
+      "win32": "..\\x\\op.exe"
+    },
+    {
+      "parts": ["..\\x", ""],
+      "posix": "..\\x",
+      "win32": "..\\x"
+    },
+    {
+      "parts": ["..\\x", ":"],
+      "posix": "..\\x/:",
+      "win32": ".\\..\\x\\:"
+    },
+    {
+      "parts": ["..\\x", ".."],
+      "posix": ".",
+      "win32": ".."
+    },
+    {
+      "parts": ["..\\x", "/"],
+      "posix": "..\\x/",
+      "win32": "..\\x\\"
+    },
+    {
+      "parts": ["..\\x", ".agents/skills"],
+      "posix": "..\\x/.agents/skills",
+      "win32": "..\\x\\.agents\\skills"
+    },
+    {
+      "parts": ["..\\x", "SKILL.md"],
+      "posix": "..\\x/SKILL.md",
+      "win32": "..\\x\\SKILL.md"
+    },
+    {
+      "parts": ["c:relative", "op"],
+      "posix": "c:relative/op",
+      "win32": "c:relative\\op"
+    },
+    {
+      "parts": ["c:relative", "op.exe"],
+      "posix": "c:relative/op.exe",
+      "win32": "c:relative\\op.exe"
+    },
+    {
+      "parts": ["c:relative", ""],
+      "posix": "c:relative",
+      "win32": "c:relative"
+    },
+    {
+      "parts": ["c:relative", ":"],
+      "posix": "c:relative/:",
+      "win32": "c:relative\\:"
+    },
+    {
+      "parts": ["c:relative", ".."],
+      "posix": ".",
+      "win32": "c:."
+    },
+    {
+      "parts": ["c:relative", "/"],
+      "posix": "c:relative/",
+      "win32": "c:relative\\"
+    },
+    {
+      "parts": ["c:relative", ".agents/skills"],
+      "posix": "c:relative/.agents/skills",
+      "win32": "c:relative\\.agents\\skills"
+    },
+    {
+      "parts": ["c:relative", "SKILL.md"],
+      "posix": "c:relative/SKILL.md",
+      "win32": "c:relative\\SKILL.md"
+    },
+    {
+      "parts": ["\\\\srv", "op"],
+      "posix": "\\\\srv/op",
+      "win32": "\\\\srv\\op\\"
+    },
+    {
+      "parts": ["\\\\srv", "op.exe"],
+      "posix": "\\\\srv/op.exe",
+      "win32": "\\\\srv\\op.exe\\"
+    },
+    {
+      "parts": ["\\\\srv", ""],
+      "posix": "\\\\srv",
+      "win32": "\\srv"
+    },
+    {
+      "parts": ["\\\\srv", ":"],
+      "posix": "\\\\srv/:",
+      "win32": "\\\\srv\\:\\"
+    },
+    {
+      "parts": ["\\\\srv", ".."],
+      "posix": ".",
+      "win32": "\\\\srv\\..\\"
+    },
+    {
+      "parts": ["\\\\srv", "/"],
+      "posix": "\\\\srv/",
+      "win32": "\\srv\\"
+    },
+    {
+      "parts": ["\\\\srv", ".agents/skills"],
+      "posix": "\\\\srv/.agents/skills",
+      "win32": "\\\\srv\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\srv", "SKILL.md"],
+      "posix": "\\\\srv/SKILL.md",
+      "win32": "\\\\srv\\SKILL.md\\"
+    },
+    {
+      "parts": ["\\\\srv\\", "op"],
+      "posix": "\\\\srv\\/op",
+      "win32": "\\\\srv\\op\\"
+    },
+    {
+      "parts": ["\\\\srv\\", "op.exe"],
+      "posix": "\\\\srv\\/op.exe",
+      "win32": "\\\\srv\\op.exe\\"
+    },
+    {
+      "parts": ["\\\\srv\\", ""],
+      "posix": "\\\\srv\\",
+      "win32": "\\srv\\"
+    },
+    {
+      "parts": ["\\\\srv\\", ":"],
+      "posix": "\\\\srv\\/:",
+      "win32": "\\\\srv\\:\\"
+    },
+    {
+      "parts": ["\\\\srv\\", ".."],
+      "posix": ".",
+      "win32": "\\\\srv\\..\\"
+    },
+    {
+      "parts": ["\\\\srv\\", "/"],
+      "posix": "\\\\srv\\/",
+      "win32": "\\srv\\"
+    },
+    {
+      "parts": ["\\\\srv\\", ".agents/skills"],
+      "posix": "\\\\srv\\/.agents/skills",
+      "win32": "\\\\srv\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\srv\\", "SKILL.md"],
+      "posix": "\\\\srv\\/SKILL.md",
+      "win32": "\\\\srv\\SKILL.md\\"
+    },
+    {
+      "parts": ["//srv/share/x", "op"],
+      "posix": "/srv/share/x/op",
+      "win32": "\\\\srv\\share\\x\\op"
+    },
+    {
+      "parts": ["//srv/share/x", "op.exe"],
+      "posix": "/srv/share/x/op.exe",
+      "win32": "\\\\srv\\share\\x\\op.exe"
+    },
+    {
+      "parts": ["//srv/share/x", ""],
+      "posix": "/srv/share/x",
+      "win32": "\\\\srv\\share\\x"
+    },
+    {
+      "parts": ["//srv/share/x", ":"],
+      "posix": "/srv/share/x/:",
+      "win32": "\\\\srv\\share\\x\\:"
+    },
+    {
+      "parts": ["//srv/share/x", ".."],
+      "posix": "/srv/share",
+      "win32": "\\\\srv\\share\\"
+    },
+    {
+      "parts": ["//srv/share/x", "/"],
+      "posix": "/srv/share/x/",
+      "win32": "\\\\srv\\share\\x\\"
+    },
+    {
+      "parts": ["//srv/share/x", ".agents/skills"],
+      "posix": "/srv/share/x/.agents/skills",
+      "win32": "\\\\srv\\share\\x\\.agents\\skills"
+    },
+    {
+      "parts": ["//srv/share/x", "SKILL.md"],
+      "posix": "/srv/share/x/SKILL.md",
+      "win32": "\\\\srv\\share\\x\\SKILL.md"
+    },
+    {
+      "parts": ["\\\\?\\C:\\x", "op"],
+      "posix": "\\\\?\\C:\\x/op",
+      "win32": "\\\\?\\C:\\x\\op"
+    },
+    {
+      "parts": ["\\\\?\\C:\\x", "op.exe"],
+      "posix": "\\\\?\\C:\\x/op.exe",
+      "win32": "\\\\?\\C:\\x\\op.exe"
+    },
+    {
+      "parts": ["\\\\?\\C:\\x", ""],
+      "posix": "\\\\?\\C:\\x",
+      "win32": "\\\\?\\C:\\x"
+    },
+    {
+      "parts": ["\\\\?\\C:\\x", ":"],
+      "posix": "\\\\?\\C:\\x/:",
+      "win32": "\\\\?\\C:\\x\\:"
+    },
+    {
+      "parts": ["\\\\?\\C:\\x", ".."],
+      "posix": ".",
+      "win32": "\\\\?\\C:"
+    },
+    {
+      "parts": ["\\\\?\\C:\\x", "/"],
+      "posix": "\\\\?\\C:\\x/",
+      "win32": "\\\\?\\C:\\x\\"
+    },
+    {
+      "parts": ["\\\\?\\C:\\x", ".agents/skills"],
+      "posix": "\\\\?\\C:\\x/.agents/skills",
+      "win32": "\\\\?\\C:\\x\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\?\\C:\\x", "SKILL.md"],
+      "posix": "\\\\?\\C:\\x/SKILL.md",
+      "win32": "\\\\?\\C:\\x\\SKILL.md"
+    },
+    {
+      "parts": ["C:\\", "op"],
+      "posix": "C:\\/op",
+      "win32": "C:\\op"
+    },
+    {
+      "parts": ["C:\\", "op.exe"],
+      "posix": "C:\\/op.exe",
+      "win32": "C:\\op.exe"
+    },
+    {
+      "parts": ["C:\\", ""],
+      "posix": "C:\\",
+      "win32": "C:\\"
+    },
+    {
+      "parts": ["C:\\", ":"],
+      "posix": "C:\\/:",
+      "win32": "C:\\:"
+    },
+    {
+      "parts": ["C:\\", ".."],
+      "posix": ".",
+      "win32": "C:\\"
+    },
+    {
+      "parts": ["C:\\", "/"],
+      "posix": "C:\\/",
+      "win32": "C:\\"
+    },
+    {
+      "parts": ["C:\\", ".agents/skills"],
+      "posix": "C:\\/.agents/skills",
+      "win32": "C:\\.agents\\skills"
+    },
+    {
+      "parts": ["C:\\", "SKILL.md"],
+      "posix": "C:\\/SKILL.md",
+      "win32": "C:\\SKILL.md"
+    },
+    {
+      "parts": ["a\\..", "op"],
+      "posix": "a\\../op",
+      "win32": "op"
+    },
+    {
+      "parts": ["a\\..", "op.exe"],
+      "posix": "a\\../op.exe",
+      "win32": "op.exe"
+    },
+    {
+      "parts": ["a\\..", ""],
+      "posix": "a\\..",
+      "win32": "."
+    },
+    {
+      "parts": ["a\\..", ":"],
+      "posix": "a\\../:",
+      "win32": ".\\:"
+    },
+    {
+      "parts": ["a\\..", ".."],
+      "posix": ".",
+      "win32": ".."
+    },
+    {
+      "parts": ["a\\..", "/"],
+      "posix": "a\\../",
+      "win32": ".\\"
+    },
+    {
+      "parts": ["a\\..", ".agents/skills"],
+      "posix": "a\\../.agents/skills",
+      "win32": ".agents\\skills"
+    },
+    {
+      "parts": ["a\\..", "SKILL.md"],
+      "posix": "a\\../SKILL.md",
+      "win32": "SKILL.md"
+    },
+    {
+      "parts": ["\\\\srv\\share\\..\\x", "op"],
+      "posix": "\\\\srv\\share\\..\\x/op",
+      "win32": "\\\\srv\\share\\x\\op"
+    },
+    {
+      "parts": ["\\\\srv\\share\\..\\x", "op.exe"],
+      "posix": "\\\\srv\\share\\..\\x/op.exe",
+      "win32": "\\\\srv\\share\\x\\op.exe"
+    },
+    {
+      "parts": ["\\\\srv\\share\\..\\x", ""],
+      "posix": "\\\\srv\\share\\..\\x",
+      "win32": "\\\\srv\\share\\x"
+    },
+    {
+      "parts": ["\\\\srv\\share\\..\\x", ":"],
+      "posix": "\\\\srv\\share\\..\\x/:",
+      "win32": "\\\\srv\\share\\x\\:"
+    },
+    {
+      "parts": ["\\\\srv\\share\\..\\x", ".."],
+      "posix": ".",
+      "win32": "\\\\srv\\share\\"
+    },
+    {
+      "parts": ["\\\\srv\\share\\..\\x", "/"],
+      "posix": "\\\\srv\\share\\..\\x/",
+      "win32": "\\\\srv\\share\\x\\"
+    },
+    {
+      "parts": ["\\\\srv\\share\\..\\x", ".agents/skills"],
+      "posix": "\\\\srv\\share\\..\\x/.agents/skills",
+      "win32": "\\\\srv\\share\\x\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\srv\\share\\..\\x", "SKILL.md"],
+      "posix": "\\\\srv\\share\\..\\x/SKILL.md",
+      "win32": "\\\\srv\\share\\x\\SKILL.md"
+    },
+    {
+      "parts": ["\\\\.\\PHYSICALDRIVE0", "op"],
+      "posix": "\\\\.\\PHYSICALDRIVE0/op",
+      "win32": "\\\\.\\PHYSICALDRIVE0\\op"
+    },
+    {
+      "parts": ["\\\\.\\PHYSICALDRIVE0", "op.exe"],
+      "posix": "\\\\.\\PHYSICALDRIVE0/op.exe",
+      "win32": "\\\\.\\PHYSICALDRIVE0\\op.exe"
+    },
+    {
+      "parts": ["\\\\.\\PHYSICALDRIVE0", ""],
+      "posix": "\\\\.\\PHYSICALDRIVE0",
+      "win32": "\\\\.\\PHYSICALDRIVE0"
+    },
+    {
+      "parts": ["\\\\.\\PHYSICALDRIVE0", ":"],
+      "posix": "\\\\.\\PHYSICALDRIVE0/:",
+      "win32": "\\\\.\\PHYSICALDRIVE0\\:"
+    },
+    {
+      "parts": ["\\\\.\\PHYSICALDRIVE0", ".."],
+      "posix": ".",
+      "win32": "\\\\.\\"
+    },
+    {
+      "parts": ["\\\\.\\PHYSICALDRIVE0", "/"],
+      "posix": "\\\\.\\PHYSICALDRIVE0/",
+      "win32": "\\\\.\\PHYSICALDRIVE0\\"
+    },
+    {
+      "parts": ["\\\\.\\PHYSICALDRIVE0", ".agents/skills"],
+      "posix": "\\\\.\\PHYSICALDRIVE0/.agents/skills",
+      "win32": "\\\\.\\PHYSICALDRIVE0\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\.\\PHYSICALDRIVE0", "SKILL.md"],
+      "posix": "\\\\.\\PHYSICALDRIVE0/SKILL.md",
+      "win32": "\\\\.\\PHYSICALDRIVE0\\SKILL.md"
+    },
+    {
+      "parts": ["\\\\?\\COM1:\\x", "op"],
+      "posix": "\\\\?\\COM1:\\x/op",
+      "win32": "\\\\?\\COM1:\\x\\op"
+    },
+    {
+      "parts": ["\\\\?\\COM1:\\x", "op.exe"],
+      "posix": "\\\\?\\COM1:\\x/op.exe",
+      "win32": "\\\\?\\COM1:\\x\\op.exe"
+    },
+    {
+      "parts": ["\\\\?\\COM1:\\x", ""],
+      "posix": "\\\\?\\COM1:\\x",
+      "win32": "\\\\?\\COM1:\\x"
+    },
+    {
+      "parts": ["\\\\?\\COM1:\\x", ":"],
+      "posix": "\\\\?\\COM1:\\x/:",
+      "win32": "\\\\?\\COM1:\\x\\:"
+    },
+    {
+      "parts": ["\\\\?\\COM1:\\x", ".."],
+      "posix": ".",
+      "win32": "\\\\?\\COM1:\\x\\.."
+    },
+    {
+      "parts": ["\\\\?\\COM1:\\x", "/"],
+      "posix": "\\\\?\\COM1:\\x/",
+      "win32": "\\\\?\\COM1:\\x\\\\"
+    },
+    {
+      "parts": ["\\\\?\\COM1:\\x", ".agents/skills"],
+      "posix": "\\\\?\\COM1:\\x/.agents/skills",
+      "win32": "\\\\?\\COM1:\\x\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\?\\COM1:\\x", "SKILL.md"],
+      "posix": "\\\\?\\COM1:\\x/SKILL.md",
+      "win32": "\\\\?\\COM1:\\x\\SKILL.md"
+    },
+    {
+      "parts": ["CON:", "op"],
+      "posix": "CON:/op",
+      "win32": "CON:\\op"
+    },
+    {
+      "parts": ["CON:", "op.exe"],
+      "posix": "CON:/op.exe",
+      "win32": "CON:\\op.exe"
+    },
+    {
+      "parts": ["CON:", ""],
+      "posix": "CON:",
+      "win32": "CON:"
+    },
+    {
+      "parts": ["CON:", ":"],
+      "posix": "CON:/:",
+      "win32": "CON:\\:"
+    },
+    {
+      "parts": ["CON:", ".."],
+      "posix": ".",
+      "win32": "CON:\\.."
+    },
+    {
+      "parts": ["CON:", "/"],
+      "posix": "CON:/",
+      "win32": "CON:\\\\"
+    },
+    {
+      "parts": ["CON:", ".agents/skills"],
+      "posix": "CON:/.agents/skills",
+      "win32": "CON:\\.agents\\skills"
+    },
+    {
+      "parts": ["CON:", "SKILL.md"],
+      "posix": "CON:/SKILL.md",
+      "win32": "CON:\\SKILL.md"
+    },
+    {
+      "parts": ["con:\\x", "op"],
+      "posix": "con:\\x/op",
+      "win32": "con:\\x\\op"
+    },
+    {
+      "parts": ["con:\\x", "op.exe"],
+      "posix": "con:\\x/op.exe",
+      "win32": "con:\\x\\op.exe"
+    },
+    {
+      "parts": ["con:\\x", ""],
+      "posix": "con:\\x",
+      "win32": "con:\\x"
+    },
+    {
+      "parts": ["con:\\x", ":"],
+      "posix": "con:\\x/:",
+      "win32": "con:\\x\\:"
+    },
+    {
+      "parts": ["con:\\x", ".."],
+      "posix": ".",
+      "win32": "con:\\x\\.."
+    },
+    {
+      "parts": ["con:\\x", "/"],
+      "posix": "con:\\x/",
+      "win32": "con:\\x\\\\"
+    },
+    {
+      "parts": ["con:\\x", ".agents/skills"],
+      "posix": "con:\\x/.agents/skills",
+      "win32": "con:\\x\\.agents\\skills"
+    },
+    {
+      "parts": ["con:\\x", "SKILL.md"],
+      "posix": "con:\\x/SKILL.md",
+      "win32": "con:\\x\\SKILL.md"
+    },
+    {
+      "parts": ["a:b", "op"],
+      "posix": "a:b/op",
+      "win32": "a:b\\op"
+    },
+    {
+      "parts": ["a:b", "op.exe"],
+      "posix": "a:b/op.exe",
+      "win32": "a:b\\op.exe"
+    },
+    {
+      "parts": ["a:b", ""],
+      "posix": "a:b",
+      "win32": "a:b"
+    },
+    {
+      "parts": ["a:b", ":"],
+      "posix": "a:b/:",
+      "win32": "a:b\\:"
+    },
+    {
+      "parts": ["a:b", ".."],
+      "posix": ".",
+      "win32": "a:."
+    },
+    {
+      "parts": ["a:b", "/"],
+      "posix": "a:b/",
+      "win32": "a:b\\"
+    },
+    {
+      "parts": ["a:b", ".agents/skills"],
+      "posix": "a:b/.agents/skills",
+      "win32": "a:b\\.agents\\skills"
+    },
+    {
+      "parts": ["a:b", "SKILL.md"],
+      "posix": "a:b/SKILL.md",
+      "win32": "a:b\\SKILL.md"
+    },
+    {
+      "parts": ["x\\c:", "op"],
+      "posix": "x\\c:/op",
+      "win32": ".\\x\\c:\\op"
+    },
+    {
+      "parts": ["x\\c:", "op.exe"],
+      "posix": "x\\c:/op.exe",
+      "win32": ".\\x\\c:\\op.exe"
+    },
+    {
+      "parts": ["x\\c:", ""],
+      "posix": "x\\c:",
+      "win32": ".\\x\\c:"
+    },
+    {
+      "parts": ["x\\c:", ":"],
+      "posix": "x\\c:/:",
+      "win32": ".\\x\\c:\\:"
+    },
+    {
+      "parts": ["x\\c:", ".."],
+      "posix": ".",
+      "win32": ".\\x"
+    },
+    {
+      "parts": ["x\\c:", "/"],
+      "posix": "x\\c:/",
+      "win32": ".\\x\\c:\\"
+    },
+    {
+      "parts": ["x\\c:", ".agents/skills"],
+      "posix": "x\\c:/.agents/skills",
+      "win32": ".\\x\\c:\\.agents\\skills"
+    },
+    {
+      "parts": ["x\\c:", "SKILL.md"],
+      "posix": "x\\c:/SKILL.md",
+      "win32": ".\\x\\c:\\SKILL.md"
+    },
+    {
+      "parts": ["dir:", "op"],
+      "posix": "dir:/op",
+      "win32": ".\\dir:\\op"
+    },
+    {
+      "parts": ["dir:", "op.exe"],
+      "posix": "dir:/op.exe",
+      "win32": ".\\dir:\\op.exe"
+    },
+    {
+      "parts": ["dir:", ""],
+      "posix": "dir:",
+      "win32": ".\\dir:"
+    },
+    {
+      "parts": ["dir:", ":"],
+      "posix": "dir:/:",
+      "win32": ".\\dir:\\:"
+    },
+    {
+      "parts": ["dir:", ".."],
+      "posix": ".",
+      "win32": ".\\."
+    },
+    {
+      "parts": ["dir:", "/"],
+      "posix": "dir:/",
+      "win32": ".\\dir:\\"
+    },
+    {
+      "parts": ["dir:", ".agents/skills"],
+      "posix": "dir:/.agents/skills",
+      "win32": ".\\dir:\\.agents\\skills"
+    },
+    {
+      "parts": ["dir:", "SKILL.md"],
+      "posix": "dir:/SKILL.md",
+      "win32": ".\\dir:\\SKILL.md"
+    },
+    {
+      "parts": ["\\\\\\triple", "op"],
+      "posix": "\\\\\\triple/op",
+      "win32": "\\triple\\op"
+    },
+    {
+      "parts": ["\\\\\\triple", "op.exe"],
+      "posix": "\\\\\\triple/op.exe",
+      "win32": "\\triple\\op.exe"
+    },
+    {
+      "parts": ["\\\\\\triple", ""],
+      "posix": "\\\\\\triple",
+      "win32": "\\triple"
+    },
+    {
+      "parts": ["\\\\\\triple", ":"],
+      "posix": "\\\\\\triple/:",
+      "win32": "\\triple\\:"
+    },
+    {
+      "parts": ["\\\\\\triple", ".."],
+      "posix": ".",
+      "win32": "\\"
+    },
+    {
+      "parts": ["\\\\\\triple", "/"],
+      "posix": "\\\\\\triple/",
+      "win32": "\\triple\\"
+    },
+    {
+      "parts": ["\\\\\\triple", ".agents/skills"],
+      "posix": "\\\\\\triple/.agents/skills",
+      "win32": "\\triple\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\\\triple", "SKILL.md"],
+      "posix": "\\\\\\triple/SKILL.md",
+      "win32": "\\triple\\SKILL.md"
+    },
+    {
+      "parts": ["\\\\", "op"],
+      "posix": "\\\\/op",
+      "win32": "\\op"
+    },
+    {
+      "parts": ["\\\\", "op.exe"],
+      "posix": "\\\\/op.exe",
+      "win32": "\\op.exe"
+    },
+    {
+      "parts": ["\\\\", ""],
+      "posix": "\\\\",
+      "win32": "\\"
+    },
+    {
+      "parts": ["\\\\", ":"],
+      "posix": "\\\\/:",
+      "win32": "\\:"
+    },
+    {
+      "parts": ["\\\\", ".."],
+      "posix": ".",
+      "win32": "\\"
+    },
+    {
+      "parts": ["\\\\", "/"],
+      "posix": "\\\\/",
+      "win32": "\\"
+    },
+    {
+      "parts": ["\\\\", ".agents/skills"],
+      "posix": "\\\\/.agents/skills",
+      "win32": "\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\", "SKILL.md"],
+      "posix": "\\\\/SKILL.md",
+      "win32": "\\SKILL.md"
+    },
+    {
+      "parts": ["//", "op"],
+      "posix": "/op",
+      "win32": "\\op"
+    },
+    {
+      "parts": ["//", "op.exe"],
+      "posix": "/op.exe",
+      "win32": "\\op.exe"
+    },
+    {
+      "parts": ["//", ""],
+      "posix": "/",
+      "win32": "\\"
+    },
+    {
+      "parts": ["//", ":"],
+      "posix": "/:",
+      "win32": "\\:"
+    },
+    {
+      "parts": ["//", ".."],
+      "posix": "/",
+      "win32": "\\"
+    },
+    {
+      "parts": ["//", "/"],
+      "posix": "/",
+      "win32": "\\"
+    },
+    {
+      "parts": ["//", ".agents/skills"],
+      "posix": "/.agents/skills",
+      "win32": "\\.agents\\skills"
+    },
+    {
+      "parts": ["//", "SKILL.md"],
+      "posix": "/SKILL.md",
+      "win32": "\\SKILL.md"
+    },
+    {
+      "parts": ["///x", "op"],
+      "posix": "/x/op",
+      "win32": "\\x\\op"
+    },
+    {
+      "parts": ["///x", "op.exe"],
+      "posix": "/x/op.exe",
+      "win32": "\\x\\op.exe"
+    },
+    {
+      "parts": ["///x", ""],
+      "posix": "/x",
+      "win32": "\\x"
+    },
+    {
+      "parts": ["///x", ":"],
+      "posix": "/x/:",
+      "win32": "\\x\\:"
+    },
+    {
+      "parts": ["///x", ".."],
+      "posix": "/",
+      "win32": "\\"
+    },
+    {
+      "parts": ["///x", "/"],
+      "posix": "/x/",
+      "win32": "\\x\\"
+    },
+    {
+      "parts": ["///x", ".agents/skills"],
+      "posix": "/x/.agents/skills",
+      "win32": "\\x\\.agents\\skills"
+    },
+    {
+      "parts": ["///x", "SKILL.md"],
+      "posix": "/x/SKILL.md",
+      "win32": "\\x\\SKILL.md"
+    },
+    {
+      "parts": ["é/..", "op"],
+      "posix": "op",
+      "win32": "op"
+    },
+    {
+      "parts": ["é/..", "op.exe"],
+      "posix": "op.exe",
+      "win32": "op.exe"
+    },
+    {
+      "parts": ["é/..", ""],
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "parts": ["é/..", ":"],
+      "posix": ":",
+      "win32": ".\\:"
+    },
+    {
+      "parts": ["é/..", ".."],
+      "posix": "..",
+      "win32": ".."
+    },
+    {
+      "parts": ["é/..", "/"],
+      "posix": "./",
+      "win32": ".\\"
+    },
+    {
+      "parts": ["é/..", ".agents/skills"],
+      "posix": ".agents/skills",
+      "win32": ".agents\\skills"
+    },
+    {
+      "parts": ["é/..", "SKILL.md"],
+      "posix": "SKILL.md",
+      "win32": "SKILL.md"
+    },
+    {
+      "parts": ["é\\ü\\..", "op"],
+      "posix": "é\\ü\\../op",
+      "win32": "é\\op"
+    },
+    {
+      "parts": ["é\\ü\\..", "op.exe"],
+      "posix": "é\\ü\\../op.exe",
+      "win32": "é\\op.exe"
+    },
+    {
+      "parts": ["é\\ü\\..", ""],
+      "posix": "é\\ü\\..",
+      "win32": "é"
+    },
+    {
+      "parts": ["é\\ü\\..", ":"],
+      "posix": "é\\ü\\../:",
+      "win32": ".\\é\\:"
+    },
+    {
+      "parts": ["é\\ü\\..", ".."],
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "parts": ["é\\ü\\..", "/"],
+      "posix": "é\\ü\\../",
+      "win32": "é\\"
+    },
+    {
+      "parts": ["é\\ü\\..", ".agents/skills"],
+      "posix": "é\\ü\\../.agents/skills",
+      "win32": "é\\.agents\\skills"
+    },
+    {
+      "parts": ["é\\ü\\..", "SKILL.md"],
+      "posix": "é\\ü\\../SKILL.md",
+      "win32": "é\\SKILL.md"
+    },
+    {
+      "parts": ["a/b/./../c/", "op"],
+      "posix": "a/c/op",
+      "win32": "a\\c\\op"
+    },
+    {
+      "parts": ["a/b/./../c/", "op.exe"],
+      "posix": "a/c/op.exe",
+      "win32": "a\\c\\op.exe"
+    },
+    {
+      "parts": ["a/b/./../c/", ""],
+      "posix": "a/c/",
+      "win32": "a\\c\\"
+    },
+    {
+      "parts": ["a/b/./../c/", ":"],
+      "posix": "a/c/:",
+      "win32": ".\\a\\c\\:"
+    },
+    {
+      "parts": ["a/b/./../c/", ".."],
+      "posix": "a",
+      "win32": "a"
+    },
+    {
+      "parts": ["a/b/./../c/", "/"],
+      "posix": "a/c/",
+      "win32": "a\\c\\"
+    },
+    {
+      "parts": ["a/b/./../c/", ".agents/skills"],
+      "posix": "a/c/.agents/skills",
+      "win32": "a\\c\\.agents\\skills"
+    },
+    {
+      "parts": ["a/b/./../c/", "SKILL.md"],
+      "posix": "a/c/SKILL.md",
+      "win32": "a\\c\\SKILL.md"
+    },
+    {
+      "parts": ["...", "op"],
+      "posix": ".../op",
+      "win32": "...\\op"
+    },
+    {
+      "parts": ["...", "op.exe"],
+      "posix": ".../op.exe",
+      "win32": "...\\op.exe"
+    },
+    {
+      "parts": ["...", ""],
+      "posix": "...",
+      "win32": "..."
+    },
+    {
+      "parts": ["...", ":"],
+      "posix": ".../:",
+      "win32": ".\\...\\:"
+    },
+    {
+      "parts": ["...", ".."],
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "parts": ["...", "/"],
+      "posix": ".../",
+      "win32": "...\\"
+    },
+    {
+      "parts": ["...", ".agents/skills"],
+      "posix": ".../.agents/skills",
+      "win32": "...\\.agents\\skills"
+    },
+    {
+      "parts": ["...", "SKILL.md"],
+      "posix": ".../SKILL.md",
+      "win32": "...\\SKILL.md"
+    },
+    {
+      "parts": [".../x", "op"],
+      "posix": ".../x/op",
+      "win32": "...\\x\\op"
+    },
+    {
+      "parts": [".../x", "op.exe"],
+      "posix": ".../x/op.exe",
+      "win32": "...\\x\\op.exe"
+    },
+    {
+      "parts": [".../x", ""],
+      "posix": ".../x",
+      "win32": "...\\x"
+    },
+    {
+      "parts": [".../x", ":"],
+      "posix": ".../x/:",
+      "win32": ".\\...\\x\\:"
+    },
+    {
+      "parts": [".../x", ".."],
+      "posix": "...",
+      "win32": "..."
+    },
+    {
+      "parts": [".../x", "/"],
+      "posix": ".../x/",
+      "win32": "...\\x\\"
+    },
+    {
+      "parts": [".../x", ".agents/skills"],
+      "posix": ".../x/.agents/skills",
+      "win32": "...\\x\\.agents\\skills"
+    },
+    {
+      "parts": [".../x", "SKILL.md"],
+      "posix": ".../x/SKILL.md",
+      "win32": "...\\x\\SKILL.md"
+    },
+    {
+      "parts": ["a/.../..", "op"],
+      "posix": "a/op",
+      "win32": "a\\op"
+    },
+    {
+      "parts": ["a/.../..", "op.exe"],
+      "posix": "a/op.exe",
+      "win32": "a\\op.exe"
+    },
+    {
+      "parts": ["a/.../..", ""],
+      "posix": "a",
+      "win32": "a"
+    },
+    {
+      "parts": ["a/.../..", ":"],
+      "posix": "a/:",
+      "win32": ".\\a\\:"
+    },
+    {
+      "parts": ["a/.../..", ".."],
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "parts": ["a/.../..", "/"],
+      "posix": "a/",
+      "win32": "a\\"
+    },
+    {
+      "parts": ["a/.../..", ".agents/skills"],
+      "posix": "a/.agents/skills",
+      "win32": "a\\.agents\\skills"
+    },
+    {
+      "parts": ["a/.../..", "SKILL.md"],
+      "posix": "a/SKILL.md",
+      "win32": "a\\SKILL.md"
+    },
+    {
+      "parts": ["COM¹:", "op"],
+      "posix": "COM¹:/op",
+      "win32": "COM¹:\\op"
+    },
+    {
+      "parts": ["COM¹:", "op.exe"],
+      "posix": "COM¹:/op.exe",
+      "win32": "COM¹:\\op.exe"
+    },
+    {
+      "parts": ["COM¹:", ""],
+      "posix": "COM¹:",
+      "win32": "COM¹:"
+    },
+    {
+      "parts": ["COM¹:", ":"],
+      "posix": "COM¹:/:",
+      "win32": "COM¹:\\:"
+    },
+    {
+      "parts": ["COM¹:", ".."],
+      "posix": ".",
+      "win32": "COM¹:\\.."
+    },
+    {
+      "parts": ["COM¹:", "/"],
+      "posix": "COM¹:/",
+      "win32": "COM¹:\\\\"
+    },
+    {
+      "parts": ["COM¹:", ".agents/skills"],
+      "posix": "COM¹:/.agents/skills",
+      "win32": "COM¹:\\.agents\\skills"
+    },
+    {
+      "parts": ["COM¹:", "SKILL.md"],
+      "posix": "COM¹:/SKILL.md",
+      "win32": "COM¹:\\SKILL.md"
+    },
+    {
+      "parts": ["LPT9:x", "op"],
+      "posix": "LPT9:x/op",
+      "win32": "LPT9:x\\op"
+    },
+    {
+      "parts": ["LPT9:x", "op.exe"],
+      "posix": "LPT9:x/op.exe",
+      "win32": "LPT9:x\\op.exe"
+    },
+    {
+      "parts": ["LPT9:x", ""],
+      "posix": "LPT9:x",
+      "win32": "LPT9:x"
+    },
+    {
+      "parts": ["LPT9:x", ":"],
+      "posix": "LPT9:x/:",
+      "win32": "LPT9:x\\:"
+    },
+    {
+      "parts": ["LPT9:x", ".."],
+      "posix": ".",
+      "win32": "LPT9:x\\.."
+    },
+    {
+      "parts": ["LPT9:x", "/"],
+      "posix": "LPT9:x/",
+      "win32": "LPT9:x\\\\"
+    },
+    {
+      "parts": ["LPT9:x", ".agents/skills"],
+      "posix": "LPT9:x/.agents/skills",
+      "win32": "LPT9:x\\.agents\\skills"
+    },
+    {
+      "parts": ["LPT9:x", "SKILL.md"],
+      "posix": "LPT9:x/SKILL.md",
+      "win32": "LPT9:x\\SKILL.md"
+    },
+    {
+      "parts": ["NUL", "op"],
+      "posix": "NUL/op",
+      "win32": "NUL\\op"
+    },
+    {
+      "parts": ["NUL", "op.exe"],
+      "posix": "NUL/op.exe",
+      "win32": "NUL\\op.exe"
+    },
+    {
+      "parts": ["NUL", ""],
+      "posix": "NUL",
+      "win32": "NUL"
+    },
+    {
+      "parts": ["NUL", ":"],
+      "posix": "NUL/:",
+      "win32": ".\\NUL\\:"
+    },
+    {
+      "parts": ["NUL", ".."],
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "parts": ["NUL", "/"],
+      "posix": "NUL/",
+      "win32": "NUL\\"
+    },
+    {
+      "parts": ["NUL", ".agents/skills"],
+      "posix": "NUL/.agents/skills",
+      "win32": "NUL\\.agents\\skills"
+    },
+    {
+      "parts": ["NUL", "SKILL.md"],
+      "posix": "NUL/SKILL.md",
+      "win32": "NUL\\SKILL.md"
+    },
+    {
+      "parts": ["aux:", "op"],
+      "posix": "aux:/op",
+      "win32": "aux:\\op"
+    },
+    {
+      "parts": ["aux:", "op.exe"],
+      "posix": "aux:/op.exe",
+      "win32": "aux:\\op.exe"
+    },
+    {
+      "parts": ["aux:", ""],
+      "posix": "aux:",
+      "win32": "aux:"
+    },
+    {
+      "parts": ["aux:", ":"],
+      "posix": "aux:/:",
+      "win32": "aux:\\:"
+    },
+    {
+      "parts": ["aux:", ".."],
+      "posix": ".",
+      "win32": "aux:\\.."
+    },
+    {
+      "parts": ["aux:", "/"],
+      "posix": "aux:/",
+      "win32": "aux:\\\\"
+    },
+    {
+      "parts": ["aux:", ".agents/skills"],
+      "posix": "aux:/.agents/skills",
+      "win32": "aux:\\.agents\\skills"
+    },
+    {
+      "parts": ["aux:", "SKILL.md"],
+      "posix": "aux:/SKILL.md",
+      "win32": "aux:\\SKILL.md"
+    },
+    {
+      "parts": ["C:..\\x", "op"],
+      "posix": "C:..\\x/op",
+      "win32": "C:..\\x\\op"
+    },
+    {
+      "parts": ["C:..\\x", "op.exe"],
+      "posix": "C:..\\x/op.exe",
+      "win32": "C:..\\x\\op.exe"
+    },
+    {
+      "parts": ["C:..\\x", ""],
+      "posix": "C:..\\x",
+      "win32": "C:..\\x"
+    },
+    {
+      "parts": ["C:..\\x", ":"],
+      "posix": "C:..\\x/:",
+      "win32": "C:..\\x\\:"
+    },
+    {
+      "parts": ["C:..\\x", ".."],
+      "posix": ".",
+      "win32": "C:.."
+    },
+    {
+      "parts": ["C:..\\x", "/"],
+      "posix": "C:..\\x/",
+      "win32": "C:..\\x\\"
+    },
+    {
+      "parts": ["C:..\\x", ".agents/skills"],
+      "posix": "C:..\\x/.agents/skills",
+      "win32": "C:..\\x\\.agents\\skills"
+    },
+    {
+      "parts": ["C:..\\x", "SKILL.md"],
+      "posix": "C:..\\x/SKILL.md",
+      "win32": "C:..\\x\\SKILL.md"
+    },
+    {
+      "parts": ["C:\\..", "op"],
+      "posix": "C:\\../op",
+      "win32": "C:\\op"
+    },
+    {
+      "parts": ["C:\\..", "op.exe"],
+      "posix": "C:\\../op.exe",
+      "win32": "C:\\op.exe"
+    },
+    {
+      "parts": ["C:\\..", ""],
+      "posix": "C:\\..",
+      "win32": "C:\\"
+    },
+    {
+      "parts": ["C:\\..", ":"],
+      "posix": "C:\\../:",
+      "win32": "C:\\:"
+    },
+    {
+      "parts": ["C:\\..", ".."],
+      "posix": ".",
+      "win32": "C:\\"
+    },
+    {
+      "parts": ["C:\\..", "/"],
+      "posix": "C:\\../",
+      "win32": "C:\\"
+    },
+    {
+      "parts": ["C:\\..", ".agents/skills"],
+      "posix": "C:\\../.agents/skills",
+      "win32": "C:\\.agents\\skills"
+    },
+    {
+      "parts": ["C:\\..", "SKILL.md"],
+      "posix": "C:\\../SKILL.md",
+      "win32": "C:\\SKILL.md"
+    },
+    {
+      "parts": ["\\\\srv\\share\\", "op"],
+      "posix": "\\\\srv\\share\\/op",
+      "win32": "\\\\srv\\share\\op"
+    },
+    {
+      "parts": ["\\\\srv\\share\\", "op.exe"],
+      "posix": "\\\\srv\\share\\/op.exe",
+      "win32": "\\\\srv\\share\\op.exe"
+    },
+    {
+      "parts": ["\\\\srv\\share\\", ""],
+      "posix": "\\\\srv\\share\\",
+      "win32": "\\\\srv\\share\\"
+    },
+    {
+      "parts": ["\\\\srv\\share\\", ":"],
+      "posix": "\\\\srv\\share\\/:",
+      "win32": "\\\\srv\\share\\:"
+    },
+    {
+      "parts": ["\\\\srv\\share\\", ".."],
+      "posix": ".",
+      "win32": "\\\\srv\\share\\"
+    },
+    {
+      "parts": ["\\\\srv\\share\\", "/"],
+      "posix": "\\\\srv\\share\\/",
+      "win32": "\\\\srv\\share\\"
+    },
+    {
+      "parts": ["\\\\srv\\share\\", ".agents/skills"],
+      "posix": "\\\\srv\\share\\/.agents/skills",
+      "win32": "\\\\srv\\share\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\srv\\share\\", "SKILL.md"],
+      "posix": "\\\\srv\\share\\/SKILL.md",
+      "win32": "\\\\srv\\share\\SKILL.md"
+    },
+    {
+      "parts": ["\\\\?\\", "op"],
+      "posix": "\\\\?\\/op",
+      "win32": "\\\\?\\op"
+    },
+    {
+      "parts": ["\\\\?\\", "op.exe"],
+      "posix": "\\\\?\\/op.exe",
+      "win32": "\\\\?\\op.exe"
+    },
+    {
+      "parts": ["\\\\?\\", ""],
+      "posix": "\\\\?\\",
+      "win32": "\\?\\"
+    },
+    {
+      "parts": ["\\\\?\\", ":"],
+      "posix": "\\\\?\\/:",
+      "win32": "\\\\?\\:"
+    },
+    {
+      "parts": ["\\\\?\\", ".."],
+      "posix": ".",
+      "win32": "\\\\?\\"
+    },
+    {
+      "parts": ["\\\\?\\", "/"],
+      "posix": "\\\\?\\/",
+      "win32": "\\?\\"
+    },
+    {
+      "parts": ["\\\\?\\", ".agents/skills"],
+      "posix": "\\\\?\\/.agents/skills",
+      "win32": "\\\\?\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\?\\", "SKILL.md"],
+      "posix": "\\\\?\\/SKILL.md",
+      "win32": "\\\\?\\SKILL.md"
+    },
+    {
+      "parts": ["\\\\.\\", "op"],
+      "posix": "\\\\.\\/op",
+      "win32": "\\\\.\\op"
+    },
+    {
+      "parts": ["\\\\.\\", "op.exe"],
+      "posix": "\\\\.\\/op.exe",
+      "win32": "\\\\.\\op.exe"
+    },
+    {
+      "parts": ["\\\\.\\", ""],
+      "posix": "\\\\.\\",
+      "win32": "\\"
+    },
+    {
+      "parts": ["\\\\.\\", ":"],
+      "posix": "\\\\.\\/:",
+      "win32": "\\\\.\\:"
+    },
+    {
+      "parts": ["\\\\.\\", ".."],
+      "posix": ".",
+      "win32": "\\\\.\\"
+    },
+    {
+      "parts": ["\\\\.\\", "/"],
+      "posix": "\\\\.\\/",
+      "win32": "\\"
+    },
+    {
+      "parts": ["\\\\.\\", ".agents/skills"],
+      "posix": "\\\\.\\/.agents/skills",
+      "win32": "\\\\.\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\.\\", "SKILL.md"],
+      "posix": "\\\\.\\/SKILL.md",
+      "win32": "\\\\.\\SKILL.md"
+    },
+    {
+      "parts": ["\\\\.\\x", "op"],
+      "posix": "\\\\.\\x/op",
+      "win32": "\\\\.\\x\\op"
+    },
+    {
+      "parts": ["\\\\.\\x", "op.exe"],
+      "posix": "\\\\.\\x/op.exe",
+      "win32": "\\\\.\\x\\op.exe"
+    },
+    {
+      "parts": ["\\\\.\\x", ""],
+      "posix": "\\\\.\\x",
+      "win32": "\\\\.\\x"
+    },
+    {
+      "parts": ["\\\\.\\x", ":"],
+      "posix": "\\\\.\\x/:",
+      "win32": "\\\\.\\x\\:"
+    },
+    {
+      "parts": ["\\\\.\\x", ".."],
+      "posix": ".",
+      "win32": "\\\\.\\"
+    },
+    {
+      "parts": ["\\\\.\\x", "/"],
+      "posix": "\\\\.\\x/",
+      "win32": "\\\\.\\x\\"
+    },
+    {
+      "parts": ["\\\\.\\x", ".agents/skills"],
+      "posix": "\\\\.\\x/.agents/skills",
+      "win32": "\\\\.\\x\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\.\\x", "SKILL.md"],
+      "posix": "\\\\.\\x/SKILL.md",
+      "win32": "\\\\.\\x\\SKILL.md"
+    },
+    {
+      "parts": ["\\\\?\\c:", "op"],
+      "posix": "\\\\?\\c:/op",
+      "win32": "\\\\?\\c:\\op"
+    },
+    {
+      "parts": ["\\\\?\\c:", "op.exe"],
+      "posix": "\\\\?\\c:/op.exe",
+      "win32": "\\\\?\\c:\\op.exe"
+    },
+    {
+      "parts": ["\\\\?\\c:", ""],
+      "posix": "\\\\?\\c:",
+      "win32": "\\\\?\\c:"
+    },
+    {
+      "parts": ["\\\\?\\c:", ":"],
+      "posix": "\\\\?\\c:/:",
+      "win32": "\\\\?\\c:\\:"
+    },
+    {
+      "parts": ["\\\\?\\c:", ".."],
+      "posix": ".",
+      "win32": "\\\\?\\"
+    },
+    {
+      "parts": ["\\\\?\\c:", "/"],
+      "posix": "\\\\?\\c:/",
+      "win32": "\\\\?\\c:\\"
+    },
+    {
+      "parts": ["\\\\?\\c:", ".agents/skills"],
+      "posix": "\\\\?\\c:/.agents/skills",
+      "win32": "\\\\?\\c:\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\?\\c:", "SKILL.md"],
+      "posix": "\\\\?\\c:/SKILL.md",
+      "win32": "\\\\?\\c:\\SKILL.md"
+    },
+    {
+      "parts": ["😀", "op"],
+      "posix": "😀/op",
+      "win32": "😀\\op"
+    },
+    {
+      "parts": ["😀", "op.exe"],
+      "posix": "😀/op.exe",
+      "win32": "😀\\op.exe"
+    },
+    {
+      "parts": ["😀", ""],
+      "posix": "😀",
+      "win32": "😀"
+    },
+    {
+      "parts": ["😀", ":"],
+      "posix": "😀/:",
+      "win32": ".\\😀\\:"
+    },
+    {
+      "parts": ["😀", ".."],
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "parts": ["😀", "/"],
+      "posix": "😀/",
+      "win32": "😀\\"
+    },
+    {
+      "parts": ["😀", ".agents/skills"],
+      "posix": "😀/.agents/skills",
+      "win32": "😀\\.agents\\skills"
+    },
+    {
+      "parts": ["😀", "SKILL.md"],
+      "posix": "😀/SKILL.md",
+      "win32": "😀\\SKILL.md"
+    },
+    {
+      "parts": ["a😀/..", "op"],
+      "posix": "op",
+      "win32": "op"
+    },
+    {
+      "parts": ["a😀/..", "op.exe"],
+      "posix": "op.exe",
+      "win32": "op.exe"
+    },
+    {
+      "parts": ["a😀/..", ""],
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "parts": ["a😀/..", ":"],
+      "posix": ":",
+      "win32": ".\\:"
+    },
+    {
+      "parts": ["a😀/..", ".."],
+      "posix": "..",
+      "win32": ".."
+    },
+    {
+      "parts": ["a😀/..", "/"],
+      "posix": "./",
+      "win32": ".\\"
+    },
+    {
+      "parts": ["a😀/..", ".agents/skills"],
+      "posix": ".agents/skills",
+      "win32": ".agents\\skills"
+    },
+    {
+      "parts": ["a😀/..", "SKILL.md"],
+      "posix": "SKILL.md",
+      "win32": "SKILL.md"
+    },
+    {
+      "parts": ["x:y:z", "op"],
+      "posix": "x:y:z/op",
+      "win32": "x:y:z\\op"
+    },
+    {
+      "parts": ["x:y:z", "op.exe"],
+      "posix": "x:y:z/op.exe",
+      "win32": "x:y:z\\op.exe"
+    },
+    {
+      "parts": ["x:y:z", ""],
+      "posix": "x:y:z",
+      "win32": "x:y:z"
+    },
+    {
+      "parts": ["x:y:z", ":"],
+      "posix": "x:y:z/:",
+      "win32": "x:y:z\\:"
+    },
+    {
+      "parts": ["x:y:z", ".."],
+      "posix": ".",
+      "win32": "x:."
+    },
+    {
+      "parts": ["x:y:z", "/"],
+      "posix": "x:y:z/",
+      "win32": "x:y:z\\"
+    },
+    {
+      "parts": ["x:y:z", ".agents/skills"],
+      "posix": "x:y:z/.agents/skills",
+      "win32": "x:y:z\\.agents\\skills"
+    },
+    {
+      "parts": ["x:y:z", "SKILL.md"],
+      "posix": "x:y:z/SKILL.md",
+      "win32": "x:y:z\\SKILL.md"
+    },
+    {
+      "parts": ["x:\\y", "op"],
+      "posix": "x:\\y/op",
+      "win32": "x:\\y\\op"
+    },
+    {
+      "parts": ["x:\\y", "op.exe"],
+      "posix": "x:\\y/op.exe",
+      "win32": "x:\\y\\op.exe"
+    },
+    {
+      "parts": ["x:\\y", ""],
+      "posix": "x:\\y",
+      "win32": "x:\\y"
+    },
+    {
+      "parts": ["x:\\y", ":"],
+      "posix": "x:\\y/:",
+      "win32": "x:\\y\\:"
+    },
+    {
+      "parts": ["x:\\y", ".."],
+      "posix": ".",
+      "win32": "x:\\"
+    },
+    {
+      "parts": ["x:\\y", "/"],
+      "posix": "x:\\y/",
+      "win32": "x:\\y\\"
+    },
+    {
+      "parts": ["x:\\y", ".agents/skills"],
+      "posix": "x:\\y/.agents/skills",
+      "win32": "x:\\y\\.agents\\skills"
+    },
+    {
+      "parts": ["x:\\y", "SKILL.md"],
+      "posix": "x:\\y/SKILL.md",
+      "win32": "x:\\y\\SKILL.md"
+    },
+    {
+      "parts": [".\\c:", "op"],
+      "posix": ".\\c:/op",
+      "win32": ".\\c:\\op"
+    },
+    {
+      "parts": [".\\c:", "op.exe"],
+      "posix": ".\\c:/op.exe",
+      "win32": ".\\c:\\op.exe"
+    },
+    {
+      "parts": [".\\c:", ""],
+      "posix": ".\\c:",
+      "win32": ".\\c:"
+    },
+    {
+      "parts": [".\\c:", ":"],
+      "posix": ".\\c:/:",
+      "win32": ".\\c:\\:"
+    },
+    {
+      "parts": [".\\c:", ".."],
+      "posix": ".",
+      "win32": ".\\."
+    },
+    {
+      "parts": [".\\c:", "/"],
+      "posix": ".\\c:/",
+      "win32": ".\\c:\\"
+    },
+    {
+      "parts": [".\\c:", ".agents/skills"],
+      "posix": ".\\c:/.agents/skills",
+      "win32": ".\\c:\\.agents\\skills"
+    },
+    {
+      "parts": [".\\c:", "SKILL.md"],
+      "posix": ".\\c:/SKILL.md",
+      "win32": ".\\c:\\SKILL.md"
+    },
+    {
+      "parts": ["C:\\tools\\..\\..\\..", "op"],
+      "posix": "C:\\tools\\..\\..\\../op",
+      "win32": "C:\\op"
+    },
+    {
+      "parts": ["C:\\tools\\..\\..\\..", "op.exe"],
+      "posix": "C:\\tools\\..\\..\\../op.exe",
+      "win32": "C:\\op.exe"
+    },
+    {
+      "parts": ["C:\\tools\\..\\..\\..", ""],
+      "posix": "C:\\tools\\..\\..\\..",
+      "win32": "C:\\"
+    },
+    {
+      "parts": ["C:\\tools\\..\\..\\..", ":"],
+      "posix": "C:\\tools\\..\\..\\../:",
+      "win32": "C:\\:"
+    },
+    {
+      "parts": ["C:\\tools\\..\\..\\..", ".."],
+      "posix": ".",
+      "win32": "C:\\"
+    },
+    {
+      "parts": ["C:\\tools\\..\\..\\..", "/"],
+      "posix": "C:\\tools\\..\\..\\../",
+      "win32": "C:\\"
+    },
+    {
+      "parts": ["C:\\tools\\..\\..\\..", ".agents/skills"],
+      "posix": "C:\\tools\\..\\..\\../.agents/skills",
+      "win32": "C:\\.agents\\skills"
+    },
+    {
+      "parts": ["C:\\tools\\..\\..\\..", "SKILL.md"],
+      "posix": "C:\\tools\\..\\..\\../SKILL.md",
+      "win32": "C:\\SKILL.md"
+    },
+    {
+      "parts": ["/Users/me/.agents/skills", "op"],
+      "posix": "/Users/me/.agents/skills/op",
+      "win32": "\\Users\\me\\.agents\\skills\\op"
+    },
+    {
+      "parts": ["/Users/me/.agents/skills", "op.exe"],
+      "posix": "/Users/me/.agents/skills/op.exe",
+      "win32": "\\Users\\me\\.agents\\skills\\op.exe"
+    },
+    {
+      "parts": ["/Users/me/.agents/skills", ""],
+      "posix": "/Users/me/.agents/skills",
+      "win32": "\\Users\\me\\.agents\\skills"
+    },
+    {
+      "parts": ["/Users/me/.agents/skills", ":"],
+      "posix": "/Users/me/.agents/skills/:",
+      "win32": "\\Users\\me\\.agents\\skills\\:"
+    },
+    {
+      "parts": ["/Users/me/.agents/skills", ".."],
+      "posix": "/Users/me/.agents",
+      "win32": "\\Users\\me\\.agents"
+    },
+    {
+      "parts": ["/Users/me/.agents/skills", "/"],
+      "posix": "/Users/me/.agents/skills/",
+      "win32": "\\Users\\me\\.agents\\skills\\"
+    },
+    {
+      "parts": ["/Users/me/.agents/skills", ".agents/skills"],
+      "posix": "/Users/me/.agents/skills/.agents/skills",
+      "win32": "\\Users\\me\\.agents\\skills\\.agents\\skills"
+    },
+    {
+      "parts": ["/Users/me/.agents/skills", "SKILL.md"],
+      "posix": "/Users/me/.agents/skills/SKILL.md",
+      "win32": "\\Users\\me\\.agents\\skills\\SKILL.md"
+    },
+    {
+      "parts": ["C:\\Users\\me", "op"],
+      "posix": "C:\\Users\\me/op",
+      "win32": "C:\\Users\\me\\op"
+    },
+    {
+      "parts": ["C:\\Users\\me", "op.exe"],
+      "posix": "C:\\Users\\me/op.exe",
+      "win32": "C:\\Users\\me\\op.exe"
+    },
+    {
+      "parts": ["C:\\Users\\me", ""],
+      "posix": "C:\\Users\\me",
+      "win32": "C:\\Users\\me"
+    },
+    {
+      "parts": ["C:\\Users\\me", ":"],
+      "posix": "C:\\Users\\me/:",
+      "win32": "C:\\Users\\me\\:"
+    },
+    {
+      "parts": ["C:\\Users\\me", ".."],
+      "posix": ".",
+      "win32": "C:\\Users"
+    },
+    {
+      "parts": ["C:\\Users\\me", "/"],
+      "posix": "C:\\Users\\me/",
+      "win32": "C:\\Users\\me\\"
+    },
+    {
+      "parts": ["C:\\Users\\me", ".agents/skills"],
+      "posix": "C:\\Users\\me/.agents/skills",
+      "win32": "C:\\Users\\me\\.agents\\skills"
+    },
+    {
+      "parts": ["C:\\Users\\me", "SKILL.md"],
+      "posix": "C:\\Users\\me/SKILL.md",
+      "win32": "C:\\Users\\me\\SKILL.md"
+    },
+    {
+      "parts": ["C:\\Users\\me\\", "op"],
+      "posix": "C:\\Users\\me\\/op",
+      "win32": "C:\\Users\\me\\op"
+    },
+    {
+      "parts": ["C:\\Users\\me\\", "op.exe"],
+      "posix": "C:\\Users\\me\\/op.exe",
+      "win32": "C:\\Users\\me\\op.exe"
+    },
+    {
+      "parts": ["C:\\Users\\me\\", ""],
+      "posix": "C:\\Users\\me\\",
+      "win32": "C:\\Users\\me\\"
+    },
+    {
+      "parts": ["C:\\Users\\me\\", ":"],
+      "posix": "C:\\Users\\me\\/:",
+      "win32": "C:\\Users\\me\\:"
+    },
+    {
+      "parts": ["C:\\Users\\me\\", ".."],
+      "posix": ".",
+      "win32": "C:\\Users"
+    },
+    {
+      "parts": ["C:\\Users\\me\\", "/"],
+      "posix": "C:\\Users\\me\\/",
+      "win32": "C:\\Users\\me\\"
+    },
+    {
+      "parts": ["C:\\Users\\me\\", ".agents/skills"],
+      "posix": "C:\\Users\\me\\/.agents/skills",
+      "win32": "C:\\Users\\me\\.agents\\skills"
+    },
+    {
+      "parts": ["C:\\Users\\me\\", "SKILL.md"],
+      "posix": "C:\\Users\\me\\/SKILL.md",
+      "win32": "C:\\Users\\me\\SKILL.md"
+    },
+    {
+      "parts": ["/home/u//x/", "op"],
+      "posix": "/home/u/x/op",
+      "win32": "\\home\\u\\x\\op"
+    },
+    {
+      "parts": ["/home/u//x/", "op.exe"],
+      "posix": "/home/u/x/op.exe",
+      "win32": "\\home\\u\\x\\op.exe"
+    },
+    {
+      "parts": ["/home/u//x/", ""],
+      "posix": "/home/u/x/",
+      "win32": "\\home\\u\\x\\"
+    },
+    {
+      "parts": ["/home/u//x/", ":"],
+      "posix": "/home/u/x/:",
+      "win32": "\\home\\u\\x\\:"
+    },
+    {
+      "parts": ["/home/u//x/", ".."],
+      "posix": "/home/u",
+      "win32": "\\home\\u"
+    },
+    {
+      "parts": ["/home/u//x/", "/"],
+      "posix": "/home/u/x/",
+      "win32": "\\home\\u\\x\\"
+    },
+    {
+      "parts": ["/home/u//x/", ".agents/skills"],
+      "posix": "/home/u/x/.agents/skills",
+      "win32": "\\home\\u\\x\\.agents\\skills"
+    },
+    {
+      "parts": ["/home/u//x/", "SKILL.md"],
+      "posix": "/home/u/x/SKILL.md",
+      "win32": "\\home\\u\\x\\SKILL.md"
+    },
+    {
+      "parts": ["\\\\?\\COM1:", "op"],
+      "posix": "\\\\?\\COM1:/op",
+      "win32": "\\\\?\\COM1:\\op"
+    },
+    {
+      "parts": ["\\\\?\\COM1:", "op.exe"],
+      "posix": "\\\\?\\COM1:/op.exe",
+      "win32": "\\\\?\\COM1:\\op.exe"
+    },
+    {
+      "parts": ["\\\\?\\COM1:", ""],
+      "posix": "\\\\?\\COM1:",
+      "win32": "\\\\?\\COM1:"
+    },
+    {
+      "parts": ["\\\\?\\COM1:", ":"],
+      "posix": "\\\\?\\COM1:/:",
+      "win32": "\\\\?\\COM1:\\:"
+    },
+    {
+      "parts": ["\\\\?\\COM1:", ".."],
+      "posix": ".",
+      "win32": "\\\\?\\COM1:\\.."
+    },
+    {
+      "parts": ["\\\\?\\COM1:", "/"],
+      "posix": "\\\\?\\COM1:/",
+      "win32": "\\\\?\\COM1:\\\\"
+    },
+    {
+      "parts": ["\\\\?\\COM1:", ".agents/skills"],
+      "posix": "\\\\?\\COM1:/.agents/skills",
+      "win32": "\\\\?\\COM1:\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\?\\COM1:", "SKILL.md"],
+      "posix": "\\\\?\\COM1:/SKILL.md",
+      "win32": "\\\\?\\COM1:\\SKILL.md"
+    },
+    {
+      "parts": ["\\\\.\\CON:x", "op"],
+      "posix": "\\\\.\\CON:x/op",
+      "win32": "\\\\.\\CON:x\\op"
+    },
+    {
+      "parts": ["\\\\.\\CON:x", "op.exe"],
+      "posix": "\\\\.\\CON:x/op.exe",
+      "win32": "\\\\.\\CON:x\\op.exe"
+    },
+    {
+      "parts": ["\\\\.\\CON:x", ""],
+      "posix": "\\\\.\\CON:x",
+      "win32": "\\\\.\\CON:x"
+    },
+    {
+      "parts": ["\\\\.\\CON:x", ":"],
+      "posix": "\\\\.\\CON:x/:",
+      "win32": "\\\\.\\CON:x\\:"
+    },
+    {
+      "parts": ["\\\\.\\CON:x", ".."],
+      "posix": ".",
+      "win32": "\\\\.\\CON:x\\.."
+    },
+    {
+      "parts": ["\\\\.\\CON:x", "/"],
+      "posix": "\\\\.\\CON:x/",
+      "win32": "\\\\.\\CON:x\\\\"
+    },
+    {
+      "parts": ["\\\\.\\CON:x", ".agents/skills"],
+      "posix": "\\\\.\\CON:x/.agents/skills",
+      "win32": "\\\\.\\CON:x\\.agents\\skills"
+    },
+    {
+      "parts": ["\\\\.\\CON:x", "SKILL.md"],
+      "posix": "\\\\.\\CON:x/SKILL.md",
+      "win32": "\\\\.\\CON:x\\SKILL.md"
+    },
+    {
+      "parts": ["a\\CON:", "op"],
+      "posix": "a\\CON:/op",
+      "win32": "a\\CON:\\op"
+    },
+    {
+      "parts": ["a\\CON:", "op.exe"],
+      "posix": "a\\CON:/op.exe",
+      "win32": "a\\CON:\\op.exe"
+    },
+    {
+      "parts": ["a\\CON:", ""],
+      "posix": "a\\CON:",
+      "win32": "a\\CON:"
+    },
+    {
+      "parts": ["a\\CON:", ":"],
+      "posix": "a\\CON:/:",
+      "win32": "a\\CON:\\:"
+    },
+    {
+      "parts": ["a\\CON:", ".."],
+      "posix": ".",
+      "win32": "a\\CON:\\.."
+    },
+    {
+      "parts": ["a\\CON:", "/"],
+      "posix": "a\\CON:/",
+      "win32": "a\\CON:\\\\"
+    },
+    {
+      "parts": ["a\\CON:", ".agents/skills"],
+      "posix": "a\\CON:/.agents/skills",
+      "win32": "a\\CON:\\.agents\\skills"
+    },
+    {
+      "parts": ["a\\CON:", "SKILL.md"],
+      "posix": "a\\CON:/SKILL.md",
+      "win32": "a\\CON:\\SKILL.md"
+    },
+    {
+      "parts": ["con:", "op"],
+      "posix": "con:/op",
+      "win32": "con:\\op"
+    },
+    {
+      "parts": ["con:", "op.exe"],
+      "posix": "con:/op.exe",
+      "win32": "con:\\op.exe"
+    },
+    {
+      "parts": ["con:", ""],
+      "posix": "con:",
+      "win32": "con:"
+    },
+    {
+      "parts": ["con:", ":"],
+      "posix": "con:/:",
+      "win32": "con:\\:"
+    },
+    {
+      "parts": ["con:", ".."],
+      "posix": ".",
+      "win32": "con:\\.."
+    },
+    {
+      "parts": ["con:", "/"],
+      "posix": "con:/",
+      "win32": "con:\\\\"
+    },
+    {
+      "parts": ["con:", ".agents/skills"],
+      "posix": "con:/.agents/skills",
+      "win32": "con:\\.agents\\skills"
+    },
+    {
+      "parts": ["con:", "SKILL.md"],
+      "posix": "con:/SKILL.md",
+      "win32": "con:\\SKILL.md"
+    },
+    {
+      "parts": [],
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "parts": [""],
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "parts": ["", ""],
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "parts": ["a", "", "b"],
+      "posix": "a/b",
+      "win32": "a\\b"
+    },
+    {
+      "parts": ["/a", "b", "../c"],
+      "posix": "/a/c",
+      "win32": "\\a\\c"
+    },
+    {
+      "parts": ["C:", "a", "b"],
+      "posix": "C:/a/b",
+      "win32": "C:\\a\\b"
+    },
+    {
+      "parts": ["\\\\", "srv", "share"],
+      "posix": "\\\\/srv/share",
+      "win32": "\\srv\\share"
+    },
+    {
+      "parts": ["//server", "share"],
+      "posix": "/server/share",
+      "win32": "\\\\server\\share\\"
+    },
+    {
+      "parts": ["a", "CON:"],
+      "posix": "a/CON:",
+      "win32": "a\\CON:"
+    },
+    {
+      "parts": ["C:\\x", ".agents/skills", "alpha", "SKILL.md"],
+      "posix": "C:\\x/.agents/skills/alpha/SKILL.md",
+      "win32": "C:\\x\\.agents\\skills\\alpha\\SKILL.md"
+    }
+  ],
+  "normalizes": [
+    {
+      "path": "",
+      "posix": ".",
+      "win32": "."
+    },
+    {
+      "path": "/",
+      "posix": "/",
+      "win32": "\\"
+    },
+    {
+      "path": ":",
+      "posix": ":",
+      "win32": ":"
+    },
+    {
+      "path": "\\",
+      "posix": "\\",
+      "win32": "\\"
+    },
+    {
+      "path": "a",
+      "posix": "a",
+      "win32": "a"
+    },
+    {
+      "path": "é",
+      "posix": "é",
+      "win32": "é"
+    },
+    {
+      "path": "😀",
+      "posix": "😀",
+      "win32": "😀"
+    },
+    {
+      "path": "C:",
+      "posix": "C:",
+      "win32": "C:."
+    },
+    {
+      "path": "c:x",
+      "posix": "c:x",
+      "win32": "c:x"
+    },
+    {
+      "path": "CON",
+      "posix": "CON",
+      "win32": "CON"
+    },
+    {
+      "path": "CONX",
+      "posix": "CONX",
+      "win32": ".\\CONX"
+    },
+    {
+      "path": "con:",
+      "posix": "con:",
+      "win32": ".\\con:."
+    },
+    {
+      "path": "PRN.txt",
+      "posix": "PRN.txt",
+      "win32": "PRN.txt"
+    },
+    {
+      "path": "x:",
+      "posix": "x:",
+      "win32": "x:."
+    },
+    {
+      "path": "\\\\a\\b",
+      "posix": "\\\\a\\b",
+      "win32": "\\\\a\\b\\"
+    },
+    {
+      "path": "\\\\a\\b\\",
+      "posix": "\\\\a\\b\\",
+      "win32": "\\\\a\\b\\"
+    },
+    {
+      "path": "a/",
+      "posix": "a/",
+      "win32": "a\\"
+    },
+    {
+      "path": "./",
+      "posix": "./",
+      "win32": ".\\"
+    },
+    {
+      "path": "../",
+      "posix": "../",
+      "win32": "..\\"
+    },
+    {
+      "path": "NUL😀",
+      "posix": "NUL😀",
+      "win32": "NUL😀"
+    },
+    {
+      "path": "AUXé",
+      "posix": "AUXé",
+      "win32": ".\\AUXé"
+    },
+    {
+      "path": "a:",
+      "posix": "a:",
+      "win32": "a:."
+    },
+    {
+      "path": "ab:",
+      "posix": "ab:",
+      "win32": ".\\ab:"
+    },
+    {
+      "path": "a:\\",
+      "posix": "a:\\",
+      "win32": "a:\\"
+    },
+    {
+      "path": "\\\\?\\COM1:\\x",
+      "posix": "\\\\?\\COM1:\\x",
+      "win32": "\\\\?\\COM1:\\x"
+    },
+    {
+      "path": "\\\\.\\a:b",
+      "posix": "\\\\.\\a:b",
+      "win32": "\\\\.\\a:b"
+    },
+    {
+      "path": "x/y:/z",
+      "posix": "x/y:/z",
+      "win32": ".\\x\\y:\\z"
+    }
+  ],
+  "words": [
+    "b",
+    "A",
+    "a",
+    "B",
+    "é",
+    "e",
+    "E",
+    "_x",
+    "1",
+    "10",
+    "2",
+    "Z",
+    "ä",
+    "z",
+    "-a",
+    ".a",
+    "ß",
+    "ss",
+    "Ä",
+    "résumé",
+    "resume",
+    "Résumé",
+    "co-op",
+    "coop",
+    "naïve",
+    "naive",
+    "ﬁle",
+    "file",
+    "日本",
+    "中文",
+    "한국",
+    "Ωmega",
+    "omega",
+    "x y",
+    "x-y",
+    "x_y",
+    "xy",
+    "😀",
+    "a😀",
+    "Ab",
+    "aB",
+    "å",
+    "ö",
+    "ø",
+    "æ",
+    "aa",
+    "ı",
+    "i",
+    "I",
+    "İ",
+    "ç",
+    "c",
+    "d",
+    "ch",
+    "h",
+    "ll",
+    "l",
+    "m",
+    "ü",
+    "ue",
+    "u",
+    "v",
+    "w",
+    "ñ",
+    "n",
+    "o",
+    "item10",
+    "item9",
+    "Item2",
+    "あ",
+    "ア",
+    "大",
+    "Ⅳ",
+    "4",
+    "",
+    " ",
+    "skill-a",
+    "skill_a",
+    "skillA"
+  ],
+  "collation": [
+    {
+      "locale": "en-US",
+      "resolved": "en-US",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "a",
+        "A",
+        "å",
+        "ä",
+        "Ä",
+        "a😀",
+        "aa",
+        "aB",
+        "Ab",
+        "æ",
+        "b",
+        "B",
+        "c",
+        "ç",
+        "ch",
+        "co-op",
+        "coop",
+        "d",
+        "e",
+        "E",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "i",
+        "I",
+        "İ",
+        "item10",
+        "Item2",
+        "item9",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "ö",
+        "ø",
+        "omega",
+        "resume",
+        "résumé",
+        "Résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ü",
+        "ue",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "z",
+        "Z",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア",
+        "中文",
+        "大",
+        "日本"
+      ]
+    },
+    {
+      "locale": "und",
+      "resolved": "en-US",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "a",
+        "A",
+        "å",
+        "ä",
+        "Ä",
+        "a😀",
+        "aa",
+        "aB",
+        "Ab",
+        "æ",
+        "b",
+        "B",
+        "c",
+        "ç",
+        "ch",
+        "co-op",
+        "coop",
+        "d",
+        "e",
+        "E",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "i",
+        "I",
+        "İ",
+        "item10",
+        "Item2",
+        "item9",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "ö",
+        "ø",
+        "omega",
+        "resume",
+        "résumé",
+        "Résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ü",
+        "ue",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "z",
+        "Z",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア",
+        "中文",
+        "大",
+        "日本"
+      ]
+    },
+    {
+      "locale": "sv-SE",
+      "resolved": "sv",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "a",
+        "A",
+        "a😀",
+        "aa",
+        "aB",
+        "Ab",
+        "b",
+        "B",
+        "c",
+        "ç",
+        "ch",
+        "co-op",
+        "coop",
+        "d",
+        "e",
+        "E",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "i",
+        "I",
+        "İ",
+        "item10",
+        "Item2",
+        "item9",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "omega",
+        "resume",
+        "résumé",
+        "Résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ue",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "ü",
+        "z",
+        "Z",
+        "å",
+        "ä",
+        "Ä",
+        "æ",
+        "ö",
+        "ø",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア",
+        "中文",
+        "大",
+        "日本"
+      ]
+    },
+    {
+      "locale": "tr-TR",
+      "resolved": "tr",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "a",
+        "A",
+        "å",
+        "ä",
+        "Ä",
+        "a😀",
+        "aa",
+        "aB",
+        "Ab",
+        "æ",
+        "b",
+        "B",
+        "c",
+        "ch",
+        "co-op",
+        "coop",
+        "ç",
+        "d",
+        "e",
+        "E",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "ı",
+        "I",
+        "Item2",
+        "i",
+        "İ",
+        "item10",
+        "item9",
+        "Ⅳ",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "ø",
+        "omega",
+        "ö",
+        "resume",
+        "résumé",
+        "Résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ue",
+        "ü",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "z",
+        "Z",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア",
+        "中文",
+        "大",
+        "日本"
+      ]
+    },
+    {
+      "locale": "de-DE",
+      "resolved": "de",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "a",
+        "A",
+        "å",
+        "ä",
+        "Ä",
+        "a😀",
+        "aa",
+        "aB",
+        "Ab",
+        "æ",
+        "b",
+        "B",
+        "c",
+        "ç",
+        "ch",
+        "co-op",
+        "coop",
+        "d",
+        "e",
+        "E",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "i",
+        "I",
+        "İ",
+        "item10",
+        "Item2",
+        "item9",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "ö",
+        "ø",
+        "omega",
+        "resume",
+        "résumé",
+        "Résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ü",
+        "ue",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "z",
+        "Z",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア",
+        "中文",
+        "大",
+        "日本"
+      ]
+    },
+    {
+      "locale": "da-DK",
+      "resolved": "da",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "A",
+        "a",
+        "a😀",
+        "Ab",
+        "aB",
+        "B",
+        "b",
+        "c",
+        "ç",
+        "ch",
+        "co-op",
+        "coop",
+        "d",
+        "E",
+        "e",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "I",
+        "i",
+        "İ",
+        "item10",
+        "Item2",
+        "item9",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "omega",
+        "resume",
+        "Résumé",
+        "résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ue",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "ü",
+        "Z",
+        "z",
+        "æ",
+        "Ä",
+        "ä",
+        "ø",
+        "ö",
+        "å",
+        "aa",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア",
+        "中文",
+        "大",
+        "日本"
+      ]
+    },
+    {
+      "locale": "es-ES",
+      "resolved": "es",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "a",
+        "A",
+        "å",
+        "ä",
+        "Ä",
+        "a😀",
+        "aa",
+        "aB",
+        "Ab",
+        "æ",
+        "b",
+        "B",
+        "c",
+        "ç",
+        "ch",
+        "co-op",
+        "coop",
+        "d",
+        "e",
+        "E",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "i",
+        "I",
+        "İ",
+        "item10",
+        "Item2",
+        "item9",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "naive",
+        "naïve",
+        "ñ",
+        "o",
+        "ö",
+        "ø",
+        "omega",
+        "resume",
+        "résumé",
+        "Résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ü",
+        "ue",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "z",
+        "Z",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア",
+        "中文",
+        "大",
+        "日本"
+      ]
+    },
+    {
+      "locale": "fi-FI",
+      "resolved": "fi",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "a",
+        "A",
+        "a😀",
+        "aa",
+        "aB",
+        "Ab",
+        "b",
+        "B",
+        "c",
+        "ç",
+        "ch",
+        "co-op",
+        "coop",
+        "d",
+        "e",
+        "E",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "i",
+        "I",
+        "İ",
+        "item10",
+        "Item2",
+        "item9",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "omega",
+        "resume",
+        "résumé",
+        "Résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ue",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "ü",
+        "z",
+        "Z",
+        "å",
+        "ä",
+        "Ä",
+        "æ",
+        "ö",
+        "ø",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア",
+        "中文",
+        "大",
+        "日本"
+      ]
+    },
+    {
+      "locale": "ja-JP",
+      "resolved": "ja",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "a",
+        "A",
+        "å",
+        "ä",
+        "Ä",
+        "a😀",
+        "aa",
+        "aB",
+        "Ab",
+        "æ",
+        "b",
+        "B",
+        "c",
+        "ç",
+        "ch",
+        "co-op",
+        "coop",
+        "d",
+        "e",
+        "E",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "i",
+        "I",
+        "İ",
+        "item10",
+        "Item2",
+        "item9",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "ö",
+        "ø",
+        "omega",
+        "resume",
+        "résumé",
+        "Résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ü",
+        "ue",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "z",
+        "Z",
+        "あ",
+        "ア",
+        "大",
+        "中文",
+        "日本",
+        "Ωmega",
+        "한국"
+      ]
+    },
+    {
+      "locale": "zh-CN",
+      "resolved": "zh-CN",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "大",
+        "日本",
+        "中文",
+        "a",
+        "A",
+        "å",
+        "ä",
+        "Ä",
+        "a😀",
+        "aa",
+        "aB",
+        "Ab",
+        "æ",
+        "b",
+        "B",
+        "c",
+        "ç",
+        "ch",
+        "co-op",
+        "coop",
+        "d",
+        "é",
+        "e",
+        "E",
+        "file",
+        "ﬁle",
+        "h",
+        "i",
+        "I",
+        "İ",
+        "item10",
+        "Item2",
+        "item9",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "ö",
+        "ø",
+        "omega",
+        "résumé",
+        "Résumé",
+        "resume",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ü",
+        "ue",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "z",
+        "Z",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア"
+      ]
+    },
+    {
+      "locale": "de-DE-u-co-phonebk",
+      "resolved": "de-u-co-phonebk",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "a",
+        "A",
+        "å",
+        "a😀",
+        "aa",
+        "aB",
+        "Ab",
+        "ä",
+        "Ä",
+        "æ",
+        "b",
+        "B",
+        "c",
+        "ç",
+        "ch",
+        "co-op",
+        "coop",
+        "d",
+        "e",
+        "E",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "i",
+        "I",
+        "İ",
+        "item10",
+        "Item2",
+        "item9",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "ø",
+        "ö",
+        "omega",
+        "resume",
+        "résumé",
+        "Résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ue",
+        "ü",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "z",
+        "Z",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア",
+        "中文",
+        "大",
+        "日本"
+      ]
+    },
+    {
+      "locale": "en-US-u-kn",
+      "resolved": "en-US-u-kn",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "2",
+        "4",
+        "10",
+        "a",
+        "A",
+        "å",
+        "ä",
+        "Ä",
+        "a😀",
+        "aa",
+        "aB",
+        "Ab",
+        "æ",
+        "b",
+        "B",
+        "c",
+        "ç",
+        "ch",
+        "co-op",
+        "coop",
+        "d",
+        "e",
+        "E",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "i",
+        "I",
+        "İ",
+        "Item2",
+        "item9",
+        "item10",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "ö",
+        "ø",
+        "omega",
+        "resume",
+        "résumé",
+        "Résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ü",
+        "ue",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "z",
+        "Z",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア",
+        "中文",
+        "大",
+        "日本"
+      ]
+    },
+    {
+      "locale": "en-u-kf-upper",
+      "resolved": "en-u-kf-upper",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "A",
+        "a",
+        "å",
+        "Ä",
+        "ä",
+        "a😀",
+        "aa",
+        "Ab",
+        "aB",
+        "æ",
+        "B",
+        "b",
+        "c",
+        "ç",
+        "ch",
+        "co-op",
+        "coop",
+        "d",
+        "E",
+        "e",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "I",
+        "i",
+        "İ",
+        "item10",
+        "Item2",
+        "item9",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "ö",
+        "ø",
+        "omega",
+        "resume",
+        "Résumé",
+        "résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ü",
+        "ue",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "Z",
+        "z",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア",
+        "中文",
+        "大",
+        "日本"
+      ]
+    },
+    {
+      "locale": "nb-NO",
+      "resolved": "nb-NO",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "a",
+        "A",
+        "a😀",
+        "aB",
+        "Ab",
+        "b",
+        "B",
+        "c",
+        "ç",
+        "ch",
+        "co-op",
+        "coop",
+        "d",
+        "e",
+        "E",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "i",
+        "I",
+        "İ",
+        "item10",
+        "Item2",
+        "item9",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "omega",
+        "resume",
+        "résumé",
+        "Résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ue",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "ü",
+        "z",
+        "Z",
+        "æ",
+        "ä",
+        "Ä",
+        "ø",
+        "ö",
+        "å",
+        "aa",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア",
+        "中文",
+        "大",
+        "日本"
+      ]
+    },
+    {
+      "locale": "pl-PL",
+      "resolved": "pl",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "a",
+        "A",
+        "å",
+        "ä",
+        "Ä",
+        "a😀",
+        "aa",
+        "aB",
+        "Ab",
+        "æ",
+        "b",
+        "B",
+        "c",
+        "ç",
+        "ch",
+        "co-op",
+        "coop",
+        "d",
+        "e",
+        "E",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "i",
+        "I",
+        "İ",
+        "item10",
+        "Item2",
+        "item9",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "ö",
+        "ø",
+        "omega",
+        "resume",
+        "résumé",
+        "Résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ü",
+        "ue",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "z",
+        "Z",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア",
+        "中文",
+        "大",
+        "日本"
+      ]
+    },
+    {
+      "locale": "cs-CZ",
+      "resolved": "cs",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "a",
+        "A",
+        "å",
+        "ä",
+        "Ä",
+        "a😀",
+        "aa",
+        "aB",
+        "Ab",
+        "æ",
+        "b",
+        "B",
+        "c",
+        "ç",
+        "co-op",
+        "coop",
+        "d",
+        "e",
+        "E",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "ch",
+        "i",
+        "I",
+        "İ",
+        "item10",
+        "Item2",
+        "item9",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "ö",
+        "ø",
+        "omega",
+        "resume",
+        "résumé",
+        "Résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ü",
+        "ue",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "z",
+        "Z",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア",
+        "中文",
+        "大",
+        "日本"
+      ]
+    },
+    {
+      "locale": "fr-CA",
+      "resolved": "fr-CA",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "a",
+        "A",
+        "å",
+        "ä",
+        "Ä",
+        "a😀",
+        "aa",
+        "aB",
+        "Ab",
+        "æ",
+        "b",
+        "B",
+        "c",
+        "ç",
+        "ch",
+        "co-op",
+        "coop",
+        "d",
+        "e",
+        "E",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "i",
+        "I",
+        "İ",
+        "item10",
+        "Item2",
+        "item9",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "ö",
+        "ø",
+        "omega",
+        "resume",
+        "résumé",
+        "Résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ü",
+        "ue",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "z",
+        "Z",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア",
+        "中文",
+        "大",
+        "日本"
+      ]
+    },
+    {
+      "locale": "lt-LT",
+      "resolved": "lt",
+      "sorted": [
+        "",
+        " ",
+        "_x",
+        "-a",
+        ".a",
+        "😀",
+        "1",
+        "10",
+        "2",
+        "4",
+        "a",
+        "A",
+        "å",
+        "ä",
+        "Ä",
+        "a😀",
+        "aa",
+        "aB",
+        "Ab",
+        "æ",
+        "b",
+        "B",
+        "c",
+        "ç",
+        "ch",
+        "co-op",
+        "coop",
+        "d",
+        "e",
+        "E",
+        "é",
+        "file",
+        "ﬁle",
+        "h",
+        "i",
+        "I",
+        "İ",
+        "item10",
+        "Item2",
+        "item9",
+        "Ⅳ",
+        "ı",
+        "l",
+        "ll",
+        "m",
+        "n",
+        "ñ",
+        "naive",
+        "naïve",
+        "o",
+        "ö",
+        "ø",
+        "omega",
+        "resume",
+        "résumé",
+        "Résumé",
+        "skill_a",
+        "skill-a",
+        "skillA",
+        "ss",
+        "ß",
+        "u",
+        "ü",
+        "ue",
+        "v",
+        "w",
+        "x y",
+        "x_y",
+        "x-y",
+        "xy",
+        "z",
+        "Z",
+        "Ωmega",
+        "한국",
+        "あ",
+        "ア",
+        "中文",
+        "大",
+        "日本"
+      ]
+    }
+  ],
+  "timezones": [
+    {
+      "name": "",
+      "accepted": false
+    },
+    {
+      "name": " ",
+      "accepted": false
+    },
+    {
+      "name": " UTC",
+      "accepted": false
+    },
+    {
+      "name": "+00",
+      "accepted": true
+    },
+    {
+      "name": "+0530x",
+      "accepted": false
+    },
+    {
+      "name": "+05:30",
+      "accepted": true
+    },
+    {
+      "name": "+05:5",
+      "accepted": false
+    },
+    {
+      "name": "+05:60",
+      "accepted": false
+    },
+    {
+      "name": "+12:59",
+      "accepted": true
+    },
+    {
+      "name": "+23",
+      "accepted": true
+    },
+    {
+      "name": "+23:59",
+      "accepted": true
+    },
+    {
+      "name": "+24",
+      "accepted": false
+    },
+    {
+      "name": "+24:00",
+      "accepted": false
+    },
+    {
+      "name": "+5",
+      "accepted": false
+    },
+    {
+      "name": "+٠5",
+      "accepted": false
+    },
+    {
+      "name": "+−01:00",
+      "accepted": false
+    },
+    {
+      "name": "-00:00",
+      "accepted": true
+    },
+    {
+      "name": "-0800",
+      "accepted": true
+    },
+    {
+      "name": "05:00",
+      "accepted": false
+    },
+    {
+      "name": "ACT",
+      "accepted": true
+    },
+    {
+      "name": "AET",
+      "accepted": true
+    },
+    {
+      "name": "AGT",
+      "accepted": true
+    },
+    {
+      "name": "AMERICA/NEW_YORK",
+      "accepted": true
+    },
+    {
+      "name": "ART",
+      "accepted": true
+    },
+    {
+      "name": "AST",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Abidjan",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Accra",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Addis_Ababa",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Algiers",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Asmara",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Asmera",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Bamako",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Bangui",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Banjul",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Bissau",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Blantyre",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Brazzaville",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Bujumbura",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Cairo",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Casablanca",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Ceuta",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Conakry",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Dakar",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Dar_es_Salaam",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Djibouti",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Douala",
+      "accepted": true
+    },
+    {
+      "name": "Africa/El_Aaiun",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Freetown",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Gaborone",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Harare",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Johannesburg",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Juba",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Kampala",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Khartoum",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Kigali",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Kinshasa",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Lagos",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Libreville",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Lome",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Luanda",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Lubumbashi",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Lusaka",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Malabo",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Maputo",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Maseru",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Mbabane",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Mogadishu",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Monrovia",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Nairobi",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Ndjamena",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Niamey",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Nouakchott",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Ouagadougou",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Porto-Novo",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Sao_Tome",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Timbuktu",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Tripoli",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Tunis",
+      "accepted": true
+    },
+    {
+      "name": "Africa/Windhoek",
+      "accepted": true
+    },
+    {
+      "name": "America//New_York",
+      "accepted": false
+    },
+    {
+      "name": "America/Adak",
+      "accepted": true
+    },
+    {
+      "name": "America/Anchorage",
+      "accepted": true
+    },
+    {
+      "name": "America/Anguilla",
+      "accepted": true
+    },
+    {
+      "name": "America/Antigua",
+      "accepted": true
+    },
+    {
+      "name": "America/Araguaina",
+      "accepted": true
+    },
+    {
+      "name": "America/Argentina/Buenos_Aires",
+      "accepted": true
+    },
+    {
+      "name": "America/Argentina/Catamarca",
+      "accepted": true
+    },
+    {
+      "name": "America/Argentina/ComodRivadavia",
+      "accepted": true
+    },
+    {
+      "name": "America/Argentina/Cordoba",
+      "accepted": true
+    },
+    {
+      "name": "America/Argentina/Jujuy",
+      "accepted": true
+    },
+    {
+      "name": "America/Argentina/La_Rioja",
+      "accepted": true
+    },
+    {
+      "name": "America/Argentina/Mendoza",
+      "accepted": true
+    },
+    {
+      "name": "America/Argentina/Rio_Gallegos",
+      "accepted": true
+    },
+    {
+      "name": "America/Argentina/Salta",
+      "accepted": true
+    },
+    {
+      "name": "America/Argentina/San_Juan",
+      "accepted": true
+    },
+    {
+      "name": "America/Argentina/San_Luis",
+      "accepted": true
+    },
+    {
+      "name": "America/Argentina/Tucuman",
+      "accepted": true
+    },
+    {
+      "name": "America/Argentina/Ushuaia",
+      "accepted": true
+    },
+    {
+      "name": "America/Aruba",
+      "accepted": true
+    },
+    {
+      "name": "America/Asuncion",
+      "accepted": true
+    },
+    {
+      "name": "America/Atikokan",
+      "accepted": true
+    },
+    {
+      "name": "America/Atka",
+      "accepted": true
+    },
+    {
+      "name": "America/Bahia",
+      "accepted": true
+    },
+    {
+      "name": "America/Bahia_Banderas",
+      "accepted": true
+    },
+    {
+      "name": "America/Barbados",
+      "accepted": true
+    },
+    {
+      "name": "America/Belem",
+      "accepted": true
+    },
+    {
+      "name": "America/Belize",
+      "accepted": true
+    },
+    {
+      "name": "America/Blanc-Sablon",
+      "accepted": true
+    },
+    {
+      "name": "America/Boa_Vista",
+      "accepted": true
+    },
+    {
+      "name": "America/Bogota",
+      "accepted": true
+    },
+    {
+      "name": "America/Boise",
+      "accepted": true
+    },
+    {
+      "name": "America/Buenos_Aires",
+      "accepted": true
+    },
+    {
+      "name": "America/Cambridge_Bay",
+      "accepted": true
+    },
+    {
+      "name": "America/Campo_Grande",
+      "accepted": true
+    },
+    {
+      "name": "America/Cancun",
+      "accepted": true
+    },
+    {
+      "name": "America/Caracas",
+      "accepted": true
+    },
+    {
+      "name": "America/Catamarca",
+      "accepted": true
+    },
+    {
+      "name": "America/Cayenne",
+      "accepted": true
+    },
+    {
+      "name": "America/Cayman",
+      "accepted": true
+    },
+    {
+      "name": "America/Chicago",
+      "accepted": true
+    },
+    {
+      "name": "America/Chihuahua",
+      "accepted": true
+    },
+    {
+      "name": "America/Ciudad_Juarez",
+      "accepted": true
+    },
+    {
+      "name": "America/Coral_Harbour",
+      "accepted": true
+    },
+    {
+      "name": "America/Cordoba",
+      "accepted": true
+    },
+    {
+      "name": "America/Costa_Rica",
+      "accepted": true
+    },
+    {
+      "name": "America/Coyhaique",
+      "accepted": true
+    },
+    {
+      "name": "America/Creston",
+      "accepted": true
+    },
+    {
+      "name": "America/Cuiaba",
+      "accepted": true
+    },
+    {
+      "name": "America/Curacao",
+      "accepted": true
+    },
+    {
+      "name": "America/Danmarkshavn",
+      "accepted": true
+    },
+    {
+      "name": "America/Dawson",
+      "accepted": true
+    },
+    {
+      "name": "America/Dawson_Creek",
+      "accepted": true
+    },
+    {
+      "name": "America/Denver",
+      "accepted": true
+    },
+    {
+      "name": "America/Detroit",
+      "accepted": true
+    },
+    {
+      "name": "America/Dominica",
+      "accepted": true
+    },
+    {
+      "name": "America/Edmonton",
+      "accepted": true
+    },
+    {
+      "name": "America/Eirunepe",
+      "accepted": true
+    },
+    {
+      "name": "America/El_Salvador",
+      "accepted": true
+    },
+    {
+      "name": "America/Ensenada",
+      "accepted": true
+    },
+    {
+      "name": "America/Fort_Nelson",
+      "accepted": true
+    },
+    {
+      "name": "America/Fort_Wayne",
+      "accepted": true
+    },
+    {
+      "name": "America/Fortaleza",
+      "accepted": true
+    },
+    {
+      "name": "America/Glace_Bay",
+      "accepted": true
+    },
+    {
+      "name": "America/Godthab",
+      "accepted": true
+    },
+    {
+      "name": "America/Goose_Bay",
+      "accepted": true
+    },
+    {
+      "name": "America/Grand_Turk",
+      "accepted": true
+    },
+    {
+      "name": "America/Grenada",
+      "accepted": true
+    },
+    {
+      "name": "America/Guadeloupe",
+      "accepted": true
+    },
+    {
+      "name": "America/Guatemala",
+      "accepted": true
+    },
+    {
+      "name": "America/Guayaquil",
+      "accepted": true
+    },
+    {
+      "name": "America/Guyana",
+      "accepted": true
+    },
+    {
+      "name": "America/Halifax",
+      "accepted": true
+    },
+    {
+      "name": "America/Havana",
+      "accepted": true
+    },
+    {
+      "name": "America/Hermosillo",
+      "accepted": true
+    },
+    {
+      "name": "America/Indiana/Indianapolis",
+      "accepted": true
+    },
+    {
+      "name": "America/Indiana/Knox",
+      "accepted": true
+    },
+    {
+      "name": "America/Indiana/Marengo",
+      "accepted": true
+    },
+    {
+      "name": "America/Indiana/Petersburg",
+      "accepted": true
+    },
+    {
+      "name": "America/Indiana/Tell_City",
+      "accepted": true
+    },
+    {
+      "name": "America/Indiana/Vevay",
+      "accepted": true
+    },
+    {
+      "name": "America/Indiana/Vincennes",
+      "accepted": true
+    },
+    {
+      "name": "America/Indiana/Winamac",
+      "accepted": true
+    },
+    {
+      "name": "America/Indianapolis",
+      "accepted": true
+    },
+    {
+      "name": "America/Inuvik",
+      "accepted": true
+    },
+    {
+      "name": "America/Iqaluit",
+      "accepted": true
+    },
+    {
+      "name": "America/Jamaica",
+      "accepted": true
+    },
+    {
+      "name": "America/Jujuy",
+      "accepted": true
+    },
+    {
+      "name": "America/Juneau",
+      "accepted": true
+    },
+    {
+      "name": "America/Kentucky/Louisville",
+      "accepted": true
+    },
+    {
+      "name": "America/Kentucky/Monticello",
+      "accepted": true
+    },
+    {
+      "name": "America/Knox_IN",
+      "accepted": true
+    },
+    {
+      "name": "America/Kralendijk",
+      "accepted": true
+    },
+    {
+      "name": "America/La_Paz",
+      "accepted": true
+    },
+    {
+      "name": "America/Lima",
+      "accepted": true
+    },
+    {
+      "name": "America/Los_Angeles",
+      "accepted": true
+    },
+    {
+      "name": "America/Louisville",
+      "accepted": true
+    },
+    {
+      "name": "America/Lower_Princes",
+      "accepted": true
+    },
+    {
+      "name": "America/Maceio",
+      "accepted": true
+    },
+    {
+      "name": "America/Managua",
+      "accepted": true
+    },
+    {
+      "name": "America/Manaus",
+      "accepted": true
+    },
+    {
+      "name": "America/Marigot",
+      "accepted": true
+    },
+    {
+      "name": "America/Martinique",
+      "accepted": true
+    },
+    {
+      "name": "America/Matamoros",
+      "accepted": true
+    },
+    {
+      "name": "America/Mazatlan",
+      "accepted": true
+    },
+    {
+      "name": "America/Mendoza",
+      "accepted": true
+    },
+    {
+      "name": "America/Menominee",
+      "accepted": true
+    },
+    {
+      "name": "America/Merida",
+      "accepted": true
+    },
+    {
+      "name": "America/Metlakatla",
+      "accepted": true
+    },
+    {
+      "name": "America/Mexico_City",
+      "accepted": true
+    },
+    {
+      "name": "America/Miquelon",
+      "accepted": true
+    },
+    {
+      "name": "America/Moncton",
+      "accepted": true
+    },
+    {
+      "name": "America/Monterrey",
+      "accepted": true
+    },
+    {
+      "name": "America/Montevideo",
+      "accepted": true
+    },
+    {
+      "name": "America/Montreal",
+      "accepted": true
+    },
+    {
+      "name": "America/Montserrat",
+      "accepted": true
+    },
+    {
+      "name": "America/Nassau",
+      "accepted": true
+    },
+    {
+      "name": "America/New York",
+      "accepted": false
+    },
+    {
+      "name": "America/New_York",
+      "accepted": true
+    },
+    {
+      "name": "America/New_York/",
+      "accepted": false
+    },
+    {
+      "name": "America/Nipigon",
+      "accepted": true
+    },
+    {
+      "name": "America/Nome",
+      "accepted": true
+    },
+    {
+      "name": "America/Noronha",
+      "accepted": true
+    },
+    {
+      "name": "America/North_Dakota/Beulah",
+      "accepted": true
+    },
+    {
+      "name": "America/North_Dakota/Center",
+      "accepted": true
+    },
+    {
+      "name": "America/North_Dakota/New_Salem",
+      "accepted": true
+    },
+    {
+      "name": "America/Nuuk",
+      "accepted": true
+    },
+    {
+      "name": "America/Ojinaga",
+      "accepted": true
+    },
+    {
+      "name": "America/Panama",
+      "accepted": true
+    },
+    {
+      "name": "America/Pangnirtung",
+      "accepted": true
+    },
+    {
+      "name": "America/Paramaribo",
+      "accepted": true
+    },
+    {
+      "name": "America/Phoenix",
+      "accepted": true
+    },
+    {
+      "name": "America/Port-au-Prince",
+      "accepted": true
+    },
+    {
+      "name": "America/Port_of_Spain",
+      "accepted": true
+    },
+    {
+      "name": "America/Porto_Acre",
+      "accepted": true
+    },
+    {
+      "name": "America/Porto_Velho",
+      "accepted": true
+    },
+    {
+      "name": "America/Puerto_Rico",
+      "accepted": true
+    },
+    {
+      "name": "America/Punta_Arenas",
+      "accepted": true
+    },
+    {
+      "name": "America/Rainy_River",
+      "accepted": true
+    },
+    {
+      "name": "America/Rankin_Inlet",
+      "accepted": true
+    },
+    {
+      "name": "America/Recife",
+      "accepted": true
+    },
+    {
+      "name": "America/Regina",
+      "accepted": true
+    },
+    {
+      "name": "America/Resolute",
+      "accepted": true
+    },
+    {
+      "name": "America/Rio_Branco",
+      "accepted": true
+    },
+    {
+      "name": "America/Rosario",
+      "accepted": true
+    },
+    {
+      "name": "America/Santa_Isabel",
+      "accepted": true
+    },
+    {
+      "name": "America/Santarem",
+      "accepted": true
+    },
+    {
+      "name": "America/Santiago",
+      "accepted": true
+    },
+    {
+      "name": "America/Santo_Domingo",
+      "accepted": true
+    },
+    {
+      "name": "America/Sao_Paulo",
+      "accepted": true
+    },
+    {
+      "name": "America/Scoresbysund",
+      "accepted": true
+    },
+    {
+      "name": "America/Shiprock",
+      "accepted": true
+    },
+    {
+      "name": "America/Sitka",
+      "accepted": true
+    },
+    {
+      "name": "America/St_Barthelemy",
+      "accepted": true
+    },
+    {
+      "name": "America/St_Johns",
+      "accepted": true
+    },
+    {
+      "name": "America/St_Kitts",
+      "accepted": true
+    },
+    {
+      "name": "America/St_Lucia",
+      "accepted": true
+    },
+    {
+      "name": "America/St_Thomas",
+      "accepted": true
+    },
+    {
+      "name": "America/St_Vincent",
+      "accepted": true
+    },
+    {
+      "name": "America/Swift_Current",
+      "accepted": true
+    },
+    {
+      "name": "America/Tegucigalpa",
+      "accepted": true
+    },
+    {
+      "name": "America/Thule",
+      "accepted": true
+    },
+    {
+      "name": "America/Thunder_Bay",
+      "accepted": true
+    },
+    {
+      "name": "America/Tijuana",
+      "accepted": true
+    },
+    {
+      "name": "America/Toronto",
+      "accepted": true
+    },
+    {
+      "name": "America/Tortola",
+      "accepted": true
+    },
+    {
+      "name": "America/Vancouver",
+      "accepted": true
+    },
+    {
+      "name": "America/Virgin",
+      "accepted": true
+    },
+    {
+      "name": "America/Whitehorse",
+      "accepted": true
+    },
+    {
+      "name": "America/Winnipeg",
+      "accepted": true
+    },
+    {
+      "name": "America/Yakutat",
+      "accepted": true
+    },
+    {
+      "name": "America/Yellowknife",
+      "accepted": true
+    },
+    {
+      "name": "Antarctica/Casey",
+      "accepted": true
+    },
+    {
+      "name": "Antarctica/Davis",
+      "accepted": true
+    },
+    {
+      "name": "Antarctica/DumontDUrville",
+      "accepted": true
+    },
+    {
+      "name": "Antarctica/Macquarie",
+      "accepted": true
+    },
+    {
+      "name": "Antarctica/Mawson",
+      "accepted": true
+    },
+    {
+      "name": "Antarctica/McMurdo",
+      "accepted": true
+    },
+    {
+      "name": "Antarctica/Palmer",
+      "accepted": true
+    },
+    {
+      "name": "Antarctica/Rothera",
+      "accepted": true
+    },
+    {
+      "name": "Antarctica/South_Pole",
+      "accepted": true
+    },
+    {
+      "name": "Antarctica/Syowa",
+      "accepted": true
+    },
+    {
+      "name": "Antarctica/Troll",
+      "accepted": true
+    },
+    {
+      "name": "Antarctica/Vostok",
+      "accepted": true
+    },
+    {
+      "name": "Arctic/Longyearbyen",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Aden",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Almaty",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Amman",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Anadyr",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Aqtau",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Aqtobe",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Ashgabat",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Ashkhabad",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Atyrau",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Baghdad",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Bahrain",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Baku",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Bangkok",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Barnaul",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Beirut",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Bishkek",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Brunei",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Calcutta",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Chita",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Choibalsan",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Chongqing",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Chungking",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Colombo",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Dacca",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Damascus",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Dhaka",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Dili",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Dubai",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Dushanbe",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Famagusta",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Gaza",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Harbin",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Hebron",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Ho_Chi_Minh",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Hong_Kong",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Hovd",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Irkutsk",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Istanbul",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Jakarta",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Jayapura",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Jerusalem",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Kabul",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Kamchatka",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Karachi",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Kashgar",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Kathmandu",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Katmandu",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Khandyga",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Kolkata",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Krasnoyarsk",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Kuala_Lumpur",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Kuching",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Kuwait",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Macao",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Macau",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Magadan",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Makassar",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Manila",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Muscat",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Nicosia",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Novokuznetsk",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Novosibirsk",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Omsk",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Oral",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Phnom_Penh",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Pontianak",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Pyongyang",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Qatar",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Qostanay",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Qyzylorda",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Rangoon",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Riyadh",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Saigon",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Sakhalin",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Samarkand",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Seoul",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Shanghai",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Singapore",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Srednekolymsk",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Taipei",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Tashkent",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Tbilisi",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Tehran",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Tel_Aviv",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Thimbu",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Thimphu",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Tokyo",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Tomsk",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Ujung_Pandang",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Ulaanbaatar",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Ulan_Bator",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Urumqi",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Ust-Nera",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Vientiane",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Vladivostok",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Yakutsk",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Yangon",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Yekaterinburg",
+      "accepted": true
+    },
+    {
+      "name": "Asia/Yerevan",
+      "accepted": true
+    },
+    {
+      "name": "Atlantic/Azores",
+      "accepted": true
+    },
+    {
+      "name": "Atlantic/Bermuda",
+      "accepted": true
+    },
+    {
+      "name": "Atlantic/Canary",
+      "accepted": true
+    },
+    {
+      "name": "Atlantic/Cape_Verde",
+      "accepted": true
+    },
+    {
+      "name": "Atlantic/Faeroe",
+      "accepted": true
+    },
+    {
+      "name": "Atlantic/Faroe",
+      "accepted": true
+    },
+    {
+      "name": "Atlantic/Jan_Mayen",
+      "accepted": true
+    },
+    {
+      "name": "Atlantic/Madeira",
+      "accepted": true
+    },
+    {
+      "name": "Atlantic/Reykjavik",
+      "accepted": true
+    },
+    {
+      "name": "Atlantic/South_Georgia",
+      "accepted": true
+    },
+    {
+      "name": "Atlantic/St_Helena",
+      "accepted": true
+    },
+    {
+      "name": "Atlantic/Stanley",
+      "accepted": true
+    },
+    {
+      "name": "Australia/ACT",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Adelaide",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Brisbane",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Broken_Hill",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Canberra",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Currie",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Darwin",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Eucla",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Hobart",
+      "accepted": true
+    },
+    {
+      "name": "Australia/LHI",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Lindeman",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Lord_Howe",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Melbourne",
+      "accepted": true
+    },
+    {
+      "name": "Australia/NSW",
+      "accepted": true
+    },
+    {
+      "name": "Australia/North",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Perth",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Queensland",
+      "accepted": true
+    },
+    {
+      "name": "Australia/South",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Sydney",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Tasmania",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Victoria",
+      "accepted": true
+    },
+    {
+      "name": "Australia/West",
+      "accepted": true
+    },
+    {
+      "name": "Australia/Yancowinna",
+      "accepted": true
+    },
+    {
+      "name": "BET",
+      "accepted": true
+    },
+    {
+      "name": "BST",
+      "accepted": true
+    },
+    {
+      "name": "Brazil/Acre",
+      "accepted": true
+    },
+    {
+      "name": "Brazil/DeNoronha",
+      "accepted": true
+    },
+    {
+      "name": "Brazil/East",
+      "accepted": true
+    },
+    {
+      "name": "Brazil/West",
+      "accepted": true
+    },
+    {
+      "name": "CAT",
+      "accepted": true
+    },
+    {
+      "name": "CET",
+      "accepted": true
+    },
+    {
+      "name": "CNT",
+      "accepted": true
+    },
+    {
+      "name": "CST",
+      "accepted": true
+    },
+    {
+      "name": "CST6CDT",
+      "accepted": true
+    },
+    {
+      "name": "CTT",
+      "accepted": true
+    },
+    {
+      "name": "Canada/Atlantic",
+      "accepted": true
+    },
+    {
+      "name": "Canada/Central",
+      "accepted": true
+    },
+    {
+      "name": "Canada/East-Saskatchewan",
+      "accepted": true
+    },
+    {
+      "name": "Canada/Eastern",
+      "accepted": true
+    },
+    {
+      "name": "Canada/Mountain",
+      "accepted": true
+    },
+    {
+      "name": "Canada/Newfoundland",
+      "accepted": true
+    },
+    {
+      "name": "Canada/Pacific",
+      "accepted": true
+    },
+    {
+      "name": "Canada/Saskatchewan",
+      "accepted": true
+    },
+    {
+      "name": "Canada/Yukon",
+      "accepted": true
+    },
+    {
+      "name": "Chile/Continental",
+      "accepted": true
+    },
+    {
+      "name": "Chile/EasterIsland",
+      "accepted": true
+    },
+    {
+      "name": "Cuba",
+      "accepted": true
+    },
+    {
+      "name": "EAT",
+      "accepted": true
+    },
+    {
+      "name": "ECT",
+      "accepted": true
+    },
+    {
+      "name": "EET",
+      "accepted": true
+    },
+    {
+      "name": "EST",
+      "accepted": true
+    },
+    {
+      "name": "EST5EDT",
+      "accepted": true
+    },
+    {
+      "name": "Egypt",
+      "accepted": true
+    },
+    {
+      "name": "Eire",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT+0",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT+1",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT+10",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT+11",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT+12",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT+13",
+      "accepted": false
+    },
+    {
+      "name": "Etc/GMT+2",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT+3",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT+4",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT+5",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT+6",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT+7",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT+8",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT+9",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT-0",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT-1",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT-10",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT-11",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT-12",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT-13",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT-14",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT-15",
+      "accepted": false
+    },
+    {
+      "name": "Etc/GMT-2",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT-3",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT-4",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT-5",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT-6",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT-7",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT-8",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT-9",
+      "accepted": true
+    },
+    {
+      "name": "Etc/GMT0",
+      "accepted": true
+    },
+    {
+      "name": "Etc/Greenwich",
+      "accepted": true
+    },
+    {
+      "name": "Etc/UCT",
+      "accepted": true
+    },
+    {
+      "name": "Etc/UTC",
+      "accepted": true
+    },
+    {
+      "name": "Etc/Universal",
+      "accepted": true
+    },
+    {
+      "name": "Etc/Unknown",
+      "accepted": false
+    },
+    {
+      "name": "Etc/Zulu",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Amsterdam",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Andorra",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Astrakhan",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Athens",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Belfast",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Belgrade",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Berlin",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Bratislava",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Brussels",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Bucharest",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Budapest",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Busingen",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Chisinau",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Copenhagen",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Dublin",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Gibraltar",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Guernsey",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Helsinki",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Isle_of_Man",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Istanbul",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Jersey",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Kaliningrad",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Kiev",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Kirov",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Kyiv",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Lisbon",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Ljubljana",
+      "accepted": true
+    },
+    {
+      "name": "Europe/London",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Luxembourg",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Madrid",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Malta",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Mariehamn",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Minsk",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Monaco",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Moscow",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Nicosia",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Oslo",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Paris",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Podgorica",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Prague",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Riga",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Rome",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Samara",
+      "accepted": true
+    },
+    {
+      "name": "Europe/San_Marino",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Sarajevo",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Saratov",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Simferopol",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Skopje",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Sofia",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Stockholm",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Tallinn",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Tirane",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Tiraspol",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Ulyanovsk",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Uzhgorod",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Vaduz",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Vatican",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Vienna",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Vilnius",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Volgograd",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Warsaw",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Zagreb",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Zaporozhye",
+      "accepted": true
+    },
+    {
+      "name": "Europe/Zurich",
+      "accepted": true
+    },
+    {
+      "name": "Factory",
+      "accepted": false
+    },
+    {
+      "name": "GB",
+      "accepted": true
+    },
+    {
+      "name": "GB-Eire",
+      "accepted": true
+    },
+    {
+      "name": "GMT",
+      "accepted": true
+    },
+    {
+      "name": "GMT+0",
+      "accepted": true
+    },
+    {
+      "name": "GMT-0",
+      "accepted": true
+    },
+    {
+      "name": "GMT0",
+      "accepted": true
+    },
+    {
+      "name": "Greenwich",
+      "accepted": true
+    },
+    {
+      "name": "HST",
+      "accepted": true
+    },
+    {
+      "name": "Hongkong",
+      "accepted": true
+    },
+    {
+      "name": "IET",
+      "accepted": true
+    },
+    {
+      "name": "IST",
+      "accepted": true
+    },
+    {
+      "name": "Iceland",
+      "accepted": true
+    },
+    {
+      "name": "Indian/Antananarivo",
+      "accepted": true
+    },
+    {
+      "name": "Indian/Chagos",
+      "accepted": true
+    },
+    {
+      "name": "Indian/Christmas",
+      "accepted": true
+    },
+    {
+      "name": "Indian/Cocos",
+      "accepted": true
+    },
+    {
+      "name": "Indian/Comoro",
+      "accepted": true
+    },
+    {
+      "name": "Indian/Kerguelen",
+      "accepted": true
+    },
+    {
+      "name": "Indian/Mahe",
+      "accepted": true
+    },
+    {
+      "name": "Indian/Maldives",
+      "accepted": true
+    },
+    {
+      "name": "Indian/Mauritius",
+      "accepted": true
+    },
+    {
+      "name": "Indian/Mayotte",
+      "accepted": true
+    },
+    {
+      "name": "Indian/Reunion",
+      "accepted": true
+    },
+    {
+      "name": "Iran",
+      "accepted": true
+    },
+    {
+      "name": "Israel",
+      "accepted": true
+    },
+    {
+      "name": "JST",
+      "accepted": true
+    },
+    {
+      "name": "Jamaica",
+      "accepted": true
+    },
+    {
+      "name": "Japan",
+      "accepted": true
+    },
+    {
+      "name": "Kwajalein",
+      "accepted": true
+    },
+    {
+      "name": "Libya",
+      "accepted": true
+    },
+    {
+      "name": "Local",
+      "accepted": false
+    },
+    {
+      "name": "MET",
+      "accepted": true
+    },
+    {
+      "name": "MIT",
+      "accepted": true
+    },
+    {
+      "name": "MST",
+      "accepted": true
+    },
+    {
+      "name": "MST7MDT",
+      "accepted": true
+    },
+    {
+      "name": "Mars/Base",
+      "accepted": false
+    },
+    {
+      "name": "Mexico/BajaNorte",
+      "accepted": true
+    },
+    {
+      "name": "Mexico/BajaSur",
+      "accepted": true
+    },
+    {
+      "name": "Mexico/General",
+      "accepted": true
+    },
+    {
+      "name": "NET",
+      "accepted": true
+    },
+    {
+      "name": "NST",
+      "accepted": true
+    },
+    {
+      "name": "NZ",
+      "accepted": true
+    },
+    {
+      "name": "NZ-CHAT",
+      "accepted": true
+    },
+    {
+      "name": "Navajo",
+      "accepted": true
+    },
+    {
+      "name": "PLT",
+      "accepted": true
+    },
+    {
+      "name": "PNT",
+      "accepted": true
+    },
+    {
+      "name": "PRC",
+      "accepted": true
+    },
+    {
+      "name": "PRT",
+      "accepted": true
+    },
+    {
+      "name": "PST",
+      "accepted": true
+    },
+    {
+      "name": "PST8PDT",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Apia",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Auckland",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Bougainville",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Chatham",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Chuuk",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Easter",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Efate",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Enderbury",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Fakaofo",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Fiji",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Funafuti",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Galapagos",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Gambier",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Guadalcanal",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Guam",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Honolulu",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Johnston",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Kanton",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Kiritimati",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Kosrae",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Kwajalein",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Majuro",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Marquesas",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Midway",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Nauru",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Niue",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Norfolk",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Noumea",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Pago_Pago",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Palau",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Pitcairn",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Pohnpei",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Ponape",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Port_Moresby",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Rarotonga",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Saipan",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Samoa",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Tahiti",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Tarawa",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Tongatapu",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Truk",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Wake",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Wallis",
+      "accepted": true
+    },
+    {
+      "name": "Pacific/Yap",
+      "accepted": true
+    },
+    {
+      "name": "Poland",
+      "accepted": true
+    },
+    {
+      "name": "Portugal",
+      "accepted": true
+    },
+    {
+      "name": "ROC",
+      "accepted": true
+    },
+    {
+      "name": "ROK",
+      "accepted": true
+    },
+    {
+      "name": "SST",
+      "accepted": true
+    },
+    {
+      "name": "Singapore",
+      "accepted": true
+    },
+    {
+      "name": "SystemV/AST4",
+      "accepted": true
+    },
+    {
+      "name": "SystemV/AST4ADT",
+      "accepted": true
+    },
+    {
+      "name": "SystemV/CST6",
+      "accepted": true
+    },
+    {
+      "name": "SystemV/CST6CDT",
+      "accepted": true
+    },
+    {
+      "name": "SystemV/EST5",
+      "accepted": true
+    },
+    {
+      "name": "SystemV/EST5EDT",
+      "accepted": true
+    },
+    {
+      "name": "SystemV/HST10",
+      "accepted": true
+    },
+    {
+      "name": "SystemV/MST7",
+      "accepted": true
+    },
+    {
+      "name": "SystemV/MST7MDT",
+      "accepted": true
+    },
+    {
+      "name": "SystemV/PST8",
+      "accepted": true
+    },
+    {
+      "name": "SystemV/PST8PDT",
+      "accepted": true
+    },
+    {
+      "name": "SystemV/YST9",
+      "accepted": true
+    },
+    {
+      "name": "SystemV/YST9YDT",
+      "accepted": true
+    },
+    {
+      "name": "Turkey",
+      "accepted": true
+    },
+    {
+      "name": "UCT",
+      "accepted": true
+    },
+    {
+      "name": "US/Alaska",
+      "accepted": true
+    },
+    {
+      "name": "US/Aleutian",
+      "accepted": true
+    },
+    {
+      "name": "US/Arizona",
+      "accepted": true
+    },
+    {
+      "name": "US/Central",
+      "accepted": true
+    },
+    {
+      "name": "US/East-Indiana",
+      "accepted": true
+    },
+    {
+      "name": "US/Eastern",
+      "accepted": true
+    },
+    {
+      "name": "US/Hawaii",
+      "accepted": true
+    },
+    {
+      "name": "US/Indiana-Starke",
+      "accepted": true
+    },
+    {
+      "name": "US/Michigan",
+      "accepted": true
+    },
+    {
+      "name": "US/Mountain",
+      "accepted": true
+    },
+    {
+      "name": "US/Pacific",
+      "accepted": true
+    },
+    {
+      "name": "US/Pacific-New",
+      "accepted": true
+    },
+    {
+      "name": "US/Samoa",
+      "accepted": true
+    },
+    {
+      "name": "UTC",
+      "accepted": true
+    },
+    {
+      "name": "UTC ",
+      "accepted": false
+    },
+    {
+      "name": "Universal",
+      "accepted": true
+    },
+    {
+      "name": "Utc",
+      "accepted": true
+    },
+    {
+      "name": "VST",
+      "accepted": true
+    },
+    {
+      "name": "W-SU",
+      "accepted": true
+    },
+    {
+      "name": "WET",
+      "accepted": true
+    },
+    {
+      "name": "Z",
+      "accepted": false
+    },
+    {
+      "name": "Zulu",
+      "accepted": true
+    },
+    {
+      "name": "america/NEW_york",
+      "accepted": true
+    },
+    {
+      "name": "gmt0",
+      "accepted": true
+    },
+    {
+      "name": "systemv/ast4adt",
+      "accepted": true
+    },
+    {
+      "name": "utc",
+      "accepted": true
+    },
+    {
+      "name": "−",
+      "accepted": false
+    },
+    {
+      "name": "−01:00",
+      "accepted": true
+    }
+  ],
+  "anchors": [
+    {
+      "text": "2026-01-01T00:00:00.000Z",
+      "valid": true
+    },
+    {
+      "text": "2026-01-01",
+      "valid": true
+    },
+    {
+      "text": "2026-01-01T10:00",
+      "valid": true
+    },
+    {
+      "text": "2026-12-08 10:00:00",
+      "valid": true
+    },
+    {
+      "text": "2026-12-08T10:00:00.123456Z",
+      "valid": true
+    },
+    {
+      "text": "2026-01-01T10:00:00+05:30",
+      "valid": true
+    },
+    {
+      "text": "2026-01-01T10:00:00+25:00",
+      "valid": false
+    },
+    {
+      "text": "2026-01-01T24:00:00Z",
+      "valid": true
+    },
+    {
+      "text": "2026-01-01T24:00:01Z",
+      "valid": false
+    },
+    {
+      "text": "2026-13-01",
+      "valid": false
+    },
+    {
+      "text": "2026-02-29",
+      "valid": true
+    },
+    {
+      "text": "2026-02-30T00:00:00Z",
+      "valid": true
+    },
+    {
+      "text": "2026-02-32",
+      "valid": false
+    },
+    {
+      "text": "+275760-09-13T00:00:00.000Z",
+      "valid": true
+    },
+    {
+      "text": "+275760-09-13T00:00:00.001Z",
+      "valid": false
+    },
+    {
+      "text": "-271821-04-20T00:00:00.000Z",
+      "valid": true
+    },
+    {
+      "text": "-271821-04-19T23:59:59.999Z",
+      "valid": false
+    },
+    {
+      "text": "Jan 1 2026",
+      "valid": true
+    },
+    {
+      "text": "1 January 2026 10:00 GMT+0200",
+      "valid": true
+    },
+    {
+      "text": "Thu, 01 Jan 2026 00:00:00 GMT",
+      "valid": true
+    },
+    {
+      "text": "Tue Dec 08 2026",
+      "valid": true
+    },
+    {
+      "text": "2026/01/01",
+      "valid": true
+    },
+    {
+      "text": "12/31/2026",
+      "valid": true
+    },
+    {
+      "text": "31/12/2026",
+      "valid": false
+    },
+    {
+      "text": "2026",
+      "valid": true
+    },
+    {
+      "text": "10:00",
+      "valid": false
+    },
+    {
+      "text": "Jan",
+      "valid": false
+    },
+    {
+      "text": "today",
+      "valid": false
+    },
+    {
+      "text": "not a date",
+      "valid": false
+    },
+    {
+      "text": "0",
+      "valid": true
+    },
+    {
+      "text": "1e3",
+      "valid": false
+    },
+    {
+      "text": "",
+      "valid": false
+    },
+    {
+      "text": " ",
+      "valid": false
+    },
+    {
+      "text": " 2026-01-01 ",
+      "valid": true
+    },
+    {
+      "text": "2026-01-01T10:00:00Z junk",
+      "valid": false
+    },
+    {
+      "text": "December 17, 1995 03:24:00",
+      "valid": true
+    },
+    {
+      "text": "1995-12-17T03:24:00 PST",
+      "valid": false
+    }
+  ]
+}

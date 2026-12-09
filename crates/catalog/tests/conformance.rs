@@ -1,11 +1,25 @@
-//! Replays `tests/conformance/fixtures/catalog-*.json` through `codebot_catalog::dispatch::call`.
-//! Errors compare by code only, like the other conformance runners.
 use codebot_catalog::dispatch;
 use serde_json::Value;
 use std::path::PathBuf;
 
+const JSON_ENGINE_MESSAGE_METHODS: [&str; 4] = [
+    "catalog:password.protonVaultNames",
+    "catalog:password.protonShareIds",
+    "catalog:password.protonLoginDetails",
+    "catalog:password.protonLoginPassword",
+];
+
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
+}
+
+fn comparable(value: &Value) -> Value {
+    match value {
+        Value::String(text) if cfg!(windows) => Value::String(text.replace('\\', "/")),
+        Value::Array(items) => Value::Array(items.iter().map(comparable).collect()),
+        Value::Object(map) => Value::Object(map.iter().map(|(key, item)| (key.clone(), comparable(item))).collect()),
+        other => other.clone(),
+    }
 }
 
 #[test]
@@ -25,16 +39,19 @@ fn replays_catalog_fixtures() {
     for path in &paths {
         let fixture: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("read")).expect("json");
         let name = fixture["name"].as_str().unwrap_or("?");
-        let got = dispatch::call(fixture["method"].as_str().expect("method"), &fixture["params"]);
+        let method = fixture["method"].as_str().expect("method");
+        let got = dispatch::call(method, &fixture["params"]);
         match (&fixture["outcome"], got) {
             (outcome, Ok(value)) if outcome.get("result").is_some() => {
-                if outcome["result"] != value {
+                if comparable(&outcome["result"]) != comparable(&value) {
                     problems.push(format!("{name}: expected {} got {value}", outcome["result"]));
                 }
             }
             (outcome, Err(error)) if outcome.get("error").is_some() => {
                 if outcome["error"]["code"].as_i64() != Some(error.code) {
                     problems.push(format!("{name}: expected error code {} got {}", outcome["error"]["code"], error.code));
+                } else if !JSON_ENGINE_MESSAGE_METHODS.contains(&method) && outcome["error"]["message"].as_str() != Some(error.message.as_str()) {
+                    problems.push(format!("{name}: expected error message {} got {:?}", outcome["error"]["message"], error.message));
                 }
             }
             (outcome, got) => problems.push(format!("{name}: outcome differs: expected {outcome}, got {got:?}")),

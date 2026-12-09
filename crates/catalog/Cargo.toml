@@ -26,8 +26,16 @@ psl = "2"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 rusqlite = { version = "0.43", features = ["bundled"] }
 codebot-db = { path = "../db" }
-tokio = { version = "1", features = ["rt", "process", "io-util", "time", "sync", "macros"] }
+codebot-bridge = { path = "../bridge" }
+codebot-workflows = { path = "../workflows" }
+chrono-tz = { version = "0.10", features = ["case-insensitive"] }
+icu_collator = "2.4"
+icu_locale_core = "2.4"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "process", "io-util", "time", "sync", "macros", "fs"] }
 tokio-util = "0.7"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] }
 
 [dev-dependencies]
 tempfile = "3"

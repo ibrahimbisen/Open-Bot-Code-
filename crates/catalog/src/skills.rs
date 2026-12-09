@@ -4,7 +4,6 @@ use regex::Regex;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use unicode_normalization::UnicodeNormalization;
@@ -21,7 +20,8 @@ const MAX_SKILL_FILE_BYTES: u64 = 256 * 1024;
 
 static FRONTMATTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)^\x{FEFF}?---\r?\n(.*?)\r?\n---(?:\r?\n|$)").expect("regex"));
 /// `SKILL_FRONTMATTER` in skill-package.ts (note: `---\s*` after the opening dashes).
-static PACKAGE_FRONTMATTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)^---\s*\r?\n(.*?)\r?\n---(?:\r?\n|$)").expect("regex"));
+static PACKAGE_FRONTMATTER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(&format!(r"(?s)^---[{}]*\r?\n(.*?)\r?\n---(?:\r?\n|$)", crate::JS_SPACE_CLASS)).expect("regex"));
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -72,7 +72,7 @@ pub fn read_skill_frontmatter(text: &str, slug: &str) -> FrontmatterCheck {
 
 /// JavaScript `String.prototype.trim` (Unicode White_Space plus BOM).
 pub fn js_trim(text: &str) -> &str {
-    text.trim_matches(|c: char| c.is_whitespace() || c == '\u{FEFF}')
+    text.trim_matches(crate::is_js_space)
 }
 
 // ---- package inspection -------------------------------------------------------------------
@@ -122,46 +122,28 @@ pub struct SkillPreview {
 pub struct SkillArchive {
     pub files: BTreeMap<String, Vec<u8>>,
     pub executable: BTreeSet<String>,
+    pub order: Vec<String>,
+    pub executable_order: Vec<String>,
 }
 
-/// `readSkillArchive(bytes)`: unzip with limits, strip one wrapper folder, reject unsafe names.
 pub fn read_skill_archive(bytes: &[u8]) -> Result<SkillArchive, CatalogError> {
-    let too_large = || CatalogError::failed("The skill package must be under 10 MB.");
     if bytes.is_empty() || bytes.len() > MAX_BYTES {
-        return Err(too_large());
+        return Err(CatalogError::failed("The skill package must be under 10 MB."));
     }
-    let zip_invalid = || CatalogError::failed("The selected ZIP is invalid.");
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|_| zip_invalid())?;
-    let mut raw: Vec<(String, Vec<u8>, bool)> = Vec::new();
-    let mut expanded: u64 = 0;
-    if zip.len() > MAX_FILES {
-        return Err(zip_invalid());
-    }
-    for index in 0..zip.len() {
-        let mut entry = zip.by_index(index).map_err(|_| zip_invalid())?;
-        expanded += entry.size();
-        if expanded > MAX_BYTES as u64 {
-            return Err(zip_invalid());
-        }
-        let name = String::from_utf8_lossy(entry.name_raw()).into_owned();
-        let executable = entry.unix_mode().is_some_and(|mode| mode & 0o111 != 0);
-        let mut data = Vec::new();
-        if !entry.is_dir() {
-            entry.by_ref().take(MAX_BYTES as u64 + 1).read_to_end(&mut data).map_err(|_| zip_invalid())?;
-        }
-        raw.push((name, data, executable));
-    }
-    let entries: Vec<_> = raw.into_iter().filter(|(name, _, _)| !name.ends_with('/')).collect();
+    let raw = crate::unzip::unzip_with_limits(bytes).map_err(|_| CatalogError::failed("The selected ZIP is invalid."))?;
+    let executable_entries = crate::unzip::executable_entries(bytes);
+    let entries: Vec<(String, Vec<u8>)> = raw.into_iter().filter(|(name, _)| !name.ends_with('/')).collect();
     if entries.is_empty() || entries.len() > MAX_FILES {
         return Err(CatalogError::failed("The skill package has an invalid number of files."));
     }
     let root_of = |name: &str| name.replace('\\', "/").split('/').next().unwrap_or_default().to_owned();
-    let roots: BTreeSet<String> = entries.iter().map(|(name, _, _)| root_of(name)).collect();
-    let wrapper = if roots.len() == 1 && entries.iter().all(|(name, _, _)| name.contains('/')) { roots.into_iter().next() } else { None };
-    let mut files = BTreeMap::new();
+    let roots: BTreeSet<String> = entries.iter().map(|(name, _)| root_of(name)).collect();
+    let wrapper = if roots.len() == 1 && entries.iter().all(|(name, _)| name.contains('/')) { roots.into_iter().next() } else { None };
+    let mut result = crate::unzip::JsObject::new();
     let mut executable = BTreeSet::new();
+    let mut executable_order = Vec::new();
     let mut size = 0usize;
-    for (raw_name, data, is_exec) in entries {
+    for (raw_name, data) in entries {
         let stripped = match &wrapper {
             Some(w) => raw_name.chars().skip(w.chars().count() + 1).collect::<String>(),
             None => raw_name.clone(),
@@ -174,20 +156,27 @@ pub fn read_skill_archive(bytes: &[u8]) -> Result<SkillArchive, CatalogError> {
         if size > MAX_BYTES {
             return Err(CatalogError::failed("The expanded skill must be under 10 MB."));
         }
-        if is_exec {
-            executable.insert(name.clone());
+        if executable_entries.contains(&raw_name) && executable.insert(name.clone()) {
+            executable_order.push(name.clone());
         }
-        files.insert(name, data);
+        result.set(name, data);
     }
-    Ok(SkillArchive { files, executable })
+    let ordered = result.into_entries();
+    let order = ordered.iter().map(|(name, _)| name.clone()).collect();
+    Ok(SkillArchive { files: ordered.into_iter().collect(), executable, order, executable_order })
+}
+
+pub fn decode_skill_text(bytes: &[u8]) -> Result<String, CatalogError> {
+    let text = std::str::from_utf8(bytes).map_err(|_| CatalogError::failed("The encoded data was not valid for encoding utf-8"))?;
+    Ok(text.strip_prefix('\u{FEFF}').unwrap_or(text).to_owned())
 }
 
 /// `inspectArchive(bytes)`.
 pub fn inspect_archive(bytes: &[u8]) -> Result<SkillPreview, CatalogError> {
     let archive = read_skill_archive(bytes)?;
     let skill_file = archive.files.get("SKILL.md").ok_or_else(|| CatalogError::failed("The skill package must contain SKILL.md at its root."))?;
-    let text = String::from_utf8(skill_file.clone()).map_err(|_| CatalogError::failed("The skill package could not be read."))?;
-    inspect_markdown_text(&text, archive.files.keys().cloned().collect())
+    let text = decode_skill_text(skill_file)?;
+    inspect_markdown_text(&text, archive.order.clone())
 }
 
 fn inspect_markdown_text(text: &str, mut files: Vec<String>) -> Result<SkillPreview, CatalogError> {
@@ -202,12 +191,22 @@ fn inspect_markdown_text(text: &str, mut files: Vec<String>) -> Result<SkillPrev
     Ok(SkillPreview { slug: slugify(&name)?, name, description, files })
 }
 
-/// `inspectSkillMarkdown(markdown)`: the same as a one-file archive.
+fn single_file_zip(name: &str, bytes: &[u8]) -> Result<Vec<u8>, CatalogError> {
+    use std::io::Write;
+    let invalid = || CatalogError::failed("The selected ZIP is invalid.");
+    let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).compression_level(Some(6));
+    writer.start_file(name, options).map_err(|_| invalid())?;
+    writer.write_all(bytes).map_err(|_| invalid())?;
+    Ok(writer.finish().map_err(|_| invalid())?.into_inner())
+}
+
 pub fn inspect_skill_markdown(markdown: &str) -> Result<SkillPreview, CatalogError> {
-    if markdown.len() > MAX_BYTES {
-        return Err(CatalogError::failed("The skill package must be under 10 MB."));
+    let bytes = markdown.as_bytes();
+    if bytes.len() + 4096 > MAX_BYTES {
+        return inspect_archive(&single_file_zip("SKILL.md", bytes)?);
     }
-    inspect_markdown_text(markdown, vec!["SKILL.md".to_owned()])
+    inspect_markdown_text(&decode_skill_text(bytes)?, vec!["SKILL.md".to_owned()])
 }
 
 pub fn is_runtime_cache_folder(name: &str) -> bool {
@@ -229,8 +228,6 @@ pub fn home_skill_tag_slug(id: &str) -> Option<String> {
     is_home_skill_slug(slug).then(|| slug.to_owned())
 }
 
-// ---- folders ------------------------------------------------------------------------------
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct HomeSkill {
     pub slug: String,
@@ -244,17 +241,30 @@ fn utf16_sorted(mut names: Vec<String>) -> Vec<String> {
     names
 }
 
-/// `skillFolderNames(directory)`: visible child folders that hold a SKILL.md file, sorted.
-pub fn skill_folder_names(directory: &Path) -> Vec<String> {
-    let Ok(read) = std::fs::read_dir(directory) else { return Vec::new() };
-    let names: Vec<String> = read.filter_map(Result::ok).filter_map(|e| e.file_name().into_string().ok()).filter(|n| !n.starts_with('.')).collect();
-    utf16_sorted(names)
-        .into_iter()
-        .filter(|name| std::fs::metadata(directory.join(name).join("SKILL.md")).is_ok_and(|m| m.is_file()))
-        .collect()
+fn directory_names(directory: &Path) -> Option<Vec<String>> {
+    let read = std::fs::read_dir(directory).ok()?;
+    Some(read.filter_map(Result::ok).map(|e| e.file_name().to_string_lossy().into_owned()).collect())
 }
 
-/// `userSkillFolderNames`: skill folders without the CodeBot marker file.
+fn read_text_lossy(file: &Path) -> Option<String> {
+    std::fs::read(file).ok().map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+}
+
+pub fn home_skill_root(home: &Path) -> PathBuf {
+    home.join(".agents").join("skills")
+}
+
+pub fn skill_folder_names(directory: &Path) -> Vec<String> {
+    let Some(names) = directory_names(directory) else { return Vec::new() };
+    let mut found: Vec<String> = Vec::new();
+    for name in utf16_sorted(names.into_iter().filter(|n| !n.starts_with('.')).collect()) {
+        if std::fs::metadata(directory.join(&name).join("SKILL.md")).is_ok_and(|m| m.is_file()) && !found.contains(&name) {
+            found.push(name);
+        }
+    }
+    found
+}
+
 pub fn user_skill_folder_names(directory: &Path) -> Vec<String> {
     skill_folder_names(directory)
         .into_iter()
@@ -262,9 +272,8 @@ pub fn user_skill_folder_names(directory: &Path) -> Vec<String> {
         .collect()
 }
 
-/// `listHomeSkills()` for the given home folder.
 pub fn list_home_skills(home: &Path) -> Vec<HomeSkill> {
-    let root = home.join(HOME_SKILL_FOLDER);
+    let root = home_skill_root(home);
     let mut skills = Vec::new();
     for slug in skill_folder_names(&root).into_iter().take(MAX_HOME_SKILLS) {
         let directory = root.join(&slug);
@@ -273,7 +282,7 @@ pub fn list_home_skills(home: &Path) -> Vec<HomeSkill> {
         if meta.len() > MAX_SKILL_FILE_BYTES {
             continue;
         }
-        let Ok(text) = std::fs::read_to_string(&file) else { continue };
+        let Some(text) = read_text_lossy(&file) else { continue };
         let checked = read_skill_frontmatter(&text, &slug);
         if checked.problem.is_none() {
             skills.push(HomeSkill { slug, description: checked.description.unwrap_or_default(), directory, file });
@@ -318,7 +327,6 @@ impl InstalledSkill {
     }
 }
 
-/// `listHomeFolderSkills(exclude)`.
 pub fn list_home_folder_skills(home: &Path, exclude: &BTreeSet<String>) -> Vec<InstalledSkill> {
     list_home_skills(home)
         .into_iter()
@@ -341,14 +349,10 @@ fn problem_text(problem: FrontmatterProblem, slug: &str) -> String {
     }
 }
 
-/// Provider facts the folder scan needs (from `AGENT_PROVIDER_DESCRIPTORS`).
 #[derive(Debug, Clone)]
 pub struct FolderProvider {
-    /// Folders this provider reads, first one is where new skills go.
     pub reads: Vec<String>,
-    /// Display name used in the "folder not read" problem text.
     pub cli_name: String,
-    /// Union of `skillFolders` of all providers, in descriptor order.
     pub all_folders: Vec<String>,
 }
 
@@ -357,14 +361,18 @@ fn workspace_skill_folders(all: &[String]) -> Vec<String> {
     all.iter().filter(|f| seen.insert((*f).clone())).cloned().collect()
 }
 
-fn scan_skill_folders(root: &Path, all: &[String], exclude: &BTreeSet<String>) -> BTreeMap<String, Vec<String>> {
-    let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
+fn folder_path(root: &Path, folder: &str) -> PathBuf {
+    folder.split('/').fold(root.to_path_buf(), |path, part| path.join(part))
+}
+
+fn scan_skill_folders(root: &Path, all: &[String], exclude: &BTreeSet<String>) -> Vec<(String, Vec<String>)> {
+    let mut found: Vec<(String, Vec<String>)> = Vec::new();
     for folder in workspace_skill_folders(all) {
-        let Ok(read) = std::fs::read_dir(root.join(&folder)) else { continue };
-        let names: Vec<String> = read.filter_map(Result::ok).filter_map(|e| e.file_name().into_string().ok()).collect();
+        let base = folder_path(root, &folder);
+        let Some(names) = directory_names(&base) else { continue };
         let names = utf16_sorted(names.into_iter().filter(|n| !n.starts_with('.') && !n.contains(".codebot-") && !exclude.contains(n)).collect());
         for name in names.into_iter().take(MAX_SKILLS_PER_FOLDER) {
-            let directory = root.join(&folder).join(&name);
+            let directory = base.join(&name);
             let Ok(meta) = std::fs::metadata(&directory) else { continue };
             if !meta.is_dir() || std::fs::symlink_metadata(directory.join(SKILL_OWNERSHIP_MARKER)).is_ok() {
                 continue;
@@ -372,7 +380,10 @@ fn scan_skill_folders(root: &Path, all: &[String], exclude: &BTreeSet<String>) -
             if std::fs::symlink_metadata(directory.join("SKILL.md")).is_err() {
                 continue;
             }
-            found.entry(name).or_default().push(folder.clone());
+            match found.iter_mut().find(|(slug, _)| *slug == name) {
+                Some((_, folders)) => folders.push(folder.clone()),
+                None => found.push((name, vec![folder.clone()])),
+            }
         }
     }
     found
@@ -380,13 +391,13 @@ fn scan_skill_folders(root: &Path, all: &[String], exclude: &BTreeSet<String>) -
 
 fn read_folder_skill(workspace: &Path, folder: &str, slug: &str) -> InstalledSkill {
     let mut skill = InstalledSkill::workspace(slug, format!("{folder}/{slug}"));
-    let file = workspace.join(folder).join(slug).join("SKILL.md");
+    let file = folder_path(workspace, folder).join(slug).join("SKILL.md");
     let text = match std::fs::metadata(&file) {
         Ok(meta) if meta.len() > MAX_SKILL_FILE_BYTES => {
             skill.problem = Some("SKILL.md is larger than 256 KB.".to_owned());
             return skill;
         }
-        Ok(_) => std::fs::read_to_string(&file).ok(),
+        Ok(_) => read_text_lossy(&file),
         Err(_) => None,
     };
     let Some(text) = text else {
@@ -399,8 +410,11 @@ fn read_folder_skill(workspace: &Path, folder: &str, slug: &str) -> InstalledSki
     skill
 }
 
-/// `listFolderSkills(agent, exclude)`: skills found in a workspace, sorted by name.
 pub fn list_folder_skills(workspace: &Path, provider: &FolderProvider, exclude: &BTreeSet<String>) -> Vec<InstalledSkill> {
+    list_folder_skills_in(workspace, provider, exclude, &crate::collate::LocaleCollator::new(None))
+}
+
+pub fn list_folder_skills_in(workspace: &Path, provider: &FolderProvider, exclude: &BTreeSet<String>, collator: &crate::collate::LocaleCollator) -> Vec<InstalledSkill> {
     let mut skills = Vec::new();
     for (slug, folders) in scan_skill_folders(workspace, &provider.all_folders, exclude) {
         let readable = folders.iter().find(|f| provider.reads.contains(f));
@@ -415,7 +429,6 @@ pub fn list_folder_skills(workspace: &Path, provider: &FolderProvider, exclude: 
         }
         skills.push(skill);
     }
-    // `localeCompare` in TS is ICU based; this is the closest cheap match (case-insensitive, then case).
-    skills.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then_with(|| b.name.cmp(&a.name)));
+    skills.sort_by(|a, b| collator.compare(&a.name, &b.name));
     skills
 }

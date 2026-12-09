@@ -189,31 +189,62 @@ mod cli {
         path
     }
 
+    fn env_with(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+        let mut env = password::process_env();
+        env.extend(pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())));
+        env
+    }
+
     #[tokio::test]
     async fn op_runner_returns_stdout_and_drops_identity_variables() {
         let dir = tempfile::tempdir().unwrap();
-        // SAFETY-free: the variable is set only for the child through the parent process env of this test binary.
-        let fake = script(dir.path(), "op", r#"echo "args=$* token=${OP_SERVICE_ACCOUNT_TOKEN:-none} host=${OP_CONNECT_HOST:-none}""#);
-        let out = password::run_op_cli(&fake, &password::op_args::account_list(), Duration::from_secs(10), &CancellationToken::new(), &password::redact_basic).await.unwrap();
-        assert_eq!(out.trim(), "args=account list --format json token=none host=none");
+        let fake = script(dir.path(), "op", r#"echo "args=$* token=${OP_SERVICE_ACCOUNT_TOKEN:-none} host=${OP_CONNECT_HOST:-none} keep=${KEEP_ME:-none}""#);
+        let parent = env_with(&[("OP_SERVICE_ACCOUNT_TOKEN", "ops_x"), ("OP_CONNECT_HOST", "h"), ("KEEP_ME", "yes")]);
+        let out = password::run_op_cli(&fake, &password::op_args::account_list(), &parent, Duration::from_secs(10), &CancellationToken::new(), &password::redact_basic).await.unwrap();
+        assert_eq!(out, "args=account list --format json token=none host=none keep=yes\n");
     }
 
     #[tokio::test]
     async fn op_runner_classifies_failures() {
         let dir = tempfile::tempdir().unwrap();
         let cancel = CancellationToken::new();
+        let parent = password::process_env();
         let forbidden = script(dir.path(), "forbidden", r#"echo "first line" >&2; echo "[ERROR] (403) Forbidden ops_abcdefghijklmnopqrstuvwxyz0123" >&2; exit 1"#);
-        match password::run_op_cli(&forbidden, &[], Duration::from_secs(10), &cancel, &password::redact_basic).await {
+        match password::run_op_cli(&forbidden, &[], &parent, Duration::from_secs(10), &cancel, &password::redact_basic).await {
             Err(password::OpFailure::Cli { detail, forbidden }) => {
                 assert!(forbidden);
-                assert!(detail.contains("[redacted]") && !detail.contains("ops_abc"), "{detail}");
+                assert_eq!(detail, "[ERROR] (403) Forbidden [redacted]");
             }
             other => panic!("{other:?}"),
         }
-        let down = script(dir.path(), "down", r#"echo "cannot connect to 1Password app" >&2; exit 1"#);
-        assert_eq!(password::run_op_cli(&down, &[], Duration::from_secs(10), &cancel, &password::redact_basic).await.unwrap_err(), password::OpFailure::AppUnreachable);
+        let down = script(dir.path(), "down", r#"echo "Cannot connect to 1Password app" >&2; exit 1"#);
+        assert_eq!(
+            password::run_op_cli(&down, &[], &parent, Duration::from_secs(10), &cancel, &password::redact_basic).await.unwrap_err(),
+            password::OpFailure::AppUnreachable { stderr: "Cannot connect to 1Password app\n".into() }
+        );
         let missing = dir.path().join("nope");
-        assert!(matches!(password::run_op_cli(&missing, &[], Duration::from_secs(1), &cancel, &password::redact_basic).await, Err(password::OpFailure::Spawn(_))));
+        assert_eq!(
+            password::run_op_cli(&missing, &[], &parent, Duration::from_secs(1), &cancel, &password::redact_basic).await.unwrap_err(),
+            password::OpFailure::Cli { detail: format!("spawn {} ENOENT", missing.display()), forbidden: false }
+        );
+    }
+
+    #[tokio::test]
+    async fn op_runner_uses_the_node_error_text_when_stderr_is_blank() {
+        let dir = tempfile::tempdir().unwrap();
+        let parent = password::process_env();
+        let cancel = CancellationToken::new();
+        let blank = script(dir.path(), "blank", r#"printf '  \n' >&2; exit 2"#);
+        let args = vec!["item".to_owned(), "get".to_owned()];
+        assert_eq!(
+            password::run_op_cli(&blank, &args, &parent, Duration::from_secs(10), &cancel, &password::redact_basic).await.unwrap_err(),
+            password::OpFailure::Cli { detail: format!("Command failed: {} item get\n  \n", blank.display()), forbidden: false }
+        );
+        let flood = script(dir.path(), "flood", r#"head -c 5000000 /dev/zero | tr '\000' a; echo late >&2"#);
+        assert_eq!(
+            password::run_op_cli(&flood, &[], &parent, Duration::from_secs(20), &cancel, &password::redact_basic).await.unwrap_err(),
+            password::OpFailure::Cli { detail: "stdout maxBuffer length exceeded".into(), forbidden: false }
+        );
     }
 
     #[tokio::test]
@@ -225,7 +256,7 @@ mod cli {
             c = counter.display()
         );
         let fake = script(dir.path(), "op", &body);
-        let out = password::run_op_cli_with_retry(&fake, &[], Duration::from_secs(10), &CancellationToken::new(), &password::redact_basic).await.unwrap();
+        let out = password::run_op_cli_with_retry(&fake, &[], &password::process_env(), Duration::from_secs(10), &CancellationToken::new(), &password::redact_basic).await.unwrap();
         assert_eq!(out.trim(), "ok");
         assert_eq!(std::fs::read_to_string(counter).unwrap().trim(), "3");
     }
@@ -233,7 +264,8 @@ mod cli {
     #[tokio::test]
     async fn runner_stops_on_cancel_and_timeout() {
         let dir = tempfile::tempdir().unwrap();
-        let slow = script(dir.path(), "slow", "sleep 30");
+        let parent = password::process_env();
+        let slow = script(dir.path(), "slow", "echo before >&2; sleep 30");
         let cancel = CancellationToken::new();
         let stopper = cancel.clone();
         tokio::spawn(async move {
@@ -241,22 +273,63 @@ mod cli {
             stopper.cancel();
         });
         let started = std::time::Instant::now();
-        assert_eq!(password::run_op_cli(&slow, &[], Duration::from_secs(20), &cancel, &password::redact_basic).await.unwrap_err(), password::OpFailure::Cancelled);
+        assert_eq!(password::run_op_cli(&slow, &[], &parent, Duration::from_secs(20), &cancel, &password::redact_basic).await.unwrap_err(), password::OpFailure::Cancelled);
         assert!(started.elapsed() < Duration::from_secs(5));
-        let result = password::run_op_cli(&slow, &[], Duration::from_millis(200), &CancellationToken::new(), &password::redact_basic).await;
-        assert!(matches!(result, Err(password::OpFailure::Cli { .. })), "{result:?}");
+        let started = std::time::Instant::now();
+        let result = password::run_op_cli(&slow, &[], &parent, Duration::from_millis(300), &CancellationToken::new(), &password::redact_basic).await;
+        assert_eq!(result.unwrap_err(), password::OpFailure::Cli { detail: "before".into(), forbidden: false });
+        assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[tokio::test]
+    async fn per_stream_cap_keeps_the_prefix_and_stops_reading() {
+        let dir = tempfile::tempdir().unwrap();
+        let noisy = script(dir.path(), "noisy", r#"printf 'abcdefgh'; sleep 0.3; printf 'more' >&2; sleep 5"#);
+        let started = std::time::Instant::now();
+        let output = password::run_cli(&noisy, &[], &BTreeMap::new(), Duration::from_secs(20), 4, &CancellationToken::new()).await.unwrap();
+        assert_eq!((output.stdout.as_str(), output.stderr.as_str()), ("abcd", ""));
+        assert_eq!(output.overflow, Some(password::StreamKind::Stdout));
+        assert!(output.killed && output.code.is_none());
+        assert!(started.elapsed() < Duration::from_secs(4));
     }
 
     #[tokio::test]
     async fn proton_runner_uses_a_clean_environment() {
         let dir = tempfile::tempdir().unwrap();
-        let fake = script(dir.path(), "pass-cli", r#"echo "$* update=$PROTON_PASS_NO_UPDATE_CHECK provider=$PROTON_PASS_KEY_PROVIDER secret=${SOME_SECRET:-none}"; echo oops >&2; exit 3"#);
+        let fake = script(dir.path(), "pass-cli", r#"echo "$* update=$PROTON_PASS_NO_UPDATE_CHECK provider=$PROTON_PASS_KEY_PROVIDER secret=${SOME_SECRET:-none} home=$HOME"; echo oops >&2; exit 3"#);
+        let parent = env_with(&[("SOME_SECRET", "hidden"), ("HOME", "/home/test")]);
         let extra = BTreeMap::from([("PROTON_PASS_KEY_PROVIDER".to_owned(), "env".to_owned())]);
-        let out = password::run_proton_pass_cli(&fake, &password::proton_args::vault_list(), &extra, Duration::from_secs(10), &CancellationToken::new()).await.unwrap();
+        let out = password::run_proton_pass_cli(&fake, &password::proton_args::vault_list(), &parent, &extra, Duration::from_secs(10), &CancellationToken::new()).await.unwrap();
         assert_eq!(out.code, Some(3));
-        assert_eq!(out.stdout.trim(), "vault list --output json update=1 provider=env secret=none");
-        assert_eq!(out.stderr.trim(), "oops");
+        assert_eq!(out.stdout, "vault list --output json update=1 provider=env secret=none home=/home/test\n");
+        assert_eq!(out.stderr, "oops\n");
         assert_eq!(password::proton_args::item_totp("S", "I").last().unwrap(), "pass://S/I/totp?totp=code");
+    }
+
+    #[tokio::test]
+    async fn proton_runner_streams_output_and_caps_the_total() {
+        let dir = tempfile::tempdir().unwrap();
+        let fake = script(dir.path(), "pass-cli", r#"printf 'Open https://account.proton.me/x\n'; sleep 0.3; printf 'éé' >&2; sleep 0.3; printf '0123456789abcdef'; sleep 5"#);
+        let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
+        let output = password::run_cli_streaming(&fake, &[], &BTreeMap::new(), Duration::from_secs(20), password::OutputCap::CombinedUnits(40), &CancellationToken::new(), Some(sender)).await.unwrap();
+        let mut seen = Vec::new();
+        while let Ok(item) = receiver.try_recv() {
+            seen.push(item);
+        }
+        assert_eq!(seen, vec![(password::StreamKind::Stdout, "Open https://account.proton.me/x\n".to_owned()), (password::StreamKind::Stderr, "éé".to_owned())]);
+        assert_eq!(output.stdout, "Open https://account.proton.me/x\n");
+        assert_eq!(output.stderr, "éé");
+        assert!(output.killed && output.code.is_none());
+        let timed = script(dir.path(), "timed", "printf start; sleep 0.4; printf ' late'; sleep 30");
+        let output = password::run_cli_streaming(&timed, &[], &BTreeMap::new(), Duration::from_millis(200), password::OutputCap::CombinedUnits(100), &CancellationToken::new(), None).await.unwrap();
+        assert_eq!((output.stdout.as_str(), output.code, output.killed), ("start", None, true));
+    }
+
+    #[tokio::test]
+    async fn proton_spawn_failure_is_reported() {
+        let missing = std::path::PathBuf::from("/nonexistent/pass-cli");
+        let result = password::run_proton_pass_cli(&missing, &[], &BTreeMap::new(), &BTreeMap::new(), Duration::from_secs(1), &CancellationToken::new()).await;
+        assert_eq!(result.unwrap_err(), password::CliRunError::Spawn("spawn /nonexistent/pass-cli ENOENT".into()));
     }
 
     #[test]

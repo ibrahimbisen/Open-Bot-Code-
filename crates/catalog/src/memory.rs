@@ -54,9 +54,10 @@ pub fn memory_sites_for_host(hostname: &str) -> Vec<String> {
 
 /// `memoryPromptLine(text, block)`.
 pub fn memory_prompt_line(text: &str, block: &str) -> String {
-    static SPACE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\s\x{FEFF}]+").expect("regex"));
+    static SPACE: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!("[{}]+", crate::JS_SPACE_CLASS)).expect("regex"));
     let collapsed = SPACE.replace_all(text, " ");
-    let closing = Regex::new(&format!(r"(?i)<[\s\x{{FEFF}}]*/[\s\x{{FEFF}}]*{}", regex::escape(block))).expect("regex");
+    let space = crate::JS_SPACE_CLASS;
+    let closing = Regex::new(&format!(r"<[{space}]*/[{space}]*{}", crate::js_ascii_case_pattern(block))).expect("regex");
     let replaced = closing.replace_all(&collapsed, format!("< /{block}").as_str()).into_owned();
     crate::skills::js_trim(&replaced).to_owned()
 }
