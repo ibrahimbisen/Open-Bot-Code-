@@ -42,6 +42,12 @@
 - `cargo check --workspace`: passes. `cargo test -p codebot-core -p codebot-tauri-shell`: pass (core unit 3 + 1 ignored, registry 2, runtime_wire 1, shell 1).
 - rust-bridge vitest (Node 24): 28 files pass, 1 skipped; 1 failure, `browser.test.ts` "limits agent tabs, closes the least used and explains why" (p4-browser's test, not mine). db-threads and providers tests passed this run.
 
+## Done (sixth run, 2026-12-08)
+- Lock: `regex` for db and `codebot-db` in core were already in the committed lock. `codebot-catalog -> codebot-db` is not declared in crates/catalog/Cargo.toml (p2-catalog's file), so no lock change; note appended to p4-db.md. `jpeg-encoder` (remote Cargo.toml committed in 565ea7bea3): lock synced in 80bac2b25c.
+- `cargo test -p codebot-core --no-run` builds; the db agent's report was stale (domain_endpoints.rs and runtime_wire.rs compile). One transient error seen mid-round: `crates/providers/src/acp_facade.rs:1745` E0063 missing field `blocks` in `TurnParams` (p3-providers in-progress edit); gone at the next check.
+- `cargo check --workspace --all-targets`: passes. `cargo test -p codebot-core -p codebot-tauri-shell`: pass (core lib 3 + 1 ignored, registry 2, runtime_wire 1, shell 1).
+- rust-bridge vitest (Node 24): 26 files pass, 4 skipped; 107 tests pass, 40 skipped, 0 failures.
+
 ## Open
 - `crates/core/Cargo.toml`, `src/lib.rs` and `src/db_endpoints.rs` carry p4-db's uncommitted `db:*` registration (and `codebot-db` dep); it depends on uncommitted files in crates/db. I committed only my own lines. p4-db should commit those together with `crates/db/src/endpoints.rs`.
 - Team methods are not registered in core (team dispatch has no method list yet, crate in flux). Remote and browser keep their own hosts.

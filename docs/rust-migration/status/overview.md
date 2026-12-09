@@ -1,4 +1,4 @@
-# Rust migration overview (refreshed 2026-12-08 by p4-core, fifth round)
+# Rust migration overview (refreshed 2026-12-08 by p4-core, sixth round)
 
 Percentages are the integration owner's estimate of how much of the section's TypeScript behavior has a tested Rust equivalent, NOT of how much is switched on. Every flag is off by default; nothing here changes the shipped app. "Wired" means a TS call site uses the Rust part when its flag is on.
 
