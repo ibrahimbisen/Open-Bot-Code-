@@ -200,7 +200,8 @@ export type BrowserViewportInput =
     }
   | { type: "key"; action: "down" | "up" | "char"; key: string; code: string; text: string; modifiers: number }
   | { type: "paste"; text: string }
-  | { type: "cut"; text: string };
+  | { type: "cut"; text: string }
+  | { type: "ime"; text: string; selectionStart?: number; selectionEnd?: number; commit?: boolean };
 
 const FOCUSED_SELECTION = `
   let doc = document;
@@ -2699,6 +2700,17 @@ export class BrowserCdpEngine {
               world.sessionId,
             );
             if (recordValue(result.result)?.value !== false) yield* send("Input.insertText", { text: input.text });
+            return;
+          }
+          if (input.type === "ime") {
+            // Composition in progress, or the finished string (which replaces the composition).
+            if (input.commit === true) yield* send("Input.insertText", { text: input.text });
+            else
+              yield* send("Input.imeSetComposition", {
+                text: input.text,
+                selectionStart: input.selectionStart ?? input.text.length,
+                selectionEnd: input.selectionEnd ?? input.text.length,
+              });
             return;
           }
           if (input.type === "cut") {

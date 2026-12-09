@@ -245,10 +245,30 @@ export type BrowserViewInput =
   | { type: "paste"; text: string }
   | { type: "copy" }
   | { type: "cut"; text: string }
-  | { type: "dialog"; id: string; accept: boolean };
+  | { type: "dialog"; id: string; accept: boolean }
+  | BrowserViewComposition;
+
+/**
+ * Text written with an input method (Chinese, Japanese, Korean, ...). `commit` false: `text` is the string still being
+ * composed (an empty one ends the composition); `commit` true: `text` is the final string and replaces the composition.
+ * Only the local app understands it today: `browserViewInputForHost` does not send it to a remote server.
+ */
+export interface BrowserViewComposition {
+  type: "ime";
+  text: string;
+  selectionStart?: number;
+  selectionEnd?: number;
+  commit?: boolean;
+}
+
+export const BROWSER_VIEW_MAX_COMPOSITION_TEXT = 1_000;
 
 export function isBrowserViewUserAction(input: BrowserViewInput): boolean {
-  return input.type === "key" || (input.type === "pointer" && (input.action === "down" || input.action === "up"));
+  return (
+    input.type === "key" ||
+    input.type === "ime" ||
+    (input.type === "pointer" && (input.action === "down" || input.action === "up"))
+  );
 }
 
 export type BrowserViewCopied = { type: "copied"; text: string } | { type: "copyTooLarge" };
@@ -328,8 +348,10 @@ export function browserViewInputForHost(
   input: BrowserViewInput,
   namesFrames: boolean,
   clipboard: boolean,
+  composition = false,
 ): BrowserViewInput | null {
   if (!namesFrames && input.type === "ack") return null;
+  if (!composition && input.type === "ime") return null;
   if (!clipboard && (input.type === "paste" || input.type === "copy" || input.type === "cut")) return null;
   if (input.type !== "pointer" || input.sequence === undefined || namesFrames) return input;
   const { sequence: _sequence, ...released } = input;
@@ -350,6 +372,28 @@ export function decodeBrowserViewInputValue(message: unknown): BrowserViewInput 
     return { type: message.type, text: message.text };
   }
   if (message.type === "copy") return { type: "copy" };
+  if (message.type === "ime") {
+    if (!isBoundedString(message.text, BROWSER_VIEW_MAX_COMPOSITION_TEXT))
+      throw new Error("Invalid browser view input.");
+    const { text } = message;
+    const position = (value: unknown) => {
+      if (value === undefined) return undefined;
+      if (!isNumber(value) || !Number.isInteger(value) || value < 0 || value > text.length)
+        throw new Error("Invalid browser view input.");
+      return value;
+    };
+    const selectionStart = position(message.selectionStart);
+    const selectionEnd = position(message.selectionEnd);
+    if (message.commit !== undefined && typeof message.commit !== "boolean")
+      throw new Error("Invalid browser view input.");
+    return {
+      type: "ime",
+      text,
+      ...(selectionStart === undefined ? {} : { selectionStart }),
+      ...(selectionEnd === undefined ? {} : { selectionEnd }),
+      ...(message.commit === undefined ? {} : { commit: message.commit }),
+    };
+  }
   if (message.type === "dialog") {
     if (!isIdentifier(message.id) || typeof message.accept !== "boolean")
       throw new Error("Invalid browser view input.");

@@ -1,0 +1,163 @@
+// Real host binary + test Chrome (Chrome for Testing, never the user's browser): what a remote viewer, a preview and the
+// picture-in-picture window see and send for a hosted tab goes through `routeEngine` (the engine `BrowserHost.startView`,
+// `dispatchViewInput` and `capturePreview` use). Local pages only. Skipped when the host binary or the test Chrome is missing.
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Effect } from "effect";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { BrowserCdpEngine, BrowserScreencastFrame } from "../../backend/browser-cdp";
+import { type RustPageRoute, routeEngine } from "../../backend/browser-rust-pages";
+import { RustBrowserHost, resolveBrowserHostBinary } from "./browser";
+import { HostScreencastHub } from "./browser-screencast";
+
+const target = process.env.CARGO_TARGET_DIR ?? "";
+const binary = resolveBrowserHostBinary({ CARGO_TARGET_DIR: target });
+const chromeRoot = join(process.env.CB_BROWSER_ROOT ?? "/Users/ibrahimbisen/CodeBot/browser-spike", "chrome");
+const built = target !== "" && existsSync(join(target, "debug", "codebot-browser-host"));
+const hasChrome = existsSync(join(chromeRoot, "158.0.8127.107"));
+
+const PAGE = `<!doctype html><meta charset=utf-8><title>views</title>
+<body style="margin:0;background:#fff">
+<div style="position:absolute;left:0;top:0;width:300px;height:200px;background:#e00000"></div>
+<div style="position:absolute;left:320px;top:0;width:200px;height:200px;background:#0000e0"></div>
+<button id=b style="position:absolute;left:100px;top:250px;width:120px;height:40px" onclick="document.title='clicked'">Click me</button>
+<input id=t aria-label=Name style="position:absolute;left:100px;top:320px;width:300px;height:30px">
+<script>window.compositions=[];addEventListener('compositionupdate',e=>compositions.push('u:'+e.data));addEventListener('compositionend',e=>compositions.push('e:'+e.data));</script>`;
+
+interface Fixture {
+  server: Server;
+  url: string;
+  host: RustBrowserHost;
+  dir: string;
+  hub: HostScreencastHub;
+}
+
+let fixture: Fixture | undefined;
+
+afterEach(async () => {
+  const current = fixture;
+  fixture = undefined;
+  if (!current) return;
+  await current.host.closeBrowser().catch(() => undefined);
+  current.host.close();
+  current.server.close();
+  rmSync(current.dir, { recursive: true, force: true });
+});
+
+async function start(): Promise<Fixture> {
+  const dir = mkdtempSync(join(tmpdir(), "cb-browser-test-views-"));
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { "content-type": "text/html" });
+    response.end(PAGE);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const url = `http://127.0.0.1:${address && typeof address === "object" ? address.port : 0}/`;
+  const host = new RustBrowserHost(binary);
+  await host.launch({ profile: join(dir, "profile"), chromeRoot, headless: true, downloadDir: join(dir, "downloads") });
+  const hub = new HostScreencastHub(host);
+  host.onEvent((event) => hub.handleHostEvent(event));
+  fixture = { server, url, host, dir, hub };
+  return fixture;
+}
+
+/** The engine a hosted tab has: the routed Proxy over a stand-in Electron engine that must never be called. */
+function hostedEngine(current: Fixture, hostTabId: string, pngs: Buffer[] = []): BrowserCdpEngine {
+  const inner = new Proxy(
+    {},
+    {
+      get: (_target, property) => {
+        if (property === "forContents") return () => inner;
+        throw new Error(`The Electron engine was used: ${String(property)}`);
+      },
+    },
+  );
+  const route: RustPageRoute = {
+    host: current.host,
+    hostTabId: () => hostTabId,
+    state: () => ({ document: 1, secret: false, httpSignIn: false }),
+    documentChanged: () => {},
+    createImage: (png) => {
+      pngs.push(png);
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: a stub, only the members this test reads exist.
+      return { png } as never;
+    },
+    screencast: current.hub,
+  };
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: a stub, only the members this test reads exist.
+  return routeEngine(inner as unknown as BrowserCdpEngine, route);
+}
+
+async function pixels(image: Uint8Array): Promise<{ red: number; blue: number; white: number; total: number }> {
+  // biome-ignore lint/correctness/noUndeclaredDependencies: sharp comes with the app's image tooling; the test only decodes pictures.
+  const sharp = (await import("sharp")).default;
+  const { data, info } = await sharp(Buffer.from(image)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  let red = 0;
+  let blue = 0;
+  let white = 0;
+  for (let at = 0; at < data.length; at += 3) {
+    const r = data[at] ?? 0;
+    const g = data[at + 1] ?? 0;
+    const b = data[at + 2] ?? 0;
+    if (r > 180 && g < 70 && b < 70) red += 1;
+    else if (b > 180 && r < 70 && g < 70) blue += 1;
+    else if (r > 240 && g > 240 && b > 240) white += 1;
+  }
+  return { red, blue, white, total: info.width * info.height };
+}
+
+const evaluate = async (host: RustBrowserHost, tabId: string, expression: string) =>
+  (await host.evaluate(tabId, expression)).value;
+
+describe.skipIf(!built || !hasChrome)("viewers and previews of a hosted tab against the real host", () => {
+  it("a preview image and a remote viewer's frames show the page, not a blank", async () => {
+    const current = await start();
+    const { tabId } = await current.host.openTab(current.url);
+    await current.host.navigate(tabId, current.url, "load", 20_000);
+    const pngs: Buffer[] = [];
+    const engine = hostedEngine(current, tabId, pngs);
+
+    // capturePreview takes `engine.screenshot()` and crops it: the image must show the coloured blocks.
+    await Effect.runPromise(engine.screenshot());
+    expect(pngs).toHaveLength(1);
+    const shot = await pixels(pngs[0] ?? Buffer.alloc(0));
+    expect(shot.red).toBeGreaterThan(10_000);
+    expect(shot.blue).toBeGreaterThan(5_000);
+    expect(shot.white).toBeGreaterThan(shot.total / 2);
+
+    // startView: frames of the shared cast reach the viewer with the page in them.
+    const frames: BrowserScreencastFrame[] = [];
+    const stop = await Effect.runPromise(
+      engine.startScreencast({ quality: 70, maxWidth: 1280, maxHeight: 800 }, (frame) => frames.push(frame)),
+    );
+    await vi.waitFor(() => expect(frames.length).toBeGreaterThan(0), { timeout: 15_000 });
+    const frame = frames[0];
+    expect([frame?.image[0], frame?.image[1]]).toEqual([0xff, 0xd8]);
+    const seen = await pixels(frame?.image ?? new Uint8Array());
+    expect(seen.red).toBeGreaterThan(5_000);
+    expect(seen.blue).toBeGreaterThan(2_500);
+
+    // dispatchViewInput: the person's click and typing land in the page, in order.
+    const click = (action: "down" | "up") =>
+      Effect.runPromise(
+        engine.dispatchViewportInput({
+          type: "pointer",
+          action,
+          x: 160,
+          y: 270,
+          button: "left",
+          clickCount: 1,
+          deltaX: 0,
+          deltaY: 0,
+          modifiers: 0,
+        }),
+      );
+    await click("down");
+    await click("up");
+    await vi.waitFor(async () => expect(await evaluate(current.host, tabId, "document.title")).toBe("clicked"));
+    await Effect.runPromise(stop());
+    expect(current.hub.viewers(tabId)).toBe(0);
+  }, 60_000);
+});

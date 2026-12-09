@@ -482,6 +482,7 @@ import { RoutineFeedServer } from "./routine-feed-server";
 import { clearRoutineHold, ROUTINE_HOLD_FILE, takeRoutineHold, writeRoutineHold } from "./routine-hold-file";
 import { rustClaudeQuery, rustRuntimeForApp } from "./rust-bridge";
 import { BrowserViewRouter, RustHostedView } from "./rust-bridge/browser-pane";
+import { HostScreencastHub } from "./rust-bridge/browser-screencast";
 import { rustBrowserHost, startRustBrowserSignals } from "./rust-bridge/browser-signals";
 import { startRustMainDb } from "./rust-bridge/db-startup";
 import { ScreenCapturer } from "./screen-capture";
@@ -1471,10 +1472,18 @@ export async function createApplicationServices({
   });
   const rustPagesHost = rustBrowserSignals && rustBrowserPagesEnabled() ? rustBrowserHost() : undefined;
   // Live pane of hosted tabs (same flag): frames, input and size of the panel go through the existing live view.
+  // One host screencast per hosted tab, shared by the pane, remote viewers and previews.
+  const hostScreencasts = rustBrowserSignals && rustPagesHost ? new HostScreencastHub(rustPagesHost) : undefined;
   const hostedPane =
-    rustBrowserSignals && rustPagesHost
+    rustBrowserSignals && rustPagesHost && hostScreencasts
       ? new RustHostedView({
-          host: rustPagesHost,
+          host: {
+            ...hostScreencasts.paneControl(),
+            setViewport: (...args) => rustPagesHost.setViewport(...args),
+            paneInput: (...args) => rustPagesHost.paneInput(...args),
+            selectionText: (...args) => rustPagesHost.selectionText(...args),
+            handleDialog: (...args) => rustPagesHost.handleDialog(...args),
+          },
           hostTabId: (tabId) => rustBrowserSignals.hostTabId(tabId),
           emit: (event, owner) => {
             const contents = webContents.fromId(owner);
@@ -1498,6 +1507,7 @@ export async function createApplicationServices({
             host: rustPagesHost,
             createImage: (png) => nativeImage.createFromBuffer(png),
             ...(hostedPane ? { pane: hostedPane } : {}),
+            ...(hostScreencasts ? { screencast: hostScreencasts } : {}),
           },
         }
       : {}),
@@ -4127,6 +4137,7 @@ export async function createApplicationServices({
   if (hostedPane && rustPagesHost) {
     rustPagesHost.onEvent((event) => {
       hostedPane.handleHostEvent(event);
+      hostScreencasts?.handleHostEvent(event);
       browser.rustHostEvent(event);
     });
   }

@@ -16,8 +16,16 @@ import type {
 import { Effect } from "effect";
 import type { NativeImage } from "electron";
 import type { RustBrowserHost } from "../main/rust-bridge/browser";
-import type { BrowserCdpEngine, SnapshotContext, SnapshotReadResult } from "./browser-cdp";
+import type {
+  BrowserCdpEngine,
+  BrowserScreencastFrame,
+  BrowserScreencastOptions,
+  BrowserViewportInput,
+  SnapshotContext,
+  SnapshotReadResult,
+} from "./browser-cdp";
 import { type BrowserOperationError, browserCall, browserFailure } from "./browser-effects";
+import { createFramePacer } from "./browser-screencast-pacing";
 
 /** Off by default and only meaningful with `CODEBOT_RUST_BROWSER` on. */
 export function rustBrowserPagesEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -48,7 +56,20 @@ export type RustPageHostPort = Pick<
   | "pageContains"
   | "tabsClosedNote"
   | "consentStop"
+  | "paneInput"
+  | "selectionText"
+  | "setViewport"
 >;
+
+/** The shared screencast of hosted tabs (src/main/rust-bridge/browser-screencast.ts implements it). */
+export interface RustScreencastPort {
+  subscribe(
+    hostTabId: string,
+    box: { quality: number; maxWidth: number; maxHeight: number },
+    onFrame: (frame: { image: Uint8Array; width: number; height: number }) => void,
+    onEnded?: (reason: string) => void,
+  ): Promise<() => Promise<void>>;
+}
 
 /** The panel's live pane for hosted tabs (src/main/rust-bridge/browser-pane.ts implements it). */
 export interface RustPaneControl {
@@ -65,6 +86,8 @@ export interface RustPagesOptions {
   createImage(png: Buffer): NativeImage;
   /** Present: a hosted tab is shown in the panel's live pane instead of the Electron view (`CODEBOT_RUST_BROWSER_PAGES`). */
   pane?: RustPaneControl;
+  /** Present: remote viewers and previews of a hosted tab stream from the host (`startView`, `dispatchViewInput`). */
+  screencast?: RustScreencastPort;
 }
 
 export interface RustPageRoute {
@@ -76,6 +99,8 @@ export interface RustPageRoute {
   /** The page changed document (TS `tab.documents` bump). */
   documentChanged(): void;
   createImage(png: Buffer): NativeImage;
+  /** Present: `startScreencast` of a hosted tab streams from the host. Absent: it stays on the Electron engine. */
+  screencast?: RustScreencastPort;
 }
 
 const UNSUPPORTED =
@@ -126,6 +151,13 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
       yield* call(run);
     });
   const fail = (error: unknown) => Effect.fail(browserFailure(error));
+  // The host runs every request in its own task: input of a viewer goes one call at a time, in order.
+  let inputChain: Promise<unknown> = Promise.resolve();
+  const inOrder = <A>(run: () => Promise<A>): Promise<A> => {
+    const next = inputChain.then(run, run);
+    inputChain = next.catch(() => undefined);
+    return next;
+  };
 
   const overrides = {
     snapshot: (context: SnapshotContext): Effect.Effect<SnapshotReadResult, BrowserOperationError> =>
@@ -372,6 +404,15 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
         }
       }),
 
+    ...(route.screencast ? { startScreencast: screencastOverride(route.screencast, call, route.host) } : {}),
+
+    // Input of a person (remote viewer, preview) reaches the page through the host's pane input.
+    dispatchViewportInput: (input: BrowserViewportInput) =>
+      call((tabId) => inOrder(() => route.host.paneInput(tabId, input))).pipe(Effect.asVoid),
+    viewportSelectionText: (max: number) => call(async (tabId) => (await route.host.selectionText(tabId, max)).text),
+    releaseViewButton: () => undefined,
+    viewPress: () => null,
+
     // The host navigation and actions already wait for the page; nothing is left loading or highlighted.
     settle: () => Effect.void,
     stopLoading: () => Effect.void,
@@ -394,6 +435,51 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
       return typeof value === "function" ? value.bind(target) : value;
     },
   });
+}
+
+/** `startScreencast` of a hosted tab: frames of the shared host cast, paced like the Electron engine's. */
+function screencastOverride(
+  hub: RustScreencastPort,
+  call: <A>(run: (tabId: string) => Promise<A>) => Effect.Effect<A, BrowserOperationError>,
+  host: Pick<RustPageHostPort, "setViewport">,
+) {
+  return (
+    options: BrowserScreencastOptions,
+    onFrame: (frame: BrowserScreencastFrame) => void,
+    onEnded?: (error: unknown) => void,
+  ): Effect.Effect<() => Effect.Effect<void>, BrowserOperationError> =>
+    call(async (tabId) => {
+      let sequence = 0;
+      let stopped = false;
+      const pacer = createFramePacer<{ image: Uint8Array; width: number; height: number }>((frame) => {
+        if (stopped) return;
+        sequence += 1;
+        onFrame({ ...frame, sequence });
+      });
+      const stop = await hub.subscribe(
+        tabId,
+        { quality: options.quality, maxWidth: options.maxWidth, maxHeight: options.maxHeight },
+        (frame) => pacer.offer(frame),
+        (reason) => {
+          if (stopped) return;
+          stopped = true;
+          pacer.stop();
+          onEnded?.(new Error(reason));
+        },
+      );
+      if (options.viewport) {
+        await host.setViewport(tabId, options.viewport.width, options.viewport.height, 1).catch(async (error) => {
+          await stop();
+          throw error;
+        });
+      }
+      return () =>
+        Effect.promise(async () => {
+          stopped = true;
+          pacer.stop();
+          await stop();
+        });
+    });
 }
 
 function refOfOnly(target: BrowserTarget): { ref: string } {

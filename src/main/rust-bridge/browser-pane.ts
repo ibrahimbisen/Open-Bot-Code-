@@ -136,13 +136,25 @@ export function paneInputFor(
       return { type: "paste", text: input.text };
     case "cut":
       return { type: "cut", text: input.text };
+    case "ime":
+      return {
+        type: "ime",
+        text: input.text,
+        ...(input.selectionStart === undefined ? {} : { selectionStart: input.selectionStart }),
+        ...(input.selectionEnd === undefined ? {} : { selectionEnd: input.selectionEnd }),
+        ...(input.commit === undefined ? {} : { commit: input.commit }),
+      };
     default:
       return null;
   }
 }
 
 function userAction(input: BrowserViewInput): boolean {
-  return input.type === "key" || (input.type === "pointer" && (input.action === "down" || input.action === "up"));
+  return (
+    input.type === "key" ||
+    input.type === "ime" ||
+    (input.type === "pointer" && (input.action === "down" || input.action === "up"))
+  );
 }
 
 export class RustHostedView implements PaneShowControl {

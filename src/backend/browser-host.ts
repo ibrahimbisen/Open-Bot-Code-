@@ -4201,6 +4201,7 @@ export class BrowserHost {
         if (current) current.documents += 1;
       },
       createImage: pages.createImage,
+      ...(pages.screencast ? { screencast: pages.screencast } : {}),
     });
   }
 

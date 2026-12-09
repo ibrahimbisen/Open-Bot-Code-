@@ -67,6 +67,9 @@ function fakePageHost() {
     screenshot: record("screenshot", { data: Buffer.from("png").toString("base64") }),
     pageContains: record("pageContains", { matched: true }),
     consentStop: record("consentStop", OK),
+    paneInput: record("paneInput", OK),
+    selectionText: record("selectionText", { text: "selected" }),
+    setViewport: record("setViewport", OK),
     tabsClosedNote: record("tabsClosedNote", { message: null, ownerThreadId: null, ownerAgentId: null }),
   };
   return { host, calls };

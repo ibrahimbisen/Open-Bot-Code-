@@ -371,7 +371,8 @@ export type BrowserLiveViewInput =
   | { type: "paste"; text: string }
   | { type: "copy" }
   | { type: "cut"; text: string }
-  | { type: "dialog"; id: string; accept: boolean };
+  | { type: "dialog"; id: string; accept: boolean }
+  | { type: "ime"; text: string; selectionStart?: number; selectionEnd?: number; commit?: boolean };
 
 export const BROWSER_LIVE_VIEW_MAX_PASTE_TEXT = 100_000;
 
