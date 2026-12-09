@@ -919,7 +919,8 @@ fn normalize_query(query: &str) -> String {
             out.push(c);
         }
     }
-    out.to_lowercase()
+    // TS `.toLocaleLowerCase()`: the locale rules of the request.
+    crate::case::lowercase(&out)
 }
 
 fn escape_like(value: &str) -> String {

@@ -385,21 +385,36 @@ pub struct EndpointError {
     pub message: String,
     /// The memory selection code (`budget`, `conflict`, `user-controlled`, `query`, `missing`) when there is one.
     pub reason: Option<String>,
+    /// A failure SQLite reported: its extended result code (`node:sqlite` errors carry it as `errcode`, and TS code
+    /// such as the streamed-text buffer retries on BUSY, LOCKED, IOERR and FULL).
+    pub sqlite_code: Option<i32>,
 }
 
 impl EndpointError {
     fn invalid(message: impl Into<String>) -> Self {
-        Self { code: INVALID_PARAMS, message: message.into(), reason: None }
+        Self { code: INVALID_PARAMS, message: message.into(), reason: None, sqlite_code: None }
     }
+}
+
+/// The extended result code of a SQLite failure inside `error` (also behind a failed migration).
+pub fn sqlite_code(error: &DbError) -> Option<i32> {
+    let mut source: Option<&(dyn std::error::Error + 'static)> = Some(error);
+    while let Some(current) = source {
+        if let Some(rusqlite::Error::SqliteFailure(failure, _)) = current.downcast_ref::<rusqlite::Error>() {
+            return Some(failure.extended_code);
+        }
+        source = current.source();
+    }
+    None
 }
 
 impl From<DbError> for EndpointError {
     fn from(error: DbError) -> Self {
         match &error {
             DbError::Memory { code, message } => {
-                Self { code: INTERNAL, message: message.clone(), reason: Some((*code).to_string()) }
+                Self { code: INTERNAL, message: message.clone(), reason: Some((*code).to_string()), sqlite_code: None }
             }
-            other => Self { code: INTERNAL, message: other.to_string(), reason: None },
+            other => Self { code: INTERNAL, message: other.to_string(), reason: None, sqlite_code: sqlite_code(other) },
         }
     }
 }
@@ -491,13 +506,14 @@ impl MainDb {
             return self.init(init.user_data, init.app_version);
         }
         if !METHODS.contains(&method) {
-            return Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method {method}"), reason: None });
+            return Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method {method}"), reason: None, sqlite_code: None });
         }
         if !self.areas.allows(method) {
             return Err(EndpointError {
                 code: METHOD_NOT_FOUND,
                 message: format!("{method} is off: its CODEBOT_RUST_DB_* switch is not set."),
                 reason: None,
+                sqlite_code: None,
             });
         }
         self.init(None, None)?;
@@ -519,13 +535,13 @@ impl MainDb {
             Some(("projects", op)) => crate::projects::call(db, op, input).map_err(EndpointError::from),
             Some(("routineextras", op)) => crate::routine_extras::call(db, op, input).map_err(EndpointError::from),
             Some(("mailbox", op)) => crate::mailbox::call(db, op, input).map_err(EndpointError::from),
-            _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method {method}"), reason: None }),
+            _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method {method}"), reason: None, sqlite_code: None }),
         }
     }
 }
 
 fn to_json<T: serde::Serialize>(value: &T) -> Reply {
-    serde_json::to_value(value).map_err(|e| EndpointError { code: INTERNAL, message: e.to_string(), reason: None })
+    serde_json::to_value(value).map_err(|e| EndpointError { code: INTERNAL, message: e.to_string(), reason: None, sqlite_code: None })
 }
 
 fn memory_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
@@ -733,7 +749,7 @@ fn memory_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             let p: P = params(input)?;
             to_json(&store(db, None).list_page(&p.agent_id, p.after.as_deref())?)
         }
-        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:memory.{op}"), reason: None }),
+        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:memory.{op}"), reason: None, sqlite_code: None }),
     }
 }
 
@@ -791,7 +807,7 @@ fn roster_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             roster.hard_delete_agent(&p.command_id, &p.agent_id, p.thread_id.as_deref(), &p.payload_json)?;
             Ok(Value::Null)
         }
-        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:roster.{op}"), reason: None }),
+        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:roster.{op}"), reason: None, sqlite_code: None }),
     }
 }
 
@@ -947,7 +963,7 @@ fn usage_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             let p: P = params(input)?;
             to_json(&usage.read_turn(&p.agent_id, &p.turn_id, &p.since)?)
         }
-        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:usage.{op}"), reason: None }),
+        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:usage.{op}"), reason: None, sqlite_code: None }),
     }
 }
 
@@ -1083,7 +1099,7 @@ fn thread_messages_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             tx.commit().map_err(DbError::from)?;
             Ok(Value::Null)
         }
-        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.{op}"), reason: None }),
+        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.{op}"), reason: None, sqlite_code: None }),
     }
 }
 
@@ -1107,7 +1123,7 @@ fn thread_misc_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             "persistChanges" => to_json(&cw::persist_conversation_changes(db, input)?),
             "deleteHistory" => to_json(&cw::delete_thread_history(db, input)?),
             "upsertProviderHistory" => to_json(&cw::upsert_provider_history_message(db, input)?),
-            _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.{op}"), reason: None }),
+            _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.{op}"), reason: None, sqlite_code: None }),
         };
     }
     #[derive(Deserialize, Default)]
@@ -1152,7 +1168,7 @@ fn thread_misc_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
         "storage.placementPage" => to_json(&tm::storage_placement_page(conn, &p.after_id, p.limit.unwrap_or(500))?),
         "history.read" => to_json(&tm::read_agent_history(conn, p.agent_id.as_deref().unwrap_or(""), &p.thread_id, &p.selection)?),
         "history.turnTrace" => to_json(&tm::turn_trace(conn, &p.thread_id, &p.turn_id)?),
-        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.{op}"), reason: None }),
+        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.{op}"), reason: None, sqlite_code: None }),
     }
 }
 
@@ -1196,7 +1212,7 @@ fn conversation_queries_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             input.get("includeSideThreads").and_then(Value::as_bool).unwrap_or(false),
         )?),
         "searchFiles" => Ok(q::search_conversation_files(conn, text("query").unwrap_or(""), text("cursor"), int("limit", 0))?),
-        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.queries.{op}"), reason: None }),
+        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.queries.{op}"), reason: None, sqlite_code: None }),
     }
 }
 
@@ -1221,6 +1237,6 @@ fn provider_history_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
         "compactImportedItems" => Ok(ph::compact_imported_items(db, input)?),
         "dropCompactedItems" => unit(ph::drop_compacted_items(db, input)),
         "importMessages" => unit(ph::import_messages(db, input)),
-        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.providerHistory.{op}"), reason: None }),
+        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.providerHistory.{op}"), reason: None, sqlite_code: None }),
     }
 }

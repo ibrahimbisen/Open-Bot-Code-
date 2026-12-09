@@ -79,7 +79,12 @@ pub fn parse_line(line: &str) -> Option<Result<Request, (Value, String)>> {
     if line.trim().is_empty() {
         return None;
     }
-    let value: Value = serde_json::from_str(line).ok()?;
+    // A lone surrogate escape (a JS string cut inside an emoji) is read as U+FFFD, like `node:sqlite` stores it; a line
+    // that is still not JSON is answered when its id can be found.
+    let value: Value = match crate::line_json::parse_request(line) {
+        Ok(value) => value,
+        Err((id, message)) => return (!id.is_null()).then_some(Err((id, message))),
+    };
     let object = value.as_object()?;
     let kind = object.get("kind")?.as_str().map(str::to_owned);
     let id_value = object.get("id")?.clone();

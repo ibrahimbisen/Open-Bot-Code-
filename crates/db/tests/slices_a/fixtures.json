@@ -1,0 +1,3581 @@
+[
+ {
+  "name": "agent-waits",
+  "steps": [
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_routines (routine_id, agent_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence) VALUES (?, 'agent-a', ?, 'i', 1, 'UTC', ?, ?, 0)",
+    "params": [
+     "routine-a",
+     "name-routine-a",
+     "2026-11-01T07:00:00.000Z",
+     "2026-11-01T07:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_routines (routine_id, agent_id, name, instruction, active, timezone, created_at, updated_at, last_event_sequence) VALUES (?, 'agent-a', ?, 'i', 1, 'UTC', ?, ?, 0)",
+    "params": [
+     "routine-b",
+     "name-routine-b",
+     "2026-11-01T07:00:00.000Z",
+     "2026-11-01T07:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-001",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-build",
+     "requestText": "Please do build — é",
+     "note": "note build",
+     "routineId": null,
+     "now": "2026-11-01T08:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-001",
+      "agentId": "agent-a",
+      "note": "note build",
+      "requestMessageId": "msg-build",
+      "requestText": "Please do build — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T08:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-002",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-deploy",
+     "requestText": "Please do deploy — é",
+     "note": "note deploy",
+     "routineId": "routine-a",
+     "now": "2026-11-01T08:01:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-002",
+      "agentId": "agent-a",
+      "note": "note deploy",
+      "requestMessageId": "msg-deploy",
+      "requestText": "Please do deploy — é",
+      "routineId": "routine-a",
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-003",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-review",
+     "requestText": "Please do review — é",
+     "note": "note review",
+     "routineId": "routine-b",
+     "now": "2026-11-01T08:01:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-003",
+      "agentId": "agent-a",
+      "note": "note review",
+      "requestMessageId": "msg-review",
+      "requestText": "Please do review — é",
+      "routineId": "routine-b",
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-004",
+     "agentId": "agent-b",
+     "requestMessageId": "msg-other",
+     "requestText": "Please do other — é",
+     "note": "note other",
+     "routineId": null,
+     "now": "2026-11-01T08:02:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-004",
+      "agentId": "agent-b",
+      "note": "note other",
+      "requestMessageId": "msg-other",
+      "requestText": "Please do other — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T08:02:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.list",
+    "params": {
+     "agentId": "agent-a"
+    },
+    "result": [
+     {
+      "id": "wait-001",
+      "agentId": "agent-a",
+      "note": "note build",
+      "requestMessageId": "msg-build",
+      "requestText": "Please do build — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T08:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     },
+     {
+      "id": "wait-002",
+      "agentId": "agent-a",
+      "note": "note deploy",
+      "requestMessageId": "msg-deploy",
+      "requestText": "Please do deploy — é",
+      "routineId": "routine-a",
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     },
+     {
+      "id": "wait-003",
+      "agentId": "agent-a",
+      "note": "note review",
+      "requestMessageId": "msg-review",
+      "requestText": "Please do review — é",
+      "routineId": "routine-b",
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.list",
+    "params": {
+     "agentId": "nobody"
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.get",
+    "params": {
+     "agentId": "agent-a",
+     "waitId": "wait-002"
+    },
+    "result": {
+     "id": "wait-002",
+     "agentId": "agent-a",
+     "note": "note deploy",
+     "requestMessageId": "msg-deploy",
+     "requestText": "Please do deploy — é",
+     "routineId": "routine-a",
+     "createdAt": "2026-11-01T08:01:00.000Z",
+     "wokenAt": null,
+     "wakeDeliveryId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.get",
+    "params": {
+     "agentId": "agent-b",
+     "waitId": "wait-002"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.count",
+    "params": {
+     "agentId": "agent-a"
+    },
+    "result": 3
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.count",
+    "params": {
+     "agentId": "nobody"
+    },
+    "result": 0
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.countByAgent",
+    "params": {},
+    "result": [
+     [
+      "agent-a",
+      3
+     ],
+     [
+      "agent-b",
+      1
+     ]
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.forRoutineRun",
+    "params": {
+     "agentId": "agent-a",
+     "routineId": "routine-a"
+    },
+    "result": [
+     {
+      "id": "wait-001",
+      "agentId": "agent-a",
+      "note": "note build",
+      "requestMessageId": "msg-build",
+      "requestText": "Please do build — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T08:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     },
+     {
+      "id": "wait-002",
+      "agentId": "agent-a",
+      "note": "note deploy",
+      "requestMessageId": "msg-deploy",
+      "requestText": "Please do deploy — é",
+      "routineId": "routine-a",
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.forRoutineRun",
+    "params": {
+     "agentId": "agent-a",
+     "routineId": "routine-z"
+    },
+    "result": [
+     {
+      "id": "wait-001",
+      "agentId": "agent-a",
+      "note": "note build",
+      "requestMessageId": "msg-build",
+      "requestText": "Please do build — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T08:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.markWoken",
+    "params": {
+     "agentId": "agent-a",
+     "waitIds": [
+      "wait-001",
+      "wait-002"
+     ],
+     "deliveryId": "delivery-1",
+     "now": "2026-11-01T09:00:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.markWoken",
+    "params": {
+     "agentId": "agent-a",
+     "waitIds": [],
+     "deliveryId": "delivery-2",
+     "now": "2026-11-01T09:00:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.markWoken",
+    "params": {
+     "agentId": "agent-a",
+     "waitIds": [
+      "wait-004"
+     ],
+     "deliveryId": "delivery-3",
+     "now": "2026-11-01T09:00:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.wokenBy",
+    "params": {
+     "deliveryId": "delivery-1"
+    },
+    "result": [
+     {
+      "id": "wait-001",
+      "agentId": "agent-a",
+      "note": "note build",
+      "requestMessageId": "msg-build",
+      "requestText": "Please do build — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T08:00:00.000Z",
+      "wokenAt": "2026-11-01T09:00:00.000Z",
+      "wakeDeliveryId": "delivery-1"
+     },
+     {
+      "id": "wait-002",
+      "agentId": "agent-a",
+      "note": "note deploy",
+      "requestMessageId": "msg-deploy",
+      "requestText": "Please do deploy — é",
+      "routineId": "routine-a",
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "wokenAt": "2026-11-01T09:00:00.000Z",
+      "wakeDeliveryId": "delivery-1"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.wokenBy",
+    "params": {
+     "deliveryId": "delivery-3"
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.delete",
+    "params": {
+     "agentId": "agent-a",
+     "waitId": "wait-003"
+    },
+    "result": true
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.delete",
+    "params": {
+     "agentId": "agent-a",
+     "waitId": "wait-003"
+    },
+    "result": false
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.delete",
+    "params": {
+     "agentId": "agent-b",
+     "waitId": "wait-001"
+    },
+    "result": false
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-005",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-0",
+     "requestText": "Please do fill-0 — é",
+     "note": "note fill-0",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-005",
+      "agentId": "agent-a",
+      "note": "note fill-0",
+      "requestMessageId": "msg-fill-0",
+      "requestText": "Please do fill-0 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-006",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-1",
+     "requestText": "Please do fill-1 — é",
+     "note": "note fill-1",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-006",
+      "agentId": "agent-a",
+      "note": "note fill-1",
+      "requestMessageId": "msg-fill-1",
+      "requestText": "Please do fill-1 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-007",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-2",
+     "requestText": "Please do fill-2 — é",
+     "note": "note fill-2",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-007",
+      "agentId": "agent-a",
+      "note": "note fill-2",
+      "requestMessageId": "msg-fill-2",
+      "requestText": "Please do fill-2 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-008",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-3",
+     "requestText": "Please do fill-3 — é",
+     "note": "note fill-3",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-008",
+      "agentId": "agent-a",
+      "note": "note fill-3",
+      "requestMessageId": "msg-fill-3",
+      "requestText": "Please do fill-3 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-009",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-4",
+     "requestText": "Please do fill-4 — é",
+     "note": "note fill-4",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-009",
+      "agentId": "agent-a",
+      "note": "note fill-4",
+      "requestMessageId": "msg-fill-4",
+      "requestText": "Please do fill-4 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-010",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-5",
+     "requestText": "Please do fill-5 — é",
+     "note": "note fill-5",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-010",
+      "agentId": "agent-a",
+      "note": "note fill-5",
+      "requestMessageId": "msg-fill-5",
+      "requestText": "Please do fill-5 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-011",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-6",
+     "requestText": "Please do fill-6 — é",
+     "note": "note fill-6",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-011",
+      "agentId": "agent-a",
+      "note": "note fill-6",
+      "requestMessageId": "msg-fill-6",
+      "requestText": "Please do fill-6 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-012",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-7",
+     "requestText": "Please do fill-7 — é",
+     "note": "note fill-7",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-012",
+      "agentId": "agent-a",
+      "note": "note fill-7",
+      "requestMessageId": "msg-fill-7",
+      "requestText": "Please do fill-7 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-013",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-8",
+     "requestText": "Please do fill-8 — é",
+     "note": "note fill-8",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-013",
+      "agentId": "agent-a",
+      "note": "note fill-8",
+      "requestMessageId": "msg-fill-8",
+      "requestText": "Please do fill-8 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-014",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-9",
+     "requestText": "Please do fill-9 — é",
+     "note": "note fill-9",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-014",
+      "agentId": "agent-a",
+      "note": "note fill-9",
+      "requestMessageId": "msg-fill-9",
+      "requestText": "Please do fill-9 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-015",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-10",
+     "requestText": "Please do fill-10 — é",
+     "note": "note fill-10",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-015",
+      "agentId": "agent-a",
+      "note": "note fill-10",
+      "requestMessageId": "msg-fill-10",
+      "requestText": "Please do fill-10 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-016",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-11",
+     "requestText": "Please do fill-11 — é",
+     "note": "note fill-11",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-016",
+      "agentId": "agent-a",
+      "note": "note fill-11",
+      "requestMessageId": "msg-fill-11",
+      "requestText": "Please do fill-11 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-017",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-12",
+     "requestText": "Please do fill-12 — é",
+     "note": "note fill-12",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-017",
+      "agentId": "agent-a",
+      "note": "note fill-12",
+      "requestMessageId": "msg-fill-12",
+      "requestText": "Please do fill-12 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-018",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-13",
+     "requestText": "Please do fill-13 — é",
+     "note": "note fill-13",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-018",
+      "agentId": "agent-a",
+      "note": "note fill-13",
+      "requestMessageId": "msg-fill-13",
+      "requestText": "Please do fill-13 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-019",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-14",
+     "requestText": "Please do fill-14 — é",
+     "note": "note fill-14",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-019",
+      "agentId": "agent-a",
+      "note": "note fill-14",
+      "requestMessageId": "msg-fill-14",
+      "requestText": "Please do fill-14 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-020",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-15",
+     "requestText": "Please do fill-15 — é",
+     "note": "note fill-15",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-020",
+      "agentId": "agent-a",
+      "note": "note fill-15",
+      "requestMessageId": "msg-fill-15",
+      "requestText": "Please do fill-15 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-021",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-16",
+     "requestText": "Please do fill-16 — é",
+     "note": "note fill-16",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-021",
+      "agentId": "agent-a",
+      "note": "note fill-16",
+      "requestMessageId": "msg-fill-16",
+      "requestText": "Please do fill-16 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-022",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-fill-17",
+     "requestText": "Please do fill-17 — é",
+     "note": "note fill-17",
+     "routineId": null,
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-022",
+      "agentId": "agent-a",
+      "note": "note fill-17",
+      "requestMessageId": "msg-fill-17",
+      "requestText": "Please do fill-17 — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-023",
+     "agentId": "agent-a",
+     "requestMessageId": "msg-over",
+     "requestText": "Please do over — é",
+     "note": "note over",
+     "routineId": null,
+     "now": "2026-11-01T10:01:00.000Z"
+    },
+    "result": {
+     "status": "limit"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.open",
+    "params": {
+     "waitId": "wait-024",
+     "agentId": "agent-b",
+     "requestMessageId": "msg-still-fine",
+     "requestText": "Please do still-fine — é",
+     "note": "note still-fine",
+     "routineId": null,
+     "now": "2026-11-01T10:02:00.000Z"
+    },
+    "result": {
+     "status": "ok",
+     "wait": {
+      "id": "wait-024",
+      "agentId": "agent-b",
+      "note": "note still-fine",
+      "requestMessageId": "msg-still-fine",
+      "requestText": "Please do still-fine — é",
+      "routineId": null,
+      "createdAt": "2026-11-01T10:02:00.000Z",
+      "wokenAt": null,
+      "wakeDeliveryId": null
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.countByAgent",
+    "params": {},
+    "result": [
+     [
+      "agent-a",
+      20
+     ],
+     [
+      "agent-b",
+      2
+     ]
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "DELETE FROM projection_agent_routines WHERE routine_id = 'routine-a'",
+    "params": []
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.waits.get",
+    "params": {
+     "agentId": "agent-a",
+     "waitId": "wait-002"
+    },
+    "result": {
+     "id": "wait-002",
+     "agentId": "agent-a",
+     "note": "note deploy",
+     "requestMessageId": "msg-deploy",
+     "requestText": "Please do deploy — é",
+     "routineId": null,
+     "createdAt": "2026-11-01T08:01:00.000Z",
+     "wokenAt": "2026-11-01T09:00:00.000Z",
+     "wakeDeliveryId": "delivery-1"
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "agent_waits": [
+      {
+       "wait_id": "wait-001",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-build",
+       "request_text": "Please do build — é",
+       "note": "note build",
+       "routine_id": null,
+       "created_at": "2026-11-01T08:00:00.000Z",
+       "woken_at": "2026-11-01T09:00:00.000Z",
+       "wake_delivery_id": "delivery-1"
+      },
+      {
+       "wait_id": "wait-002",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-deploy",
+       "request_text": "Please do deploy — é",
+       "note": "note deploy",
+       "routine_id": null,
+       "created_at": "2026-11-01T08:01:00.000Z",
+       "woken_at": "2026-11-01T09:00:00.000Z",
+       "wake_delivery_id": "delivery-1"
+      },
+      {
+       "wait_id": "wait-004",
+       "agent_id": "agent-b",
+       "request_delivery_id": "msg-other",
+       "request_text": "Please do other — é",
+       "note": "note other",
+       "routine_id": null,
+       "created_at": "2026-11-01T08:02:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-005",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-0",
+       "request_text": "Please do fill-0 — é",
+       "note": "note fill-0",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-006",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-1",
+       "request_text": "Please do fill-1 — é",
+       "note": "note fill-1",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-007",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-2",
+       "request_text": "Please do fill-2 — é",
+       "note": "note fill-2",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-008",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-3",
+       "request_text": "Please do fill-3 — é",
+       "note": "note fill-3",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-009",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-4",
+       "request_text": "Please do fill-4 — é",
+       "note": "note fill-4",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-010",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-5",
+       "request_text": "Please do fill-5 — é",
+       "note": "note fill-5",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-011",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-6",
+       "request_text": "Please do fill-6 — é",
+       "note": "note fill-6",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-012",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-7",
+       "request_text": "Please do fill-7 — é",
+       "note": "note fill-7",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-013",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-8",
+       "request_text": "Please do fill-8 — é",
+       "note": "note fill-8",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-014",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-9",
+       "request_text": "Please do fill-9 — é",
+       "note": "note fill-9",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-015",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-10",
+       "request_text": "Please do fill-10 — é",
+       "note": "note fill-10",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-016",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-11",
+       "request_text": "Please do fill-11 — é",
+       "note": "note fill-11",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-017",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-12",
+       "request_text": "Please do fill-12 — é",
+       "note": "note fill-12",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-018",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-13",
+       "request_text": "Please do fill-13 — é",
+       "note": "note fill-13",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-019",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-14",
+       "request_text": "Please do fill-14 — é",
+       "note": "note fill-14",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-020",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-15",
+       "request_text": "Please do fill-15 — é",
+       "note": "note fill-15",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-021",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-16",
+       "request_text": "Please do fill-16 — é",
+       "note": "note fill-16",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-022",
+       "agent_id": "agent-a",
+       "request_delivery_id": "msg-fill-17",
+       "request_text": "Please do fill-17 — é",
+       "note": "note fill-17",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      },
+      {
+       "wait_id": "wait-024",
+       "agent_id": "agent-b",
+       "request_delivery_id": "msg-still-fine",
+       "request_text": "Please do still-fine — é",
+       "note": "note still-fine",
+       "routine_id": null,
+       "created_at": "2026-11-01T10:02:00.000Z",
+       "woken_at": null,
+       "wake_delivery_id": null
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "agent-threads",
+  "steps": [
+   {
+    "kind": "call",
+    "method": "db:roster.replace",
+    "params": {
+     "commandId": "roster:1",
+     "agentsJson": [
+      "{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"src1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"}",
+      "{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"thread-a2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ],
+     "eventType": "agents.synced",
+     "payloadJson": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"src1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"thread-a2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.writer.persistConversation",
+    "params": {
+     "activityId": "uuid-000003",
+     "commandId": "conv:1",
+     "snapshot": {
+      "agentId": "a1",
+      "threadId": "src1",
+      "activeTurnId": "t3",
+      "revision": 0,
+      "messages": [
+       {
+        "id": "u1",
+        "text": "text of u1",
+        "createdAt": "2026-11-01T07:10:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t1",
+        "attachments": [
+         {
+          "id": "f1",
+          "name": "Report.txt",
+          "size": 3,
+          "kind": "file",
+          "mimeType": "text/plain",
+          "previewKind": "text",
+          "previewUrl": null
+         }
+        ]
+       },
+       {
+        "id": "r1",
+        "text": "text of r1",
+        "createdAt": "2026-11-01T07:10:05.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t1",
+        "replyToMessageId": "u1"
+       },
+       {
+        "id": "u2",
+        "text": "text of u2",
+        "createdAt": "2026-11-01T07:11:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       {
+        "id": "r2",
+        "text": "text of r2",
+        "createdAt": "2026-11-01T07:11:05.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t2",
+        "itemType": "commentary"
+       },
+       {
+        "id": "r3",
+        "text": "text of r3",
+        "createdAt": "2026-11-01T07:11:09.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       {
+        "id": "u3",
+        "text": "text of u3",
+        "createdAt": "2026-11-01T07:12:00.000Z",
+        "author": "user",
+        "status": "completed",
+        "turnId": "t3"
+       },
+       {
+        "id": "r4",
+        "text": "text of r4",
+        "createdAt": "2026-11-01T07:12:03.000Z",
+        "author": "assistant",
+        "status": "streaming",
+        "turnId": "t3"
+       }
+      ]
+     },
+     "eventType": "turn.updated",
+     "payload": {
+      "turnId": "t3"
+     },
+     "now": "2026-11-01T07:30:00.000Z"
+    },
+    "result": {
+     "agentId": "a1",
+     "threadId": "src1",
+     "activeTurnId": "t3",
+     "revision": 2,
+     "messages": [
+      {
+       "id": "u1",
+       "text": "text of u1",
+       "createdAt": "2026-11-01T07:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1",
+         "name": "Report.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "r1",
+       "text": "text of r1",
+       "createdAt": "2026-11-01T07:10:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "replyToMessageId": "u1"
+      },
+      {
+       "id": "u2",
+       "text": "text of u2",
+       "createdAt": "2026-11-01T07:11:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "r2",
+       "text": "text of r2",
+       "createdAt": "2026-11-01T07:11:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "itemType": "commentary"
+      },
+      {
+       "id": "r3",
+       "text": "text of r3",
+       "createdAt": "2026-11-01T07:11:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "u3",
+       "text": "text of u3",
+       "createdAt": "2026-11-01T07:12:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t3"
+      },
+      {
+       "id": "r4",
+       "text": "text of r4",
+       "createdAt": "2026-11-01T07:12:03.000Z",
+       "author": "assistant",
+       "status": "streaming",
+       "turnId": "t3"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.create",
+    "params": {
+     "threadId": "codebot-thread-uuid-000004",
+     "agentId": "a1",
+     "origin": "user",
+     "title": "Plan the launch",
+     "titleSource": "auto",
+     "routineId": null,
+     "now": "2026-11-01T08:00:00.000Z"
+    },
+    "result": {
+     "taskId": "codebot-thread-uuid-000004",
+     "agentId": "a1",
+     "threadId": "codebot-thread-uuid-000004",
+     "origin": "user",
+     "title": "Plan the launch",
+     "titleSource": "auto",
+     "outcome": null,
+     "error": null,
+     "createdAt": "2026-11-01T08:00:00.000Z",
+     "updatedAt": "2026-11-01T08:00:00.000Z",
+     "closedAt": null,
+     "branch": null,
+     "routineId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.create",
+    "params": {
+     "threadId": "codebot-thread-uuid-000006",
+     "agentId": "a1",
+     "origin": "agent",
+     "title": "Ünïcode ✓ title",
+     "titleSource": "agent",
+     "routineId": null,
+     "now": "2026-11-01T08:01:00.000Z"
+    },
+    "result": {
+     "taskId": "codebot-thread-uuid-000006",
+     "agentId": "a1",
+     "threadId": "codebot-thread-uuid-000006",
+     "origin": "agent",
+     "title": "Ünïcode ✓ title",
+     "titleSource": "agent",
+     "outcome": null,
+     "error": null,
+     "createdAt": "2026-11-01T08:01:00.000Z",
+     "updatedAt": "2026-11-01T08:01:00.000Z",
+     "closedAt": null,
+     "branch": null,
+     "routineId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.create",
+    "params": {
+     "threadId": "codebot-thread-uuid-000008",
+     "agentId": "a1",
+     "origin": "agent",
+     "title": "Nightly",
+     "titleSource": "agent",
+     "routineId": "routine-1",
+     "now": "2026-11-01T08:02:00.000Z"
+    },
+    "result": {
+     "taskId": "codebot-thread-uuid-000008",
+     "agentId": "a1",
+     "threadId": "codebot-thread-uuid-000008",
+     "origin": "agent",
+     "title": "Nightly",
+     "titleSource": "agent",
+     "outcome": null,
+     "error": null,
+     "createdAt": "2026-11-01T08:02:00.000Z",
+     "updatedAt": "2026-11-01T08:02:00.000Z",
+     "closedAt": null,
+     "branch": null,
+     "routineId": "routine-1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.create",
+    "params": {
+     "threadId": "codebot-thread-uuid-000010",
+     "agentId": "a2",
+     "origin": "user",
+     "title": "Other agent",
+     "titleSource": "auto",
+     "routineId": null,
+     "now": "2026-11-01T08:03:00.000Z"
+    },
+    "result": {
+     "taskId": "codebot-thread-uuid-000010",
+     "agentId": "a2",
+     "threadId": "codebot-thread-uuid-000010",
+     "origin": "user",
+     "title": "Other agent",
+     "titleSource": "auto",
+     "outcome": null,
+     "error": null,
+     "createdAt": "2026-11-01T08:03:00.000Z",
+     "updatedAt": "2026-11-01T08:03:00.000Z",
+     "closedAt": null,
+     "branch": null,
+     "routineId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.task",
+    "params": {
+     "taskId": "codebot-thread-uuid-000004"
+    },
+    "result": {
+     "taskId": "codebot-thread-uuid-000004",
+     "agentId": "a1",
+     "threadId": "codebot-thread-uuid-000004",
+     "origin": "user",
+     "title": "Plan the launch",
+     "titleSource": "auto",
+     "outcome": null,
+     "error": null,
+     "createdAt": "2026-11-01T08:00:00.000Z",
+     "updatedAt": "2026-11-01T08:00:00.000Z",
+     "closedAt": null,
+     "branch": null,
+     "routineId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.task",
+    "params": {
+     "taskId": "nothing"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.taskForThread",
+    "params": {
+     "threadId": "codebot-thread-uuid-000006"
+    },
+    "result": {
+     "taskId": "codebot-thread-uuid-000006",
+     "agentId": "a1",
+     "threadId": "codebot-thread-uuid-000006",
+     "origin": "agent",
+     "title": "Ünïcode ✓ title",
+     "titleSource": "agent",
+     "outcome": null,
+     "error": null,
+     "createdAt": "2026-11-01T08:01:00.000Z",
+     "updatedAt": "2026-11-01T08:01:00.000Z",
+     "closedAt": null,
+     "branch": null,
+     "routineId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.taskForThread",
+    "params": {
+     "threadId": "nothing"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.threadForRoutine",
+    "params": {
+     "agentId": "a1",
+     "routineId": "routine-1"
+    },
+    "result": {
+     "taskId": "codebot-thread-uuid-000008",
+     "agentId": "a1",
+     "threadId": "codebot-thread-uuid-000008",
+     "origin": "agent",
+     "title": "Nightly",
+     "titleSource": "agent",
+     "outcome": null,
+     "error": null,
+     "createdAt": "2026-11-01T08:02:00.000Z",
+     "updatedAt": "2026-11-01T08:02:00.000Z",
+     "closedAt": null,
+     "branch": null,
+     "routineId": "routine-1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.threadForRoutine",
+    "params": {
+     "agentId": "a2",
+     "routineId": "routine-1"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.list",
+    "params": {
+     "agentId": "a1",
+     "limit": 50
+    },
+    "result": [
+     {
+      "taskId": "codebot-thread-uuid-000008",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000008",
+      "origin": "agent",
+      "title": "Nightly",
+      "titleSource": "agent",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:02:00.000Z",
+      "updatedAt": "2026-11-01T08:02:00.000Z",
+      "closedAt": null,
+      "branch": null,
+      "routineId": "routine-1"
+     },
+     {
+      "taskId": "codebot-thread-uuid-000006",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000006",
+      "origin": "agent",
+      "title": "Ünïcode ✓ title",
+      "titleSource": "agent",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "updatedAt": "2026-11-01T08:01:00.000Z",
+      "closedAt": null,
+      "branch": null,
+      "routineId": null
+     },
+     {
+      "taskId": "codebot-thread-uuid-000004",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000004",
+      "origin": "user",
+      "title": "Plan the launch",
+      "titleSource": "auto",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:00:00.000Z",
+      "updatedAt": "2026-11-01T08:00:00.000Z",
+      "closedAt": null,
+      "branch": null,
+      "routineId": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.list",
+    "params": {
+     "agentId": "nobody",
+     "limit": 50
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.recent",
+    "params": {
+     "agentId": "a1",
+     "after": null,
+     "limit": 2,
+     "last": null
+    },
+    "result": [
+     {
+      "taskId": "codebot-thread-uuid-000008",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000008",
+      "origin": "agent",
+      "title": "Nightly",
+      "titleSource": "agent",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:02:00.000Z",
+      "updatedAt": "2026-11-01T08:02:00.000Z",
+      "closedAt": null,
+      "branch": null,
+      "routineId": "routine-1"
+     },
+     {
+      "taskId": "codebot-thread-uuid-000006",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000006",
+      "origin": "agent",
+      "title": "Ünïcode ✓ title",
+      "titleSource": "agent",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "updatedAt": "2026-11-01T08:01:00.000Z",
+      "closedAt": null,
+      "branch": null,
+      "routineId": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.recent",
+    "params": {
+     "agentId": "a1",
+     "after": "2026-11-01T08:01:00.000Z",
+     "limit": 10,
+     "last": null
+    },
+    "result": [
+     {
+      "taskId": "codebot-thread-uuid-000008",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000008",
+      "origin": "agent",
+      "title": "Nightly",
+      "titleSource": "agent",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:02:00.000Z",
+      "updatedAt": "2026-11-01T08:02:00.000Z",
+      "closedAt": null,
+      "branch": null,
+      "routineId": "routine-1"
+     },
+     {
+      "taskId": "codebot-thread-uuid-000006",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000006",
+      "origin": "agent",
+      "title": "Ünïcode ✓ title",
+      "titleSource": "agent",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "updatedAt": "2026-11-01T08:01:00.000Z",
+      "closedAt": null,
+      "branch": null,
+      "routineId": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.recent",
+    "params": {
+     "agentId": "a1",
+     "after": null,
+     "limit": 10,
+     "last": {
+      "updatedAt": "2026-11-01T08:02:00.000Z",
+      "threadId": "codebot-thread-uuid-000008"
+     }
+    },
+    "result": [
+     {
+      "taskId": "codebot-thread-uuid-000006",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000006",
+      "origin": "agent",
+      "title": "Ünïcode ✓ title",
+      "titleSource": "agent",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "updatedAt": "2026-11-01T08:01:00.000Z",
+      "closedAt": null,
+      "branch": null,
+      "routineId": null
+     },
+     {
+      "taskId": "codebot-thread-uuid-000004",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000004",
+      "origin": "user",
+      "title": "Plan the launch",
+      "titleSource": "auto",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:00:00.000Z",
+      "updatedAt": "2026-11-01T08:00:00.000Z",
+      "closedAt": null,
+      "branch": null,
+      "routineId": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.archivedPage",
+    "params": {
+     "agentId": "a1",
+     "last": null,
+     "limit": 5
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.openTaskIds",
+    "params": {
+     "agentId": "a1"
+    },
+    "result": [
+     "codebot-thread-uuid-000004",
+     "codebot-thread-uuid-000006",
+     "codebot-thread-uuid-000008"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.taskIdsForAgent",
+    "params": {
+     "agentId": "a1"
+    },
+    "result": [
+     "codebot-thread-uuid-000008",
+     "codebot-thread-uuid-000006",
+     "codebot-thread-uuid-000004"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.threadIdsForAgent",
+    "params": {
+     "agentId": "a2"
+    },
+    "result": [
+     "codebot-thread-uuid-000010"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.titles",
+    "params": {
+     "agentId": "a1"
+    },
+    "result": [
+     "Nightly",
+     "Ünïcode ✓ title",
+     "Plan the launch"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.executionThreads",
+    "params": {},
+    "result": [
+     {
+      "id": "a1",
+      "threadId": "codebot-thread-uuid-000004"
+     },
+     {
+      "id": "a1",
+      "threadId": "codebot-thread-uuid-000006"
+     },
+     {
+      "id": "a1",
+      "threadId": "codebot-thread-uuid-000008"
+     },
+     {
+      "id": "a2",
+      "threadId": "codebot-thread-uuid-000010"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.openExecutionThreads",
+    "params": {},
+    "result": [
+     {
+      "id": "a2",
+      "threadId": "codebot-thread-uuid-000010"
+     },
+     {
+      "id": "a1",
+      "threadId": "codebot-thread-uuid-000008"
+     },
+     {
+      "id": "a1",
+      "threadId": "codebot-thread-uuid-000006"
+     },
+     {
+      "id": "a1",
+      "threadId": "codebot-thread-uuid-000004"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.rename",
+    "params": {
+     "threadId": "codebot-thread-uuid-000004",
+     "title": "Auto title replaced",
+     "user": false,
+     "commandId": "agent-thread-retitled:codebot-thread-uuid-000004:uuid-000012",
+     "now": "2026-11-01T09:00:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.rename",
+    "params": {
+     "threadId": "codebot-thread-uuid-000004",
+     "title": "Named by the user",
+     "user": true,
+     "commandId": "agent-thread-renamed:codebot-thread-uuid-000004:uuid-000014",
+     "now": "2026-11-01T09:01:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.rename",
+    "params": {
+     "threadId": "codebot-thread-uuid-000004",
+     "title": "Auto title must not win",
+     "user": false,
+     "commandId": "agent-thread-retitled:codebot-thread-uuid-000004:uuid-000016",
+     "now": "2026-11-01T09:02:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.setOutcome",
+    "params": {
+     "taskId": "codebot-thread-uuid-000006",
+     "outcome": "completed",
+     "now": "2026-11-01T09:03:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.setOutcome",
+    "params": {
+     "taskId": "codebot-thread-uuid-000010",
+     "outcome": "failed",
+     "now": "2026-11-01T09:03:30.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.setError",
+    "params": {
+     "taskId": "codebot-thread-uuid-000010",
+     "error": "It broke"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.setError",
+    "params": {
+     "taskId": "codebot-thread-uuid-000010",
+     "error": null
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.setError",
+    "params": {
+     "taskId": "codebot-thread-uuid-000010",
+     "error": "Again"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.touch",
+    "params": {
+     "taskId": "codebot-thread-uuid-000008",
+     "now": "2026-11-01T09:04:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.close",
+    "params": {
+     "taskId": "codebot-thread-uuid-000006",
+     "now": "2026-11-01T09:05:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.close",
+    "params": {
+     "taskId": "codebot-thread-uuid-000006",
+     "now": "2026-11-01T09:05:30.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.park",
+    "params": {
+     "taskId": "codebot-thread-uuid-000008",
+     "now": "2026-11-01T09:06:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.park",
+    "params": {
+     "taskId": "codebot-thread-uuid-000008",
+     "now": "2026-11-01T09:06:30.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.task",
+    "params": {
+     "taskId": "codebot-thread-uuid-000004"
+    },
+    "result": {
+     "taskId": "codebot-thread-uuid-000004",
+     "agentId": "a1",
+     "threadId": "codebot-thread-uuid-000004",
+     "origin": "user",
+     "title": "Named by the user",
+     "titleSource": "user",
+     "outcome": null,
+     "error": null,
+     "createdAt": "2026-11-01T08:00:00.000Z",
+     "updatedAt": "2026-11-01T08:00:00.000Z",
+     "closedAt": null,
+     "branch": null,
+     "routineId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.task",
+    "params": {
+     "taskId": "nothing"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.taskForThread",
+    "params": {
+     "threadId": "codebot-thread-uuid-000006"
+    },
+    "result": {
+     "taskId": "codebot-thread-uuid-000006",
+     "agentId": "a1",
+     "threadId": "codebot-thread-uuid-000006",
+     "origin": "agent",
+     "title": "Ünïcode ✓ title",
+     "titleSource": "agent",
+     "outcome": "completed",
+     "error": null,
+     "createdAt": "2026-11-01T08:01:00.000Z",
+     "updatedAt": "2026-11-01T09:05:00.000Z",
+     "closedAt": "2026-11-01T09:05:00.000Z",
+     "branch": null,
+     "routineId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.taskForThread",
+    "params": {
+     "threadId": "nothing"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.threadForRoutine",
+    "params": {
+     "agentId": "a1",
+     "routineId": "routine-1"
+    },
+    "result": {
+     "taskId": "codebot-thread-uuid-000008",
+     "agentId": "a1",
+     "threadId": "codebot-thread-uuid-000008",
+     "origin": "agent",
+     "title": "Nightly",
+     "titleSource": "agent",
+     "outcome": null,
+     "error": null,
+     "createdAt": "2026-11-01T08:02:00.000Z",
+     "updatedAt": "2026-11-01T09:04:00.000Z",
+     "closedAt": "2026-11-01T09:06:00.000Z",
+     "branch": null,
+     "routineId": "routine-1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.threadForRoutine",
+    "params": {
+     "agentId": "a2",
+     "routineId": "routine-1"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.list",
+    "params": {
+     "agentId": "a1",
+     "limit": 50
+    },
+    "result": [
+     {
+      "taskId": "codebot-thread-uuid-000004",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000004",
+      "origin": "user",
+      "title": "Named by the user",
+      "titleSource": "user",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:00:00.000Z",
+      "updatedAt": "2026-11-01T08:00:00.000Z",
+      "closedAt": null,
+      "branch": null,
+      "routineId": null
+     },
+     {
+      "taskId": "codebot-thread-uuid-000006",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000006",
+      "origin": "agent",
+      "title": "Ünïcode ✓ title",
+      "titleSource": "agent",
+      "outcome": "completed",
+      "error": null,
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "updatedAt": "2026-11-01T09:05:00.000Z",
+      "closedAt": "2026-11-01T09:05:00.000Z",
+      "branch": null,
+      "routineId": null
+     },
+     {
+      "taskId": "codebot-thread-uuid-000008",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000008",
+      "origin": "agent",
+      "title": "Nightly",
+      "titleSource": "agent",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:02:00.000Z",
+      "updatedAt": "2026-11-01T09:04:00.000Z",
+      "closedAt": "2026-11-01T09:06:00.000Z",
+      "branch": null,
+      "routineId": "routine-1"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.list",
+    "params": {
+     "agentId": "nobody",
+     "limit": 50
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.recent",
+    "params": {
+     "agentId": "a1",
+     "after": null,
+     "limit": 2,
+     "last": null
+    },
+    "result": [
+     {
+      "taskId": "codebot-thread-uuid-000006",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000006",
+      "origin": "agent",
+      "title": "Ünïcode ✓ title",
+      "titleSource": "agent",
+      "outcome": "completed",
+      "error": null,
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "updatedAt": "2026-11-01T09:05:00.000Z",
+      "closedAt": "2026-11-01T09:05:00.000Z",
+      "branch": null,
+      "routineId": null
+     },
+     {
+      "taskId": "codebot-thread-uuid-000008",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000008",
+      "origin": "agent",
+      "title": "Nightly",
+      "titleSource": "agent",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:02:00.000Z",
+      "updatedAt": "2026-11-01T09:04:00.000Z",
+      "closedAt": "2026-11-01T09:06:00.000Z",
+      "branch": null,
+      "routineId": "routine-1"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.recent",
+    "params": {
+     "agentId": "a1",
+     "after": "2026-11-01T08:01:00.000Z",
+     "limit": 10,
+     "last": null
+    },
+    "result": [
+     {
+      "taskId": "codebot-thread-uuid-000006",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000006",
+      "origin": "agent",
+      "title": "Ünïcode ✓ title",
+      "titleSource": "agent",
+      "outcome": "completed",
+      "error": null,
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "updatedAt": "2026-11-01T09:05:00.000Z",
+      "closedAt": "2026-11-01T09:05:00.000Z",
+      "branch": null,
+      "routineId": null
+     },
+     {
+      "taskId": "codebot-thread-uuid-000008",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000008",
+      "origin": "agent",
+      "title": "Nightly",
+      "titleSource": "agent",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:02:00.000Z",
+      "updatedAt": "2026-11-01T09:04:00.000Z",
+      "closedAt": "2026-11-01T09:06:00.000Z",
+      "branch": null,
+      "routineId": "routine-1"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.recent",
+    "params": {
+     "agentId": "a1",
+     "after": null,
+     "limit": 10,
+     "last": {
+      "updatedAt": "2026-11-01T08:02:00.000Z",
+      "threadId": "codebot-thread-uuid-000008"
+     }
+    },
+    "result": [
+     {
+      "taskId": "codebot-thread-uuid-000004",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000004",
+      "origin": "user",
+      "title": "Named by the user",
+      "titleSource": "user",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:00:00.000Z",
+      "updatedAt": "2026-11-01T08:00:00.000Z",
+      "closedAt": null,
+      "branch": null,
+      "routineId": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.archivedPage",
+    "params": {
+     "agentId": "a1",
+     "last": null,
+     "limit": 5
+    },
+    "result": [
+     {
+      "taskId": "codebot-thread-uuid-000006",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000006",
+      "origin": "agent",
+      "title": "Ünïcode ✓ title",
+      "titleSource": "agent",
+      "outcome": "completed",
+      "error": null,
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "updatedAt": "2026-11-01T09:05:00.000Z",
+      "closedAt": "2026-11-01T09:05:00.000Z",
+      "branch": null,
+      "routineId": null
+     },
+     {
+      "taskId": "codebot-thread-uuid-000008",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000008",
+      "origin": "agent",
+      "title": "Nightly",
+      "titleSource": "agent",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:02:00.000Z",
+      "updatedAt": "2026-11-01T09:04:00.000Z",
+      "closedAt": "2026-11-01T09:06:00.000Z",
+      "branch": null,
+      "routineId": "routine-1"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.openTaskIds",
+    "params": {
+     "agentId": "a1"
+    },
+    "result": [
+     "codebot-thread-uuid-000004"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.taskIdsForAgent",
+    "params": {
+     "agentId": "a1"
+    },
+    "result": [
+     "codebot-thread-uuid-000008",
+     "codebot-thread-uuid-000006",
+     "codebot-thread-uuid-000004"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.threadIdsForAgent",
+    "params": {
+     "agentId": "a2"
+    },
+    "result": [
+     "codebot-thread-uuid-000010"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.titles",
+    "params": {
+     "agentId": "a1"
+    },
+    "result": [
+     "Nightly",
+     "Ünïcode ✓ title",
+     "Named by the user"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.executionThreads",
+    "params": {},
+    "result": [
+     {
+      "id": "a1",
+      "threadId": "codebot-thread-uuid-000004"
+     },
+     {
+      "id": "a1",
+      "threadId": "codebot-thread-uuid-000006"
+     },
+     {
+      "id": "a1",
+      "threadId": "codebot-thread-uuid-000008"
+     },
+     {
+      "id": "a2",
+      "threadId": "codebot-thread-uuid-000010"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.openExecutionThreads",
+    "params": {},
+    "result": [
+     {
+      "id": "a2",
+      "threadId": "codebot-thread-uuid-000010"
+     },
+     {
+      "id": "a1",
+      "threadId": "codebot-thread-uuid-000004"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.reopen",
+    "params": {
+     "taskId": "codebot-thread-uuid-000008",
+     "now": "2026-11-01T09:07:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.list",
+    "params": {
+     "agentId": "a1",
+     "limit": 50
+    },
+    "result": [
+     {
+      "taskId": "codebot-thread-uuid-000008",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000008",
+      "origin": "agent",
+      "title": "Nightly",
+      "titleSource": "agent",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:02:00.000Z",
+      "updatedAt": "2026-11-01T09:07:00.000Z",
+      "closedAt": null,
+      "branch": null,
+      "routineId": "routine-1"
+     },
+     {
+      "taskId": "codebot-thread-uuid-000004",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000004",
+      "origin": "user",
+      "title": "Named by the user",
+      "titleSource": "user",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:00:00.000Z",
+      "updatedAt": "2026-11-01T08:00:00.000Z",
+      "closedAt": null,
+      "branch": null,
+      "routineId": null
+     },
+     {
+      "taskId": "codebot-thread-uuid-000006",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000006",
+      "origin": "agent",
+      "title": "Ünïcode ✓ title",
+      "titleSource": "agent",
+      "outcome": "completed",
+      "error": null,
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "updatedAt": "2026-11-01T09:05:00.000Z",
+      "closedAt": "2026-11-01T09:05:00.000Z",
+      "branch": null,
+      "routineId": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.archivedPage",
+    "params": {
+     "agentId": "a1",
+     "last": null,
+     "limit": 5
+    },
+    "result": [
+     {
+      "taskId": "codebot-thread-uuid-000006",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000006",
+      "origin": "agent",
+      "title": "Ünïcode ✓ title",
+      "titleSource": "agent",
+      "outcome": "completed",
+      "error": null,
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "updatedAt": "2026-11-01T09:05:00.000Z",
+      "closedAt": "2026-11-01T09:05:00.000Z",
+      "branch": null,
+      "routineId": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.branchSource",
+    "params": {
+     "threadId": "src1",
+     "messageId": "r3"
+    },
+    "result": [
+     {
+      "id": "u1",
+      "text": "text of u1",
+      "createdAt": "2026-11-01T07:10:00.000Z",
+      "author": "user",
+      "status": "completed",
+      "turnId": "t1",
+      "attachments": [
+       {
+        "id": "f1",
+        "name": "Report.txt",
+        "size": 3,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null
+       }
+      ]
+     },
+     {
+      "id": "r1",
+      "text": "text of r1",
+      "createdAt": "2026-11-01T07:10:05.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "turnId": "t1",
+      "replyToMessageId": "u1"
+     },
+     {
+      "id": "u2",
+      "text": "text of u2",
+      "createdAt": "2026-11-01T07:11:00.000Z",
+      "author": "user",
+      "status": "completed",
+      "turnId": "t2"
+     },
+     {
+      "id": "r2",
+      "text": "text of r2",
+      "createdAt": "2026-11-01T07:11:05.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "turnId": "t2",
+      "itemType": "commentary"
+     },
+     {
+      "id": "r3",
+      "text": "text of r3",
+      "createdAt": "2026-11-01T07:11:09.000Z",
+      "author": "assistant",
+      "status": "completed",
+      "turnId": "t2"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.branchSource",
+    "params": {
+     "threadId": "src1",
+     "messageId": "r4"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.branchSource",
+    "params": {
+     "threadId": "src1",
+     "messageId": "u1"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.branchSource",
+    "params": {
+     "threadId": "src1",
+     "messageId": "missing"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.branchFor",
+    "params": {
+     "agentId": "a1",
+     "requestId": "req-1"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.branch",
+    "params": {
+     "agentId": "a1",
+     "requestId": "req-1",
+     "threadId": "codebot-thread-branch-1",
+     "title": "Branch of src1",
+     "sourceThreadId": "src1",
+     "sourceMessageId": "r3",
+     "messages": [
+      {
+       "id": "uuid-000018",
+       "text": "text of u1",
+       "createdAt": "2026-11-01T07:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1-copy",
+         "name": "Report copy.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "uuid-000019",
+       "text": "text of r1",
+       "createdAt": "2026-11-01T07:10:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "replyToMessageId": "uuid-000018"
+      },
+      {
+       "id": "uuid-000020",
+       "text": "text of u2",
+       "createdAt": "2026-11-01T07:11:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "uuid-000021",
+       "text": "text of r2",
+       "createdAt": "2026-11-01T07:11:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "itemType": "commentary"
+      },
+      {
+       "id": "uuid-000022",
+       "text": "text of r3",
+       "createdAt": "2026-11-01T07:11:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2"
+      }
+     ],
+     "now": "2026-11-01T10:00:00.000Z"
+    },
+    "result": {
+     "taskId": "codebot-thread-branch-1",
+     "agentId": "a1",
+     "threadId": "codebot-thread-branch-1",
+     "origin": "user",
+     "title": "Branch of src1",
+     "titleSource": "auto",
+     "outcome": null,
+     "error": null,
+     "createdAt": "2026-11-01T10:00:00.000Z",
+     "updatedAt": "2026-11-01T10:00:00.000Z",
+     "closedAt": null,
+     "branch": {
+      "sourceThreadId": "src1",
+      "sourceMessageId": "r3",
+      "throughMessageId": "uuid-000022"
+     },
+     "routineId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.branchFor",
+    "params": {
+     "agentId": "a1",
+     "requestId": "req-1"
+    },
+    "result": {
+     "taskId": "codebot-thread-branch-1",
+     "agentId": "a1",
+     "threadId": "codebot-thread-branch-1",
+     "origin": "user",
+     "title": "Branch of src1",
+     "titleSource": "auto",
+     "outcome": null,
+     "error": null,
+     "createdAt": "2026-11-01T10:00:00.000Z",
+     "updatedAt": "2026-11-01T10:00:00.000Z",
+     "closedAt": null,
+     "branch": {
+      "sourceThreadId": "src1",
+      "sourceMessageId": "r3",
+      "throughMessageId": "uuid-000022"
+     },
+     "routineId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.branchFor",
+    "params": {
+     "agentId": "a2",
+     "requestId": "req-1"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.branch",
+    "params": {
+     "agentId": "a1",
+     "requestId": "req-1",
+     "threadId": "codebot-thread-branch-1",
+     "title": "Branch of src1",
+     "sourceThreadId": "src1",
+     "sourceMessageId": "r3",
+     "messages": [
+      {
+       "id": "uuid-000018",
+       "text": "text of u1",
+       "createdAt": "2026-11-01T07:10:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t1",
+       "attachments": [
+        {
+         "id": "f1-copy",
+         "name": "Report copy.txt",
+         "size": 3,
+         "kind": "file",
+         "mimeType": "text/plain",
+         "previewKind": "text",
+         "previewUrl": null
+        }
+       ]
+      },
+      {
+       "id": "uuid-000019",
+       "text": "text of r1",
+       "createdAt": "2026-11-01T07:10:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t1",
+       "replyToMessageId": "uuid-000018"
+      },
+      {
+       "id": "uuid-000020",
+       "text": "text of u2",
+       "createdAt": "2026-11-01T07:11:00.000Z",
+       "author": "user",
+       "status": "completed",
+       "turnId": "t2"
+      },
+      {
+       "id": "uuid-000021",
+       "text": "text of r2",
+       "createdAt": "2026-11-01T07:11:05.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2",
+       "itemType": "commentary"
+      },
+      {
+       "id": "uuid-000022",
+       "text": "text of r3",
+       "createdAt": "2026-11-01T07:11:09.000Z",
+       "author": "assistant",
+       "status": "completed",
+       "turnId": "t2"
+      }
+     ],
+     "now": "2026-11-01T10:05:00.000Z"
+    },
+    "result": {
+     "taskId": "codebot-thread-branch-1",
+     "agentId": "a1",
+     "threadId": "codebot-thread-branch-1",
+     "origin": "user",
+     "title": "Branch of src1",
+     "titleSource": "auto",
+     "outcome": null,
+     "error": null,
+     "createdAt": "2026-11-01T10:00:00.000Z",
+     "updatedAt": "2026-11-01T10:00:00.000Z",
+     "closedAt": null,
+     "branch": {
+      "sourceThreadId": "src1",
+      "sourceMessageId": "r3",
+      "throughMessageId": "uuid-000022"
+     },
+     "routineId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.branch",
+    "params": {
+     "agentId": "a1",
+     "requestId": "req-2",
+     "threadId": "codebot-thread-branch-2",
+     "title": "Branch of src1",
+     "sourceThreadId": "src1",
+     "sourceMessageId": "r3",
+     "messages": [],
+     "now": "2026-11-01T10:06:00.000Z"
+    },
+    "result": {
+     "error": "A branch needs at least one message."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.task",
+    "params": {
+     "taskId": "codebot-thread-branch-1"
+    },
+    "result": {
+     "taskId": "codebot-thread-branch-1",
+     "agentId": "a1",
+     "threadId": "codebot-thread-branch-1",
+     "origin": "user",
+     "title": "Branch of src1",
+     "titleSource": "auto",
+     "outcome": null,
+     "error": null,
+     "createdAt": "2026-11-01T10:00:00.000Z",
+     "updatedAt": "2026-11-01T10:00:00.000Z",
+     "closedAt": null,
+     "branch": {
+      "sourceThreadId": "src1",
+      "sourceMessageId": "r3",
+      "throughMessageId": "uuid-000022"
+     },
+     "routineId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.delete",
+    "params": {
+     "taskId": "codebot-thread-uuid-000004",
+     "commandId": "agent-thread-deleted:codebot-thread-uuid-000004:uuid-000027",
+     "now": "2026-11-01T11:00:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.delete",
+    "params": {
+     "taskId": "nothing",
+     "commandId": "unused",
+     "now": "2026-11-01T11:01:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.deleteForAgent",
+    "params": {
+     "agentId": "a2",
+     "commandId": "agent-threads-deleted:a2:uuid-000029",
+     "now": "2026-11-01T11:02:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.deleteForAgent",
+    "params": {
+     "agentId": "a2",
+     "commandId": "unused-2",
+     "now": "2026-11-01T11:03:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.task",
+    "params": {
+     "taskId": "codebot-thread-uuid-000004"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.task",
+    "params": {
+     "taskId": "nothing"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.taskForThread",
+    "params": {
+     "threadId": "codebot-thread-uuid-000006"
+    },
+    "result": {
+     "taskId": "codebot-thread-uuid-000006",
+     "agentId": "a1",
+     "threadId": "codebot-thread-uuid-000006",
+     "origin": "agent",
+     "title": "Ünïcode ✓ title",
+     "titleSource": "agent",
+     "outcome": "completed",
+     "error": null,
+     "createdAt": "2026-11-01T08:01:00.000Z",
+     "updatedAt": "2026-11-01T09:05:00.000Z",
+     "closedAt": "2026-11-01T09:05:00.000Z",
+     "branch": null,
+     "routineId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.taskForThread",
+    "params": {
+     "threadId": "nothing"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.threadForRoutine",
+    "params": {
+     "agentId": "a1",
+     "routineId": "routine-1"
+    },
+    "result": {
+     "taskId": "codebot-thread-uuid-000008",
+     "agentId": "a1",
+     "threadId": "codebot-thread-uuid-000008",
+     "origin": "agent",
+     "title": "Nightly",
+     "titleSource": "agent",
+     "outcome": null,
+     "error": null,
+     "createdAt": "2026-11-01T08:02:00.000Z",
+     "updatedAt": "2026-11-01T09:07:00.000Z",
+     "closedAt": null,
+     "branch": null,
+     "routineId": "routine-1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.threadForRoutine",
+    "params": {
+     "agentId": "a2",
+     "routineId": "routine-1"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.list",
+    "params": {
+     "agentId": "a1",
+     "limit": 50
+    },
+    "result": [
+     {
+      "taskId": "codebot-thread-branch-1",
+      "agentId": "a1",
+      "threadId": "codebot-thread-branch-1",
+      "origin": "user",
+      "title": "Branch of src1",
+      "titleSource": "auto",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "updatedAt": "2026-11-01T10:00:00.000Z",
+      "closedAt": null,
+      "branch": {
+       "sourceThreadId": "src1",
+       "sourceMessageId": "r3",
+       "throughMessageId": "uuid-000022"
+      },
+      "routineId": null
+     },
+     {
+      "taskId": "codebot-thread-uuid-000008",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000008",
+      "origin": "agent",
+      "title": "Nightly",
+      "titleSource": "agent",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:02:00.000Z",
+      "updatedAt": "2026-11-01T09:07:00.000Z",
+      "closedAt": null,
+      "branch": null,
+      "routineId": "routine-1"
+     },
+     {
+      "taskId": "codebot-thread-uuid-000006",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000006",
+      "origin": "agent",
+      "title": "Ünïcode ✓ title",
+      "titleSource": "agent",
+      "outcome": "completed",
+      "error": null,
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "updatedAt": "2026-11-01T09:05:00.000Z",
+      "closedAt": "2026-11-01T09:05:00.000Z",
+      "branch": null,
+      "routineId": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.list",
+    "params": {
+     "agentId": "nobody",
+     "limit": 50
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.recent",
+    "params": {
+     "agentId": "a1",
+     "after": null,
+     "limit": 2,
+     "last": null
+    },
+    "result": [
+     {
+      "taskId": "codebot-thread-branch-1",
+      "agentId": "a1",
+      "threadId": "codebot-thread-branch-1",
+      "origin": "user",
+      "title": "Branch of src1",
+      "titleSource": "auto",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "updatedAt": "2026-11-01T10:00:00.000Z",
+      "closedAt": null,
+      "branch": {
+       "sourceThreadId": "src1",
+       "sourceMessageId": "r3",
+       "throughMessageId": "uuid-000022"
+      },
+      "routineId": null
+     },
+     {
+      "taskId": "codebot-thread-uuid-000008",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000008",
+      "origin": "agent",
+      "title": "Nightly",
+      "titleSource": "agent",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:02:00.000Z",
+      "updatedAt": "2026-11-01T09:07:00.000Z",
+      "closedAt": null,
+      "branch": null,
+      "routineId": "routine-1"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.recent",
+    "params": {
+     "agentId": "a1",
+     "after": "2026-11-01T08:01:00.000Z",
+     "limit": 10,
+     "last": null
+    },
+    "result": [
+     {
+      "taskId": "codebot-thread-branch-1",
+      "agentId": "a1",
+      "threadId": "codebot-thread-branch-1",
+      "origin": "user",
+      "title": "Branch of src1",
+      "titleSource": "auto",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "updatedAt": "2026-11-01T10:00:00.000Z",
+      "closedAt": null,
+      "branch": {
+       "sourceThreadId": "src1",
+       "sourceMessageId": "r3",
+       "throughMessageId": "uuid-000022"
+      },
+      "routineId": null
+     },
+     {
+      "taskId": "codebot-thread-uuid-000008",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000008",
+      "origin": "agent",
+      "title": "Nightly",
+      "titleSource": "agent",
+      "outcome": null,
+      "error": null,
+      "createdAt": "2026-11-01T08:02:00.000Z",
+      "updatedAt": "2026-11-01T09:07:00.000Z",
+      "closedAt": null,
+      "branch": null,
+      "routineId": "routine-1"
+     },
+     {
+      "taskId": "codebot-thread-uuid-000006",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000006",
+      "origin": "agent",
+      "title": "Ünïcode ✓ title",
+      "titleSource": "agent",
+      "outcome": "completed",
+      "error": null,
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "updatedAt": "2026-11-01T09:05:00.000Z",
+      "closedAt": "2026-11-01T09:05:00.000Z",
+      "branch": null,
+      "routineId": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.recent",
+    "params": {
+     "agentId": "a1",
+     "after": null,
+     "limit": 10,
+     "last": {
+      "updatedAt": "2026-11-01T08:02:00.000Z",
+      "threadId": "codebot-thread-uuid-000008"
+     }
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.archivedPage",
+    "params": {
+     "agentId": "a1",
+     "last": null,
+     "limit": 5
+    },
+    "result": [
+     {
+      "taskId": "codebot-thread-uuid-000006",
+      "agentId": "a1",
+      "threadId": "codebot-thread-uuid-000006",
+      "origin": "agent",
+      "title": "Ünïcode ✓ title",
+      "titleSource": "agent",
+      "outcome": "completed",
+      "error": null,
+      "createdAt": "2026-11-01T08:01:00.000Z",
+      "updatedAt": "2026-11-01T09:05:00.000Z",
+      "closedAt": "2026-11-01T09:05:00.000Z",
+      "branch": null,
+      "routineId": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.openTaskIds",
+    "params": {
+     "agentId": "a1"
+    },
+    "result": [
+     "codebot-thread-uuid-000008",
+     "codebot-thread-branch-1"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.taskIdsForAgent",
+    "params": {
+     "agentId": "a1"
+    },
+    "result": [
+     "codebot-thread-branch-1",
+     "codebot-thread-uuid-000008",
+     "codebot-thread-uuid-000006"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.threadIdsForAgent",
+    "params": {
+     "agentId": "a2"
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.titles",
+    "params": {
+     "agentId": "a1"
+    },
+    "result": [
+     "Branch of src1",
+     "Nightly",
+     "Ünïcode ✓ title"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.executionThreads",
+    "params": {},
+    "result": [
+     {
+      "id": "a1",
+      "threadId": "codebot-thread-uuid-000006"
+     },
+     {
+      "id": "a1",
+      "threadId": "codebot-thread-uuid-000008"
+     },
+     {
+      "id": "a1",
+      "threadId": "codebot-thread-branch-1"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:agentstate.threads.openExecutionThreads",
+    "params": {},
+    "result": [
+     {
+      "id": "a1",
+      "threadId": "codebot-thread-branch-1"
+     },
+     {
+      "id": "a1",
+      "threadId": "codebot-thread-uuid-000008"
+     }
+    ]
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agent_threads": [
+      {
+       "thread_id": "codebot-thread-branch-1",
+       "agent_id": "a1",
+       "legacy_task_id": null,
+       "origin": "user",
+       "title": "Branch of src1",
+       "title_source": "auto",
+       "outcome": null,
+       "error": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "updated_at": "2026-11-01T10:00:00.000Z",
+       "archived_at": null,
+       "last_event_sequence": 10,
+       "branch_source_thread_id": "src1",
+       "branch_source_message_id": "r3",
+       "branch_through_message_id": "uuid-000022",
+       "routine_id": null
+      },
+      {
+       "thread_id": "codebot-thread-uuid-000006",
+       "agent_id": "a1",
+       "legacy_task_id": null,
+       "origin": "agent",
+       "title": "Ünïcode ✓ title",
+       "title_source": "agent",
+       "outcome": "completed",
+       "error": null,
+       "created_at": "2026-11-01T08:01:00.000Z",
+       "updated_at": "2026-11-01T09:05:00.000Z",
+       "archived_at": "2026-11-01T09:05:00.000Z",
+       "last_event_sequence": 4,
+       "branch_source_thread_id": null,
+       "branch_source_message_id": null,
+       "branch_through_message_id": null,
+       "routine_id": null
+      },
+      {
+       "thread_id": "codebot-thread-uuid-000008",
+       "agent_id": "a1",
+       "legacy_task_id": null,
+       "origin": "agent",
+       "title": "Nightly",
+       "title_source": "agent",
+       "outcome": null,
+       "error": null,
+       "created_at": "2026-11-01T08:02:00.000Z",
+       "updated_at": "2026-11-01T09:07:00.000Z",
+       "archived_at": null,
+       "last_event_sequence": 5,
+       "branch_source_thread_id": null,
+       "branch_source_message_id": null,
+       "branch_through_message_id": null,
+       "routine_id": "routine-1"
+      }
+     ],
+     "projection_threads": [
+      {
+       "thread_id": "codebot-thread-branch-1",
+       "agent_id": "a1",
+       "title": "Branch of src1",
+       "active_turn_id": null,
+       "created_at": "2026-11-01T10:00:00.000Z",
+       "updated_at": "2026-11-01T10:00:00.000Z",
+       "last_event_sequence": 11
+      },
+      {
+       "thread_id": "codebot-thread-uuid-000006",
+       "agent_id": "a1",
+       "title": "Ünïcode ✓ title",
+       "active_turn_id": null,
+       "created_at": "2026-11-01T08:01:00.000Z",
+       "updated_at": "2026-11-01T08:01:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "thread_id": "codebot-thread-uuid-000008",
+       "agent_id": "a1",
+       "title": "Nightly",
+       "active_turn_id": null,
+       "created_at": "2026-11-01T08:02:00.000Z",
+       "updated_at": "2026-11-01T08:02:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "thread_id": "src1",
+       "agent_id": "a1",
+       "title": "Alpha",
+       "active_turn_id": "t3",
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-11-01T07:30:00.000Z",
+       "last_event_sequence": 2
+      },
+      {
+       "thread_id": "thread-a2",
+       "agent_id": "a2",
+       "title": "Beta",
+       "active_turn_id": null,
+       "created_at": "2026-04-01T08:00:00.000Z",
+       "updated_at": "2026-04-01T08:00:00.000Z",
+       "last_event_sequence": 1
+      }
+     ],
+     "projection_thread_messages": [
+      {
+       "thread_id": "codebot-thread-branch-1",
+       "message_id": "uuid-000018",
+       "turn_id": "t1",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-11-01T07:10:00.000Z",
+       "ordinal": 0,
+       "message_json": "{\"id\":\"uuid-000018\",\"text\":\"text of u1\",\"createdAt\":\"2026-11-01T07:10:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"attachments\":[{\"id\":\"f1-copy\",\"name\":\"Report copy.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]}",
+       "last_event_sequence": 11,
+       "group_start": "2026-11-01T07:10:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 0
+      },
+      {
+       "thread_id": "codebot-thread-branch-1",
+       "message_id": "uuid-000019",
+       "turn_id": "t1",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-11-01T07:10:05.000Z",
+       "ordinal": 1,
+       "message_json": "{\"id\":\"uuid-000019\",\"text\":\"text of r1\",\"createdAt\":\"2026-11-01T07:10:05.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"replyToMessageId\":\"uuid-000018\"}",
+       "last_event_sequence": 11,
+       "group_start": "2026-11-01T07:10:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t1",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "codebot-thread-branch-1",
+       "message_id": "uuid-000020",
+       "turn_id": "t2",
+       "author": "user",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-11-01T07:11:00.000Z",
+       "ordinal": 2,
+       "message_json": "{\"id\":\"uuid-000020\",\"text\":\"text of u2\",\"createdAt\":\"2026-11-01T07:11:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 11,
+       "group_start": "2026-11-01T07:11:00.000Z",
+       "group_first": 2,
+       "group_id": "turn:t2",
+       "turn_rank": 0
+      },
+      {
+       "thread_id": "codebot-thread-branch-1",
+       "message_id": "uuid-000021",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": "commentary",
+       "created_at": "2026-11-01T07:11:05.000Z",
+       "ordinal": 3,
+       "message_json": "{\"id\":\"uuid-000021\",\"text\":\"text of r2\",\"createdAt\":\"2026-11-01T07:11:05.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"itemType\":\"commentary\"}",
+       "last_event_sequence": 11,
+       "group_start": "2026-11-01T07:11:00.000Z",
+       "group_first": 2,
+       "group_id": "turn:t2",
+       "turn_rank": 1
+      },
+      {
+       "thread_id": "codebot-thread-branch-1",
+       "message_id": "uuid-000022",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-11-01T07:11:09.000Z",
+       "ordinal": 4,
+       "message_json": "{\"id\":\"uuid-000022\",\"text\":\"text of r3\",\"createdAt\":\"2026-11-01T07:11:09.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 11,
+       "group_start": "2026-11-01T07:11:00.000Z",
+       "group_first": 2,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      }
+     ],
+     "projection_attachments": [
+      {
+       "attachment_id": "codebot-thread-branch-1:uuid-000018:f1-copy",
+       "owner_kind": "thread-message",
+       "owner_id": "codebot-thread-branch-1:uuid-000018",
+       "name": "Report copy.txt",
+       "path": "",
+       "metadata_json": "{\"id\":\"f1-copy\",\"name\":\"Report copy.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-11-01T07:10:00.000Z",
+       "last_event_sequence": 11
+      },
+      {
+       "attachment_id": "src1:u1:f1",
+       "owner_kind": "thread-message",
+       "owner_id": "src1:u1",
+       "name": "Report.txt",
+       "path": "",
+       "metadata_json": "{\"id\":\"f1\",\"name\":\"Report.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}",
+       "created_at": "2026-11-01T07:10:00.000Z",
+       "last_event_sequence": 2
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 4,
+       "command_id": "agent-thread:codebot-thread-uuid-000006",
+       "aggregate_type": "agent-thread",
+       "aggregate_id": "codebot-thread-uuid-000006",
+       "event_type": "agent-thread.created",
+       "occurred_at": "2026-11-01T08:01:00.000Z",
+       "payload_json": "{\"agentId\":\"a1\",\"origin\":\"agent\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "agent-thread:codebot-thread-uuid-000008",
+       "aggregate_type": "agent-thread",
+       "aggregate_id": "codebot-thread-uuid-000008",
+       "event_type": "agent-thread.created",
+       "occurred_at": "2026-11-01T08:02:00.000Z",
+       "payload_json": "{\"agentId\":\"a1\",\"origin\":\"agent\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "agent-thread-branch:a1:req-1",
+       "aggregate_type": "agent-thread",
+       "aggregate_id": "codebot-thread-branch-1",
+       "event_type": "agent-thread.branched",
+       "occurred_at": "2026-11-01T10:00:00.000Z",
+       "payload_json": "{\"agentId\":\"a1\",\"origin\":\"user\",\"sourceThreadId\":\"src1\",\"sourceMessageId\":\"r3\"}"
+      },
+      {
+       "sequence": 11,
+       "command_id": "agent-thread-branch:a1:req-1",
+       "aggregate_type": "thread",
+       "aggregate_id": "codebot-thread-branch-1",
+       "event_type": "thread.branched",
+       "occurred_at": "2026-11-01T10:00:00.000Z",
+       "payload_json": "{\"detail\":{\"sourceThreadId\":\"src1\",\"sourceMessageId\":\"r3\"},\"snapshot\":{\"agentId\":\"a1\",\"threadId\":\"codebot-thread-branch-1\",\"activeTurnId\":null,\"revision\":0,\"messages\":[{\"id\":\"uuid-000018\",\"text\":\"text of u1\",\"createdAt\":\"2026-11-01T07:10:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t1\",\"attachments\":[{\"id\":\"f1-copy\",\"name\":\"Report copy.txt\",\"size\":3,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null}]},{\"id\":\"uuid-000019\",\"text\":\"text of r1\",\"createdAt\":\"2026-11-01T07:10:05.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t1\",\"replyToMessageId\":\"uuid-000018\"},{\"id\":\"uuid-000020\",\"text\":\"text of u2\",\"createdAt\":\"2026-11-01T07:11:00.000Z\",\"author\":\"user\",\"status\":\"completed\",\"turnId\":\"t2\"},{\"id\":\"uuid-000021\",\"text\":\"text of r2\",\"createdAt\":\"2026-11-01T07:11:05.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\",\"itemType\":\"commentary\"},{\"id\":\"uuid-000022\",\"text\":\"text of r3\",\"createdAt\":\"2026-11-01T07:11:09.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}]},\"recovery\":{\"turnProviderSessionIds\":{}}}"
+      },
+      {
+       "sequence": 12,
+       "command_id": "agent-thread-deleted:codebot-thread-uuid-000004:uuid-000027",
+       "aggregate_type": "agent-threads",
+       "aggregate_id": "a1",
+       "event_type": "agent-thread.deleted",
+       "occurred_at": "2026-11-01T11:00:00.000Z",
+       "payload_json": "{\"threadIds\":[\"codebot-thread-uuid-000004\"]}"
+      },
+      {
+       "sequence": 13,
+       "command_id": "agent-threads-deleted:a2:uuid-000029",
+       "aggregate_type": "agent-threads",
+       "aggregate_id": "a2",
+       "event_type": "agent-thread.agent-deleted",
+       "occurred_at": "2026-11-01T11:02:00.000Z",
+       "payload_json": "{\"threadIds\":[\"codebot-thread-uuid-000010\"]}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "agent-thread-branch:a1:req-1",
+       "first_sequence": 10,
+       "last_sequence": 11,
+       "result_json": "{\"threadId\":\"codebot-thread-branch-1\"}"
+      },
+      {
+       "command_id": "agent-thread-deleted:codebot-thread-uuid-000004:uuid-000027",
+       "first_sequence": 12,
+       "last_sequence": 12,
+       "result_json": "null"
+      },
+      {
+       "command_id": "agent-thread:codebot-thread-uuid-000006",
+       "first_sequence": 4,
+       "last_sequence": 4,
+       "result_json": "null"
+      },
+      {
+       "command_id": "agent-thread:codebot-thread-uuid-000008",
+       "first_sequence": 5,
+       "last_sequence": 5,
+       "result_json": "null"
+      },
+      {
+       "command_id": "agent-threads-deleted:a2:uuid-000029",
+       "first_sequence": 13,
+       "last_sequence": 13,
+       "result_json": "null"
+      }
+     ]
+    },
+    "where": {
+     "projection_thread_messages": "thread_id LIKE 'codebot-thread-branch%'",
+     "orchestration_events": "aggregate_type LIKE 'agent-%' OR event_type = 'thread.branched'",
+     "orchestration_command_receipts": "command_id LIKE 'agent-thread%'"
+    }
+   }
+  ]
+ }
+]

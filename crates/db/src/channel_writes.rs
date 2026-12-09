@@ -23,13 +23,24 @@ fn done(outcome: DispatchOutcome<Value>) -> Value {
     }
 }
 
-fn event(aggregate_type: &str, aggregate_id: &str, event_type: &str, payload: &Value) -> EventInput {
+/// `at` is the clock TypeScript gave (`input.now`); empty means the Rust wall clock.
+fn event(
+    aggregate_type: &str,
+    aggregate_id: &str,
+    event_type: &str,
+    payload: &Value,
+    at: &str,
+) -> EventInput {
     EventInput {
         aggregate_type: aggregate_type.into(),
         aggregate_id: aggregate_id.into(),
         event_type: event_type.into(),
         payload_json: payload.to_string(),
-        occurred_at: None,
+        occurred_at: if at.is_empty() {
+            None
+        } else {
+            Some(at.to_string())
+        },
     }
 }
 
@@ -47,7 +58,14 @@ fn is_deleted(value: &Value) -> bool {
 /// `deletedChannelMessage`: keys in the TS order, absent keys stay absent.
 fn deleted_message(entry: &Value) -> Value {
     let mut out = Map::new();
-    for key in ["id", "channelId", "sequence", "author", "taskId", "superseded"] {
+    for key in [
+        "id",
+        "channelId",
+        "sequence",
+        "author",
+        "taskId",
+        "superseded",
+    ] {
         if let Some(v) = entry.get(key) {
             out.insert(key.into(), v.clone());
         }
@@ -77,17 +95,24 @@ fn project(conn: &Connection, change: &Value, flags: &[Value]) -> Result<()> {
         "INSERT INTO projection_channels VALUES (?, ?) ON CONFLICT(channel_id) DO UPDATE SET channel_json = excluded.channel_json",
         params![channel_id, channel.to_string()],
     )?;
-    let messages = change.get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
+    let messages = change
+        .get("messages")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     for (index, message) in messages.iter().enumerate() {
         let message_id = s(message, "id");
-        let existing: Option<(i64, Option<i64>)> = conn
+        // `deleted` is whatever JSON holds there (TS only treats the number 1 as deleted).
+        let existing: Option<(i64, rusqlite::types::Value)> = conn
             .query_row(
                 "SELECT sequence, json_extract(message_json, '$.deleted') AS deleted FROM projection_channel_messages WHERE channel_id = ? AND message_id = ?",
                 params![channel_id, message_id],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?;
-        if matches!(existing, Some((_, Some(1)))) && !is_deleted(message) {
+        if matches!(&existing, Some((_, rusqlite::types::Value::Integer(1))))
+            && !is_deleted(message)
+        {
             continue;
         }
         let assigned = match existing {
@@ -115,13 +140,23 @@ fn project(conn: &Connection, change: &Value, flags: &[Value]) -> Result<()> {
             )?;
         }
     }
-    for task in change.get("tasks").and_then(Value::as_array).into_iter().flatten() {
+    for task in change
+        .get("tasks")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
         conn.execute(
             "INSERT INTO projection_channel_tasks VALUES (?, ?, ?) ON CONFLICT(task_id) DO UPDATE SET task_json = excluded.task_json",
             params![s(task, "id"), channel_id, task.to_string()],
         )?;
     }
-    for assignment in change.get("assignments").and_then(Value::as_array).into_iter().flatten() {
+    for assignment in change
+        .get("assignments")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
         conn.execute(
             "INSERT INTO projection_channel_assignments VALUES (?, ?, ?, ?, ?) ON CONFLICT(assignment_id) DO UPDATE SET delivery_id = excluded.delivery_id, assignment_json = excluded.assignment_json",
             params![s(assignment, "id"), channel_id, s(assignment, "taskId"), assignment.get("deliveryId").and_then(Value::as_str), assignment.to_string()],
@@ -131,7 +166,11 @@ fn project(conn: &Connection, change: &Value, flags: &[Value]) -> Result<()> {
 }
 
 fn flags_of(input: &Value) -> Vec<Value> {
-    input.get("flags").and_then(Value::as_array).cloned().unwrap_or_default()
+    input
+        .get("flags")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
 }
 
 /// `commit` (and so `update` and `captureMessage`). `supersede.prefix` is the `written` callback of `captureMessage`.
@@ -139,7 +178,13 @@ fn commit(db: &CodeBotDb, input: &Value) -> Result<Value> {
     let payload = input.get("payload").cloned().unwrap_or(Value::Null);
     let channel = payload.get("channel").cloned().unwrap_or(Value::Null);
     let flags = flags_of(input);
-    let events = [event("channel", s(&channel, "id"), "channel.changed", &payload)];
+    let events = [event(
+        "channel",
+        s(&channel, "id"),
+        "channel.changed",
+        &payload,
+        s(input, "now"),
+    )];
     let outcome = db.dispatch(s(input, "commandId"), &events, |db, sequences| {
         let conn = db.connection();
         project(conn, &payload, &flags)?;
@@ -166,7 +211,13 @@ fn delete_message(db: &CodeBotDb, input: &Value) -> Result<Value> {
     let entry_id = s(input, "entryId").to_string();
     let deleted = input.get("deleted").cloned().unwrap_or(Value::Null);
     let flags = flags_of(input);
-    let events = [event("channel", &channel_id, "channel.changed", &payload)];
+    let events = [event(
+        "channel",
+        &channel_id,
+        "channel.changed",
+        &payload,
+        s(input, "now"),
+    )];
     let outcome = db.dispatch(s(input, "commandId"), &events, |db, _| {
         let conn = db.connection();
         project(conn, &payload, &flags)?;
@@ -190,8 +241,14 @@ fn delete_message(db: &CodeBotDb, input: &Value) -> Result<Value> {
                     }
                     changed = true;
                     let mut replacement = deleted.clone();
-                    if let Some(sequence) = item.get("sequence") {
-                        replacement["sequence"] = sequence.clone();
+                    // `{ ...deleted, sequence: item.sequence }`: an absent sequence is dropped by JSON.stringify.
+                    match item.get("sequence") {
+                        Some(sequence) => replacement["sequence"] = sequence.clone(),
+                        None => {
+                            if let Some(map) = replacement.as_object_mut() {
+                                map.shift_remove("sequence");
+                            }
+                        }
                     }
                     replacement
                 })
@@ -212,8 +269,20 @@ fn delete_history_of(db: &CodeBotDb, input: &Value) -> Result<Value> {
     let channel = payload.get("channel").cloned().unwrap_or(Value::Null);
     let channel_id = s(&channel, "id").to_string();
     let events = [
-        event("channel", &channel_id, "channel.changed", &payload),
-        event("channel", &channel_id, "channel.summarized", &summary),
+        event(
+            "channel",
+            &channel_id,
+            "channel.changed",
+            &payload,
+            s(input, "now"),
+        ),
+        event(
+            "channel",
+            &channel_id,
+            "channel.summarized",
+            &summary,
+            s(input, "now"),
+        ),
     ];
     let outcome = db.dispatch(s(input, "commandId"), &events, |db, sequences| {
         let conn = db.connection();
@@ -289,7 +358,13 @@ fn create_context(db: &CodeBotDb, input: &Value) -> Result<Value> {
     let agent_id = s(input, "agentId");
     let thread_id = s(input, "threadId");
     let now = s(input, "now");
-    let events = [event("channel", channel_id, "channel.context-created", &json!({ "agentId": agent_id, "threadId": thread_id }))];
+    let events = [event(
+        "channel",
+        channel_id,
+        "channel.context-created",
+        &json!({ "agentId": agent_id, "threadId": thread_id }),
+        now,
+    )];
     let outcome = db.dispatch(s(input, "commandId"), &events, |db, sequences| {
         let conn = db.connection();
         let name: Option<String> = conn
@@ -310,8 +385,22 @@ fn create_context(db: &CodeBotDb, input: &Value) -> Result<Value> {
 fn clear_agent_contexts(db: &CodeBotDb, input: &Value) -> Result<Value> {
     let agent_id = s(input, "agentId");
     let now = s(input, "now");
-    let thread_ids: Vec<String> = input.get("threadIds").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
-    let events = [event("channel-agent", agent_id, "channel.agent-contexts-cleared", &json!({ "threadIds": thread_ids }))];
+    let thread_ids: Vec<String> = input
+        .get("threadIds")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default();
+    let events = [event(
+        "channel-agent",
+        agent_id,
+        "channel.agent-contexts-cleared",
+        &json!({ "threadIds": thread_ids }),
+        now,
+    )];
     db.dispatch(s(input, "commandId"), &events, |db, sequences| {
         let conn = db.connection();
         for thread_id in &thread_ids {
@@ -342,10 +431,22 @@ fn accept_context(db: &CodeBotDb, input: &Value) -> Result<Value> {
     let channel_id = s(input, "channelId");
     let agent_id = s(input, "agentId");
     let session = s(input, "sessionId");
-    let through = input.get("throughSequence").and_then(Value::as_i64).unwrap_or(0);
-    let version = input.get("summaryVersion").and_then(Value::as_i64).unwrap_or(0);
+    let through = input
+        .get("throughSequence")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let version = input
+        .get("summaryVersion")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
     let payload = json!({ "agentId": agent_id, "sessionId": session, "throughSequence": through, "summaryVersion": version });
-    let events = [event("channel", channel_id, "channel.context-accepted", &payload)];
+    let events = [event(
+        "channel",
+        channel_id,
+        "channel.context-accepted",
+        &payload,
+        s(input, "now"),
+    )];
     db.dispatch(s(input, "commandId"), &events, |db, _| {
         db.connection().execute(
             "UPDATE projection_channel_contexts SET session_id = ?, through_sequence = ?, summary_version = ? WHERE channel_id = ? AND agent_id = ?",
@@ -359,7 +460,13 @@ fn accept_context(db: &CodeBotDb, input: &Value) -> Result<Value> {
 fn save_summary(db: &CodeBotDb, input: &Value) -> Result<Value> {
     let channel_id = s(input, "channelId");
     let summary = input.get("summary").cloned().unwrap_or(Value::Null);
-    let events = [event("channel", channel_id, "channel.summarized", &summary)];
+    let events = [event(
+        "channel",
+        channel_id,
+        "channel.summarized",
+        &summary,
+        s(input, "now"),
+    )];
     db.dispatch(s(input, "commandId"), &events, |db, _| {
         db.connection().execute(
             "INSERT INTO projection_channel_summaries VALUES (?, ?, ?, ?) ON CONFLICT(channel_id) DO UPDATE SET version = excluded.version, through_sequence = excluded.through_sequence, text = excluded.text",
@@ -374,8 +481,17 @@ fn save_summary(db: &CodeBotDb, input: &Value) -> Result<Value> {
 fn mark_read(db: &CodeBotDb, input: &Value) -> Result<Value> {
     let channel_id = s(input, "channelId");
     let member = s(input, "memberId");
-    let through = input.get("throughSequence").and_then(Value::as_i64).unwrap_or(0);
-    let events = [event("channel", channel_id, "channel.read", &json!({ "memberId": member, "throughSequence": through }))];
+    let through = input
+        .get("throughSequence")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let events = [event(
+        "channel",
+        channel_id,
+        "channel.read",
+        &json!({ "memberId": member, "throughSequence": through }),
+        s(input, "now"),
+    )];
     let outcome = db.dispatch(s(input, "commandId"), &events, |db, _| {
         let conn = db.connection();
         conn.execute(
@@ -403,5 +519,13 @@ pub fn call(db: &CodeBotDb, op: &str, input: &Value) -> Option<Result<Value>> {
     })
 }
 
-pub const METHODS: &[&str] =
-    &["commit", "deleteMessage", "deleteHistory", "createContext", "clearAgentContexts", "acceptContext", "saveSummary", "markRead"];
+pub const METHODS: &[&str] = &[
+    "commit",
+    "deleteMessage",
+    "deleteHistory",
+    "createContext",
+    "clearAgentContexts",
+    "acceptContext",
+    "saveSummary",
+    "markRead",
+];

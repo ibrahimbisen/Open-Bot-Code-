@@ -27,7 +27,7 @@ enum Mode {
 }
 
 /// `(mode, sql)`; `{filter}` is the unread filter TypeScript sends (a fixed expression built from constants).
-fn statement(op: &str, filter: &str) -> Option<(Mode, String)> {
+fn statement(op: &str, filter: &str, argc: usize) -> Option<(Mode, String)> {
     Some(match op {
         "readStored" => (Mode::Get, "SELECT through_message_id FROM projection_thread_reads WHERE thread_id = ? AND member_id = ?".into()),
         "readOfMember" => (Mode::All, "SELECT thread_id, through_message_id FROM projection_thread_reads WHERE member_id = ?".into()),
@@ -90,8 +90,111 @@ fn statement(op: &str, filter: &str) -> Option<(Mode, String)> {
             WHERE channel_id = ? AND json_extract(assignment_json, '$.agentId') = ? ORDER BY rowid".into()),
         "chAssignment" => (Mode::Get, "SELECT assignment_json FROM projection_channel_assignments WHERE channel_id = ? AND assignment_id = ?".into()),
         "chAssignmentForDelivery" => (Mode::Get, "SELECT assignment_json FROM projection_channel_assignments WHERE delivery_id = ?".into()),
+        "chArchivedIds" => (Mode::All, "SELECT channel_id FROM projection_channels WHERE json_extract(channel_json, '$.archived') = 1".into()),
+        "chSummaryRows" => (Mode::All, format!(
+            "SELECT c.channel_json AS channel_json,
+  (SELECT m.message_json FROM projection_channel_messages AS m
+    WHERE m.channel_id = c.channel_id
+      AND {}
+      AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'plan'
+      AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'subagents'
+      AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'commentary'
+    ORDER BY m.sequence DESC, m.message_id DESC LIMIT 1) AS latest_json
+  FROM projection_channels AS c ORDER BY c.rowid",
+            SHOWN.replace("message_json", "m.message_json")
+        )),
+        "chThreads" => (Mode::All, "SELECT channel_id, agent_id, thread_id FROM projection_channel_contexts ORDER BY channel_id, agent_id".into()),
+        "chTaskCounts" => (Mode::Get, "SELECT
+    COALESCE(SUM(json_extract(task_json, '$.state') = 'running'), 0) AS running,
+    COALESCE(SUM(json_extract(task_json, '$.state') IN ('queued', 'waiting', 'running')), 0) AS open
+  FROM projection_channel_tasks WHERE channel_id = ?".into()),
+        "chUnreadCount" => (Mode::Get, format!(
+            "SELECT COUNT(*) AS unread FROM projection_channel_messages AS m
+  WHERE m.channel_id = ?
+    AND m.sequence > COALESCE(
+      (SELECT r.through_sequence FROM projection_channel_reads AS r
+        WHERE r.channel_id = ? AND r.member_id = ?), 0)
+    AND {}
+    AND json_extract(m.message_json, '$.author.id') IS NOT ?
+    AND json_extract(m.message_json, '$.author.id') IS NOT ?
+    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'plan'
+    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'subagents'
+    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'channel-change'
+    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'context-reset'
+    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'commentary'
+    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') NOT LIKE ?
+    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') NOT LIKE ?
+    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') NOT LIKE ?",
+            SHOWN.replace("message_json", "m.message_json")
+        )),
+        "chStoredSequence" => (Mode::Get, "SELECT MAX(sequence) AS sequence FROM projection_channel_messages WHERE channel_id = ?".into()),
+        "chOlderExtent" => (Mode::Get, format!(
+            "SELECT COUNT(*) AS older_count,
+             (SELECT json_extract(message_json, '$.message.createdAt') FROM projection_channel_messages
+              WHERE channel_id = ? AND {SHOWN} ORDER BY sequence LIMIT 1) AS oldest_at
+           FROM projection_channel_messages WHERE channel_id = ? AND sequence < ? AND {SHOWN}"
+        )),
+        "chAssignmentsInStates" => (Mode::All, format!(
+            "SELECT assignment_json FROM projection_channel_assignments
+            WHERE channel_id = ? AND json_extract(assignment_json, '$.state') IN ({})
+            ORDER BY rowid",
+            marks(argc.saturating_sub(1))
+        )),
+        "chHasAssignmentInState" => (Mode::Get, format!(
+            "SELECT 1 AS found FROM projection_channel_assignments WHERE json_extract(assignment_json, '$.state') IN ({}) LIMIT 1",
+            marks(argc)
+        )),
+        "chHasAgentAssignmentInState" => (Mode::Get, format!(
+            "SELECT 1 AS found FROM projection_channel_assignments
+            WHERE json_extract(assignment_json, '$.agentId') = ?
+              AND json_extract(assignment_json, '$.state') IN ({}) LIMIT 1",
+            marks(argc.saturating_sub(1))
+        )),
+        // args: agentId, ...states, ...states (the second copy ranks the states).
+        "chAgentWork" => {
+            let states = argc.saturating_sub(1) / 2;
+            let ranking = (0..states).map(|index| format!("WHEN ? THEN {index}")).collect::<Vec<_>>().join(" ");
+            (Mode::All, format!(
+                "SELECT assignments.assignment_json AS assignment_json, channels.channel_json AS channel_json
+             FROM projection_channel_assignments AS assignments
+             JOIN projection_channels AS channels ON channels.channel_id = assignments.channel_id
+            WHERE json_extract(assignments.assignment_json, '$.agentId') = ?
+              AND json_extract(assignments.assignment_json, '$.state') IN ({})
+              AND COALESCE(json_extract(channels.channel_json, '$.archived'), 0) = 0
+            ORDER BY CASE json_extract(assignments.assignment_json, '$.state') {ranking} END,
+                     assignments.rowid",
+                marks(states)
+            ))
+        }
+        "chContext" => (Mode::Get, "SELECT * FROM projection_channel_contexts WHERE channel_id = ? AND agent_id = ?".into()),
+        "chContextAccepted" => (Mode::Get, "SELECT session_id, through_sequence, summary_version FROM projection_channel_contexts WHERE channel_id = ? AND agent_id = ?".into()),
+        "chExecutionThreads" => (Mode::All, "SELECT channel_id, agent_id, thread_id FROM projection_channel_contexts".into()),
+        "chContextThreads" => (Mode::All, "SELECT thread_id FROM projection_channel_contexts WHERE channel_id = ? ORDER BY agent_id".into()),
+        "chContexts" => (Mode::All, "SELECT agent_id, thread_id FROM projection_channel_contexts WHERE channel_id = ? ORDER BY agent_id".into()),
+        "chContextResetSequence" => (Mode::Get, format!(
+            "SELECT MAX(sequence) AS sequence FROM projection_channel_messages
+             WHERE channel_id = ? AND message_id >= 'context-reset-' AND message_id < 'context-reset.' AND {SHOWN}
+             AND json_extract(message_json, '$.message.itemType') = ?
+             AND json_extract(message_json, '$.message.author') = 'system'
+             AND json_extract(message_json, '$.message.source') = 'system'"
+        )),
+        "chContextThreadsForAgent" => (Mode::All, "SELECT thread_id FROM projection_channel_contexts WHERE agent_id = ? ORDER BY channel_id".into()),
+        "chAllContextThreads" => (Mode::All, "SELECT thread_id FROM projection_channel_contexts".into()),
+        "chChannelForThread" => (Mode::Get, "SELECT channel_id FROM projection_channel_contexts WHERE thread_id = ?".into()),
+        "chSummary" => (Mode::Get, "SELECT * FROM projection_channel_summaries WHERE channel_id = ?".into()),
+        "chMemberFolders" => (Mode::All, "SELECT json_extract(channel_json, '$.folders') AS folders, json_extract(channel_json, '$.members') AS members, json_extract(channel_json, '$.archived') AS archived FROM projection_channels WHERE json_array_length(channel_json, '$.folders') > 0 ORDER BY rowid".into()),
+        "chResetSessionRows" => (Mode::All, "SELECT channel_id, agent_id FROM projection_channel_contexts WHERE session_id = ? AND through_sequence > 0".into()),
+        "chReadsOfMember" => (Mode::All, "SELECT channel_id, through_sequence FROM projection_channel_reads WHERE member_id = ?".into()),
+        "chReadCursor" => (Mode::Get, "SELECT 1 AS found FROM projection_channel_reads WHERE channel_id = ? AND member_id = ?".into()),
+        "chDeletedMessage" => (Mode::Get, "SELECT 1 AS found FROM projection_channel_messages WHERE channel_id = ? AND message_id = ? AND json_extract(message_json, '$.deleted') = 1".into()),
+        "chExistingMessage" => (Mode::Get, "SELECT sequence, message_json, json_extract(message_json, '$.message.status') AS status, json_extract(message_json, '$.deleted') AS deleted FROM projection_channel_messages WHERE channel_id = ? AND message_id = ?".into()),
+        "chMemberFoldersOf" => (Mode::Get, "SELECT json_extract(channel_json, '$.folders') AS folders, json_extract(channel_json, '$.members') AS members, json_extract(channel_json, '$.archived') AS archived FROM projection_channels WHERE channel_id = ?".into()),
         _ => return None,
     })
+}
+
+fn marks(count: usize) -> String {
+    vec!["?"; count].join(", ")
 }
 
 fn arg(value: &Value) -> Sql {
@@ -113,8 +216,8 @@ pub fn call(db: &CodeBotDb, op: &str, input: &Value) -> Result<Value> {
     match op {
         "q" => {
             let name = str_of(input, "op");
-            let (mode, sql) = statement(name, str_of(input, "filter")).ok_or_else(|| DbError::Message(format!("Unknown statement {name}")))?;
             let args: Vec<Sql> = input.get("args").and_then(Value::as_array).map(|a| a.iter().map(arg).collect()).unwrap_or_default();
+            let (mode, sql) = statement(name, str_of(input, "filter"), args.len()).ok_or_else(|| DbError::Message(format!("Unknown statement {name}")))?;
             let mut prepared = db.connection().prepare(&sql)?;
             let rows = prepared.query_map(params_from_iter(args), row_json)?.collect::<std::result::Result<Vec<_>, _>>()?;
             Ok(match mode {
@@ -205,7 +308,7 @@ pub fn call(db: &CodeBotDb, op: &str, input: &Value) -> Result<Value> {
             })?;
             Ok(Value::Null)
         }
-        other => Err(DbError::Message(format!("Unknown method db:channels.{other}"))),
+        other => crate::channel_writes::call(db, other, input).unwrap_or_else(|| Err(DbError::Message(format!("Unknown method db:channels.{other}")))),
     }
 }
 

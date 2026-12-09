@@ -246,9 +246,11 @@ fn register_functions(conn: &Connection) -> Result<()> {
             other => other,
         })
     })?;
+    // TS `value.toLocaleLowerCase()`: the locale rules of the request (`crate::case`; fixed for one statement, and the
+    // function is used in queries only, never in the schema).
     conn.create_scalar_function(LOWERCASE_FUNCTION, 1, flags, |ctx| {
         Ok(match ctx.get::<Sql>(0)? {
-            Sql::Text(text) => Sql::Text(text.to_lowercase()),
+            Sql::Text(text) => Sql::Text(crate::case::lowercase(&text)),
             other => other,
         })
     })?;
