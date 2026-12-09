@@ -254,11 +254,15 @@ function build(seed: number, r: () => number, cfg: Cfg) {
     const threadId = side ?? `tx-thread-${agentId}`;
     const snapshot = snapshotOf(r, agentId, threadId);
     add({ k: "beginTx", agentId, side, ret: { threadId, snapshot: JSON.parse(JSON.stringify(snapshot)) } });
+    // the real database is rolled back like a real conversation transaction
+    db.connection.exec("SAVEPOINT scheduler_tx");
     try {
       const outcome = fn({ threadId, snapshot });
+      db.connection.exec("RELEASE scheduler_tx");
       log.push({ k: "endTx", ok: true });
       return outcome.result;
     } catch (e) {
+      db.connection.exec("ROLLBACK TO scheduler_tx; RELEASE scheduler_tx");
       log.push({ k: "endTx", ok: false });
       throw e;
     }
