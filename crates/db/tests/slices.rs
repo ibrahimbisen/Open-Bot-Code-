@@ -77,7 +77,10 @@ fn dump(db: &codebot_db::store::CodeBotDb, tables: &Map<String, Value>) -> Value
             "projection_turns" => "turn_id".into(),
             "projection_attachments" => "attachment_id".into(),
             "projection_agent_memories" | "agent_memory_selections" => "memory_id".into(),
-            "projection_agent_routines" | "projection_routine_webhooks" => "routine_id".into(),
+            "projection_agent_routines" | "projection_routine_webhooks" | "projection_channel_routines"
+            | "projection_channel_routine_webhooks" => "routine_id".into(),
+            "projection_routine_triggers" | "projection_channel_routine_triggers" => "trigger_id".into(),
+            "projection_routine_runs" | "projection_channel_routine_runs" => "run_id".into(),
             "projection_webhook_route_revocations" => "route_id".into(),
             "agent_usage_records" => "agent_id, record_id".into(),
             t if t.starts_with("memories:") => "text".into(),
@@ -211,6 +214,11 @@ fn provider_history_matches_typescript() {
 #[test]
 fn hosted_site_events_match_typescript() {
     run("hosted-site");
+}
+
+#[test]
+fn routine_storage_matches_typescript() {
+    run("routines");
 }
 
 #[test]

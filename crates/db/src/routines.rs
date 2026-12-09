@@ -1,0 +1,1077 @@
+//! Routine storage (`routine-store.ts`, `agent-routine-store.ts`): routine, trigger, webhook and run tables of the
+//! agent kind (`projection_agent_routines` ...) and the channel kind (`projection_channel_routines` ...).
+//!
+//! The typed API `RoutineStore` is what the in-process routine timer and scheduler call (`due`, `next_due_at`,
+//! `create_run`, `complete_trigger`, `advance_trigger`, `skip_occurrences`, `update_run_status`, `attach_handle`, ...);
+//! the `db:routines.*` endpoints are the same calls with JSON in and out, for the TypeScript store
+//! (`CODEBOT_RUST_DB_ROUTINES`). Values are the owner-neutral TS shapes (`OwnedRoutine`, `OwnedRoutineRun`: `ownerId`,
+//! `handleId`); the TS classes (and the timer's `Routine` JSON) map them to `agentId` / `deliveryId`.
+//!
+//! TypeScript still validates user input (names, limits, schedule texts with their i18n messages) and supplies the clock
+//! and every id; Rust computes schedule math (next occurrence, missed counts) with `codebot-workflows`.
+//! Not ported here (still TS): `saveRecord` and `receiveWebhook` (webhook routes), `importRuns`, `skipMissed`
+//! (decision code is in `codebot_workflows::routines`), `duplicate`, `pauseForAgentsHiddenBeforeWork`.
+
+use crate::schema::{DbError, Result};
+use crate::store::{CodeBotDb, DispatchOutcome, EventInput};
+use codebot_workflows::{routines as flows, schedule};
+use rusqlite::{OptionalExtension, Row, params_from_iter, types::Value as Sql};
+use serde_json::{Map, Value, json};
+
+fn err(text: impl Into<String>) -> DbError {
+    DbError::Message(text.into())
+}
+
+fn sched(e: schedule::ScheduleError) -> DbError {
+    DbError::Message(e.message())
+}
+
+/// `ROUTINE_TABLES` entry.
+pub struct Tables {
+    pub owner_kind: &'static str,
+    pub routine_table: &'static str,
+    pub trigger_table: &'static str,
+    pub webhook_table: &'static str,
+    pub run_table: &'static str,
+    pub owner_column: &'static str,
+    pub handle_column: &'static str,
+    pub routine_aggregate: &'static str,
+    pub run_aggregate: &'static str,
+    pub command_prefix: &'static str,
+    pub event_prefix: &'static str,
+    pub run_in_column: bool,
+}
+
+pub const AGENT: Tables = Tables {
+    owner_kind: "agent",
+    routine_table: "projection_agent_routines",
+    trigger_table: "projection_routine_triggers",
+    webhook_table: "projection_routine_webhooks",
+    run_table: "projection_routine_runs",
+    owner_column: "agent_id",
+    handle_column: "delivery_id",
+    routine_aggregate: "agent-routine",
+    run_aggregate: "routine-run",
+    command_prefix: "routine",
+    event_prefix: "routine",
+    run_in_column: true,
+};
+
+pub const CHANNEL: Tables = Tables {
+    owner_kind: "channel",
+    routine_table: "projection_channel_routines",
+    trigger_table: "projection_channel_routine_triggers",
+    webhook_table: "projection_channel_routine_webhooks",
+    run_table: "projection_channel_routine_runs",
+    owner_column: "channel_id",
+    handle_column: "request_message_id",
+    routine_aggregate: "channel-routine",
+    run_aggregate: "channel-routine-run",
+    command_prefix: "channel-routine",
+    event_prefix: "channel-routine",
+    run_in_column: false,
+};
+
+pub fn tables_for(kind: &str) -> Result<&'static Tables> {
+    match kind {
+        "agent" => Ok(&AGENT),
+        "channel" => Ok(&CHANNEL),
+        other => Err(err(format!("Unknown routine owner kind: {other}"))),
+    }
+}
+
+const SKIPPED_ROWS_LIMIT: i64 = 20;
+/// `ROUTINE_MISSED_COUNT_LIMIT + 1`.
+const MISSED_WALK_LIMIT: i64 = 1000;
+/// `INPUT_LIMITS.routineRunsPage`.
+const RUNS_PAGE: i64 = 100;
+
+fn ms(text: &str) -> Result<i64> {
+    schedule::parse_js_date(text).ok_or_else(|| err(format!("Invalid time value: {text}")))
+}
+
+fn s<'a>(value: &'a Value, key: &str) -> &'a str {
+    value.get(key).and_then(Value::as_str).unwrap_or("")
+}
+
+fn opt_s(value: &Value, key: &str) -> Option<String> {
+    value.get(key).and_then(Value::as_str).map(String::from)
+}
+
+pub struct RoutineStore<'a> {
+    db: &'a CodeBotDb,
+    t: &'static Tables,
+}
+
+fn done(outcome: DispatchOutcome<Value>) -> Value {
+    match outcome {
+        DispatchOutcome::Done(v) | DispatchOutcome::Replayed(v) => v,
+    }
+}
+
+fn event(aggregate_type: &str, aggregate_id: &str, event_type: String, payload: &Value) -> EventInput {
+    EventInput {
+        aggregate_type: aggregate_type.into(),
+        aggregate_id: aggregate_id.into(),
+        event_type,
+        payload_json: payload.to_string(),
+        occurred_at: None,
+    }
+}
+
+impl<'a> RoutineStore<'a> {
+    pub fn new(db: &'a CodeBotDb, kind: &str) -> Result<Self> {
+        Ok(Self { db, t: tables_for(kind)? })
+    }
+
+    pub fn for_tables(db: &'a CodeBotDb, t: &'static Tables) -> Self {
+        Self { db, t }
+    }
+
+    fn routine_columns(&self) -> String {
+        let t = self.t;
+        format!(
+            "routine_id, {oc}, name, instruction, active, timezone, limit_policy, missed_policy, {run_in}created_at, updated_at,
+             (SELECT payload_json FROM orchestration_events
+              WHERE sequence = {rt}.last_event_sequence AND event_type = '{ep}.paused-by-run') AS paused_by_run",
+            oc = t.owner_column,
+            run_in = if t.run_in_column { "run_in, " } else { "" },
+            rt = t.routine_table,
+            ep = t.event_prefix
+        )
+    }
+
+    fn run_columns(&self) -> String {
+        format!(
+            "run_id, routine_id, {}, trigger_id, run_kind, scheduled_for, routine_name,
+             instruction, {}, status, error, missed_count, missed_until, run_source, created_at, updated_at",
+            self.t.owner_column, self.t.handle_column
+        )
+    }
+
+    fn has_schedule(&self) -> String {
+        format!("EXISTS (SELECT 1 FROM {} WHERE routine_id = {}.routine_id)", self.t.trigger_table, self.t.routine_table)
+    }
+
+    fn has_trigger(&self) -> String {
+        format!(
+            "({} OR EXISTS (SELECT 1 FROM {} WHERE routine_id = {}.routine_id))",
+            self.has_schedule(),
+            self.t.webhook_table,
+            self.t.routine_table
+        )
+    }
+
+    // ---- row decoding -------------------------------------------------------------------------------------
+
+    fn fields(&self, row: &Row) -> Result<Map<String, Value>> {
+        let t = self.t;
+        let limit: String = row.get("limit_policy")?;
+        if !matches!(limit.as_str(), "wait" | "skip") {
+            return Err(err("The stored routine limit policy is invalid."));
+        }
+        let missed: String = row.get("missed_policy")?;
+        if !matches!(missed.as_str(), "skip" | "run-once") {
+            return Err(err("The stored routine missed-run policy is invalid."));
+        }
+        let active = row.get::<_, i64>("active")? == 1;
+        let mut out = Map::new();
+        out.insert("id".into(), Value::String(row.get("routine_id")?));
+        out.insert("ownerId".into(), Value::String(row.get(t.owner_column)?));
+        out.insert("name".into(), Value::String(row.get("name")?));
+        out.insert("instruction".into(), Value::String(row.get("instruction")?));
+        out.insert("active".into(), Value::Bool(active));
+        out.insert("timezone".into(), Value::String(row.get("timezone")?));
+        out.insert("limitPolicy".into(), Value::String(limit));
+        out.insert("missedPolicy".into(), Value::String(missed));
+        if t.run_in_column {
+            let run_in: String = row.get("run_in")?;
+            if !matches!(run_in.as_str(), "chat" | "thread") {
+                return Err(err("The stored routine run place is invalid."));
+            }
+            out.insert("runIn".into(), Value::String(run_in));
+        }
+        if !active
+            && let Some(payload) = row.get::<_, Option<String>>("paused_by_run")?
+            && let Ok(value) = serde_json::from_str::<Value>(&payload)
+            && let Some(at) = value.get("scheduledFor").and_then(Value::as_str)
+        {
+            out.insert("pausedByRun".into(), json!({ "scheduledFor": at }));
+        }
+        out.insert("createdAt".into(), Value::String(row.get("created_at")?));
+        out.insert("updatedAt".into(), Value::String(row.get("updated_at")?));
+        Ok(out)
+    }
+
+    fn schedule_trigger(&self, routine_id: &str) -> Result<Value> {
+        let sql = format!(
+            "SELECT trigger_id, schedule_json, next_run_at, created_at, updated_at FROM {} WHERE routine_id = ?",
+            self.t.trigger_table
+        );
+        let row = self
+            .db
+            .connection()
+            .query_row(&sql, [routine_id], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?))
+            })
+            .optional()?;
+        let Some((id, schedule_json, next, created, updated)) = row else {
+            return Err(err("The routine trigger projection could not be read."));
+        };
+        Ok(json!({
+            "id": id, "routineId": routine_id, "schedule": stored_schedule(&schedule_json)?,
+            "nextRunAt": next, "createdAt": created, "updatedAt": updated
+        }))
+    }
+
+    fn routine(&self, row: &Row) -> Result<Value> {
+        let mut fields = self.fields(row)?;
+        let id = fields["id"].as_str().unwrap_or("").to_string();
+        fields.insert("trigger".into(), self.schedule_trigger(&id)?);
+        Ok(Value::Object(fields))
+    }
+
+    fn record(&self, row: &Row) -> Result<Value> {
+        let mut fields = self.fields(row)?;
+        let id = fields["id"].as_str().unwrap_or("").to_string();
+        let sql = format!(
+            "SELECT route_id, url, event_type, filters_json, created_at, updated_at FROM {} WHERE routine_id = ?",
+            self.t.webhook_table
+        );
+        let webhook = self
+            .db
+            .connection()
+            .query_row(&sql, [&id], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, Option<String>>(1)?,
+                    r.get::<_, Option<String>>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, String>(4)?,
+                    r.get::<_, String>(5)?,
+                ))
+            })
+            .optional()?;
+        let trigger = match webhook {
+            None => {
+                let mut trigger = self.schedule_trigger(&id)?;
+                let mut with_kind = Map::new();
+                with_kind.insert("kind".into(), Value::String("schedule".into()));
+                if let Value::Object(map) = trigger.take() {
+                    with_kind.extend(map);
+                }
+                Value::Object(with_kind)
+            }
+            Some((route_id, url, event_type, filters, created, updated)) => json!({
+                "kind": "webhook", "routeId": route_id, "url": url, "eventType": event_type,
+                "filters": parse_event_filters(&filters)?,
+                "createdAt": created, "updatedAt": updated
+            }),
+        };
+        fields.insert("trigger".into(), trigger);
+        Ok(Value::Object(fields))
+    }
+
+    fn run(&self, row: &Row) -> Result<Value> {
+        let t = self.t;
+        let status: String = row.get("status")?;
+        if !matches!(status.as_str(), "queued" | "running" | "needs-attention" | "succeeded" | "failed" | "interrupted" | "cancelled") {
+            return Err(err("The stored routine run status is invalid."));
+        }
+        let kind: String = row.get("run_kind")?;
+        if kind != "scheduled" && kind != "manual" {
+            return Err(err("The stored routine run kind is invalid."));
+        }
+        let source: Option<String> = row.get("run_source")?;
+        if let Some(source) = &source
+            && !matches!(source.as_str(), "test" | "script" | "webhook")
+        {
+            return Err(err("The stored routine run source is invalid."));
+        }
+        let missed: Option<i64> = row.get("missed_count")?;
+        let mut out = Map::new();
+        out.insert("id".into(), Value::String(row.get("run_id")?));
+        out.insert("routineId".into(), Value::String(row.get("routine_id")?));
+        out.insert("ownerId".into(), Value::String(row.get(t.owner_column)?));
+        out.insert("triggerId".into(), json!(row.get::<_, Option<String>>("trigger_id")?));
+        out.insert("kind".into(), Value::String(kind));
+        if let Some(source) = source {
+            out.insert("source".into(), Value::String(source));
+        }
+        out.insert("scheduledFor".into(), Value::String(row.get("scheduled_for")?));
+        out.insert("routineName".into(), Value::String(row.get("routine_name")?));
+        out.insert("instruction".into(), Value::String(row.get("instruction")?));
+        out.insert("handleId".into(), json!(row.get::<_, Option<String>>(t.handle_column)?));
+        out.insert("status".into(), Value::String(status));
+        out.insert("error".into(), json!(row.get::<_, Option<String>>("error")?));
+        if let Some(count) = missed {
+            out.insert("missed".into(), json!({ "count": count, "until": row.get::<_, Option<String>>("missed_until")? }));
+        }
+        out.insert("createdAt".into(), Value::String(row.get("created_at")?));
+        out.insert("updatedAt".into(), Value::String(row.get("updated_at")?));
+        Ok(Value::Object(out))
+    }
+
+    fn query_routines(&self, sql: &str, args: Vec<Sql>, record: bool) -> Result<Vec<Value>> {
+        // Collect the ids first: decoding a routine runs more queries on the same connection.
+        let ids: Vec<String> = {
+            let mut statement = self.db.connection().prepare(sql)?;
+            let rows = statement.query_map(params_from_iter(args), |r| r.get::<_, String>("routine_id"))?;
+            rows.collect::<std::result::Result<_, _>>()?
+        };
+        let load = format!("SELECT {} FROM {} WHERE routine_id = ?", self.routine_columns(), self.t.routine_table);
+        ids.iter()
+            .map(|id| {
+                self.db.connection().query_row(&load, [id], |r| Ok(if record { self.record(r) } else { self.routine(r) }))?
+            })
+            .collect()
+    }
+
+    fn query_runs(&self, sql: &str, args: Vec<Sql>) -> Result<Vec<Value>> {
+        let mut statement = self.db.connection().prepare(sql)?;
+        let mut rows = statement.query(params_from_iter(args))?;
+        let mut out = Vec::new();
+        while let Some(row) = rows.next()? {
+            out.push(self.run(row)?);
+        }
+        Ok(out)
+    }
+
+    // ---- reads ----------------------------------------------------------------------------------------------
+
+    /// `listRoutines` (schedule routines of one owner).
+    pub fn list(&self, owner_id: &str) -> Result<Vec<Value>> {
+        let sql = format!(
+            "SELECT {} FROM {} WHERE {} = ? AND {} ORDER BY updated_at DESC, routine_id",
+            self.routine_columns(),
+            self.t.routine_table,
+            self.t.owner_column,
+            self.has_schedule()
+        );
+        self.query_routines(&sql, vec![Sql::Text(owner_id.into())], false)
+    }
+
+    /// `listRecords` (schedule and webhook routines of one owner).
+    pub fn list_records(&self, owner_id: &str) -> Result<Vec<Value>> {
+        let sql = format!(
+            "SELECT {} FROM {} WHERE {} = ? AND {} ORDER BY updated_at DESC, routine_id",
+            self.routine_columns(),
+            self.t.routine_table,
+            self.t.owner_column,
+            self.has_trigger()
+        );
+        self.query_routines(&sql, vec![Sql::Text(owner_id.into())], true)
+    }
+
+    pub fn get(&self, owner_id: &str, routine_id: &str) -> Result<Option<Value>> {
+        let sql = format!(
+            "SELECT {} FROM {} WHERE routine_id = ? AND {} = ? AND {}",
+            self.routine_columns(),
+            self.t.routine_table,
+            self.t.owner_column,
+            self.has_schedule()
+        );
+        let rows = self.query_routines(&sql, vec![Sql::Text(routine_id.into()), Sql::Text(owner_id.into())], false)?;
+        Ok(rows.into_iter().next())
+    }
+
+    pub fn get_record(&self, owner_id: &str, routine_id: &str) -> Result<Option<Value>> {
+        let sql = format!(
+            "SELECT {} FROM {} WHERE routine_id = ? AND {} = ? AND {}",
+            self.routine_columns(),
+            self.t.routine_table,
+            self.t.owner_column,
+            self.has_trigger()
+        );
+        let rows = self.query_routines(&sql, vec![Sql::Text(routine_id.into()), Sql::Text(owner_id.into())], true)?;
+        Ok(rows.into_iter().next())
+    }
+
+    pub fn run_by_id(&self, run_id: &str) -> Result<Option<Value>> {
+        let sql = format!("SELECT {} FROM {} WHERE run_id = ?", self.run_columns(), self.t.run_table);
+        Ok(self.query_runs(&sql, vec![Sql::Text(run_id.into())])?.into_iter().next())
+    }
+
+    pub fn run_for_handle(&self, handle_id: &str) -> Result<Option<Value>> {
+        let sql = format!("SELECT {} FROM {} WHERE {} = ?", self.run_columns(), self.t.run_table, self.t.handle_column);
+        Ok(self.query_runs(&sql, vec![Sql::Text(handle_id.into())])?.into_iter().next())
+    }
+
+    fn require_run(&self, run_id: &str) -> Result<Value> {
+        self.run_by_id(run_id)?.ok_or_else(|| err("The routine run no longer exists."))
+    }
+
+    pub fn list_runs(&self, owner_id: &str, routine_id: &str, limit: i64, with_skipped: bool) -> Result<Vec<Value>> {
+        let safe = limit.clamp(1, RUNS_PAGE);
+        let sql = format!(
+            "SELECT {} FROM {} WHERE routine_id = ? AND {} = ?{} ORDER BY created_at DESC, run_id DESC LIMIT ?",
+            self.run_columns(),
+            self.t.run_table,
+            self.t.owner_column,
+            if with_skipped { "" } else { " AND missed_count IS NULL" }
+        );
+        self.query_runs(&sql, vec![Sql::Text(routine_id.into()), Sql::Text(owner_id.into()), Sql::Integer(safe)])
+    }
+
+    pub fn active_runs(&self, owner_id: &str, routine_id: &str) -> Result<Vec<Value>> {
+        let sql = format!(
+            "SELECT {} FROM {} WHERE routine_id = ? AND {} = ? AND status IN ('queued', 'running', 'needs-attention')
+             ORDER BY created_at, run_id",
+            self.run_columns(),
+            self.t.run_table,
+            self.t.owner_column
+        );
+        self.query_runs(&sql, vec![Sql::Text(routine_id.into()), Sql::Text(owner_id.into())])
+    }
+
+    pub fn pending_runs(&self) -> Result<Vec<Value>> {
+        let sql = format!(
+            "SELECT {} FROM {} WHERE status = 'queued' AND {} IS NULL ORDER BY created_at, run_id",
+            self.run_columns(),
+            self.t.run_table,
+            self.t.handle_column
+        );
+        self.query_runs(&sql, vec![])
+    }
+
+    /// `skippedRowsBefore`.
+    pub fn skipped_before(&self, owner_id: &str, routine_id: &str, run_id: &str, created_at: &str) -> Result<Value> {
+        let sql = format!(
+            "SELECT missed_count, error FROM {} WHERE routine_id = ? AND {} = ? AND run_kind = 'scheduled' AND run_source IS NULL
+             AND (created_at < ? OR (created_at = ? AND run_id < ?)) ORDER BY created_at DESC, run_id DESC LIMIT ?",
+            self.t.run_table, self.t.owner_column
+        );
+        let mut statement = self.db.connection().prepare(&sql)?;
+        let rows: Vec<(Option<i64>, Option<String>)> = statement
+            .query_map(
+                rusqlite::params![routine_id, owner_id, created_at, created_at, run_id, SKIPPED_ROWS_LIMIT],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?
+            .collect::<std::result::Result<_, _>>()?;
+        let end = rows.iter().position(|(count, _)| count.is_none());
+        let take = end.unwrap_or(rows.len());
+        let list: Vec<Value> = rows[..take].iter().map(|(c, e)| json!({ "count": c, "error": e })).collect();
+        Ok(json!({ "rows": list, "complete": end.is_some() || (rows.len() as i64) < SKIPPED_ROWS_LIMIT }))
+    }
+
+    /// `dueRoutines`: active triggers with `next_run_at <= now`, owners in `excluded` left out.
+    pub fn due(&self, now_iso: &str, excluded: &[String]) -> Result<Vec<Value>> {
+        let t = self.t;
+        let sql = format!(
+            "SELECT trigger.trigger_id AS trigger_id, trigger.next_run_at AS next_run_at, trigger.schedule_json AS schedule_json,
+                    routine.routine_id AS routine_id, routine.{oc} AS {oc}, routine.name AS name,
+                    routine.instruction AS instruction, routine.active AS active, routine.timezone AS timezone,
+                    routine.limit_policy AS limit_policy, routine.missed_policy AS missed_policy, {run_in}
+                    routine.created_at AS created_at, routine.updated_at AS updated_at, NULL AS paused_by_run
+             FROM {tt} trigger JOIN {rt} routine ON routine.routine_id = trigger.routine_id
+             WHERE routine.active = 1 AND trigger.next_run_at <= ?
+             ORDER BY trigger.next_run_at, trigger.trigger_id",
+            oc = t.owner_column,
+            run_in = if t.run_in_column { "routine.run_in AS run_in, " } else { "" },
+            tt = t.trigger_table,
+            rt = t.routine_table
+        );
+        let mut statement = self.db.connection().prepare(&sql)?;
+        let mut rows = statement.query([now_iso])?;
+        let mut out = Vec::new();
+        while let Some(row) = rows.next()? {
+            let fields = self.fields(row)?;
+            let owner = fields["ownerId"].as_str().unwrap_or("");
+            if excluded.iter().any(|e| e == owner) {
+                continue;
+            }
+            let schedule = stored_schedule(&row.get::<_, String>("schedule_json")?)?;
+            let next: String = row.get("next_run_at")?;
+            let trigger_id: String = row.get("trigger_id")?;
+            let mut routine = fields;
+            let id = routine["id"].as_str().unwrap_or("").to_string();
+            routine.insert("trigger".into(), self.schedule_trigger(&id)?);
+            out.push(json!({ "routine": Value::Object(routine), "triggerId": trigger_id, "nextRunAt": next, "schedule": schedule }));
+        }
+        Ok(out)
+    }
+
+    /// `nextDueAt`: the earliest `next_run_at` of active triggers of non-excluded owners.
+    pub fn next_due_at(&self, excluded: &[String]) -> Result<Option<String>> {
+        let t = self.t;
+        let sql = format!(
+            "SELECT trigger.next_run_at, routine.{} FROM {} trigger JOIN {} routine ON routine.routine_id = trigger.routine_id
+             WHERE routine.active = 1 ORDER BY trigger.next_run_at, trigger.trigger_id",
+            t.owner_column, t.trigger_table, t.routine_table
+        );
+        let mut statement = self.db.connection().prepare(&sql)?;
+        let mut rows = statement.query([])?;
+        while let Some(row) = rows.next()? {
+            let owner: String = row.get(1)?;
+            if !excluded.iter().any(|e| *e == owner) {
+                return Ok(Some(row.get(0)?));
+            }
+        }
+        Ok(None)
+    }
+
+    // ---- writes ---------------------------------------------------------------------------------------------
+
+    /// `createRoutine` after TS validated the input. `schedule` is the normalized schedule; the first `next_run_at`
+    /// is computed here (`once` uses its instant).
+    #[allow(clippy::too_many_arguments)]
+    pub fn create(&self, input: &Value) -> Result<Value> {
+        let t = self.t;
+        let owner_id = s(input, "ownerId");
+        let routine_id = s(input, "routineId");
+        let now = s(input, "now");
+        let timezone = s(input, "timezone");
+        let schedule_value = &input["schedule"];
+        let sequence_events = [event(
+            t.routine_aggregate,
+            routine_id,
+            format!("{}.created", t.event_prefix),
+            &input["payload"],
+        )];
+        let outcome = self.db.dispatch(&format!("{}:create:{routine_id}", t.command_prefix), &sequence_events, |db, seq| {
+            let sequence = seq.first().copied().unwrap_or(0);
+            db.connection().execute(
+                &format!(
+                    "INSERT INTO {} (routine_id, {}, name, instruction, active, timezone, limit_policy, missed_policy, created_at,
+                       updated_at, last_event_sequence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    t.routine_table, t.owner_column
+                ),
+                rusqlite::params![
+                    routine_id,
+                    owner_id,
+                    s(input, "name").trim(),
+                    s(input, "instruction").trim(),
+                    i64::from(input["active"].as_bool().unwrap_or(false)),
+                    timezone,
+                    s(input, "limitPolicy"),
+                    s(input, "missedPolicy"),
+                    now,
+                    now,
+                    sequence
+                ],
+            )?;
+            if t.run_in_column {
+                db.connection().execute(
+                    &format!("UPDATE {} SET run_in = ? WHERE routine_id = ?", t.routine_table),
+                    rusqlite::params![input.get("runIn").and_then(Value::as_str).unwrap_or("chat"), routine_id],
+                )?;
+            }
+            self.insert_trigger(s(input, "triggerId"), routine_id, timezone, schedule_value, now, sequence)?;
+            let created = self.get(owner_id, routine_id)?.ok_or_else(|| err("The routine projection could not be read."))?;
+            Ok(created)
+        })?;
+        Ok(done(outcome))
+    }
+
+    fn insert_trigger(&self, trigger_id: &str, routine_id: &str, timezone: &str, schedule_value: &Value, now: &str, sequence: i64) -> Result<()> {
+        let now_ms = ms(now)?;
+        let next = if schedule_value.get("kind").and_then(Value::as_str) == Some("once") {
+            once_instant(schedule_value, timezone)?
+        } else {
+            schedule::next_occurrence(schedule_value, timezone, now_ms).map_err(sched)?
+        };
+        self.db.connection().execute(
+            &format!(
+                "INSERT INTO {} (trigger_id, routine_id, schedule_json, next_run_at, created_at, updated_at, last_event_sequence)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)",
+                self.t.trigger_table
+            ),
+            rusqlite::params![trigger_id, routine_id, schedule_value.to_string(), schedule::to_iso(next), now, now, sequence],
+        )?;
+        Ok(())
+    }
+
+    /// `updateRoutine` after TS validated and merged the input (`fields` has the final name, instruction, active,
+    /// limitPolicy and missedPolicy; `schedule` is set only when the schedule changed; `reactivating` when it was
+    /// paused and is now active).
+    pub fn update(&self, input: &Value) -> Result<Value> {
+        let t = self.t;
+        let owner_id = s(input, "ownerId");
+        let routine_id = s(input, "routineId");
+        let now = s(input, "now");
+        let current = self.get(owner_id, routine_id)?.ok_or_else(|| err("This routine no longer exists."))?;
+        let timezone = current["timezone"].as_str().unwrap_or("").to_string();
+        let events = [event(t.routine_aggregate, routine_id, format!("{}.updated", t.event_prefix), &input["payload"])];
+        let command = format!("{}:update:{routine_id}:{}", t.command_prefix, s(input, "commandSuffix"));
+        let outcome = self.db.dispatch(&command, &events, |db, seq| {
+            let sequence = seq.first().copied().unwrap_or(0);
+            let conn = db.connection();
+            conn.execute(
+                &format!(
+                    "UPDATE {} SET name = ?, instruction = ?, active = ?, limit_policy = ?, missed_policy = ?, updated_at = ?,
+                       last_event_sequence = ? WHERE routine_id = ? AND {} = ?",
+                    t.routine_table, t.owner_column
+                ),
+                rusqlite::params![
+                    s(input, "name").trim(),
+                    s(input, "instruction").trim(),
+                    i64::from(input["active"].as_bool().unwrap_or(false)),
+                    s(input, "limitPolicy"),
+                    s(input, "missedPolicy"),
+                    now,
+                    sequence,
+                    routine_id,
+                    owner_id
+                ],
+            )?;
+            if t.run_in_column
+                && let Some(run_in) = input.get("runIn").and_then(Value::as_str)
+            {
+                conn.execute(&format!("UPDATE {} SET run_in = ? WHERE routine_id = ?", t.routine_table), rusqlite::params![run_in, routine_id])?;
+            }
+            let schedule_value = &input["schedule"];
+            if schedule_value.is_object() {
+                conn.execute(&format!("DELETE FROM {} WHERE routine_id = ?", t.trigger_table), [routine_id])?;
+                self.insert_trigger(s(input, "triggerId"), routine_id, &timezone, schedule_value, now, sequence)?;
+            } else if input.get("reactivating").and_then(Value::as_bool).unwrap_or(false) {
+                let stored = &current["trigger"]["schedule"];
+                let next = schedule::next_occurrence(stored, &timezone, ms(now)?).map_err(sched)?;
+                conn.execute(
+                    &format!(
+                        "UPDATE {} SET next_run_at = ?, updated_at = ?, last_event_sequence = ? WHERE trigger_id = ? AND routine_id = ?",
+                        t.trigger_table
+                    ),
+                    rusqlite::params![schedule::to_iso(next), now, sequence, current["trigger"]["id"].as_str().unwrap_or(""), routine_id],
+                )?;
+            }
+            self.get(owner_id, routine_id)?.ok_or_else(|| err("The routine projection could not be read."))
+        })?;
+        Ok(done(outcome))
+    }
+
+    /// `delete`: removes the routine, revokes and forgets its webhook routes and receipts.
+    pub fn delete(&self, owner_id: &str, routine_id: &str, command_suffix: &str, now: &str) -> Result<()> {
+        let t = self.t;
+        if self.get_record(owner_id, routine_id)?.is_none() {
+            return Err(err("This routine no longer exists."));
+        }
+        let events = [event(t.routine_aggregate, routine_id, format!("{}.deleted", t.event_prefix), &json!({ "ownerId": owner_id }))];
+        self.db.dispatch(&format!("{}:delete:{routine_id}:{command_suffix}", t.command_prefix), &events, |db, _| {
+            let conn = db.connection();
+            conn.execute(
+                &format!(
+                    "INSERT OR IGNORE INTO projection_webhook_route_revocations (route_id, created_at)
+                     SELECT route_id, ? FROM {} WHERE routine_id = ?",
+                    t.webhook_table
+                ),
+                rusqlite::params![now, routine_id],
+            )?;
+            conn.execute(&format!("DELETE FROM {} WHERE routine_id = ?", t.webhook_table), [routine_id])?;
+            conn.execute(
+                "DELETE FROM projection_webhook_receipts WHERE owner_kind = ? AND routine_id = ?",
+                rusqlite::params![t.owner_kind, routine_id],
+            )?;
+            conn.execute(
+                &format!("DELETE FROM {} WHERE routine_id = ? AND {} = ?", t.routine_table, t.owner_column),
+                rusqlite::params![routine_id, owner_id],
+            )?;
+            Ok(Value::Null)
+        })?;
+        Ok(())
+    }
+
+    /// `advanceTrigger`.
+    pub fn advance_trigger(&self, routine_id: &str, trigger_id: &str, next_run_at: &str, now: &str) -> Result<()> {
+        let t = self.t;
+        let current: Option<(String, i64)> = self
+            .db
+            .connection()
+            .query_row(
+                &format!("SELECT next_run_at, last_event_sequence FROM {} WHERE trigger_id = ? AND routine_id = ?", t.trigger_table),
+                [trigger_id, routine_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((stored, last)) = current else { return Ok(()) };
+        if stored == next_run_at {
+            return Ok(());
+        }
+        let events = [event(
+            t.routine_aggregate,
+            routine_id,
+            format!("{}.trigger-advanced", t.event_prefix),
+            &json!({ "triggerId": trigger_id, "nextRunAt": next_run_at }),
+        )];
+        self.db.dispatch(&format!("{}-trigger:advance:{trigger_id}:{last}:{next_run_at}", t.command_prefix), &events, |db, seq| {
+            db.connection().execute(
+                &format!("UPDATE {} SET next_run_at = ?, updated_at = ?, last_event_sequence = ? WHERE trigger_id = ? AND routine_id = ?", t.trigger_table),
+                rusqlite::params![next_run_at, now, seq.first().copied().unwrap_or(0), trigger_id, routine_id],
+            )?;
+            Ok(Value::Null)
+        })?;
+        Ok(())
+    }
+
+    /// `completeTrigger`: the routine becomes inactive.
+    pub fn complete_trigger(&self, routine_id: &str, trigger_id: &str, now: &str) -> Result<()> {
+        let t = self.t;
+        let events = [event(t.routine_aggregate, routine_id, format!("{}.trigger-completed", t.event_prefix), &json!({ "triggerId": trigger_id }))];
+        self.db.dispatch(&format!("{}-trigger:complete:{trigger_id}", t.command_prefix), &events, |db, seq| {
+            db.connection().execute(
+                &format!("UPDATE {} SET active = 0, updated_at = ?, last_event_sequence = ? WHERE routine_id = ?", t.routine_table),
+                rusqlite::params![now, seq.first().copied().unwrap_or(0), routine_id],
+            )?;
+            Ok(Value::Null)
+        })?;
+        Ok(())
+    }
+
+    /// `markPausedByRun`.
+    pub fn mark_paused_by_run(&self, routine_id: &str, scheduled_for: &str, command_suffix: &str) -> Result<()> {
+        let t = self.t;
+        let events = [event(t.routine_aggregate, routine_id, format!("{}.paused-by-run", t.event_prefix), &json!({ "scheduledFor": scheduled_for }))];
+        self.db.dispatch(&format!("{}:paused-by-run:{routine_id}:{command_suffix}", t.command_prefix), &events, |db, seq| {
+            db.connection().execute(
+                &format!("UPDATE {} SET last_event_sequence = ? WHERE routine_id = ? AND active = 0", t.routine_table),
+                rusqlite::params![seq.first().copied().unwrap_or(0), routine_id],
+            )?;
+            Ok(Value::Null)
+        })?;
+        Ok(())
+    }
+
+    /// `createRunRow`. `start` is `"scheduled"` or a manual source.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_run(&self, routine: &Value, trigger_id: Option<&str>, start: &str, scheduled_for: &str, run_id: &str, command_suffix: &str, now: &str) -> Result<Value> {
+        let t = self.t;
+        let routine_id = s(routine, "id");
+        let command = match trigger_id {
+            Some(trigger) => format!("{}-run:scheduled:{trigger}:{scheduled_for}", t.command_prefix),
+            None => format!("{}-run:manual:{routine_id}:{command_suffix}", t.command_prefix),
+        };
+        let (kind, source) = if start == "scheduled" { ("scheduled", None) } else { ("manual", Some(start)) };
+        let mut payload = Map::new();
+        payload.insert("runId".into(), json!(run_id));
+        payload.insert("triggerId".into(), json!(trigger_id));
+        payload.insert("kind".into(), json!(kind));
+        if let Some(source) = source {
+            payload.insert("source".into(), json!(source));
+        }
+        payload.insert("scheduledFor".into(), json!(scheduled_for));
+        let events = [event(t.run_aggregate, routine_id, format!("{}.run-created", t.event_prefix), &Value::Object(payload))];
+        let outcome = self.db.dispatch(&command, &events, |db, seq| {
+            db.connection().execute(
+                &format!(
+                    "INSERT INTO {} (run_id, routine_id, {}, trigger_id, run_kind, run_source, scheduled_for, routine_name,
+                       instruction, {}, status, error, created_at, updated_at, last_event_sequence)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'queued', NULL, ?, ?, ?)",
+                    t.run_table, t.owner_column, t.handle_column
+                ),
+                rusqlite::params![
+                    run_id,
+                    routine_id,
+                    s(routine, "ownerId"),
+                    trigger_id,
+                    kind,
+                    source,
+                    scheduled_for,
+                    s(routine, "name"),
+                    s(routine, "instruction"),
+                    now,
+                    now,
+                    seq.first().copied().unwrap_or(0)
+                ],
+            )?;
+            self.require_run(run_id)
+        })?;
+        Ok(done(outcome))
+    }
+
+    fn mutate_run(&self, run_id: &str, event_type: String, command_suffix: &str, apply: impl FnOnce(&Self, i64) -> Result<()>) -> Result<Value> {
+        let t = self.t;
+        let current = self.require_run(run_id)?;
+        let events = [event(t.run_aggregate, s(&current, "routineId"), event_type, &json!({ "runId": run_id }))];
+        let outcome = self.db.dispatch(&format!("{}-run:update:{run_id}:{command_suffix}", t.command_prefix), &events, |_, seq| {
+            apply(self, seq.first().copied().unwrap_or(0))?;
+            self.require_run(run_id)
+        })?;
+        Ok(done(outcome))
+    }
+
+    /// `attachHandleRow`.
+    pub fn attach_handle(&self, run_id: &str, handle_id: &str, command_suffix: &str, now: &str) -> Result<Value> {
+        let t = self.t;
+        self.mutate_run(run_id, format!("{}.run-queued", t.event_prefix), command_suffix, |me, sequence| {
+            me.db.connection().execute(
+                &format!(
+                    "UPDATE {} SET {} = ?, status = 'queued', error = NULL, updated_at = ?, last_event_sequence = ? WHERE run_id = ?",
+                    t.run_table, t.handle_column
+                ),
+                rusqlite::params![handle_id, now, sequence, run_id],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// `updateRunRow`.
+    pub fn update_run_status(&self, run_id: &str, status: &str, error: Option<&str>, command_suffix: &str, now: &str) -> Result<Value> {
+        let t = self.t;
+        let current = self.require_run(run_id)?;
+        if current["status"].as_str() == Some(status) && current["error"].as_str() == error {
+            return Ok(current);
+        }
+        self.mutate_run(run_id, format!("{}.run-{status}", t.event_prefix), command_suffix, |me, sequence| {
+            me.db.connection().execute(
+                &format!("UPDATE {} SET status = ?, error = ?, updated_at = ?, last_event_sequence = ? WHERE run_id = ?", t.run_table),
+                rusqlite::params![status, error, now, sequence, run_id],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// `skipOccurrenceRow`. `routine` is the owned routine (`id`, `ownerId`, `name`, `instruction`, `timezone`,
+    /// `trigger { id, schedule }`); `run_id` is the id for a new skipped row.
+    #[allow(clippy::too_many_arguments)]
+    pub fn skip_occurrences(&self, routine: &Value, due: &str, scheduled_for: &str, next_run_at: &str, reason: &str, run_id: &str, now: &str) -> Result<()> {
+        let t = self.t;
+        let schedule_value = &routine["trigger"]["schedule"];
+        let timezone = s(routine, "timezone");
+        let (due_ms, scheduled_ms) = (ms(due)?, ms(scheduled_for)?);
+        let missed = flows::missed_occurrences(schedule_value, timezone, due_ms, scheduled_ms).map_err(sched)?;
+        let latest: Option<(String, Option<String>, String, Option<String>, Option<i64>, String, Option<String>)> = self
+            .db
+            .connection()
+            .query_row(
+                &format!(
+                    "SELECT run_id, trigger_id, status, error, missed_count, scheduled_for, missed_until FROM {}
+                     WHERE routine_id = ? AND {} = ? ORDER BY created_at DESC, run_id DESC LIMIT 1",
+                    t.run_table, t.owner_column
+                ),
+                [s(routine, "id"), s(routine, "ownerId")],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
+            )
+            .optional()?;
+        if let Some((latest_id, trigger_id, status, error, Some(count), latest_scheduled, until)) = latest
+            && trigger_id.as_deref() == Some(s(&routine["trigger"], "id"))
+            && status == "cancelled"
+            && error.as_deref() == Some(reason)
+        {
+            let from = ms(until.as_deref().unwrap_or(&latest_scheduled))?;
+            if schedule::next_occurrence(schedule_value, timezone, from).map_err(sched)? == due_ms {
+                return self.extend_skipped(routine, &latest_id, count + missed.count, scheduled_for, next_run_at, now);
+            }
+        }
+        self.record_missed(routine, due, scheduled_for, missed.count, Some(next_run_at), Some(reason), run_id, now)
+    }
+
+    fn extend_skipped(&self, routine: &Value, run_id: &str, count: i64, until: &str, next_run_at: &str, now: &str) -> Result<()> {
+        let t = self.t;
+        let trigger_id = s(&routine["trigger"], "id");
+        let missed_count = count.min(MISSED_WALK_LIMIT);
+        let events = [
+            event(
+                t.run_aggregate,
+                s(routine, "id"),
+                format!("{}.run-missed", t.event_prefix),
+                &json!({ "runId": run_id, "triggerId": trigger_id, "until": until, "count": missed_count }),
+            ),
+            event(
+                t.routine_aggregate,
+                s(routine, "id"),
+                format!("{}.trigger-advanced", t.event_prefix),
+                &json!({ "triggerId": trigger_id, "nextRunAt": next_run_at }),
+            ),
+        ];
+        self.db.dispatch(&format!("{}-trigger:skipped:{trigger_id}:{until}", t.command_prefix), &events, |db, seq| {
+            let conn = db.connection();
+            conn.execute(
+                &format!("UPDATE {} SET missed_count = ?, missed_until = ?, updated_at = ?, last_event_sequence = ? WHERE run_id = ?", t.run_table),
+                rusqlite::params![missed_count, until, now, seq.first().copied().unwrap_or(0), run_id],
+            )?;
+            conn.execute(
+                &format!("UPDATE {} SET next_run_at = ?, updated_at = ?, last_event_sequence = ? WHERE trigger_id = ? AND routine_id = ?", t.trigger_table),
+                rusqlite::params![next_run_at, now, seq.get(1).copied().unwrap_or(0), trigger_id, s(routine, "id")],
+            )?;
+            Ok(Value::Null)
+        })?;
+        Ok(())
+    }
+
+    /// `recordMissed`: a cancelled scheduled run row for the skipped occurrences, then advance or complete the trigger.
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_missed(&self, routine: &Value, first: &str, until: &str, count: i64, next_run_at: Option<&str>, reason: Option<&str>, run_id: &str, now: &str) -> Result<()> {
+        let t = self.t;
+        let trigger_id = s(&routine["trigger"], "id");
+        let routine_id = s(routine, "id");
+        let scheduled_for = schedule::to_iso(ms(first)?);
+        let until_text = if count > 1 { Some(schedule::to_iso(ms(until)?)) } else { None };
+        let next = next_run_at.map(|n| ms(n).map(schedule::to_iso)).transpose()?;
+        let first_event = event(
+            t.run_aggregate,
+            routine_id,
+            format!("{}.run-missed", t.event_prefix),
+            &json!({ "runId": run_id, "triggerId": trigger_id, "scheduledFor": scheduled_for, "until": until_text, "count": count }),
+        );
+        let second = match &next {
+            Some(next) => event(t.routine_aggregate, routine_id, format!("{}.trigger-advanced", t.event_prefix), &json!({ "triggerId": trigger_id, "nextRunAt": next })),
+            None => event(t.routine_aggregate, routine_id, format!("{}.trigger-completed", t.event_prefix), &json!({ "triggerId": trigger_id })),
+        };
+        let command = format!("{}-trigger:{}:{trigger_id}:{scheduled_for}", t.command_prefix, if reason.is_some() { "skipped" } else { "missed" });
+        self.db.dispatch(&command, &[first_event, second], |db, seq| {
+            let conn = db.connection();
+            conn.execute(
+                &format!(
+                    "INSERT INTO {} (run_id, routine_id, {}, trigger_id, run_kind, scheduled_for, routine_name, instruction,
+                       status, error, missed_count, missed_until, created_at, updated_at, last_event_sequence)
+                     VALUES (?, ?, ?, ?, 'scheduled', ?, ?, ?, 'cancelled', ?, ?, ?, ?, ?, ?)",
+                    t.run_table, t.owner_column
+                ),
+                rusqlite::params![
+                    run_id,
+                    routine_id,
+                    s(routine, "ownerId"),
+                    trigger_id,
+                    scheduled_for,
+                    s(routine, "name"),
+                    s(routine, "instruction"),
+                    reason,
+                    count,
+                    until_text,
+                    now,
+                    now,
+                    seq.first().copied().unwrap_or(0)
+                ],
+            )?;
+            if let Some(next) = &next {
+                conn.execute(
+                    &format!("UPDATE {} SET next_run_at = ?, updated_at = ?, last_event_sequence = ? WHERE trigger_id = ? AND routine_id = ?", t.trigger_table),
+                    rusqlite::params![next, now, seq.get(1).copied().unwrap_or(0), trigger_id, routine_id],
+                )?;
+            } else {
+                conn.execute(
+                    &format!("UPDATE {} SET active = 0, updated_at = ?, last_event_sequence = ? WHERE routine_id = ?", t.routine_table),
+                    rusqlite::params![now, seq.get(1).copied().unwrap_or(0), routine_id],
+                )?;
+            }
+            Ok(Value::Null)
+        })?;
+        Ok(())
+    }
+}
+
+/// `parseEventFilters`: an array of `{ pointer, value }` with a JSON-pointer text and a scalar value.
+fn parse_event_filters(text: &str) -> Result<Value> {
+    let invalid = || err("Stored event filters are invalid.");
+    let parsed: Value = serde_json::from_str(text).map_err(|e| err(e.to_string()))?;
+    let list = parsed.as_array().ok_or_else(invalid)?;
+    for filter in list {
+        let pointer = filter.get("pointer").and_then(Value::as_str).ok_or_else(invalid)?;
+        let units = pointer.encode_utf16().count();
+        let bad_escape = pointer.match_indices('~').any(|(i, _)| !matches!(pointer.as_bytes().get(i + 1), Some(b'0' | b'1')));
+        if units > 2048 || !(pointer.is_empty() || (pointer.starts_with('/') && !bad_escape)) {
+            return Err(invalid());
+        }
+        if !matches!(filter.get("value"), Some(Value::String(_) | Value::Number(_) | Value::Bool(_) | Value::Null)) {
+            return Err(invalid());
+        }
+    }
+    Ok(parsed)
+}
+
+fn stored_schedule(text: &str) -> Result<Value> {
+    let value: Value = serde_json::from_str(text).map_err(|_| err("The stored routine schedule is invalid."))?;
+    if value.get("kind").and_then(Value::as_str).is_none() {
+        return Err(err("The stored routine schedule is invalid."));
+    }
+    Ok(value)
+}
+
+fn once_instant(schedule_value: &Value, timezone: &str) -> Result<i64> {
+    schedule::once_instant(s(schedule_value, "date"), s(schedule_value, "time"), timezone).map_err(sched)
+}
+
+// ---- endpoints ----------------------------------------------------------------------------------------------------
+
+fn list_param(input: &Value, key: &str) -> Vec<String> {
+    input.get(key).and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default()
+}
+
+/// `db:routines.<op>`; `input.kind` is `agent` or `channel`.
+pub fn call(db: &CodeBotDb, op: &str, input: &Value) -> Result<Value> {
+    let store = RoutineStore::new(db, input.get("kind").and_then(Value::as_str).unwrap_or("agent"))?;
+    let owner = s(input, "ownerId");
+    let routine_id = s(input, "routineId");
+    let now = s(input, "now");
+    let suffix = s(input, "commandSuffix");
+    let list = |rows: Vec<Value>| Ok(Value::Array(rows));
+    match op {
+        "list" => list(store.list(owner)?),
+        "listRecords" => list(store.list_records(owner)?),
+        "get" => Ok(json!(store.get(owner, routine_id)?)),
+        "getRecord" => Ok(json!(store.get_record(owner, routine_id)?)),
+        "run" => Ok(json!(store.run_by_id(s(input, "runId"))?)),
+        "runForHandle" => Ok(json!(store.run_for_handle(s(input, "handleId"))?)),
+        "listRuns" => list(store.list_runs(
+            owner,
+            routine_id,
+            input.get("limit").and_then(Value::as_i64).unwrap_or(50),
+            input.get("withSkipped").and_then(Value::as_bool).unwrap_or(false),
+        )?),
+        "activeRuns" => list(store.active_runs(owner, routine_id)?),
+        "pendingRuns" => list(store.pending_runs()?),
+        "skippedBefore" => store.skipped_before(owner, routine_id, s(input, "runId"), s(input, "createdAt")),
+        "due" => list(store.due(now, &list_param(input, "excluded"))?),
+        "nextDueAt" => Ok(json!(store.next_due_at(&list_param(input, "excluded"))?)),
+        "create" => store.create(input),
+        "update" => store.update(input),
+        "delete" => {
+            store.delete(owner, routine_id, suffix, now)?;
+            Ok(Value::Null)
+        }
+        "advanceTrigger" => {
+            store.advance_trigger(routine_id, s(input, "triggerId"), s(input, "nextRunAt"), now)?;
+            Ok(Value::Null)
+        }
+        "completeTrigger" => {
+            store.complete_trigger(routine_id, s(input, "triggerId"), now)?;
+            Ok(Value::Null)
+        }
+        "markPausedByRun" => {
+            store.mark_paused_by_run(routine_id, s(input, "scheduledFor"), suffix)?;
+            Ok(Value::Null)
+        }
+        "createRun" => store.create_run(
+            &input["routine"],
+            input.get("triggerId").and_then(Value::as_str),
+            s(input, "start"),
+            s(input, "scheduledFor"),
+            s(input, "runId"),
+            suffix,
+            now,
+        ),
+        "attachHandle" => store.attach_handle(s(input, "runId"), s(input, "handleId"), suffix, now),
+        "updateRunStatus" => store.update_run_status(s(input, "runId"), s(input, "status"), opt_s(input, "error").as_deref(), suffix, now),
+        "skipOccurrences" => {
+            store.skip_occurrences(
+                &input["routine"],
+                s(input, "due"),
+                s(input, "scheduledFor"),
+                s(input, "nextRunAt"),
+                s(input, "reason"),
+                s(input, "runId"),
+                now,
+            )?;
+            Ok(Value::Null)
+        }
+        "recordMissed" => {
+            store.record_missed(
+                &input["routine"],
+                s(input, "first"),
+                s(input, "until"),
+                input.get("count").and_then(Value::as_i64).unwrap_or(1),
+                input.get("nextRunAt").and_then(Value::as_str),
+                input.get("reason").and_then(Value::as_str),
+                s(input, "runId"),
+                now,
+            )?;
+            Ok(Value::Null)
+        }
+        other => Err(err(format!("Unknown method db:routines.{other}"))),
+    }
+}
+
+pub const METHODS: &[&str] = &[
+    "list", "listRecords", "get", "getRecord", "run", "runForHandle", "listRuns", "activeRuns", "pendingRuns",
+    "skippedBefore", "due", "nextDueAt", "create", "update", "delete", "advanceTrigger", "completeTrigger",
+    "markPausedByRun", "createRun", "attachHandle", "updateRunStatus", "skipOccurrences", "recordMissed",
+];

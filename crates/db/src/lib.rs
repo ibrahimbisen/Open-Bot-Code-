@@ -13,6 +13,7 @@ pub mod conversation_writer;
 pub mod emoji_pattern;
 pub mod endpoints;
 pub mod hosted_site;
+pub mod routines;
 pub mod host;
 pub mod mailbox_projection;
 pub mod memory;

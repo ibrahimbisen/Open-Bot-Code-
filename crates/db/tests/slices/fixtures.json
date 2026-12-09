@@ -85211,5 +85211,4563 @@
     }
    }
   ]
+ },
+ {
+  "name": "routines",
+  "steps": [
+   {
+    "kind": "call",
+    "method": "db:roster.replace",
+    "params": {
+     "commandId": "roster:1",
+     "agentsJson": [
+      "{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}",
+      "{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ],
+     "eventType": "agents.synced",
+     "payloadJson": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channels (channel_id, channel_json) VALUES ('c1', '{}')",
+    "params": []
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.create",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000191",
+     "triggerId": "uuid-000193",
+     "now": "2026-10-01T08:00:00.000Z",
+     "name": "  Morning  ",
+     "instruction": "Say hi",
+     "active": true,
+     "timezone": "UTC",
+     "schedule": {
+      "kind": "daily",
+      "time": "09:00"
+     },
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "thread",
+     "payload": {
+      "name": "  Morning  ",
+      "instruction": "Say hi",
+      "active": true,
+      "timezone": "UTC",
+      "schedule": {
+       "kind": "daily",
+       "time": "09:00"
+      },
+      "runIn": "thread",
+      "ownerId": "a1"
+     }
+    },
+    "result": {
+     "id": "uuid-000191",
+     "name": "Morning",
+     "instruction": "Say hi",
+     "active": true,
+     "timezone": "UTC",
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "thread",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:00:00.000Z",
+     "trigger": {
+      "id": "uuid-000193",
+      "routineId": "uuid-000191",
+      "schedule": {
+       "kind": "daily",
+       "time": "09:00"
+      },
+      "nextRunAt": "2026-10-01T09:00:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.create",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000194",
+     "triggerId": "uuid-000196",
+     "now": "2026-10-01T08:00:00.000Z",
+     "name": "Hourly",
+     "instruction": "Check mail",
+     "active": true,
+     "timezone": "Europe/Berlin",
+     "schedule": {
+      "kind": "hourly",
+      "minute": 30
+     },
+     "limitPolicy": "skip",
+     "missedPolicy": "run-once",
+     "runIn": "chat",
+     "payload": {
+      "name": "Hourly",
+      "instruction": "Check mail",
+      "active": true,
+      "timezone": "Europe/Berlin",
+      "schedule": {
+       "kind": "hourly",
+       "minute": 30
+      },
+      "limitPolicy": "skip",
+      "missedPolicy": "run-once",
+      "ownerId": "a1"
+     }
+    },
+    "result": {
+     "id": "uuid-000194",
+     "name": "Hourly",
+     "instruction": "Check mail",
+     "active": true,
+     "timezone": "Europe/Berlin",
+     "limitPolicy": "skip",
+     "missedPolicy": "run-once",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:00:00.000Z",
+     "trigger": {
+      "id": "uuid-000196",
+      "routineId": "uuid-000194",
+      "schedule": {
+       "kind": "hourly",
+       "minute": 30
+      },
+      "nextRunAt": "2026-10-01T08:30:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.create",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a2",
+     "routineId": "uuid-000197",
+     "triggerId": "uuid-000199",
+     "now": "2026-10-01T08:00:00.000Z",
+     "name": "Once",
+     "instruction": "Launch",
+     "active": true,
+     "timezone": "America/New_York",
+     "schedule": {
+      "kind": "once",
+      "date": "2026-10-20",
+      "time": "10:00"
+     },
+     "limitPolicy": "wait",
+     "missedPolicy": "run-once",
+     "runIn": "chat",
+     "payload": {
+      "name": "Once",
+      "instruction": "Launch",
+      "active": true,
+      "timezone": "America/New_York",
+      "schedule": {
+       "kind": "once",
+       "date": "2026-10-20",
+       "time": "10:00"
+      },
+      "ownerId": "a2"
+     }
+    },
+    "result": {
+     "id": "uuid-000197",
+     "name": "Once",
+     "instruction": "Launch",
+     "active": true,
+     "timezone": "America/New_York",
+     "limitPolicy": "wait",
+     "missedPolicy": "run-once",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:00:00.000Z",
+     "trigger": {
+      "id": "uuid-000199",
+      "routineId": "uuid-000197",
+      "schedule": {
+       "kind": "once",
+       "date": "2026-10-20",
+       "time": "10:00"
+      },
+      "nextRunAt": "2026-10-20T14:00:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a2"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.create",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a2",
+     "routineId": "uuid-000200",
+     "triggerId": "uuid-000202",
+     "now": "2026-10-01T08:00:00.000Z",
+     "name": "Every",
+     "instruction": "Poll",
+     "active": false,
+     "timezone": "UTC",
+     "schedule": {
+      "kind": "interval",
+      "amount": 90,
+      "unit": "minutes",
+      "anchorAt": "2026-10-01T00:00:00.000Z"
+     },
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "chat",
+     "payload": {
+      "name": "Every",
+      "instruction": "Poll",
+      "active": false,
+      "timezone": "UTC",
+      "schedule": {
+       "kind": "interval",
+       "amount": 90,
+       "unit": "minutes",
+       "anchorAt": "2026-10-01T00:00:00.000Z"
+      },
+      "ownerId": "a2"
+     }
+    },
+    "result": {
+     "id": "uuid-000200",
+     "name": "Every",
+     "instruction": "Poll",
+     "active": false,
+     "timezone": "UTC",
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:00:00.000Z",
+     "trigger": {
+      "id": "uuid-000202",
+      "routineId": "uuid-000200",
+      "schedule": {
+       "kind": "interval",
+       "amount": 90,
+       "unit": "minutes",
+       "anchorAt": "2026-10-01T00:00:00.000Z"
+      },
+      "nextRunAt": "2026-10-01T09:00:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a2"
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agent_routines": [
+      {
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "name": "Morning",
+       "instruction": "Say hi",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "thread",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 2
+      },
+      {
+       "routine_id": "uuid-000194",
+       "agent_id": "a1",
+       "name": "Hourly",
+       "instruction": "Check mail",
+       "active": 1,
+       "timezone": "Europe/Berlin",
+       "limit_policy": "skip",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "routine_id": "uuid-000197",
+       "agent_id": "a2",
+       "name": "Once",
+       "instruction": "Launch",
+       "active": 1,
+       "timezone": "America/New_York",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "routine_id": "uuid-000200",
+       "agent_id": "a2",
+       "name": "Every",
+       "instruction": "Poll",
+       "active": 0,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      }
+     ],
+     "projection_routine_triggers": [
+      {
+       "trigger_id": "uuid-000193",
+       "routine_id": "uuid-000191",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-01T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 2
+      },
+      {
+       "trigger_id": "uuid-000196",
+       "routine_id": "uuid-000194",
+       "schedule_json": "{\"kind\":\"hourly\",\"minute\":30}",
+       "next_run_at": "2026-10-01T08:30:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "trigger_id": "uuid-000199",
+       "routine_id": "uuid-000197",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-20T14:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "trigger_id": "uuid-000202",
+       "routine_id": "uuid-000200",
+       "schedule_json": "{\"kind\":\"interval\",\"amount\":90,\"unit\":\"minutes\",\"anchorAt\":\"2026-10-01T00:00:00.000Z\"}",
+       "next_run_at": "2026-10-01T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      }
+     ],
+     "projection_routine_webhooks": [],
+     "projection_routine_runs": [],
+     "projection_channel_routines": [],
+     "projection_channel_routine_triggers": [],
+     "projection_channel_routine_runs": [],
+     "projection_webhook_route_revocations": [],
+     "projection_webhook_receipts": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "routine:create:uuid-000191",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"  Morning  \",\"instruction\":\"Say hi\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"09:00\"},\"runIn\":\"thread\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "routine:create:uuid-000194",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Hourly\",\"instruction\":\"Check mail\",\"active\":true,\"timezone\":\"Europe/Berlin\",\"schedule\":{\"kind\":\"hourly\",\"minute\":30},\"limitPolicy\":\"skip\",\"missedPolicy\":\"run-once\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "routine:create:uuid-000197",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000197",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Once\",\"instruction\":\"Launch\",\"active\":true,\"timezone\":\"America/New_York\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"},\"ownerId\":\"a2\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "routine:create:uuid-000200",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000200",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Every\",\"instruction\":\"Poll\",\"active\":false,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"interval\",\"amount\":90,\"unit\":\"minutes\",\"anchorAt\":\"2026-10-01T00:00:00.000Z\"},\"ownerId\":\"a2\"}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.list",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1"
+    },
+    "result": [
+     {
+      "id": "uuid-000191",
+      "name": "Morning",
+      "instruction": "Say hi",
+      "active": true,
+      "timezone": "UTC",
+      "limitPolicy": "wait",
+      "missedPolicy": "skip",
+      "runIn": "thread",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z",
+      "trigger": {
+       "id": "uuid-000193",
+       "routineId": "uuid-000191",
+       "schedule": {
+        "kind": "daily",
+        "time": "09:00"
+       },
+       "nextRunAt": "2026-10-01T09:00:00.000Z",
+       "createdAt": "2026-10-01T08:00:00.000Z",
+       "updatedAt": "2026-10-01T08:00:00.000Z"
+      },
+      "ownerId": "a1"
+     },
+     {
+      "id": "uuid-000194",
+      "name": "Hourly",
+      "instruction": "Check mail",
+      "active": true,
+      "timezone": "Europe/Berlin",
+      "limitPolicy": "skip",
+      "missedPolicy": "run-once",
+      "runIn": "chat",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z",
+      "trigger": {
+       "id": "uuid-000196",
+       "routineId": "uuid-000194",
+       "schedule": {
+        "kind": "hourly",
+        "minute": 30
+       },
+       "nextRunAt": "2026-10-01T08:30:00.000Z",
+       "createdAt": "2026-10-01T08:00:00.000Z",
+       "updatedAt": "2026-10-01T08:00:00.000Z"
+      },
+      "ownerId": "a1"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.list",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a2"
+    },
+    "result": [
+     {
+      "id": "uuid-000197",
+      "name": "Once",
+      "instruction": "Launch",
+      "active": true,
+      "timezone": "America/New_York",
+      "limitPolicy": "wait",
+      "missedPolicy": "run-once",
+      "runIn": "chat",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z",
+      "trigger": {
+       "id": "uuid-000199",
+       "routineId": "uuid-000197",
+       "schedule": {
+        "kind": "once",
+        "date": "2026-10-20",
+        "time": "10:00"
+       },
+       "nextRunAt": "2026-10-20T14:00:00.000Z",
+       "createdAt": "2026-10-01T08:00:00.000Z",
+       "updatedAt": "2026-10-01T08:00:00.000Z"
+      },
+      "ownerId": "a2"
+     },
+     {
+      "id": "uuid-000200",
+      "name": "Every",
+      "instruction": "Poll",
+      "active": false,
+      "timezone": "UTC",
+      "limitPolicy": "wait",
+      "missedPolicy": "skip",
+      "runIn": "chat",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z",
+      "trigger": {
+       "id": "uuid-000202",
+       "routineId": "uuid-000200",
+       "schedule": {
+        "kind": "interval",
+        "amount": 90,
+        "unit": "minutes",
+        "anchorAt": "2026-10-01T00:00:00.000Z"
+       },
+       "nextRunAt": "2026-10-01T09:00:00.000Z",
+       "createdAt": "2026-10-01T08:00:00.000Z",
+       "updatedAt": "2026-10-01T08:00:00.000Z"
+      },
+      "ownerId": "a2"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.list",
+    "params": {
+     "kind": "agent",
+     "ownerId": "none"
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.get",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000191"
+    },
+    "result": {
+     "id": "uuid-000191",
+     "name": "Morning",
+     "instruction": "Say hi",
+     "active": true,
+     "timezone": "UTC",
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "thread",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:00:00.000Z",
+     "trigger": {
+      "id": "uuid-000193",
+      "routineId": "uuid-000191",
+      "schedule": {
+       "kind": "daily",
+       "time": "09:00"
+      },
+      "nextRunAt": "2026-10-01T09:00:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.get",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000197"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.get",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a2",
+     "routineId": "uuid-000197"
+    },
+    "result": {
+     "id": "uuid-000197",
+     "name": "Once",
+     "instruction": "Launch",
+     "active": true,
+     "timezone": "America/New_York",
+     "limitPolicy": "wait",
+     "missedPolicy": "run-once",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:00:00.000Z",
+     "trigger": {
+      "id": "uuid-000199",
+      "routineId": "uuid-000197",
+      "schedule": {
+       "kind": "once",
+       "date": "2026-10-20",
+       "time": "10:00"
+      },
+      "nextRunAt": "2026-10-20T14:00:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a2"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.get",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "zz"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.getRecord",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000191"
+    },
+    "result": {
+     "id": "uuid-000191",
+     "ownerId": "a1",
+     "name": "Morning",
+     "instruction": "Say hi",
+     "active": true,
+     "timezone": "UTC",
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "thread",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:00:00.000Z",
+     "trigger": {
+      "kind": "schedule",
+      "id": "uuid-000193",
+      "routineId": "uuid-000191",
+      "schedule": {
+       "kind": "daily",
+       "time": "09:00"
+      },
+      "nextRunAt": "2026-10-01T09:00:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.listRecords",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1"
+    },
+    "result": [
+     {
+      "id": "uuid-000191",
+      "ownerId": "a1",
+      "name": "Morning",
+      "instruction": "Say hi",
+      "active": true,
+      "timezone": "UTC",
+      "limitPolicy": "wait",
+      "missedPolicy": "skip",
+      "runIn": "thread",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z",
+      "trigger": {
+       "kind": "schedule",
+       "id": "uuid-000193",
+       "routineId": "uuid-000191",
+       "schedule": {
+        "kind": "daily",
+        "time": "09:00"
+       },
+       "nextRunAt": "2026-10-01T09:00:00.000Z",
+       "createdAt": "2026-10-01T08:00:00.000Z",
+       "updatedAt": "2026-10-01T08:00:00.000Z"
+      }
+     },
+     {
+      "id": "uuid-000194",
+      "ownerId": "a1",
+      "name": "Hourly",
+      "instruction": "Check mail",
+      "active": true,
+      "timezone": "Europe/Berlin",
+      "limitPolicy": "skip",
+      "missedPolicy": "run-once",
+      "runIn": "chat",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z",
+      "trigger": {
+       "kind": "schedule",
+       "id": "uuid-000196",
+       "routineId": "uuid-000194",
+       "schedule": {
+        "kind": "hourly",
+        "minute": 30
+       },
+       "nextRunAt": "2026-10-01T08:30:00.000Z",
+       "createdAt": "2026-10-01T08:00:00.000Z",
+       "updatedAt": "2026-10-01T08:00:00.000Z"
+      }
+     }
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_agent_routines (routine_id, agent_id, name, instruction, active, timezone, limit_policy, missed_policy, run_in, created_at, updated_at, last_event_sequence) VALUES ('w1', 'a1', 'Hook', 'On event', 1, 'UTC', 'wait', 'skip', 'chat', ?, ?, 0)",
+    "params": [
+     "2026-10-01T07:00:00.000Z",
+     "2026-10-01T07:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_routine_webhooks (routine_id, route_id, event_type, filters_json, secret_ciphertext, url, created_at, updated_at, last_event_sequence) VALUES ('w1', 'route1', 'push', '[{\"pointer\":\"/a\",\"value\":1}]', 'sealed', 'https://hooks.example/route1', ?, ?, 0)",
+    "params": [
+     "2026-10-01T07:00:00.000Z",
+     "2026-10-01T07:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.getRecord",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "w1"
+    },
+    "result": {
+     "id": "w1",
+     "ownerId": "a1",
+     "name": "Hook",
+     "instruction": "On event",
+     "active": true,
+     "timezone": "UTC",
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T07:00:00.000Z",
+     "updatedAt": "2026-10-01T07:00:00.000Z",
+     "trigger": {
+      "kind": "webhook",
+      "routeId": "route1",
+      "url": "https://hooks.example/route1",
+      "eventType": "push",
+      "filters": [
+       {
+        "pointer": "/a",
+        "value": 1
+       }
+      ],
+      "createdAt": "2026-10-01T07:00:00.000Z",
+      "updatedAt": "2026-10-01T07:00:00.000Z"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.get",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "w1"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.listRecords",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1"
+    },
+    "result": [
+     {
+      "id": "uuid-000191",
+      "ownerId": "a1",
+      "name": "Morning",
+      "instruction": "Say hi",
+      "active": true,
+      "timezone": "UTC",
+      "limitPolicy": "wait",
+      "missedPolicy": "skip",
+      "runIn": "thread",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z",
+      "trigger": {
+       "kind": "schedule",
+       "id": "uuid-000193",
+       "routineId": "uuid-000191",
+       "schedule": {
+        "kind": "daily",
+        "time": "09:00"
+       },
+       "nextRunAt": "2026-10-01T09:00:00.000Z",
+       "createdAt": "2026-10-01T08:00:00.000Z",
+       "updatedAt": "2026-10-01T08:00:00.000Z"
+      }
+     },
+     {
+      "id": "uuid-000194",
+      "ownerId": "a1",
+      "name": "Hourly",
+      "instruction": "Check mail",
+      "active": true,
+      "timezone": "Europe/Berlin",
+      "limitPolicy": "skip",
+      "missedPolicy": "run-once",
+      "runIn": "chat",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z",
+      "trigger": {
+       "kind": "schedule",
+       "id": "uuid-000196",
+       "routineId": "uuid-000194",
+       "schedule": {
+        "kind": "hourly",
+        "minute": 30
+       },
+       "nextRunAt": "2026-10-01T08:30:00.000Z",
+       "createdAt": "2026-10-01T08:00:00.000Z",
+       "updatedAt": "2026-10-01T08:00:00.000Z"
+      }
+     },
+     {
+      "id": "w1",
+      "ownerId": "a1",
+      "name": "Hook",
+      "instruction": "On event",
+      "active": true,
+      "timezone": "UTC",
+      "limitPolicy": "wait",
+      "missedPolicy": "skip",
+      "runIn": "chat",
+      "createdAt": "2026-10-01T07:00:00.000Z",
+      "updatedAt": "2026-10-01T07:00:00.000Z",
+      "trigger": {
+       "kind": "webhook",
+       "routeId": "route1",
+       "url": "https://hooks.example/route1",
+       "eventType": "push",
+       "filters": [
+        {
+         "pointer": "/a",
+         "value": 1
+        }
+       ],
+       "createdAt": "2026-10-01T07:00:00.000Z",
+       "updatedAt": "2026-10-01T07:00:00.000Z"
+      }
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.update",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000191",
+     "now": "2026-10-01T08:10:00.000Z",
+     "commandSuffix": "uuid-000203",
+     "name": "Morning two",
+     "instruction": "Say hi",
+     "active": true,
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "chat",
+     "payload": {
+      "routineId": "uuid-000191",
+      "name": "Morning two",
+      "runIn": "chat",
+      "ownerId": "a1"
+     }
+    },
+    "result": {
+     "id": "uuid-000191",
+     "name": "Morning two",
+     "instruction": "Say hi",
+     "active": true,
+     "timezone": "UTC",
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:10:00.000Z",
+     "trigger": {
+      "id": "uuid-000193",
+      "routineId": "uuid-000191",
+      "schedule": {
+       "kind": "daily",
+       "time": "09:00"
+      },
+      "nextRunAt": "2026-10-01T09:00:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.update",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000191",
+     "now": "2026-10-01T08:20:00.000Z",
+     "commandSuffix": "uuid-000205",
+     "name": "Morning two",
+     "instruction": "Say hi",
+     "active": true,
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "schedule": {
+      "kind": "weekdays",
+      "time": "07:15"
+     },
+     "triggerId": "uuid-000207",
+     "payload": {
+      "routineId": "uuid-000191",
+      "schedule": {
+       "kind": "weekdays",
+       "time": "07:15"
+      },
+      "ownerId": "a1"
+     }
+    },
+    "result": {
+     "id": "uuid-000191",
+     "name": "Morning two",
+     "instruction": "Say hi",
+     "active": true,
+     "timezone": "UTC",
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:20:00.000Z",
+     "trigger": {
+      "id": "uuid-000207",
+      "routineId": "uuid-000191",
+      "schedule": {
+       "kind": "weekdays",
+       "time": "07:15"
+      },
+      "nextRunAt": "2026-10-02T07:15:00.000Z",
+      "createdAt": "2026-10-01T08:20:00.000Z",
+      "updatedAt": "2026-10-01T08:20:00.000Z"
+     },
+     "ownerId": "a1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.update",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000194",
+     "now": "2026-10-01T08:30:00.000Z",
+     "commandSuffix": "uuid-000208",
+     "name": "Hourly",
+     "instruction": "Check mail",
+     "active": false,
+     "limitPolicy": "skip",
+     "missedPolicy": "run-once",
+     "payload": {
+      "routineId": "uuid-000194",
+      "active": false,
+      "ownerId": "a1"
+     }
+    },
+    "result": {
+     "id": "uuid-000194",
+     "name": "Hourly",
+     "instruction": "Check mail",
+     "active": false,
+     "timezone": "Europe/Berlin",
+     "limitPolicy": "skip",
+     "missedPolicy": "run-once",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:30:00.000Z",
+     "trigger": {
+      "id": "uuid-000196",
+      "routineId": "uuid-000194",
+      "schedule": {
+       "kind": "hourly",
+       "minute": 30
+      },
+      "nextRunAt": "2026-10-01T08:30:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.update",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000194",
+     "now": "2026-10-01T08:40:00.000Z",
+     "commandSuffix": "uuid-000210",
+     "name": "Hourly",
+     "instruction": "Check mail",
+     "active": true,
+     "limitPolicy": "skip",
+     "missedPolicy": "run-once",
+     "payload": {
+      "routineId": "uuid-000194",
+      "active": true,
+      "ownerId": "a1"
+     },
+     "reactivating": true
+    },
+    "result": {
+     "id": "uuid-000194",
+     "name": "Hourly",
+     "instruction": "Check mail",
+     "active": true,
+     "timezone": "Europe/Berlin",
+     "limitPolicy": "skip",
+     "missedPolicy": "run-once",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:40:00.000Z",
+     "trigger": {
+      "id": "uuid-000196",
+      "routineId": "uuid-000194",
+      "schedule": {
+       "kind": "hourly",
+       "minute": 30
+      },
+      "nextRunAt": "2026-10-01T09:30:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:40:00.000Z"
+     },
+     "ownerId": "a1"
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agent_routines": [
+      {
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "name": "Morning two",
+       "instruction": "Say hi",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:20:00.000Z",
+       "last_event_sequence": 7
+      },
+      {
+       "routine_id": "uuid-000194",
+       "agent_id": "a1",
+       "name": "Hourly",
+       "instruction": "Check mail",
+       "active": 1,
+       "timezone": "Europe/Berlin",
+       "limit_policy": "skip",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:40:00.000Z",
+       "last_event_sequence": 9
+      },
+      {
+       "routine_id": "uuid-000197",
+       "agent_id": "a2",
+       "name": "Once",
+       "instruction": "Launch",
+       "active": 1,
+       "timezone": "America/New_York",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "routine_id": "uuid-000200",
+       "agent_id": "a2",
+       "name": "Every",
+       "instruction": "Poll",
+       "active": 0,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "routine_id": "w1",
+       "agent_id": "a1",
+       "name": "Hook",
+       "instruction": "On event",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T07:00:00.000Z",
+       "updated_at": "2026-10-01T07:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_routine_triggers": [
+      {
+       "trigger_id": "uuid-000196",
+       "routine_id": "uuid-000194",
+       "schedule_json": "{\"kind\":\"hourly\",\"minute\":30}",
+       "next_run_at": "2026-10-01T09:30:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:40:00.000Z",
+       "last_event_sequence": 9
+      },
+      {
+       "trigger_id": "uuid-000199",
+       "routine_id": "uuid-000197",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-20T14:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "trigger_id": "uuid-000202",
+       "routine_id": "uuid-000200",
+       "schedule_json": "{\"kind\":\"interval\",\"amount\":90,\"unit\":\"minutes\",\"anchorAt\":\"2026-10-01T00:00:00.000Z\"}",
+       "next_run_at": "2026-10-01T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "trigger_id": "uuid-000207",
+       "routine_id": "uuid-000191",
+       "schedule_json": "{\"kind\":\"weekdays\",\"time\":\"07:15\"}",
+       "next_run_at": "2026-10-02T07:15:00.000Z",
+       "created_at": "2026-10-01T08:20:00.000Z",
+       "updated_at": "2026-10-01T08:20:00.000Z",
+       "last_event_sequence": 7
+      }
+     ],
+     "projection_routine_webhooks": [
+      {
+       "routine_id": "w1",
+       "route_id": "route1",
+       "event_type": "push",
+       "filters_json": "[{\"pointer\":\"/a\",\"value\":1}]",
+       "url": "https://hooks.example/route1",
+       "created_at": "2026-10-01T07:00:00.000Z",
+       "updated_at": "2026-10-01T07:00:00.000Z"
+      }
+     ],
+     "projection_routine_runs": [],
+     "projection_channel_routines": [],
+     "projection_channel_routine_triggers": [],
+     "projection_channel_routine_runs": [],
+     "projection_webhook_route_revocations": [],
+     "projection_webhook_receipts": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "routine:create:uuid-000191",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"  Morning  \",\"instruction\":\"Say hi\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"09:00\"},\"runIn\":\"thread\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "routine:create:uuid-000194",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Hourly\",\"instruction\":\"Check mail\",\"active\":true,\"timezone\":\"Europe/Berlin\",\"schedule\":{\"kind\":\"hourly\",\"minute\":30},\"limitPolicy\":\"skip\",\"missedPolicy\":\"run-once\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "routine:create:uuid-000197",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000197",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Once\",\"instruction\":\"Launch\",\"active\":true,\"timezone\":\"America/New_York\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"},\"ownerId\":\"a2\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "routine:create:uuid-000200",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000200",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Every\",\"instruction\":\"Poll\",\"active\":false,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"interval\",\"amount\":90,\"unit\":\"minutes\",\"anchorAt\":\"2026-10-01T00:00:00.000Z\"},\"ownerId\":\"a2\"}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "routine:update:uuid-000191:uuid-000203",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000191\",\"name\":\"Morning two\",\"runIn\":\"chat\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 7,
+       "command_id": "routine:update:uuid-000191:uuid-000205",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000191\",\"schedule\":{\"kind\":\"weekdays\",\"time\":\"07:15\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 8,
+       "command_id": "routine:update:uuid-000194:uuid-000208",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000194\",\"active\":false,\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "routine:update:uuid-000194:uuid-000210",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000194\",\"active\":true,\"ownerId\":\"a1\"}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.nextDueAt",
+    "params": {
+     "kind": "agent",
+     "excluded": []
+    },
+    "result": "2026-10-01T09:30:00.000Z"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.nextDueAt",
+    "params": {
+     "kind": "agent",
+     "excluded": [
+      "a1"
+     ]
+    },
+    "result": "2026-10-20T14:00:00.000Z"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.nextDueAt",
+    "params": {
+     "kind": "agent",
+     "excluded": [
+      "a1",
+      "a2"
+     ]
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.due",
+    "params": {
+     "kind": "agent",
+     "now": "2026-10-01T08:50:00.000Z",
+     "excluded": []
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.due",
+    "params": {
+     "kind": "agent",
+     "now": "2026-10-02T09:00:00.000Z",
+     "excluded": []
+    },
+    "result": [
+     {
+      "routine": {
+       "id": "uuid-000194",
+       "name": "Hourly",
+       "instruction": "Check mail",
+       "active": true,
+       "timezone": "Europe/Berlin",
+       "limitPolicy": "skip",
+       "missedPolicy": "run-once",
+       "runIn": "chat",
+       "createdAt": "2026-10-01T08:00:00.000Z",
+       "updatedAt": "2026-10-01T08:40:00.000Z",
+       "trigger": {
+        "id": "uuid-000196",
+        "routineId": "uuid-000194",
+        "schedule": {
+         "kind": "hourly",
+         "minute": 30
+        },
+        "nextRunAt": "2026-10-01T09:30:00.000Z",
+        "createdAt": "2026-10-01T08:00:00.000Z",
+        "updatedAt": "2026-10-01T08:40:00.000Z"
+       },
+       "ownerId": "a1"
+      },
+      "triggerId": "uuid-000196",
+      "nextRunAt": "2026-10-01T09:30:00.000Z",
+      "schedule": {
+       "kind": "hourly",
+       "minute": 30
+      }
+     },
+     {
+      "routine": {
+       "id": "uuid-000191",
+       "name": "Morning two",
+       "instruction": "Say hi",
+       "active": true,
+       "timezone": "UTC",
+       "limitPolicy": "wait",
+       "missedPolicy": "skip",
+       "runIn": "chat",
+       "createdAt": "2026-10-01T08:00:00.000Z",
+       "updatedAt": "2026-10-01T08:20:00.000Z",
+       "trigger": {
+        "id": "uuid-000207",
+        "routineId": "uuid-000191",
+        "schedule": {
+         "kind": "weekdays",
+         "time": "07:15"
+        },
+        "nextRunAt": "2026-10-02T07:15:00.000Z",
+        "createdAt": "2026-10-01T08:20:00.000Z",
+        "updatedAt": "2026-10-01T08:20:00.000Z"
+       },
+       "ownerId": "a1"
+      },
+      "triggerId": "uuid-000207",
+      "nextRunAt": "2026-10-02T07:15:00.000Z",
+      "schedule": {
+       "kind": "weekdays",
+       "time": "07:15"
+      }
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.due",
+    "params": {
+     "kind": "agent",
+     "now": "2026-10-02T09:00:00.000Z",
+     "excluded": [
+      "a1"
+     ]
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.due",
+    "params": {
+     "kind": "agent",
+     "now": "2026-10-21T12:00:00.000Z",
+     "excluded": []
+    },
+    "result": [
+     {
+      "routine": {
+       "id": "uuid-000194",
+       "name": "Hourly",
+       "instruction": "Check mail",
+       "active": true,
+       "timezone": "Europe/Berlin",
+       "limitPolicy": "skip",
+       "missedPolicy": "run-once",
+       "runIn": "chat",
+       "createdAt": "2026-10-01T08:00:00.000Z",
+       "updatedAt": "2026-10-01T08:40:00.000Z",
+       "trigger": {
+        "id": "uuid-000196",
+        "routineId": "uuid-000194",
+        "schedule": {
+         "kind": "hourly",
+         "minute": 30
+        },
+        "nextRunAt": "2026-10-01T09:30:00.000Z",
+        "createdAt": "2026-10-01T08:00:00.000Z",
+        "updatedAt": "2026-10-01T08:40:00.000Z"
+       },
+       "ownerId": "a1"
+      },
+      "triggerId": "uuid-000196",
+      "nextRunAt": "2026-10-01T09:30:00.000Z",
+      "schedule": {
+       "kind": "hourly",
+       "minute": 30
+      }
+     },
+     {
+      "routine": {
+       "id": "uuid-000191",
+       "name": "Morning two",
+       "instruction": "Say hi",
+       "active": true,
+       "timezone": "UTC",
+       "limitPolicy": "wait",
+       "missedPolicy": "skip",
+       "runIn": "chat",
+       "createdAt": "2026-10-01T08:00:00.000Z",
+       "updatedAt": "2026-10-01T08:20:00.000Z",
+       "trigger": {
+        "id": "uuid-000207",
+        "routineId": "uuid-000191",
+        "schedule": {
+         "kind": "weekdays",
+         "time": "07:15"
+        },
+        "nextRunAt": "2026-10-02T07:15:00.000Z",
+        "createdAt": "2026-10-01T08:20:00.000Z",
+        "updatedAt": "2026-10-01T08:20:00.000Z"
+       },
+       "ownerId": "a1"
+      },
+      "triggerId": "uuid-000207",
+      "nextRunAt": "2026-10-02T07:15:00.000Z",
+      "schedule": {
+       "kind": "weekdays",
+       "time": "07:15"
+      }
+     },
+     {
+      "routine": {
+       "id": "uuid-000197",
+       "name": "Once",
+       "instruction": "Launch",
+       "active": true,
+       "timezone": "America/New_York",
+       "limitPolicy": "wait",
+       "missedPolicy": "run-once",
+       "runIn": "chat",
+       "createdAt": "2026-10-01T08:00:00.000Z",
+       "updatedAt": "2026-10-01T08:00:00.000Z",
+       "trigger": {
+        "id": "uuid-000199",
+        "routineId": "uuid-000197",
+        "schedule": {
+         "kind": "once",
+         "date": "2026-10-20",
+         "time": "10:00"
+        },
+        "nextRunAt": "2026-10-20T14:00:00.000Z",
+        "createdAt": "2026-10-01T08:00:00.000Z",
+        "updatedAt": "2026-10-01T08:00:00.000Z"
+       },
+       "ownerId": "a2"
+      },
+      "triggerId": "uuid-000199",
+      "nextRunAt": "2026-10-20T14:00:00.000Z",
+      "schedule": {
+       "kind": "once",
+       "date": "2026-10-20",
+       "time": "10:00"
+      }
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.createRun",
+    "params": {
+     "kind": "agent",
+     "routine": {
+      "id": "uuid-000191",
+      "ownerId": "a1",
+      "name": "Morning two",
+      "instruction": "Say hi"
+     },
+     "triggerId": "uuid-000207",
+     "start": "scheduled",
+     "scheduledFor": "2026-10-02T07:15:00.000Z",
+     "runId": "uuid-000212",
+     "commandSuffix": "unused",
+     "now": "2026-10-02T09:05:00.000Z"
+    },
+    "result": {
+     "id": "uuid-000212",
+     "routineId": "uuid-000191",
+     "triggerId": "uuid-000207",
+     "kind": "scheduled",
+     "scheduledFor": "2026-10-02T07:15:00.000Z",
+     "routineName": "Morning two",
+     "instruction": "Say hi",
+     "status": "queued",
+     "error": null,
+     "createdAt": "2026-10-02T09:05:00.000Z",
+     "updatedAt": "2026-10-02T09:05:00.000Z",
+     "ownerId": "a1",
+     "handleId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.createRun",
+    "params": {
+     "kind": "agent",
+     "routine": {
+      "id": "uuid-000191",
+      "ownerId": "a1",
+      "name": "Morning two",
+      "instruction": "Say hi"
+     },
+     "triggerId": "uuid-000207",
+     "start": "scheduled",
+     "scheduledFor": "2026-10-02T07:15:00.000Z",
+     "runId": "uuid-000212",
+     "commandSuffix": "unused",
+     "now": "2026-10-02T09:05:30.000Z"
+    },
+    "result": {
+     "id": "uuid-000212",
+     "routineId": "uuid-000191",
+     "triggerId": "uuid-000207",
+     "kind": "scheduled",
+     "scheduledFor": "2026-10-02T07:15:00.000Z",
+     "routineName": "Morning two",
+     "instruction": "Say hi",
+     "status": "queued",
+     "error": null,
+     "createdAt": "2026-10-02T09:05:00.000Z",
+     "updatedAt": "2026-10-02T09:05:00.000Z",
+     "ownerId": "a1",
+     "handleId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.createRun",
+    "params": {
+     "kind": "agent",
+     "routine": {
+      "id": "uuid-000191",
+      "ownerId": "a1",
+      "name": "Morning two",
+      "instruction": "Say hi"
+     },
+     "triggerId": null,
+     "start": "test",
+     "scheduledFor": "2026-10-02T09:06:00.000Z",
+     "runId": "uuid-000216",
+     "commandSuffix": "uuid-000215",
+     "now": "2026-10-02T09:06:00.000Z"
+    },
+    "result": {
+     "id": "uuid-000216",
+     "routineId": "uuid-000191",
+     "triggerId": null,
+     "kind": "manual",
+     "source": "test",
+     "scheduledFor": "2026-10-02T09:06:00.000Z",
+     "routineName": "Morning two",
+     "instruction": "Say hi",
+     "status": "queued",
+     "error": null,
+     "createdAt": "2026-10-02T09:06:00.000Z",
+     "updatedAt": "2026-10-02T09:06:00.000Z",
+     "ownerId": "a1",
+     "handleId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.createRun",
+    "params": {
+     "kind": "agent",
+     "routine": {
+      "id": "uuid-000191",
+      "ownerId": "a1",
+      "name": "Morning two",
+      "instruction": "Say hi"
+     },
+     "triggerId": null,
+     "start": "webhook",
+     "scheduledFor": "2026-10-02T09:07:00.000Z",
+     "runId": "uuid-000219",
+     "commandSuffix": "uuid-000218",
+     "now": "2026-10-02T09:07:00.000Z"
+    },
+    "result": {
+     "id": "uuid-000219",
+     "routineId": "uuid-000191",
+     "triggerId": null,
+     "kind": "manual",
+     "source": "webhook",
+     "scheduledFor": "2026-10-02T09:07:00.000Z",
+     "routineName": "Morning two",
+     "instruction": "Say hi",
+     "status": "queued",
+     "error": null,
+     "createdAt": "2026-10-02T09:07:00.000Z",
+     "updatedAt": "2026-10-02T09:07:00.000Z",
+     "ownerId": "a1",
+     "handleId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.attachHandle",
+    "params": {
+     "kind": "agent",
+     "runId": "uuid-000212",
+     "handleId": "d1",
+     "commandSuffix": "uuid-000221",
+     "now": "2026-10-02T09:10:00.000Z"
+    },
+    "result": {
+     "id": "uuid-000212",
+     "routineId": "uuid-000191",
+     "triggerId": "uuid-000207",
+     "kind": "scheduled",
+     "scheduledFor": "2026-10-02T07:15:00.000Z",
+     "routineName": "Morning two",
+     "instruction": "Say hi",
+     "status": "queued",
+     "error": null,
+     "createdAt": "2026-10-02T09:05:00.000Z",
+     "updatedAt": "2026-10-02T09:10:00.000Z",
+     "ownerId": "a1",
+     "handleId": "d1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.updateRunStatus",
+    "params": {
+     "kind": "agent",
+     "runId": "uuid-000212",
+     "status": "running",
+     "error": null,
+     "commandSuffix": "uuid-000223",
+     "now": "2026-10-02T09:11:00.000Z"
+    },
+    "result": {
+     "id": "uuid-000212",
+     "routineId": "uuid-000191",
+     "triggerId": "uuid-000207",
+     "kind": "scheduled",
+     "scheduledFor": "2026-10-02T07:15:00.000Z",
+     "routineName": "Morning two",
+     "instruction": "Say hi",
+     "status": "running",
+     "error": null,
+     "createdAt": "2026-10-02T09:05:00.000Z",
+     "updatedAt": "2026-10-02T09:11:00.000Z",
+     "ownerId": "a1",
+     "handleId": "d1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.updateRunStatus",
+    "params": {
+     "kind": "agent",
+     "runId": "uuid-000212",
+     "status": "running",
+     "error": null,
+     "commandSuffix": "uuid-000223",
+     "now": "2026-10-02T09:12:00.000Z"
+    },
+    "result": {
+     "id": "uuid-000212",
+     "routineId": "uuid-000191",
+     "triggerId": "uuid-000207",
+     "kind": "scheduled",
+     "scheduledFor": "2026-10-02T07:15:00.000Z",
+     "routineName": "Morning two",
+     "instruction": "Say hi",
+     "status": "running",
+     "error": null,
+     "createdAt": "2026-10-02T09:05:00.000Z",
+     "updatedAt": "2026-10-02T09:11:00.000Z",
+     "ownerId": "a1",
+     "handleId": "d1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.updateRunStatus",
+    "params": {
+     "kind": "agent",
+     "runId": "uuid-000216",
+     "status": "failed",
+     "error": "boom",
+     "commandSuffix": "uuid-000225",
+     "now": "2026-10-02T09:13:00.000Z"
+    },
+    "result": {
+     "id": "uuid-000216",
+     "routineId": "uuid-000191",
+     "triggerId": null,
+     "kind": "manual",
+     "source": "test",
+     "scheduledFor": "2026-10-02T09:06:00.000Z",
+     "routineName": "Morning two",
+     "instruction": "Say hi",
+     "status": "failed",
+     "error": "boom",
+     "createdAt": "2026-10-02T09:06:00.000Z",
+     "updatedAt": "2026-10-02T09:13:00.000Z",
+     "ownerId": "a1",
+     "handleId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.updateRunStatus",
+    "params": {
+     "kind": "agent",
+     "runId": "gone",
+     "status": "failed",
+     "error": "x",
+     "commandSuffix": "uuid-000225",
+     "now": "2026-10-02T09:13:00.000Z"
+    },
+    "result": {
+     "error": "The routine run no longer exists."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.run",
+    "params": {
+     "kind": "agent",
+     "runId": "uuid-000212"
+    },
+    "result": {
+     "id": "uuid-000212",
+     "routineId": "uuid-000191",
+     "triggerId": "uuid-000207",
+     "kind": "scheduled",
+     "scheduledFor": "2026-10-02T07:15:00.000Z",
+     "routineName": "Morning two",
+     "instruction": "Say hi",
+     "status": "running",
+     "error": null,
+     "createdAt": "2026-10-02T09:05:00.000Z",
+     "updatedAt": "2026-10-02T09:11:00.000Z",
+     "ownerId": "a1",
+     "handleId": "d1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.run",
+    "params": {
+     "kind": "agent",
+     "runId": "uuid-000219"
+    },
+    "result": {
+     "id": "uuid-000219",
+     "routineId": "uuid-000191",
+     "triggerId": null,
+     "kind": "manual",
+     "source": "webhook",
+     "scheduledFor": "2026-10-02T09:07:00.000Z",
+     "routineName": "Morning two",
+     "instruction": "Say hi",
+     "status": "queued",
+     "error": null,
+     "createdAt": "2026-10-02T09:07:00.000Z",
+     "updatedAt": "2026-10-02T09:07:00.000Z",
+     "ownerId": "a1",
+     "handleId": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.run",
+    "params": {
+     "kind": "agent",
+     "runId": "none"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.runForHandle",
+    "params": {
+     "kind": "agent",
+     "handleId": "d1"
+    },
+    "result": {
+     "id": "uuid-000212",
+     "routineId": "uuid-000191",
+     "triggerId": "uuid-000207",
+     "kind": "scheduled",
+     "scheduledFor": "2026-10-02T07:15:00.000Z",
+     "routineName": "Morning two",
+     "instruction": "Say hi",
+     "status": "running",
+     "error": null,
+     "createdAt": "2026-10-02T09:05:00.000Z",
+     "updatedAt": "2026-10-02T09:11:00.000Z",
+     "ownerId": "a1",
+     "handleId": "d1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.runForHandle",
+    "params": {
+     "kind": "agent",
+     "handleId": "nope"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.activeRuns",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000191"
+    },
+    "result": [
+     {
+      "id": "uuid-000212",
+      "routineId": "uuid-000191",
+      "triggerId": "uuid-000207",
+      "kind": "scheduled",
+      "scheduledFor": "2026-10-02T07:15:00.000Z",
+      "routineName": "Morning two",
+      "instruction": "Say hi",
+      "status": "running",
+      "error": null,
+      "createdAt": "2026-10-02T09:05:00.000Z",
+      "updatedAt": "2026-10-02T09:11:00.000Z",
+      "ownerId": "a1",
+      "handleId": "d1"
+     },
+     {
+      "id": "uuid-000219",
+      "routineId": "uuid-000191",
+      "triggerId": null,
+      "kind": "manual",
+      "source": "webhook",
+      "scheduledFor": "2026-10-02T09:07:00.000Z",
+      "routineName": "Morning two",
+      "instruction": "Say hi",
+      "status": "queued",
+      "error": null,
+      "createdAt": "2026-10-02T09:07:00.000Z",
+      "updatedAt": "2026-10-02T09:07:00.000Z",
+      "ownerId": "a1",
+      "handleId": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.listRuns",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000191",
+     "limit": 50,
+     "withSkipped": false
+    },
+    "result": [
+     {
+      "id": "uuid-000219",
+      "routineId": "uuid-000191",
+      "triggerId": null,
+      "kind": "manual",
+      "source": "webhook",
+      "scheduledFor": "2026-10-02T09:07:00.000Z",
+      "routineName": "Morning two",
+      "instruction": "Say hi",
+      "status": "queued",
+      "error": null,
+      "createdAt": "2026-10-02T09:07:00.000Z",
+      "updatedAt": "2026-10-02T09:07:00.000Z",
+      "ownerId": "a1",
+      "handleId": null
+     },
+     {
+      "id": "uuid-000216",
+      "routineId": "uuid-000191",
+      "triggerId": null,
+      "kind": "manual",
+      "source": "test",
+      "scheduledFor": "2026-10-02T09:06:00.000Z",
+      "routineName": "Morning two",
+      "instruction": "Say hi",
+      "status": "failed",
+      "error": "boom",
+      "createdAt": "2026-10-02T09:06:00.000Z",
+      "updatedAt": "2026-10-02T09:13:00.000Z",
+      "ownerId": "a1",
+      "handleId": null
+     },
+     {
+      "id": "uuid-000212",
+      "routineId": "uuid-000191",
+      "triggerId": "uuid-000207",
+      "kind": "scheduled",
+      "scheduledFor": "2026-10-02T07:15:00.000Z",
+      "routineName": "Morning two",
+      "instruction": "Say hi",
+      "status": "running",
+      "error": null,
+      "createdAt": "2026-10-02T09:05:00.000Z",
+      "updatedAt": "2026-10-02T09:11:00.000Z",
+      "ownerId": "a1",
+      "handleId": "d1"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.listRuns",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000191",
+     "limit": 2,
+     "withSkipped": true
+    },
+    "result": [
+     {
+      "id": "uuid-000219",
+      "routineId": "uuid-000191",
+      "triggerId": null,
+      "kind": "manual",
+      "source": "webhook",
+      "scheduledFor": "2026-10-02T09:07:00.000Z",
+      "routineName": "Morning two",
+      "instruction": "Say hi",
+      "status": "queued",
+      "error": null,
+      "createdAt": "2026-10-02T09:07:00.000Z",
+      "updatedAt": "2026-10-02T09:07:00.000Z",
+      "ownerId": "a1",
+      "handleId": null
+     },
+     {
+      "id": "uuid-000216",
+      "routineId": "uuid-000191",
+      "triggerId": null,
+      "kind": "manual",
+      "source": "test",
+      "scheduledFor": "2026-10-02T09:06:00.000Z",
+      "routineName": "Morning two",
+      "instruction": "Say hi",
+      "status": "failed",
+      "error": "boom",
+      "createdAt": "2026-10-02T09:06:00.000Z",
+      "updatedAt": "2026-10-02T09:13:00.000Z",
+      "ownerId": "a1",
+      "handleId": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.listRuns",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000191",
+     "limit": 0,
+     "withSkipped": false
+    },
+    "result": [
+     {
+      "id": "uuid-000219",
+      "routineId": "uuid-000191",
+      "triggerId": null,
+      "kind": "manual",
+      "source": "webhook",
+      "scheduledFor": "2026-10-02T09:07:00.000Z",
+      "routineName": "Morning two",
+      "instruction": "Say hi",
+      "status": "queued",
+      "error": null,
+      "createdAt": "2026-10-02T09:07:00.000Z",
+      "updatedAt": "2026-10-02T09:07:00.000Z",
+      "ownerId": "a1",
+      "handleId": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.pendingRuns",
+    "params": {
+     "kind": "agent"
+    },
+    "result": [
+     {
+      "id": "uuid-000219",
+      "routineId": "uuid-000191",
+      "triggerId": null,
+      "kind": "manual",
+      "source": "webhook",
+      "scheduledFor": "2026-10-02T09:07:00.000Z",
+      "routineName": "Morning two",
+      "instruction": "Say hi",
+      "status": "queued",
+      "error": null,
+      "createdAt": "2026-10-02T09:07:00.000Z",
+      "updatedAt": "2026-10-02T09:07:00.000Z",
+      "ownerId": "a1",
+      "handleId": null
+     }
+    ]
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agent_routines": [
+      {
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "name": "Morning two",
+       "instruction": "Say hi",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:20:00.000Z",
+       "last_event_sequence": 7
+      },
+      {
+       "routine_id": "uuid-000194",
+       "agent_id": "a1",
+       "name": "Hourly",
+       "instruction": "Check mail",
+       "active": 1,
+       "timezone": "Europe/Berlin",
+       "limit_policy": "skip",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:40:00.000Z",
+       "last_event_sequence": 9
+      },
+      {
+       "routine_id": "uuid-000197",
+       "agent_id": "a2",
+       "name": "Once",
+       "instruction": "Launch",
+       "active": 1,
+       "timezone": "America/New_York",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "routine_id": "uuid-000200",
+       "agent_id": "a2",
+       "name": "Every",
+       "instruction": "Poll",
+       "active": 0,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "routine_id": "w1",
+       "agent_id": "a1",
+       "name": "Hook",
+       "instruction": "On event",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T07:00:00.000Z",
+       "updated_at": "2026-10-01T07:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_routine_triggers": [
+      {
+       "trigger_id": "uuid-000196",
+       "routine_id": "uuid-000194",
+       "schedule_json": "{\"kind\":\"hourly\",\"minute\":30}",
+       "next_run_at": "2026-10-01T09:30:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:40:00.000Z",
+       "last_event_sequence": 9
+      },
+      {
+       "trigger_id": "uuid-000199",
+       "routine_id": "uuid-000197",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-20T14:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "trigger_id": "uuid-000202",
+       "routine_id": "uuid-000200",
+       "schedule_json": "{\"kind\":\"interval\",\"amount\":90,\"unit\":\"minutes\",\"anchorAt\":\"2026-10-01T00:00:00.000Z\"}",
+       "next_run_at": "2026-10-01T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "trigger_id": "uuid-000207",
+       "routine_id": "uuid-000191",
+       "schedule_json": "{\"kind\":\"weekdays\",\"time\":\"07:15\"}",
+       "next_run_at": "2026-10-02T07:15:00.000Z",
+       "created_at": "2026-10-01T08:20:00.000Z",
+       "updated_at": "2026-10-01T08:20:00.000Z",
+       "last_event_sequence": 7
+      }
+     ],
+     "projection_routine_webhooks": [
+      {
+       "routine_id": "w1",
+       "route_id": "route1",
+       "event_type": "push",
+       "filters_json": "[{\"pointer\":\"/a\",\"value\":1}]",
+       "url": "https://hooks.example/route1",
+       "created_at": "2026-10-01T07:00:00.000Z",
+       "updated_at": "2026-10-01T07:00:00.000Z"
+      }
+     ],
+     "projection_routine_runs": [
+      {
+       "run_id": "uuid-000212",
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000207",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-02T07:15:00.000Z",
+       "routine_name": "Morning two",
+       "instruction": "Say hi",
+       "delivery_id": "d1",
+       "status": "running",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T09:05:00.000Z",
+       "updated_at": "2026-10-02T09:11:00.000Z",
+       "last_event_sequence": 14
+      },
+      {
+       "run_id": "uuid-000216",
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": "test",
+       "scheduled_for": "2026-10-02T09:06:00.000Z",
+       "routine_name": "Morning two",
+       "instruction": "Say hi",
+       "delivery_id": null,
+       "status": "failed",
+       "error": "boom",
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T09:06:00.000Z",
+       "updated_at": "2026-10-02T09:13:00.000Z",
+       "last_event_sequence": 15
+      },
+      {
+       "run_id": "uuid-000219",
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": "webhook",
+       "scheduled_for": "2026-10-02T09:07:00.000Z",
+       "routine_name": "Morning two",
+       "instruction": "Say hi",
+       "delivery_id": null,
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T09:07:00.000Z",
+       "updated_at": "2026-10-02T09:07:00.000Z",
+       "last_event_sequence": 12
+      }
+     ],
+     "projection_channel_routines": [],
+     "projection_channel_routine_triggers": [],
+     "projection_channel_routine_runs": [],
+     "projection_webhook_route_revocations": [],
+     "projection_webhook_receipts": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "routine:create:uuid-000191",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"  Morning  \",\"instruction\":\"Say hi\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"09:00\"},\"runIn\":\"thread\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "routine:create:uuid-000194",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Hourly\",\"instruction\":\"Check mail\",\"active\":true,\"timezone\":\"Europe/Berlin\",\"schedule\":{\"kind\":\"hourly\",\"minute\":30},\"limitPolicy\":\"skip\",\"missedPolicy\":\"run-once\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "routine:create:uuid-000197",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000197",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Once\",\"instruction\":\"Launch\",\"active\":true,\"timezone\":\"America/New_York\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"},\"ownerId\":\"a2\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "routine:create:uuid-000200",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000200",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Every\",\"instruction\":\"Poll\",\"active\":false,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"interval\",\"amount\":90,\"unit\":\"minutes\",\"anchorAt\":\"2026-10-01T00:00:00.000Z\"},\"ownerId\":\"a2\"}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "routine:update:uuid-000191:uuid-000203",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000191\",\"name\":\"Morning two\",\"runIn\":\"chat\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 7,
+       "command_id": "routine:update:uuid-000191:uuid-000205",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000191\",\"schedule\":{\"kind\":\"weekdays\",\"time\":\"07:15\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 8,
+       "command_id": "routine:update:uuid-000194:uuid-000208",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000194\",\"active\":false,\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "routine:update:uuid-000194:uuid-000210",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000194\",\"active\":true,\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "routine-run:scheduled:uuid-000207:2026-10-02T07:15:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000212\",\"triggerId\":\"uuid-000207\",\"kind\":\"scheduled\",\"scheduledFor\":\"2026-10-02T07:15:00.000Z\"}"
+      },
+      {
+       "sequence": 11,
+       "command_id": "routine-run:manual:uuid-000191:uuid-000215",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000216\",\"triggerId\":null,\"kind\":\"manual\",\"source\":\"test\",\"scheduledFor\":\"2026-10-02T09:06:00.000Z\"}"
+      },
+      {
+       "sequence": 12,
+       "command_id": "routine-run:manual:uuid-000191:uuid-000218",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000219\",\"triggerId\":null,\"kind\":\"manual\",\"source\":\"webhook\",\"scheduledFor\":\"2026-10-02T09:07:00.000Z\"}"
+      },
+      {
+       "sequence": 13,
+       "command_id": "routine-run:update:uuid-000212:uuid-000221",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-queued",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000212\"}"
+      },
+      {
+       "sequence": 14,
+       "command_id": "routine-run:update:uuid-000212:uuid-000223",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-running",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000212\"}"
+      },
+      {
+       "sequence": 15,
+       "command_id": "routine-run:update:uuid-000216:uuid-000225",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-failed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000216\"}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.advanceTrigger",
+    "params": {
+     "kind": "agent",
+     "routineId": "uuid-000194",
+     "triggerId": "uuid-000196",
+     "nextRunAt": "2026-10-02T12:30:00.000Z",
+     "now": "2026-10-02T09:20:00.000Z"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.advanceTrigger",
+    "params": {
+     "kind": "agent",
+     "routineId": "uuid-000194",
+     "triggerId": "uuid-000196",
+     "nextRunAt": "2026-10-02T12:30:00.000Z",
+     "now": "2026-10-02T09:20:00.000Z"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.advanceTrigger",
+    "params": {
+     "kind": "agent",
+     "routineId": "uuid-000194",
+     "triggerId": "none",
+     "nextRunAt": "2026-10-02T12:30:00.000Z",
+     "now": "2026-10-02T09:20:00.000Z"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.completeTrigger",
+    "params": {
+     "kind": "agent",
+     "routineId": "uuid-000197",
+     "triggerId": "uuid-000199",
+     "now": "2026-10-02T09:30:00.000Z"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.markPausedByRun",
+    "params": {
+     "kind": "agent",
+     "routineId": "uuid-000197",
+     "scheduledFor": "2026-10-20T10:00:00.000Z",
+     "commandSuffix": "uuid-000229",
+     "now": "2026-10-02T09:31:00.000Z"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.get",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a2",
+     "routineId": "uuid-000197"
+    },
+    "result": {
+     "id": "uuid-000197",
+     "name": "Once",
+     "instruction": "Launch",
+     "active": false,
+     "timezone": "America/New_York",
+     "limitPolicy": "wait",
+     "missedPolicy": "run-once",
+     "runIn": "chat",
+     "pausedByRun": {
+      "scheduledFor": "2026-10-20T10:00:00.000Z"
+     },
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-02T09:30:00.000Z",
+     "trigger": {
+      "id": "uuid-000199",
+      "routineId": "uuid-000197",
+      "schedule": {
+       "kind": "once",
+       "date": "2026-10-20",
+       "time": "10:00"
+      },
+      "nextRunAt": "2026-10-20T14:00:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a2"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.nextDueAt",
+    "params": {
+     "kind": "agent",
+     "excluded": []
+    },
+    "result": "2026-10-02T07:15:00.000Z"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agent_routines": [
+      {
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "name": "Morning two",
+       "instruction": "Say hi",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:20:00.000Z",
+       "last_event_sequence": 7
+      },
+      {
+       "routine_id": "uuid-000194",
+       "agent_id": "a1",
+       "name": "Hourly",
+       "instruction": "Check mail",
+       "active": 1,
+       "timezone": "Europe/Berlin",
+       "limit_policy": "skip",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:40:00.000Z",
+       "last_event_sequence": 9
+      },
+      {
+       "routine_id": "uuid-000197",
+       "agent_id": "a2",
+       "name": "Once",
+       "instruction": "Launch",
+       "active": 0,
+       "timezone": "America/New_York",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-02T09:30:00.000Z",
+       "last_event_sequence": 18
+      },
+      {
+       "routine_id": "uuid-000200",
+       "agent_id": "a2",
+       "name": "Every",
+       "instruction": "Poll",
+       "active": 0,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "routine_id": "w1",
+       "agent_id": "a1",
+       "name": "Hook",
+       "instruction": "On event",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T07:00:00.000Z",
+       "updated_at": "2026-10-01T07:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_routine_triggers": [
+      {
+       "trigger_id": "uuid-000196",
+       "routine_id": "uuid-000194",
+       "schedule_json": "{\"kind\":\"hourly\",\"minute\":30}",
+       "next_run_at": "2026-10-02T12:30:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-02T09:20:00.000Z",
+       "last_event_sequence": 16
+      },
+      {
+       "trigger_id": "uuid-000199",
+       "routine_id": "uuid-000197",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-20T14:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "trigger_id": "uuid-000202",
+       "routine_id": "uuid-000200",
+       "schedule_json": "{\"kind\":\"interval\",\"amount\":90,\"unit\":\"minutes\",\"anchorAt\":\"2026-10-01T00:00:00.000Z\"}",
+       "next_run_at": "2026-10-01T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "trigger_id": "uuid-000207",
+       "routine_id": "uuid-000191",
+       "schedule_json": "{\"kind\":\"weekdays\",\"time\":\"07:15\"}",
+       "next_run_at": "2026-10-02T07:15:00.000Z",
+       "created_at": "2026-10-01T08:20:00.000Z",
+       "updated_at": "2026-10-01T08:20:00.000Z",
+       "last_event_sequence": 7
+      }
+     ],
+     "projection_routine_webhooks": [
+      {
+       "routine_id": "w1",
+       "route_id": "route1",
+       "event_type": "push",
+       "filters_json": "[{\"pointer\":\"/a\",\"value\":1}]",
+       "url": "https://hooks.example/route1",
+       "created_at": "2026-10-01T07:00:00.000Z",
+       "updated_at": "2026-10-01T07:00:00.000Z"
+      }
+     ],
+     "projection_routine_runs": [
+      {
+       "run_id": "uuid-000212",
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000207",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-02T07:15:00.000Z",
+       "routine_name": "Morning two",
+       "instruction": "Say hi",
+       "delivery_id": "d1",
+       "status": "running",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T09:05:00.000Z",
+       "updated_at": "2026-10-02T09:11:00.000Z",
+       "last_event_sequence": 14
+      },
+      {
+       "run_id": "uuid-000216",
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": "test",
+       "scheduled_for": "2026-10-02T09:06:00.000Z",
+       "routine_name": "Morning two",
+       "instruction": "Say hi",
+       "delivery_id": null,
+       "status": "failed",
+       "error": "boom",
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T09:06:00.000Z",
+       "updated_at": "2026-10-02T09:13:00.000Z",
+       "last_event_sequence": 15
+      },
+      {
+       "run_id": "uuid-000219",
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": "webhook",
+       "scheduled_for": "2026-10-02T09:07:00.000Z",
+       "routine_name": "Morning two",
+       "instruction": "Say hi",
+       "delivery_id": null,
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T09:07:00.000Z",
+       "updated_at": "2026-10-02T09:07:00.000Z",
+       "last_event_sequence": 12
+      }
+     ],
+     "projection_channel_routines": [],
+     "projection_channel_routine_triggers": [],
+     "projection_channel_routine_runs": [],
+     "projection_webhook_route_revocations": [],
+     "projection_webhook_receipts": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "routine:create:uuid-000191",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"  Morning  \",\"instruction\":\"Say hi\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"09:00\"},\"runIn\":\"thread\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "routine:create:uuid-000194",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Hourly\",\"instruction\":\"Check mail\",\"active\":true,\"timezone\":\"Europe/Berlin\",\"schedule\":{\"kind\":\"hourly\",\"minute\":30},\"limitPolicy\":\"skip\",\"missedPolicy\":\"run-once\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "routine:create:uuid-000197",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000197",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Once\",\"instruction\":\"Launch\",\"active\":true,\"timezone\":\"America/New_York\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"},\"ownerId\":\"a2\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "routine:create:uuid-000200",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000200",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Every\",\"instruction\":\"Poll\",\"active\":false,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"interval\",\"amount\":90,\"unit\":\"minutes\",\"anchorAt\":\"2026-10-01T00:00:00.000Z\"},\"ownerId\":\"a2\"}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "routine:update:uuid-000191:uuid-000203",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000191\",\"name\":\"Morning two\",\"runIn\":\"chat\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 7,
+       "command_id": "routine:update:uuid-000191:uuid-000205",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000191\",\"schedule\":{\"kind\":\"weekdays\",\"time\":\"07:15\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 8,
+       "command_id": "routine:update:uuid-000194:uuid-000208",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000194\",\"active\":false,\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "routine:update:uuid-000194:uuid-000210",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000194\",\"active\":true,\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "routine-run:scheduled:uuid-000207:2026-10-02T07:15:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000212\",\"triggerId\":\"uuid-000207\",\"kind\":\"scheduled\",\"scheduledFor\":\"2026-10-02T07:15:00.000Z\"}"
+      },
+      {
+       "sequence": 11,
+       "command_id": "routine-run:manual:uuid-000191:uuid-000215",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000216\",\"triggerId\":null,\"kind\":\"manual\",\"source\":\"test\",\"scheduledFor\":\"2026-10-02T09:06:00.000Z\"}"
+      },
+      {
+       "sequence": 12,
+       "command_id": "routine-run:manual:uuid-000191:uuid-000218",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000219\",\"triggerId\":null,\"kind\":\"manual\",\"source\":\"webhook\",\"scheduledFor\":\"2026-10-02T09:07:00.000Z\"}"
+      },
+      {
+       "sequence": 13,
+       "command_id": "routine-run:update:uuid-000212:uuid-000221",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-queued",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000212\"}"
+      },
+      {
+       "sequence": 14,
+       "command_id": "routine-run:update:uuid-000212:uuid-000223",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-running",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000212\"}"
+      },
+      {
+       "sequence": 15,
+       "command_id": "routine-run:update:uuid-000216:uuid-000225",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-failed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000216\"}"
+      },
+      {
+       "sequence": 16,
+       "command_id": "routine-trigger:advance:uuid-000196:9:2026-10-02T12:30:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000196\",\"nextRunAt\":\"2026-10-02T12:30:00.000Z\"}"
+      },
+      {
+       "sequence": 17,
+       "command_id": "routine-trigger:complete:uuid-000199",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000197",
+       "event_type": "routine.trigger-completed",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000199\"}"
+      },
+      {
+       "sequence": 18,
+       "command_id": "routine:paused-by-run:uuid-000197:uuid-000229",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000197",
+       "event_type": "routine.paused-by-run",
+       "occurred_at": null,
+       "payload_json": "{\"scheduledFor\":\"2026-10-20T10:00:00.000Z\"}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.skipOccurrences",
+    "params": {
+     "kind": "agent",
+     "routine": {
+      "id": "uuid-000194",
+      "name": "Hourly",
+      "instruction": "Check mail",
+      "active": true,
+      "timezone": "Europe/Berlin",
+      "limitPolicy": "skip",
+      "missedPolicy": "run-once",
+      "runIn": "chat",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:40:00.000Z",
+      "trigger": {
+       "id": "uuid-000196",
+       "routineId": "uuid-000194",
+       "schedule": {
+        "kind": "hourly",
+        "minute": 30
+       },
+       "nextRunAt": "2026-10-02T12:30:00.000Z",
+       "createdAt": "2026-10-01T08:00:00.000Z",
+       "updatedAt": "2026-10-02T09:20:00.000Z"
+      },
+      "ownerId": "a1"
+     },
+     "due": "2026-10-03T04:30:00.000Z",
+     "scheduledFor": "2026-10-03T07:30:00.000Z",
+     "nextRunAt": "2026-10-03T08:30:00.000Z",
+     "reason": "Waiting for the previous run",
+     "runId": "uuid-000231",
+     "now": "2026-10-03T10:00:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.skipOccurrences",
+    "params": {
+     "kind": "agent",
+     "routine": {
+      "id": "uuid-000194",
+      "name": "Hourly",
+      "instruction": "Check mail",
+      "active": true,
+      "timezone": "Europe/Berlin",
+      "limitPolicy": "skip",
+      "missedPolicy": "run-once",
+      "runIn": "chat",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:40:00.000Z",
+      "trigger": {
+       "id": "uuid-000196",
+       "routineId": "uuid-000194",
+       "schedule": {
+        "kind": "hourly",
+        "minute": 30
+       },
+       "nextRunAt": "2026-10-03T08:30:00.000Z",
+       "createdAt": "2026-10-01T08:00:00.000Z",
+       "updatedAt": "2026-10-03T10:00:00.000Z"
+      },
+      "ownerId": "a1"
+     },
+     "due": "2026-10-03T08:30:00.000Z",
+     "scheduledFor": "2026-10-03T09:30:00.000Z",
+     "nextRunAt": "2026-10-03T10:30:00.000Z",
+     "reason": "Waiting for the previous run",
+     "runId": "unused",
+     "now": "2026-10-03T11:00:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.skipOccurrences",
+    "params": {
+     "kind": "agent",
+     "routine": {
+      "id": "uuid-000194",
+      "name": "Hourly",
+      "instruction": "Check mail",
+      "active": true,
+      "timezone": "Europe/Berlin",
+      "limitPolicy": "skip",
+      "missedPolicy": "run-once",
+      "runIn": "chat",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:40:00.000Z",
+      "trigger": {
+       "id": "uuid-000196",
+       "routineId": "uuid-000194",
+       "schedule": {
+        "kind": "hourly",
+        "minute": 30
+       },
+       "nextRunAt": "2026-10-03T10:30:00.000Z",
+       "createdAt": "2026-10-01T08:00:00.000Z",
+       "updatedAt": "2026-10-03T11:00:00.000Z"
+      },
+      "ownerId": "a1"
+     },
+     "due": "2026-10-03T10:30:00.000Z",
+     "scheduledFor": "2026-10-03T10:30:00.000Z",
+     "nextRunAt": "2026-10-03T11:30:00.000Z",
+     "reason": "Different reason",
+     "runId": "uuid-000236",
+     "now": "2026-10-03T12:00:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agent_routines": [
+      {
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "name": "Morning two",
+       "instruction": "Say hi",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:20:00.000Z",
+       "last_event_sequence": 7
+      },
+      {
+       "routine_id": "uuid-000194",
+       "agent_id": "a1",
+       "name": "Hourly",
+       "instruction": "Check mail",
+       "active": 1,
+       "timezone": "Europe/Berlin",
+       "limit_policy": "skip",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:40:00.000Z",
+       "last_event_sequence": 9
+      },
+      {
+       "routine_id": "uuid-000197",
+       "agent_id": "a2",
+       "name": "Once",
+       "instruction": "Launch",
+       "active": 0,
+       "timezone": "America/New_York",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-02T09:30:00.000Z",
+       "last_event_sequence": 18
+      },
+      {
+       "routine_id": "uuid-000200",
+       "agent_id": "a2",
+       "name": "Every",
+       "instruction": "Poll",
+       "active": 0,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "routine_id": "w1",
+       "agent_id": "a1",
+       "name": "Hook",
+       "instruction": "On event",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T07:00:00.000Z",
+       "updated_at": "2026-10-01T07:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_routine_triggers": [
+      {
+       "trigger_id": "uuid-000196",
+       "routine_id": "uuid-000194",
+       "schedule_json": "{\"kind\":\"hourly\",\"minute\":30}",
+       "next_run_at": "2026-10-03T11:30:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-03T12:00:00.000Z",
+       "last_event_sequence": 24
+      },
+      {
+       "trigger_id": "uuid-000199",
+       "routine_id": "uuid-000197",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-20T14:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "trigger_id": "uuid-000202",
+       "routine_id": "uuid-000200",
+       "schedule_json": "{\"kind\":\"interval\",\"amount\":90,\"unit\":\"minutes\",\"anchorAt\":\"2026-10-01T00:00:00.000Z\"}",
+       "next_run_at": "2026-10-01T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "trigger_id": "uuid-000207",
+       "routine_id": "uuid-000191",
+       "schedule_json": "{\"kind\":\"weekdays\",\"time\":\"07:15\"}",
+       "next_run_at": "2026-10-02T07:15:00.000Z",
+       "created_at": "2026-10-01T08:20:00.000Z",
+       "updated_at": "2026-10-01T08:20:00.000Z",
+       "last_event_sequence": 7
+      }
+     ],
+     "projection_routine_webhooks": [
+      {
+       "routine_id": "w1",
+       "route_id": "route1",
+       "event_type": "push",
+       "filters_json": "[{\"pointer\":\"/a\",\"value\":1}]",
+       "url": "https://hooks.example/route1",
+       "created_at": "2026-10-01T07:00:00.000Z",
+       "updated_at": "2026-10-01T07:00:00.000Z"
+      }
+     ],
+     "projection_routine_runs": [
+      {
+       "run_id": "uuid-000212",
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000207",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-02T07:15:00.000Z",
+       "routine_name": "Morning two",
+       "instruction": "Say hi",
+       "delivery_id": "d1",
+       "status": "running",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T09:05:00.000Z",
+       "updated_at": "2026-10-02T09:11:00.000Z",
+       "last_event_sequence": 14
+      },
+      {
+       "run_id": "uuid-000216",
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": "test",
+       "scheduled_for": "2026-10-02T09:06:00.000Z",
+       "routine_name": "Morning two",
+       "instruction": "Say hi",
+       "delivery_id": null,
+       "status": "failed",
+       "error": "boom",
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T09:06:00.000Z",
+       "updated_at": "2026-10-02T09:13:00.000Z",
+       "last_event_sequence": 15
+      },
+      {
+       "run_id": "uuid-000219",
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": "webhook",
+       "scheduled_for": "2026-10-02T09:07:00.000Z",
+       "routine_name": "Morning two",
+       "instruction": "Say hi",
+       "delivery_id": null,
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T09:07:00.000Z",
+       "updated_at": "2026-10-02T09:07:00.000Z",
+       "last_event_sequence": 12
+      },
+      {
+       "run_id": "uuid-000231",
+       "routine_id": "uuid-000194",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000196",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-03T04:30:00.000Z",
+       "routine_name": "Hourly",
+       "instruction": "Check mail",
+       "delivery_id": null,
+       "status": "cancelled",
+       "error": "Waiting for the previous run",
+       "missed_count": 6,
+       "missed_until": "2026-10-03T09:30:00.000Z",
+       "created_at": "2026-10-03T10:00:00.000Z",
+       "updated_at": "2026-10-03T11:00:00.000Z",
+       "last_event_sequence": 21
+      },
+      {
+       "run_id": "uuid-000236",
+       "routine_id": "uuid-000194",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000196",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-03T10:30:00.000Z",
+       "routine_name": "Hourly",
+       "instruction": "Check mail",
+       "delivery_id": null,
+       "status": "cancelled",
+       "error": "Different reason",
+       "missed_count": 1,
+       "missed_until": null,
+       "created_at": "2026-10-03T12:00:00.000Z",
+       "updated_at": "2026-10-03T12:00:00.000Z",
+       "last_event_sequence": 23
+      }
+     ],
+     "projection_channel_routines": [],
+     "projection_channel_routine_triggers": [],
+     "projection_channel_routine_runs": [],
+     "projection_webhook_route_revocations": [],
+     "projection_webhook_receipts": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "routine:create:uuid-000191",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"  Morning  \",\"instruction\":\"Say hi\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"09:00\"},\"runIn\":\"thread\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "routine:create:uuid-000194",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Hourly\",\"instruction\":\"Check mail\",\"active\":true,\"timezone\":\"Europe/Berlin\",\"schedule\":{\"kind\":\"hourly\",\"minute\":30},\"limitPolicy\":\"skip\",\"missedPolicy\":\"run-once\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "routine:create:uuid-000197",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000197",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Once\",\"instruction\":\"Launch\",\"active\":true,\"timezone\":\"America/New_York\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"},\"ownerId\":\"a2\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "routine:create:uuid-000200",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000200",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Every\",\"instruction\":\"Poll\",\"active\":false,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"interval\",\"amount\":90,\"unit\":\"minutes\",\"anchorAt\":\"2026-10-01T00:00:00.000Z\"},\"ownerId\":\"a2\"}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "routine:update:uuid-000191:uuid-000203",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000191\",\"name\":\"Morning two\",\"runIn\":\"chat\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 7,
+       "command_id": "routine:update:uuid-000191:uuid-000205",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000191\",\"schedule\":{\"kind\":\"weekdays\",\"time\":\"07:15\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 8,
+       "command_id": "routine:update:uuid-000194:uuid-000208",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000194\",\"active\":false,\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "routine:update:uuid-000194:uuid-000210",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000194\",\"active\":true,\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "routine-run:scheduled:uuid-000207:2026-10-02T07:15:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000212\",\"triggerId\":\"uuid-000207\",\"kind\":\"scheduled\",\"scheduledFor\":\"2026-10-02T07:15:00.000Z\"}"
+      },
+      {
+       "sequence": 11,
+       "command_id": "routine-run:manual:uuid-000191:uuid-000215",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000216\",\"triggerId\":null,\"kind\":\"manual\",\"source\":\"test\",\"scheduledFor\":\"2026-10-02T09:06:00.000Z\"}"
+      },
+      {
+       "sequence": 12,
+       "command_id": "routine-run:manual:uuid-000191:uuid-000218",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000219\",\"triggerId\":null,\"kind\":\"manual\",\"source\":\"webhook\",\"scheduledFor\":\"2026-10-02T09:07:00.000Z\"}"
+      },
+      {
+       "sequence": 13,
+       "command_id": "routine-run:update:uuid-000212:uuid-000221",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-queued",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000212\"}"
+      },
+      {
+       "sequence": 14,
+       "command_id": "routine-run:update:uuid-000212:uuid-000223",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-running",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000212\"}"
+      },
+      {
+       "sequence": 15,
+       "command_id": "routine-run:update:uuid-000216:uuid-000225",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-failed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000216\"}"
+      },
+      {
+       "sequence": 16,
+       "command_id": "routine-trigger:advance:uuid-000196:9:2026-10-02T12:30:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000196\",\"nextRunAt\":\"2026-10-02T12:30:00.000Z\"}"
+      },
+      {
+       "sequence": 17,
+       "command_id": "routine-trigger:complete:uuid-000199",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000197",
+       "event_type": "routine.trigger-completed",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000199\"}"
+      },
+      {
+       "sequence": 18,
+       "command_id": "routine:paused-by-run:uuid-000197:uuid-000229",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000197",
+       "event_type": "routine.paused-by-run",
+       "occurred_at": null,
+       "payload_json": "{\"scheduledFor\":\"2026-10-20T10:00:00.000Z\"}"
+      },
+      {
+       "sequence": 19,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T04:30:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000231\",\"triggerId\":\"uuid-000196\",\"scheduledFor\":\"2026-10-03T04:30:00.000Z\",\"until\":\"2026-10-03T07:30:00.000Z\",\"count\":4}"
+      },
+      {
+       "sequence": 20,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T04:30:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000196\",\"nextRunAt\":\"2026-10-03T08:30:00.000Z\"}"
+      },
+      {
+       "sequence": 21,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T09:30:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000231\",\"triggerId\":\"uuid-000196\",\"until\":\"2026-10-03T09:30:00.000Z\",\"count\":6}"
+      },
+      {
+       "sequence": 22,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T09:30:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000196\",\"nextRunAt\":\"2026-10-03T10:30:00.000Z\"}"
+      },
+      {
+       "sequence": 23,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T10:30:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000236\",\"triggerId\":\"uuid-000196\",\"scheduledFor\":\"2026-10-03T10:30:00.000Z\",\"until\":null,\"count\":1}"
+      },
+      {
+       "sequence": 24,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T10:30:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000196\",\"nextRunAt\":\"2026-10-03T11:30:00.000Z\"}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.skippedBefore",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000194",
+     "runId": "zzzz",
+     "createdAt": "2026-10-09T23:00:00.000Z"
+    },
+    "result": {
+     "rows": [
+      {
+       "count": 1,
+       "error": "Different reason"
+      },
+      {
+       "count": 6,
+       "error": "Waiting for the previous run"
+      }
+     ],
+     "complete": true
+    }
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_routine_webhooks (routine_id, route_id, event_type, filters_json, secret_ciphertext, url, created_at, updated_at, last_event_sequence) VALUES ('w1', 'route1', 'push', '[]', 'sealed', NULL, ?, ?, 0) ON CONFLICT(routine_id) DO NOTHING",
+    "params": [
+     "2026-10-01T07:00:00.000Z",
+     "2026-10-01T07:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_webhook_receipts (receipt_id, owner_kind, routine_id, delivery_id, event_type, status, reason, run_id, received_at) VALUES ('rc1', 'agent', 'w1', 'dl1', 'push', 'ignored', 'filter', NULL, ?)",
+    "params": [
+     "2026-10-01T07:30:00.000Z"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.delete",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "w1",
+     "commandSuffix": "uuid-000239",
+     "now": "2026-10-03T13:00:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.delete",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000194",
+     "commandSuffix": "uuid-000241",
+     "now": "2026-10-03T13:00:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.delete",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "missing",
+     "commandSuffix": "x",
+     "now": "2026-10-03T13:00:00.000Z"
+    },
+    "result": {
+     "error": "This routine no longer exists."
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agent_routines": [
+      {
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "name": "Morning two",
+       "instruction": "Say hi",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:20:00.000Z",
+       "last_event_sequence": 7
+      },
+      {
+       "routine_id": "uuid-000197",
+       "agent_id": "a2",
+       "name": "Once",
+       "instruction": "Launch",
+       "active": 0,
+       "timezone": "America/New_York",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-02T09:30:00.000Z",
+       "last_event_sequence": 18
+      },
+      {
+       "routine_id": "uuid-000200",
+       "agent_id": "a2",
+       "name": "Every",
+       "instruction": "Poll",
+       "active": 0,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      }
+     ],
+     "projection_routine_triggers": [
+      {
+       "trigger_id": "uuid-000199",
+       "routine_id": "uuid-000197",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-20T14:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "trigger_id": "uuid-000202",
+       "routine_id": "uuid-000200",
+       "schedule_json": "{\"kind\":\"interval\",\"amount\":90,\"unit\":\"minutes\",\"anchorAt\":\"2026-10-01T00:00:00.000Z\"}",
+       "next_run_at": "2026-10-01T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "trigger_id": "uuid-000207",
+       "routine_id": "uuid-000191",
+       "schedule_json": "{\"kind\":\"weekdays\",\"time\":\"07:15\"}",
+       "next_run_at": "2026-10-02T07:15:00.000Z",
+       "created_at": "2026-10-01T08:20:00.000Z",
+       "updated_at": "2026-10-01T08:20:00.000Z",
+       "last_event_sequence": 7
+      }
+     ],
+     "projection_routine_webhooks": [],
+     "projection_routine_runs": [
+      {
+       "run_id": "uuid-000212",
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000207",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-02T07:15:00.000Z",
+       "routine_name": "Morning two",
+       "instruction": "Say hi",
+       "delivery_id": "d1",
+       "status": "running",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T09:05:00.000Z",
+       "updated_at": "2026-10-02T09:11:00.000Z",
+       "last_event_sequence": 14
+      },
+      {
+       "run_id": "uuid-000216",
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": "test",
+       "scheduled_for": "2026-10-02T09:06:00.000Z",
+       "routine_name": "Morning two",
+       "instruction": "Say hi",
+       "delivery_id": null,
+       "status": "failed",
+       "error": "boom",
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T09:06:00.000Z",
+       "updated_at": "2026-10-02T09:13:00.000Z",
+       "last_event_sequence": 15
+      },
+      {
+       "run_id": "uuid-000219",
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": "webhook",
+       "scheduled_for": "2026-10-02T09:07:00.000Z",
+       "routine_name": "Morning two",
+       "instruction": "Say hi",
+       "delivery_id": null,
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T09:07:00.000Z",
+       "updated_at": "2026-10-02T09:07:00.000Z",
+       "last_event_sequence": 12
+      }
+     ],
+     "projection_channel_routines": [],
+     "projection_channel_routine_triggers": [],
+     "projection_channel_routine_runs": [],
+     "projection_webhook_route_revocations": [
+      {
+       "route_id": "route1",
+       "created_at": "2026-10-03T13:00:00.000Z"
+      }
+     ],
+     "projection_webhook_receipts": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "routine:create:uuid-000191",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"  Morning  \",\"instruction\":\"Say hi\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"09:00\"},\"runIn\":\"thread\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "routine:create:uuid-000194",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Hourly\",\"instruction\":\"Check mail\",\"active\":true,\"timezone\":\"Europe/Berlin\",\"schedule\":{\"kind\":\"hourly\",\"minute\":30},\"limitPolicy\":\"skip\",\"missedPolicy\":\"run-once\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "routine:create:uuid-000197",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000197",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Once\",\"instruction\":\"Launch\",\"active\":true,\"timezone\":\"America/New_York\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"},\"ownerId\":\"a2\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "routine:create:uuid-000200",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000200",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Every\",\"instruction\":\"Poll\",\"active\":false,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"interval\",\"amount\":90,\"unit\":\"minutes\",\"anchorAt\":\"2026-10-01T00:00:00.000Z\"},\"ownerId\":\"a2\"}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "routine:update:uuid-000191:uuid-000203",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000191\",\"name\":\"Morning two\",\"runIn\":\"chat\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 7,
+       "command_id": "routine:update:uuid-000191:uuid-000205",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000191\",\"schedule\":{\"kind\":\"weekdays\",\"time\":\"07:15\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 8,
+       "command_id": "routine:update:uuid-000194:uuid-000208",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000194\",\"active\":false,\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "routine:update:uuid-000194:uuid-000210",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000194\",\"active\":true,\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "routine-run:scheduled:uuid-000207:2026-10-02T07:15:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000212\",\"triggerId\":\"uuid-000207\",\"kind\":\"scheduled\",\"scheduledFor\":\"2026-10-02T07:15:00.000Z\"}"
+      },
+      {
+       "sequence": 11,
+       "command_id": "routine-run:manual:uuid-000191:uuid-000215",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000216\",\"triggerId\":null,\"kind\":\"manual\",\"source\":\"test\",\"scheduledFor\":\"2026-10-02T09:06:00.000Z\"}"
+      },
+      {
+       "sequence": 12,
+       "command_id": "routine-run:manual:uuid-000191:uuid-000218",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000219\",\"triggerId\":null,\"kind\":\"manual\",\"source\":\"webhook\",\"scheduledFor\":\"2026-10-02T09:07:00.000Z\"}"
+      },
+      {
+       "sequence": 13,
+       "command_id": "routine-run:update:uuid-000212:uuid-000221",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-queued",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000212\"}"
+      },
+      {
+       "sequence": 14,
+       "command_id": "routine-run:update:uuid-000212:uuid-000223",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-running",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000212\"}"
+      },
+      {
+       "sequence": 15,
+       "command_id": "routine-run:update:uuid-000216:uuid-000225",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-failed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000216\"}"
+      },
+      {
+       "sequence": 16,
+       "command_id": "routine-trigger:advance:uuid-000196:9:2026-10-02T12:30:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000196\",\"nextRunAt\":\"2026-10-02T12:30:00.000Z\"}"
+      },
+      {
+       "sequence": 17,
+       "command_id": "routine-trigger:complete:uuid-000199",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000197",
+       "event_type": "routine.trigger-completed",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000199\"}"
+      },
+      {
+       "sequence": 18,
+       "command_id": "routine:paused-by-run:uuid-000197:uuid-000229",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000197",
+       "event_type": "routine.paused-by-run",
+       "occurred_at": null,
+       "payload_json": "{\"scheduledFor\":\"2026-10-20T10:00:00.000Z\"}"
+      },
+      {
+       "sequence": 19,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T04:30:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000231\",\"triggerId\":\"uuid-000196\",\"scheduledFor\":\"2026-10-03T04:30:00.000Z\",\"until\":\"2026-10-03T07:30:00.000Z\",\"count\":4}"
+      },
+      {
+       "sequence": 20,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T04:30:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000196\",\"nextRunAt\":\"2026-10-03T08:30:00.000Z\"}"
+      },
+      {
+       "sequence": 21,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T09:30:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000231\",\"triggerId\":\"uuid-000196\",\"until\":\"2026-10-03T09:30:00.000Z\",\"count\":6}"
+      },
+      {
+       "sequence": 22,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T09:30:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000196\",\"nextRunAt\":\"2026-10-03T10:30:00.000Z\"}"
+      },
+      {
+       "sequence": 23,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T10:30:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000236\",\"triggerId\":\"uuid-000196\",\"scheduledFor\":\"2026-10-03T10:30:00.000Z\",\"until\":null,\"count\":1}"
+      },
+      {
+       "sequence": 24,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T10:30:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000196\",\"nextRunAt\":\"2026-10-03T11:30:00.000Z\"}"
+      },
+      {
+       "sequence": 25,
+       "command_id": "routine:delete:w1:uuid-000239",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "w1",
+       "event_type": "routine.deleted",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 26,
+       "command_id": "routine:delete:uuid-000194:uuid-000241",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.deleted",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"a1\"}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.create",
+    "params": {
+     "kind": "channel",
+     "ownerId": "c1",
+     "routineId": "uuid-000243",
+     "triggerId": "uuid-000245",
+     "now": "2026-10-03T14:00:00.000Z",
+     "name": "Standup",
+     "instruction": "Summarize",
+     "active": true,
+     "timezone": "UTC",
+     "schedule": {
+      "kind": "daily",
+      "time": "15:00"
+     },
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "payload": {
+      "name": "Standup",
+      "instruction": "Summarize",
+      "active": true,
+      "timezone": "UTC",
+      "schedule": {
+       "kind": "daily",
+       "time": "15:00"
+      },
+      "ownerId": "c1"
+     }
+    },
+    "result": {
+     "id": "uuid-000243",
+     "name": "Standup",
+     "instruction": "Summarize",
+     "active": true,
+     "timezone": "UTC",
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "createdAt": "2026-10-03T14:00:00.000Z",
+     "updatedAt": "2026-10-03T14:00:00.000Z",
+     "trigger": {
+      "id": "uuid-000245",
+      "routineId": "uuid-000243",
+      "schedule": {
+       "kind": "daily",
+       "time": "15:00"
+      },
+      "nextRunAt": "2026-10-03T15:00:00.000Z",
+      "createdAt": "2026-10-03T14:00:00.000Z",
+      "updatedAt": "2026-10-03T14:00:00.000Z"
+     },
+     "ownerId": "c1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.list",
+    "params": {
+     "kind": "channel",
+     "ownerId": "c1"
+    },
+    "result": [
+     {
+      "id": "uuid-000243",
+      "name": "Standup",
+      "instruction": "Summarize",
+      "active": true,
+      "timezone": "UTC",
+      "limitPolicy": "wait",
+      "missedPolicy": "skip",
+      "createdAt": "2026-10-03T14:00:00.000Z",
+      "updatedAt": "2026-10-03T14:00:00.000Z",
+      "trigger": {
+       "id": "uuid-000245",
+       "routineId": "uuid-000243",
+       "schedule": {
+        "kind": "daily",
+        "time": "15:00"
+       },
+       "nextRunAt": "2026-10-03T15:00:00.000Z",
+       "createdAt": "2026-10-03T14:00:00.000Z",
+       "updatedAt": "2026-10-03T14:00:00.000Z"
+      },
+      "ownerId": "c1"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.due",
+    "params": {
+     "kind": "channel",
+     "now": "2026-10-04T15:00:00.000Z",
+     "excluded": []
+    },
+    "result": [
+     {
+      "routine": {
+       "id": "uuid-000243",
+       "name": "Standup",
+       "instruction": "Summarize",
+       "active": true,
+       "timezone": "UTC",
+       "limitPolicy": "wait",
+       "missedPolicy": "skip",
+       "createdAt": "2026-10-03T14:00:00.000Z",
+       "updatedAt": "2026-10-03T14:00:00.000Z",
+       "trigger": {
+        "id": "uuid-000245",
+        "routineId": "uuid-000243",
+        "schedule": {
+         "kind": "daily",
+         "time": "15:00"
+        },
+        "nextRunAt": "2026-10-03T15:00:00.000Z",
+        "createdAt": "2026-10-03T14:00:00.000Z",
+        "updatedAt": "2026-10-03T14:00:00.000Z"
+       },
+       "ownerId": "c1"
+      },
+      "triggerId": "uuid-000245",
+      "nextRunAt": "2026-10-03T15:00:00.000Z",
+      "schedule": {
+       "kind": "daily",
+       "time": "15:00"
+      }
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.createRun",
+    "params": {
+     "kind": "channel",
+     "routine": {
+      "id": "uuid-000243",
+      "ownerId": "c1",
+      "name": "Standup",
+      "instruction": "Summarize"
+     },
+     "triggerId": "uuid-000245",
+     "start": "scheduled",
+     "scheduledFor": "2026-10-04T15:00:00.000Z",
+     "runId": "uuid-000246",
+     "commandSuffix": "unused",
+     "now": "2026-10-04T15:00:00.000Z"
+    },
+    "result": {
+     "id": "uuid-000246",
+     "routineId": "uuid-000243",
+     "triggerId": "uuid-000245",
+     "kind": "scheduled",
+     "scheduledFor": "2026-10-04T15:00:00.000Z",
+     "routineName": "Standup",
+     "instruction": "Summarize",
+     "error": null,
+     "createdAt": "2026-10-04T15:00:00.000Z",
+     "updatedAt": "2026-10-04T15:00:00.000Z",
+     "ownerId": "c1",
+     "handleId": null,
+     "status": "queued"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.attachHandle",
+    "params": {
+     "kind": "channel",
+     "runId": "uuid-000246",
+     "handleId": "msg1",
+     "commandSuffix": "uuid-000248",
+     "now": "2026-10-04T15:01:00.000Z"
+    },
+    "result": {
+     "id": "uuid-000246",
+     "routineId": "uuid-000243",
+     "triggerId": "uuid-000245",
+     "kind": "scheduled",
+     "scheduledFor": "2026-10-04T15:00:00.000Z",
+     "routineName": "Standup",
+     "instruction": "Summarize",
+     "error": null,
+     "createdAt": "2026-10-04T15:00:00.000Z",
+     "updatedAt": "2026-10-04T15:01:00.000Z",
+     "ownerId": "c1",
+     "handleId": "msg1",
+     "status": "queued"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.activeRuns",
+    "params": {
+     "kind": "channel",
+     "ownerId": "c1",
+     "routineId": "uuid-000243"
+    },
+    "result": [
+     {
+      "id": "uuid-000246",
+      "routineId": "uuid-000243",
+      "triggerId": "uuid-000245",
+      "kind": "scheduled",
+      "scheduledFor": "2026-10-04T15:00:00.000Z",
+      "routineName": "Standup",
+      "instruction": "Summarize",
+      "error": null,
+      "createdAt": "2026-10-04T15:00:00.000Z",
+      "updatedAt": "2026-10-04T15:01:00.000Z",
+      "ownerId": "c1",
+      "handleId": "msg1",
+      "status": "queued"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.nextDueAt",
+    "params": {
+     "kind": "channel",
+     "excluded": []
+    },
+    "result": "2026-10-03T15:00:00.000Z"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agent_routines": [
+      {
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "name": "Morning two",
+       "instruction": "Say hi",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:20:00.000Z",
+       "last_event_sequence": 7
+      },
+      {
+       "routine_id": "uuid-000197",
+       "agent_id": "a2",
+       "name": "Once",
+       "instruction": "Launch",
+       "active": 0,
+       "timezone": "America/New_York",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-02T09:30:00.000Z",
+       "last_event_sequence": 18
+      },
+      {
+       "routine_id": "uuid-000200",
+       "agent_id": "a2",
+       "name": "Every",
+       "instruction": "Poll",
+       "active": 0,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      }
+     ],
+     "projection_routine_triggers": [
+      {
+       "trigger_id": "uuid-000199",
+       "routine_id": "uuid-000197",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-20T14:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "trigger_id": "uuid-000202",
+       "routine_id": "uuid-000200",
+       "schedule_json": "{\"kind\":\"interval\",\"amount\":90,\"unit\":\"minutes\",\"anchorAt\":\"2026-10-01T00:00:00.000Z\"}",
+       "next_run_at": "2026-10-01T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "trigger_id": "uuid-000207",
+       "routine_id": "uuid-000191",
+       "schedule_json": "{\"kind\":\"weekdays\",\"time\":\"07:15\"}",
+       "next_run_at": "2026-10-02T07:15:00.000Z",
+       "created_at": "2026-10-01T08:20:00.000Z",
+       "updated_at": "2026-10-01T08:20:00.000Z",
+       "last_event_sequence": 7
+      }
+     ],
+     "projection_routine_webhooks": [],
+     "projection_routine_runs": [
+      {
+       "run_id": "uuid-000212",
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000207",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-02T07:15:00.000Z",
+       "routine_name": "Morning two",
+       "instruction": "Say hi",
+       "delivery_id": "d1",
+       "status": "running",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T09:05:00.000Z",
+       "updated_at": "2026-10-02T09:11:00.000Z",
+       "last_event_sequence": 14
+      },
+      {
+       "run_id": "uuid-000216",
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": "test",
+       "scheduled_for": "2026-10-02T09:06:00.000Z",
+       "routine_name": "Morning two",
+       "instruction": "Say hi",
+       "delivery_id": null,
+       "status": "failed",
+       "error": "boom",
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T09:06:00.000Z",
+       "updated_at": "2026-10-02T09:13:00.000Z",
+       "last_event_sequence": 15
+      },
+      {
+       "run_id": "uuid-000219",
+       "routine_id": "uuid-000191",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": "webhook",
+       "scheduled_for": "2026-10-02T09:07:00.000Z",
+       "routine_name": "Morning two",
+       "instruction": "Say hi",
+       "delivery_id": null,
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T09:07:00.000Z",
+       "updated_at": "2026-10-02T09:07:00.000Z",
+       "last_event_sequence": 12
+      }
+     ],
+     "projection_channel_routines": [
+      {
+       "routine_id": "uuid-000243",
+       "channel_id": "c1",
+       "name": "Standup",
+       "instruction": "Summarize",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "created_at": "2026-10-03T14:00:00.000Z",
+       "updated_at": "2026-10-03T14:00:00.000Z",
+       "last_event_sequence": 27
+      }
+     ],
+     "projection_channel_routine_triggers": [
+      {
+       "trigger_id": "uuid-000245",
+       "routine_id": "uuid-000243",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"15:00\"}",
+       "next_run_at": "2026-10-03T15:00:00.000Z",
+       "created_at": "2026-10-03T14:00:00.000Z",
+       "updated_at": "2026-10-03T14:00:00.000Z",
+       "last_event_sequence": 27
+      }
+     ],
+     "projection_channel_routine_runs": [
+      {
+       "run_id": "uuid-000246",
+       "routine_id": "uuid-000243",
+       "channel_id": "c1",
+       "trigger_id": "uuid-000245",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-04T15:00:00.000Z",
+       "routine_name": "Standup",
+       "instruction": "Summarize",
+       "request_message_id": "msg1",
+       "status": "queued",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-04T15:00:00.000Z",
+       "updated_at": "2026-10-04T15:01:00.000Z",
+       "last_event_sequence": 29
+      }
+     ],
+     "projection_webhook_route_revocations": [
+      {
+       "route_id": "route1",
+       "created_at": "2026-10-03T13:00:00.000Z"
+      }
+     ],
+     "projection_webhook_receipts": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"},{\"id\":\"a2\",\"name\":\"Beta\",\"model\":\"gpt-5\",\"threadId\":\"th2\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "routine:create:uuid-000191",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"  Morning  \",\"instruction\":\"Say hi\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"09:00\"},\"runIn\":\"thread\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "routine:create:uuid-000194",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Hourly\",\"instruction\":\"Check mail\",\"active\":true,\"timezone\":\"Europe/Berlin\",\"schedule\":{\"kind\":\"hourly\",\"minute\":30},\"limitPolicy\":\"skip\",\"missedPolicy\":\"run-once\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "routine:create:uuid-000197",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000197",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Once\",\"instruction\":\"Launch\",\"active\":true,\"timezone\":\"America/New_York\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"},\"ownerId\":\"a2\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "routine:create:uuid-000200",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000200",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Every\",\"instruction\":\"Poll\",\"active\":false,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"interval\",\"amount\":90,\"unit\":\"minutes\",\"anchorAt\":\"2026-10-01T00:00:00.000Z\"},\"ownerId\":\"a2\"}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "routine:update:uuid-000191:uuid-000203",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000191\",\"name\":\"Morning two\",\"runIn\":\"chat\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 7,
+       "command_id": "routine:update:uuid-000191:uuid-000205",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000191\",\"schedule\":{\"kind\":\"weekdays\",\"time\":\"07:15\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 8,
+       "command_id": "routine:update:uuid-000194:uuid-000208",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000194\",\"active\":false,\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "routine:update:uuid-000194:uuid-000210",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.updated",
+       "occurred_at": null,
+       "payload_json": "{\"routineId\":\"uuid-000194\",\"active\":true,\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "routine-run:scheduled:uuid-000207:2026-10-02T07:15:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000212\",\"triggerId\":\"uuid-000207\",\"kind\":\"scheduled\",\"scheduledFor\":\"2026-10-02T07:15:00.000Z\"}"
+      },
+      {
+       "sequence": 11,
+       "command_id": "routine-run:manual:uuid-000191:uuid-000215",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000216\",\"triggerId\":null,\"kind\":\"manual\",\"source\":\"test\",\"scheduledFor\":\"2026-10-02T09:06:00.000Z\"}"
+      },
+      {
+       "sequence": 12,
+       "command_id": "routine-run:manual:uuid-000191:uuid-000218",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000219\",\"triggerId\":null,\"kind\":\"manual\",\"source\":\"webhook\",\"scheduledFor\":\"2026-10-02T09:07:00.000Z\"}"
+      },
+      {
+       "sequence": 13,
+       "command_id": "routine-run:update:uuid-000212:uuid-000221",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-queued",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000212\"}"
+      },
+      {
+       "sequence": 14,
+       "command_id": "routine-run:update:uuid-000212:uuid-000223",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-running",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000212\"}"
+      },
+      {
+       "sequence": 15,
+       "command_id": "routine-run:update:uuid-000216:uuid-000225",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000191",
+       "event_type": "routine.run-failed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000216\"}"
+      },
+      {
+       "sequence": 16,
+       "command_id": "routine-trigger:advance:uuid-000196:9:2026-10-02T12:30:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000196\",\"nextRunAt\":\"2026-10-02T12:30:00.000Z\"}"
+      },
+      {
+       "sequence": 17,
+       "command_id": "routine-trigger:complete:uuid-000199",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000197",
+       "event_type": "routine.trigger-completed",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000199\"}"
+      },
+      {
+       "sequence": 18,
+       "command_id": "routine:paused-by-run:uuid-000197:uuid-000229",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000197",
+       "event_type": "routine.paused-by-run",
+       "occurred_at": null,
+       "payload_json": "{\"scheduledFor\":\"2026-10-20T10:00:00.000Z\"}"
+      },
+      {
+       "sequence": 19,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T04:30:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000231\",\"triggerId\":\"uuid-000196\",\"scheduledFor\":\"2026-10-03T04:30:00.000Z\",\"until\":\"2026-10-03T07:30:00.000Z\",\"count\":4}"
+      },
+      {
+       "sequence": 20,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T04:30:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000196\",\"nextRunAt\":\"2026-10-03T08:30:00.000Z\"}"
+      },
+      {
+       "sequence": 21,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T09:30:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000231\",\"triggerId\":\"uuid-000196\",\"until\":\"2026-10-03T09:30:00.000Z\",\"count\":6}"
+      },
+      {
+       "sequence": 22,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T09:30:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000196\",\"nextRunAt\":\"2026-10-03T10:30:00.000Z\"}"
+      },
+      {
+       "sequence": 23,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T10:30:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000236\",\"triggerId\":\"uuid-000196\",\"scheduledFor\":\"2026-10-03T10:30:00.000Z\",\"until\":null,\"count\":1}"
+      },
+      {
+       "sequence": 24,
+       "command_id": "routine-trigger:skipped:uuid-000196:2026-10-03T10:30:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000196\",\"nextRunAt\":\"2026-10-03T11:30:00.000Z\"}"
+      },
+      {
+       "sequence": 25,
+       "command_id": "routine:delete:w1:uuid-000239",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "w1",
+       "event_type": "routine.deleted",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 26,
+       "command_id": "routine:delete:uuid-000194:uuid-000241",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000194",
+       "event_type": "routine.deleted",
+       "occurred_at": null,
+       "payload_json": "{\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 27,
+       "command_id": "channel-routine:create:uuid-000243",
+       "aggregate_type": "channel-routine",
+       "aggregate_id": "uuid-000243",
+       "event_type": "channel-routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"Standup\",\"instruction\":\"Summarize\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"15:00\"},\"ownerId\":\"c1\"}"
+      },
+      {
+       "sequence": 28,
+       "command_id": "channel-routine-run:scheduled:uuid-000245:2026-10-04T15:00:00.000Z",
+       "aggregate_type": "channel-routine-run",
+       "aggregate_id": "uuid-000243",
+       "event_type": "channel-routine.run-created",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000246\",\"triggerId\":\"uuid-000245\",\"kind\":\"scheduled\",\"scheduledFor\":\"2026-10-04T15:00:00.000Z\"}"
+      },
+      {
+       "sequence": 29,
+       "command_id": "channel-routine-run:update:uuid-000246:uuid-000248",
+       "aggregate_type": "channel-routine-run",
+       "aggregate_id": "uuid-000243",
+       "event_type": "channel-routine.run-queued",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000246\"}"
+      }
+     ]
+    }
+   }
+  ]
  }
 ]

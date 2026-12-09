@@ -43,6 +43,29 @@ pub const METHODS: &[&str] = &[
     "db:roster.latest",
     "db:roster.replace",
     "db:roster.hardDelete",
+    "db:routines.list",
+    "db:routines.listRecords",
+    "db:routines.get",
+    "db:routines.getRecord",
+    "db:routines.run",
+    "db:routines.runForHandle",
+    "db:routines.listRuns",
+    "db:routines.activeRuns",
+    "db:routines.pendingRuns",
+    "db:routines.skippedBefore",
+    "db:routines.due",
+    "db:routines.nextDueAt",
+    "db:routines.create",
+    "db:routines.update",
+    "db:routines.delete",
+    "db:routines.advanceTrigger",
+    "db:routines.completeTrigger",
+    "db:routines.markPausedByRun",
+    "db:routines.createRun",
+    "db:routines.attachHandle",
+    "db:routines.updateRunStatus",
+    "db:routines.skipOccurrences",
+    "db:routines.recordMissed",
     "db:threads.saveSummary",
     "db:threads.latestSummary",
     "db:threads.pinnedMessages",
@@ -143,6 +166,7 @@ pub struct Areas {
     pub roster: bool,
     pub usage: bool,
     pub threads: bool,
+    pub routines: bool,
 }
 
 fn flag_on(value: Option<String>) -> bool {
@@ -150,7 +174,7 @@ fn flag_on(value: Option<String>) -> bool {
 }
 
 impl Areas {
-    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true };
+    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true, routines: true };
 
     pub fn from_env() -> Self {
         let read = |name: &str| flag_on(std::env::var(name).ok());
@@ -159,11 +183,12 @@ impl Areas {
             roster: read("CODEBOT_RUST_DB_ROSTER"),
             usage: read("CODEBOT_RUST_DB_USAGE"),
             threads: read("CODEBOT_RUST_DB_THREADS"),
+            routines: read("CODEBOT_RUST_DB_ROUTINES"),
         }
     }
 
     pub fn any(&self) -> bool {
-        self.memory || self.roster || self.usage || self.threads
+        self.memory || self.roster || self.usage || self.threads || self.routines
     }
 
     pub fn allows(&self, method: &str) -> bool {
@@ -172,6 +197,7 @@ impl Areas {
             Some("roster") => self.roster,
             Some("usage") => self.usage,
             Some("threads") => self.threads,
+            Some("routines") => self.routines,
             _ => method == "db:init",
         }
     }
@@ -316,6 +342,7 @@ impl MainDb {
             Some(("roster", op)) => roster_call(db, op, input),
             Some(("usage", op)) => usage_call(db, op, input),
             Some(("threads", op)) => threads_call(db, op, input),
+            Some(("routines", op)) => crate::routines::call(db, op, input).map_err(EndpointError::from),
             _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method {method}"), reason: None }),
         }
     }
