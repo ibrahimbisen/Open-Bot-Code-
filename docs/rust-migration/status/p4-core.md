@@ -34,6 +34,14 @@
 - Cargo.lock NOT committed this round: the working-copy lock holds p4-remote's uncommitted `image` dep (crates/remote/Cargo.toml uncommitted); committing the lock alone would not match HEAD. Commit it after p4-remote commits its Cargo.toml.
 - `cargo check --workspace`: passes (all crates, including browser and remote with their uncommitted edits). `cargo test -p codebot-core -p codebot-tauri-shell`: pass. rust-bridge vitest (Node 24): 25 files pass; 1 failure, `db-threads.test.ts` (p4-db: JSON key order of the summary event payload, TS vs Rust).
 
+## Done (fifth run, 2026-12-08)
+- Decision recorded: custom ACP agents use the Rust ACP facade. Checked `src/backend/provider-drivers.ts` `acpClient()`: facade first (flag pair `CODEBOT_RUST_PROVIDERS` + `CODEBOT_RUST_ACP_FACADE`, provider `acp` only; a null facade falls through), then the direct pipe (`rustProvidersEnabled`), then the TS client. This is exactly the requested order; no change needed in p3-providers' file. `flags-routing.test.ts` now covers facade / pipe / TS (plus facade-without-providers = TS, remote and team off). Commit 690739581a.
+- Decision recorded: `CODEBOT_RUST_REMOTE` stays off, no default changed.
+- Routing of newly ready parts: p4-team's dispatch is ready, so core registers `team:*` (12 names in `domain_endpoints.rs` `TEAM_METHODS`; `codebot-team` dep; hidden from the renderer; test `team_methods_are_registered_and_answer`). Commit c4c004909e. Nothing else is newly ready: browser (45%, no call sites switched, flag `CODEBOT_RUST_BROWSER` off), workflows (stateless only, `workflows:*` already registered), db per-area routing is p4-db's own, services has no real-path endpoint. Request for p4-team: add `pub const METHODS` to `crates/team/src/dispatch.rs`; core can then drop its mirrored list. The TS `team.ts` adapter still spawns `team-probe`; switching it to the bridge client is p4-team's file.
+- Cargo.lock committed alone (35c86f46ee): includes `image` (remote, Cargo.toml committed in e6b9b6892b), browser `url` and `rand` (committed earlier, no diff against HEAD), `codebot-team` in core. All crate Cargo.toml files are clean in git.
+- `cargo check --workspace`: passes. `cargo test -p codebot-core -p codebot-tauri-shell`: pass (core unit 3 + 1 ignored, registry 2, runtime_wire 1, shell 1).
+- rust-bridge vitest (Node 24): 28 files pass, 1 skipped; 1 failure, `browser.test.ts` "limits agent tabs, closes the least used and explains why" (p4-browser's test, not mine). db-threads and providers tests passed this run.
+
 ## Open
 - `crates/core/Cargo.toml`, `src/lib.rs` and `src/db_endpoints.rs` carry p4-db's uncommitted `db:*` registration (and `codebot-db` dep); it depends on uncommitted files in crates/db. I committed only my own lines. p4-db should commit those together with `crates/db/src/endpoints.rs`.
 - Team methods are not registered in core (team dispatch has no method list yet, crate in flux). Remote and browser keep their own hosts.
