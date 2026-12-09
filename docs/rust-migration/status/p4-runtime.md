@@ -288,3 +288,11 @@ Conformance: `tools/record-conversation-runtime.ts` drives the REAL TS `Conversa
 Known differences, by design: snapshots are values (callers use `edit_snapshot` plus a `Target`, or `emit_detached` for an object built elsewhere); no `WeakRef` (an evicted snapshot is reloaded from storage); the unstored-sends warning counter is not kept (it only logs). No `runtime:*` method and no adapter wiring (stateful, flag stays off).
 
 The total-limit replay in `tests/snapshot_cache.rs` now replays one scenario by default (about 14 s for the whole file instead of 46 s); `SNAPSHOT_CACHE_FULL=1` replays all three.
+
+## Twenty-fifth pass: scheduler extras (partly)
+
+`crates/runtime/src/routine_extras.rs`, against `RoutinePorts`, recorded from the real `RoutineScheduler` on the real SQLite store and replayed in `tests/routine_scheduler.rs` (fixture now 334 scenarios, 0.84 MB): `test_routine`, `run_with_payload` (script event wrapper text, trim, run creation with no trigger, `enqueue_run`), `duplicate`, `pause_for_agents_hidden_before_work`, `enqueue_handoff`, `mark_needs_attention`, `mark_running_for_turn`, `runs_turn` (a failed write is reported as `delivery_reconciliation_pending` and tried once more right after, where the TS uses a microtask). New port methods (all in the trait, doc-commented): `deletion_in_progress` (default false), `delivery_for_turn`, `duplicate`, `pause_hidden`, `hidden_agent_ids`, `find_agent`, `emit_agents_changed`; `create_run` now takes `Option<&str>` as trigger id (None for manual runs). New text key `error.backend.routineWaitForAgent` in `src/data/scheduler.json`. Mapping to p4-db: `duplicate` is a loop of `create` (db:routines.save), `pause_hidden` is `db:routines.pauseHiddenAgents`, `delivery_for_turn` is the mailbox query `findDeliveryByTurn`.
+
+Recording limit: the fake database does not roll back a failed conversation write, so the retry of a failed interaction transition sees the status already changed and stops; the retry that does the second write is covered by the logic but not by a recorded case.
+
+Not done (listed exactly): `delete` (cancel queued deliveries, mailbox `restorePersistedState` on rollback, deletion-agents guard, `routineDeleted` hook) and `handleTool` (argument parsing for list/create/update/delete/test routine and the webhook routine tools). Both are large and need their own recorder pass.

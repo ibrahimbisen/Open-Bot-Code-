@@ -19,6 +19,7 @@ pub mod queues;
 pub mod quiet_runs;
 pub mod read_gate;
 pub mod redaction;
+pub mod routine_extras;
 pub mod routine_ops;
 pub mod routine_scheduler;
 pub mod routine_timer;

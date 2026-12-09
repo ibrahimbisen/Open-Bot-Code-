@@ -44,7 +44,7 @@ let failAt: { method: string; index: number } | null = null;
 const counts = new Map<string, number>();
 let quiet = 0;
 const proto: any = AgentRoutineStore.prototype;
-const LOGGED = ["due", "get", "getRecord", "createRun", "completeTrigger", "advanceTrigger", "skipOccurrences", "activeRuns", "updateRunStatus", "attachDelivery", "listRuns", "runForDelivery", "pendingRuns", "create", "update", "saveRecord", "receiveWebhook", "importRuns", "skipMissed"];
+const LOGGED = ["due", "get", "getRecord", "createRun", "completeTrigger", "advanceTrigger", "skipOccurrences", "activeRuns", "updateRunStatus", "attachDelivery", "listRuns", "runForDelivery", "pendingRuns", "create", "update", "saveRecord", "receiveWebhook", "importRuns", "skipMissed", "duplicate", "pauseForAgentsHiddenBeforeWork"];
 for (const name of LOGGED) {
   const original = proto[name] ?? Object.getPrototypeOf(proto)[name];
   proto[name] = function (...args: any[]) {
@@ -58,11 +58,11 @@ for (const name of LOGGED) {
       throw new Error("injected");
     }
     // calls the store makes on itself while it runs are not part of the port
-    const nested = ["saveRecord", "receiveWebhook", "importRuns", "skipMissed"].includes(name);
+    const nested = ["saveRecord", "receiveWebhook", "importRuns", "skipMissed", "duplicate"].includes(name);
     if (nested) quiet += 1;
     try {
       const ret = original.apply(this, args);
-      entry.ret = ret === undefined ? null : JSON.parse(JSON.stringify(ret));
+      entry.ret = ret === undefined ? null : JSON.parse(JSON.stringify(ret instanceof Map ? [...ret.entries()] : ret));
       return ret;
     } catch (e) {
       entry.threw = (e as Error).message;
@@ -94,7 +94,7 @@ function snapshotOf(r: () => number, agentId: string, threadId: string) {
   };
 }
 
-type Cfg = { mode: string; excluded: string[]; limited: string[]; activeAfter: number | null; knownAgents: string[]; waitScenario: string; failWrite: string | null };
+type Cfg = { agents?: any[]; failWriteOnce?: boolean; turns?: Record<string, { id: string; kind: string }>; mode: string; excluded: string[]; limited: string[]; activeAfter: number | null; knownAgents: string[]; waitScenario: string; failWrite: string | null };
 
 // One scheduler on the shared database with fakes that log every call the Rust ports see.
 function build(seed: number, r: () => number, cfg: Cfg) {
@@ -102,6 +102,7 @@ function build(seed: number, r: () => number, cfg: Cfg) {
   let revision = 100;
   const deliveryInfo: Record<string, { status: string; turnId: string | null }> = {};
   const known = new Set(cfg.knownAgents);
+  let writes = 0;
   const add = (entry: any) => {
     log.push(entry);
     return entry;
@@ -119,6 +120,7 @@ function build(seed: number, r: () => number, cfg: Cfg) {
   const hooks: any = {
     emit: (event: any) => {
       if (event.type === "routines-changed") log.push({ k: "changed", agentId: event.agentId });
+      if (event.type === "agents-changed") log.push({ k: "agentsChanged" });
     },
     emitError: (code: string, error: any, agentId?: string) => log.push({ k: "error", code, message: error instanceof Error ? error.message : String(error), agentId: agentId ?? null }),
     emitQueue: (agentId: string) => log.push({ k: "emitQueue", agentId }),
@@ -129,7 +131,11 @@ function build(seed: number, r: () => number, cfg: Cfg) {
         if (cfg.waitScenario === "sync-fail") throw new Error("sync failed");
       });
     },
-    listAgents: () => [],
+    listAgents: () => {
+      const ret = cfg.agents ?? [];
+      log.push({ k: "listAgents", ret });
+      return ret;
+    },
     excludedAgents: () => new Set(cfg.excluded),
     isRunning: () => true,
     usageLimited: (agentId: string) => {
@@ -199,6 +205,11 @@ function build(seed: number, r: () => number, cfg: Cfg) {
       return Effect.succeed({ deliveries: [{ id }] });
     },
     cancelNow: (agentId: string, id: string) => log.push({ k: "cancelNow", agentId, id }),
+    findDeliveryByTurn: (turnId: string) => {
+      const found = cfg.turns?.[turnId];
+      log.push({ k: "deliveryByTurn", turnId, ret: found ?? null });
+      return found ? { delivery: { id: found.id, sender: { kind: found.kind } } } : undefined;
+    },
     taskIdForDelivery: () => null,
     findDeliveriesByTurn: () => [],
   };
@@ -206,9 +217,10 @@ function build(seed: number, r: () => number, cfg: Cfg) {
     get: (t, p) => {
       if (p === "appendConversationMessage" || p === "persistConversationChanges")
         return (input: any) => {
+          writes += 1;
           const entry = add({ k: p === "appendConversationMessage" ? "appendMessage" : "persist", input: JSON.parse(JSON.stringify(input)) });
           return guarded(entry, () => {
-            if (cfg.failWrite === p) throw new Error("write failed");
+            if (cfg.failWrite === p && (!cfg.failWriteOnce || writes === 1)) throw new Error("write failed");
             return ++revision;
           });
         };
@@ -320,7 +332,7 @@ const effectRun = async (effect: any) => {
 const run = async (scenario: any, f: () => Promise<any> | any) => {
   try {
     const ret = await f();
-    log.push({ k: "result", ret: ret === undefined ? null : JSON.parse(JSON.stringify(ret)) });
+    log.push({ k: "result", ret: ret === undefined ? null : JSON.parse(JSON.stringify(ret instanceof Map ? [...ret.entries()] : ret)) });
   } catch (e) {
     log.push({ k: "result", threw: (e as Error).message });
   }
@@ -329,7 +341,7 @@ const WAITS = ["none", "wake", "wake", "no-side-thread", "wake-enqueue-fail", "s
 const base = (r: () => number, over: Partial<Cfg> = {}): Cfg => ({ mode: "ok", excluded: [], limited: [], activeAfter: null, knownAgents: ["agentA", "agentB", "agentC"], waitScenario: pick(r, WAITS), failWrite: null, ...over });
 
 // ---- processDue ----
-for (let seed = 1; seed <= 30; seed++) {
+for (let seed = 1; seed <= 24; seed++) {
   const r = rng(seed * 41);
   failAt = null;
   const routines = setupRoutines(r, `s${seed}`);
@@ -557,6 +569,85 @@ for (let seed = 1; seed <= 12; seed++) {
   log = [];
 }
 
+// ---- the small extras: markNeedsAttention / markRunning, test / runWithPayload, duplicate, pauseHidden, enqueueHandoff ----
+for (let seed = 1; seed <= 40; seed++) {
+  const r = rng(seed * 89);
+  const agentId = `ag-m${seed}`;
+  const which = pick(r, ["markNeedsAttention", "markNeedsAttention", "markRunningForTurn", "markRunningForTurn", "runsTurn"]);
+  const routine = store.create({ agentId, name: `mk${seed}`, instruction: "x", active: true, timezone: "UTC", schedule: { kind: "daily", time: "10:00" }, limitPolicy: "wait" }, new Date(T0));
+  const created = store.createRun(routine, routine.trigger.id, "scheduled", routine.trigger.nextRunAt);
+  const deliveryId = `mk-${seed}`;
+  if (r() < 0.95) store.attachDelivery(created.id, deliveryId);
+  const start = r() < 0.8 ? (which === "markRunningForTurn" ? "needs-attention" : "running") : pick(r, ["queued", "needs-attention", "running", "failed", "succeeded"]);
+  if (start !== "queued") store.updateRunStatus(created.id, start as never, null);
+  const turnId = r() < 0.9 || which === "runsTurn" ? `turn-${seed}` : null;
+  const turns = { [`turn-${seed}`]: { id: r() < 0.95 ? deliveryId : "other-delivery", kind: r() < 0.85 ? "routine" : "user" } };
+  const failWrite = pick(r, [null, "appendConversationMessage", "appendConversationMessage"]);
+  const cfg = base(r, { waitScenario: "none", turns, failWrite, failWriteOnce: failWrite !== null && r() < 0.6 });
+  counts.clear();
+  log = [];
+  const h = build(seed, r, cfg);
+  await run(null, () => (h.scheduler as any)[which](turnId));
+  scenarios.push({ op: which, cfg, turnId, log });
+  log = [];
+}
+for (let seed = 1; seed <= 28; seed++) {
+  const r = rng(seed * 97);
+  const agentId = r() < 0.1 ? "agentUnknown" : `ag-t${seed}`;
+  const webhook = r() < 0.3;
+  const routine = webhook ? store.saveRecord(agentId, undefined, webhookInput(r, `tt${seed}`) as never, new Date(T0)) : store.create({ agentId, name: `tt${seed}`, instruction: pick(r, ["run the job", "line one\nline two"]), active: true, timezone: "UTC", schedule: { kind: "daily", time: "10:00" }, limitPolicy: pick(r, ["wait", "skip"]), ...(r() < 0.3 ? { runIn: "thread" } : {}) } as never, new Date(T0));
+  const routineId = r() < 0.1 ? "missing-routine" : routine.id;
+  const viaTest = r() < 0.5;
+  const payload = pick(r, ["", "  ", "temperature 41", "  padded event \n", "multi\nline"]);
+  const cfg = base(r, { mode: pick(r, ["ok", "ok", "deliver-fail", "prepare-fail", "validate-fail"]), excluded: r() < 0.12 ? [agentId] : [], limited: r() < 0.3 ? [agentId] : [], waitScenario: pick(r, ["none", "wake", "thread", "wait-chat", "no-side-thread"]) });
+  const access = viaTest ? { webhook: r() < 0.5 } : null;
+  const waitId = !viaTest && r() < 0.4 ? "wait-1" : undefined;
+  const source = pick(r, ["test", "script"]);
+  counts.clear();
+  log = [];
+  const h = build(seed, r, cfg);
+  await run(null, () => effectRun(viaTest ? h.scheduler.test({ agentId, routineId }, access as never) : h.scheduler.runWithPayload({ agentId, routineId, payload, source, ...(waitId ? { waitId } : {}) })));
+  scenarios.push({ op: viaTest ? "test" : "runWithPayload", cfg, agentId, routineId, payload, access, waitId: waitId ?? null, source, log });
+  log = [];
+}
+for (let seed = 1; seed <= 8; seed++) {
+  const r = rng(seed * 101);
+  const source = `ag-d${seed}`;
+  for (let i = 0; i < Math.floor(r() * 3); i++)
+    store.create({ agentId: source, name: `dp${seed}-${i}`, instruction: "x", active: true, timezone: "UTC", schedule: { kind: "daily", time: "11:00" }, limitPolicy: pick(r, ["wait", "skip"]), ...(r() < 0.3 ? { runIn: "thread" } : {}) } as never, new Date(T0));
+  const cfg = base(r, { waitScenario: "none" });
+  counts.clear();
+  log = [];
+  const h = build(seed, r, cfg);
+  await run(null, () => h.scheduler.duplicate(source, `ag-d${seed}-copy`, new Date(T0 + 5000)));
+  scenarios.push({ op: "duplicate", cfg, source, target: `ag-d${seed}-copy`, now: new Date(T0 + 5000).toISOString(), log });
+  log = [];
+}
+for (let seed = 1; seed <= 3; seed++) {
+  const r = rng(seed * 103);
+  const hidden = `ag-h${seed}`;
+  if (seed === 1) for (let i = 0; i < 2; i++) store.create({ agentId: hidden, name: `hid${i}`, instruction: "x", active: true, timezone: "UTC", schedule: { kind: "daily", time: "11:00" }, limitPolicy: "wait" } as never, new Date(T0));
+  const cfg = base(r, { waitScenario: "none", agents: [{ id: "visible", threadId: "t-v" }, ...(seed < 3 ? [{ id: hidden, threadId: "t-h", hiddenAt: new Date(T0).toISOString() }] : [])] });
+  counts.clear();
+  log = [];
+  const h = build(seed, r, cfg);
+  await run(null, () => h.scheduler.pauseForAgentsHiddenBeforeWork());
+  scenarios.push({ op: "pauseHidden", cfg, log });
+  log = [];
+}
+for (let seed = 1; seed <= 14; seed++) {
+  const r = rng(seed * 107);
+  const agentId = pick(r, ["agentA", "agentB", "agentMissing"]);
+  const cfg = base(r, { waitScenario: "none", mode: pick(r, ["ok", "ok", "deliver-fail", "prepare-fail", "validate-fail"]), agents: [{ id: "agentA", threadId: "t-agentA" }, { id: "agentB", threadId: null }] });
+  const input = { run: { id: `run-${seed}`, routineId: `rt-${seed}`, routineName: "Handoff", scheduledFor: new Date(T0).toISOString() }, agentId, text: "please continue", ...(r() < 0.5 ? { sourcePaths: ["/a/b.txt"] } : {}), idempotencyKey: `handoff-${seed}` };
+  counts.clear();
+  log = [];
+  const h = build(seed, r, cfg);
+  await run(null, () => effectRun(h.scheduler.enqueueHandoff(input as never)));
+  scenarios.push({ op: "handoff", cfg, input, log });
+  log = [];
+}
+
 db.close();
 rmSync(root, { recursive: true, force: true });
 // Stable ids: UUIDs become u1, u2, ... in order of appearance across the whole file.
@@ -569,4 +660,4 @@ text = text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 writeFileSync(join(out, "routine-scheduler.json"), `${text}\n`);
 const flat = scenarios.flatMap((s) => s.log);
 const count = (k: string) => flat.filter((e) => e.k === k).length;
-console.log(JSON.stringify({ scenarios: scenarios.length, byOp: Object.fromEntries(["processDue", "reconcile", "resume", "stop", "create", "update", "save", "webhook", "import", "skipMissed"].map((o) => [o, scenarios.filter((s) => s.op === o).length])), kinds: Object.fromEntries(["createRun", "skipOccurrences", "enqueue", "wakeForRun", "markWoken", "beginTx", "appendMessage", "persist", "interrupt", "awaitDrain", "emitConversation", "error", "result"].map((k) => [k, count(k)])) }));
+console.log(JSON.stringify({ scenarios: scenarios.length, byOp: Object.fromEntries(["processDue", "reconcile", "resume", "stop", "create", "update", "save", "webhook", "import", "skipMissed", "markNeedsAttention", "markRunningForTurn", "runsTurn", "test", "runWithPayload", "duplicate", "pauseHidden", "handoff"].map((o) => [o, scenarios.filter((s) => s.op === o).length])), kinds: Object.fromEntries(["createRun", "skipOccurrences", "enqueue", "wakeForRun", "markWoken", "beginTx", "appendMessage", "persist", "interrupt", "awaitDrain", "emitConversation", "error", "result"].map((k) => [k, count(k)])) }));

@@ -53,7 +53,7 @@ pub trait RoutinePorts {
     fn active_runs(&mut self, agent_id: &str, routine_id: &str) -> Res<Vec<Value>>;
     /// `listRuns(agentId, routineId)` with the default limit of 50.
     fn list_runs(&mut self, agent_id: &str, routine_id: &str) -> Res<Vec<Value>>;
-    fn create_run(&mut self, routine: &Value, trigger_id: &str, start: &str, scheduled_for: &str) -> Res<Value>;
+    fn create_run(&mut self, routine: &Value, trigger_id: Option<&str>, start: &str, scheduled_for: &str) -> Res<Value>;
     fn complete_trigger(&mut self, routine_id: &str, trigger_id: &str, now_iso: &str) -> Res<()>;
     fn advance_trigger(&mut self, routine_id: &str, trigger_id: &str, next_run_at: &str) -> Res<()>;
     fn skip_occurrences(&mut self, routine: &Value, due: &str, scheduled_for: &str, next_run_at: &str, reason: &str) -> Res<()>;
@@ -90,6 +90,23 @@ pub trait RoutinePorts {
     /// `mailbox.enqueue(payload)`: the id of the first delivery.
     fn enqueue(&mut self, payload: &Value) -> Res<Option<String>>;
     fn cancel_now(&mut self, agent_id: &str, delivery_id: &str);
+    // ---- the small extras (routine_extras.rs) ----
+    /// `routineScheduler.#deletionAgents.has(agentId)`: a routine delete is running for the agent.
+    fn deletion_in_progress(&mut self, _agent_id: &str) -> bool {
+        false
+    }
+    /// `mailbox.findDeliveryByTurn(turnId)`: the delivery id and the sender kind.
+    fn delivery_for_turn(&mut self, turn_id: &str) -> Option<(String, String)>;
+    /// `AgentRoutineStore.duplicate(source, target, now)`: the copied routines as `[oldId, routine]` pairs.
+    fn duplicate(&mut self, source_agent_id: &str, target_agent_id: &str, now_iso: &str) -> Res<Value>;
+    /// `AgentRoutineStore.pauseForAgentsHiddenBeforeWork(agentIds)`: the ids of the routines it paused.
+    fn pause_hidden(&mut self, agent_ids: &[String]) -> Res<Vec<String>>;
+    /// `hooks.listAgents()` filtered to hidden agents.
+    fn hidden_agent_ids(&mut self) -> Vec<String>;
+    /// `hooks.listAgents().find(agent.id === agentId)`.
+    fn find_agent(&mut self, agent_id: &str) -> Option<AgentRef>;
+    /// `hooks.emit({type: "agents-changed", agents: hooks.listAgents()})`.
+    fn emit_agents_changed(&mut self);
     // ---- more storage and mailbox ----
     fn run_for_delivery(&mut self, delivery_id: &str) -> Res<Option<Value>>;
     fn pending_runs(&mut self) -> Res<Vec<Value>>;
@@ -269,7 +286,7 @@ fn decide<P: RoutinePorts>(ports: &mut P, due: &DueRoutine, now_iso: &str, chang
     let schedule = trigger.get("schedule").cloned().unwrap_or(Value::Null);
     let current_agent = text(&current, "agentId").to_string();
     if text(&schedule, "kind") == "once" {
-        let queued = ports.create_run(&current, &trigger_id, "scheduled", &next_run_at)?;
+        let queued = ports.create_run(&current, Some(&trigger_id), "scheduled", &next_run_at)?;
         ports.complete_trigger(text(&current, "id"), &trigger_id, now_iso)?;
         note_changed(changed, &current_agent);
         return Ok(Some(queued));
@@ -287,7 +304,7 @@ fn decide<P: RoutinePorts>(ports: &mut P, due: &DueRoutine, now_iso: &str, chang
         ports.skip_occurrences(&current, &normalize_iso(&next_run_at), &scheduled_for, &next, reason)?;
         return Ok(None);
     }
-    let queued = ports.create_run(&current, &trigger_id, "scheduled", &scheduled_for)?;
+    let queued = ports.create_run(&current, Some(&trigger_id), "scheduled", &scheduled_for)?;
     ports.advance_trigger(text(&current, "id"), &trigger_id, &next)?;
     Ok(Some(queued))
 }

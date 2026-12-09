@@ -1,6 +1,7 @@
 //! Replays `tests/fixtures/routine-scheduler.json`: the real `RoutineScheduler` (`processDue`, `reconcileDelivery`,
 //! `resumePendingRuns`, `stopRun` with `interruptRuns`, `create`, `update`) on a real SQLite database. The fake ports
 //! return the recorded results in order and log every call in the recorded shape; the whole log must equal the TS one.
+use codebot_runtime::routine_extras::{duplicate, enqueue_handoff, mark_needs_attention, mark_running_for_turn, pause_for_agents_hidden_before_work, run_with_payload, runs_turn, test_routine};
 use codebot_runtime::routine_ops::{MutationOptions, create, import_runs, receive_webhook, reconcile_delivery, resume_pending_runs, save_record, skip_missed, stop_run, update};
 use codebot_runtime::routine_scheduler::{AgentRef, ConversationTx, DeliveryInfo, DueRoutine, Res, RoutinePorts, process_due};
 use serde_json::{Value, json};
@@ -21,7 +22,7 @@ struct Fake {
 }
 
 /// Kinds that are only logged (the TS fakes return nothing and cannot fail).
-const LOG_ONLY: [&str; 9] = ["active", "changed", "error", "prepare", "cancelNow", "emitQueue", "scheduleDrain", "endTx", "arm"];
+const LOG_ONLY: [&str; 10] = ["agentsChanged", "active", "changed", "error", "prepare", "cancelNow", "emitQueue", "scheduleDrain", "endTx", "arm"];
 
 impl Fake {
     fn entry(&mut self, kind: &str) -> Value {
@@ -88,7 +89,7 @@ impl RoutinePorts for Fake {
     fn list_runs(&mut self, agent_id: &str, routine_id: &str) -> Res<Vec<Value>> {
         Ok(self.store("listRuns", json!([agent_id, routine_id]))?.as_array().unwrap().clone())
     }
-    fn create_run(&mut self, routine: &Value, trigger_id: &str, start: &str, scheduled_for: &str) -> Res<Value> {
+    fn create_run(&mut self, routine: &Value, trigger_id: Option<&str>, start: &str, scheduled_for: &str) -> Res<Value> {
         self.store("createRun", json!([routine, trigger_id, start, scheduled_for]))
     }
     fn complete_trigger(&mut self, routine_id: &str, trigger_id: &str, now_iso: &str) -> Res<()> {
@@ -171,6 +172,28 @@ impl RoutinePorts for Fake {
     }
     fn cancel_now(&mut self, agent_id: &str, delivery_id: &str) {
         self.push(json!({ "k": "cancelNow", "agentId": agent_id, "id": delivery_id }));
+    }
+    fn delivery_for_turn(&mut self, turn_id: &str) -> Option<(String, String)> {
+        let ret = self.fields("deliveryByTurn", json!({ "turnId": turn_id })).unwrap();
+        (!ret.is_null()).then(|| (s(&ret["id"]).to_string(), s(&ret["kind"]).to_string()))
+    }
+    fn duplicate(&mut self, source: &str, target: &str, now_iso: &str) -> Res<Value> {
+        self.store("duplicate", json!([source, target, now_iso]))
+    }
+    fn pause_hidden(&mut self, agent_ids: &[String]) -> Res<Vec<String>> {
+        Ok(self.store("pauseForAgentsHiddenBeforeWork", json!([agent_ids]))?.as_array().unwrap().iter().map(|v| s(v).to_string()).collect())
+    }
+    fn hidden_agent_ids(&mut self) -> Vec<String> {
+        let list = self.fields("listAgents", json!({})).unwrap();
+        list.as_array().unwrap().iter().filter(|a| a.get("hiddenAt").is_some()).map(|a| s(&a["id"]).to_string()).collect()
+    }
+    fn find_agent(&mut self, agent_id: &str) -> Option<AgentRef> {
+        let list = self.fields("listAgents", json!({})).unwrap();
+        list.as_array().unwrap().iter().find(|a| s(&a["id"]) == agent_id).map(|a| AgentRef { id: s(&a["id"]).into(), thread_id: opt(a["threadId"].clone()) })
+    }
+    fn emit_agents_changed(&mut self) {
+        self.fields("listAgents", json!({})).unwrap();
+        self.push(json!({ "k": "agentsChanged" }));
     }
     fn run_for_delivery(&mut self, delivery_id: &str) -> Res<Option<Value>> {
         Ok(Some(self.store("runForDelivery", json!([delivery_id]))?).filter(|v| !v.is_null()))
@@ -276,6 +299,9 @@ fn scheduler_matches_ts() {
             if !LOG_ONLY.contains(&k) && k != "result" {
                 returns.entry(k.to_string()).or_default().push_back(e.clone());
             }
+            if k == "createRun" && e["args"][1].is_null() {
+                times.push_back(s(&e["args"][3]).to_string());
+            }
             if k == "appendMessage" {
                 ids.push_back(s(&e["input"]["message"]["id"]).to_string());
             }
@@ -330,6 +356,18 @@ fn scheduler_matches_ts() {
                 let held = sc["held"].as_object().map(|h| (s(&h["since"]).to_string(), s(&h["until"]).to_string()));
                 Some(skip_missed(&mut fake, s(&sc["now"]), held.as_ref().map(|(a, b)| (a.as_str(), b.as_str()))).map(|_| Value::Null))
             }
+            "markNeedsAttention" => Some(mark_needs_attention(&mut fake, sc["turnId"].as_str()).map(|_| Value::Null)),
+            "markRunningForTurn" => Some(mark_running_for_turn(&mut fake, sc["turnId"].as_str()).map(|_| Value::Null)),
+            "runsTurn" => Some(Ok(json!(sc["turnId"].as_str().is_some_and(|t| runs_turn(&mut fake, t))))),
+            "test" => Some(test_routine(&mut fake, s(&sc["agentId"]), s(&sc["routineId"]), sc["access"]["webhook"] == true)),
+            "runWithPayload" => Some(run_with_payload(&mut fake, s(&sc["agentId"]), s(&sc["routineId"]), s(&sc["payload"]), s(&sc["source"]), sc["waitId"].as_str())),
+            "duplicate" => Some(duplicate(&mut fake, s(&sc["source"]), s(&sc["target"]), s(&sc["now"]))),
+            "pauseHidden" => Some(pause_for_agents_hidden_before_work(&mut fake).map(|n| json!(n))),
+            "handoff" => {
+                let i = &sc["input"];
+                let paths: Vec<String> = i["sourcePaths"].as_array().map(|a| a.iter().map(|v| s(v).to_string()).collect()).unwrap_or_default();
+                Some(enqueue_handoff(&mut fake, &i["run"], s(&i["agentId"]), s(&i["text"]), &paths, s(&i["idempotencyKey"])).map(Value::String))
+            }
             other => panic!("unknown op {other}"),
         };
         if let Some(result) = result {
@@ -348,7 +386,7 @@ fn scheduler_matches_ts() {
             assert_eq!(fake.restarts as u64, sc["restarts"].as_u64().unwrap(), "scenario {n} restart activity");
         }
     }
-    for kind in ["createRun", "skipOccurrences", "completeTrigger", "updateRunStatus", "attachDelivery", "cancelNow", "listRuns", "error", "wakeForRun", "markWoken", "beginTx", "appendMessage", "persist", "interrupt", "emitConversation", "runForDelivery", "pendingRuns", "create", "update", "saveRecord", "receiveWebhook", "importRuns", "skipMissed"] {
+    for kind in ["createRun", "skipOccurrences", "completeTrigger", "updateRunStatus", "attachDelivery", "cancelNow", "listRuns", "error", "wakeForRun", "markWoken", "beginTx", "appendMessage", "persist", "interrupt", "emitConversation", "runForDelivery", "pendingRuns", "create", "update", "saveRecord", "receiveWebhook", "importRuns", "skipMissed", "deliveryByTurn", "duplicate", "pauseForAgentsHiddenBeforeWork", "listAgents", "agentsChanged"] {
         assert!(totals.get(kind).copied().unwrap_or(0) > 0, "no {kind} case");
     }
 }

@@ -13,7 +13,7 @@ fn texts() -> &'static Value {
     DATA.get_or_init(|| serde_json::from_str(include_str!("data/scheduler.json")).expect("scheduler data"))
 }
 
-fn data_text(key: &str) -> String {
+pub(crate) fn data_text(key: &str) -> String {
     texts()["texts"][key].as_str().unwrap_or("").to_string()
 }
 
@@ -207,7 +207,7 @@ fn mutate_with_conversation<P: RoutinePorts>(
     })
 }
 
-fn require_known_agent<P: RoutinePorts>(ports: &mut P, agent_id: &str) -> Res<()> {
+pub(crate) fn require_known_agent<P: RoutinePorts>(ports: &mut P, agent_id: &str) -> Res<()> {
     if ports.agent_known(agent_id) { Ok(()) } else { Err(data_text("error.agent.unknown").replace("{id}", agent_id)) }
 }
 

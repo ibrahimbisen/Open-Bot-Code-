@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { sourceText } from "@codebot/i18n/source";
 
 export const SCHEDULER_DATA_PATH = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "data", "scheduler.json");
-const KEYS = ["error.backend.routineRunStarting", "error.backend.routineRunNoSession", "error.backend.routineRunFailedNoReason", "error.backend.routineGone"];
+const KEYS = ["error.backend.routineRunStarting", "error.backend.routineRunNoSession", "error.backend.routineRunFailedNoReason", "error.backend.routineGone", "error.backend.routineWaitForAgent"];
 
 export function buildSchedulerData() {
   return {
