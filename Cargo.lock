@@ -803,6 +803,7 @@ dependencies = [
  "codebot-db",
  "codebot-os",
  "codebot-runtime",
+ "codebot-services",
  "codebot-workflows",
  "codebot-workspace",
  "rusqlite",
