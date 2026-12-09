@@ -106101,5 +106101,2603 @@
     }
    }
   ]
+ },
+ {
+  "name": "workflows",
+  "steps": [
+   {
+    "kind": "call",
+    "method": "db:workflows.create",
+    "params": {
+     "workflowId": "wf-id-0001",
+     "title": "First",
+     "paused": false,
+     "now": "2026-10-01T08:00:00.000Z",
+     "plan": {
+      "nodes": [
+       {
+        "id": "t1",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 0,
+        "y": 0,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"manual\"}",
+        "scheduleJson": null
+       },
+       {
+        "id": "l1",
+        "kind": "llm",
+        "agentId": null,
+        "x": 100,
+        "y": 50,
+        "width": 200,
+        "height": 80,
+        "font": null,
+        "locked": true,
+        "fieldsJson": "{\"prompt\":\"héllo ✓\"}",
+        "scheduleJson": null
+       },
+       {
+        "id": "a1",
+        "kind": "agent",
+        "agentId": "agent-9",
+        "x": 200,
+        "y": 100,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"agentId\":\"agent-9\"}",
+        "scheduleJson": null
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "t1",
+        "to": "l1",
+        "type": "text",
+        "branch": null
+       },
+       {
+        "id": "e2",
+        "from": "l1",
+        "to": "a1",
+        "type": "text",
+        "branch": null
+       }
+      ],
+      "triggers": [
+       {
+        "nodeId": "t1",
+        "kind": "manual",
+        "timezone": null,
+        "scheduleJson": null,
+        "nextDueAt": null
+       }
+      ],
+      "strokesJson": "[{\"id\":\"s1\",\"brush\":\"pen\",\"color\":\"red\",\"width\":2,\"points\":[{\"x\":1,\"y\":2}]}]"
+     }
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.create",
+    "params": {
+     "workflowId": "wf-id-0002",
+     "title": "Second",
+     "paused": true,
+     "now": "2026-10-01T08:00:00.000Z",
+     "plan": {
+      "nodes": [
+       {
+        "id": "t1",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 0,
+        "y": 0,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"schedule\",\"timezone\":\"UTC\"}",
+        "scheduleJson": "{\"kind\":\"daily\",\"time\":\"09:00\"}"
+       },
+       {
+        "id": "t2",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 50,
+        "y": 25,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"webhook\"}",
+        "scheduleJson": null
+       },
+       {
+        "id": "p1",
+        "kind": "llm",
+        "agentId": null,
+        "x": 100,
+        "y": 50,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"prompt\":\"x\"}",
+        "scheduleJson": null
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "t1",
+        "to": "p1",
+        "type": "text",
+        "branch": null
+       }
+      ],
+      "triggers": [
+       {
+        "nodeId": "t1",
+        "kind": "schedule",
+        "timezone": "UTC",
+        "scheduleJson": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+        "nextDueAt": "2026-10-01T09:00:00.000Z"
+       },
+       {
+        "nodeId": "t2",
+        "kind": "webhook",
+        "timezone": null,
+        "scheduleJson": null,
+        "nextDueAt": null
+       }
+      ],
+      "strokesJson": "[]"
+     }
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "workflows": [
+      {
+       "workflow_id": "wf-id-0001",
+       "title": "First",
+       "paused": 0,
+       "graph_revision": 0,
+       "next_run_number": 1,
+       "strokes_json": "[{\"id\":\"s1\",\"brush\":\"pen\",\"color\":\"red\",\"width\":2,\"points\":[{\"x\":1,\"y\":2}]}]",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z"
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "title": "Second",
+       "paused": 1,
+       "graph_revision": 0,
+       "next_run_number": 1,
+       "strokes_json": "[]",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z"
+      }
+     ],
+     "workflow_nodes": [
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "a1",
+       "position": 2,
+       "kind": "agent",
+       "agent_id": "agent-9",
+       "x": 200,
+       "y": 100,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"agentId\":\"agent-9\"}",
+       "schedule_json": null
+      },
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "l1",
+       "position": 1,
+       "kind": "llm",
+       "agent_id": null,
+       "x": 100,
+       "y": 50,
+       "width": 200,
+       "height": 80,
+       "font": null,
+       "locked": 1,
+       "fields_json": "{\"prompt\":\"héllo ✓\"}",
+       "schedule_json": null
+      },
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "t1",
+       "position": 0,
+       "kind": "trigger",
+       "agent_id": null,
+       "x": 0,
+       "y": 0,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"trigger\":\"manual\"}",
+       "schedule_json": null
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "node_id": "p1",
+       "position": 2,
+       "kind": "llm",
+       "agent_id": null,
+       "x": 100,
+       "y": 50,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"prompt\":\"x\"}",
+       "schedule_json": null
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "node_id": "t1",
+       "position": 0,
+       "kind": "trigger",
+       "agent_id": null,
+       "x": 0,
+       "y": 0,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"trigger\":\"schedule\",\"timezone\":\"UTC\"}",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}"
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "node_id": "t2",
+       "position": 1,
+       "kind": "trigger",
+       "agent_id": null,
+       "x": 50,
+       "y": 25,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"trigger\":\"webhook\"}",
+       "schedule_json": null
+      }
+     ],
+     "workflow_edges": [
+      {
+       "workflow_id": "wf-id-0001",
+       "edge_id": "e1",
+       "position": 0,
+       "from_node_id": "t1",
+       "to_node_id": "l1",
+       "port_type": "text",
+       "branch": null
+      },
+      {
+       "workflow_id": "wf-id-0001",
+       "edge_id": "e2",
+       "position": 1,
+       "from_node_id": "l1",
+       "to_node_id": "a1",
+       "port_type": "text",
+       "branch": null
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "edge_id": "e1",
+       "position": 0,
+       "from_node_id": "t1",
+       "to_node_id": "p1",
+       "port_type": "text",
+       "branch": null
+      }
+     ],
+     "workflow_triggers": [
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "t1",
+       "kind": "manual",
+       "timezone": null,
+       "schedule_json": null,
+       "next_due_at": null,
+       "updated_at": "2026-10-01T08:00:00.000Z"
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "node_id": "t1",
+       "kind": "schedule",
+       "timezone": "UTC",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_due_at": "2026-10-01T09:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z"
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "node_id": "t2",
+       "kind": "webhook",
+       "timezone": null,
+       "schedule_json": null,
+       "next_due_at": null,
+       "updated_at": "2026-10-01T08:00:00.000Z"
+      }
+     ],
+     "workflow_trigger_webhooks": [],
+     "workflow_versions": [],
+     "projection_webhook_route_revocations": []
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.summary",
+    "params": {
+     "workflowId": "wf-id-0001"
+    },
+    "result": {
+     "workflow_id": "wf-id-0001",
+     "title": "First",
+     "graph_revision": 0,
+     "strokes_json": "[{\"id\":\"s1\",\"brush\":\"pen\",\"color\":\"red\",\"width\":2,\"points\":[{\"x\":1,\"y\":2}]}]",
+     "updated_at": "2026-10-01T08:00:00.000Z",
+     "paused": 0,
+     "steps": 3,
+     "last_run_status": null,
+     "last_run_at": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.nodes",
+    "params": {
+     "workflowId": "wf-id-0001"
+    },
+    "result": [
+     {
+      "workflow_id": "wf-id-0001",
+      "node_id": "t1",
+      "position": 0,
+      "kind": "trigger",
+      "agent_id": null,
+      "x": 0,
+      "y": 0,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"trigger\":\"manual\"}",
+      "schedule_json": null
+     },
+     {
+      "workflow_id": "wf-id-0001",
+      "node_id": "l1",
+      "position": 1,
+      "kind": "llm",
+      "agent_id": null,
+      "x": 100,
+      "y": 50,
+      "width": 200,
+      "height": 80,
+      "font": null,
+      "locked": 1,
+      "fields_json": "{\"prompt\":\"héllo ✓\"}",
+      "schedule_json": null
+     },
+     {
+      "workflow_id": "wf-id-0001",
+      "node_id": "a1",
+      "position": 2,
+      "kind": "agent",
+      "agent_id": "agent-9",
+      "x": 200,
+      "y": 100,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"agentId\":\"agent-9\"}",
+      "schedule_json": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.edges",
+    "params": {
+     "workflowId": "wf-id-0001"
+    },
+    "result": [
+     {
+      "workflow_id": "wf-id-0001",
+      "edge_id": "e1",
+      "position": 0,
+      "from_node_id": "t1",
+      "to_node_id": "l1",
+      "port_type": "text",
+      "branch": null
+     },
+     {
+      "workflow_id": "wf-id-0001",
+      "edge_id": "e2",
+      "position": 1,
+      "from_node_id": "l1",
+      "to_node_id": "a1",
+      "port_type": "text",
+      "branch": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.triggers",
+    "params": {
+     "workflowId": "wf-id-0001"
+    },
+    "result": [
+     {
+      "node_id": "t1",
+      "kind": "manual",
+      "next_due_at": null,
+      "url": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.versions",
+    "params": {
+     "workflowId": "wf-id-0001"
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.revision",
+    "params": {
+     "workflowId": "wf-id-0001"
+    },
+    "result": 0
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.summary",
+    "params": {
+     "workflowId": "wf-id-0002"
+    },
+    "result": {
+     "workflow_id": "wf-id-0002",
+     "title": "Second",
+     "graph_revision": 0,
+     "strokes_json": "[]",
+     "updated_at": "2026-10-01T08:00:00.000Z",
+     "paused": 1,
+     "steps": 3,
+     "last_run_status": null,
+     "last_run_at": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.nodes",
+    "params": {
+     "workflowId": "wf-id-0002"
+    },
+    "result": [
+     {
+      "workflow_id": "wf-id-0002",
+      "node_id": "t1",
+      "position": 0,
+      "kind": "trigger",
+      "agent_id": null,
+      "x": 0,
+      "y": 0,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"trigger\":\"schedule\",\"timezone\":\"UTC\"}",
+      "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}"
+     },
+     {
+      "workflow_id": "wf-id-0002",
+      "node_id": "t2",
+      "position": 1,
+      "kind": "trigger",
+      "agent_id": null,
+      "x": 50,
+      "y": 25,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"trigger\":\"webhook\"}",
+      "schedule_json": null
+     },
+     {
+      "workflow_id": "wf-id-0002",
+      "node_id": "p1",
+      "position": 2,
+      "kind": "llm",
+      "agent_id": null,
+      "x": 100,
+      "y": 50,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"prompt\":\"x\"}",
+      "schedule_json": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.edges",
+    "params": {
+     "workflowId": "wf-id-0002"
+    },
+    "result": [
+     {
+      "workflow_id": "wf-id-0002",
+      "edge_id": "e1",
+      "position": 0,
+      "from_node_id": "t1",
+      "to_node_id": "p1",
+      "port_type": "text",
+      "branch": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.triggers",
+    "params": {
+     "workflowId": "wf-id-0002"
+    },
+    "result": [
+     {
+      "node_id": "t1",
+      "kind": "schedule",
+      "next_due_at": "2026-10-01T09:00:00.000Z",
+      "url": null
+     },
+     {
+      "node_id": "t2",
+      "kind": "webhook",
+      "next_due_at": null,
+      "url": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.versions",
+    "params": {
+     "workflowId": "wf-id-0002"
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.revision",
+    "params": {
+     "workflowId": "wf-id-0002"
+    },
+    "result": 0
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.summaries",
+    "params": {},
+    "result": [
+     {
+      "workflow_id": "wf-id-0001",
+      "title": "First",
+      "graph_revision": 0,
+      "strokes_json": "[{\"id\":\"s1\",\"brush\":\"pen\",\"color\":\"red\",\"width\":2,\"points\":[{\"x\":1,\"y\":2}]}]",
+      "updated_at": "2026-10-01T08:00:00.000Z",
+      "paused": 0,
+      "steps": 3,
+      "last_run_status": null,
+      "last_run_at": null
+     },
+     {
+      "workflow_id": "wf-id-0002",
+      "title": "Second",
+      "graph_revision": 0,
+      "strokes_json": "[]",
+      "updated_at": "2026-10-01T08:00:00.000Z",
+      "paused": 1,
+      "steps": 3,
+      "last_run_status": null,
+      "last_run_at": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.allNodes",
+    "params": {},
+    "result": [
+     {
+      "workflow_id": "wf-id-0001",
+      "node_id": "t1",
+      "position": 0,
+      "kind": "trigger",
+      "agent_id": null,
+      "x": 0,
+      "y": 0,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"trigger\":\"manual\"}",
+      "schedule_json": null
+     },
+     {
+      "workflow_id": "wf-id-0001",
+      "node_id": "l1",
+      "position": 1,
+      "kind": "llm",
+      "agent_id": null,
+      "x": 100,
+      "y": 50,
+      "width": 200,
+      "height": 80,
+      "font": null,
+      "locked": 1,
+      "fields_json": "{\"prompt\":\"héllo ✓\"}",
+      "schedule_json": null
+     },
+     {
+      "workflow_id": "wf-id-0001",
+      "node_id": "a1",
+      "position": 2,
+      "kind": "agent",
+      "agent_id": "agent-9",
+      "x": 200,
+      "y": 100,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"agentId\":\"agent-9\"}",
+      "schedule_json": null
+     },
+     {
+      "workflow_id": "wf-id-0002",
+      "node_id": "t1",
+      "position": 0,
+      "kind": "trigger",
+      "agent_id": null,
+      "x": 0,
+      "y": 0,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"trigger\":\"schedule\",\"timezone\":\"UTC\"}",
+      "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}"
+     },
+     {
+      "workflow_id": "wf-id-0002",
+      "node_id": "t2",
+      "position": 1,
+      "kind": "trigger",
+      "agent_id": null,
+      "x": 50,
+      "y": 25,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"trigger\":\"webhook\"}",
+      "schedule_json": null
+     },
+     {
+      "workflow_id": "wf-id-0002",
+      "node_id": "p1",
+      "position": 2,
+      "kind": "llm",
+      "agent_id": null,
+      "x": 100,
+      "y": 50,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"prompt\":\"x\"}",
+      "schedule_json": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.allEdges",
+    "params": {},
+    "result": [
+     {
+      "workflow_id": "wf-id-0001",
+      "edge_id": "e1",
+      "position": 0,
+      "from_node_id": "t1",
+      "to_node_id": "l1",
+      "port_type": "text",
+      "branch": null
+     },
+     {
+      "workflow_id": "wf-id-0001",
+      "edge_id": "e2",
+      "position": 1,
+      "from_node_id": "l1",
+      "to_node_id": "a1",
+      "port_type": "text",
+      "branch": null
+     },
+     {
+      "workflow_id": "wf-id-0002",
+      "edge_id": "e1",
+      "position": 0,
+      "from_node_id": "t1",
+      "to_node_id": "p1",
+      "port_type": "text",
+      "branch": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.workflowsOfAgent",
+    "params": {
+     "agentId": "agent-9"
+    },
+    "result": [
+     {
+      "workflow_id": "wf-id-0001"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.savedNodes",
+    "params": {
+     "ids": [
+      "t1",
+      "l1",
+      "zz"
+     ]
+    },
+    "result": [
+     {
+      "workflow_id": "wf-id-0001",
+      "node_id": "t1",
+      "position": 0,
+      "kind": "trigger",
+      "agent_id": null,
+      "x": 0,
+      "y": 0,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"trigger\":\"manual\"}",
+      "schedule_json": null
+     },
+     {
+      "workflow_id": "wf-id-0001",
+      "node_id": "l1",
+      "position": 1,
+      "kind": "llm",
+      "agent_id": null,
+      "x": 100,
+      "y": 50,
+      "width": 200,
+      "height": 80,
+      "font": null,
+      "locked": 1,
+      "fields_json": "{\"prompt\":\"héllo ✓\"}",
+      "schedule_json": null
+     },
+     {
+      "workflow_id": "wf-id-0002",
+      "node_id": "t1",
+      "position": 0,
+      "kind": "trigger",
+      "agent_id": null,
+      "x": 0,
+      "y": 0,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"trigger\":\"schedule\",\"timezone\":\"UTC\"}",
+      "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.nodeKinds",
+    "params": {
+     "workflowId": "wf-id-0001"
+    },
+    "result": [
+     {
+      "node_id": "a1",
+      "kind": "agent"
+     },
+     {
+      "node_id": "l1",
+      "kind": "llm"
+     },
+     {
+      "node_id": "t1",
+      "kind": "trigger"
+     }
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO workflow_trigger_webhooks (workflow_id, node_id, route_id, secret_ciphertext, url, created_at, updated_at) VALUES (?, 't2', 'wf-route-1', 'sealed', NULL, ?, ?)",
+    "params": [
+     "wf-id-0002",
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeFind",
+    "params": {
+     "routeId": "wf-route-1"
+    },
+    "result": {
+     "routeId": "wf-route-1",
+     "owner": {
+      "kind": "workflow",
+      "id": "wf-id-0002"
+     },
+     "routineId": "t2",
+     "url": null,
+     "secretCiphertext": "sealed"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeList",
+    "params": {},
+    "result": [
+     {
+      "routeId": "wf-route-1",
+      "owner": {
+       "kind": "workflow",
+       "id": "wf-id-0002"
+      },
+      "routineId": "t2",
+      "url": null,
+      "secretCiphertext": "sealed"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeHasWorkflow",
+    "params": {
+     "workflowId": "wf-id-0002",
+     "nodeId": "t2"
+    },
+    "result": true
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeHasWorkflow",
+    "params": {
+     "workflowId": "wf-id-0002",
+     "nodeId": "t1"
+    },
+    "result": false
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeRotateWorkflowSecret",
+    "params": {
+     "workflowId": "wf-id-0002",
+     "nodeId": "t2",
+     "routeId": "unused",
+     "secretCiphertext": "sealed-2",
+     "now": "2026-10-01T08:05:00.000Z"
+    },
+    "result": true
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeRotateWorkflowSecret",
+    "params": {
+     "workflowId": "wf-id-0002",
+     "nodeId": "t1",
+     "routeId": "wf-route-new",
+     "secretCiphertext": "sealed-3",
+     "now": "2026-10-01T08:05:00.000Z"
+    },
+    "result": false
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeSetUrl",
+    "params": {
+     "routeId": "wf-route-1",
+     "url": "https://relay.example/wf"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeFind",
+    "params": {
+     "routeId": "wf-route-1"
+    },
+    "result": {
+     "routeId": "wf-route-1",
+     "owner": {
+      "kind": "workflow",
+      "id": "wf-id-0002"
+     },
+     "routineId": "t2",
+     "url": "https://relay.example/wf",
+     "secretCiphertext": "sealed-2"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeReplaceId",
+    "params": {
+     "routeId": "wf-route-1",
+     "replacement": "uuid-000349",
+     "now": "2026-10-01T08:06:00.000Z"
+    },
+    "result": "uuid-000349"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.routeList",
+    "params": {},
+    "result": [
+     {
+      "routeId": "uuid-000349",
+      "owner": {
+       "kind": "workflow",
+       "id": "wf-id-0002"
+      },
+      "routineId": "t2",
+      "url": null,
+      "secretCiphertext": "sealed-2"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.rename",
+    "params": {
+     "workflowId": "wf-id-0001",
+     "title": "Renamed",
+     "now": "2026-10-01T08:10:00.000Z"
+    },
+    "result": 1
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.rename",
+    "params": {
+     "workflowId": "nope",
+     "title": "x",
+     "now": "2026-10-01T08:10:00.000Z"
+    },
+    "result": 0
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.setPaused",
+    "params": {
+     "workflowId": "wf-id-0001",
+     "paused": true,
+     "now": "2026-10-01T08:11:00.000Z"
+    },
+    "result": 1
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.saveGraph",
+    "params": {
+     "workflowId": "wf-id-0001",
+     "baseRevision": 0,
+     "plan": {
+      "nodes": [
+       {
+        "id": "t1",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 0,
+        "y": 0,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"manual\"}",
+        "scheduleJson": null
+       },
+       {
+        "id": "l1",
+        "kind": "llm",
+        "agentId": null,
+        "x": 150,
+        "y": 10,
+        "width": 200,
+        "height": 80,
+        "font": null,
+        "locked": true,
+        "fieldsJson": "{\"prompt\":\"héllo ✓\"}",
+        "scheduleJson": null
+       },
+       {
+        "id": "t3",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 300,
+        "y": 150,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"}",
+        "scheduleJson": "{\"kind\":\"hourly\",\"minute\":5}"
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "t1",
+        "to": "l1",
+        "type": "text",
+        "branch": null
+       }
+      ],
+      "triggers": [
+       {
+        "nodeId": "t1",
+        "kind": "manual",
+        "timezone": null,
+        "scheduleJson": null,
+        "nextDueAt": null
+       },
+       {
+        "nodeId": "t3",
+        "kind": "schedule",
+        "timezone": "Europe/Berlin",
+        "scheduleJson": "{\"kind\":\"hourly\",\"minute\":5}",
+        "nextDueAt": "2026-10-01T09:20:00.000Z"
+       }
+      ],
+      "strokesJson": "[]"
+     },
+     "now": "2026-10-01T08:20:00.000Z",
+     "versionId": "wf-id-0003",
+     "intervalMs": 300000,
+     "maxVersions": 50,
+     "graphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"l1\",\"kind\":\"llm\",\"at\":{\"x\":150,\"y\":10},\"fields\":{\"prompt\":\"héllo ✓\"},\"size\":{\"width\":200,\"height\":80},\"locked\":true},{\"id\":\"t3\",\"kind\":\"trigger\",\"at\":{\"x\":300,\"y\":150},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"},\"schedule\":{\"kind\":\"hourly\",\"minute\":5}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t1\",\"to\":\"l1\",\"type\":\"text\"}],\"strokes\":[]}"
+    },
+    "result": {
+     "status": "ok",
+     "revision": 1
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.saveGraph",
+    "params": {
+     "workflowId": "wf-id-0001",
+     "baseRevision": 0,
+     "plan": {
+      "nodes": [
+       {
+        "id": "t1",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 0,
+        "y": 0,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"manual\"}",
+        "scheduleJson": null
+       },
+       {
+        "id": "l1",
+        "kind": "llm",
+        "agentId": null,
+        "x": 150,
+        "y": 10,
+        "width": 200,
+        "height": 80,
+        "font": null,
+        "locked": true,
+        "fieldsJson": "{\"prompt\":\"héllo ✓\"}",
+        "scheduleJson": null
+       },
+       {
+        "id": "t3",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 300,
+        "y": 150,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"}",
+        "scheduleJson": "{\"kind\":\"hourly\",\"minute\":5}"
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "t1",
+        "to": "l1",
+        "type": "text",
+        "branch": null
+       }
+      ],
+      "triggers": [
+       {
+        "nodeId": "t1",
+        "kind": "manual",
+        "timezone": null,
+        "scheduleJson": null,
+        "nextDueAt": null
+       },
+       {
+        "nodeId": "t3",
+        "kind": "schedule",
+        "timezone": "Europe/Berlin",
+        "scheduleJson": "{\"kind\":\"hourly\",\"minute\":5}",
+        "nextDueAt": "2026-10-01T09:20:00.000Z"
+       }
+      ],
+      "strokesJson": "[]"
+     },
+     "now": "2026-10-01T08:20:00.000Z",
+     "versionId": "unused",
+     "intervalMs": 300000,
+     "maxVersions": 50,
+     "graphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"l1\",\"kind\":\"llm\",\"at\":{\"x\":150,\"y\":10},\"fields\":{\"prompt\":\"héllo ✓\"},\"size\":{\"width\":200,\"height\":80},\"locked\":true},{\"id\":\"t3\",\"kind\":\"trigger\",\"at\":{\"x\":300,\"y\":150},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"},\"schedule\":{\"kind\":\"hourly\",\"minute\":5}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t1\",\"to\":\"l1\",\"type\":\"text\"}],\"strokes\":[]}"
+    },
+    "result": {
+     "status": "conflict"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.saveGraph",
+    "params": {
+     "workflowId": "nope",
+     "baseRevision": 0,
+     "plan": {
+      "nodes": [
+       {
+        "id": "t1",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 0,
+        "y": 0,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"manual\"}",
+        "scheduleJson": null
+       },
+       {
+        "id": "l1",
+        "kind": "llm",
+        "agentId": null,
+        "x": 150,
+        "y": 10,
+        "width": 200,
+        "height": 80,
+        "font": null,
+        "locked": true,
+        "fieldsJson": "{\"prompt\":\"héllo ✓\"}",
+        "scheduleJson": null
+       },
+       {
+        "id": "t3",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 300,
+        "y": 150,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"}",
+        "scheduleJson": "{\"kind\":\"hourly\",\"minute\":5}"
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "t1",
+        "to": "l1",
+        "type": "text",
+        "branch": null
+       }
+      ],
+      "triggers": [
+       {
+        "nodeId": "t1",
+        "kind": "manual",
+        "timezone": null,
+        "scheduleJson": null,
+        "nextDueAt": null
+       },
+       {
+        "nodeId": "t3",
+        "kind": "schedule",
+        "timezone": "Europe/Berlin",
+        "scheduleJson": "{\"kind\":\"hourly\",\"minute\":5}",
+        "nextDueAt": "2026-10-01T09:20:00.000Z"
+       }
+      ],
+      "strokesJson": "[]"
+     },
+     "now": "2026-10-01T08:20:00.000Z",
+     "versionId": "unused",
+     "intervalMs": 300000,
+     "maxVersions": 50,
+     "graphJson": "{}"
+    },
+    "result": {
+     "status": "missing"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.saveGraph",
+    "params": {
+     "workflowId": "wf-id-0002",
+     "baseRevision": 0,
+     "plan": {
+      "nodes": [
+       {
+        "id": "t1",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 0,
+        "y": 0,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"schedule\",\"timezone\":\"UTC\"}",
+        "scheduleJson": "{\"kind\":\"daily\",\"time\":\"09:00\"}"
+       },
+       {
+        "id": "t2",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 50,
+        "y": 25,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"manual\"}",
+        "scheduleJson": null
+       },
+       {
+        "id": "p1",
+        "kind": "llm",
+        "agentId": null,
+        "x": 100,
+        "y": 50,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"prompt\":\"x\"}",
+        "scheduleJson": null
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "t1",
+        "to": "p1",
+        "type": "text",
+        "branch": null
+       }
+      ],
+      "triggers": [
+       {
+        "nodeId": "t1",
+        "kind": "schedule",
+        "timezone": "UTC",
+        "scheduleJson": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+        "nextDueAt": "2026-10-01T09:22:00.000Z"
+       },
+       {
+        "nodeId": "t2",
+        "kind": "manual",
+        "timezone": null,
+        "scheduleJson": null,
+        "nextDueAt": null
+       }
+      ],
+      "strokesJson": "[]"
+     },
+     "now": "2026-10-01T08:22:00.000Z",
+     "versionId": "wf-id-0004",
+     "intervalMs": 300000,
+     "maxVersions": 50,
+     "graphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"UTC\"},\"schedule\":{\"kind\":\"daily\",\"time\":\"09:00\"}},{\"id\":\"t2\",\"kind\":\"trigger\",\"at\":{\"x\":50,\"y\":25},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"p1\",\"kind\":\"llm\",\"at\":{\"x\":100,\"y\":50},\"fields\":{\"prompt\":\"x\"}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t1\",\"to\":\"p1\",\"type\":\"text\"}],\"strokes\":[]}"
+    },
+    "result": {
+     "status": "ok",
+     "revision": 1
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.saveGraph",
+    "params": {
+     "workflowId": "wf-id-0001",
+     "baseRevision": 1,
+     "plan": {
+      "nodes": [
+       {
+        "id": "t1",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 0,
+        "y": 0,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"manual\"}",
+        "scheduleJson": null
+       },
+       {
+        "id": "l1",
+        "kind": "llm",
+        "agentId": null,
+        "x": 150,
+        "y": 10,
+        "width": 200,
+        "height": 80,
+        "font": null,
+        "locked": true,
+        "fieldsJson": "{\"prompt\":\"héllo ✓\"}",
+        "scheduleJson": null
+       },
+       {
+        "id": "t3",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 300,
+        "y": 150,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"}",
+        "scheduleJson": "{\"kind\":\"hourly\",\"minute\":5}"
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "t1",
+        "to": "l1",
+        "type": "text",
+        "branch": null
+       }
+      ],
+      "triggers": [
+       {
+        "nodeId": "t1",
+        "kind": "manual",
+        "timezone": null,
+        "scheduleJson": null,
+        "nextDueAt": null
+       },
+       {
+        "nodeId": "t3",
+        "kind": "schedule",
+        "timezone": "Europe/Berlin",
+        "scheduleJson": "{\"kind\":\"hourly\",\"minute\":5}",
+        "nextDueAt": "2026-10-01T09:30:00.000Z"
+       }
+      ],
+      "strokesJson": "[]"
+     },
+     "now": "2026-10-01T08:30:00.000Z",
+     "versionId": "wf-id-0005",
+     "intervalMs": 300000,
+     "maxVersions": 50,
+     "graphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"l1\",\"kind\":\"llm\",\"at\":{\"x\":150,\"y\":10},\"fields\":{\"prompt\":\"héllo ✓\"},\"size\":{\"width\":200,\"height\":80},\"locked\":true},{\"id\":\"t3\",\"kind\":\"trigger\",\"at\":{\"x\":300,\"y\":150},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"},\"schedule\":{\"kind\":\"hourly\",\"minute\":5}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t1\",\"to\":\"l1\",\"type\":\"text\"}],\"strokes\":[]}"
+    },
+    "result": {
+     "status": "ok",
+     "revision": 2
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "workflows": [
+      {
+       "workflow_id": "wf-id-0001",
+       "title": "Renamed",
+       "paused": 1,
+       "graph_revision": 2,
+       "next_run_number": 1,
+       "strokes_json": "[]",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:30:00.000Z"
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "title": "Second",
+       "paused": 1,
+       "graph_revision": 1,
+       "next_run_number": 1,
+       "strokes_json": "[]",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:22:00.000Z"
+      }
+     ],
+     "workflow_nodes": [
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "l1",
+       "position": 1,
+       "kind": "llm",
+       "agent_id": null,
+       "x": 150,
+       "y": 10,
+       "width": 200,
+       "height": 80,
+       "font": null,
+       "locked": 1,
+       "fields_json": "{\"prompt\":\"héllo ✓\"}",
+       "schedule_json": null
+      },
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "t1",
+       "position": 0,
+       "kind": "trigger",
+       "agent_id": null,
+       "x": 0,
+       "y": 0,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"trigger\":\"manual\"}",
+       "schedule_json": null
+      },
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "t3",
+       "position": 2,
+       "kind": "trigger",
+       "agent_id": null,
+       "x": 300,
+       "y": 150,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"}",
+       "schedule_json": "{\"kind\":\"hourly\",\"minute\":5}"
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "node_id": "p1",
+       "position": 2,
+       "kind": "llm",
+       "agent_id": null,
+       "x": 100,
+       "y": 50,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"prompt\":\"x\"}",
+       "schedule_json": null
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "node_id": "t1",
+       "position": 0,
+       "kind": "trigger",
+       "agent_id": null,
+       "x": 0,
+       "y": 0,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"trigger\":\"schedule\",\"timezone\":\"UTC\"}",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}"
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "node_id": "t2",
+       "position": 1,
+       "kind": "trigger",
+       "agent_id": null,
+       "x": 50,
+       "y": 25,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"trigger\":\"manual\"}",
+       "schedule_json": null
+      }
+     ],
+     "workflow_edges": [
+      {
+       "workflow_id": "wf-id-0001",
+       "edge_id": "e1",
+       "position": 0,
+       "from_node_id": "t1",
+       "to_node_id": "l1",
+       "port_type": "text",
+       "branch": null
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "edge_id": "e1",
+       "position": 0,
+       "from_node_id": "t1",
+       "to_node_id": "p1",
+       "port_type": "text",
+       "branch": null
+      }
+     ],
+     "workflow_triggers": [
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "t1",
+       "kind": "manual",
+       "timezone": null,
+       "schedule_json": null,
+       "next_due_at": null,
+       "updated_at": "2026-10-01T08:00:00.000Z"
+      },
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "t3",
+       "kind": "schedule",
+       "timezone": "Europe/Berlin",
+       "schedule_json": "{\"kind\":\"hourly\",\"minute\":5}",
+       "next_due_at": "2026-10-01T09:20:00.000Z",
+       "updated_at": "2026-10-01T08:20:00.000Z"
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "node_id": "t1",
+       "kind": "schedule",
+       "timezone": "UTC",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_due_at": "2026-10-01T09:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z"
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "node_id": "t2",
+       "kind": "manual",
+       "timezone": null,
+       "schedule_json": null,
+       "next_due_at": null,
+       "updated_at": "2026-10-01T08:22:00.000Z"
+      }
+     ],
+     "workflow_trigger_webhooks": [],
+     "workflow_versions": [
+      {
+       "version_id": "wf-id-0003",
+       "workflow_id": "wf-id-0001",
+       "graph_revision": 1,
+       "kind": "auto",
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"l1\",\"kind\":\"llm\",\"at\":{\"x\":150,\"y\":10},\"fields\":{\"prompt\":\"héllo ✓\"},\"size\":{\"width\":200,\"height\":80},\"locked\":true},{\"id\":\"t3\",\"kind\":\"trigger\",\"at\":{\"x\":300,\"y\":150},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"},\"schedule\":{\"kind\":\"hourly\",\"minute\":5}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t1\",\"to\":\"l1\",\"type\":\"text\"}],\"strokes\":[]}",
+       "created_at": "2026-10-01T08:20:00.000Z"
+      },
+      {
+       "version_id": "wf-id-0004",
+       "workflow_id": "wf-id-0002",
+       "graph_revision": 1,
+       "kind": "auto",
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"UTC\"},\"schedule\":{\"kind\":\"daily\",\"time\":\"09:00\"}},{\"id\":\"t2\",\"kind\":\"trigger\",\"at\":{\"x\":50,\"y\":25},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"p1\",\"kind\":\"llm\",\"at\":{\"x\":100,\"y\":50},\"fields\":{\"prompt\":\"x\"}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t1\",\"to\":\"p1\",\"type\":\"text\"}],\"strokes\":[]}",
+       "created_at": "2026-10-01T08:22:00.000Z"
+      },
+      {
+       "version_id": "wf-id-0005",
+       "workflow_id": "wf-id-0001",
+       "graph_revision": 2,
+       "kind": "auto",
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"l1\",\"kind\":\"llm\",\"at\":{\"x\":150,\"y\":10},\"fields\":{\"prompt\":\"héllo ✓\"},\"size\":{\"width\":200,\"height\":80},\"locked\":true},{\"id\":\"t3\",\"kind\":\"trigger\",\"at\":{\"x\":300,\"y\":150},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"},\"schedule\":{\"kind\":\"hourly\",\"minute\":5}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t1\",\"to\":\"l1\",\"type\":\"text\"}],\"strokes\":[]}",
+       "created_at": "2026-10-01T08:30:00.000Z"
+      }
+     ],
+     "projection_webhook_route_revocations": [
+      {
+       "route_id": "uuid-000349",
+       "created_at": "2026-10-01T08:22:00.000Z"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.summary",
+    "params": {
+     "workflowId": "wf-id-0001"
+    },
+    "result": {
+     "workflow_id": "wf-id-0001",
+     "title": "Renamed",
+     "graph_revision": 2,
+     "strokes_json": "[]",
+     "updated_at": "2026-10-01T08:30:00.000Z",
+     "paused": 1,
+     "steps": 3,
+     "last_run_status": null,
+     "last_run_at": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.nodes",
+    "params": {
+     "workflowId": "wf-id-0001"
+    },
+    "result": [
+     {
+      "workflow_id": "wf-id-0001",
+      "node_id": "t1",
+      "position": 0,
+      "kind": "trigger",
+      "agent_id": null,
+      "x": 0,
+      "y": 0,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"trigger\":\"manual\"}",
+      "schedule_json": null
+     },
+     {
+      "workflow_id": "wf-id-0001",
+      "node_id": "l1",
+      "position": 1,
+      "kind": "llm",
+      "agent_id": null,
+      "x": 150,
+      "y": 10,
+      "width": 200,
+      "height": 80,
+      "font": null,
+      "locked": 1,
+      "fields_json": "{\"prompt\":\"héllo ✓\"}",
+      "schedule_json": null
+     },
+     {
+      "workflow_id": "wf-id-0001",
+      "node_id": "t3",
+      "position": 2,
+      "kind": "trigger",
+      "agent_id": null,
+      "x": 300,
+      "y": 150,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"}",
+      "schedule_json": "{\"kind\":\"hourly\",\"minute\":5}"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.edges",
+    "params": {
+     "workflowId": "wf-id-0001"
+    },
+    "result": [
+     {
+      "workflow_id": "wf-id-0001",
+      "edge_id": "e1",
+      "position": 0,
+      "from_node_id": "t1",
+      "to_node_id": "l1",
+      "port_type": "text",
+      "branch": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.triggers",
+    "params": {
+     "workflowId": "wf-id-0001"
+    },
+    "result": [
+     {
+      "node_id": "t1",
+      "kind": "manual",
+      "next_due_at": null,
+      "url": null
+     },
+     {
+      "node_id": "t3",
+      "kind": "schedule",
+      "next_due_at": "2026-10-01T09:20:00.000Z",
+      "url": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.versions",
+    "params": {
+     "workflowId": "wf-id-0001"
+    },
+    "result": [
+     {
+      "version_id": "wf-id-0005",
+      "graph_revision": 2,
+      "kind": "auto",
+      "created_at": "2026-10-01T08:30:00.000Z"
+     },
+     {
+      "version_id": "wf-id-0003",
+      "graph_revision": 1,
+      "kind": "auto",
+      "created_at": "2026-10-01T08:20:00.000Z"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.revision",
+    "params": {
+     "workflowId": "wf-id-0001"
+    },
+    "result": 2
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.summary",
+    "params": {
+     "workflowId": "wf-id-0002"
+    },
+    "result": {
+     "workflow_id": "wf-id-0002",
+     "title": "Second",
+     "graph_revision": 1,
+     "strokes_json": "[]",
+     "updated_at": "2026-10-01T08:22:00.000Z",
+     "paused": 1,
+     "steps": 3,
+     "last_run_status": null,
+     "last_run_at": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.nodes",
+    "params": {
+     "workflowId": "wf-id-0002"
+    },
+    "result": [
+     {
+      "workflow_id": "wf-id-0002",
+      "node_id": "t1",
+      "position": 0,
+      "kind": "trigger",
+      "agent_id": null,
+      "x": 0,
+      "y": 0,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"trigger\":\"schedule\",\"timezone\":\"UTC\"}",
+      "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}"
+     },
+     {
+      "workflow_id": "wf-id-0002",
+      "node_id": "t2",
+      "position": 1,
+      "kind": "trigger",
+      "agent_id": null,
+      "x": 50,
+      "y": 25,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"trigger\":\"manual\"}",
+      "schedule_json": null
+     },
+     {
+      "workflow_id": "wf-id-0002",
+      "node_id": "p1",
+      "position": 2,
+      "kind": "llm",
+      "agent_id": null,
+      "x": 100,
+      "y": 50,
+      "width": null,
+      "height": null,
+      "font": null,
+      "locked": 0,
+      "fields_json": "{\"prompt\":\"x\"}",
+      "schedule_json": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.edges",
+    "params": {
+     "workflowId": "wf-id-0002"
+    },
+    "result": [
+     {
+      "workflow_id": "wf-id-0002",
+      "edge_id": "e1",
+      "position": 0,
+      "from_node_id": "t1",
+      "to_node_id": "p1",
+      "port_type": "text",
+      "branch": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.triggers",
+    "params": {
+     "workflowId": "wf-id-0002"
+    },
+    "result": [
+     {
+      "node_id": "t1",
+      "kind": "schedule",
+      "next_due_at": "2026-10-01T09:00:00.000Z",
+      "url": null
+     },
+     {
+      "node_id": "t2",
+      "kind": "manual",
+      "next_due_at": null,
+      "url": null
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.versions",
+    "params": {
+     "workflowId": "wf-id-0002"
+    },
+    "result": [
+     {
+      "version_id": "wf-id-0004",
+      "graph_revision": 1,
+      "kind": "auto",
+      "created_at": "2026-10-01T08:22:00.000Z"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.revision",
+    "params": {
+     "workflowId": "wf-id-0002"
+    },
+    "result": 1
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.nextTriggerDueAt",
+    "params": {},
+    "result": {
+     "due": "2026-10-01T09:00:00.000Z"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.dueTriggers",
+    "params": {
+     "now": "2026-10-01T12:00:00.000Z"
+    },
+    "result": [
+     {
+      "workflow_id": "wf-id-0002",
+      "node_id": "t1",
+      "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+      "timezone": "UTC",
+      "next_due_at": "2026-10-01T09:00:00.000Z"
+     },
+     {
+      "workflow_id": "wf-id-0001",
+      "node_id": "t3",
+      "schedule_json": "{\"kind\":\"hourly\",\"minute\":5}",
+      "timezone": "Europe/Berlin",
+      "next_due_at": "2026-10-01T09:20:00.000Z"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.advanceTrigger",
+    "params": {
+     "workflowId": "wf-id-0002",
+     "nodeId": "t1",
+     "dueAt": "2026-10-01T09:00:00.000Z",
+     "nextDueAt": "2026-10-02T09:00:00.000Z",
+     "now": "2026-10-01T12:00:00.000Z"
+    },
+    "result": true
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.advanceTrigger",
+    "params": {
+     "workflowId": "wf-id-0002",
+     "nodeId": "t1",
+     "dueAt": "2026-10-01T09:00:00.000Z",
+     "nextDueAt": "2026-10-02T09:00:00.000Z",
+     "now": "2026-10-01T12:00:00.000Z"
+    },
+    "result": false
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.versionGraph",
+    "params": {
+     "workflowId": "wf-id-0001",
+     "versionId": "wf-id-0003"
+    },
+    "result": {
+     "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"l1\",\"kind\":\"llm\",\"at\":{\"x\":150,\"y\":10},\"fields\":{\"prompt\":\"héllo ✓\"},\"size\":{\"width\":200,\"height\":80},\"locked\":true},{\"id\":\"t3\",\"kind\":\"trigger\",\"at\":{\"x\":300,\"y\":150},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"},\"schedule\":{\"kind\":\"hourly\",\"minute\":5}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t1\",\"to\":\"l1\",\"type\":\"text\"}],\"strokes\":[]}"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.versionGraph",
+    "params": {
+     "workflowId": "wf-id-0001",
+     "versionId": "missing"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.restore",
+    "params": {
+     "workflowId": "wf-id-0001",
+     "expectedRevision": 2,
+     "plan": {
+      "nodes": [
+       {
+        "id": "t1",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 0,
+        "y": 0,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"manual\"}",
+        "scheduleJson": null
+       },
+       {
+        "id": "l1",
+        "kind": "llm",
+        "agentId": null,
+        "x": 150,
+        "y": 10,
+        "width": 200,
+        "height": 80,
+        "font": null,
+        "locked": true,
+        "fieldsJson": "{\"prompt\":\"héllo ✓\"}",
+        "scheduleJson": null
+       },
+       {
+        "id": "t3",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 300,
+        "y": 150,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"}",
+        "scheduleJson": "{\"kind\":\"hourly\",\"minute\":5}"
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "t1",
+        "to": "l1",
+        "type": "text",
+        "branch": null
+       }
+      ],
+      "triggers": [
+       {
+        "nodeId": "t1",
+        "kind": "manual",
+        "timezone": null,
+        "scheduleJson": null,
+        "nextDueAt": null
+       },
+       {
+        "nodeId": "t3",
+        "kind": "schedule",
+        "timezone": "Europe/Berlin",
+        "scheduleJson": "{\"kind\":\"hourly\",\"minute\":5}",
+        "nextDueAt": "2026-10-01T14:00:00.000Z"
+       }
+      ],
+      "strokesJson": "[]"
+     },
+     "now": "2026-10-01T13:00:00.000Z",
+     "versionId": "wf-id-0006",
+     "currentGraphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"l1\",\"kind\":\"llm\",\"at\":{\"x\":150,\"y\":10},\"size\":{\"width\":200,\"height\":80},\"locked\":true,\"fields\":{\"prompt\":\"héllo ✓\"}},{\"id\":\"t3\",\"kind\":\"trigger\",\"at\":{\"x\":300,\"y\":150},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"},\"schedule\":{\"kind\":\"hourly\",\"minute\":5}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t1\",\"to\":\"l1\",\"type\":\"text\"}],\"strokes\":[]}",
+     "maxVersions": 50
+    },
+    "result": {
+     "status": "ok"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.restore",
+    "params": {
+     "workflowId": "wf-id-0001",
+     "expectedRevision": -5,
+     "plan": {
+      "nodes": [
+       {
+        "id": "t1",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 0,
+        "y": 0,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"manual\"}",
+        "scheduleJson": null
+       },
+       {
+        "id": "l1",
+        "kind": "llm",
+        "agentId": null,
+        "x": 150,
+        "y": 10,
+        "width": 200,
+        "height": 80,
+        "font": null,
+        "locked": true,
+        "fieldsJson": "{\"prompt\":\"héllo ✓\"}",
+        "scheduleJson": null
+       },
+       {
+        "id": "t3",
+        "kind": "trigger",
+        "agentId": null,
+        "x": 300,
+        "y": 150,
+        "width": null,
+        "height": null,
+        "font": null,
+        "locked": false,
+        "fieldsJson": "{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"}",
+        "scheduleJson": "{\"kind\":\"hourly\",\"minute\":5}"
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "t1",
+        "to": "l1",
+        "type": "text",
+        "branch": null
+       }
+      ],
+      "triggers": [
+       {
+        "nodeId": "t1",
+        "kind": "manual",
+        "timezone": null,
+        "scheduleJson": null,
+        "nextDueAt": null
+       },
+       {
+        "nodeId": "t3",
+        "kind": "schedule",
+        "timezone": "Europe/Berlin",
+        "scheduleJson": "{\"kind\":\"hourly\",\"minute\":5}",
+        "nextDueAt": "2026-10-01T14:00:00.000Z"
+       }
+      ],
+      "strokesJson": "[]"
+     },
+     "now": "2026-10-01T13:00:00.000Z",
+     "versionId": "unused",
+     "currentGraphJson": "{}",
+     "maxVersions": 50
+    },
+    "result": {
+     "status": "conflict"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.addRunVersion",
+    "params": {
+     "workflowId": "wf-id-0001",
+     "revision": 3,
+     "graphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+     "versionId": "wf-id-0007",
+     "now": "2026-10-01T13:10:00.000Z",
+     "maxVersions": 50
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.addRunVersion",
+    "params": {
+     "workflowId": "wf-id-0001",
+     "revision": 99,
+     "graphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+     "versionId": "wf-id-0008",
+     "now": "2026-10-01T13:10:00.000Z",
+     "maxVersions": 50
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "workflows": [
+      {
+       "workflow_id": "wf-id-0001",
+       "title": "Renamed",
+       "paused": 1,
+       "graph_revision": 3,
+       "next_run_number": 1,
+       "strokes_json": "[]",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T13:00:00.000Z"
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "title": "Second",
+       "paused": 1,
+       "graph_revision": 1,
+       "next_run_number": 1,
+       "strokes_json": "[]",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:22:00.000Z"
+      }
+     ],
+     "workflow_nodes": [
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "l1",
+       "position": 1,
+       "kind": "llm",
+       "agent_id": null,
+       "x": 150,
+       "y": 10,
+       "width": 200,
+       "height": 80,
+       "font": null,
+       "locked": 1,
+       "fields_json": "{\"prompt\":\"héllo ✓\"}",
+       "schedule_json": null
+      },
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "t1",
+       "position": 0,
+       "kind": "trigger",
+       "agent_id": null,
+       "x": 0,
+       "y": 0,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"trigger\":\"manual\"}",
+       "schedule_json": null
+      },
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "t3",
+       "position": 2,
+       "kind": "trigger",
+       "agent_id": null,
+       "x": 300,
+       "y": 150,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"}",
+       "schedule_json": "{\"kind\":\"hourly\",\"minute\":5}"
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "node_id": "p1",
+       "position": 2,
+       "kind": "llm",
+       "agent_id": null,
+       "x": 100,
+       "y": 50,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"prompt\":\"x\"}",
+       "schedule_json": null
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "node_id": "t1",
+       "position": 0,
+       "kind": "trigger",
+       "agent_id": null,
+       "x": 0,
+       "y": 0,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"trigger\":\"schedule\",\"timezone\":\"UTC\"}",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}"
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "node_id": "t2",
+       "position": 1,
+       "kind": "trigger",
+       "agent_id": null,
+       "x": 50,
+       "y": 25,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"trigger\":\"manual\"}",
+       "schedule_json": null
+      }
+     ],
+     "workflow_edges": [
+      {
+       "workflow_id": "wf-id-0001",
+       "edge_id": "e1",
+       "position": 0,
+       "from_node_id": "t1",
+       "to_node_id": "l1",
+       "port_type": "text",
+       "branch": null
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "edge_id": "e1",
+       "position": 0,
+       "from_node_id": "t1",
+       "to_node_id": "p1",
+       "port_type": "text",
+       "branch": null
+      }
+     ],
+     "workflow_triggers": [
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "t1",
+       "kind": "manual",
+       "timezone": null,
+       "schedule_json": null,
+       "next_due_at": null,
+       "updated_at": "2026-10-01T08:00:00.000Z"
+      },
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "t3",
+       "kind": "schedule",
+       "timezone": "Europe/Berlin",
+       "schedule_json": "{\"kind\":\"hourly\",\"minute\":5}",
+       "next_due_at": "2026-10-01T09:20:00.000Z",
+       "updated_at": "2026-10-01T08:20:00.000Z"
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "node_id": "t1",
+       "kind": "schedule",
+       "timezone": "UTC",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_due_at": "2026-10-02T09:00:00.000Z",
+       "updated_at": "2026-10-01T12:00:00.000Z"
+      },
+      {
+       "workflow_id": "wf-id-0002",
+       "node_id": "t2",
+       "kind": "manual",
+       "timezone": null,
+       "schedule_json": null,
+       "next_due_at": null,
+       "updated_at": "2026-10-01T08:22:00.000Z"
+      }
+     ],
+     "workflow_trigger_webhooks": [],
+     "workflow_versions": [
+      {
+       "version_id": "wf-id-0003",
+       "workflow_id": "wf-id-0001",
+       "graph_revision": 1,
+       "kind": "auto",
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"l1\",\"kind\":\"llm\",\"at\":{\"x\":150,\"y\":10},\"fields\":{\"prompt\":\"héllo ✓\"},\"size\":{\"width\":200,\"height\":80},\"locked\":true},{\"id\":\"t3\",\"kind\":\"trigger\",\"at\":{\"x\":300,\"y\":150},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"},\"schedule\":{\"kind\":\"hourly\",\"minute\":5}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t1\",\"to\":\"l1\",\"type\":\"text\"}],\"strokes\":[]}",
+       "created_at": "2026-10-01T08:20:00.000Z"
+      },
+      {
+       "version_id": "wf-id-0004",
+       "workflow_id": "wf-id-0002",
+       "graph_revision": 1,
+       "kind": "auto",
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"UTC\"},\"schedule\":{\"kind\":\"daily\",\"time\":\"09:00\"}},{\"id\":\"t2\",\"kind\":\"trigger\",\"at\":{\"x\":50,\"y\":25},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"p1\",\"kind\":\"llm\",\"at\":{\"x\":100,\"y\":50},\"fields\":{\"prompt\":\"x\"}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t1\",\"to\":\"p1\",\"type\":\"text\"}],\"strokes\":[]}",
+       "created_at": "2026-10-01T08:22:00.000Z"
+      },
+      {
+       "version_id": "wf-id-0005",
+       "workflow_id": "wf-id-0001",
+       "graph_revision": 2,
+       "kind": "auto",
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"l1\",\"kind\":\"llm\",\"at\":{\"x\":150,\"y\":10},\"fields\":{\"prompt\":\"héllo ✓\"},\"size\":{\"width\":200,\"height\":80},\"locked\":true},{\"id\":\"t3\",\"kind\":\"trigger\",\"at\":{\"x\":300,\"y\":150},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"},\"schedule\":{\"kind\":\"hourly\",\"minute\":5}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t1\",\"to\":\"l1\",\"type\":\"text\"}],\"strokes\":[]}",
+       "created_at": "2026-10-01T08:30:00.000Z"
+      },
+      {
+       "version_id": "wf-id-0006",
+       "workflow_id": "wf-id-0001",
+       "graph_revision": 2,
+       "kind": "restore",
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"l1\",\"kind\":\"llm\",\"at\":{\"x\":150,\"y\":10},\"size\":{\"width\":200,\"height\":80},\"locked\":true,\"fields\":{\"prompt\":\"héllo ✓\"}},{\"id\":\"t3\",\"kind\":\"trigger\",\"at\":{\"x\":300,\"y\":150},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"},\"schedule\":{\"kind\":\"hourly\",\"minute\":5}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t1\",\"to\":\"l1\",\"type\":\"text\"}],\"strokes\":[]}",
+       "created_at": "2026-10-01T13:00:00.000Z"
+      },
+      {
+       "version_id": "wf-id-0007",
+       "workflow_id": "wf-id-0001",
+       "graph_revision": 3,
+       "kind": "run",
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+       "created_at": "2026-10-01T13:10:00.000Z"
+      },
+      {
+       "version_id": "wf-id-0008",
+       "workflow_id": "wf-id-0001",
+       "graph_revision": 99,
+       "kind": "run",
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+       "created_at": "2026-10-01T13:10:00.000Z"
+      }
+     ],
+     "projection_webhook_route_revocations": [
+      {
+       "route_id": "uuid-000349",
+       "created_at": "2026-10-01T08:22:00.000Z"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.remove",
+    "params": {
+     "workflowId": "wf-id-0002",
+     "now": "2026-10-01T14:00:00.000Z"
+    },
+    "result": true
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.remove",
+    "params": {
+     "workflowId": "wf-id-0002",
+     "now": "2026-10-01T14:00:00.000Z"
+    },
+    "result": false
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "workflows": [
+      {
+       "workflow_id": "wf-id-0001",
+       "title": "Renamed",
+       "paused": 1,
+       "graph_revision": 3,
+       "next_run_number": 1,
+       "strokes_json": "[]",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T13:00:00.000Z"
+      }
+     ],
+     "workflow_nodes": [
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "l1",
+       "position": 1,
+       "kind": "llm",
+       "agent_id": null,
+       "x": 150,
+       "y": 10,
+       "width": 200,
+       "height": 80,
+       "font": null,
+       "locked": 1,
+       "fields_json": "{\"prompt\":\"héllo ✓\"}",
+       "schedule_json": null
+      },
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "t1",
+       "position": 0,
+       "kind": "trigger",
+       "agent_id": null,
+       "x": 0,
+       "y": 0,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"trigger\":\"manual\"}",
+       "schedule_json": null
+      },
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "t3",
+       "position": 2,
+       "kind": "trigger",
+       "agent_id": null,
+       "x": 300,
+       "y": 150,
+       "width": null,
+       "height": null,
+       "font": null,
+       "locked": 0,
+       "fields_json": "{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"}",
+       "schedule_json": "{\"kind\":\"hourly\",\"minute\":5}"
+      }
+     ],
+     "workflow_edges": [
+      {
+       "workflow_id": "wf-id-0001",
+       "edge_id": "e1",
+       "position": 0,
+       "from_node_id": "t1",
+       "to_node_id": "l1",
+       "port_type": "text",
+       "branch": null
+      }
+     ],
+     "workflow_triggers": [
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "t1",
+       "kind": "manual",
+       "timezone": null,
+       "schedule_json": null,
+       "next_due_at": null,
+       "updated_at": "2026-10-01T08:00:00.000Z"
+      },
+      {
+       "workflow_id": "wf-id-0001",
+       "node_id": "t3",
+       "kind": "schedule",
+       "timezone": "Europe/Berlin",
+       "schedule_json": "{\"kind\":\"hourly\",\"minute\":5}",
+       "next_due_at": "2026-10-01T09:20:00.000Z",
+       "updated_at": "2026-10-01T08:20:00.000Z"
+      }
+     ],
+     "workflow_trigger_webhooks": [],
+     "workflow_versions": [
+      {
+       "version_id": "wf-id-0003",
+       "workflow_id": "wf-id-0001",
+       "graph_revision": 1,
+       "kind": "auto",
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"l1\",\"kind\":\"llm\",\"at\":{\"x\":150,\"y\":10},\"fields\":{\"prompt\":\"héllo ✓\"},\"size\":{\"width\":200,\"height\":80},\"locked\":true},{\"id\":\"t3\",\"kind\":\"trigger\",\"at\":{\"x\":300,\"y\":150},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"},\"schedule\":{\"kind\":\"hourly\",\"minute\":5}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t1\",\"to\":\"l1\",\"type\":\"text\"}],\"strokes\":[]}",
+       "created_at": "2026-10-01T08:20:00.000Z"
+      },
+      {
+       "version_id": "wf-id-0005",
+       "workflow_id": "wf-id-0001",
+       "graph_revision": 2,
+       "kind": "auto",
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"l1\",\"kind\":\"llm\",\"at\":{\"x\":150,\"y\":10},\"fields\":{\"prompt\":\"héllo ✓\"},\"size\":{\"width\":200,\"height\":80},\"locked\":true},{\"id\":\"t3\",\"kind\":\"trigger\",\"at\":{\"x\":300,\"y\":150},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"},\"schedule\":{\"kind\":\"hourly\",\"minute\":5}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t1\",\"to\":\"l1\",\"type\":\"text\"}],\"strokes\":[]}",
+       "created_at": "2026-10-01T08:30:00.000Z"
+      },
+      {
+       "version_id": "wf-id-0006",
+       "workflow_id": "wf-id-0001",
+       "graph_revision": 2,
+       "kind": "restore",
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"l1\",\"kind\":\"llm\",\"at\":{\"x\":150,\"y\":10},\"size\":{\"width\":200,\"height\":80},\"locked\":true,\"fields\":{\"prompt\":\"héllo ✓\"}},{\"id\":\"t3\",\"kind\":\"trigger\",\"at\":{\"x\":300,\"y\":150},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"Europe/Berlin\"},\"schedule\":{\"kind\":\"hourly\",\"minute\":5}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t1\",\"to\":\"l1\",\"type\":\"text\"}],\"strokes\":[]}",
+       "created_at": "2026-10-01T13:00:00.000Z"
+      },
+      {
+       "version_id": "wf-id-0007",
+       "workflow_id": "wf-id-0001",
+       "graph_revision": 3,
+       "kind": "run",
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+       "created_at": "2026-10-01T13:10:00.000Z"
+      },
+      {
+       "version_id": "wf-id-0008",
+       "workflow_id": "wf-id-0001",
+       "graph_revision": 99,
+       "kind": "run",
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+       "created_at": "2026-10-01T13:10:00.000Z"
+      }
+     ],
+     "projection_webhook_route_revocations": [
+      {
+       "route_id": "uuid-000349",
+       "created_at": "2026-10-01T08:22:00.000Z"
+      }
+     ]
+    }
+   }
+  ]
  }
 ]

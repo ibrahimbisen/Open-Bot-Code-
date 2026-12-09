@@ -14,7 +14,7 @@ fn s<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
-fn row_json(row: &rusqlite::Row) -> rusqlite::Result<Value> {
+pub fn row_json(row: &rusqlite::Row) -> rusqlite::Result<Value> {
     let mut map = Map::new();
     for (index, name) in row.as_ref().column_names().into_iter().enumerate() {
         let value = match row.get_ref(index)? {

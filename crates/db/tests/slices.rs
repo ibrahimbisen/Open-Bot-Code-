@@ -81,6 +81,11 @@ fn dump(db: &codebot_db::store::CodeBotDb, tables: &Map<String, Value>) -> Value
             | "projection_channel_routine_webhooks" => "routine_id".into(),
             "projection_routine_triggers" | "projection_channel_routine_triggers" => "trigger_id".into(),
             "projection_routine_runs" | "projection_channel_routine_runs" => "run_id".into(),
+            "workflows" => "workflow_id".into(),
+            "workflow_nodes" => "workflow_id, node_id".into(),
+            "workflow_edges" => "workflow_id, edge_id".into(),
+            "workflow_triggers" | "workflow_trigger_webhooks" => "workflow_id, node_id".into(),
+            "workflow_versions" => "version_id".into(),
             "projection_mcp_servers" => "mcp_server_id".into(),
             "projection_channels" => "channel_id".into(),
             "projection_channel_memories" => "memory_id".into(),
@@ -245,6 +250,11 @@ fn routine_extras_and_channel_delete_match_typescript() {
 #[test]
 fn mcp_servers_match_typescript() {
     run("mcp");
+}
+
+#[test]
+fn workflow_store_matches_typescript() {
+    run("workflows");
 }
 
 #[test]

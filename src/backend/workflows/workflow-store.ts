@@ -36,6 +36,7 @@ import {
   requiredNumberColumn,
   requiredStringColumn,
 } from "../database/database-rows";
+import { workflowsGoToRust } from "../database/workflows-route";
 import { nodeTimezone } from "./workflow-graph";
 import { workflowTransaction } from "./workflow-transaction";
 
@@ -84,19 +85,16 @@ export class WorkflowStore {
   }
 
   list(): WorkflowSummary[] {
-    return databaseRows(
-      this.#database.connection.prepare(`${SUMMARY_SELECT} ORDER BY w.updated_at DESC, w.workflow_id`).all(),
-    ).map(toSummary);
+    return this.#rows("summaries", {}, `${SUMMARY_SELECT} ORDER BY w.updated_at DESC, w.workflow_id`).map(toSummary);
   }
 
   listWithGraphs(): { summary: WorkflowSummary; graph: WorkflowGraph; needsNewerApp?: true }[] {
-    const db = this.#database.connection;
-    const rows = databaseRows(db.prepare(`${SUMMARY_SELECT} ORDER BY w.updated_at DESC, w.workflow_id`).all());
+    const rows = this.#rows("summaries", {}, `${SUMMARY_SELECT} ORDER BY w.updated_at DESC, w.workflow_id`);
     const nodes = byWorkflow(
-      databaseRows(db.prepare("SELECT * FROM workflow_nodes ORDER BY workflow_id, position, node_id").all()),
+      this.#rows("allNodes", {}, "SELECT * FROM workflow_nodes ORDER BY workflow_id, position, node_id"),
     );
     const edges = byWorkflow(
-      databaseRows(db.prepare("SELECT * FROM workflow_edges ORDER BY workflow_id, position, edge_id").all()),
+      this.#rows("allEdges", {}, "SELECT * FROM workflow_edges ORDER BY workflow_id, position, edge_id"),
     );
     return rows.map((row) => {
       const workflowId = requiredStringColumn(row, "workflow_id");
@@ -106,17 +104,16 @@ export class WorkflowStore {
   }
 
   workflowsOfAgent(agentId: string): string[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare("SELECT DISTINCT workflow_id FROM workflow_nodes WHERE agent_id = ? ORDER BY workflow_id")
-        .all(agentId),
+    return this.#rows(
+      "workflowsOfAgent",
+      { agentId },
+      "SELECT DISTINCT workflow_id FROM workflow_nodes WHERE agent_id = ? ORDER BY workflow_id",
+      agentId,
     ).map((row) => requiredStringColumn(row, "workflow_id"));
   }
 
   detail(workflowId: string): WorkflowDetail | null {
-    const row = databaseRow(
-      this.#database.connection.prepare(`${SUMMARY_SELECT} WHERE w.workflow_id = ?`).get(workflowId),
-    );
+    const row = this.#row("summary", { workflowId }, `${SUMMARY_SELECT} WHERE w.workflow_id = ?`, workflowId);
     if (!row) return null;
     const stored = this.#graph(workflowId, row.strokes_json);
     return {
@@ -139,6 +136,17 @@ export class WorkflowStore {
     assertRunnable(graph);
     if (values === "new") assertKnownValues(graph, () => this.#savedNodes(graph.nodes));
     const workflowId = this.#createId();
+    const rust = workflowsGoToRust(this.#database);
+    if (rust) {
+      rust.call("db:workflows.create", {
+        workflowId,
+        title: input.title.trim(),
+        paused: input.paused === true,
+        now: now.toISOString(),
+        plan: this.#plan(graph, now),
+      });
+      return this.#requireDetail(workflowId);
+    }
     return this.#transaction(() => {
       const at = now.toISOString();
       this.#database.connection
@@ -150,22 +158,34 @@ export class WorkflowStore {
   }
 
   rename(workflowId: string, title: string, now = new Date()): WorkflowSummary {
-    const result = this.#database.connection
-      .prepare("UPDATE workflows SET title = ?, updated_at = ? WHERE workflow_id = ?")
-      .run(title.trim(), now.toISOString(), workflowId);
-    if (Number(result.changes) === 0) throw missing();
+    const rust = workflowsGoToRust(this.#database);
+    const changes = rust
+      ? rust.call<number>("db:workflows.rename", { workflowId, title: title.trim(), now: now.toISOString() })
+      : Number(
+          this.#database.connection
+            .prepare("UPDATE workflows SET title = ?, updated_at = ? WHERE workflow_id = ?")
+            .run(title.trim(), now.toISOString(), workflowId).changes,
+        );
+    if (changes === 0) throw missing();
     return this.#requireDetail(workflowId).summary;
   }
 
   setPaused(workflowId: string, paused: boolean, now = new Date()): WorkflowSummary {
-    const result = this.#database.connection
-      .prepare("UPDATE workflows SET paused = ?, updated_at = ? WHERE workflow_id = ?")
-      .run(paused ? 1 : 0, now.toISOString(), workflowId);
-    if (Number(result.changes) === 0) throw missing();
+    const rust = workflowsGoToRust(this.#database);
+    const changes = rust
+      ? rust.call<number>("db:workflows.setPaused", { workflowId, paused, now: now.toISOString() })
+      : Number(
+          this.#database.connection
+            .prepare("UPDATE workflows SET paused = ?, updated_at = ? WHERE workflow_id = ?")
+            .run(paused ? 1 : 0, now.toISOString(), workflowId).changes,
+        );
+    if (changes === 0) throw missing();
     return this.#requireDetail(workflowId).summary;
   }
 
   remove(workflowId: string, now = new Date()): boolean {
+    const rust = workflowsGoToRust(this.#database);
+    if (rust) return rust.call<boolean>("db:workflows.remove", { workflowId, now: now.toISOString() });
     return this.#transaction(() => {
       this.#database.connection
         .prepare(
@@ -180,6 +200,26 @@ export class WorkflowStore {
 
   saveGraph(workflowId: string, baseRevision: number, graph: WorkflowGraph, now = new Date()): WorkflowSaveResult {
     assertRunnable(graph);
+    const rust = workflowsGoToRust(this.#database);
+    if (rust) {
+      if (this.#revision(workflowId) !== baseRevision) return { ok: false, conflict: this.#requireDetail(workflowId) };
+      const saved = this.#requireDetail(workflowId);
+      this.#refusePlaceholders(workflowId, saved, graph);
+      assertKnownValues(graph, () => saved.graph.nodes);
+      const result = rust.call<{ status: "ok" | "conflict" | "missing"; revision?: number }>("db:workflows.saveGraph", {
+        workflowId,
+        baseRevision,
+        plan: this.#plan(graph, now),
+        now: now.toISOString(),
+        versionId: this.#createId(),
+        intervalMs: WORKFLOW_AUTO_VERSION_INTERVAL_MS,
+        maxVersions: WORKFLOW_MAX_VERSIONS,
+        graphJson: JSON.stringify(graph),
+      });
+      if (result.status === "missing") throw missing();
+      if (result.status === "conflict") return { ok: false, conflict: this.#requireDetail(workflowId) };
+      return { ok: true, revision: result.revision ?? baseRevision + 1 };
+    }
     return this.#transaction(() => {
       const revision = this.#revision(workflowId);
       if (revision !== baseRevision) return { ok: false, conflict: this.#requireDetail(workflowId) };
@@ -196,26 +236,23 @@ export class WorkflowStore {
   }
 
   nextTriggerDueAt(): string | null {
-    const row = databaseRow(
-      this.#database.connection
-        .prepare(
-          `SELECT MIN(t.next_due_at) AS due FROM workflow_triggers AS t
-           WHERE t.kind = 'schedule' AND t.next_due_at IS NOT NULL AND ${NO_OPEN_RUN}`,
-        )
-        .get(),
+    const row = this.#row(
+      "nextTriggerDueAt",
+      {},
+      `SELECT MIN(t.next_due_at) AS due FROM workflow_triggers AS t
+       WHERE t.kind = 'schedule' AND t.next_due_at IS NOT NULL AND ${NO_OPEN_RUN}`,
     );
     return row ? optionalStringColumn(row, "due") : null;
   }
 
   dueTriggers(now: Date): DueWorkflowTrigger[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT t.workflow_id, t.node_id, t.schedule_json, t.timezone, t.next_due_at FROM workflow_triggers AS t
-           WHERE t.kind = 'schedule' AND t.next_due_at IS NOT NULL AND t.next_due_at <= ? AND ${NO_OPEN_RUN}
-           ORDER BY t.next_due_at, t.workflow_id, t.node_id`,
-        )
-        .all(now.toISOString()),
+    return this.#rows(
+      "dueTriggers",
+      { now: now.toISOString() },
+      `SELECT t.workflow_id, t.node_id, t.schedule_json, t.timezone, t.next_due_at FROM workflow_triggers AS t
+       WHERE t.kind = 'schedule' AND t.next_due_at IS NOT NULL AND t.next_due_at <= ? AND ${NO_OPEN_RUN}
+       ORDER BY t.next_due_at, t.workflow_id, t.node_id`,
+      now.toISOString(),
     ).flatMap((row) => {
       const schedule = JSON.parse(optionalStringColumn(row, "schedule_json") ?? "null");
       if (!isRoutineSchedule(schedule)) return [];
@@ -232,6 +269,16 @@ export class WorkflowStore {
   }
 
   advanceTrigger(due: DueWorkflowTrigger, nextDueAt: string | null, now = new Date()): boolean {
+    const rust = workflowsGoToRust(this.#database);
+    if (rust) {
+      return rust.call<boolean>("db:workflows.advanceTrigger", {
+        workflowId: due.workflowId,
+        nodeId: due.nodeId,
+        dueAt: due.dueAt,
+        nextDueAt,
+        now: now.toISOString(),
+      });
+    }
     const result = this.#database.connection
       .prepare(
         `UPDATE workflow_triggers SET next_due_at = ?, updated_at = ?
@@ -242,26 +289,48 @@ export class WorkflowStore {
   }
 
   versions(workflowId: string): WorkflowVersion[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT version_id, graph_revision, kind, created_at FROM workflow_versions WHERE workflow_id = ?
-           ORDER BY created_at DESC, version_id DESC`,
-        )
-        .all(workflowId),
+    return this.#rows(
+      "versions",
+      { workflowId },
+      `SELECT version_id, graph_revision, kind, created_at FROM workflow_versions WHERE workflow_id = ?
+       ORDER BY created_at DESC, version_id DESC`,
+      workflowId,
     ).map(toVersion);
   }
 
   versionGraph(workflowId: string, versionId: string): WorkflowGraph | null {
-    const row = databaseRow(
-      this.#database.connection
-        .prepare("SELECT graph_json FROM workflow_versions WHERE workflow_id = ? AND version_id = ?")
-        .get(workflowId, versionId),
+    const row = this.#row(
+      "versionGraph",
+      { workflowId, versionId },
+      "SELECT graph_json FROM workflow_versions WHERE workflow_id = ? AND version_id = ?",
+      workflowId,
+      versionId,
     );
     return row ? storedGraph(requiredStringColumn(row, "graph_json")) : null;
   }
 
   restoreVersion(workflowId: string, versionId: string, now = new Date()): WorkflowDetail {
+    const rust = workflowsGoToRust(this.#database);
+    if (rust) {
+      const row = this.#row("versionGraph", { workflowId, versionId }, "");
+      if (!row) throw new WorkflowStoreError({ code: "missing", message: sourceText("error.workflow.versionMissing") });
+      const graph = storedGraph(requiredStringColumn(row, "graph_json"));
+      assertRunnable(graph);
+      const current = this.#requireDetail(workflowId);
+      if (current.needsNewerApp) throw newerSteps();
+      const result = rust.call<{ status: "ok" | "conflict" | "missing" }>("db:workflows.restore", {
+        workflowId,
+        expectedRevision: current.revision,
+        plan: this.#plan(graph, now),
+        now: now.toISOString(),
+        versionId: this.#createId(),
+        currentGraphJson: JSON.stringify(current.graph),
+        maxVersions: WORKFLOW_MAX_VERSIONS,
+      });
+      if (result.status === "missing") throw missing();
+      if (result.status === "conflict") return this.restoreVersion(workflowId, versionId, now);
+      return this.#requireDetail(workflowId);
+    }
     return this.#transaction(() => {
       const row = databaseRow(
         this.#database.connection
@@ -281,6 +350,18 @@ export class WorkflowStore {
   }
 
   addRunVersion(workflowId: string, revision: number, graph: WorkflowGraph, now = new Date()): void {
+    const rust = workflowsGoToRust(this.#database);
+    if (rust) {
+      rust.call("db:workflows.addRunVersion", {
+        workflowId,
+        revision,
+        graphJson: JSON.stringify(graph),
+        versionId: this.#createId(),
+        now: now.toISOString(),
+        maxVersions: WORKFLOW_MAX_VERSIONS,
+      });
+      return;
+    }
     const newest = databaseRow(
       this.#database.connection
         .prepare(
@@ -296,35 +377,40 @@ export class WorkflowStore {
   #savedNodes(nodes: readonly WorkflowNode[]): WorkflowNode[] {
     const ids = [...new Set(nodes.map((node) => node.id))];
     if (ids.length === 0) return [];
-    return databaseRows(
-      this.#database.connection
-        .prepare(`SELECT * FROM workflow_nodes WHERE node_id IN (${ids.map(() => "?").join(", ")})`)
-        .all(...ids),
+    return this.#rows(
+      "savedNodes",
+      { ids },
+      `SELECT * FROM workflow_nodes WHERE node_id IN (${ids.map(() => "?").join(", ")})`,
+      ...ids,
     ).flatMap((row) => toNode(row) ?? []);
   }
 
   #graph(workflowId: string, strokesJson: unknown): StoredGraph {
-    const db = this.#database.connection;
     return toGraph(
-      databaseRows(
-        db.prepare("SELECT * FROM workflow_nodes WHERE workflow_id = ? ORDER BY position, node_id").all(workflowId),
+      this.#rows(
+        "nodes",
+        { workflowId },
+        "SELECT * FROM workflow_nodes WHERE workflow_id = ? ORDER BY position, node_id",
+        workflowId,
       ),
-      databaseRows(
-        db.prepare("SELECT * FROM workflow_edges WHERE workflow_id = ? ORDER BY position, edge_id").all(workflowId),
+      this.#rows(
+        "edges",
+        { workflowId },
+        "SELECT * FROM workflow_edges WHERE workflow_id = ? ORDER BY position, edge_id",
+        workflowId,
       ),
       strokesJson,
     );
   }
 
   #triggers(workflowId: string): WorkflowTriggerState[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT t.node_id, t.kind, t.next_due_at, h.url FROM workflow_triggers AS t
-           LEFT JOIN workflow_trigger_webhooks AS h ON h.workflow_id = t.workflow_id AND h.node_id = t.node_id
-           WHERE t.workflow_id = ? ORDER BY t.node_id`,
-        )
-        .all(workflowId),
+    return this.#rows(
+      "triggers",
+      { workflowId },
+      `SELECT t.node_id, t.kind, t.next_due_at, h.url FROM workflow_triggers AS t
+       LEFT JOIN workflow_trigger_webhooks AS h ON h.workflow_id = t.workflow_id AND h.node_id = t.node_id
+       WHERE t.workflow_id = ? ORDER BY t.node_id`,
+      workflowId,
     ).map((row) => ({
       nodeId: requiredStringColumn(row, "node_id"),
       type: checkedColumn(row, "kind", STORED_TRIGGER_KINDS),
@@ -336,10 +422,11 @@ export class WorkflowStore {
   #refusePlaceholders(workflowId: string, saved: WorkflowDetail, graph: WorkflowGraph): void {
     if (saved.needsNewerApp) throw newerSteps();
     const stored = new Map(
-      databaseRows(
-        this.#database.connection
-          .prepare("SELECT node_id, kind FROM workflow_nodes WHERE workflow_id = ?")
-          .all(workflowId),
+      this.#rows(
+        "nodeKinds",
+        { workflowId },
+        "SELECT node_id, kind FROM workflow_nodes WHERE workflow_id = ?",
+        workflowId,
       ).map((row) => [requiredStringColumn(row, "node_id"), requiredStringColumn(row, "kind")]),
     );
     const placeholder = (node: WorkflowNode) =>
@@ -445,6 +532,12 @@ export class WorkflowStore {
   }
 
   #revision(workflowId: string): number {
+    const rust = workflowsGoToRust(this.#database);
+    if (rust) {
+      const revision = rust.call<number | null>("db:workflows.revision", { workflowId });
+      if (revision === null) throw missing();
+      return revision;
+    }
     const row = databaseRow(
       this.#database.connection.prepare("SELECT graph_revision FROM workflows WHERE workflow_id = ?").get(workflowId),
     );
@@ -487,6 +580,55 @@ export class WorkflowStore {
     const detail = this.detail(workflowId);
     if (!detail) throw missing();
     return detail;
+  }
+
+  #rows(op: string, params: object, sql: string, ...args: (string | number | null)[]): DynamicRecord[] {
+    const rust = workflowsGoToRust(this.#database);
+    return databaseRows(
+      rust ? rust.call(`db:workflows.${op}`, params) : this.#database.connection.prepare(sql).all(...args),
+    );
+  }
+
+  #row(op: string, params: object, sql: string, ...args: (string | number | null)[]): DynamicRecord | null {
+    const rust = workflowsGoToRust(this.#database);
+    return databaseRow(
+      rust ? rust.call(`db:workflows.${op}`, params) : this.#database.connection.prepare(sql).get(...args),
+    );
+  }
+
+  /** The rows of a graph write for Rust: what `#writeGraph` computes in TypeScript (schedules and due times). */
+  #plan(graph: WorkflowGraph, now: Date): object {
+    return {
+      nodes: graph.nodes.map((node) => ({
+        id: node.id,
+        kind: node.kind,
+        agentId: nodeAgentId(node),
+        x: node.at.x,
+        y: node.at.y,
+        width: node.size?.width ?? null,
+        height: node.size?.height ?? null,
+        font: node.size?.font ?? null,
+        locked: node.locked === true,
+        fieldsJson: JSON.stringify(node.fields),
+        scheduleJson: node.schedule ? JSON.stringify(node.schedule) : null,
+      })),
+      edges: graph.edges.map((edge) => ({
+        id: edge.id,
+        from: edge.from,
+        to: edge.to,
+        type: edge.type,
+        branch: edge.branch ?? null,
+      })),
+      triggers: graph.nodes.flatMap((node) => {
+        const kind = triggerKind(node);
+        if (!kind) return [];
+        const timezone = nodeTimezone(node);
+        const scheduleJson = kind === "schedule" && node.schedule ? JSON.stringify(node.schedule) : null;
+        const nextDueAt = kind === "schedule" && node.schedule ? this.#nextDueAt(node.schedule, timezone, now) : null;
+        return [{ nodeId: node.id, kind, timezone, scheduleJson, nextDueAt }];
+      }),
+      strokesJson: JSON.stringify(graph.strokes),
+    };
   }
 
   #transaction<T>(work: () => T): T {

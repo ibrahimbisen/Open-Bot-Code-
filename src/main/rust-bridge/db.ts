@@ -73,9 +73,17 @@ export function spawnRustAgentDatabaseHost(binary = resolveRustDatabaseHostBinar
   };
 }
 
-export type RustDbArea = "memory" | "roster" | "usage" | "threads" | "routines" | "mcp";
+export type RustDbArea = "memory" | "roster" | "usage" | "threads" | "routines" | "mcp" | "workflows";
 
-export const RUST_DB_AREAS: readonly RustDbArea[] = ["memory", "roster", "usage", "threads", "routines", "mcp"];
+export const RUST_DB_AREAS: readonly RustDbArea[] = [
+  "memory",
+  "roster",
+  "usage",
+  "threads",
+  "routines",
+  "mcp",
+  "workflows",
+];
 
 /**
  * Per-area switches for the Rust-owned parts of `codebot.db` (docs/rust-migration/main-db-plan.md). All off by

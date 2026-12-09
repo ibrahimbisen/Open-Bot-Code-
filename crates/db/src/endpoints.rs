@@ -92,6 +92,31 @@ pub const METHODS: &[&str] = &[
     "db:mcp.remove",
     "db:mcp.setEnabled",
     "db:mcp.migrateCatalog",
+    "db:workflows.summaries",
+    "db:workflows.summary",
+    "db:workflows.allNodes",
+    "db:workflows.allEdges",
+    "db:workflows.nodes",
+    "db:workflows.edges",
+    "db:workflows.nodeKinds",
+    "db:workflows.workflowsOfAgent",
+    "db:workflows.savedNodes",
+    "db:workflows.triggers",
+    "db:workflows.revision",
+    "db:workflows.nextTriggerDueAt",
+    "db:workflows.dueTriggers",
+    "db:workflows.advanceTrigger",
+    "db:workflows.versions",
+    "db:workflows.versionGraph",
+    "db:workflows.newestVersion",
+    "db:workflows.lastVersionAt",
+    "db:workflows.create",
+    "db:workflows.rename",
+    "db:workflows.setPaused",
+    "db:workflows.remove",
+    "db:workflows.saveGraph",
+    "db:workflows.restore",
+    "db:workflows.addRunVersion",
     "db:threads.saveSummary",
     "db:threads.latestSummary",
     "db:threads.pinnedMessages",
@@ -194,6 +219,7 @@ pub struct Areas {
     pub threads: bool,
     pub routines: bool,
     pub mcp: bool,
+    pub workflows: bool,
 }
 
 fn flag_on(value: Option<String>) -> bool {
@@ -201,7 +227,7 @@ fn flag_on(value: Option<String>) -> bool {
 }
 
 impl Areas {
-    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true, routines: true, mcp: true };
+    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true, routines: true, mcp: true, workflows: true };
 
     pub fn from_env() -> Self {
         let read = |name: &str| flag_on(std::env::var(name).ok());
@@ -212,11 +238,12 @@ impl Areas {
             threads: read("CODEBOT_RUST_DB_THREADS"),
             routines: read("CODEBOT_RUST_DB_ROUTINES"),
             mcp: read("CODEBOT_RUST_DB_MCP"),
+            workflows: read("CODEBOT_RUST_DB_WORKFLOWS"),
         }
     }
 
     pub fn any(&self) -> bool {
-        self.memory || self.roster || self.usage || self.threads || self.routines || self.mcp
+        self.memory || self.roster || self.usage || self.threads || self.routines || self.mcp || self.workflows
     }
 
     pub fn allows(&self, method: &str) -> bool {
@@ -227,6 +254,7 @@ impl Areas {
             Some("threads") => self.threads,
             Some("routines") => self.routines,
             Some("mcp") => self.mcp,
+            Some("workflows") => self.workflows,
             _ => method == "db:init",
         }
     }
@@ -372,6 +400,7 @@ impl MainDb {
             Some(("usage", op)) => usage_call(db, op, input),
             Some(("threads", op)) => threads_call(db, op, input),
             Some(("routines", op)) => crate::routines::call(db, op, input).map_err(EndpointError::from),
+            Some(("workflows", op)) => crate::workflows::call(db, op, input).map_err(EndpointError::from),
             Some(("mcp", op)) => crate::mcp::call(db, op, input).map_err(EndpointError::from),
             _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method {method}"), reason: None }),
         }
