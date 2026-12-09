@@ -17,6 +17,7 @@ import { AgentRoutineStore } from "../../backend/agent-routine-store";
 import { ChannelRoutineStore } from "../../backend/channel-routine-store";
 import { ChannelStore } from "../../backend/channel-store";
 import { CodeBotDatabase } from "../../backend/codebot-database";
+import { ConversationReadStore } from "../../backend/conversation-read-store";
 import { recordUsageMessage, type UsageSample } from "../../backend/database/agent-usage";
 import { CONVERSATION_UPDATED } from "../../backend/database/conversation-writer";
 import { recordDeletedThreadHistory, recordDeletedThreadMessage } from "../../backend/database/deleted-thread-messages";
@@ -5297,6 +5298,59 @@ async function workflowGithubScenario(): Promise<Scenario> {
   }
 }
 
+async function channelReadsScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const recorder = new Recorder(database);
+    const store = new ConversationReadStore(database);
+    const dump = () =>
+      recorder.dump({
+        projection_thread_reads:
+          "SELECT thread_id, member_id, through_message_id, updated_at FROM projection_thread_reads ORDER BY thread_id, member_id",
+        orchestration_events:
+          "SELECT aggregate_type, aggregate_id, event_type, CASE WHEN aggregate_type = 'thread' THEN occurred_at END AS occurred_at, payload_json FROM orchestration_events WHERE aggregate_type = 'thread-read' ORDER BY sequence",
+      });
+    recorder.sql(
+      "INSERT INTO projection_threads (thread_id, agent_id, title, created_at, updated_at, last_event_sequence) VALUES ('t1', 'a1', 'T', '2026-12-01T08:00:00.000Z', '2026-12-01T08:00:00.000Z', 0)",
+    );
+    const message = (id: string) => ({ id, author: "agent", itemType: "message" });
+    const save = (
+      at: string,
+      member: string,
+      event: "initialized" | "marked",
+      through: string | null,
+      run: () => void,
+    ) => {
+      vi.setSystemTime(new Date(at));
+      recorder.callEffect(
+        "db:channels.saveThreadRead",
+        {
+          commandId: `thread-read:${event}:t1:${member}:${at}`,
+          event,
+          threadId: "t1",
+          memberId: member,
+          throughMessageId: through,
+          updatedAt: at,
+          payloadJson: JSON.stringify({ threadId: "t1", memberId: member, throughMessageId: through }),
+        },
+        run,
+      );
+    };
+    const snapshot = { threadId: "t1", messages: [message("m1"), message("m2"), message("m3")] } as never;
+    save("2026-12-01T09:00:00.000Z", "u1", "initialized", null, () => store.readState("u1", snapshot));
+    save("2026-12-01T09:00:30.000Z", "u1", "marked", "m3", () => store.markRead("u1", snapshot, "m3"));
+    save("2026-12-01T09:01:00.000Z", "u1", "marked", null, () => store.markUnread("u1", snapshot));
+    save("2026-12-01T09:02:00.000Z", "u1", "marked", "m2", () => store.markRead("u1", snapshot, "m2"));
+    save("2026-12-01T09:03:00.000Z", "u2", "marked", "m1", () => store.markRead("u2", snapshot, "m1"));
+    dump();
+    return { name: "channel-reads", steps: recorder.steps };
+  } finally {
+    vi.useRealTimers();
+    close();
+  }
+}
+
 async function validatorsScenario(): Promise<Scenario> {
   const { database, close } = await open();
   try {
@@ -6448,6 +6502,7 @@ async function build(): Promise<Scenario[]> {
     await workflowsScenario(),
     await workflowRunsScenario(),
     await workflowGithubScenario(),
+    await channelReadsScenario(),
   ];
 }
 

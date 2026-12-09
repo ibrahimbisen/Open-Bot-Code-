@@ -274,6 +274,11 @@ fn workflow_github_and_composite_start_match_typescript() {
 }
 
 #[test]
+fn channel_read_cursors_match_typescript() {
+    run("channel-reads");
+}
+
+#[test]
 fn read_side_validators_match_typescript() {
     run("validators");
 }

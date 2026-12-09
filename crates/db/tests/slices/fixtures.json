@@ -110743,5 +110743,141 @@
     }
    }
   ]
+ },
+ {
+  "name": "channel-reads",
+  "steps": [
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_threads (thread_id, agent_id, title, created_at, updated_at, last_event_sequence) VALUES ('t1', 'a1', 'T', '2026-12-01T08:00:00.000Z', '2026-12-01T08:00:00.000Z', 0)",
+    "params": []
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.saveThreadRead",
+    "params": {
+     "commandId": "thread-read:initialized:t1:u1:2026-12-01T09:00:00.000Z",
+     "event": "initialized",
+     "threadId": "t1",
+     "memberId": "u1",
+     "throughMessageId": null,
+     "updatedAt": "2026-12-01T09:00:00.000Z",
+     "payloadJson": "{\"threadId\":\"t1\",\"memberId\":\"u1\",\"throughMessageId\":null}"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.saveThreadRead",
+    "params": {
+     "commandId": "thread-read:marked:t1:u1:2026-12-01T09:00:30.000Z",
+     "event": "marked",
+     "threadId": "t1",
+     "memberId": "u1",
+     "throughMessageId": "m3",
+     "updatedAt": "2026-12-01T09:00:30.000Z",
+     "payloadJson": "{\"threadId\":\"t1\",\"memberId\":\"u1\",\"throughMessageId\":\"m3\"}"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.saveThreadRead",
+    "params": {
+     "commandId": "thread-read:marked:t1:u1:2026-12-01T09:01:00.000Z",
+     "event": "marked",
+     "threadId": "t1",
+     "memberId": "u1",
+     "throughMessageId": null,
+     "updatedAt": "2026-12-01T09:01:00.000Z",
+     "payloadJson": "{\"threadId\":\"t1\",\"memberId\":\"u1\",\"throughMessageId\":null}"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.saveThreadRead",
+    "params": {
+     "commandId": "thread-read:marked:t1:u1:2026-12-01T09:02:00.000Z",
+     "event": "marked",
+     "threadId": "t1",
+     "memberId": "u1",
+     "throughMessageId": "m2",
+     "updatedAt": "2026-12-01T09:02:00.000Z",
+     "payloadJson": "{\"threadId\":\"t1\",\"memberId\":\"u1\",\"throughMessageId\":\"m2\"}"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.saveThreadRead",
+    "params": {
+     "commandId": "thread-read:marked:t1:u2:2026-12-01T09:03:00.000Z",
+     "event": "marked",
+     "threadId": "t1",
+     "memberId": "u2",
+     "throughMessageId": "m1",
+     "updatedAt": "2026-12-01T09:03:00.000Z",
+     "payloadJson": "{\"threadId\":\"t1\",\"memberId\":\"u2\",\"throughMessageId\":\"m1\"}"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_thread_reads": [
+      {
+       "thread_id": "t1",
+       "member_id": "u1",
+       "through_message_id": "m2",
+       "updated_at": "2026-12-01T09:02:00.000Z"
+      },
+      {
+       "thread_id": "t1",
+       "member_id": "u2",
+       "through_message_id": "m1",
+       "updated_at": "2026-12-01T09:03:00.000Z"
+      }
+     ],
+     "orchestration_events": [
+      {
+       "aggregate_type": "thread-read",
+       "aggregate_id": "t1:u1",
+       "event_type": "thread-read.initialized",
+       "occurred_at": null,
+       "payload_json": "{\"threadId\":\"t1\",\"memberId\":\"u1\",\"throughMessageId\":null}"
+      },
+      {
+       "aggregate_type": "thread-read",
+       "aggregate_id": "t1:u1",
+       "event_type": "thread-read.marked",
+       "occurred_at": null,
+       "payload_json": "{\"threadId\":\"t1\",\"memberId\":\"u1\",\"throughMessageId\":\"m3\"}"
+      },
+      {
+       "aggregate_type": "thread-read",
+       "aggregate_id": "t1:u1",
+       "event_type": "thread-read.marked",
+       "occurred_at": null,
+       "payload_json": "{\"threadId\":\"t1\",\"memberId\":\"u1\",\"throughMessageId\":null}"
+      },
+      {
+       "aggregate_type": "thread-read",
+       "aggregate_id": "t1:u1",
+       "event_type": "thread-read.marked",
+       "occurred_at": null,
+       "payload_json": "{\"threadId\":\"t1\",\"memberId\":\"u1\",\"throughMessageId\":\"m2\"}"
+      },
+      {
+       "aggregate_type": "thread-read",
+       "aggregate_id": "t1:u2",
+       "event_type": "thread-read.marked",
+       "occurred_at": null,
+       "payload_json": "{\"threadId\":\"t1\",\"memberId\":\"u2\",\"throughMessageId\":\"m1\"}"
+      }
+     ]
+    }
+   }
+  ]
  }
 ]

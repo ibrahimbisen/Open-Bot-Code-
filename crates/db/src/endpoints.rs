@@ -117,6 +117,8 @@ pub const METHODS: &[&str] = &[
     "db:workflows.saveGraph",
     "db:workflows.restore",
     "db:workflows.addRunVersion",
+    "db:channels.q",
+    "db:channels.saveThreadRead",
     "db:workflows.q",
     "db:workflows.startRunWith",
     "db:workflows.ghAddDelivery",
@@ -228,6 +230,7 @@ pub struct Areas {
     pub routines: bool,
     pub mcp: bool,
     pub workflows: bool,
+    pub channels: bool,
 }
 
 fn flag_on(value: Option<String>) -> bool {
@@ -235,7 +238,7 @@ fn flag_on(value: Option<String>) -> bool {
 }
 
 impl Areas {
-    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true, routines: true, mcp: true, workflows: true };
+    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true, routines: true, mcp: true, workflows: true, channels: true };
 
     pub fn from_env() -> Self {
         let read = |name: &str| flag_on(std::env::var(name).ok());
@@ -247,11 +250,12 @@ impl Areas {
             routines: read("CODEBOT_RUST_DB_ROUTINES"),
             mcp: read("CODEBOT_RUST_DB_MCP"),
             workflows: read("CODEBOT_RUST_DB_WORKFLOWS"),
+            channels: read("CODEBOT_RUST_DB_CHANNELS"),
         }
     }
 
     pub fn any(&self) -> bool {
-        self.memory || self.roster || self.usage || self.threads || self.routines || self.mcp || self.workflows
+        self.memory || self.roster || self.usage || self.threads || self.routines || self.mcp || self.workflows || self.channels
     }
 
     pub fn allows(&self, method: &str) -> bool {
@@ -263,6 +267,7 @@ impl Areas {
             Some("routines") => self.routines,
             Some("mcp") => self.mcp,
             Some("workflows") => self.workflows,
+            Some("channels") => self.channels,
             _ => method == "db:init",
         }
     }
@@ -409,6 +414,7 @@ impl MainDb {
             Some(("threads", op)) => threads_call(db, op, input),
             Some(("routines", op)) => crate::routines::call(db, op, input).map_err(EndpointError::from),
             Some(("workflows", op)) => crate::workflows::call(db, op, input).map_err(EndpointError::from),
+            Some(("channels", op)) => crate::channels::call(db, op, input).map_err(EndpointError::from),
             Some(("mcp", op)) => crate::mcp::call(db, op, input).map_err(EndpointError::from),
             _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method {method}"), reason: None }),
         }

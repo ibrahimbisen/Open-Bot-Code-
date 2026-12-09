@@ -3,6 +3,7 @@
 // opens the same file and finds nothing to migrate. Returns null when every switch is off or the helper cannot start
 // (then TS owns everything, as without the switches).
 import { anyRustDbArea, type RustDbArea, rustDbAreaEnabled, rustDbAreaEnv } from "./db";
+import { useRustChannelsBackend } from "./db-channels";
 import { useRustMcpBackend } from "./db-mcp";
 import { useRustMemoryBackend } from "./db-memory";
 import { useRustRosterBackend } from "./db-roster";
@@ -46,8 +47,8 @@ export function startRustMainDb(options: {
     return null;
   }
   const started = db;
-  const areas = (["memory", "roster", "usage", "threads", "routines", "mcp", "workflows"] as const).filter((area) =>
-    rustDbAreaEnabled(area, env),
+  const areas = (["memory", "roster", "usage", "threads", "routines", "mcp", "workflows", "channels"] as const).filter(
+    (area) => rustDbAreaEnabled(area, env),
   );
   if (areas.includes("memory")) useRustMemoryBackend(started);
   if (areas.includes("roster")) useRustRosterBackend(started);
@@ -56,6 +57,7 @@ export function startRustMainDb(options: {
   if (areas.includes("routines")) useRustRoutinesBackend(started);
   if (areas.includes("mcp")) useRustMcpBackend(started);
   if (areas.includes("workflows")) useRustWorkflowsBackend(started);
+  if (areas.includes("channels")) useRustChannelsBackend(started);
   options.logger?.info(`Rust database areas on: ${areas.join(", ")}.`);
   return { db: started, areas, close: () => started.close() };
 }

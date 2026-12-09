@@ -8,6 +8,7 @@ import type { AgentSummary, ConversationReadState, ConversationSnapshot } from "
 import { isDynamicRecord, isNumber, isString } from "@codebot/contracts/runtime-values";
 import { sourceText } from "@codebot/i18n/source";
 import type { CodeBotDatabase } from "./codebot-database";
+import { channelsGoToRust } from "./database/channels-route";
 import {
   type ConversationMarkerExclusions,
   ORDER_KEY_COLUMNS,
@@ -63,12 +64,15 @@ export class ConversationReadStore {
 
   adoptMemberState(sourceMemberId: string, targetMemberId: string): void {
     if (sourceMemberId === targetMemberId) return;
-    const rows = this.database.connection
-      .prepare(
-        `SELECT thread_id, through_message_id FROM projection_thread_reads
+    const rust = channelsGoToRust(this.database);
+    const rows = rust
+      ? rust.call<unknown>("db:channels.q", { op: "readOfMember", args: [sourceMemberId] })
+      : this.database.connection
+          .prepare(
+            `SELECT thread_id, through_message_id FROM projection_thread_reads
          WHERE member_id = ?`,
-      )
-      .all(sourceMemberId);
+          )
+          .all(sourceMemberId);
     if (!Array.isArray(rows)) throw new Error("The conversation read states are malformed.");
     for (const value of rows) {
       if (!isDynamicRecord(value) || !isString(value.thread_id)) {
@@ -171,11 +175,14 @@ export class ConversationReadStore {
   }
 
   #storedCursor(threadId: string, memberId: string): string | null | undefined {
-    const row = cachedStatement(
-      this.database.connection,
-      `SELECT through_message_id FROM projection_thread_reads
+    const rust = channelsGoToRust(this.database);
+    const row = rust
+      ? (rust.call<unknown>("db:channels.q", { op: "readStored", args: [threadId, memberId] }) ?? undefined)
+      : cachedStatement(
+          this.database.connection,
+          `SELECT through_message_id FROM projection_thread_reads
        WHERE thread_id = ? AND member_id = ?`,
-    ).get(threadId, memberId);
+        ).get(threadId, memberId);
     if (row === undefined) return undefined;
     if (!isDynamicRecord(row)) {
       throw new Error("The stored conversation read state is malformed.");
@@ -186,6 +193,8 @@ export class ConversationReadStore {
   }
 
   #messageExists(threadId: string, messageId: string): boolean {
+    const rust = channelsGoToRust(this.database);
+    if (rust) return Boolean(rust.call("db:channels.q", { op: "messageExists", args: [threadId, messageId] }));
     return Boolean(
       this.database.connection
         .prepare(
@@ -197,12 +206,15 @@ export class ConversationReadStore {
   }
 
   #messageOrderKey(threadId: string, messageId: string): MessageOrderKey | undefined {
-    const row = this.database.connection
-      .prepare(
-        `${ORDERED_THREAD_MESSAGES}
+    const rust = channelsGoToRust(this.database);
+    const row = rust
+      ? (rust.call<unknown>("db:channels.q", { op: "orderKey", args: [threadId, messageId] }) ?? undefined)
+      : this.database.connection
+          .prepare(
+            `${ORDERED_THREAD_MESSAGES}
          SELECT ${ORDER_KEY_COLUMNS} FROM ordered WHERE message_id = ?`,
-      )
-      .get(threadId, messageId);
+          )
+          .get(threadId, messageId);
     if (row === undefined) return undefined;
     if (
       !isDynamicRecord(row) ||
@@ -221,6 +233,9 @@ export class ConversationReadStore {
 
   #isAfter(threadId: string, candidateMessageId: string, boundary: MessageOrderKey | undefined): boolean {
     if (!boundary) return false;
+    const rust = channelsGoToRust(this.database);
+    if (rust)
+      return Boolean(rust.call("db:channels.q", { op: "isAfter", args: [threadId, candidateMessageId, ...boundary] }));
     return Boolean(
       this.database.connection
         .prepare(
@@ -233,14 +248,17 @@ export class ConversationReadStore {
   }
 
   #messageBefore(threadId: string, boundary: MessageOrderKey): string | null {
-    const row = this.database.connection
-      .prepare(
-        `${ORDERED_THREAD_MESSAGES}
+    const rust = channelsGoToRust(this.database);
+    const row = rust
+      ? (rust.call<unknown>("db:channels.q", { op: "messageBefore", args: [threadId, ...boundary] }) ?? undefined)
+      : this.database.connection
+          .prepare(
+            `${ORDERED_THREAD_MESSAGES}
          SELECT message_id FROM ordered
          WHERE (${ORDER_KEY_COLUMNS}) < (?, ?, ?, ?, ?, ?, ?)
          ORDER BY ${ORDER_KEY_DESC} LIMIT 1`,
-      )
-      .get(threadId, ...boundary);
+          )
+          .get(threadId, ...boundary);
     if (row === undefined) return null;
     if (!isDynamicRecord(row) || !isString(row.message_id)) {
       throw new Error("The previous conversation message is malformed.");
@@ -249,12 +267,15 @@ export class ConversationReadStore {
   }
 
   #latestMessageId(threadId: string): string | null {
-    const row = this.database.connection
-      .prepare(
-        `${ORDERED_THREAD_MESSAGES}
+    const rust = channelsGoToRust(this.database);
+    const row = rust
+      ? (rust.call<unknown>("db:channels.q", { op: "latestMessage", args: [threadId] }) ?? undefined)
+      : this.database.connection
+          .prepare(
+            `${ORDERED_THREAD_MESSAGES}
          SELECT message_id FROM ordered ORDER BY ${ORDER_KEY_DESC} LIMIT 1`,
-      )
-      .get(threadId);
+          )
+          .get(threadId);
     if (row === undefined) return null;
     if (!isDynamicRecord(row) || !isString(row.message_id)) {
       throw new Error("The latest conversation message is malformed.");
@@ -266,14 +287,21 @@ export class ConversationReadStore {
     const boundaryKey = throughMessageId ? this.#messageOrderKey(threadId, throughMessageId) : undefined;
     const afterBoundary = boundaryKey ? `AND (${ORDER_KEY_COLUMNS}) > (?, ?, ?, ?, ?, ?, ?)` : "";
     const parameters = boundaryKey ? [threadId, ...boundaryKey] : [threadId];
-    const firstRow = this.database.connection
-      .prepare(
-        `${ORDERED_THREAD_MESSAGES}
+    const rust = channelsGoToRust(this.database);
+    const firstRow = rust
+      ? (rust.call<unknown>("db:channels.q", {
+          op: boundaryKey ? "unreadFirstAfter" : "unreadFirst",
+          args: parameters,
+          filter: UNREAD_FILTER,
+        }) ?? undefined)
+      : this.database.connection
+          .prepare(
+            `${ORDERED_THREAD_MESSAGES}
          SELECT message_id, COUNT(*) OVER () AS unread_count FROM ordered
          WHERE 1 = 1 ${afterBoundary} AND ${UNREAD_FILTER}
          ORDER BY ${ORDER_KEY_COLUMNS} LIMIT 1`,
-      )
-      .get(...parameters);
+          )
+          .get(...parameters);
     if (firstRow === undefined) return { unreadCount: 0, firstUnreadMessageId: null, throughMessageId };
     if (!isDynamicRecord(firstRow) || !isString(firstRow.message_id) || !isNumber(firstRow.unread_count)) {
       throw new Error("The conversation unread count is malformed.");
@@ -286,12 +314,15 @@ export class ConversationReadStore {
   }
 
   #migrationCursor(threadId: string): string | null {
-    const row = this.database.connection
-      .prepare(
-        `SELECT through_message_id FROM projection_thread_read_baselines
+    const rust = channelsGoToRust(this.database);
+    const row = rust
+      ? (rust.call<unknown>("db:channels.q", { op: "readBaseline", args: [threadId] }) ?? undefined)
+      : this.database.connection
+          .prepare(
+            `SELECT through_message_id FROM projection_thread_read_baselines
          WHERE thread_id = ?`,
-      )
-      .get(threadId);
+          )
+          .get(threadId);
     if (row === undefined) return null;
     if (!isDynamicRecord(row)) {
       throw new Error("The conversation read baseline is malformed.");
@@ -319,6 +350,19 @@ export class ConversationReadStore {
   ): void {
     if (this.#storedCursor(threadId, memberId) === throughMessageId) return;
     const updatedAt = new Date().toISOString();
+    const rust = channelsGoToRust(this.database);
+    if (rust) {
+      rust.call("db:channels.saveThreadRead", {
+        commandId: `thread-read:${event}:${threadId}:${memberId}:${randomUUID()}`,
+        event,
+        threadId,
+        memberId,
+        throughMessageId,
+        updatedAt,
+        payloadJson: JSON.stringify({ threadId, memberId, throughMessageId }),
+      });
+      return;
+    }
     this.database.dispatch(
       `thread-read:${event}:${threadId}:${memberId}:${randomUUID()}`,
       [
