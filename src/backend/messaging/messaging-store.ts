@@ -2,16 +2,16 @@ import { randomUUID } from "node:crypto";
 import { MESSAGING_PLATFORMS, type MessagingPlatform } from "@codebot/contracts/ipc";
 import { type DynamicRecord, isOneOf } from "@codebot/contracts/runtime-values";
 import type { CodeBotDatabase } from "../codebot-database";
+import { type AreaStatements, areaStatements } from "../database/area-statements";
 import { deleteAggregateHistory, deleteThreadAttachments } from "../database/database-core";
 import {
-  databaseRow,
   databaseRows,
   optionalStringColumn,
   requiredNumberColumn,
   requiredStringColumn,
 } from "../database/database-rows";
+import { messagingGoToRust } from "../database/messaging-route";
 import { withTransaction } from "../database/sqlite-transaction";
-import { cachedStatement } from "../database/statement-cache";
 
 export interface MessagingConnectionRecord {
   connectionId: string;
@@ -79,32 +79,33 @@ const LINK_LIST_LIMIT = 200;
 
 export class MessagingStore {
   readonly #database: CodeBotDatabase;
+  /** One catalogue statement on Rust (`db:messaging.q`) or the same SQL on the TS connection. */
+  readonly #sql: AreaStatements;
 
   constructor(database: CodeBotDatabase) {
     this.#database = database;
+    this.#sql = areaStatements(database, messagingGoToRust, "db:messaging.q");
   }
 
   connections(): MessagingConnectionRecord[] {
-    return databaseRows(
-      this.#database.connection.prepare("SELECT * FROM projection_messaging_connections ORDER BY created_at").all(),
-    ).flatMap(decodeConnection);
+    return this.#sql
+      .all("connections", "SELECT * FROM projection_messaging_connections ORDER BY created_at", [])
+      .flatMap(decodeConnection);
   }
 
   connectionForWorkspace(platform: MessagingPlatform, workspaceId: string): MessagingConnectionRecord | null {
-    const row = databaseRow(
-      this.#database.connection
-        .prepare("SELECT * FROM projection_messaging_connections WHERE platform = ? AND workspace_id = ?")
-        .get(platform, workspaceId),
+    const row = this.#sql.get(
+      "connectionForWorkspace",
+      "SELECT * FROM projection_messaging_connections WHERE platform = ? AND workspace_id = ?",
+      [platform, workspaceId],
     );
     return row ? (decodeConnection(row)[0] ?? null) : null;
   }
 
   connection(connectionId: string): MessagingConnectionRecord | null {
-    const row = databaseRow(
-      this.#database.connection
-        .prepare("SELECT * FROM projection_messaging_connections WHERE connection_id = ?")
-        .get(connectionId),
-    );
+    const row = this.#sql.get("connection", "SELECT * FROM projection_messaging_connections WHERE connection_id = ?", [
+      connectionId,
+    ]);
     return row ? (decodeConnection(row)[0] ?? null) : null;
   }
 
@@ -112,13 +113,13 @@ export class MessagingStore {
     const existing = this.connectionForWorkspace(platform, workspaceId);
     if (existing) return existing;
     const now = new Date().toISOString();
-    this.#database.connection
-      .prepare(
-        `INSERT INTO projection_messaging_connections
+    this.#sql.exec(
+      "insertConnection",
+      `INSERT INTO projection_messaging_connections
            (connection_id, platform, workspace_id, workspace_name, enabled, created_at, updated_at)
          VALUES (?, ?, ?, ?, 0, ?, ?)`,
-      )
-      .run(`messaging-${randomUUID()}`, platform, workspaceId, workspaceName, now, now);
+      [`messaging-${randomUUID()}`, platform, workspaceId, workspaceName, now, now],
+    );
     const created = this.connectionForWorkspace(platform, workspaceId);
     if (!created) throw new Error("The messaging connection was not stored.");
     return created;
@@ -131,14 +132,13 @@ export class MessagingStore {
     const current = this.connection(connectionId);
     if (!current) return;
     const next = { ...current, ...changes };
-    this.#database.connection
-      .prepare(
-        `UPDATE projection_messaging_connections
+    this.#sql.exec(
+      "updateConnection",
+      `UPDATE projection_messaging_connections
          SET enabled = ?, workspace_name = ?, bot_user_id = ?, app_id = ?, orchestrator_agent_id = ?,
              last_error_code = ?, updated_at = ?
          WHERE connection_id = ?`,
-      )
-      .run(
+      [
         next.enabled ? 1 : 0,
         next.workspaceName,
         next.botUserId,
@@ -147,21 +147,27 @@ export class MessagingStore {
         next.lastErrorCode,
         new Date().toISOString(),
         connectionId,
-      );
+      ],
+    );
   }
 
   allowedRoles(connectionId: string): MessagingAllowedRole[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT role_id, role_name FROM projection_messaging_allowed_roles
+    return this.#sql
+      .all(
+        "allowedRoles",
+        `SELECT role_id, role_name FROM projection_messaging_allowed_roles
            WHERE connection_id = ? ORDER BY created_at, role_name, role_id`,
-        )
-        .all(connectionId),
-    ).map((row) => ({ id: requiredStringColumn(row, "role_id"), name: requiredStringColumn(row, "role_name") }));
+        [connectionId],
+      )
+      .map((row) => ({ id: requiredStringColumn(row, "role_id"), name: requiredStringColumn(row, "role_name") }));
   }
 
   replaceAllowedRoles(connectionId: string, roles: readonly MessagingAllowedRole[]): void {
+    const rust = messagingGoToRust(this.#database);
+    if (rust) {
+      rust.call("db:messaging.replaceAllowedRoles", { connectionId, roles, now: new Date().toISOString() });
+      return;
+    }
     const db = this.#database.connection;
     withTransaction(db, () => {
       const kept = new Set(roles.map((role) => role.id));
@@ -182,51 +188,61 @@ export class MessagingStore {
   }
 
   allowedSenders(connectionId: string): MessagingAllowedSender[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT sender_id, kind, name, mode FROM projection_messaging_allowed_senders
+    return this.#sql
+      .all(
+        "allowedSenders",
+        `SELECT sender_id, kind, name, mode FROM projection_messaging_allowed_senders
            WHERE connection_id = ? ORDER BY created_at, name, sender_id`,
-        )
-        .all(connectionId),
-    ).flatMap((row) => {
-      const kind = requiredStringColumn(row, "kind");
-      if (kind !== "contact" && kind !== "group") return [];
-      return [
-        {
-          id: requiredStringColumn(row, "sender_id"),
-          kind,
-          name: requiredStringColumn(row, "name"),
-          readOnly: requiredStringColumn(row, "mode") === "read",
-        },
-      ];
-    });
+        [connectionId],
+      )
+      .flatMap((row) => {
+        const kind = requiredStringColumn(row, "kind");
+        if (kind !== "contact" && kind !== "group") return [];
+        return [
+          {
+            id: requiredStringColumn(row, "sender_id"),
+            kind,
+            name: requiredStringColumn(row, "name"),
+            readOnly: requiredStringColumn(row, "mode") === "read",
+          },
+        ];
+      });
   }
 
   setAllowedSenderReadOnly(connectionId: string, senderId: string, readOnly: boolean): boolean {
-    const result = this.#database.connection
-      .prepare("UPDATE projection_messaging_allowed_senders SET mode = ? WHERE connection_id = ? AND sender_id = ?")
-      .run(readOnly ? "read" : "reply", connectionId, senderId);
-    return Number(result.changes) > 0;
+    return (
+      this.#sql.exec(
+        "setSenderMode",
+        "UPDATE projection_messaging_allowed_senders SET mode = ? WHERE connection_id = ? AND sender_id = ?",
+        [readOnly ? "read" : "reply", connectionId, senderId],
+      ) > 0
+    );
   }
 
   addAllowedSender(connectionId: string, sender: Omit<MessagingAllowedSender, "readOnly">): void {
-    this.#database.connection
-      .prepare(
-        `INSERT INTO projection_messaging_allowed_senders (connection_id, sender_id, kind, name, created_at)
+    this.#sql.exec(
+      "addSender",
+      `INSERT INTO projection_messaging_allowed_senders (connection_id, sender_id, kind, name, created_at)
          VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(connection_id, sender_id) DO UPDATE SET name = excluded.name`,
-      )
-      .run(connectionId, sender.id, sender.kind, sender.name, new Date().toISOString());
+      [connectionId, sender.id, sender.kind, sender.name, new Date().toISOString()],
+    );
   }
 
   removeAllowedSender(connectionId: string, senderId: string): void {
-    this.#database.connection
-      .prepare("DELETE FROM projection_messaging_allowed_senders WHERE connection_id = ? AND sender_id = ?")
-      .run(connectionId, senderId);
+    this.#sql.exec(
+      "removeSender",
+      "DELETE FROM projection_messaging_allowed_senders WHERE connection_id = ? AND sender_id = ?",
+      [connectionId, senderId],
+    );
   }
 
   savePings(input: MessagingPingInput): void {
+    const rust = messagingGoToRust(this.#database);
+    if (rust) {
+      rust.call("db:messaging.savePings", { ...input, now: new Date().toISOString() });
+      return;
+    }
     const db = this.#database.connection;
     withTransaction(db, () => {
       const upsert = db.prepare(
@@ -251,63 +267,57 @@ export class MessagingStore {
   }
 
   pings(connectionId: string, platformChannelId: string, threadKey: string): MessagingPing[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT user_id, agent_id, text, created_at FROM projection_messaging_pings
+    return this.#sql
+      .all(
+        "pings",
+        `SELECT user_id, agent_id, text, created_at FROM projection_messaging_pings
            WHERE connection_id = ? AND platform_channel_id = ? AND thread_key = ?`,
-        )
-        .all(connectionId, platformChannelId, threadKey),
-    ).map((row) => ({
-      userId: requiredStringColumn(row, "user_id"),
-      agentId: requiredStringColumn(row, "agent_id"),
-      text: requiredStringColumn(row, "text"),
-      createdAt: requiredStringColumn(row, "created_at"),
-    }));
+        [connectionId, platformChannelId, threadKey],
+      )
+      .map((row) => ({
+        userId: requiredStringColumn(row, "user_id"),
+        agentId: requiredStringColumn(row, "agent_id"),
+        text: requiredStringColumn(row, "text"),
+        createdAt: requiredStringColumn(row, "created_at"),
+      }));
   }
 
   link(linkId: string): MessagingLink | null {
-    const row = databaseRow(
-      this.#database.connection.prepare("SELECT * FROM projection_messaging_threads WHERE link_id = ?").get(linkId),
-    );
+    const row = this.#sql.get("link", "SELECT * FROM projection_messaging_threads WHERE link_id = ?", [linkId]);
     return row ? decodeLink(row) : null;
   }
 
   linkByKey(connectionId: string, platformChannelId: string, threadKey: string): MessagingLink | null {
-    const row = databaseRow(
-      this.#database.connection
-        .prepare(
-          `SELECT * FROM projection_messaging_threads
+    const row = this.#sql.get(
+      "linkByKey",
+      `SELECT * FROM projection_messaging_threads
            WHERE connection_id = ? AND platform_channel_id = ? AND thread_key = ?`,
-        )
-        .get(connectionId, platformChannelId, threadKey),
+      [connectionId, platformChannelId, threadKey],
     );
     return row ? decodeLink(row) : null;
   }
 
   linkForThread(threadId: string): MessagingLink | null {
-    const row = databaseRow(
-      cachedStatement(this.#database.connection, "SELECT * FROM projection_messaging_threads WHERE thread_id = ?").get(
-        threadId,
-      ),
-    );
+    const row = this.#sql.get("linkForThread", "SELECT * FROM projection_messaging_threads WHERE thread_id = ?", [
+      threadId,
+    ]);
     return row ? decodeLink(row) : null;
   }
 
   links(agentId: string): MessagingLink[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(
-          "SELECT * FROM projection_messaging_threads WHERE agent_id = ? ORDER BY updated_at DESC, link_id LIMIT ?",
-        )
-        .all(agentId, LINK_LIST_LIMIT),
-    ).map(decodeLink);
+    return this.#sql
+      .all(
+        "links",
+        "SELECT * FROM projection_messaging_threads WHERE agent_id = ? ORDER BY updated_at DESC, link_id LIMIT ?",
+        [agentId, LINK_LIST_LIMIT],
+      )
+      .map(decodeLink);
   }
 
   executionThreads(): Array<{ id: string; threadId: string }> {
-    return databaseRows(
-      this.#database.connection.prepare("SELECT agent_id, thread_id FROM projection_messaging_threads").all(),
-    ).map((row) => ({ id: requiredStringColumn(row, "agent_id"), threadId: requiredStringColumn(row, "thread_id") }));
+    return this.#sql
+      .all("executionThreads", "SELECT agent_id, thread_id FROM projection_messaging_threads", [])
+      .map((row) => ({ id: requiredStringColumn(row, "agent_id"), threadId: requiredStringColumn(row, "thread_id") }));
   }
 
   ensureLink(input: MessagingLinkInput): MessagingLink {
@@ -315,6 +325,19 @@ export class MessagingStore {
     if (existing) return existing;
     const linkId = `messaging-link-${randomUUID()}`;
     const threadId = `codebot-thread-${randomUUID()}`;
+    const rust = messagingGoToRust(this.#database);
+    if (rust) {
+      rust.call("db:messaging.ensureLink", {
+        commandId: `messaging-thread:${linkId}`,
+        linkId,
+        threadId,
+        ...input,
+        now: new Date().toISOString(),
+      });
+      const stored = this.link(linkId);
+      if (!stored) throw new Error("The messaging thread was not stored.");
+      return stored;
+    }
     this.#database.dispatch(
       `messaging-thread:${linkId}`,
       [
@@ -363,16 +386,29 @@ export class MessagingStore {
   touch(linkId: string, historyCursor?: string): void {
     const now = new Date().toISOString();
     if (historyCursor === undefined)
-      this.#database.connection
-        .prepare("UPDATE projection_messaging_threads SET updated_at = ? WHERE link_id = ?")
-        .run(now, linkId);
+      this.#sql.exec("touch", "UPDATE projection_messaging_threads SET updated_at = ? WHERE link_id = ?", [
+        now,
+        linkId,
+      ]);
     else
-      this.#database.connection
-        .prepare("UPDATE projection_messaging_threads SET updated_at = ?, history_cursor = ? WHERE link_id = ?")
-        .run(now, historyCursor, linkId);
+      this.#sql.exec(
+        "touchCursor",
+        "UPDATE projection_messaging_threads SET updated_at = ?, history_cursor = ? WHERE link_id = ?",
+        [now, historyCursor, linkId],
+      );
   }
 
   deleteForAgent(agentId: string): string[] {
+    const rust = messagingGoToRust(this.#database);
+    if (rust) {
+      const orchestratorOf = rust.call<unknown>("db:messaging.deleteForAgent", {
+        agentId,
+        commandId: `messaging-agent-deleted:${agentId}:${randomUUID()}`,
+        now: new Date().toISOString(),
+      });
+      if (!Array.isArray(orchestratorOf)) throw new Error("Invalid messaging delete result.");
+      return orchestratorOf.map(String);
+    }
     const orchestratorOf = databaseRows(
       this.#database.connection
         .prepare("SELECT connection_id FROM projection_messaging_connections WHERE orchestrator_agent_id = ?")
@@ -439,11 +475,9 @@ export class MessagingStore {
   }
 
   threadIdsForAgent(agentId: string): string[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare("SELECT thread_id FROM projection_messaging_threads WHERE agent_id = ?")
-        .all(agentId),
-    ).map((row) => requiredStringColumn(row, "thread_id"));
+    return this.#sql
+      .all("threadIdsForAgent", "SELECT thread_id FROM projection_messaging_threads WHERE agent_id = ?", [agentId])
+      .map((row) => requiredStringColumn(row, "thread_id"));
   }
 }
 

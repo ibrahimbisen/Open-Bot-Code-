@@ -3,6 +3,7 @@
 // opens the same file and finds nothing to migrate. Returns null when every switch is off or the helper cannot start
 // (then TS owns everything, as without the switches).
 import { anyRustDbArea, type RustDbArea, rustDbAreaEnabled, rustDbAreaEnv } from "./db";
+import { useRustMessagingBackend } from "./db-messaging";
 import { useRustAgentStateBackend } from "./db-agentstate";
 import { useRustBrowserBackend } from "./db-browser";
 import { useRustChannelsBackend } from "./db-channels";
@@ -49,7 +50,7 @@ export function startRustMainDb(options: {
     return null;
   }
   const started = db;
-  const areas = (["memory", "roster", "usage", "threads", "routines", "mcp", "workflows", "channels", "agentstate", "browser"] as const).filter(
+  const areas = (["memory", "roster", "usage", "threads", "routines", "mcp", "workflows", "channels", "agentstate", "browser", "messaging"] as const).filter(
     (area) => rustDbAreaEnabled(area, env),
   );
   if (areas.includes("memory")) useRustMemoryBackend(started);
@@ -62,6 +63,7 @@ export function startRustMainDb(options: {
   if (areas.includes("channels")) useRustChannelsBackend(started);
   if (areas.includes("agentstate")) useRustAgentStateBackend(started);
   if (areas.includes("browser")) useRustBrowserBackend(started);
+  if (areas.includes("messaging")) useRustMessagingBackend(started);
   options.logger?.info(`Rust database areas on: ${areas.join(", ")}.`);
   return { db: started, areas, close: () => started.close() };
 }

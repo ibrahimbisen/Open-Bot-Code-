@@ -1,11 +1,15 @@
 import { type DynamicRecord, isDynamicRecord } from "@codebot/contracts/runtime-values";
 import type { CodeBotDatabase } from "../codebot-database";
+import { type AreaStatements, areaStatements } from "../database/area-statements";
 import { databaseRow, databaseRows, requiredNumberColumn, requiredStringColumn } from "../database/database-rows";
+import { messagingGoToRust } from "../database/messaging-route";
 import { withTransaction } from "../database/sqlite-transaction";
 import type { ContextEntry, HistoryFilter, InboundFile } from "./messaging-types";
 
 const CONTEXT_MESSAGES = 200;
 const QUERY_WORDS = 8;
+/** Rows per Rust read while `recent` looks for its limit. */
+const RECENT_PAGE = 200;
 
 export interface ThreadedEntry extends ContextEntry {
   threadKey: string;
@@ -13,9 +17,12 @@ export interface ThreadedEntry extends ContextEntry {
 
 export class MessagingHistoryStore {
   readonly #database: CodeBotDatabase;
+  /** One catalogue statement on Rust (`db:messaging.q`) or the same SQL on the TS connection. */
+  readonly #sql: AreaStatements;
 
   constructor(database: CodeBotDatabase) {
     this.#database = database;
+    this.#sql = areaStatements(database, messagingGoToRust, "db:messaging.q");
   }
 
   save(
@@ -26,27 +33,28 @@ export class MessagingHistoryStore {
     entry: ContextEntry,
     savedAt: string,
   ): boolean {
-    const result = this.#database.connection
-      .prepare(
+    return (
+      this.#sql.exec(
+        "hSave",
         `INSERT INTO projection_messaging_history
            (connection_id, platform_channel_id, message_id, thread_key, author_id, author_name, text, sent_at,
             files_json, saved_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(connection_id, platform_channel_id, message_id) DO NOTHING`,
-      )
-      .run(
-        connectionId,
-        platformChannelId,
-        entry.id,
-        threadKey,
-        authorId,
-        entry.authorName,
-        entry.text,
-        entry.sentAt,
-        JSON.stringify(entry.files ?? []),
-        savedAt,
-      );
-    return Number(result.changes) > 0;
+        [
+          connectionId,
+          platformChannelId,
+          entry.id,
+          threadKey,
+          authorId,
+          entry.authorName,
+          entry.text,
+          entry.sentAt,
+          JSON.stringify(entry.files ?? []),
+          savedAt,
+        ],
+      ) > 0
+    );
   }
 
   between(
@@ -58,38 +66,35 @@ export class MessagingHistoryStore {
   ): ContextEntry[] {
     const seqOf = (messageId: string | null) => {
       if (messageId === null) return null;
-      const row = databaseRow(
-        this.#database.connection
-          .prepare(
-            `SELECT seq FROM projection_messaging_history
+      const row = this.#sql.get(
+        "hSeq",
+        `SELECT seq FROM projection_messaging_history
              WHERE connection_id = ? AND platform_channel_id = ? AND message_id = ? AND thread_key = ?`,
-          )
-          .get(connectionId, platformChannelId, messageId, threadKey),
+        [connectionId, platformChannelId, messageId, threadKey],
       );
       return row ? requiredNumberColumn(row, "seq") : null;
     };
     const after = seqOf(afterId) ?? 0;
     const before = seqOf(beforeId) ?? Number.MAX_SAFE_INTEGER;
     return entries(
-      this.#database.connection
-        .prepare(
-          `SELECT message_id, author_name, text, sent_at, files_json FROM projection_messaging_history
+      this.#sql.all(
+        "hBetween",
+        `SELECT message_id, author_name, text, sent_at, files_json FROM projection_messaging_history
            WHERE connection_id = ? AND platform_channel_id = ? AND thread_key = ? AND seq > ? AND seq < ?
            ORDER BY seq DESC LIMIT ?`,
-        )
-        .all(connectionId, platformChannelId, threadKey, after, before, CONTEXT_MESSAGES),
+        [connectionId, platformChannelId, threadKey, after, before, CONTEXT_MESSAGES],
+      ),
     );
   }
 
   latest(connectionId: string, platformChannelId: string, limit: number): ThreadedEntry[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT message_id, thread_key, author_name, text, sent_at, files_json FROM projection_messaging_history
+    return this.#sql
+      .all(
+        "hLatest",
+        `SELECT message_id, thread_key, author_name, text, sent_at, files_json FROM projection_messaging_history
            WHERE connection_id = ? AND platform_channel_id = ? ORDER BY seq DESC LIMIT ?`,
-        )
-        .all(connectionId, platformChannelId, limit),
-    )
+        [connectionId, platformChannelId, limit],
+      )
       .map((row) => ({ ...entry(row), threadKey: requiredStringColumn(row, "thread_key") }))
       .reverse();
   }
@@ -101,6 +106,42 @@ export class MessagingHistoryStore {
     limit: number,
     filter: HistoryFilter = {},
   ): ContextEntry[] {
+    const found: ContextEntry[] = [];
+    for (const raw of this.#recentRows(connectionId, platformChannelId, threadKey, filter)) {
+      const row = databaseRow(raw);
+      if (!row) continue;
+      const message = entry(row);
+      const last = found.at(-1);
+      if (found.length >= limit && last && message.sentAt !== last.sentAt) break;
+      if (matchesHistoryFilter(message, filter)) found.push(message);
+    }
+    return found.reverse();
+  }
+
+  /** The rows of `recent`, newest first, read lazily: from Rust in pages, or from a TS cursor. */
+  *#recentRows(
+    connectionId: string,
+    platformChannelId: string,
+    threadKey: string | null,
+    filter: HistoryFilter,
+  ): Generator<unknown> {
+    const rust = messagingGoToRust(this.#database);
+    if (rust) {
+      for (let offset = 0; ; offset += RECENT_PAGE) {
+        const page = databaseRows(
+          rust.call("db:messaging.historyRecent", {
+            connectionId,
+            platformChannelId,
+            threadKey,
+            before: filter.before ?? null,
+            limit: RECENT_PAGE,
+            offset,
+          }),
+        );
+        yield* page;
+        if (page.length < RECENT_PAGE) return;
+      }
+    }
     const conditions = ["connection_id = ?", "platform_channel_id = ?"];
     const values: string[] = [connectionId, platformChannelId];
     if (threadKey !== null) {
@@ -111,22 +152,12 @@ export class MessagingHistoryStore {
       conditions.push("sent_at < ?");
       values.push(filter.before);
     }
-    const rows = this.#database.connection
+    yield* this.#database.connection
       .prepare(
         `SELECT message_id, author_name, text, sent_at, files_json FROM projection_messaging_history
          WHERE ${conditions.join(" AND ")} ORDER BY sent_at DESC, seq DESC`,
       )
       .iterate(...values);
-    const found: ContextEntry[] = [];
-    for (const raw of rows) {
-      const row = databaseRow(raw);
-      if (!row) continue;
-      const message = entry(row);
-      const last = found.at(-1);
-      if (found.length >= limit && last && message.sentAt !== last.sentAt) break;
-      if (matchesHistoryFilter(message, filter)) found.push(message);
-    }
-    return found.reverse();
   }
 
   saveFilePath(
@@ -139,18 +170,19 @@ export class MessagingHistoryStore {
   ): boolean {
     const files = this.#files(connectionId, platformChannelId, messageId);
     if (!files?.some((file) => file.id === fileId)) return false;
-    const result = this.#database.connection
-      .prepare(
+    return (
+      this.#sql.exec(
+        "hSetFiles",
         `UPDATE projection_messaging_history SET files_json = ?
          WHERE connection_id = ? AND platform_channel_id = ? AND message_id = ?`,
-      )
-      .run(
-        JSON.stringify(files.map((file) => (file.id === fileId ? { ...file, path, size } : file))),
-        connectionId,
-        platformChannelId,
-        messageId,
-      );
-    return Number(result.changes) > 0;
+        [
+          JSON.stringify(files.map((file) => (file.id === fileId ? { ...file, path, size } : file))),
+          connectionId,
+          platformChannelId,
+          messageId,
+        ],
+      ) > 0
+    );
   }
 
   savedFile(connectionId: string, platformChannelId: string, messageId: string, fileId: string): string | null {
@@ -159,21 +191,21 @@ export class MessagingHistoryStore {
 
   prune(savedBefore: string): string[] {
     return filePaths(
-      this.#database.connection
-        .prepare("DELETE FROM projection_messaging_history WHERE saved_at < ? RETURNING files_json")
-        .all(savedBefore),
+      this.#sql.all("hPrune", "DELETE FROM projection_messaging_history WHERE saved_at < ? RETURNING files_json", [
+        savedBefore,
+      ]),
     );
   }
 
   forgetMessage(connectionId: string, platformChannelId: string, messageId: string, authorId: string): string[] {
     return filePaths(
-      this.#database.connection
-        .prepare(
-          `DELETE FROM projection_messaging_history
+      this.#sql.all(
+        "hForgetMessage",
+        `DELETE FROM projection_messaging_history
            WHERE connection_id = ? AND platform_channel_id = ? AND message_id = ? AND author_id = ?
            RETURNING files_json`,
-        )
-        .all(connectionId, platformChannelId, messageId, authorId),
+        [connectionId, platformChannelId, messageId, authorId],
+      ),
     );
   }
 
@@ -184,15 +216,21 @@ export class MessagingHistoryStore {
     authorId: string,
     text: string,
   ): void {
-    this.#database.connection
-      .prepare(
-        `UPDATE projection_messaging_history SET text = ?
+    this.#sql.exec(
+      "hEdit",
+      `UPDATE projection_messaging_history SET text = ?
          WHERE connection_id = ? AND platform_channel_id = ? AND message_id = ? AND author_id = ?`,
-      )
-      .run(text, connectionId, platformChannelId, messageId, authorId);
+      [text, connectionId, platformChannelId, messageId, authorId],
+    );
   }
 
   trimFiles(connectionId: string, maxBytes: number): string[] {
+    const rust = messagingGoToRust(this.#database);
+    if (rust) {
+      const removed = rust.call<unknown>("db:messaging.historyTrimFiles", { connectionId, maxBytes });
+      if (!Array.isArray(removed)) throw new Error("Invalid history trim result.");
+      return removed.map(String);
+    }
     const db = this.#database.connection;
     return withTransaction(db, () => {
       const rows = databaseRows(
@@ -221,20 +259,20 @@ export class MessagingHistoryStore {
 
   forget(connectionId: string): string[] {
     return filePaths(
-      this.#database.connection
-        .prepare("DELETE FROM projection_messaging_history WHERE connection_id = ? RETURNING files_json")
-        .all(connectionId),
+      this.#sql.all(
+        "hForget",
+        "DELETE FROM projection_messaging_history WHERE connection_id = ? RETURNING files_json",
+        [connectionId],
+      ),
     );
   }
 
   #files(connectionId: string, platformChannelId: string, messageId: string): InboundFile[] | null {
-    const row = databaseRow(
-      this.#database.connection
-        .prepare(
-          `SELECT files_json FROM projection_messaging_history
+    const row = this.#sql.get(
+      "hFiles",
+      `SELECT files_json FROM projection_messaging_history
            WHERE connection_id = ? AND platform_channel_id = ? AND message_id = ?`,
-        )
-        .get(connectionId, platformChannelId, messageId),
+      [connectionId, platformChannelId, messageId],
     );
     return row ? decodeFiles(requiredStringColumn(row, "files_json")) : null;
   }
