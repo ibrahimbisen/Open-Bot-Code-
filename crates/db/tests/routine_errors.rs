@@ -67,6 +67,16 @@ fn two_deletes_of_one_routine_have_one_winner() {
             })
             .unwrap()
             .unwrap();
+        first
+            .with_db(|db| {
+                db.connection().execute(
+                    "INSERT INTO projection_routine_webhooks (routine_id, route_id, event_type, filters_json, secret_ciphertext, url, created_at, updated_at, last_event_sequence)
+                     VALUES ('r1', 'route-1', NULL, '[]', 's', NULL, '2026-10-01T08:00:00.000Z', '2026-10-01T08:00:00.000Z', 0)",
+                    [],
+                )
+            })
+            .unwrap()
+            .unwrap();
         // A second connection on the same file, as the TS process would hold.
         let second = Arc::new(MainDb::new(Some(dir.path().to_path_buf())));
         second.call("db:init", &json!({})).unwrap();
@@ -91,6 +101,9 @@ fn two_deletes_of_one_routine_have_one_winner() {
         assert_eq!(count("SELECT COUNT(*) FROM projection_agent_routines"), 0);
         assert_eq!(count("SELECT COUNT(*) FROM projection_routine_triggers"), 0);
         assert_eq!(count("SELECT COUNT(*) FROM projection_webhook_receipts WHERE routine_id = 'r1'"), 0);
+        // The route is gone and revoked exactly once (one revocation row, written by the winner only).
+        assert_eq!(count("SELECT COUNT(*) FROM projection_routine_webhooks"), 0);
+        assert_eq!(count("SELECT COUNT(*) FROM projection_webhook_route_revocations WHERE route_id = 'route-1'"), 1, "round {round}");
         assert_eq!(count("SELECT COUNT(*) FROM orchestration_events WHERE event_type LIKE '%.deleted' AND aggregate_id = 'r1'"), 1, "round {round}");
     }
 }
