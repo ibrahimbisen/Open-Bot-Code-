@@ -114,6 +114,12 @@ export interface TaskToolResponse {
   contentItems: { type: "inputText"; text: string }[];
 }
 
+/** The gates that shape the tool catalog: advanced feature settings and the browser gate. */
+export interface ToolGate {
+  readonly features: Readonly<Record<string, boolean>>;
+  readonly browser: boolean;
+}
+
 export type ConnectionEvent = "lost" | "restarted";
 
 export class RustRuntime {
@@ -360,6 +366,19 @@ export class RustRuntime {
     nullStructuredItemPaths: (args: Record<string, unknown>, schema: Record<string, unknown>): Promise<string[]> =>
       this.#call("schemas.nullStructuredItemPaths", { args, schema }),
   };
+
+  /** Tool catalog gating, discovery and deferred calls of tool-catalog.ts (crates/runtime/src/tool_catalog.rs). Not wired in TS. */
+  readonly toolCatalog = {
+    call: <R = unknown>(name: string, params: Record<string, unknown>) => this.#call<R>(`toolCatalog.${name}`, params),
+    discoverTools: <R = unknown>(
+      gate: ToolGate,
+      provider: string,
+      params: unknown,
+    ): Promise<{ ok: R } | { error: string; names: string[] | null }> =>
+      this.#call("toolCatalog.discoverTools", { gate, provider, params }),
+    resolveDeferredTool: <R = unknown>(gate: ToolGate, provider: string, params: unknown): Promise<R | null> =>
+      this.#call("toolCatalog.resolveDeferredTool", { gate, provider, params }),
+  } as const;
 
   /** Item analysis of thread-items.ts and trace-step-facts.ts (crates/runtime/src/thread_items.rs). Not wired in TS. */
   readonly threadItems = {

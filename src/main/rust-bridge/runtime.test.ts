@@ -139,6 +139,17 @@ describe("RustRuntime requests", () => {
     await runtime.scheduler.waitWakeKey("d1", null);
     expect(calls).toEqual([{ method: "runtime:scheduler.waitWakeKey", params: { runDeliveryId: "d1", taskId: null } }]);
   });
+  it("sends the tool catalog calls", async () => {
+    const { rpc, calls } = fake(null);
+    const runtime = new RustRuntime(rpc);
+    await runtime.toolCatalog.discoverTools({ features: {}, browser: true }, "claude", { tool: "tool_search" });
+    expect(calls).toEqual([
+      {
+        method: "runtime:toolCatalog.discoverTools",
+        params: { gate: { features: {}, browser: true }, provider: "claude", params: { tool: "tool_search" } },
+      },
+    ]);
+  });
   it("sends the thread item calls", async () => {
     const { rpc, calls } = fake(null);
     const runtime = new RustRuntime(rpc);
