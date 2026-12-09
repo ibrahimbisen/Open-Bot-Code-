@@ -117,29 +117,47 @@ fn memory_db() -> rusqlite::Connection {
 
 #[test]
 fn memory_reads_and_search() {
-    let conn = memory_db();
-    let reader = memory::AgentMemoryReader { conn: &conn };
-    assert_eq!(reader.count("a1").unwrap(), 4);
-    let list = reader.list("a1").unwrap();
-    assert_eq!(list[0]["id"], "m4");
-    assert_eq!(reader.get("a1", "m2").unwrap().unwrap()["site"], "example.com");
-    assert!(reader.get("other", "m2").unwrap().is_none());
-    let hits = reader.search("a1", "dark mode", 5).unwrap();
-    assert_eq!(hits["memories"][0]["id"], "m1");
-    assert_eq!(hits["memories"][0]["inclusion"], "searchable");
-    assert_eq!(hits["hasMore"], false);
+    // The read side is `codebot_db::memory::AgentMemoryStore` on a real migrated database.
+    let dir = tempfile::tempdir().unwrap();
+    let db = codebot_db::store::CodeBotDb::open(dir.path()).unwrap();
+    for (id, text, site, updated) in [
+        ("m1", "The user prefers dark mode in editors", None, "2026-01-01T00:00:00.000Z"),
+        ("m2", "Deploys happen on Fridays", Some("example.com"), "2026-01-02T00:00:00.000Z"),
+        ("m3", "ユーザーは日本語で話す", None, "2026-01-03T00:00:00.000Z"),
+        ("m4", "Prefers preferences listed briefly", None, "2026-01-04T00:00:00.000Z"),
+    ] {
+        db.connection()
+            .execute(
+                "INSERT INTO projection_agent_memories (memory_id, agent_id, text, normalized_text, origin, source_turn_id, created_at, updated_at, last_event_sequence, site) VALUES (?, 'a1', ?, ?, 'manual', NULL, ?, ?, 1, ?)",
+                rusqlite::params![id, text, text, updated, updated, site],
+            )
+            .unwrap();
+    }
+    let store = codebot_db::memory::AgentMemoryStore::new(&db);
+    assert_eq!(store.count("a1").unwrap(), 4);
+    let list = store.list("a1").unwrap();
+    assert_eq!(list[0].id, "m4");
+    assert_eq!(store.get("a1", "m2").unwrap().unwrap().site.as_deref(), Some("example.com"));
+    assert!(store.get("other", "m2").unwrap().is_none());
+    let hits = store.search("a1", "dark mode", 5).unwrap();
+    assert_eq!(hits.memories[0].memory.id, "m1");
+    assert_eq!(hits.memories[0].inclusion, "searchable");
+    assert!(!hits.has_more);
     // prefix expansion for long words: "preference" finds "Prefers preferences"
-    let prefix = reader.search("a1", "preferences", 5).unwrap();
-    assert!(prefix["memories"].as_array().unwrap().iter().any(|m| m["id"] == "m4"));
+    let prefix = store.search("a1", "preferences", 5).unwrap();
+    assert!(prefix.memories.iter().any(|m| m.memory.id == "m4"));
     // unindexed script: the term sits inside unspaced text
-    let cjk = reader.search("a1", "日本語", 5).unwrap();
-    assert_eq!(cjk["memories"][0]["id"], "m3");
-    assert_eq!(reader.search("a1", "!!!", 5).unwrap_err().code, codebot_catalog::INVALID_PARAMS);
-    assert_eq!(reader.search("a1", "x", 11).unwrap_err().code, codebot_catalog::INVALID_PARAMS);
-    assert_eq!(reader.for_host("a1", "www.example.com", 5).unwrap().len(), 1);
-    let page = reader.list_page("a1", None).unwrap();
-    assert_eq!(page["memories"].as_array().unwrap().len(), 4);
-    assert_eq!(page["nextCursor"], serde_json::Value::Null);
+    let cjk = store.search("a1", "日本語", 5).unwrap();
+    assert_eq!(cjk.memories[0].memory.id, "m3");
+    for (query, limit) in [("!!!", 5), ("x", 11)] {
+        let error = store.search("a1", query, limit).unwrap_err();
+        assert!(matches!(error, codebot_db::schema::DbError::Memory { code: "query", .. }), "{error:?}");
+    }
+    let sites = memory::memory_sites_for_host("www.example.com");
+    assert_eq!(store.list_for_sites("a1", &sites, 5).unwrap().len(), 1);
+    let page = store.list_page("a1", None).unwrap();
+    assert_eq!(page.memories.len(), 4);
+    assert!(!page.has_more);
 }
 
 #[test]
