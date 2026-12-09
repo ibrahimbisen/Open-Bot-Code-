@@ -43,7 +43,7 @@ export interface AgentRemovalOptions {
   duplication: DuplicationGate;
   drain: DrainScheduler;
   threads: ThreadLifecycle;
-  turn: TurnLifecycle;
+  turn: Pick<TurnLifecycle, "forgetAgent">;
   compaction: ContextCompaction;
   apiKeys?: AgentApiKeys | null | undefined;
   deleteWithRevokedApproval: (
@@ -69,7 +69,7 @@ export class AgentRemoval {
   readonly #duplication: DuplicationGate;
   readonly #drain: DrainScheduler;
   readonly #threads: ThreadLifecycle;
-  readonly #turn: TurnLifecycle;
+  readonly #turn: Pick<TurnLifecycle, "forgetAgent">;
   readonly #compaction: ContextCompaction;
   readonly #apiKeys: AgentApiKeys | null;
   readonly #deleteWithRevokedApproval: AgentRemovalOptions["deleteWithRevokedApproval"];

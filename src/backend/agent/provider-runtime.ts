@@ -53,6 +53,7 @@ import {
   unsupportedKernelReason,
 } from "./../agent-client";
 import { AppServerError, CodexAppServerClient } from "./../app-server-client";
+import { RustCodexClient, rustProvidersEnabled, sharedProviderHost } from "../../main/rust-bridge/providers";
 import {
   type AgentCliInfo,
   type BundledProviderExecutables,
@@ -490,12 +491,19 @@ export class ProviderRuntime implements ProviderPort {
       createClient: (cli) => {
         const client = this.#clientFactory
           ? this.#clientFactory("codex", cli)
-          : new CodexAppServerClient(
-              cli.executable,
-              this.#requestTimeoutMs,
-              cliPathEnvironment(cli),
-              this.#credentials.codexTurnContext,
-            );
+          : rustProvidersEnabled()
+            ? (new RustCodexClient(sharedProviderHost(), {
+                executable: cli.executable,
+                env: cliPathEnvironment(cli),
+                requestTimeoutMs: this.#requestTimeoutMs,
+                ...(this.#credentials.codexTurnContext ? { turnContext: this.#credentials.codexTurnContext } : {}),
+              }) as unknown as AgentClient)
+            : new CodexAppServerClient(
+                cli.executable,
+                this.#requestTimeoutMs,
+                cliPathEnvironment(cli),
+                this.#credentials.codexTurnContext,
+              );
         this.#bindClient(client);
         return client;
       },

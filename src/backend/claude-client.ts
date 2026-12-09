@@ -42,6 +42,7 @@ import { classifyFailure } from "@codebot/telemetry";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { Deferred, Effect, Exit, Fiber, Option, Scope } from "effect";
 import { z } from "zod";
+import { claudeHostListings } from "../main/rust-bridge/claude";
 import { toolHiddenByAdvancedFeature } from "./agent/advanced-feature-gate";
 import { advertisedZodShape } from "./agent/advertised-json-schema";
 import {
@@ -1227,22 +1228,28 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       }
       case SLASH_COMMANDS_CUSTOM_METHOD: {
         const cwd = yield* providerSync(() => requiredString(params, "cwd"));
-        const response = yield* claudeCustomListing({
+        const input = {
           cwd,
           configDirectory: this.#configDirectory(),
           workspaceOnly: isRecord(params) && params.workspaceOnly === true,
           userSetup: this.#userSetup(),
           plugins: this.#stateDirectory !== undefined,
-        }).pipe(toProviderClientOperationError);
+        };
+        const host = claudeHostListings(this.#createQuery);
+        const response = host
+          ? yield* providerCall(() => host.customListing(input))
+          : yield* claudeCustomListing(input).pipe(toProviderClientOperationError);
         return yield* providerSync(() => decoder(response));
       }
       case CLAUDE_SESSIONS_LIST_METHOD: {
         const cwd = yield* providerSync(() => requiredString(params, "cwd"));
-        const response = yield* listClaudeSessions({
+        const input = {
           cwd,
           configDirectory: this.#configDirectory(),
           limit: isRecord(params) && typeof params.limit === "number" ? params.limit : 50,
-        });
+        };
+        const host = claudeHostListings(this.#createQuery);
+        const response = host ? yield* providerCall(() => host.listSessions(input)) : yield* listClaudeSessions(input);
         return yield* providerSync(() => decoder(response));
       }
       case "thread/start": {
@@ -1895,8 +1902,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         prompt: input,
         options: {
           cwd: config.cwd,
-          // Read by the Rust host adapter only (CODEBOT_RUST_CLAUDE): containers and launchers stay on the SDK.
-          ...({ hostSpawnable: !lockContainer && !this.#launchProcess } as object),
+          ...((lockContainer ? { hostLaunch: { container: lockContainer } } : {}) as object),
           ...this.#sdkLaunch,
           ...(lockContainer
             ? {

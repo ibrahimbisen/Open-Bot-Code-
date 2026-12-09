@@ -1,0 +1,1714 @@
+[
+  {
+    "name": "velm_list_boards",
+    "description": "List the user's Velm boards (whiteboards), newest change first: id, title, number of items, last change, folder. Deleted boards are left out unless include_deleted is true.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Only boards whose title or id contains this (case ignored)."
+        },
+        "include_deleted": {
+          "type": "boolean",
+          "description": "Also list boards in Recently deleted."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "At most this many. Default 100."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "velm_read_board",
+    "description": "Read a Velm board: every item with its id, type, centre x/y, width, height, words (as markdown), colour and frame; connectors with the items they join; tables, charts, kanbans and mind maps with their content. Positions are board units, y grows downward. Long boards come in pages (next_offset). Give items to read those in full.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board: its id from velm_list_boards, or its exact title."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Only these item ids, in full (nothing shortened)."
+        },
+        "frame": {
+          "type": "string",
+          "description": "Only what is on this frame (and the connectors to it)."
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "sticky",
+              "text",
+              "shape",
+              "frame",
+              "connector",
+              "table",
+              "chart",
+              "kanban",
+              "mindmap",
+              "image",
+              "link",
+              "embed",
+              "ink",
+              "group",
+              "document",
+              "agent",
+              "agent_note",
+              "file_tree",
+              "browser"
+            ]
+          },
+          "description": "Only items of these types."
+        },
+        "query": {
+          "type": "string",
+          "description": "Only items whose words contain this (case ignored)."
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Start at this item (the next_offset of the last page)."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000,
+          "description": "At most this many items. Default 200."
+        }
+      },
+      "required": [
+        "board"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "velm_open_board",
+    "description": "Show a Velm board to the user: Open Bot Code switches to its Velm tab with the board open, as if the user had opened it there. Use it when the user asks to see or open a board, or to show a board you made for them; never just to work on a board (the other tools do not need it open).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board: its id from velm_list_boards, or its exact title."
+        }
+      },
+      "required": [
+        "board"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "velm_create_board",
+    "description": "Create an empty Velm board. Answers its id.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "The board's name, up to 200 characters."
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "velm_add_items",
+    "description": "Add items to a Velm board in one change: sticky notes, text, shapes, frames, connectors, tables, charts, kanbans, mind maps, images and link cards. A Velm tab with the board open shows them at its next sync. x/y is an item's centre; leave it out and Velm lays the new items out beside the content (or on the frame named). Give items a ref to connect them or frame them in the same call. Answers each new item's id and place.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board: its id from velm_list_boards, or its exact title."
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "sticky",
+                  "text",
+                  "shape",
+                  "frame",
+                  "connector",
+                  "table",
+                  "chart",
+                  "kanban",
+                  "mindmap",
+                  "image",
+                  "link"
+                ],
+                "description": "What to make."
+              },
+              "ref": {
+                "type": "string",
+                "description": "A name for this new item, so a connector, frame or contains list later in this call can name it. Letters, digits, _ - . : (no @)."
+              },
+              "x": {
+                "type": "number",
+                "description": "Centre x on the board. With y. Leave both out to let Velm place it (beside the content, or on the frame given)."
+              },
+              "y": {
+                "type": "number",
+                "description": "Centre y on the board (y grows downward). With x."
+              },
+              "width": {
+                "type": "number",
+                "description": "Width. Defaults: sticky 199, text fits its words, shape 200, frame 1600, table/kanban/mind map fit their content, chart 480, link 250, image its own size up to 1200."
+              },
+              "height": {
+                "type": "number",
+                "description": "Height. Defaults: sticky 228, shape 200, frame 900, chart 320, link 190; an image keeps its shape when only width or height is given."
+              },
+              "rotation": {
+                "type": "number",
+                "description": "Degrees clockwise."
+              },
+              "frame": {
+                "type": "string",
+                "description": "Put it on this frame (an id, or the ref of a frame made in this call). With no x and y it is placed below what is already there and the frame grows to fit. An item given x and y on a frame belongs to it anyway."
+              },
+              "text": {
+                "type": "string",
+                "description": "Words of a sticky, text item or shape. Markdown: **bold**, *italic*, ~~strike~~, <u>underline</u>, [link](url). Velm draws no heading or list styles, so lines are stored as drawn: \"# Title\" becomes a bold line, \"- item\" becomes \"• item\" (two spaces of indent per level), \"- [ ] item\" and \"- [x] item\" become \"☐ item\" and \"☑ item\", \"1. item\" stays as typed."
+              },
+              "shape": {
+                "type": "string",
+                "enum": [
+                  "rectangle",
+                  "rounded_rectangle",
+                  "ellipse",
+                  "circle",
+                  "triangle",
+                  "right_triangle",
+                  "diamond",
+                  "parallelogram",
+                  "trapezoid",
+                  "pentagon",
+                  "hexagon",
+                  "octagon",
+                  "star",
+                  "cross",
+                  "arrow_right",
+                  "arrow_left",
+                  "arrow_up",
+                  "arrow_down",
+                  "double_arrow",
+                  "chevron",
+                  "notched_arrow",
+                  "bent_arrow",
+                  "speech_bubble",
+                  "cylinder",
+                  "cloud",
+                  "heart",
+                  "arc",
+                  "wedge",
+                  "terminator",
+                  "document",
+                  "multi_document",
+                  "manual_input",
+                  "manual_operation",
+                  "predefined_process",
+                  "internal_storage",
+                  "direct_data",
+                  "stored_data",
+                  "delay",
+                  "display",
+                  "merge",
+                  "or",
+                  "summing_junction",
+                  "off_page_connector",
+                  "database",
+                  "process",
+                  "decision",
+                  "data",
+                  "preparation",
+                  "start_end"
+                ],
+                "description": "Shape form. Default rectangle."
+              },
+              "title": {
+                "type": "string",
+                "description": "Title of a frame (default \"Frame\"), kanban (default \"Kanban\") or link card."
+              },
+              "contains": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Frame only: ids or refs of the items it is made around (they become its contents). Without x, y, width and height it fits them with a margin."
+              },
+              "rows": {
+                "type": "array",
+                "description": "Every row, each an array of cell texts.",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "row_count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500,
+                "description": "Table: rows of an empty table (default 3) when rows is not given."
+              },
+              "column_count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "description": "Table: columns of an empty table (default 3)."
+              },
+              "header_rows": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Table: header rows at the top. Default 1."
+              },
+              "header_columns": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Table: header columns at the left. Default 0."
+              },
+              "chart": {
+                "type": "string",
+                "enum": [
+                  "bar",
+                  "stacked_bar",
+                  "horizontal_bar",
+                  "stacked_horizontal_bar",
+                  "line",
+                  "area",
+                  "stacked_area",
+                  "pie",
+                  "donut",
+                  "scatter"
+                ],
+                "description": "Chart kind. Default bar."
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Chart category names (the x axis, or a pie's slices)."
+              },
+              "series": {
+                "type": "array",
+                "description": "Data series: {\"name\", \"values\": [one number or null per category]}; for a scatter {\"name\", \"points\": [[x, y], …]}.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "values": {
+                      "type": "array",
+                      "items": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "points": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "legend": {
+                "type": "string",
+                "enum": [
+                  "top",
+                  "bottom",
+                  "left",
+                  "right",
+                  "none"
+                ],
+                "description": "Chart legend place. Default top."
+              },
+              "value_labels": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "endpoints",
+                  "extremes",
+                  "all"
+                ],
+                "description": "Which chart values are written on the chart. Default none."
+              },
+              "gridlines": {
+                "type": "boolean",
+                "description": "Chart gridlines. Default true."
+              },
+              "columns": {
+                "type": "array",
+                "description": "Kanban columns, left to right. Default To do, Doing, Done.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "wip_limit": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "cards": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "title"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "root": {
+                "type": "object",
+                "description": "A mind map node: {\"text\", \"children\": [nodes]}.",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "description": "{\"text\", \"children\"}"
+                    }
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              "layout": {
+                "type": "string",
+                "enum": [
+                  "right",
+                  "left",
+                  "down",
+                  "up",
+                  "balanced",
+                  "balanced_vertical",
+                  "radial"
+                ],
+                "description": "Mind map layout. Default right."
+              },
+              "connectors": {
+                "type": "string",
+                "enum": [
+                  "curve",
+                  "elbow",
+                  "straight"
+                ],
+                "description": "Mind map branch lines. Default curve."
+              },
+              "url": {
+                "type": "string",
+                "description": "Image: an http(s) address of a PNG, JPEG, GIF, WebP or BMP (64 MB at most; one call brings 20 pictures and 256 MB at most, downloaded within 2 minutes in all). Link: the address the card opens."
+              },
+              "path": {
+                "type": "string",
+                "description": "Image: an absolute path of a picture file."
+              },
+              "data": {
+                "type": "string",
+                "description": "Image: the picture's bytes in base64, or a data: URL. For small pictures: one call is at most 16 MB in all, so give a big picture as url or path."
+              },
+              "asset_id": {
+                "type": "string",
+                "description": "Image: a picture already in Velm (the asset_id velm_read_board reports)."
+              },
+              "description": {
+                "type": "string",
+                "description": "Link card: a line under its title."
+              },
+              "from": {
+                "description": "Connector start: an item id or the ref of an item in this call, or {\"x\": …, \"y\": …} on the board.",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "to": {
+                "description": "Connector end: an item id or the ref of an item in this call, or {\"x\": …, \"y\": …} on the board.",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "from_anchor": {
+                "description": "Where the connector meets that item: auto, top, right, bottom, left, center (auto, the default, is the edge facing the other end), or [x, y] fractions of its box.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "top",
+                      "right",
+                      "bottom",
+                      "left",
+                      "center"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                ]
+              },
+              "to_anchor": {
+                "description": "Where the connector meets that item: auto, top, right, bottom, left, center (auto, the default, is the edge facing the other end), or [x, y] fractions of its box.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "top",
+                      "right",
+                      "bottom",
+                      "left",
+                      "center"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                ]
+              },
+              "start_arrow": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "arrow",
+                  "open_arrow",
+                  "line",
+                  "circle",
+                  "filled_circle",
+                  "diamond",
+                  "filled_diamond"
+                ],
+                "description": "Connector arrowhead at the start. Default none."
+              },
+              "end_arrow": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "arrow",
+                  "open_arrow",
+                  "line",
+                  "circle",
+                  "filled_circle",
+                  "diamond",
+                  "filled_diamond"
+                ],
+                "description": "Connector arrowhead at the end. Default arrow."
+              },
+              "routing": {
+                "type": "string",
+                "enum": [
+                  "straight",
+                  "curved",
+                  "orthogonal"
+                ],
+                "description": "Connector path. Default straight."
+              },
+              "dash": {
+                "type": "string",
+                "enum": [
+                  "solid",
+                  "dashed",
+                  "dotted"
+                ],
+                "description": "Connector line. Default solid."
+              },
+              "thickness": {
+                "type": "number",
+                "description": "Connector line width, 0.5 to 50. Default 2."
+              },
+              "label": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Connector text, in the middle of the line. Markdown."
+              },
+              "labels": {
+                "type": "array",
+                "description": "Connector texts at positions along the line (0 start, 1 end). Instead of label.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "color": {
+                "type": "string",
+                "description": "The item's main colour: a sticky's colour, a shape's fill, a frame's background, a connector's line, a text item's words, a table/chart/kanban/mind map's background. null (update only) goes back to the default. A name (yellow, orange, red, pink, violet, blue, cyan, green, white, paper, light_gray, gray, mid_gray, dark_gray, black, strong_red, strong_orange, strong_yellow, strong_green, teal, strong_cyan, strong_blue, magenta) or #rrggbb."
+              },
+              "text_color": {
+                "type": "string",
+                "description": "Colour of the words on a sticky or shape. A name (yellow, orange, red, pink, violet, blue, cyan, green, white, paper, light_gray, gray, mid_gray, dark_gray, black, strong_red, strong_orange, strong_yellow, strong_green, teal, strong_cyan, strong_blue, magenta) or #rrggbb."
+              },
+              "border_color": {
+                "type": "string",
+                "description": "Outline of a shape, frame, table, chart, kanban or mind map. A name (yellow, orange, red, pink, violet, blue, cyan, green, white, paper, light_gray, gray, mid_gray, dark_gray, black, strong_red, strong_orange, strong_yellow, strong_green, teal, strong_cyan, strong_blue, magenta) or #rrggbb."
+              },
+              "border_width": {
+                "type": "number",
+                "description": "Outline width, 0 to 100."
+              },
+              "font_size": {
+                "type": "number",
+                "description": "Font size of the words on a sticky, text item or shape, 4 to 400. Velm shrinks a sticky's words to fit."
+              },
+              "align": {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "center",
+                  "right"
+                ],
+                "description": "Alignment of the words on a sticky, text item or shape."
+              },
+              "opacity": {
+                "type": "number",
+                "description": "0 (invisible) to 1 (default)."
+              },
+              "locked": {
+                "type": "boolean",
+                "description": "A locked item cannot be moved, changed or deleted until it is unlocked."
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The items, made in this order (frames first, connectors last)."
+        },
+        "layout": {
+          "type": "object",
+          "description": "How items without x and y are laid out. Default: a grid beside the content (a flow on a frame).",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "grid",
+                "row",
+                "column",
+                "flow"
+              ],
+              "description": "grid (default; about square unless columns is given), row, column, or flow (rows that wrap at max_width)."
+            },
+            "columns": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Columns of a grid."
+            },
+            "gap": {
+              "type": "number",
+              "description": "Space between items. Default 40."
+            },
+            "x": {
+              "type": "number",
+              "description": "Left edge of the laid-out group. Give with y."
+            },
+            "y": {
+              "type": "number",
+              "description": "Top edge of the laid-out group. Give with x."
+            },
+            "max_width": {
+              "type": "number",
+              "description": "Where a flow wraps. Default 2000."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "board",
+        "items"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "velm_update_items",
+    "description": "Change items on a Velm board in one change: move (a frame or group takes its contents along; an item moved onto or off a frame is re-filed as in Velm), resize, turn, recolour, rewrite words, reshape, reconnect connectors, move to or off a frame, bring to front, and edit the content of tables, charts, kanbans and mind maps. Give only what changes. A locked item is refused unless the same change unlocks it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board: its id from velm_list_boards, or its exact title."
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The item's id, like \"42@7\"."
+              },
+              "x": {
+                "type": "number",
+                "description": "New centre x. With y. Whatever is on a frame or group moves with it."
+              },
+              "y": {
+                "type": "number",
+                "description": "New centre y. With x."
+              },
+              "dx": {
+                "type": "number",
+                "description": "Move right by this much (negative: left). With dy, instead of x and y."
+              },
+              "dy": {
+                "type": "number",
+                "description": "Move down by this much (negative: up). With dx."
+              },
+              "width": {
+                "type": "number",
+                "description": "New width."
+              },
+              "height": {
+                "type": "number",
+                "description": "New height."
+              },
+              "rotation": {
+                "type": "number",
+                "description": "Degrees clockwise."
+              },
+              "text": {
+                "type": "string",
+                "description": "New words of a sticky, text item or shape (markdown, as in velm_add_items)."
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "New title of a frame or link card."
+              },
+              "shape": {
+                "type": "string",
+                "enum": [
+                  "rectangle",
+                  "rounded_rectangle",
+                  "ellipse",
+                  "circle",
+                  "triangle",
+                  "right_triangle",
+                  "diamond",
+                  "parallelogram",
+                  "trapezoid",
+                  "pentagon",
+                  "hexagon",
+                  "octagon",
+                  "star",
+                  "cross",
+                  "arrow_right",
+                  "arrow_left",
+                  "arrow_up",
+                  "arrow_down",
+                  "double_arrow",
+                  "chevron",
+                  "notched_arrow",
+                  "bent_arrow",
+                  "speech_bubble",
+                  "cylinder",
+                  "cloud",
+                  "heart",
+                  "arc",
+                  "wedge",
+                  "terminator",
+                  "document",
+                  "multi_document",
+                  "manual_input",
+                  "manual_operation",
+                  "predefined_process",
+                  "internal_storage",
+                  "direct_data",
+                  "stored_data",
+                  "delay",
+                  "display",
+                  "merge",
+                  "or",
+                  "summing_junction",
+                  "off_page_connector",
+                  "database",
+                  "process",
+                  "decision",
+                  "data",
+                  "preparation",
+                  "start_end"
+                ],
+                "description": "New shape form."
+              },
+              "frame": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Put it on this frame (placed below what is there unless x and y are given); null takes it off its frame."
+              },
+              "z": {
+                "type": "string",
+                "enum": [
+                  "front",
+                  "back"
+                ],
+                "description": "Bring to the front of, or send to the back of, the items beside it."
+              },
+              "from": {
+                "description": "Connector start: an item id or {\"x\": …, \"y\": …} on the board.",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "to": {
+                "description": "Connector end: an item id or {\"x\": …, \"y\": …} on the board.",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "from_anchor": {
+                "description": "Where the connector meets that item: auto, top, right, bottom, left, center (auto, the default, is the edge facing the other end), or [x, y] fractions of its box.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "top",
+                      "right",
+                      "bottom",
+                      "left",
+                      "center"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                ]
+              },
+              "to_anchor": {
+                "description": "Where the connector meets that item: auto, top, right, bottom, left, center (auto, the default, is the edge facing the other end), or [x, y] fractions of its box.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "top",
+                      "right",
+                      "bottom",
+                      "left",
+                      "center"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                ]
+              },
+              "start_arrow": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "arrow",
+                  "open_arrow",
+                  "line",
+                  "circle",
+                  "filled_circle",
+                  "diamond",
+                  "filled_diamond"
+                ],
+                "description": "Connector arrowhead at the start. Default none."
+              },
+              "end_arrow": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "arrow",
+                  "open_arrow",
+                  "line",
+                  "circle",
+                  "filled_circle",
+                  "diamond",
+                  "filled_diamond"
+                ],
+                "description": "Connector arrowhead at the end. Default arrow."
+              },
+              "routing": {
+                "type": "string",
+                "enum": [
+                  "straight",
+                  "curved",
+                  "orthogonal"
+                ],
+                "description": "Connector path. Default straight."
+              },
+              "dash": {
+                "type": "string",
+                "enum": [
+                  "solid",
+                  "dashed",
+                  "dotted"
+                ],
+                "description": "Connector line. Default solid."
+              },
+              "thickness": {
+                "type": "number",
+                "description": "Connector line width, 0.5 to 50. Default 2."
+              },
+              "label": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Connector text, in the middle of the line. Markdown."
+              },
+              "labels": {
+                "type": "array",
+                "description": "Connector texts at positions along the line (0 start, 1 end). Instead of label.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "table": {
+                "type": "object",
+                "description": "Table changes, applied in this order: rows (replaces every cell), remove_rows, remove_columns, add_rows, add_columns, set_cells, header_rows, header_columns. Indices start at 0.",
+                "properties": {
+                  "rows": {
+                    "type": "array",
+                    "description": "Every row, each an array of cell texts.",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "set_cells": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "row": {
+                          "type": "integer"
+                        },
+                        "column": {
+                          "type": "integer"
+                        },
+                        "text": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "row",
+                        "column"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "add_rows": {
+                    "type": "array",
+                    "description": "Each {\"at\": index (default: at the end), \"cells\": [texts]}.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "integer"
+                        },
+                        "cells": {
+                          "type": "array",
+                          "items": {
+                            "type": [
+                              "string",
+                              "number",
+                              "boolean",
+                              "null"
+                            ]
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "add_columns": {
+                    "type": "array",
+                    "description": "Each {\"at\": index (default: at the end), \"cells\": [texts, top to bottom]}.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "integer"
+                        },
+                        "cells": {
+                          "type": "array",
+                          "items": {
+                            "type": [
+                              "string",
+                              "number",
+                              "boolean",
+                              "null"
+                            ]
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "remove_rows": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "remove_columns": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "header_rows": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "header_columns": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false
+              },
+              "chart": {
+                "type": "object",
+                "description": "Chart changes. New categories and series replace the data whole.",
+                "properties": {
+                  "chart": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "stacked_bar",
+                      "horizontal_bar",
+                      "stacked_horizontal_bar",
+                      "line",
+                      "area",
+                      "stacked_area",
+                      "pie",
+                      "donut",
+                      "scatter"
+                    ],
+                    "description": "Chart kind. Default bar."
+                  },
+                  "categories": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Chart category names (the x axis, or a pie's slices)."
+                  },
+                  "series": {
+                    "type": "array",
+                    "description": "Data series: {\"name\", \"values\": [one number or null per category]}; for a scatter {\"name\", \"points\": [[x, y], …]}.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "values": {
+                          "type": "array",
+                          "items": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "points": {
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "legend": {
+                    "type": "string",
+                    "enum": [
+                      "top",
+                      "bottom",
+                      "left",
+                      "right",
+                      "none"
+                    ],
+                    "description": "Chart legend place. Default top."
+                  },
+                  "value_labels": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "endpoints",
+                      "extremes",
+                      "all"
+                    ],
+                    "description": "Which chart values are written on the chart. Default none."
+                  },
+                  "gridlines": {
+                    "type": "boolean",
+                    "description": "Chart gridlines. Default true."
+                  }
+                },
+                "additionalProperties": false
+              },
+              "kanban": {
+                "type": "object",
+                "description": "Kanban changes, applied in this order: title, remove_cards, remove_columns, add_columns, update_columns, add_cards, update_cards. A column is a column id (\"col1\") or its exact title; a card is a card id (\"card3\") or its exact words. velm_read_board shows the ids.",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "add_columns": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "wip_limit": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "cards": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "index": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "update_columns": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "column": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "wip_limit": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "description": "null removes the limit."
+                        },
+                        "index": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Move the column to this position."
+                        }
+                      },
+                      "required": [
+                        "column"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "remove_columns": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Removes the columns and their cards."
+                  },
+                  "add_cards": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "column": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "index": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Position in the column. Default: at the bottom."
+                        }
+                      },
+                      "required": [
+                        "column",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "update_cards": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "card": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "column": {
+                          "type": "string",
+                          "description": "Move the card to this column."
+                        },
+                        "index": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "card"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "remove_cards": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              },
+              "mindmap": {
+                "type": "object",
+                "description": "Mind map changes, applied in this order: layout, connectors, remove, add, update. A node is its id (\"3v0\", from velm_read_board), \"root\", or its exact words.",
+                "properties": {
+                  "layout": {
+                    "type": "string",
+                    "enum": [
+                      "right",
+                      "left",
+                      "down",
+                      "up",
+                      "balanced",
+                      "balanced_vertical",
+                      "radial"
+                    ]
+                  },
+                  "connectors": {
+                    "type": "string",
+                    "enum": [
+                      "curve",
+                      "elbow",
+                      "straight"
+                    ]
+                  },
+                  "add": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "parent": {
+                          "type": "string",
+                          "description": "Default root."
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "index": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "children": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "description": "{\"text\", \"children\"}"
+                          }
+                        }
+                      },
+                      "required": [
+                        "text"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "update": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "node": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "parent": {
+                          "type": "string",
+                          "description": "Move the node (and its branch) under this node."
+                        },
+                        "index": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "collapsed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "node"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "remove": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Removes the nodes and everything under them."
+                  }
+                },
+                "additionalProperties": false
+              },
+              "url": {
+                "type": "string",
+                "description": "Image: a new picture from an http(s) address. Link card: a new address."
+              },
+              "path": {
+                "type": "string",
+                "description": "Image: a new picture from an absolute file path."
+              },
+              "data": {
+                "type": "string",
+                "description": "Image: a new picture as base64 or a data: URL (small pictures; a big one as url or path)."
+              },
+              "asset_id": {
+                "type": "string",
+                "description": "Image: a picture already in Velm."
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Link card: the line under its title."
+              },
+              "color": {
+                "type": "string",
+                "description": "The item's main colour: a sticky's colour, a shape's fill, a frame's background, a connector's line, a text item's words, a table/chart/kanban/mind map's background. null (update only) goes back to the default. A name (yellow, orange, red, pink, violet, blue, cyan, green, white, paper, light_gray, gray, mid_gray, dark_gray, black, strong_red, strong_orange, strong_yellow, strong_green, teal, strong_cyan, strong_blue, magenta) or #rrggbb."
+              },
+              "text_color": {
+                "type": "string",
+                "description": "Colour of the words on a sticky or shape. A name (yellow, orange, red, pink, violet, blue, cyan, green, white, paper, light_gray, gray, mid_gray, dark_gray, black, strong_red, strong_orange, strong_yellow, strong_green, teal, strong_cyan, strong_blue, magenta) or #rrggbb."
+              },
+              "border_color": {
+                "type": "string",
+                "description": "Outline of a shape, frame, table, chart, kanban or mind map. A name (yellow, orange, red, pink, violet, blue, cyan, green, white, paper, light_gray, gray, mid_gray, dark_gray, black, strong_red, strong_orange, strong_yellow, strong_green, teal, strong_cyan, strong_blue, magenta) or #rrggbb."
+              },
+              "border_width": {
+                "type": "number",
+                "description": "Outline width, 0 to 100."
+              },
+              "font_size": {
+                "type": "number",
+                "description": "Font size of the words on a sticky, text item or shape, 4 to 400. Velm shrinks a sticky's words to fit."
+              },
+              "align": {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "center",
+                  "right"
+                ],
+                "description": "Alignment of the words on a sticky, text item or shape."
+              },
+              "opacity": {
+                "type": "number",
+                "description": "0 (invisible) to 1 (default)."
+              },
+              "locked": {
+                "type": "boolean",
+                "description": "A locked item cannot be moved, changed or deleted until it is unlocked."
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "description": "One change per item, applied in order."
+        }
+      },
+      "required": [
+        "board",
+        "items"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "velm_delete_items",
+    "description": "Delete items from a Velm board. Deleting a frame or group deletes what is on it. Locked items are skipped. Connectors to a deleted item are deleted too unless delete_connectors is false.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board: its id from velm_list_boards, or its exact title."
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids of the items to delete."
+        },
+        "delete_connectors": {
+          "type": "boolean",
+          "description": "Also delete connectors bound to a deleted item. Default true."
+        }
+      },
+      "required": [
+        "board",
+        "items"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "velm_arrange_items",
+    "description": "Lay items out on a Velm board in a grid, row, column or flow, in the order given; connectors follow. With frame, the items go on that frame (which grows to fit); with frame and no items, tidies what is on the frame. Without x/y the group keeps its top-left corner.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board: its id from velm_list_boards, or its exact title."
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids of the items, in layout order."
+        },
+        "frame": {
+          "type": "string",
+          "description": "A frame's id: arrange on it."
+        },
+        "layout": {
+          "type": "object",
+          "description": "The layout. Default: an about-square grid (a flow on a frame), gap 40.",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "grid",
+                "row",
+                "column",
+                "flow"
+              ],
+              "description": "grid (default; about square unless columns is given), row, column, or flow (rows that wrap at max_width)."
+            },
+            "columns": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Columns of a grid."
+            },
+            "gap": {
+              "type": "number",
+              "description": "Space between items. Default 40."
+            },
+            "x": {
+              "type": "number",
+              "description": "Left edge of the laid-out group. Give with y."
+            },
+            "y": {
+              "type": "number",
+              "description": "Top edge of the laid-out group. Give with x."
+            },
+            "max_width": {
+              "type": "number",
+              "description": "Where a flow wraps. Default 2000."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "board"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "velm_export_board",
+    "description": "Export a Velm board, or one frame, as PNG (also shown to you, so you can look at the board), SVG or PDF. save_to writes the file.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board: its id from velm_list_boards, or its exact title."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "png",
+            "svg",
+            "pdf"
+          ],
+          "description": "Default png."
+        },
+        "frame": {
+          "type": "string",
+          "description": "Only this frame."
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 4,
+          "description": "PNG only: pixels per board unit. Default 2."
+        },
+        "save_to": {
+          "type": "string",
+          "description": "An absolute path for a new file (never overwrites). Required for pdf."
+        }
+      },
+      "required": [
+        "board"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "velm_import_miro",
+    "description": "Make a new Velm board from a Miro board the user copied (select all in Miro, copy): give the clipboard's HTML, or a file that holds it. Answers the new board and what could not come across.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "html": {
+          "type": "string",
+          "description": "The HTML Miro put on the clipboard."
+        },
+        "path": {
+          "type": "string",
+          "description": "An absolute path of a file that holds that HTML."
+        },
+        "title": {
+          "type": "string",
+          "description": "The new board's name, up to 120 characters. Default \"Miro import\"."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+]

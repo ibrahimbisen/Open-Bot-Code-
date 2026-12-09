@@ -132,6 +132,7 @@ import {
   routeEngine,
 } from "./browser-rust-pages";
 import { NotifyMap, NotifySet, type RustTabSignals, rustTabHeld } from "./browser-rust-signals";
+import { hostedSignInPrompt, importHostedSignIn, signInStorageScript } from "./browser-rust-signin";
 import {
   BROWSER_PAGE_CRASH_KEPT,
   BROWSER_PAGE_CRASH_RELOADED,
@@ -1652,8 +1653,35 @@ export class BrowserHost {
     storage: BrowserSignInStorage | null = null,
   ): Effect.fn.Return<{ cookies: number; storage: number }, BrowserOperationError> {
     const tab = yield* this.#requireTab(tabId);
-    const page = URL.canParse(tab.contents.getURL()) ? new URL(tab.contents.getURL()) : null;
+    // A hosted tab's page is in the Rust browser: its address, its cookie store and its page come from there.
+    const hosted = this.#hostedTab(tab);
+    const address = hosted
+      ? yield* browserCall(() => hosted.host.location(hosted.hostTabId)).pipe(
+          Effect.map((location) => location.url),
+          Effect.catch(() => Effect.succeed("")),
+        )
+      : tab.contents.getURL();
+    const page = URL.canParse(address) ? new URL(address) : null;
     if (!page || (page.protocol !== "https:" && page.protocol !== "http:")) return { cookies: 0, storage: 0 };
+    const { cookies: count, storage: stored } = hosted
+      ? yield* Effect.promise(() =>
+          importHostedSignIn(hosted.host, hosted.hostTabId, page, cookies, storage, SIGN_IN_STORAGE_WRITE_TIMEOUT_MS),
+        )
+      : yield* this.#importElectronSignIn(tab, page, cookies, storage);
+    if (count === 0 && stored === 0) return { cookies: 0, storage: 0 };
+    if (this.#takeoverTabIds.has(tabId)) this.#takeoverSignInTabIds.add(tabId);
+    yield* this.reload(tabId).pipe(Effect.ignore);
+    return { cookies: count, storage: stored };
+  }).bind(this);
+
+  /** The cookies and local storage of a sign-in in the Electron view of a tab (the session cookie store, the page's script). */
+  readonly #importElectronSignIn = Effect.fn("BrowserHost.importElectronSignIn")(function* (
+    this: BrowserHost,
+    tab: BrowserHostTab,
+    page: URL,
+    cookies: readonly BrowserSignInCookie[],
+    storage: BrowserSignInStorage | null,
+  ): Effect.fn.Return<{ cookies: number; storage: number }, BrowserOperationError> {
     const target = this.#tabSession(tab);
     const results = yield* Effect.forEach(
       cookies.filter((cookie) => browserSignInCookieFitsHost(cookie.domain, page.hostname)),
@@ -1676,20 +1704,12 @@ export class BrowserHost {
     if (count > 0) yield* browserCall(() => target.cookies.flushStore());
     const stored =
       storage && storage.entries.length > 0 && storage.origin === page.origin
-        ? yield* browserCall(() =>
-            tab.contents.executeJavaScript(
-              `((origin, entries) => { if (location.origin !== origin) return 0; let set = 0; for (const [name, value] of entries) { try { localStorage.setItem(name, value); set += 1; } catch {} } return set; })(${JSON.stringify(storage.origin)}, ${JSON.stringify(storage.entries.map((entry) => [entry.name, entry.value]))})`,
-              true,
-            ),
-          ).pipe(
+        ? yield* browserCall(() => tab.contents.executeJavaScript(signInStorageScript(storage), true)).pipe(
             Effect.timeoutOption(SIGN_IN_STORAGE_WRITE_TIMEOUT_MS),
             Effect.map((set) => (Option.isSome(set) && isNumber(set.value) ? set.value : 0)),
             Effect.catch(() => Effect.succeed(0)),
           )
         : 0;
-    if (count === 0 && stored === 0) return { cookies: 0, storage: 0 };
-    if (this.#takeoverTabIds.has(tabId)) this.#takeoverSignInTabIds.add(tabId);
-    yield* this.reload(tabId).pipe(Effect.ignore);
     return { cookies: count, storage: stored };
   }).bind(this);
 
@@ -1700,15 +1720,19 @@ export class BrowserHost {
     const tab = yield* this.#requireTab(input.tabId);
     const prompt = tab.httpSignIn;
     if (!prompt) return yield* browserFailure(new Error(sourceText("error.backend.browserHttpSignInInactive")));
+    if ("cancel" in input) {
+      delete tab.httpSignIn;
+      this.#emitChanged();
+      return;
+    }
+    const answer = { origin: prompt.origin, realm: prompt.realm, username: input.username, password: input.password };
+    const hosted = this.#hostedTab(tab);
+    // A hosted page's sign-in is answered in the Rust browser (it keeps the answer for the next challenge, then forgets it);
+    // when that fails the prompt stays, so the person can try again.
+    if (hosted) yield* browserCall(() => hosted.host.httpSignInAnswer(hosted.hostTabId, answer));
+    else tab.httpSignInAnswer = answer;
     delete tab.httpSignIn;
     this.#emitChanged();
-    if ("cancel" in input) return;
-    tab.httpSignInAnswer = {
-      origin: prompt.origin,
-      realm: prompt.realm,
-      username: input.username,
-      password: input.password,
-    };
     if (this.#takeoverTabIds.has(input.tabId)) this.#takeoverSignInTabIds.add(input.tabId);
     yield* this.reload(input.tabId).pipe(Effect.ignore);
   }).bind(this);
@@ -5108,6 +5132,16 @@ export class BrowserHost {
       this.#adoptHostPopup(event.tabId, event.openerId, event.url, event.title);
       return;
     }
+    if (event.kind === "tab.httpSignIn") {
+      // The site asked for a sign-in (Basic, Digest) and the host showed its own page: ask the person (Electron `login`).
+      const tabId = this.#rustSignals?.tabIdOf(event.tabId);
+      const asked = tabId === undefined ? undefined : this.#tabs.get(tabId);
+      const prompt = asked ? hostedSignInPrompt(event, asked.secret !== undefined) : undefined;
+      if (!asked || asked.closing || !prompt) return;
+      asked.httpSignIn = prompt;
+      this.#emitChanged();
+      return;
+    }
     if (event.kind === "tab.navigated") {
       // The same end of a document as the Electron `did-navigate` handler: a page that received a card or a typed secret
       // is gone, the protection ends.
@@ -5115,6 +5149,9 @@ export class BrowserHost {
       const navigated = tabId === undefined ? undefined : this.#tabs.get(tabId);
       if (!navigated) return;
       navigated.documents += 1;
+      // A new document ends the question of the old one (Electron: a main-frame navigation starts). The host reports a
+      // cancelled sign-in after the navigation of its own page, so the prompt of this document comes next.
+      delete navigated.httpSignIn;
       this.#releaseScriptedDocument(navigated);
       // A page that received a card or a typed secret is gone: its history entries go too (as in the Electron handler).
       if (navigated.secretDocument) {

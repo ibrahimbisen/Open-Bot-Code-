@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import {
   AGENT_PROVIDERS,
@@ -325,7 +326,14 @@ import {
 import { type RuntimeRefreshTiming, ThreadLifecycle } from "./agent/thread-lifecycle";
 import { ToolOperationFailed, toToolOperationFailed } from "./agent/tool-operation";
 import { TurnContext } from "./agent/turn-context";
-import { type AgentBrowserHost, FAILOVER_CAUSES, isStreamingDelta, TurnLifecycle } from "./agent/turn-lifecycle";
+import { RustTurnRoute, type TurnLoop, typeScriptTurnLoop } from "./agent/rust-turn-route";
+import {
+  type AgentBrowserHost,
+  FAILOVER_CAUSES,
+  isStreamingDelta,
+  TurnLifecycle,
+  type TurnLifecycleOptions,
+} from "./agent/turn-lifecycle";
 import { sideSessionUsageObserver, workflowUsageObserver } from "./agent/usage-collection";
 import { toUsageReadFailed, UsageLimitGate, type UsageLimitKey } from "./agent/usage-limit-gate";
 import type { VideoReaderHost } from "./agent/video-reader";
@@ -649,7 +657,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #mailboxSync: MailboxSync;
   readonly #boot: BootRecovery;
   readonly #deltas: DeltaBuffer;
-  readonly #turn: TurnLifecycle;
+  readonly #turn: TurnLoop;
   readonly #stepDetails: TurnStepDetailsStore;
   readonly #compaction: ContextCompaction;
   readonly #duplication: DuplicationGate;
@@ -2038,7 +2046,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       },
     });
     this.#stepDetails = new TurnStepDetailsStore(join(store.database.userDataPath, TURN_STEP_DETAILS_FILE));
-    this.#turn = new TurnLifecycle({
+    const turnOptions: TurnLifecycleOptions = {
       store,
       mailbox,
       mailboxSync: this.#mailboxSync,
@@ -2125,7 +2133,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         taskReporting: (taskId) => this.#tasks.reporting(taskId),
         taskFailed: (taskId, message) => this.#tasks.failed(taskId, this.#mcp.redact(message)),
       },
-    });
+    };
+    const typeScriptTurns = new TurnLifecycle(turnOptions);
+    // CODEBOT_RUST_RUNTIME names `turns`: the Rust turn engine owns turns, the TypeScript loop is its fallback.
+    this.#turn = this.#rustRuntime?.ownsTurns
+      ? new RustTurnRoute({ rust: this.#rustRuntime, ts: typeScriptTurns, deps: turnOptions, home: homedir() })
+      : typeScriptTurnLoop(typeScriptTurns);
     this.#removal = new AgentRemoval({
       store,
       mailbox,

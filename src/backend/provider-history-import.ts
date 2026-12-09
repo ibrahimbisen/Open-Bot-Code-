@@ -13,6 +13,7 @@ import {
 } from "./agent/routine-quiet-runs";
 import { mergeProviderHistoryMessages, messagesFromThreadItems, threadTurnBaseTime } from "./conversation-snapshots";
 import { databaseRow, decodeConversationMessageJson, requiredStringColumn } from "./database/database-rows";
+import { mailboxRow, mailboxRows } from "./database/mailbox-route";
 import type { DeliveryContext } from "./mailbox-store";
 import type { ThreadItem } from "./protocol";
 import { type ProviderClientOperationError, providerFailure, providerSync } from "./provider-client-effects";
@@ -222,14 +223,7 @@ function importResumeKey(
   current: { state: string; createdAt: string },
 ): string | undefined {
   if (current.state !== "complete") return undefined;
-  const waiting = databaseRow(
-    input.database.connection
-      .prepare(
-        `SELECT 1 AS waiting FROM provider_history_turns
-         WHERE session_id = ? AND imported = 0 AND complete = 1 LIMIT 1`,
-      )
-      .get(input.sessionId),
-  );
+  const waiting = databaseRow(mailboxRow(input.database, "turnWaiting", [input.sessionId]));
   return waiting ? undefined : `${input.sessionId}:${current.createdAt}`;
 }
 
@@ -397,14 +391,7 @@ function routineTurnAnswers(
 }
 
 function storedTurnReport(input: ProviderHistoryImportInput, turnId: string): boolean {
-  const row = input.database.connection
-    .prepare(
-      `SELECT 1 AS found FROM projection_thread_messages
-       WHERE thread_id = ? AND turn_id = ? AND author = 'assistant'
-         AND (item_type = 'question_prompt' OR json_array_length(message_json, '$.attachments') > 0)
-       LIMIT 1`,
-    )
-    .get(input.publicThreadId, turnId);
+  const row = mailboxRow(input.database, "storedTurnReport", [input.publicThreadId, turnId]);
   return row !== undefined;
 }
 
@@ -427,15 +414,7 @@ function storedPromptTurnId(
   threadId: string,
   messageId: string,
 ): string | null {
-  const row = databaseRow(
-    database.connection
-      .prepare(
-        `SELECT turn_id FROM projection_thread_messages
-         WHERE thread_id = ? AND message_id = ? AND author <> 'assistant' AND turn_id IS NOT NULL
-         LIMIT 1`,
-      )
-      .get(threadId, messageId),
-  );
+  const row = databaseRow(mailboxRow(database, "storedPromptTurnId", [threadId, messageId]));
   return row ? requiredStringColumn(row, "turn_id") : null;
 }
 
@@ -445,14 +424,12 @@ function readStoredTurnMessages(
   turnId: string,
   imported: readonly ConversationMessage[],
 ): ConversationMessage[] {
-  const identityRows = database.connection
-    .prepare(
-      `SELECT message_id FROM projection_thread_messages
-       WHERE thread_id = ? AND turn_id = ?
-         AND substr(message_id, 1, ?) = ?
-       LIMIT 1`,
-    )
-    .all(threadId, turnId, `${turnId}:narration:`.length, `${turnId}:narration:`);
+  const identityRows = mailboxRows(database, "narrationIdentity", [
+    threadId,
+    turnId,
+    `${turnId}:narration:`.length,
+    `${turnId}:narration:`,
+  ]);
   const identityIds = identityRows.flatMap((row) => {
     const value = databaseRow(row);
     if (!value) return [];
@@ -466,13 +443,7 @@ function readStoredTurnMessages(
       ...imported.flatMap((message) => (message.id ? [message.id] : [])),
     ]),
   ];
-  const placeholders = ids.map(() => "?").join(", ");
-  const rows = database.connection
-    .prepare(
-      `SELECT message_json FROM projection_thread_messages
-       WHERE thread_id = ? AND message_id IN (${placeholders})`,
-    )
-    .all(threadId, ...ids);
+  const rows = mailboxRows(database, "storedTurnMessages", [threadId, ...ids]);
   const messages = new Map<string, ConversationMessage>();
   for (const row of rows) {
     const message = decodeStoredMessageRow(row);

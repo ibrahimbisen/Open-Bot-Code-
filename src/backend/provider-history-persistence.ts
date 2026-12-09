@@ -3,6 +3,7 @@ import type { AcpHistoryPersistence } from "./acp-client";
 import type { AgentProvider } from "./agent-client";
 import type { CodeBotDatabase } from "./codebot-database";
 import { databaseRow, optionalStringColumn, requiredStringColumn } from "./database/database-rows";
+import { mailboxRow } from "./database/mailbox-route";
 import type { ProviderHistoryTurnCursor } from "./database/provider-history-store";
 import { providerSync } from "./provider-client-effects";
 import type { ProviderHistoryConsumer, ProviderHistoryRequest } from "./provider-history";
@@ -10,14 +11,7 @@ import type { ProviderHistoryConsumer, ProviderHistoryRequest } from "./provider
 export function providerHistoryPersistence(database: CodeBotDatabase, provider: AgentProvider): AcpHistoryPersistence {
   const recordsOnly = provider !== "codex" && provider !== "claude";
   const findSession = (externalSessionId: string) => {
-    const row = database.connection
-      .prepare(
-        `SELECT session_id, state, thread_id
-         FROM provider_history_imports
-         WHERE provider = ? AND external_session_id = ?
-         ORDER BY updated_at DESC LIMIT 1`,
-      )
-      .get(provider, externalSessionId);
+    const row = mailboxRow(database, "historyImportSession", [provider, externalSessionId]);
     const value = databaseRow(row);
     if (!value) return null;
     return {
@@ -28,14 +22,7 @@ export function providerHistoryPersistence(database: CodeBotDatabase, provider: 
   };
 
   const findProviderSession = (externalSessionId: string) => {
-    const row = database.connection
-      .prepare(
-        `SELECT id, thread_id
-         FROM projection_provider_sessions
-         WHERE provider = ? AND external_session_id = ?
-         ORDER BY updated_at DESC LIMIT 1`,
-      )
-      .get(provider, externalSessionId);
+    const row = mailboxRow(database, "providerSession", [provider, externalSessionId]);
     const value = databaseRow(row);
     if (!value) return null;
     return {

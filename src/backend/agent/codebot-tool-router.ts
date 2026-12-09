@@ -261,6 +261,8 @@ import { ToolOperationFailed, toolStep, toToolOperationFailed } from "./tool-ope
 import type { AgentBrowserHost } from "./turn-lifecycle";
 import { unknownAgentMessage } from "./unknown-agent";
 import { handleUpdateAgentsTool } from "./update-agents-tool";
+import { velmToolRefusal } from "./velm-tool-guard";
+import { handleVelmTool, VELM_TOOL_NAMES } from "./velm-tools";
 import { READ_VIDEO_DEFAULT_FRAMES, readVideoToolSchema, type VideoReaderHost } from "./video-reader";
 import { visualPageText } from "./visual-page-text";
 
@@ -456,8 +458,8 @@ export interface CodeBotToolRouterHooks {
     threadId: string,
     turnId: string,
     channelRun: boolean,
-  ): "quiet" | "shown" | "unanswered" | null;
-  reportRoutineFailure(agentId: string, turnId: string, reason: string, channelRun: boolean): boolean;
+  ): Effect.Effect<"quiet" | "shown" | "unanswered" | null>;
+  reportRoutineFailure(agentId: string, turnId: string, reason: string, channelRun: boolean): Effect.Effect<boolean>;
   requestNewChat(agentId: string): void;
   steerAgentMessage(recipientAgentId: string, deliveryId: string): Effect.Effect<AgentMessageSteer>;
   searchWeb(agentId: string, query: string): Effect.Effect<string, ToolOperationFailed>;
@@ -2156,7 +2158,7 @@ export class CodeBotToolRouter {
       }
       const outcome = shownToOwner
         ? "shown"
-        : this.#hooks.requestNoUpdate(senderAgentId, executionThreadId, params.turnId, channelRun?.part === "owner");
+        : yield* this.#hooks.requestNoUpdate(senderAgentId, executionThreadId, params.turnId, channelRun?.part === "owner");
       if (outcome === null)
         return codeBotToolFailure(
           "Use this tool only in a routine run, for a teammate's message (an update that wants no answer, or a request after your reply to it), or when your background work wakes you again after your report. Give your answer as usual.",
@@ -2194,7 +2196,7 @@ export class CodeBotToolRouter {
         return codeBotToolFailure(
           "In a channel routine run, only the owner of the request can end the run as failed. Say in your result that the task could not be done, and why.",
         );
-      if (!this.#hooks.reportRoutineFailure(senderAgentId, params.turnId, reason, channelRun?.part === "owner"))
+      if (!(yield* this.#hooks.reportRoutineFailure(senderAgentId, params.turnId, reason, channelRun?.part === "owner")))
         return codeBotToolFailure("Use this tool only in a routine run.");
       const results = this.#endRoutineRunTurn(params, "failed");
       return codeBotToolResult({
@@ -2273,6 +2275,23 @@ export class CodeBotToolRouter {
         (text) => this.#hooks.redactMcp(text),
       );
       if (crmResult) return crmResult;
+    }
+
+    // Velm boards are this computer's, like the CRM: the same three refusals, then the core runs the tool
+    // (`velm:tools.call`, src/main/rust-bridge/velm-tools.ts).
+    if (VELM_TOOL_NAMES.has(params.tool)) {
+      const refusal = velmToolRefusal({
+        fromRemoteMember: () => this.#fromRemoteMember(senderAgentId, params.turnId),
+        visibleToMembers: () => this.#crmAgentVisibleToMembers(senderAgentId),
+        externalOrChannel: () =>
+          Boolean(
+            this.#messaging.store.linkForThread(executionThreadId) ||
+              this.#channels.store.channelForThread(executionThreadId),
+          ),
+      });
+      if (refusal) return refusal;
+      const velmResult = yield* handleVelmTool(params.tool, params.arguments);
+      if (velmResult) return velmResult;
     }
 
     if (params.tool === WORKFLOW_ANSWER_TOOL)

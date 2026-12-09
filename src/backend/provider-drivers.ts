@@ -811,7 +811,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       const { SSL_CERT_FILE: _codeBotRoots, ...serverEnvironment } = context.serverEnvironment ?? {};
       const variables = context.providerEnvironment?.("codex") ?? {};
       const overrides = codexVariableOverrides(variables);
-      if (rustProvidersEnabled() && overrides.length === 0) {
+      if (rustProvidersEnabled()) {
         return new RustCodexClient(sharedProviderHost(), {
           executable: cli.executable,
           env: { ...cliPathEnvironment(cli), ...serverEnvironment, ...context.accountEnvironment, ...variables },
@@ -819,6 +819,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           configOverrides: overrides,
           launchArguments: cli.launchArguments ?? [],
           ...(context.codexTurnContext ? { turnContext: context.codexTurnContext } : {}),
+          ...(overrides.length > 0 ? { modelAddressVariable: CODEX_ADDRESS_VARIABLE } : {}),
         }) as unknown as AgentClient;
       }
       return new CodexAppServerClient(

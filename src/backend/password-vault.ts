@@ -1,6 +1,7 @@
 import type { PasswordManagerId } from "@codebot/contracts/ipc";
 import { type Effect, Schema } from "effect";
 import { getDomain } from "tldts";
+import { rustCatalogSync } from "../main/rust-bridge/catalog";
 
 export const PASSWORD_MANAGER_BRANDS = {
   onepassword: "1Password",
@@ -63,6 +64,11 @@ export function isWebProtocol(url: URL): boolean {
 }
 
 export function websiteMatchesOrigin(website: VaultWebsite, origin: string): boolean {
+  const routed = rustCatalogSync<boolean>("catalog:password.websiteMatches", {
+    website: { url: website.url, autofill: website.autofill },
+    origin,
+  });
+  if (routed) return routed.value;
   if (website.autofill === "never") return false;
   const page = websiteUrl(origin);
   const saved = websiteUrl(website.url);

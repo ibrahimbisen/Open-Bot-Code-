@@ -47,9 +47,21 @@ import {
   type UpdateProjectAgentInput,
   type UpdateProjectInput,
 } from "@codebot/contracts/ipc";
+import { isOneOf } from "@codebot/contracts/runtime-values";
 import { sourceText } from "@codebot/i18n/source";
 import { createCodeBotLogger, toLogValue } from "@codebot/logging";
 import { Effect } from "effect";
+import {
+  isRustProjectFailure,
+  type RustProjectAgentSeed,
+  type RustProjectDisk,
+  type RustProjectEffect,
+  type RustProjectFailure,
+  type RustProjectFolderPlan,
+  sharedWorkflowsRpc,
+  type WorkflowsRpc,
+  workflowsApi,
+} from "../../main/rust-bridge/workflows";
 import { providerForAgent, providerLabel } from "../agent/thread-items";
 import { readAgentInstructionsFile, saveAgentInstructionsFile } from "../agent/workspace-instructions";
 import type { AgentService } from "../agent-service";
@@ -84,6 +96,7 @@ type ProjectAgentHost = Pick<
   | "off"
   | "setProjectProvidersOn"
   | "providerGloballyOn"
+  | "sharedRoot"
 >;
 
 export interface ProjectServiceOptions {
@@ -92,7 +105,28 @@ export interface ProjectServiceOptions {
   providerUse?: ProjectProviderUseStore;
   readerId: () => string | null;
   isProtectedFolder: (path: string) => Promise<boolean>;
+  /**
+   * CODEBOT_RUST_WORKFLOWS: the connection that decides the project rules in Rust (`workflows:projectService.*`), on the
+   * disk of `database.userDataPath` and `agents.sharedRoot`. Left out: the one given to `useRustWorkflows` while the
+   * flag is on. `null`: always the TypeScript rules. A failed call runs the TypeScript rule.
+   */
+  rustRules?: WorkflowsRpc | null;
 }
+
+type RustProjectRules = ReturnType<typeof workflowsApi>["projectService"];
+type RustAddAgentPlan = Exclude<Awaited<ReturnType<RustProjectRules["planAddAgent"]>>, RustProjectFailure>;
+
+/** The refusals a Rust project plan gives (`ProjectFailure` of `project_service.rs`), besides the two limits. */
+const RUST_REFUSALS = [
+  "error.project.archived",
+  "error.project.nameRequired",
+  "error.project.agentRequired",
+  "error.project.agentNotFound",
+  "error.project.agentNameRequired",
+  "error.project.folderMissing",
+  "error.project.folderProtected",
+  "error.project.workspaceOutside",
+] as const;
 
 const logger = createCodeBotLogger("project-service");
 
@@ -148,6 +182,18 @@ function normalizedProviderUse(use: ProjectProviderUse): ProjectProviderUse {
         accounts && accounts.length > 0 ? [[provider, [...new Set(accounts)].sort()]] : [],
       ),
     ),
+  };
+}
+
+type ProjectAgentInput = { name: string; role: string; instructions?: string; runtime?: ProjectRuntime | null };
+
+/** The `#addAgent` input of an agent a Rust plan makes. */
+function seedInput(seed: RustProjectAgentSeed): ProjectAgentInput {
+  return {
+    name: seed.name,
+    role: seed.role,
+    runtime: seed.runtime,
+    ...(seed.instructions === null ? {} : { instructions: seed.instructions }),
   };
 }
 
@@ -395,6 +441,50 @@ export class ProjectService implements ProjectOperations {
     return next;
   }
 
+  #rustRpc(): WorkflowsRpc | null {
+    return this.#options.rustRules === undefined ? sharedWorkflowsRpc() : this.#options.rustRules;
+  }
+
+  /**
+   * CODEBOT_RUST_WORKFLOWS: a project rule decided in Rust. `null` when the flag is off, no connection is there, or the
+   * call failed: the TypeScript rule runs then. A refusal of the plan throws the same error as the TypeScript rule.
+   */
+  async #rustRule<Plan>(
+    ask: (rules: RustProjectRules, disk: RustProjectDisk) => Promise<Plan | RustProjectFailure>,
+  ): Promise<Plan | null> {
+    const rpc = this.#rustRpc();
+    if (!rpc) return null;
+    const disk = { userData: this.#options.database.userDataPath, sharedRoot: this.#options.agents.sharedRoot };
+    let answer: Plan | RustProjectFailure;
+    try {
+      answer = await ask(workflowsApi(rpc).projectService, disk);
+    } catch (error) {
+      logger.warn("The Rust project rule failed; the TypeScript rule runs.", { error: toLogValue(error) });
+      return null;
+    }
+    if (!isRustProjectFailure(answer)) return answer;
+    const key = answer.failure.key;
+    if (key === "error.project.limit")
+      throw new Error(sourceText("error.project.limit", { limit: PROJECT_LIMITS.projects }));
+    if (key === "error.project.agentLimit")
+      throw new Error(sourceText("error.project.agentLimit", { limit: PROJECT_LIMITS.agents }));
+    if (isOneOf(RUST_REFUSALS, key)) fail(key);
+    logger.warn("The Rust project rule gave an unknown refusal; the TypeScript rule runs.", { key });
+    return null;
+  }
+
+  /** The agent effects of a Rust plan, as the TypeScript rules run them (`setAccess` of a removed agent may fail). */
+  async #runEffects(effects: readonly RustProjectEffect[], keepGoing: boolean): Promise<void> {
+    for (const effect of effects) {
+      const run =
+        effect.kind === "deleteAgent"
+          ? this.#options.agents.deleteAgent(effect.agentId)
+          : this.#options.agents.updateAgent({ agentId: effect.agentId, access: effect.access });
+      if (effect.kind === "setAccess" && keepGoing) await Effect.runPromise(Effect.result(run));
+      else await runCauseEffect(run);
+    }
+  }
+
   async #folderState(project: ProjectSummary): Promise<ProjectDetail["folders"]> {
     return Promise.all(
       projectFolders(project).map(async (path) => ({
@@ -444,6 +534,11 @@ export class ProjectService implements ProjectOperations {
   async #checkedFolder(
     picked: string,
   ): Promise<{ ok: true; path: string } | { ok: false; path: string; refusal: "missing" | "protected" }> {
+    const rust = await this.#rustRule((rules, disk) => rules.checkFolder(disk, picked));
+    if (rust)
+      return rust.outcome === "chosen"
+        ? { ok: true, path: rust.path }
+        : { ok: false, path: rust.path, refusal: rust.refusal };
     if (!(await isDirectory(picked))) return { ok: false, path: picked, refusal: "missing" };
     const path = await realFolder(picked);
     if (await this.#options.isProtectedFolder(path)) return { ok: false, path, refusal: "protected" };
@@ -465,42 +560,18 @@ export class ProjectService implements ProjectOperations {
         const existing = this.#store.createdBy(input.operationId);
         if (existing) return this.#detail(this.#projects.get(existing.id) ?? existing);
       }
-      const name = input.name.trim();
-      if (!name) fail("error.project.nameRequired");
-      if (this.#projects.size >= PROJECT_LIMITS.projects)
-        throw new Error(sourceText("error.project.limit", { limit: PROJECT_LIMITS.projects }));
-      const agentInputs = input.agents?.length ? input.agents : [{ name, role: "" }];
-      if (agentInputs.length > PROJECT_LIMITS.agents)
-        throw new Error(sourceText("error.project.agentLimit", { limit: PROJECT_LIMITS.agents }));
-      const main = await this.#checkedFolder(input.mainFolder);
-      if (!main.ok) fail(main.refusal === "missing" ? "error.project.folderMissing" : "error.project.folderProtected");
-      const extra: string[] = [];
-      for (const picked of input.additionalFolders ?? []) {
-        const checked = await this.#checkedFolder(picked);
-        if (!checked.ok) continue;
-        if (folderInside(main.path, checked.path) || extra.some((folder) => folderInside(folder, checked.path)))
-          continue;
-        for (let index = extra.length - 1; index >= 0; index -= 1)
-          if (folderInside(checked.path, extra[index] ?? "")) extra.splice(index, 1);
-        if (extra.length < PROJECT_LIMITS.folders) extra.push(checked.path);
-      }
-      const now = new Date().toISOString();
-      const record: ProjectSummary = {
-        id: `project-${randomUUID()}`,
-        name,
-        color: input.color ?? null,
-        mainFolder: main.path,
-        additionalFolders: extra,
-        accessLevel: input.accessLevel ?? DEFAULT_PROJECT_ACCESS_LEVEL,
-        defaultRuntime: input.defaultRuntime ?? null,
-        replyRule: input.replyRule?.trim() ? input.replyRule : null,
-        instructions: input.instructions ?? "",
-        agentIds: [],
-        ownerId,
-        createdAt: now,
-        updatedAt: now,
-        archivedAt: null,
-      };
+      const planned = await this.#rustRule((rules, disk) =>
+        rules.planCreate(disk, {
+          input,
+          ownerId,
+          projectId: `project-${randomUUID()}`,
+          nowIso: new Date().toISOString(),
+          projectCount: this.#projects.size,
+        }),
+      );
+      const { record, agentInputs } = planned
+        ? { record: planned.record, agentInputs: planned.agents.map(seedInput) }
+        : await this.#createPlan(input, ownerId);
       let project = this.#store.create(record, input.operationId);
       this.#projects.set(project.id, project);
       try {
@@ -514,6 +585,49 @@ export class ProjectService implements ProjectOperations {
     });
   }
 
+  /** `create` up to the store write, in TypeScript: the record and the agents to make. */
+  async #createPlan(
+    input: CreateProjectInput,
+    ownerId: string | null,
+  ): Promise<{ record: ProjectSummary; agentInputs: readonly ProjectAgentInput[] }> {
+    const name = input.name.trim();
+    if (!name) fail("error.project.nameRequired");
+    if (this.#projects.size >= PROJECT_LIMITS.projects)
+      throw new Error(sourceText("error.project.limit", { limit: PROJECT_LIMITS.projects }));
+    const agentInputs = input.agents?.length ? input.agents : [{ name, role: "" }];
+    if (agentInputs.length > PROJECT_LIMITS.agents)
+      throw new Error(sourceText("error.project.agentLimit", { limit: PROJECT_LIMITS.agents }));
+    const main = await this.#checkedFolder(input.mainFolder);
+    if (!main.ok) fail(main.refusal === "missing" ? "error.project.folderMissing" : "error.project.folderProtected");
+    const extra: string[] = [];
+    for (const picked of input.additionalFolders ?? []) {
+      const checked = await this.#checkedFolder(picked);
+      if (!checked.ok) continue;
+      if (folderInside(main.path, checked.path) || extra.some((folder) => folderInside(folder, checked.path))) continue;
+      for (let index = extra.length - 1; index >= 0; index -= 1)
+        if (folderInside(checked.path, extra[index] ?? "")) extra.splice(index, 1);
+      if (extra.length < PROJECT_LIMITS.folders) extra.push(checked.path);
+    }
+    const now = new Date().toISOString();
+    const record: ProjectSummary = {
+      id: `project-${randomUUID()}`,
+      name,
+      color: input.color ?? null,
+      mainFolder: main.path,
+      additionalFolders: extra,
+      accessLevel: input.accessLevel ?? DEFAULT_PROJECT_ACCESS_LEVEL,
+      defaultRuntime: input.defaultRuntime ?? null,
+      replyRule: input.replyRule?.trim() ? input.replyRule : null,
+      instructions: input.instructions ?? "",
+      agentIds: [],
+      ownerId,
+      createdAt: now,
+      updatedAt: now,
+      archivedAt: null,
+    };
+    return { record, agentInputs };
+  }
+
   async #discard(project: ProjectSummary): Promise<void> {
     this.#projects.delete(project.id);
     this.#store.delete(project.id);
@@ -521,10 +635,7 @@ export class ProjectService implements ProjectOperations {
       await Effect.runPromise(Effect.result(this.#options.agents.deleteAgent(agentId)));
   }
 
-  async #addAgent(
-    project: ProjectSummary,
-    input: { name: string; role: string; instructions?: string; runtime?: ProjectRuntime | null },
-  ): Promise<ProjectSummary> {
+  async #addAgent(project: ProjectSummary, input: ProjectAgentInput): Promise<ProjectSummary> {
     if (project.agentIds.length >= PROJECT_LIMITS.agents)
       throw new Error(sourceText("error.project.agentLimit", { limit: PROJECT_LIMITS.agents }));
     const runtime = input.runtime ?? project.defaultRuntime;
@@ -575,6 +686,15 @@ export class ProjectService implements ProjectOperations {
   update(input: UpdateProjectInput) {
     return projectIo(async () => {
       const project = this.#requireActive(input.projectId);
+      const planned = await this.#rustRule((rules, disk) => rules.planUpdate(disk, project, input));
+      if (planned) {
+        const next = this.#update(project.id, planned.change);
+        if (planned.agentAccess !== null)
+          for (const agentId of next.agentIds)
+            await runCauseEffect(this.#options.agents.updateAgent({ agentId, access: planned.agentAccess }));
+        this.#changed(next);
+        return this.#detail(next);
+      }
       const change: Parameters<ProjectStore["update"]>[1] = {};
       if (input.name !== undefined) {
         if (!input.name.trim()) fail("error.project.nameRequired");
@@ -601,7 +721,24 @@ export class ProjectService implements ProjectOperations {
     });
   }
 
+  /** `archive` / `restore` with the Rust plan; the TypeScript rule when the plan is not there. */
+  #archivePlanned(projectId: string, archive: boolean) {
+    return projectIo(async () => {
+      const project = this.#require(projectId);
+      const planned = await this.#rustRule((rules, disk) =>
+        rules.planArchive(disk, project, archive, new Date().toISOString()),
+      );
+      if (planned && !planned.change) return project;
+      const change = planned?.change ?? (archive ? { archivedAt: new Date().toISOString() } : { archivedAt: null });
+      if (!planned && (project.archivedAt !== null) === archive) return project;
+      const next = this.#update(projectId, change, false);
+      this.#changed(next, []);
+      return this.#withProviderUse(next);
+    }).pipe(Effect.tap(() => this.#syncProvidersOn()));
+  }
+
   archive(projectId: string) {
+    if (this.#rustRpc()) return this.#archivePlanned(projectId, true);
     return projectStep(() => {
       const project = this.#require(projectId);
       if (project.archivedAt !== null) return project;
@@ -612,6 +749,7 @@ export class ProjectService implements ProjectOperations {
   }
 
   restore(projectId: string) {
+    if (this.#rustRpc()) return this.#archivePlanned(projectId, false);
     return projectStep(() => {
       const project = this.#require(projectId);
       if (project.archivedAt === null) return project;
@@ -632,19 +770,31 @@ export class ProjectService implements ProjectOperations {
           .filter((agent) => agent.projectId === projectId)
           .map((agent) => agent.id),
       );
+      const planned = await this.#rustRule((rules, disk) => rules.planDelete(disk, project, [...created]));
+      const forget = planned ? this.#queries.threadIds(planned.forgetChatsOf) : threadIds;
       this.#projects.delete(projectId);
       this.#store.delete(projectId);
-      for (const agentId of project.agentIds) {
-        if (created.has(agentId)) await runCauseEffect(this.#options.agents.deleteAgent(agentId));
-        else await Effect.runPromise(Effect.result(this.#options.agents.updateAgent({ agentId, access: "workspace" })));
+      if (planned) {
+        await this.#runEffects(planned.effects, true);
+        this.#store.forgetChats(forget);
+        for (const threadId of forget) this.#unseen.delete(threadId);
+        for (const [taskId, chat] of this.#open)
+          if (planned.forgetChatsOf.includes(chat.agentId)) this.#open.delete(taskId);
+        this.#changed(null, planned.notifyAgents);
+      } else {
+        for (const agentId of project.agentIds) {
+          if (created.has(agentId)) await runCauseEffect(this.#options.agents.deleteAgent(agentId));
+          else
+            await Effect.runPromise(Effect.result(this.#options.agents.updateAgent({ agentId, access: "workspace" })));
+        }
+        this.#store.forgetChats(threadIds);
+        for (const threadId of threadIds) this.#unseen.delete(threadId);
+        for (const [taskId, chat] of this.#open) if (project.agentIds.includes(chat.agentId)) this.#open.delete(taskId);
+        this.#changed(
+          null,
+          project.agentIds.filter((agentId) => !created.has(agentId)),
+        );
       }
-      this.#store.forgetChats(threadIds);
-      for (const threadId of threadIds) this.#unseen.delete(threadId);
-      for (const [taskId, chat] of this.#open) if (project.agentIds.includes(chat.agentId)) this.#open.delete(taskId);
-      this.#changed(
-        null,
-        project.agentIds.filter((agentId) => !created.has(agentId)),
-      );
       await Effect.runPromise(Effect.ignore(this.#options.providerUse?.set(projectId, null) ?? Effect.void));
     }).pipe(Effect.tap(() => this.#syncProvidersOn()));
   }
@@ -653,6 +803,8 @@ export class ProjectService implements ProjectOperations {
     return projectIo(async (): Promise<ProjectFolderChange> => {
       const project = this.#requireActive(input.projectId);
       const detail = () => this.#detail(this.#projects.get(project.id) ?? project);
+      const planned = await this.#rustRule((rules, disk) => rules.planFolder(disk, project, true, input.path));
+      if (planned) return this.#appliedFolderPlan(project, planned);
       const checked = await this.#checkedFolder(input.path);
       if (!checked.ok)
         return { outcome: "refused", path: checked.path, refusal: checked.refusal, detail: await detail() };
@@ -675,6 +827,8 @@ export class ProjectService implements ProjectOperations {
   removeFolder(input: ProjectFolderInput) {
     return projectIo(async (): Promise<ProjectFolderChange> => {
       const project = this.#require(input.projectId);
+      const planned = await this.#rustRule((rules, disk) => rules.planFolder(disk, project, false, input.path));
+      if (planned) return this.#appliedFolderPlan(project, planned);
       if (input.path === project.mainFolder)
         return { outcome: "refused", path: input.path, refusal: "main", detail: await this.#detail(project) };
       if (!project.additionalFolders.includes(input.path))
@@ -687,11 +841,32 @@ export class ProjectService implements ProjectOperations {
     });
   }
 
+  /** A Rust folder plan (`addFolder` / `removeFolder`), written to the store, as the change the person sees. */
+  async #appliedFolderPlan(project: ProjectSummary, planned: RustProjectFolderPlan): Promise<ProjectFolderChange> {
+    let current = this.#projects.get(project.id) ?? project;
+    if (planned.change) {
+      current = this.#update(project.id, planned.change);
+      this.#changed(current);
+    }
+    const detail = await this.#detail(current);
+    switch (planned.outcome) {
+      case "added":
+        return { outcome: "added", path: planned.path, replaced: planned.replaced, detail };
+      case "removed":
+        return { outcome: "removed", path: planned.path, detail };
+      case "covered":
+        return { outcome: "covered", path: planned.path, folder: planned.folder, detail };
+      case "refused":
+        return { outcome: "refused", path: planned.path, refusal: planned.refusal, detail };
+    }
+  }
+
   createAgent(input: CreateProjectAgentInput) {
     return projectIo(async () => {
       const project = this.#requireActive(input.projectId);
-      if (!input.name.trim()) fail("error.project.agentNameRequired");
-      const next = await this.#addAgent(project, input);
+      const planned = await this.#rustRule((rules, disk) => rules.planCreateAgent(disk, project, input));
+      if (!planned && !input.name.trim()) fail("error.project.agentNameRequired");
+      const next = await this.#addAgent(project, planned ? seedInput(planned) : input);
       this.#changed(next);
       return this.#detail(next);
     });
@@ -702,6 +877,10 @@ export class ProjectService implements ProjectOperations {
       const project = this.#requireActive(input.projectId);
       const agent = this.#options.agents.listAgents().find((candidate) => candidate.id === input.agentId);
       if (!agent) throw new Error(sourceText("error.agent.selectedGone"));
+      const rustSource = this.#projectOfAgent(agent.id);
+      const planned = await this.#rustRule((rules, disk) => rules.planAddAgent(disk, project, rustSource, agent.id));
+      if (planned?.already) return this.#detail(project);
+      if (planned) return this.#appliedAddAgentPlan(project, agent.id, rustSource, planned);
       if (project.agentIds.includes(agent.id)) return this.#detail(project);
       if (project.agentIds.length >= PROJECT_LIMITS.agents)
         throw new Error(sourceText("error.project.agentLimit", { limit: PROJECT_LIMITS.agents }));
@@ -740,10 +919,46 @@ export class ProjectService implements ProjectOperations {
     });
   }
 
+  /** A Rust plan of `addAgent` that moves the agent: the same writes, effects and events as the TypeScript rule. */
+  async #appliedAddAgentPlan(
+    project: ProjectSummary,
+    agentId: string,
+    source: ProjectSummary | null,
+    planned: Extract<RustAddAgentPlan, { already: false }>,
+  ): Promise<ProjectDetail> {
+    const movedTaskIds = [...this.#open].filter(([, chat]) => chat.agentId === agentId).map(([taskId]) => taskId);
+    const next = this.#update(project.id, planned.change, false);
+    if (planned.sourceChange) {
+      try {
+        this.#update(planned.sourceChange.projectId, planned.sourceChange.change, false);
+      } catch (error) {
+        this.#update(project.id, { agentIds: project.agentIds }, false);
+        throw error;
+      }
+    }
+    await this.#runEffects(planned.effects, false);
+    this.#changed(next, [agentId]);
+    if (source)
+      this.#emit({
+        type: "chats-changed",
+        projectId: source.id,
+        chats: [],
+        removedTaskIds: movedTaskIds.slice(0, PROJECT_LIMITS.chatsPage),
+      });
+    this.#tasksChanged({ agentId, tasks: this.#options.agents.listTasks(agentId).tasks });
+    return this.#detail(next);
+  }
+
   setAgentWorkspace(input: SetProjectAgentWorkspaceInput) {
     return projectIo(async () => {
       this.#requireActive(input.projectId);
       const { project, agent } = this.#requireAgent(input);
+      const planned = await this.#rustRule((rules, disk) => rules.planWorkspace(disk, project, agent.id, input.path));
+      if (planned) {
+        const next = this.#update(project.id, planned.change, false);
+        this.#changed(next, [agent.id]);
+        return this.#detail(next);
+      }
       let chosen: string | null = null;
       if (input.path !== null) {
         const checked = await this.#checkedFolder(input.path);
@@ -800,6 +1015,29 @@ export class ProjectService implements ProjectOperations {
   removeAgent(input: ProjectAgentRef) {
     return projectIo(async () => {
       const { project, agent } = this.#requireAgent(input);
+      const createdHere = agent.projectId === project.id;
+      const planned = await this.#rustRule((rules, disk) =>
+        rules.planRemoveAgent(disk, project, agent.id, createdHere),
+      );
+      if (planned) {
+        const threadIds = this.#queries.threadIds(planned.forgetChatsOf);
+        const taskIds = [...this.#open]
+          .filter(([, chat]) => planned.forgetChatsOf.includes(chat.agentId))
+          .map(([taskId]) => taskId);
+        const next = this.#update(project.id, planned.change, false);
+        await this.#runEffects(planned.effects, false);
+        this.#store.forgetChats(threadIds);
+        for (const threadId of threadIds) this.#unseen.delete(threadId);
+        for (const taskId of taskIds) this.#open.delete(taskId);
+        this.#changed(next, planned.notifyAgents);
+        this.#emit({
+          type: "chats-changed",
+          projectId: project.id,
+          chats: [],
+          removedTaskIds: taskIds.slice(0, PROJECT_LIMITS.chatsPage),
+        });
+        return this.#detail(next);
+      }
       if (project.agentIds.length <= 1) fail("error.project.agentRequired");
       const threadIds = this.#queries.threadIds([agent.id]);
       const taskIds = [...this.#open].filter(([, chat]) => chat.agentId === agent.id).map(([taskId]) => taskId);
@@ -811,7 +1049,6 @@ export class ProjectService implements ProjectOperations {
         },
         false,
       );
-      const createdHere = agent.projectId === project.id;
       if (createdHere) await runCauseEffect(this.#options.agents.deleteAgent(agent.id));
       else await runCauseEffect(this.#options.agents.updateAgent({ agentId: agent.id, access: "workspace" }));
       this.#store.forgetChats(threadIds);

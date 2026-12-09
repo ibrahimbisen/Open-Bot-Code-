@@ -4,6 +4,7 @@ import { INPUT_LIMITS } from "@codebot/contracts/input-limits";
 import { type AgentMemoryOrigin, MEMORY_SITE_MAX_LENGTH, type MemoryEntry } from "@codebot/contracts/ipc";
 import { type DynamicRecord, isString } from "@codebot/contracts/runtime-values";
 import { sourceText } from "@codebot/i18n/source";
+import { rustCatalogSync } from "../main/rust-bridge/catalog";
 import type { CodeBotDatabase } from "./codebot-database";
 import { databaseRow, databaseRows, requiredStringColumn } from "./database/database-rows";
 
@@ -281,6 +282,8 @@ function validateMemoryText(value: string): string {
 }
 
 export function normalizeMemorySite(value: string): string | null {
+  const routed = rustCatalogSync<string | null>("catalog:memory.normalizeSite", { value });
+  if (routed) return routed.value;
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > 2048) return null;
   let host: string;
@@ -297,6 +300,8 @@ export function normalizeMemorySite(value: string): string | null {
 }
 
 export function memorySitesForHost(hostname: string): string[] {
+  const routed = rustCatalogSync<string[]>("catalog:memory.sitesForHost", { value: hostname });
+  if (routed) return routed.value;
   const site = normalizeMemorySite(hostname);
   if (!site) return [];
   const labels = site.split(".");
@@ -305,6 +310,8 @@ export function memorySitesForHost(hostname: string): string[] {
 }
 
 export function memoryPromptLine(text: string, block: string): string {
+  const routed = rustCatalogSync<string>("catalog:memory.promptLine", { text, block });
+  if (routed) return routed.value;
   return text
     .replace(/\s+/g, " ")
     .replace(new RegExp(`<\\s*/\\s*${block}`, "gi"), `< /${block}`)

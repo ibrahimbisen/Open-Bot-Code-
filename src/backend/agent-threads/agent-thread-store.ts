@@ -8,6 +8,7 @@ import {
 } from "@codebot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isOneOf, isString } from "@codebot/contracts/runtime-values";
 import type { CodeBotDatabase } from "../codebot-database";
+import { agentStateGoToRust } from "../database/agentstate-route";
 import { ORDER_KEY_DESC } from "../database/conversation-queries";
 import { deleteAggregateHistory, deleteThreadAttachments } from "../database/database-core";
 import {
@@ -79,7 +80,14 @@ export class AgentThreadStore {
     this.#database = database;
   }
 
+  /** Rust answers (`db:agentstate.threads.*`) only outside a TS save step; `null` means the TS SQL below runs. */
+  #rust() {
+    return agentStateGoToRust(this.#database);
+  }
+
   task(taskId: string): AgentThreadRecord | null {
+    const rust = this.#rust();
+    if (rust) return rust.call<AgentThreadRecord | null>("db:agentstate.threads.task", { taskId });
     const row = databaseRow(
       this.#database.connection
         .prepare(`${SELECT_THREAD} WHERE legacy_task_id = ? OR (legacy_task_id IS NULL AND thread_id = ?)`)
@@ -89,6 +97,9 @@ export class AgentThreadStore {
   }
 
   threadForRoutine(agentId: string, routineId: string): AgentThreadRecord | null {
+    const rust = this.#rust();
+    if (rust)
+      return rust.call<AgentThreadRecord | null>("db:agentstate.threads.threadForRoutine", { agentId, routineId });
     const row = databaseRow(
       this.#database.connection
         .prepare(`${SELECT_THREAD} WHERE agent_id = ? AND routine_id = ?`)
@@ -98,11 +109,16 @@ export class AgentThreadStore {
   }
 
   taskForThread(threadId: string): AgentThreadRecord | null {
+    const rust = this.#rust();
+    if (rust) return rust.call<AgentThreadRecord | null>("db:agentstate.threads.taskForThread", { threadId });
     const row = databaseRow(this.#database.connection.prepare(`${SELECT_THREAD} WHERE thread_id = ?`).get(threadId));
     return row ? decodeThread(row) : null;
   }
 
   list(agentId: string): AgentThreadRecord[] {
+    const rust = this.#rust();
+    if (rust)
+      return rust.call<AgentThreadRecord[]>("db:agentstate.threads.list", { agentId, limit: INPUT_LIMITS.agentTasks });
     return databaseRows(
       this.#database.connection
         .prepare(
@@ -114,6 +130,8 @@ export class AgentThreadStore {
   }
 
   archivedPage(agentId: string, last: ThreadListPosition | null, limit: number): AgentThreadRecord[] {
+    const rust = this.#rust();
+    if (rust) return rust.call<AgentThreadRecord[]>("db:agentstate.threads.archivedPage", { agentId, last, limit });
     const lastUpdatedAt = last?.updatedAt ?? null;
     return databaseRows(
       this.#database.connection
@@ -132,6 +150,8 @@ export class AgentThreadStore {
     limit: number,
     last: ThreadListPosition | null = null,
   ): AgentThreadRecord[] {
+    const rust = this.#rust();
+    if (rust) return rust.call<AgentThreadRecord[]>("db:agentstate.threads.recent", { agentId, after, limit, last });
     const lastUpdatedAt = last?.updatedAt ?? null;
     return databaseRows(
       this.#database.connection
@@ -145,12 +165,16 @@ export class AgentThreadStore {
   }
 
   executionThreads(): Array<{ id: string; threadId: string }> {
+    const rust = this.#rust();
+    if (rust) return rust.call<Array<{ id: string; threadId: string }>>("db:agentstate.threads.executionThreads");
     return databaseRows(
       this.#database.connection.prepare("SELECT agent_id, thread_id FROM projection_agent_threads").all(),
     ).map((row) => ({ id: requiredStringColumn(row, "agent_id"), threadId: requiredStringColumn(row, "thread_id") }));
   }
 
   openExecutionThreads(): Array<{ id: string; threadId: string }> {
+    const rust = this.#rust();
+    if (rust) return rust.call<Array<{ id: string; threadId: string }>>("db:agentstate.threads.openExecutionThreads");
     return databaseRows(
       this.#database.connection
         .prepare(
@@ -162,6 +186,8 @@ export class AgentThreadStore {
   }
 
   openTaskIds(agentId: string): string[] {
+    const rust = this.#rust();
+    if (rust) return rust.call<string[]>("db:agentstate.threads.openTaskIds", { agentId });
     return databaseRows(
       this.#database.connection
         .prepare(
@@ -173,6 +199,8 @@ export class AgentThreadStore {
   }
 
   taskIdsForAgent(agentId: string): string[] {
+    const rust = this.#rust();
+    if (rust) return rust.call<string[]>("db:agentstate.threads.taskIdsForAgent", { agentId });
     return databaseRows(
       this.#database.connection
         .prepare(
@@ -183,6 +211,8 @@ export class AgentThreadStore {
   }
 
   threadIdsForAgent(agentId: string): string[] {
+    const rust = this.#rust();
+    if (rust) return rust.call<string[]>("db:agentstate.threads.threadIdsForAgent", { agentId });
     return databaseRows(
       this.#database.connection
         .prepare("SELECT thread_id FROM projection_agent_threads WHERE agent_id = ?")
@@ -191,12 +221,16 @@ export class AgentThreadStore {
   }
 
   titles(agentId: string): string[] {
+    const rust = this.#rust();
+    if (rust) return rust.call<string[]>("db:agentstate.threads.titles", { agentId });
     return databaseRows(
       this.#database.connection.prepare("SELECT title FROM projection_agent_threads WHERE agent_id = ?").all(agentId),
     ).map((row) => requiredStringColumn(row, "title"));
   }
 
   branchFor(agentId: string, requestId: string): AgentThreadRecord | null {
+    const rust = this.#rust();
+    if (rust) return rust.call<AgentThreadRecord | null>("db:agentstate.threads.branchFor", { agentId, requestId });
     const result = this.#database.commandResult(branchCommandId(agentId, requestId));
     if (!isDynamicRecord(result) || !isString(result.threadId)) return null;
     const thread = this.taskForThread(result.threadId);
@@ -204,6 +238,9 @@ export class AgentThreadStore {
   }
 
   branchSource(threadId: string, messageId: string): ConversationMessage[] | null {
+    const rust = this.#rust();
+    if (rust)
+      return rust.call<ConversationMessage[] | null>("db:agentstate.threads.branchSource", { threadId, messageId });
     const db = this.#database.connection;
     const chosen = databaseRow(
       db
@@ -231,6 +268,18 @@ export class AgentThreadStore {
   }
 
   branch(input: AgentThreadBranchInput): AgentThreadRecord {
+    const rust = this.#rust();
+    if (rust)
+      return rust.call<AgentThreadRecord>("db:agentstate.threads.branch", {
+        agentId: input.agentId,
+        requestId: input.requestId,
+        threadId: input.threadId,
+        title: input.title,
+        sourceThreadId: input.sourceThreadId,
+        sourceMessageId: input.sourceMessageId,
+        messages: input.messages,
+        now: new Date().toISOString(),
+      });
     const result = this.#database.dispatch(
       branchCommandId(input.agentId, input.requestId),
       [
@@ -345,6 +394,17 @@ export class AgentThreadStore {
 
   create(input: AgentThreadInput): AgentThreadRecord {
     const threadId = `codebot-thread-${randomUUID()}`;
+    const rust = this.#rust();
+    if (rust)
+      return rust.call<AgentThreadRecord>("db:agentstate.threads.create", {
+        threadId,
+        agentId: input.agentId,
+        origin: input.origin,
+        title: input.title,
+        titleSource: input.titleSource,
+        routineId: input.routineId ?? null,
+        now: new Date().toISOString(),
+      });
     this.#database.dispatch(
       `agent-thread:${threadId}`,
       [
@@ -391,6 +451,17 @@ export class AgentThreadStore {
   }
 
   rename(threadId: string, title: string): void {
+    const rust = this.#rust();
+    if (rust) {
+      rust.call("db:agentstate.threads.rename", {
+        threadId,
+        title,
+        user: true,
+        commandId: `agent-thread-renamed:${threadId}:${randomUUID()}`,
+        now: new Date().toISOString(),
+      });
+      return;
+    }
     this.#database.dispatch(
       `agent-thread-renamed:${threadId}:${randomUUID()}`,
       [{ aggregateType: "agent-thread", aggregateId: threadId, eventType: "agent-thread.renamed", payload: {} }],
@@ -405,6 +476,17 @@ export class AgentThreadStore {
   }
 
   retitle(threadId: string, title: string): void {
+    const rust = this.#rust();
+    if (rust) {
+      rust.call("db:agentstate.threads.rename", {
+        threadId,
+        title,
+        user: false,
+        commandId: `agent-thread-retitled:${threadId}:${randomUUID()}`,
+        now: new Date().toISOString(),
+      });
+      return;
+    }
     this.#database.dispatch(
       `agent-thread-retitled:${threadId}:${randomUUID()}`,
       [{ aggregateType: "agent-thread", aggregateId: threadId, eventType: "agent-thread.renamed", payload: {} }],
@@ -419,18 +501,33 @@ export class AgentThreadStore {
   }
 
   setOutcome(taskId: string, outcome: AgentTaskOutcome): void {
+    const rust = this.#rust();
+    if (rust) {
+      rust.call("db:agentstate.threads.setOutcome", { taskId, outcome, now: new Date().toISOString() });
+      return;
+    }
     this.#database.connection
       .prepare(`UPDATE projection_agent_threads SET outcome = ?, updated_at = ? WHERE ${BY_TASK_ID}`)
       .run(outcome, new Date().toISOString(), taskId, taskId);
   }
 
   setError(taskId: string, error: string | null): void {
+    const rust = this.#rust();
+    if (rust) {
+      rust.call("db:agentstate.threads.setError", { taskId, error });
+      return;
+    }
     this.#database.connection
       .prepare(`UPDATE projection_agent_threads SET error = ? WHERE ${BY_TASK_ID}`)
       .run(error, taskId, taskId);
   }
 
   touch(taskId: string): void {
+    const rust = this.#rust();
+    if (rust) {
+      rust.call("db:agentstate.threads.touch", { taskId, now: new Date().toISOString() });
+      return;
+    }
     this.#database.connection
       .prepare(`UPDATE projection_agent_threads SET updated_at = ? WHERE ${BY_TASK_ID}`)
       .run(new Date().toISOString(), taskId, taskId);
@@ -438,6 +535,11 @@ export class AgentThreadStore {
 
   close(taskId: string): void {
     const now = new Date().toISOString();
+    const rust = this.#rust();
+    if (rust) {
+      rust.call("db:agentstate.threads.close", { taskId, now });
+      return;
+    }
     this.#database.connection
       .prepare(
         `UPDATE projection_agent_threads SET archived_at = ?, updated_at = ? WHERE ${BY_TASK_ID} AND archived_at IS NULL`,
@@ -446,12 +548,22 @@ export class AgentThreadStore {
   }
 
   park(taskId: string): void {
+    const rust = this.#rust();
+    if (rust) {
+      rust.call("db:agentstate.threads.park", { taskId, now: new Date().toISOString() });
+      return;
+    }
     this.#database.connection
       .prepare(`UPDATE projection_agent_threads SET archived_at = ? WHERE ${BY_TASK_ID} AND archived_at IS NULL`)
       .run(new Date().toISOString(), taskId, taskId);
   }
 
   reopen(taskId: string): void {
+    const rust = this.#rust();
+    if (rust) {
+      rust.call("db:agentstate.threads.reopen", { taskId, now: new Date().toISOString() });
+      return;
+    }
     this.#database.connection
       .prepare(`UPDATE projection_agent_threads SET archived_at = NULL, updated_at = ? WHERE ${BY_TASK_ID}`)
       .run(new Date().toISOString(), taskId, taskId);
@@ -460,6 +572,15 @@ export class AgentThreadStore {
   delete(taskId: string): void {
     const thread = this.task(taskId);
     if (!thread) return;
+    const rust = this.#rust();
+    if (rust) {
+      rust.call("db:agentstate.threads.delete", {
+        taskId,
+        commandId: `agent-thread-deleted:${thread.threadId}:${randomUUID()}`,
+        now: new Date().toISOString(),
+      });
+      return;
+    }
     this.#database.dispatch(
       `agent-thread-deleted:${thread.threadId}:${randomUUID()}`,
       [
@@ -478,6 +599,15 @@ export class AgentThreadStore {
   }
 
   deleteForAgent(agentId: string): void {
+    const rust = this.#rust();
+    if (rust) {
+      rust.call("db:agentstate.threads.deleteForAgent", {
+        agentId,
+        commandId: `agent-threads-deleted:${agentId}:${randomUUID()}`,
+        now: new Date().toISOString(),
+      });
+      return;
+    }
     const threads = databaseRows(
       this.#database.connection.prepare(`${SELECT_THREAD} WHERE agent_id = ?`).all(agentId),
     ).map(decodeThread);

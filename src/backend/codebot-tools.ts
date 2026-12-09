@@ -50,6 +50,7 @@ import {
   renameSectionToolSchema,
 } from "./agent/sidebar-tools";
 import { LOCAL_SKILL_TOOL_DEFINITIONS } from "./agent/skill-tools";
+import { velmToolDefinitions } from "./agent/velm-tools";
 import { readVideoToolShape } from "./agent/video-reader";
 import { CREATE_WEBHOOK_ROUTINE_TOOL, UPDATE_WEBHOOK_ROUTINE_TOOL } from "./agent/webhook-routine-tool";
 import {
@@ -281,6 +282,9 @@ export const CODEBOT_TOOL_DEFINITIONS: readonly CodeBotToolDefinition[] = [
   ...WORKFLOW_TOOL_DEFINITIONS,
   WORKFLOW_ANSWER_TOOL_DEFINITION,
   ...CRM_TOOL_DEFINITIONS,
+  // Velm boards (CODEBOT_VELM with the Rust core, macOS and Windows): none elsewhere. The Rust catalog puts them at the
+  // same place, right after the CRM tools (`crates/runtime/src/tool_catalog.rs`).
+  ...velmToolDefinitions(),
   ...MCP_SERVER_TOOL_DEFINITIONS,
   {
     name: "attach_files_to_response",

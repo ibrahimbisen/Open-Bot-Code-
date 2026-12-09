@@ -41,6 +41,7 @@ import type {
   SnapshotReadResult,
 } from "./browser-cdp";
 import { documentIdFunctionDeclaration, documentIdsExpression, PAGE_COPY_SCRIPT } from "./browser-cdp";
+import { boundSerializedSnapshot } from "./browser-cdp-snapshot";
 import { type BrowserOperationError, browserCall, browserFailure, secureInputFailure } from "./browser-effects";
 import {
   BrowserFillFieldsFailure,
@@ -59,6 +60,7 @@ import {
   SECRET_TARGET_FUNCTION,
   SECRET_WRITE_HIDDEN_FUNCTION,
 } from "./browser-secret-fields";
+import { BROWSER_VALUE_TOO_LARGE } from "./model-text-limit";
 import type { VaultCardSecret } from "./vault-items";
 
 /** Off by default and only meaningful with `CODEBOT_RUST_BROWSER` on. */
@@ -103,6 +105,8 @@ export type RustPageHostPort = Pick<
   | "secretGuardStart"
   | "secretGuardEnd"
   | "historyClear"
+  | "httpSignInAnswer"
+  | "signInCookies"
   | "cancelDownload"
   | "handleDialog"
   | "cursorWatch"
@@ -195,6 +199,26 @@ function checkUploadPaths(paths: string[]): string[] {
   return paths;
 }
 
+/**
+ * What the TS engine does at the end of `snapshot`: the whole serialized snapshot stays within 128 KiB
+ * (`boundSerializedSnapshot`: the host bounds only its own part, and title, address, diagnostics and actions are added
+ * here), then a filled card or typed secret is hidden in every string (`CardValueScrub.snapshot`: title, address,
+ * diagnostics and actions included), and the result is bounded again (the hidden forms can be longer).
+ */
+export function scrubbedSnapshot(snapshot: BrowserSnapshot, scrub: (text: string) => string): BrowserSnapshot {
+  boundSerializedSnapshot(snapshot);
+  let changed = false;
+  const scrubbed: BrowserSnapshot = JSON.parse(JSON.stringify(snapshot), (_key, value: unknown) => {
+    if (typeof value !== "string") return value;
+    const text = scrub(value);
+    if (text !== value) changed = true;
+    return text;
+  });
+  if (!changed) return snapshot;
+  boundSerializedSnapshot(scrubbed);
+  return scrubbed;
+}
+
 export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): BrowserCdpEngine {
   /** One host call. A host that no longer knows the tab explains why (limit, idle close) with its own text. */
   // A typed secret registered with the host (`documentSecret`) must be known there before any later host read.
@@ -274,7 +298,7 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
         };
         const recommendImage = page.hasVisualSurface && page.elements.length === 0;
         return {
-          snapshot,
+          snapshot: scrubbedSnapshot(snapshot, (text) => inner.scrubText(text)),
           recommendImage,
           imageReason: recommendImage ? "The page is mostly drawn, not text." : "",
           challenge: null,
@@ -284,7 +308,13 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
     pageStatus: () =>
       call(async (tabId) => {
         const where = await route.host.location(tabId);
-        return { title: where.title.slice(0, 500), url: where.url, loading: false, focus: null };
+        // TS `pageStatus`: a filled card or typed secret in the title or address is hidden.
+        return {
+          title: inner.scrubText(where.title.slice(0, 500)),
+          url: inner.scrubText(where.url),
+          loading: false,
+          focus: null,
+        };
       }),
 
     pageAnswers: () =>
@@ -427,20 +457,22 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
 
     evaluate: (
       expression: string,
-      _awaitPromise?: boolean,
-      _timeoutMs?: number,
+      awaitPromise = true,
+      timeoutMs = 10_000,
       undefinedAsNull = false,
-      maxBytes = 1_000_000,
+      maxBytes = 64 * 1024,
     ): Effect.Effect<BrowserJsonValue, BrowserOperationError> =>
       call(async (tabId) => {
-        const { value } = await route.host.evaluate(tabId, expression);
-        if (value === undefined) {
-          if (undefinedAsNull) return null;
-          throw new Error("Evaluate returned undefined.");
-        }
-        const serialized = JSON.stringify(value);
-        if (serialized.length > maxBytes) throw new Error(`Evaluate result is larger than ${maxBytes} bytes.`);
-        return JSON.parse(serialized);
+        // The host does what `BrowserCdpEngine.evaluate` does (options, size limit, failure texts).
+        const { value } = await route.host.evaluate(tabId, expression, {
+          awaitPromise,
+          timeoutMs,
+          undefinedAsNull,
+          maxBytes,
+          overflowNote: BROWSER_VALUE_TOO_LARGE,
+        });
+        const json: BrowserJsonValue = value === undefined ? null : JSON.parse(JSON.stringify(value));
+        return json;
       }),
 
     screenshot: (target?: BrowserTarget, deadline?: number) =>
@@ -603,7 +635,7 @@ function screencastOverride(
           if (stopped) return;
           stopped = true;
           pacer.stop();
-          viewports.release(tabId, held);
+          void viewports.release(tabId, held);
           onEnded?.(new Error(reason));
         },
       );

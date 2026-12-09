@@ -127,7 +127,9 @@ export interface RecentMessages {
 }
 
 export class MessagingConnectionError extends Error {
-  constructor(readonly state: Extract<MessagingConnectionState, "invalid_token" | "error">) {
+  constructor(
+    readonly state: Extract<MessagingConnectionState, "invalid_token" | "error" | "secret_storage_unavailable">,
+  ) {
     super(state);
   }
 }

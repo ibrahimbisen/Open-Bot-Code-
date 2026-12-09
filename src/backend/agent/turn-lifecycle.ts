@@ -321,6 +321,59 @@ export interface DeliveryStart {
   providerStartMs: number | null;
 }
 
+/** A running turn as another turn loop kept it (`TurnLifecycle.adoptTurn`). */
+export interface HandedOverTurn {
+  turnId: string;
+  running: {
+    agentId: string;
+    threadId: string;
+    startedAt: number;
+    sentAt: number | null;
+    start: DeliveryStart | null;
+    firstOutputAt: number | null;
+    produced: boolean;
+    acted: boolean;
+    carriedHistory: boolean;
+    workedBesidesReaction: boolean;
+    compacted: boolean;
+    startedBackgroundWork: boolean;
+    narration: string | null;
+    narrationStepKnown: boolean;
+    narrationOpenTools: string[];
+    openTools: string[];
+    failureReports: string[];
+    lastEventAt: number;
+    unprompted: boolean;
+    reports: Record<string, string>;
+    continues: string[];
+  };
+  marks: Array<
+    | "capacityNotices"
+    | "retryNotices"
+    | "safetyBlockedTurns"
+    | "noUpdateTurns"
+    | "taskStartTurns"
+    | "quietTurns"
+    | "followUpTurns"
+    | "quietChannelTurns"
+    | "quietEmptyAnswers"
+    | "quietStops"
+    | "quietRepeats"
+  >;
+  values: {
+    turnErrors?: string;
+    turnCauses?: string;
+    turnRetries?: number;
+    limitedTurns?: number | null;
+    failoverTurns?: Record<string, unknown>;
+    compactionFailures?: Record<string, unknown>;
+    reportedFailures?: string;
+    noUpdateSteps?: string[];
+    channelResultNotes?: string[];
+  };
+  items: string[];
+}
+
 export interface TurnTiming {
   queueWaitMs: number | null;
   startMs: number | null;
@@ -553,6 +606,55 @@ export class TurnLifecycle {
 
   turnStartedAt(turnId: string): number | null {
     return this.#runningTurns.get(turnId)?.startedAt ?? null;
+  }
+
+  /**
+   * Carry on with a running turn that another turn loop owned until now (the Rust turn engine hands a turn over when
+   * an event of it has a branch only this loop has; see `rust-turn-route.ts`). `state` is that loop's state of the
+   * turn, in the shape of this class's fields. The turn's trace starts again here.
+   */
+  adoptTurn(state: HandedOverTurn, client: AgentClient): void {
+    const { turnId, running } = state;
+    this.#runningTurns.set(turnId, {
+      ...running,
+      client,
+      narrationOpenTools: new Set(running.narrationOpenTools),
+      openTools: new Set(running.openTools),
+      failureReports: new Set(running.failureReports),
+      reports: new Map(Object.entries(running.reports)),
+      continues: [...running.continues],
+    });
+    this.#traces.begin(turnId, new Date(running.startedAt).toISOString());
+    const marks: Record<HandedOverTurn["marks"][number], Set<string>> = {
+      capacityNotices: this.#capacityNotices,
+      retryNotices: this.#retryNotices,
+      safetyBlockedTurns: this.#safetyBlockedTurns,
+      noUpdateTurns: this.#noUpdateTurns,
+      taskStartTurns: this.#taskStartTurns,
+      quietTurns: this.#quietTurns,
+      followUpTurns: this.#followUpTurns,
+      quietChannelTurns: this.#quietChannelTurns,
+      quietEmptyAnswers: this.#quietEmptyAnswers,
+      quietStops: this.#quietStops,
+      quietRepeats: this.#quietRepeats,
+    };
+    for (const mark of state.marks) marks[mark]?.add(turnId);
+    const { values } = state;
+    if (values.turnErrors !== undefined) this.#turnErrors.set(turnId, values.turnErrors);
+    if (values.turnCauses !== undefined && isCauseCode(values.turnCauses)) this.#turnCauses.set(turnId, values.turnCauses);
+    if (values.turnRetries !== undefined) this.#turnRetries.set(turnId, values.turnRetries);
+    if (values.limitedTurns !== undefined) this.#limitedTurns.set(turnId, values.limitedTurns);
+    if (values.failoverTurns !== undefined)
+      this.#failoverTurns.set(turnId, values.failoverTurns as unknown as HeldProviderError);
+    if (values.compactionFailures !== undefined)
+      this.#compactionFailures.set(
+        turnId,
+        values.compactionFailures as unknown as HeldProviderError & { stalled?: true; loop?: true; exited?: true },
+      );
+    if (values.reportedFailures !== undefined) this.#reportedFailures.set(turnId, values.reportedFailures);
+    if (values.noUpdateSteps !== undefined) this.#noUpdateSteps.set(turnId, new Set(values.noUpdateSteps));
+    if (values.channelResultNotes !== undefined) this.#channelResultNotes.set(turnId, new Set(values.channelResultNotes));
+    for (const itemId of state.items) this.#itemTurns.set(itemId, turnId);
   }
 
   startedTask(turnId: string): void {

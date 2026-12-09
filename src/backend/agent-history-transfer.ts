@@ -5,6 +5,7 @@ import type { AgentThreadRecord, AgentThreadStore } from "./agent-threads/agent-
 import { copyBranchMessages } from "./agent-threads/agent-thread-store";
 import type { CodeBotDatabase } from "./codebot-database";
 import { databaseRows, decodeConversationMessageJson, requiredStringColumn } from "./database/database-rows";
+import { mailboxRows } from "./database/mailbox-route";
 import type { MailboxStore } from "./mailbox-store";
 
 export const HISTORY_IMPORTED_EVENT = "thread.history-imported";
@@ -145,11 +146,7 @@ export class AgentHistoryTransfer {
   });
 
   #messages(threadId: string): ConversationMessage[] {
-    const rows = databaseRows(
-      this.#options.database.connection
-        .prepare("SELECT message_json FROM projection_thread_messages WHERE thread_id = ? ORDER BY ordinal, message_id")
-        .all(threadId),
-    );
+    const rows = databaseRows(mailboxRows(this.#options.database, "threadMessages", [threadId]));
     return rows.map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
   }
 }

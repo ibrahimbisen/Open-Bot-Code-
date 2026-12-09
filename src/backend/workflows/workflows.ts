@@ -59,7 +59,7 @@ import {
 } from "@codebot/contracts/ipc";
 import { type DynamicRecord, isOneOf } from "@codebot/contracts/runtime-values";
 import { sourceText } from "@codebot/i18n/source";
-import { createCodeBotLogger } from "@codebot/logging";
+import { createCodeBotLogger, redactText } from "@codebot/logging";
 import {
   Cause,
   Context,
@@ -74,6 +74,13 @@ import {
   Scope,
   Semaphore,
 } from "effect";
+import {
+  type RustRunPlan,
+  type RustRunPlanOp,
+  sharedWorkflowsRpc,
+  type WorkflowsRpc,
+  workflowsApi,
+} from "../../main/rust-bridge/workflows";
 import { isNoUpdateAnswer } from "../agent/routine-quiet-runs";
 import type { AgentProvider } from "../agent-client";
 import { coalescedPasses } from "../coalesced-passes";
@@ -338,7 +345,15 @@ export interface WorkflowsDependencies {
   watchGitHub?: (repositories: string[]) => void;
   githubApi?: WorkflowGitHubApi;
   now?: () => Date;
+  /**
+   * CODEBOT_RUST_WORKFLOWS: the connection that plans a run pass in Rust (`workflows:engine.plan`). Left out: the one
+   * given to `useRustWorkflows` while the flag is on. `null`: always the TypeScript pass.
+   */
+  rustPlanner?: WorkflowsRpc | null;
 }
+
+/** Most plan rounds of one pass (a round ends when a started step settles at once); then the TypeScript pass runs. */
+const RUST_PLAN_ROUNDS = 256;
 
 export interface WorkflowWebhookDelivery {
   workflowId: string;
@@ -1358,7 +1373,106 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("codebot/ba
           };
         };
 
+        const finishPlannedPass = Effect.fn("Workflows.finishPlannedPass")(function* (
+          run: StoredWorkflowRun,
+          status: NonNullable<RustRunPlan["status"]>,
+        ) {
+          const endedAt = now();
+          if (!runs.setRunStatus(run.id, status, null, endedAt)) return;
+          changed(run.workflowId);
+          if (status === "running" || status === "approval" || status === "stopping") return;
+          rearm();
+          if (run.source === "github" || github.runItem(run.id)) yield* requestSweep();
+          const ends = [...latestSteps(run.id).values()];
+          dependencies.runEnded?.({
+            runId: run.id,
+            status,
+            source: run.source,
+            startedAt: run.startedAt,
+            endedAt: endedAt.toISOString(),
+            stepKinds: ends.filter((step) => step.status !== "skipped").map((step) => step.kind),
+          });
+        });
+
+        /** `storedIds`: the ids the store gave the rows this plan added, by the plan's ids (sources name those). */
+        const applyPlanOp = (run: StoredWorkflowRun, op: RustRunPlanOp, storedIds: Map<string, string>) => {
+          if (op.op === "addStep") {
+            const sources = op.input.sources?.map((source) =>
+              source.stepId === null ? source : { ...source, stepId: storedIds.get(source.stepId) ?? source.stepId },
+            );
+            const stored = runs.addStep(sources ? { ...op.input, sources } : op.input, now());
+            storedIds.set(op.stepId, stored.id);
+            changed(run.workflowId);
+            return;
+          }
+          const step = stepOfRequest(runs.steps(run.id), op.requestId);
+          if (!step) return;
+          if (op.op === "settleStep") settle(step, op.end);
+          else if (runs.awaitApproval(step.id, now())) changed(step.workflowId);
+        };
+
+        /**
+         * CODEBOT_RUST_WORKFLOWS: one `advance` pass planned in Rust. The plan's writes go to the run store, its notices
+         * to the person, and its dispatches (agent, model, media and channel steps) to `execute`, like the pass below.
+         * When a started step settles at once, the next round plans again. False: the TypeScript pass must run.
+         */
+        const advanceWithPlan = Effect.fn("Workflows.advanceWithPlan")(function* (
+          planner: WorkflowsRpc,
+          runId: string,
+        ) {
+          const api = workflowsApi(planner);
+          for (let round = 0; round < RUST_PLAN_ROUNDS; round += 1) {
+            const run = runs.run(runId);
+            if (!run) return true;
+            const planned = yield* Effect.result(
+              Effect.tryPromise({
+                try: () =>
+                  api.planRun({
+                    run,
+                    steps: runs.steps(run.id).map(withRedactedError),
+                    workflowTitle: titleOf(run.workflowId),
+                    timezone: dependencies.timezone(),
+                    now: now(),
+                  }),
+                catch: (cause) => cause,
+              }),
+            );
+            if (Result.isFailure(planned)) {
+              logger.warn("The Rust workflow plan failed; the TypeScript pass runs.", {
+                runId,
+                cause: String(planned.failure),
+              });
+              return false;
+            }
+            const plan = planned.success;
+            if (plan.declined !== null) {
+              logger.warn("The Rust workflow plan declined the run; the TypeScript pass runs.", {
+                runId,
+                reason: plan.declined,
+              });
+              return false;
+            }
+            const storedIds = new Map<string, string>();
+            for (const op of plan.ops) applyPlanOp(run, op, storedIds);
+            for (const notice of plan.notices) dependencies.notify(notice);
+            let settledAtOnce = false;
+            for (const dispatch of plan.dispatches) {
+              const step = stepOfRequest(runs.steps(run.id), dispatch.requestId);
+              const node = run.graph.nodes.find((candidate) => candidate.id === dispatch.nodeId);
+              if (!step || !node || step.status !== "running") continue;
+              yield* execute(step, node, run);
+              if (runs.step(step.id)?.status !== "running") settledAtOnce = true;
+            }
+            if (settledAtOnce) continue;
+            if (plan.status !== null) yield* finishPlannedPass(run, plan.status);
+            return true;
+          }
+          return false;
+        });
+
         const advance = Effect.fn("Workflows.advance")(function* (runId: string) {
+          const planner = dependencies.rustPlanner === undefined ? sharedWorkflowsRpc() : dependencies.rustPlanner;
+          if (planner && (yield* advanceWithPlan(planner, runId))) return;
           const run = runs.run(runId);
           if (!run) return;
           const nodes = new Map(run.graph.nodes.map((node) => [node.id, node]));
@@ -2404,4 +2518,14 @@ function outputError(reason: string | null): string {
     default:
       return sourceText("error.workflow.outputUncertain");
   }
+}
+
+/** The step a plan op names: request ids are `runId:nodeId:attempt`. */
+function stepOfRequest(steps: readonly StoredWorkflowStep[], requestId: string): StoredWorkflowStep | undefined {
+  return steps.find((step) => `${step.runId}:${step.nodeId}:${step.attempt}` === requestId);
+}
+
+/** The step as the Rust plan reads it: the error is already redacted (`missingAnswer` quotes it in join inputs). */
+function withRedactedError(step: StoredWorkflowStep): StoredWorkflowStep {
+  return step.error === null ? step : { ...step, error: redactText(step.error.trim()) };
 }

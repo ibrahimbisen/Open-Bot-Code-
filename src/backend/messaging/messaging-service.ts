@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { DISCORD_ORCHESTRATOR_AVATAR } from "@codebot/contracts/discord-app";
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@codebot/contracts/input-limits";
 import type {
@@ -44,6 +44,7 @@ import type { SidebarLayoutStore } from "../sidebar-layout-store";
 import { type DiscordAppPort, DiscordConnect, type DiscordConnectFailed } from "./discord/discord-connect";
 import { discordOrchestratorMemories, discordOrchestratorProfile } from "./discord/discord-orchestrator";
 import { matchesHistoryFilter } from "./messaging-history-store";
+import type { MessagingLoop, MessagingLoopHost } from "./messaging-loop";
 import { mentionNames, withMentionNames } from "./messaging-mentions";
 import { QUIET_ANSWER } from "./messaging-prompt";
 import { MessagingStatusPosts, type PendingFinal, type StatusPost, type StopButton } from "./messaging-status-posts";
@@ -128,6 +129,96 @@ export interface MessagingAgents {
   sidebarChatIds(): ReadonlySet<string>;
 }
 
+/** The platforms of direct mode: the user's own bot, its tokens in the OS secret store (no relay). */
+export type MessagingDirectPlatform = Exclude<MessagingPlatform, "whatsapp">;
+
+export interface MessagingDirectTokens {
+  botToken: string;
+  /** Slack only: the app-level token for Socket Mode. */
+  appToken?: string;
+}
+
+export interface MessagingDirectProbe {
+  botUserId: string;
+  botName: string;
+  appId: string;
+  places: Array<{ id: string; name: string; kind: string }>;
+  place?: { id: string; name: string; kind: string };
+  missingScopes: string[];
+  webhookSet?: boolean;
+}
+
+/**
+ * Direct mode, run by the Rust core (`src/main/rust-bridge/messaging-direct.ts`, flag CODEBOT_RUST_MESSAGING).
+ * Without it the service has no direct mode.
+ */
+export interface MessagingDirectPort {
+  probe(
+    platform: MessagingDirectPlatform,
+    tokens: MessagingDirectTokens,
+    place?: string,
+  ): Promise<MessagingDirectProbe>;
+  save(connectionId: string, platform: MessagingDirectPlatform, tokens: MessagingDirectTokens): Promise<void>;
+  forget(connectionId: string): Promise<boolean>;
+  /** The service loop in the Rust core: it runs the connections that have a Rust driver. */
+  loop?: MessagingLoop;
+}
+
+/** The status posts file of the Rust loop, next to the TypeScript service's. */
+export const LOOP_STATUS_FILE = "codebot-messaging-loop-status-v1.json";
+
+/**
+ * A connection the Rust loop runs, as the live map of this service sees it: the state, identity and retry time are
+ * the loop's, the adapter's calls go to the loop's adapter, and stopping the transport stops the connection there.
+ */
+class LoopConnection implements LiveConnection {
+  readonly adapter: MessagingAdapter;
+  readonly transport: MessagingTransport;
+
+  constructor(
+    public record: MessagingConnectionRecord,
+    readonly loop: MessagingLoop,
+  ) {
+    this.adapter = loop.adapter(record.connectionId, record.platform);
+    this.transport = {
+      start: () => undefined,
+      // `resume` reconnects the loop's connections all at once.
+      reconnect: () => undefined,
+      stop: () => Effect.promise(() => loop.stopConnection(record.connectionId).catch(() => undefined)),
+    };
+  }
+
+  get identity(): ConnectionIdentity | null {
+    return this.loop.live(this.record.connectionId)?.identity ?? null;
+  }
+  set identity(_: ConnectionIdentity | null) {}
+  get state(): MessagingConnectionState {
+    return this.loop.live(this.record.connectionId)?.state ?? "connecting";
+  }
+  set state(_: MessagingConnectionState) {}
+  get reported(): MessagingConnectionState {
+    return this.state;
+  }
+  set reported(_: MessagingConnectionState) {}
+  get retryAt(): string | null {
+    return this.loop.live(this.record.connectionId)?.retryAt ?? null;
+  }
+  set retryAt(_: string | null) {}
+}
+
+/** The credentials of a direct connection hold no secret: `{ mode: "direct", connectionId, ... }`. */
+const DIRECT_MODE = "direct";
+
+/** Direct mode is off: the service has no direct port (CODEBOT_RUST_MESSAGING and the Rust core). */
+export class MessagingDirectUnavailable extends Error {
+  override name = "MessagingDirectUnavailable";
+}
+
+/** `connectDirect` found no place to connect: no Discord server or Telegram chat was picked. */
+export class MessagingDirectPlaceRequired extends Error {
+  override name = "MessagingDirectPlaceRequired";
+}
+
 export interface MessagingServiceOptions {
   threads: MessagingThreads;
   agents: MessagingAgents;
@@ -142,6 +233,7 @@ export interface MessagingServiceOptions {
   whatsapp?: WhatsAppRuntime;
   sidebar?: Pick<SidebarLayoutStore, "getSnapshot" | "mutate" | "removeAgent">;
   statusPath?: string;
+  direct?: MessagingDirectPort;
 }
 
 interface LiveConnection {
@@ -211,6 +303,10 @@ export class MessagingService {
   readonly #whatsapp: WhatsAppConnect | null;
   readonly #whatsappRuntime: WhatsAppRuntime | null;
   readonly #sidebar: Pick<SidebarLayoutStore, "getSnapshot" | "mutate" | "removeAgent"> | null;
+  readonly #direct: MessagingDirectPort | null;
+  readonly #statusPath: string | null;
+  /** The Rust loop, while it runs (a failed open leaves every connection here). */
+  #loop: MessagingLoop | null = null;
   #started = false;
   #connectionsStarted = false;
   #telegramLinkLease: { release: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
@@ -242,6 +338,8 @@ export class MessagingService {
         })
       : null;
     this.#sidebar = options.sidebar ?? null;
+    this.#direct = options.direct ?? null;
+    this.#statusPath = options.statusPath ?? null;
     this.#status = new MessagingStatusPosts(options.statusPath ?? null);
     this.#posts = this.#status.posts;
     this.#stops = this.#status.stops;
@@ -258,10 +356,23 @@ export class MessagingService {
       this.#scope,
       { startImmediately: true },
     );
-    this.#status.load(new Set(this.#threads.store.connections().map((record) => record.connectionId)));
+    const loopIds = yield* this.#openLoop();
+    const ownIds = new Set(
+      this.#threads.store
+        .connections()
+        .map((record) => record.connectionId)
+        .filter((connectionId) => !loopIds.has(connectionId)),
+    );
+    const others = this.#status.load(ownIds);
+    // The status posts of the loop's connections are the loop's now (it read them from this file): they leave it, so
+    // the next start does not hand them over again. Without the loop, this service takes back the posts the loop had.
+    if (this.#loop && others) yield* this.#status.save();
+    const statusPath = this.#statusPath;
+    if (!this.#loop && statusPath) yield* this.#status.adopt(join(dirname(statusPath), LOOP_STATUS_FILE), ownIds);
     this.#unsubscribe.push(
       this.#threads.onActivity((activity) => {
-        this.#dispatch(this.#serial(activity.link.linkId, this.#activity(activity)));
+        if (this.#runsInLoop(activity.link.connectionId)) this.#loop?.activity(activity);
+        else this.#dispatch(this.#serial(activity.link.linkId, this.#activity(activity)));
       }),
       this.#agents.onEvent((event) => this.#agentEvent(event)),
     );
@@ -272,23 +383,80 @@ export class MessagingService {
           if (state === "online") this.#transportDeadlines.clear();
         }),
       );
-    this.#threads.setContextSource((link, origin) => this.#promptContext(link, origin));
+    this.#threads.setContextSource((link, origin) => {
+      const loop = this.#runsInLoop(link.connectionId) ? this.#loop : null;
+      return loop
+        ? Effect.tryPromise({
+            try: () => loop.promptContext(link, origin),
+            catch: (cause) => new MessagingOperationFailed({ cause }),
+          })
+        : this.#promptContext(link, origin);
+    });
     this.#threads.setOwnerPostSource(
       (link) => this.#whatsapp?.postsAsOwner(link.connectionId, link.platformChannelId) === true,
     );
-    this.#threads.setHistorySource((link, scope, limit, filter) => this.#recentMessages(link, scope, limit, filter));
+    this.#threads.setHistorySource((link, scope, limit, filter) => {
+      const loop = this.#runsInLoop(link.connectionId) ? this.#loop : null;
+      return loop
+        ? Effect.tryPromise({
+            try: () => loop.recentMessages(link, scope, limit, filter),
+            catch: (cause) => new MessagingOperationFailed({ cause }),
+          })
+        : this.#recentMessages(link, scope, limit, filter);
+    });
+    const viaLoop = <A>(
+      connectionId: string,
+      run: (loop: MessagingLoop) => Promise<A>,
+      failed: (error: string) => A,
+    ) => {
+      const loop = this.#runsInLoop(connectionId) ? this.#loop : null;
+      return loop
+        ? Effect.promise(() =>
+            run(loop).catch((error: unknown) => failed(error instanceof Error ? error.message : String(error))),
+          )
+        : null;
+    };
     this.#threads.setOutbound({
       keysUnreadable: (connectionId) => {
         const record = this.#threads.store.connection(connectionId);
         return record ? this.#summary(record).state === "secret_storage_unavailable" : false;
       },
-      places: (connectionId) => this.#outboundPlaces(connectionId),
-      history: (connectionId, placeId, limit, filter) => this.#outboundHistory(connectionId, placeId, limit, filter),
+      places: (connectionId) =>
+        viaLoop(
+          connectionId,
+          (loop) => loop.places(connectionId),
+          (error) => ({ error }),
+        ) ?? this.#outboundPlaces(connectionId),
+      history: (connectionId, placeId, limit, filter) =>
+        viaLoop(
+          connectionId,
+          (loop) => loop.history(connectionId, placeId, limit, filter),
+          (error) => ({ error }),
+        ) ?? this.#outboundHistory(connectionId, placeId, limit, filter),
       post: (connectionId, target, markdown, files, embeds) =>
-        this.#outboundPost(connectionId, target, markdown, files, embeds),
-      discord: (connectionId, send) => this.#outboundDiscord(connectionId, send),
-      telegram: (connectionId, send) => this.#outboundTelegram(connectionId, send),
-      slack: (connectionId, send) => this.#outboundSlack(connectionId, send),
+        viaLoop(
+          connectionId,
+          (loop) => loop.post(connectionId, target, markdown, files, embeds ?? []),
+          (error) => ({ error, failure: "unknown" as const }),
+        ) ?? this.#outboundPost(connectionId, target, markdown, files, embeds),
+      discord: (connectionId, send) =>
+        viaLoop(
+          connectionId,
+          (loop) => loop.send("discord", connectionId, send),
+          () => ({ failure: "unknown" as const }),
+        ) ?? this.#outboundDiscord(connectionId, send),
+      telegram: (connectionId, send) =>
+        viaLoop(
+          connectionId,
+          (loop) => loop.send("telegram", connectionId, send),
+          () => ({ failure: "unknown" as const }),
+        ) ?? this.#outboundTelegram(connectionId, send),
+      slack: (connectionId, send) =>
+        viaLoop(
+          connectionId,
+          (loop) => loop.send("slack", connectionId, send),
+          () => ({ failure: "unknown" as const }),
+        ) ?? this.#outboundSlack(connectionId, send),
     });
     this.#ingress?.handle((workspaceId, delivery) => this.deliver(workspaceId, delivery));
     const records = this.#threads.store.connections();
@@ -299,6 +467,11 @@ export class MessagingService {
       { concurrency: "unbounded", discard: true },
     );
     this.#connectionsStarted = true;
+    const loop = this.#loop;
+    if (loop) {
+      yield* this.#loopTry(() => loop.connectionsStarted());
+      this.#unsubscribe.push(loop.onRestart(() => this.#dispatch(this.#loopRestarted())));
+    }
     for (const [connectionId, waiters] of [...this.#transportWaiters]) {
       if (!this.#live.has(connectionId)) for (const ready of [...waiters]) ready();
     }
@@ -329,6 +502,9 @@ export class MessagingService {
       { concurrency: "unbounded", discard: true },
     );
     this.#live.clear();
+    const loop = this.#loop;
+    this.#loop = null;
+    if (loop) yield* this.#loopTry(() => loop.stop());
     this.#whatsappRuntime?.closeAll();
     yield* Scope.close(this.#scope, Exit.void);
   }, Effect.uninterruptible).bind(this);
@@ -340,6 +516,7 @@ export class MessagingService {
   resume(): void {
     this.#ingress?.reconnect();
     for (const live of this.#live.values()) live.transport?.reconnect();
+    this.#loop?.reconnectAll();
   }
 
   slackOverview(): MessagingOverview {
@@ -540,9 +717,10 @@ export class MessagingService {
     opensPage: boolean,
   ): Effect.fn.Return<MessagingConnectPage | null, MessagingOperationFailed> {
     const record = yield* messagingStep(() => this.#requireLinked(platform, workspaceId));
-    if (platform === "discord" && record.lastErrorCode === "invalid_token")
+    const direct = this.#isDirect(record.connectionId);
+    if (!direct && platform === "discord" && record.lastErrorCode === "invalid_token")
       return yield* this.connectDiscordGuild(opensPage);
-    if (this.#live.get(record.connectionId)?.state === "not_linked") {
+    if (!direct && this.#live.get(record.connectionId)?.state === "not_linked") {
       if (platform === "slack") return yield* this.connectSlackWorkspace(opensPage);
       if (platform === "discord") return yield* this.connectDiscordGuild(opensPage);
       if (platform === "telegram")
@@ -703,6 +881,7 @@ export class MessagingService {
     workspaceId: string,
   ) {
     const record = yield* messagingStep(() => this.#requireConnection("slack", workspaceId));
+    if (this.#isDirect(record.connectionId)) return yield* this.#disconnectDirect(record);
     const orphan = yield* this.#orphanedOrchestrator(record);
     yield* this.#stopConnection(record.connectionId);
     const botToken = this.#credentials.get(record.connectionId)?.botToken;
@@ -809,6 +988,7 @@ export class MessagingService {
     guildId: string,
   ) {
     const record = yield* messagingStep(() => this.#requireConnection("discord", guildId));
+    if (this.#isDirect(record.connectionId)) return yield* this.#disconnectDirect(record);
     const orphan = yield* this.#orphanedOrchestrator(record);
     if (this.#discordConnect) yield* this.#discordConnect.unlink(guildId).pipe(toMessagingOperationFailed);
     yield* this.#stopConnection(record.connectionId);
@@ -915,6 +1095,113 @@ export class MessagingService {
     return { url, nonce: null };
   }).bind(this);
 
+  /** What the platform says about the tokens: the bot, its places (Discord servers, Telegram chats), missing scopes. */
+  readonly probeDirect = Effect.fn("MessagingService.probeDirect")(function* (
+    this: MessagingService,
+    platform: MessagingDirectPlatform,
+    tokens: MessagingDirectTokens,
+    place?: string,
+  ): Effect.fn.Return<MessagingDirectProbe, MessagingOperationFailed> {
+    const direct = yield* messagingStep(() => this.#requireDirect());
+    return yield* messagingIo(() => direct.probe(platform, tokens, place));
+  }).bind(this);
+
+  /**
+   * Connects the user's own bot (direct mode). `place` is the Discord server id or Telegram chat id (Slack: the
+   * workspace of the token). The tokens go to the OS secret store; the token file keeps only `mode: "direct"`.
+   */
+  readonly connectDirect = Effect.fn("MessagingService.connectDirect")(function* (
+    this: MessagingService,
+    platform: MessagingDirectPlatform,
+    tokens: MessagingDirectTokens,
+    placeId?: string,
+  ): Effect.fn.Return<
+    { workspaceId: string; workspaceName: string; missingScopes: string[] },
+    MessagingOperationFailed
+  > {
+    const direct = yield* messagingStep(() => this.#requireDirect());
+    const probe = yield* messagingIo(() => direct.probe(platform, tokens, placeId));
+    const place = probe.place;
+    if (!place)
+      return yield* new MessagingOperationFailed({
+        cause: new MessagingDirectPlaceRequired(
+          platform === "discord"
+            ? "Pick the Discord server of the bot."
+            : "Pick the Telegram chat of the bot. Write to the bot or add it to the group first.",
+        ),
+      });
+    const record = yield* messagingStep(() =>
+      this.#threads.store.ensureConnection(platform, place.id, place.name.slice(0, 256)),
+    );
+    yield* this.#stopConnection(record.connectionId);
+    yield* messagingIo(() => direct.save(record.connectionId, platform, tokens));
+    const name = place.name.slice(0, 256) || place.id;
+    yield* this.#credentials.set(record.connectionId, {
+      mode: DIRECT_MODE,
+      connectionId: record.connectionId,
+      appId: probe.appId,
+      botUserId: probe.botUserId,
+      ...(platform === "discord" ? { guildId: place.id, guildName: name } : {}),
+      ...(platform === "telegram"
+        ? { botId: probe.botUserId, chatId: place.id, chatTitle: name, botUsername: probe.botName }
+        : {}),
+      ...(platform === "slack" ? { workspaceId: place.id } : {}),
+    });
+    yield* messagingStep(() =>
+      this.#threads.store.updateConnection(record.connectionId, {
+        enabled: true,
+        workspaceName: name,
+        botUserId: probe.botUserId,
+        appId: probe.appId,
+        lastErrorCode: null,
+        orchestratorAgentId: this.#orchestrator(record) ?? this.#platformOrchestrator(platform),
+      }),
+    );
+    const updated = this.#threads.store.connection(record.connectionId);
+    if (updated) yield* this.#startConnection(updated);
+    return { workspaceId: place.id, workspaceName: name, missingScopes: probe.missingScopes };
+  }, Effect.uninterruptible).bind(this);
+
+  /** Ends a direct connection: no relay call, no token revoke (the bot is the user's own). */
+  readonly #disconnectDirect = Effect.fn("MessagingService.disconnectDirect")(function* (
+    this: MessagingService,
+    record: MessagingConnectionRecord,
+  ) {
+    const orphan = yield* this.#orphanedOrchestrator(record);
+    yield* this.#stopConnection(record.connectionId);
+    const direct = this.#direct;
+    if (direct)
+      yield* messagingIo(() => direct.forget(record.connectionId)).pipe(
+        Effect.catch((failure) => Effect.sync(() => this.#warn(failure.cause))),
+      );
+    if (record.platform === "telegram") yield* messagingStep(() => this.#threads.history.forget(record.connectionId));
+    yield* this.#credentials.clear(record.connectionId);
+    yield* messagingStep(() =>
+      this.#threads.store.updateConnection(record.connectionId, { enabled: false, lastErrorCode: null }),
+    );
+    if (orphan) yield* this.#deleteOrchestrator(orphan);
+  }, Effect.uninterruptible);
+
+  #isDirect(connectionId: string): boolean {
+    return this.#credentials.get(connectionId)?.mode === DIRECT_MODE;
+  }
+
+  /** The credential a connection cannot start without: the driver's, or `mode` for a direct connection. */
+  #required(driver: MessagingDriver | undefined, values: Record<string, string> | null): string | undefined {
+    return values?.mode === DIRECT_MODE ? "mode" : driver?.requiredCredential;
+  }
+
+  #requireDirect(): MessagingDirectPort {
+    if (!this.#direct)
+      throw new MessagingDirectUnavailable("Direct mode is not on. It needs CODEBOT_RUST_MESSAGING=1.");
+    return this.#direct;
+  }
+
+  /** True when the service can connect the user's own bots (direct mode). */
+  directModeAvailable(): boolean {
+    return this.#direct !== null;
+  }
+
   #transportFor(
     record: { connectionId: string; enabled: boolean },
     queued: boolean,
@@ -976,6 +1263,8 @@ export class MessagingService {
     this: MessagingService,
     chatId: string,
   ) {
+    const directRecord = this.#threads.store.connectionForWorkspace("telegram", chatId);
+    if (directRecord && this.#isDirect(directRecord.connectionId)) return yield* this.#disconnectDirect(directRecord);
     const { app, ingress } = yield* messagingStep(() => this.#requireTelegram());
     const record = yield* messagingStep(() => this.#requireConnection("telegram", chatId));
     const orphan = yield* this.#orphanedOrchestrator(record);
@@ -1094,9 +1383,23 @@ export class MessagingService {
     this: MessagingService,
     record: MessagingConnectionRecord,
   ) {
+    const loop = this.#loop;
+    if (loop && this.#runsInLoop(record.connectionId, record)) {
+      if (record.lastErrorCode === "removed") return;
+      const live = new LoopConnection(record, loop);
+      this.#live.set(record.connectionId, live);
+      yield* this.#loopTry(() => loop.startConnection(record));
+      // Without its credential or driver the loop does not run it: no live connection then, like here.
+      if (this.#live.get(record.connectionId) === live && !loop.live(record.connectionId))
+        this.#live.delete(record.connectionId);
+      this.#transportDeadlines.delete(record.connectionId);
+      for (const ready of [...(this.#transportWaiters.get(record.connectionId) ?? [])]) ready();
+      return;
+    }
     const credentials = this.#credentials.get(record.connectionId);
     const driver = this.#drivers.get(record.platform);
-    if (!driver || !credentials?.[driver.requiredCredential]) return;
+    const required = this.#required(driver, credentials);
+    if (!driver || !required || !credentials?.[required]) return;
     if (record.lastErrorCode === "removed") return;
     const live: LiveConnection = {
       record,
@@ -1222,7 +1525,7 @@ export class MessagingService {
       const unlink:
         | Effect.Effect<void, DiscordConnectFailed | SlackConnectFailed | MessagingOperationFailed>
         | undefined =
-        live.record.platform === "whatsapp"
+        live.record.platform === "whatsapp" || this.#isDirect(live.record.connectionId)
           ? undefined
           : live.record.platform === "telegram"
             ? this.#telegramApp?.unlink(live.record.workspaceId)
@@ -1240,7 +1543,7 @@ export class MessagingService {
     const credentials = this.#credentials.status(record.connectionId);
     const values = credentials === "saved" ? this.#credentials.get(record.connectionId) : null;
     const stored = isOneOf(MESSAGING_CONNECTION_STATES, record.lastErrorCode) ? record.lastErrorCode : null;
-    const required = this.#drivers.get(record.platform)?.requiredCredential;
+    const required = this.#required(this.#drivers.get(record.platform), values);
     const state: MessagingConnectionState = !record.enabled
       ? "paused"
       : credentials === "unreadable" || (values && required && !values[required])
@@ -1257,6 +1560,7 @@ export class MessagingService {
       retryAt: state === "rate_limited" ? (live?.retryAt ?? null) : null,
       credentials,
       orchestratorAgentId: record.orchestratorAgentId,
+      ...(values?.mode === DIRECT_MODE ? { mode: "direct" as const } : {}),
     };
   }
 
@@ -2127,15 +2431,118 @@ export class MessagingService {
   }
 
   #agentEvent(event: AgentEvent): void {
-    if (event.type === "approval")
-      this.#dispatch(
-        this.#approval(
-          event.approval,
-          this.#agents.approvalExecutionThreadId(event.approval.requestId) ?? event.approval.threadId,
-        ),
-      );
-    else if (event.type === "agent-input-resolved" && event.kind === "approval")
+    if (event.type === "approval") {
+      const executionThreadId =
+        this.#agents.approvalExecutionThreadId(event.approval.requestId) ?? event.approval.threadId;
+      const loop = this.#loop;
+      if (loop && this.#approvalInLoop(event.approval, executionThreadId))
+        loop.approval(event.approval, executionThreadId);
+      else this.#dispatch(this.#approval(event.approval, executionThreadId));
+    } else if (event.type === "agent-input-resolved" && event.kind === "approval") {
       this.#dispatch(this.#approvalResolved(event.requestId));
+      // The loop answers only the requests it posted.
+      this.#loop?.approvalResolved(event.requestId);
+    }
+  }
+
+  /** Whether the conversation of an approval is one of a connection the Rust loop runs (`#approval` finds it so). */
+  #approvalInLoop(approval: AgentApproval, executionThreadId: string): boolean {
+    const own = this.#threads.store.linkForThread(executionThreadId);
+    const link = own ?? this.#threads.teammateRequest(approval.agentId, approval.turnId)?.link;
+    return link ? this.#runsInLoop(link.connectionId) : false;
+  }
+
+  /** Whether the Rust loop runs this connection: its platform and mode have a Rust driver. */
+  #runsInLoop(connectionId: string, known?: MessagingConnectionRecord): boolean {
+    const loop = this.#loop;
+    if (!loop) return false;
+    const record = known ?? this.#threads.store.connection(connectionId);
+    return record ? loop.runs(record.platform, this.#isDirect(connectionId)) : false;
+  }
+
+  /** Opens the Rust loop and starts it with the status posts of its connections. Returns the connections it runs. */
+  readonly #openLoop = Effect.fn("MessagingService.openLoop")(function* (this: MessagingService) {
+    const loop = this.#direct?.loop ?? null;
+    this.#loop = null;
+    if (!loop) return new Set<string>();
+    const statusPath = this.#statusPath;
+    const opened = yield* Effect.promise(() =>
+      loop.open(this.#loopHost(), {
+        downloadsRoot: this.#downloadsRoot,
+        statusPath: statusPath ? join(dirname(statusPath), LOOP_STATUS_FILE) : null,
+        importPath: statusPath,
+      }),
+    );
+    if (!opened) return new Set<string>();
+    this.#loop = loop;
+    const ids = new Set(
+      this.#threads.store
+        .connections()
+        .filter((record) => this.#runsInLoop(record.connectionId, record))
+        .map((record) => record.connectionId),
+    );
+    if (yield* this.#loopTry(() => loop.start([...ids]))) return ids;
+    // The loop did not start: every connection runs here.
+    this.#loop = null;
+    yield* this.#loopTry(() => loop.stop());
+    return new Set<string>();
+  });
+
+  /** The core restarted and its loop opened again: its connections start again. */
+  readonly #loopRestarted = Effect.fn("MessagingService.loopRestarted")(function* (this: MessagingService) {
+    const loop = this.#loop;
+    if (!loop || !this.#started) return;
+    const records = this.#threads.store.connections().filter((record) => this.#runsInLoop(record.connectionId, record));
+    for (const record of records)
+      if (this.#live.get(record.connectionId) instanceof LoopConnection) this.#live.delete(record.connectionId);
+    if (!(yield* this.#loopTry(() => loop.start(records.map((record) => record.connectionId))))) return;
+    yield* Effect.forEach(
+      records.filter((record) => record.enabled),
+      (record) => this.#startConnection(record),
+      { concurrency: "unbounded", discard: true },
+    );
+    yield* this.#loopTry(() => loop.connectionsStarted());
+  });
+
+  /** A call of the Rust loop; a failure is logged (the loop's own state shows what runs). Returns whether it worked. */
+  #loopTry(run: () => Promise<void>): Effect.Effect<boolean> {
+    return Effect.promise(() =>
+      run().then(
+        () => true,
+        (error: unknown) => {
+          this.#warn(error, "A call of the Rust messaging loop failed.");
+          return false;
+        },
+      ),
+    );
+  }
+
+  #loopHost(): MessagingLoopHost {
+    return {
+      threads: this.#threads,
+      agents: () => this.#agents.listAgents(),
+      respondToApproval: (input) => this.#agents.respondToApproval(input),
+      credentials: (connectionId) => this.#credentials.get(connectionId),
+      setCredentials: (connectionId, values) => this.#credentials.set(connectionId, values),
+      unlink: (platform, workspaceId) => this.#unlinkRelay(platform, workspaceId),
+      redactPostText,
+      redactText,
+    };
+  }
+
+  /** Ends a connection's relay link (its token was refused, or the bot was removed). */
+  #unlinkRelay(platform: MessagingPlatform, workspaceId: string): Effect.Effect<void> {
+    const unlink:
+      | Effect.Effect<void, DiscordConnectFailed | SlackConnectFailed | MessagingOperationFailed>
+      | undefined =
+      platform === "whatsapp"
+        ? undefined
+        : platform === "telegram"
+          ? this.#telegramApp?.unlink(workspaceId)
+          : platform === "discord"
+            ? this.#discordConnect?.unlink(workspaceId)
+            : this.#connect?.unlink(workspaceId);
+    return unlink ? unlink.pipe(Effect.catch((error) => Effect.sync(() => this.#warn(error.cause)))) : Effect.void;
   }
 
   readonly #approval = Effect.fn("MessagingService.approval")(function* (
@@ -2388,7 +2795,8 @@ export class MessagingService {
   }
 }
 
-function tooLarge(cause: unknown): boolean {
+/** Exported for the Rust port's recorded fixtures (crates/messaging/tools/record-service.ts). */
+export function tooLarge(cause: unknown): boolean {
   if (!(cause instanceof Error)) return false;
   return (
     (isDynamicRecord(cause) && cause.code === "too_large") ||
@@ -2481,7 +2889,8 @@ function telegramNotReady(state: IngressState): MessagingOperationFailed {
   return new MessagingOperationFailed({ cause: new Error(text) });
 }
 
-function refusal(failure: MessagingAdapterError): string {
+/** Exported for the Rust port's recorded fixtures (crates/messaging/tools/record-service.ts). */
+export function refusal(failure: MessagingAdapterError): string {
   const cause = failure.cause;
   if (cause instanceof WhatsAppRefusedError)
     return `WhatsApp refused the message: ${cause.code}. It was not delivered. Do not post it again: tell the user that WhatsApp did not deliver it.`;
@@ -2498,13 +2907,15 @@ function refusal(failure: MessagingAdapterError): string {
   return `The platform refused the call: ${code}. Check the connection and place ids with codebot.messaging_list_places.`;
 }
 
-function roleName(name: string): string {
+/** Exported for the Rust port's recorded fixtures (crates/messaging/tools/record-service.ts). */
+export function roleName(name: string): string {
   if (name.length <= MESSAGING_LIMITS.roleName) return name;
   const cut = name.slice(0, MESSAGING_LIMITS.roleName);
   return /[\uD800-\uDBFF]$/u.test(cut) ? cut.slice(0, -1) : cut;
 }
 
-function isQuietAnswer(answer: string): boolean {
+/** Exported for the Rust port's recorded fixtures (crates/messaging/tools/record-service.ts). */
+export function isQuietAnswer(answer: string): boolean {
   return answer.trim().replace(/^[`*_"']+|[`*_"'.]+$/g, "") === QUIET_ANSWER;
 }
 
@@ -2512,7 +2923,8 @@ function token(): string {
   return randomBytes(16).toString("hex");
 }
 
-function finalPost(
+/** Exported for the Rust port's recorded fixtures (crates/messaging/tools/record-service.ts). */
+export function finalPost(
   activity: Exclude<MessagingActivity, { type: "started" | "progress" }>,
   awaitsTeammate: boolean,
   quiet: boolean,

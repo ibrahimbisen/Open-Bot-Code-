@@ -1,6 +1,7 @@
 import { SKILL_DESCRIPTION_MAX_LENGTH } from "@codebot/contracts/ipc";
 import { isDynamicRecord, isString } from "@codebot/contracts/runtime-values";
 import { parse as parseYaml } from "yaml";
+import { rustCatalogSync } from "../main/rust-bridge/catalog";
 
 export type SkillFrontmatterProblem =
   | "frontmatterMissing"
@@ -12,6 +13,8 @@ export function readSkillFrontmatter(
   text: string,
   slug: string,
 ): { description: string; problem?: undefined } | { description?: string; problem: SkillFrontmatterProblem } {
+  const routed = rustCatalogSync<ReturnType<typeof readSkillFrontmatter>>("catalog:skills.frontmatter", { text, slug });
+  if (routed) return routed.value;
   const frontmatter = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(text)?.[1];
   if (frontmatter === undefined) return { problem: "frontmatterMissing" };
   let metadata: unknown;

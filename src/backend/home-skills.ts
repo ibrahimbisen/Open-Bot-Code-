@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { HOME_SKILL_ID_PREFIX } from "@codebot/contracts/ipc";
 import { Effect, Option, Schema } from "effect";
+import { rustCatalogRoute, rustCatalogSync } from "../main/rust-bridge/catalog";
 import { readSkillFrontmatter } from "./skill-frontmatter";
 
 export const HOME_SKILL_FOLDER = ".agents/skills";
@@ -37,12 +38,16 @@ export function homeSkillTagId(slug: string): string {
 }
 
 export function homeSkillTagSlug(id: string): string | null {
+  const routed = rustCatalogSync<string | null>("catalog:skills.homeTagSlug", { id });
+  if (routed) return routed.value;
   if (!id.startsWith(HOME_SKILL_ID_PREFIX)) return null;
   const slug = id.slice(HOME_SKILL_ID_PREFIX.length);
   return isHomeSkillSlug(slug) ? slug : null;
 }
 
 export const skillFolderNames = Effect.fn("HomeSkills.folderNames")(function* (directory: string) {
+  const routed = yield* rustCatalogRoute<string[]>("catalog:skills.folderNames", () => ({ directory }));
+  if (routed) return new Set(routed.value);
   const entries = yield* optionalRead(() => readdir(directory));
   if (Option.isNone(entries)) return new Set<string>();
   const names = new Set<string>();
@@ -54,6 +59,8 @@ export const skillFolderNames = Effect.fn("HomeSkills.folderNames")(function* (d
 });
 
 export const userSkillFolderNames = Effect.fn("HomeSkills.userFolderNames")(function* (directory: string) {
+  const routed = yield* rustCatalogRoute<string[]>("catalog:skills.userFolderNames", () => ({ directory }));
+  if (routed) return routed.value;
   const names: string[] = [];
   for (const name of yield* skillFolderNames(directory)) {
     if (name.includes(".codebot-")) continue;
@@ -64,6 +71,8 @@ export const userSkillFolderNames = Effect.fn("HomeSkills.userFolderNames")(func
 });
 
 export const listHomeSkills = Effect.fn("HomeSkills.list")(function* () {
+  const routed = yield* rustCatalogRoute<HomeSkill[]>("catalog:skills.listHome", () => ({ home: homedir() }));
+  if (routed) return routed.value;
   const root = homeSkillRoot();
   const skills: HomeSkill[] = [];
   for (const slug of [...(yield* skillFolderNames(root))].slice(0, MAX_HOME_SKILLS)) {

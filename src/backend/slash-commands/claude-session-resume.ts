@@ -13,6 +13,7 @@ import type { AgentClient } from "../agent-client";
 import type { AgentThreadRecord } from "../agent-threads/agent-thread-store";
 import type { CodeBotDatabase } from "../codebot-database";
 import { databaseRows, requiredStringColumn } from "../database/database-rows";
+import { mailboxRows } from "../database/mailbox-route";
 import type { ThreadItem } from "../protocol";
 import { providerSync } from "../provider-client-effects";
 import {
@@ -61,16 +62,7 @@ export class ClaudeSessionResume {
 
   #chatsOfSessions(agent: AgentSummary): Map<string, string | null> {
     const chats = new Map<string, string | null>();
-    const rows = databaseRows(
-      this.options.database.connection
-        .prepare(
-          `SELECT session.external_session_id AS session_id, session.thread_id AS thread_id
-           FROM projection_provider_sessions session
-           JOIN projection_threads thread ON thread.thread_id = session.thread_id
-           WHERE thread.agent_id = ? AND session.provider = ? AND session.state = 'active'`,
-        )
-        .all(agent.id, agent.provider),
-    );
+    const rows = databaseRows(mailboxRows(this.options.database, "chatsOfSessions", [agent.id, agent.provider]));
     const tasks = this.options.tasks(agent.id);
     for (const row of rows) {
       const threadId = requiredStringColumn(row, "thread_id");
