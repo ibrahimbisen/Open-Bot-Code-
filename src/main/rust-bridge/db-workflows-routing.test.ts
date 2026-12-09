@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { CodeBotDatabase } from "../../backend/codebot-database";
 import { withTransaction } from "../../backend/database/sqlite-transaction";
 import { setWorkflowsRust } from "../../backend/database/workflows-route";
+import { WorkflowRunStore } from "../../backend/workflows/workflow-run-store";
 import { WorkflowStore } from "../../backend/workflows/workflow-store";
 import { createSyncRustDb, resolveMainDbBinary, type SyncRustDb } from "./db-sync";
 
@@ -46,6 +47,16 @@ function makeStore(database: CodeBotDatabase): WorkflowStore {
     createId: () => `id-${String(++counter).padStart(4, "0")}`,
     nextDueAt: (_schedule, _timezone, now) => new Date(now.getTime() + 3_600_000).toISOString(),
   });
+}
+
+/** The Rust path takes an id up front even when the call turns out to be a repeat, so ids are compared by first appearance. */
+function renamed(value: unknown): unknown {
+  const ids = new Map<string, string>();
+  const text = JSON.stringify(value ?? null).replace(/rid-\d{4}/g, (id) => {
+    if (!ids.has(id)) ids.set(id, `rid-${ids.size + 1}`);
+    return ids.get(id) ?? id;
+  });
+  return JSON.parse(text);
 }
 
 function tables(database: CodeBotDatabase): unknown {
@@ -154,6 +165,205 @@ describe.skipIf(!existsSync(binary))("workflow store routing rule (CODEBOT_RUST_
     const removed = [store.remove(id, at(700)), store.remove(id, at(701))];
     return [...out, removed, store.list()];
   }
+
+  function runWork(database: CodeBotDatabase): unknown[] {
+    let counter = 0;
+    const store = new WorkflowRunStore({ database, createId: () => `rid-${String(++counter).padStart(4, "0")}` });
+    const at = (minutes: number) => new Date(Date.parse(AT) + minutes * 60_000);
+    database.connection
+      .prepare(
+        "INSERT INTO workflows (workflow_id, title, paused, created_at, updated_at) VALUES ('w1', 'One', 0, ?, ?)",
+      )
+      .run(AT, AT);
+    database.connection
+      .prepare(
+        "INSERT INTO projection_messaging_connections (connection_id, platform, workspace_id, workspace_name, enabled, created_at, updated_at) VALUES ('c1', 'slack', 'ws', 'W', 1, ?, ?)",
+      )
+      .run(AT, AT);
+    const g = { nodes: [node("t1", "trigger", 0, { trigger: "manual" })], edges: [], strokes: [] };
+    const input = (key: string) => ({
+      workflowId: "w1",
+      triggerNodeId: "t1",
+      fromNodeId: null,
+      source: "manual" as const,
+      scheduledFor: null,
+      idempotencyKey: key,
+      revision: 1,
+      graph: g as never,
+      payload: "p",
+    });
+    const first = store.startRun(input("k1"), at(0));
+    const again = store.startRun(input("k1"), at(1));
+    const second = store.startRun(input("k2"), at(2));
+    const withCallback = store.startRun(input("k3"), at(3), () => {});
+    const step = (extra: object) =>
+      store.addStep(
+        {
+          workflowId: "w1",
+          runId: first.run.id,
+          nodeId: "n1",
+          kind: "agent",
+          requestId: "q1",
+          agentId: "a1",
+          status: "running",
+          input: "in",
+          ...extra,
+        } as never,
+        at(4),
+      );
+    const s1 = step({});
+    const s1b = step({});
+    const s2 = step({ requestId: "q2", status: "done", output: "out", settings: { a: 1 } });
+    const solo = step({ requestId: "q3", runId: null, nodeId: "solo", status: "failed", error: "boom" });
+    const s3 = step({ requestId: "q4", nodeId: "n2", kind: "image", status: "done", output: "att-1" });
+    store.attachDelivery(s1.id, "d1", at(5));
+    store.attachTurn(s1.id, "turn-1", at(6));
+    const kept = store.keepAgentAnswer(s1.id, "d1", "partial", at(7));
+    const replaced = store.replaceDelivery(s1.id, "d1", "d2", at(8));
+    store.recordUsedSettings(s2.id, { b: 2 } as never);
+    const approval = store.awaitApproval(s2.id, at(9));
+    const settled = [
+      store.settleStep(s1.id, { status: "done", output: "final" }, at(10)),
+      store.settleStep(s1.id, { status: "failed" }, at(11)),
+    ];
+    store.addOutput({ stepId: s1.id, connectionId: "c1", placeId: "p1", text: "hi" }, at(12));
+    const claimed = [store.claimOutput(s1.id, at(13)), store.claimOutput(s1.id, at(14))];
+    store.endOutput(s1.id, "sent", null, at(15));
+    store.addWebhookReceipt({
+      workflowId: "w1",
+      nodeId: "t1",
+      deliveryId: "dl1",
+      status: "started",
+      reason: null,
+      runId: first.run.id,
+      receivedAt: at(16).toISOString(),
+    });
+    const receipt = store.hasWebhookReceipt({
+      workflowId: "w1",
+      nodeId: "t1",
+      deliveryId: "dl1",
+      receivedAt: at(17).toISOString(),
+    });
+    const stopped = [
+      store.setRunStatus(first.run.id, "failed", "x", at(20)),
+      store.setRunStatus(first.run.id, "done", null, at(21)),
+    ];
+    const reopened = store.reopenRun(first.run.id, at(22));
+    return [
+      first,
+      again,
+      second,
+      withCallback,
+      s1,
+      s1b,
+      s2,
+      solo,
+      s3,
+      kept,
+      replaced,
+      approval,
+      settled,
+      claimed,
+      receipt,
+      stopped,
+      reopened,
+      store.run(first.run.id),
+      store.handoffSource(first.run.id),
+      store.handoffSource(solo.id),
+      store.handoffSource("none"),
+      store.openRuns(),
+      [...store.unreadableOpenRunIds()],
+      store.steps(first.run.id),
+      store.step(s1.id),
+      store.earlierAttempts(s1, 5),
+      store.runningAgentStep("d2"),
+      store.openSteps(),
+      store.latestDone("w1"),
+      store.latestSettled("w1"),
+      store.mediaOutputs(),
+      store.output(s1.id),
+      store.page("w1", undefined, 1, (x) => x),
+      store.page("w1", "2026-10-01T08:00:00.000Z|zzz", 5, (x) => x),
+    ];
+  }
+
+  function runTables(database: CodeBotDatabase): unknown {
+    const all = (sql: string) => database.connection.prepare(sql).all();
+    return {
+      workflows: all("SELECT workflow_id, next_run_number FROM workflows"),
+      runs: all("SELECT * FROM workflow_runs ORDER BY run_id"),
+      steps: all("SELECT * FROM workflow_steps ORDER BY step_id"),
+      receipts: all("SELECT * FROM workflow_webhook_receipts ORDER BY receipt_id"),
+      outputs: all("SELECT * FROM workflow_output_deliveries ORDER BY step_id"),
+    };
+  }
+
+  it("(a) run store: every statement goes to Rust and matches a TS-only copy", async () => {
+    const ts = await open(newDir(), false);
+    const rs = await open(newDir(), true);
+    try {
+      setWorkflowsRust(null);
+      const expected = runWork(ts);
+      setWorkflowsRust(rust);
+      const actual = runWork(rs);
+      for (const method of ["q", "startRun", "addStep", "addReceipt"])
+        expect(calls).toContain(`db:workflows.${method}`);
+      expect(renamed(actual)).toEqual(renamed(expected));
+      expect(renamed(runTables(rs))).toEqual(renamed(runTables(ts)));
+    } finally {
+      ts.close();
+      rs.close();
+    }
+  });
+
+  it("(b) run store inside a TS transaction stays in TS and rolls back", async () => {
+    const database = await open(newDir(), true);
+    try {
+      database.connection
+        .prepare(
+          "INSERT INTO workflows (workflow_id, title, paused, created_at, updated_at) VALUES ('w1', 'One', 0, ?, ?)",
+        )
+        .run(AT, AT);
+      const store = new WorkflowRunStore({ database });
+      setWorkflowsRust(rust);
+      const rollback = new Error("undo");
+      expect(() =>
+        withTransaction(database.connection, () => {
+          store.startRun(
+            {
+              workflowId: "w1",
+              triggerNodeId: null,
+              fromNodeId: null,
+              source: "manual",
+              scheduledFor: null,
+              idempotencyKey: "k",
+              revision: 1,
+              graph: graph as never,
+              payload: null,
+            },
+            new Date(AT),
+          );
+          expect(store.openRuns()).toHaveLength(1);
+          throw rollback;
+        }),
+      ).toThrow(rollback);
+      expect(calls).toEqual([]);
+      expect(store.openRuns()).toEqual([]);
+    } finally {
+      database.close();
+    }
+  });
+
+  it("(c) run store, switch off: no Rust call", async () => {
+    const database = await open(newDir(), true);
+    try {
+      setWorkflowsRust(null);
+      runWork(database);
+      expect(calls).toEqual([]);
+    } finally {
+      database.close();
+    }
+  });
 
   it("(a) switch on, outside a transaction: calls go to Rust and match a TS-only copy", async () => {
     const ts = await open(newDir(), false);

@@ -25,6 +25,7 @@ import { refreshThreadOrder } from "../../backend/database/thread-message-order"
 import { CATALOG_PIN_MOVES, McpServerStore } from "../../backend/mcp-server-store";
 import { WebhookRouteStore } from "../../backend/webhook-route-store";
 import { nodeTimezone } from "../../backend/workflows/workflow-graph";
+import { WorkflowRunStore } from "../../backend/workflows/workflow-run-store";
 import { WorkflowStore } from "../../backend/workflows/workflow-store";
 import { usageRecordParams } from "./db-usage";
 
@@ -4878,6 +4879,173 @@ async function workflowsScenario(): Promise<Scenario> {
   }
 }
 
+async function workflowRunsScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const recorder = new Recorder(database);
+    let counter = 0;
+    const createId = () => `run-id-${String(++counter).padStart(4, "0")}`;
+    const peekId = () => `run-id-${String(counter + 1).padStart(4, "0")}`;
+    const store = new WorkflowRunStore({ database, createId });
+    const at = (time: string, day = "01") => `2026-10-${day}T${time}.000Z`;
+    const clock = (time: string, day = "01") => {
+      vi.setSystemTime(new Date(at(time, day)));
+      return new Date(at(time, day));
+    };
+    const dump = () =>
+      recorder.dump({
+        workflows: "SELECT workflow_id, title, next_run_number FROM workflows ORDER BY workflow_id",
+        workflow_runs:
+          "SELECT run_id, workflow_id, number, trigger_node_id, from_node_id, source, scheduled_for, idempotency_key, graph_revision, graph_json, payload, status, error, started_at, ended_at, updated_at FROM workflow_runs ORDER BY run_id",
+        workflow_steps:
+          "SELECT step_id, workflow_id, run_id, node_id, attempt, request_id, kind, agent_id, status, input, settings_json, sources_json, output, branch, error, started_at, ended_at, created_at, updated_at FROM workflow_steps ORDER BY step_id",
+        workflow_webhook_receipts:
+          "SELECT receipt_id, workflow_id, node_id, delivery_id, status, reason, run_id, received_at FROM workflow_webhook_receipts ORDER BY receipt_id",
+      });
+    recorder.sql(
+      "INSERT INTO workflows (workflow_id, title, paused, created_at, updated_at) VALUES ('w1', 'One', 0, ?, ?)",
+      at("08:00:00"),
+      at("08:00:00"),
+    );
+    const graph = {
+      nodes: [{ id: "t1", kind: "trigger", at: { x: 0, y: 0 }, fields: { trigger: "manual" } }],
+      edges: [],
+      strokes: [],
+    };
+    let now = clock("09:00:00");
+    const start = (key: string, workflowId = "w1", extra: Record<string, unknown> = {}) => {
+      const runId = peekId();
+      const input = {
+        workflowId,
+        triggerNodeId: "t1",
+        fromNodeId: null,
+        source: "manual",
+        scheduledFor: null,
+        idempotencyKey: key,
+        revision: 3,
+        graph,
+        payload: "héllo ✓",
+        ...extra,
+      };
+      const params = {
+        workflowId,
+        idempotencyKey: key,
+        runId,
+        triggerNodeId: input.triggerNodeId,
+        fromNodeId: input.fromNodeId,
+        source: input.source,
+        scheduledFor: input.scheduledFor,
+        revision: 3,
+        graphJson: JSON.stringify(graph),
+        payload: input.payload,
+        now: now.toISOString(),
+      };
+      recorder.call("db:workflows.startRun", params, () => {
+        const result = store.startRun(input as never, now);
+        return { created: result.created, runId: result.run.id };
+      });
+    };
+    start("k1");
+    start("k1");
+    now = clock("09:05:00");
+    start("k2", "w1", { source: "schedule", scheduledFor: at("09:00:00"), payload: null, fromNodeId: "t1" });
+    start("k3", "nope");
+    dump();
+    const run1 = database.connection.prepare("SELECT run_id FROM workflow_runs ORDER BY number LIMIT 1").get() as {
+      run_id: string;
+    };
+    const step = (extra: Record<string, unknown>) => {
+      const stepId = peekId();
+      const input = {
+        workflowId: "w1",
+        runId: run1.run_id,
+        nodeId: "n1",
+        kind: "llm",
+        requestId: "req-1",
+        agentId: null,
+        status: "running",
+        input: "in",
+        ...extra,
+      };
+      const row = recorder.call(
+        "db:workflows.addStep",
+        {
+          stepId,
+          workflowId: input.workflowId,
+          runId: input.runId,
+          nodeId: input.nodeId,
+          requestId: input.requestId,
+          kind: input.kind,
+          agentId: input.agentId,
+          status: input.status,
+          input: input.input,
+          settingsJson: (extra.settings ? JSON.stringify(extra.settings) : null) as string | null,
+          sourcesJson: null,
+          output: (extra.output as string | undefined) ?? null,
+          branch: (extra.branch as string | undefined) ?? null,
+          error: (extra.error as string | undefined) ?? null,
+          now: now.toISOString(),
+        },
+        () => {
+          const stored = store.addStep(input as never, now);
+          const raw = database.connection
+            .prepare(
+              "SELECT step_id, workflow_id, run_id, node_id, attempt, kind, agent_id, status, delivery_id, turn_id, input, settings_json, sources_json, output, branch, error, started_at, ended_at, created_at, rowid AS sequence FROM workflow_steps WHERE step_id = ?",
+            )
+            .get(stored.id);
+          return raw;
+        },
+      );
+      return row;
+    };
+    now = clock("09:10:00");
+    step({});
+    step({});
+    step({ requestId: "req-2", status: "done", output: "answer", branch: null, settings: { a: 1 } });
+    step({ requestId: "req-3", nodeId: "n2", agentId: "agent-1", kind: "agent" });
+    step({ requestId: "req-4", runId: null, nodeId: "solo", status: "failed", error: "boom" });
+    step({ requestId: "req-5", status: "approval" });
+    dump();
+    const receipt = (
+      delivery: string,
+      day: string,
+      status: "started" | "ignored",
+      reason: "busy" | "refused" | null,
+      runId: string | null,
+    ) => {
+      const receivedAt = at("10:00:00", day);
+      const receiptId = peekId();
+      const cutoff = new Date(Date.parse(receivedAt) - 7 * 24 * 60 * 60 * 1000).toISOString();
+      recorder.call(
+        "db:workflows.addReceipt",
+        { workflowId: "w1", nodeId: "t1", deliveryId: delivery, status, reason, runId, receivedAt, receiptId, cutoff },
+        () => {
+          store.addWebhookReceipt({
+            workflowId: "w1",
+            nodeId: "t1",
+            deliveryId: delivery,
+            status,
+            reason,
+            runId,
+            receivedAt,
+          });
+          return null;
+        },
+      );
+    };
+    receipt("d1", "01", "started", null, run1.run_id);
+    receipt("d2", "02", "ignored", "busy", null);
+    receipt("d1", "03", "ignored", "refused", null);
+    receipt("d3", "20", "started", null, run1.run_id);
+    dump();
+    return { name: "workflow-runs", steps: recorder.steps };
+  } finally {
+    vi.useRealTimers();
+    close();
+  }
+}
+
 async function validatorsScenario(): Promise<Scenario> {
   const { database, close } = await open();
   try {
@@ -6027,6 +6195,7 @@ async function build(): Promise<Scenario[]> {
     await routineExtrasScenario(),
     await mcpScenario(),
     await workflowsScenario(),
+    await workflowRunsScenario(),
   ];
 }
 

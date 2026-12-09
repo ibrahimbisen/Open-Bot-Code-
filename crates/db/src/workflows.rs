@@ -188,6 +188,9 @@ fn first(rows: Vec<Value>) -> Value {
 }
 
 pub fn call(db: &CodeBotDb, op: &str, input: &Value) -> Result<Value> {
+    if crate::workflow_runs::METHODS.contains(&op) {
+        return crate::workflow_runs::call(db, op, input);
+    }
     let conn = db.connection();
     let id = s(input, "workflowId");
     let now = s(input, "now");

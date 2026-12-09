@@ -30,8 +30,11 @@ import {
   requiredNumberColumn,
   requiredStringColumn,
 } from "../database/database-rows";
+import { workflowsGoToRust } from "../database/workflows-route";
 import { webhookReceiptCutoff } from "../webhook-route-store";
 import { workflowTransaction } from "./workflow-transaction";
+
+type Bound = string | number | null;
 
 export interface StoredWorkflowRun extends WorkflowRun {
   graph: WorkflowGraph;
@@ -132,8 +135,29 @@ export class WorkflowRunStore {
   startRun(
     input: NewWorkflowRun,
     now = new Date(),
-    created: (run: StoredWorkflowRun) => void = () => {},
+    created?: (run: StoredWorkflowRun) => void,
   ): { run: StoredWorkflowRun; created: boolean } {
+    // A caller that adds more rows in the same transaction (`created`) stays on the TS path; without one the whole
+    // start is one Rust transaction.
+    const rust = created === undefined ? workflowsGoToRust(this.#database) : null;
+    if (rust) {
+      const result = rust.call<{ created: boolean; runId: string }>("db:workflows.startRun", {
+        workflowId: input.workflowId,
+        idempotencyKey: input.idempotencyKey,
+        runId: this.#createId(),
+        triggerNodeId: input.triggerNodeId,
+        fromNodeId: input.fromNodeId,
+        source: input.source,
+        scheduledFor: input.scheduledFor,
+        revision: input.revision,
+        graphJson: JSON.stringify(input.graph),
+        payload: input.payload,
+        now: now.toISOString(),
+      });
+      const run = this.run(result.runId);
+      if (!run) throw new Error("A new workflow run was not stored.");
+      return { run, created: result.created };
+    }
     return this.#transaction(() => {
       const db = this.#database.connection;
       const existing = databaseRow(
@@ -176,25 +200,32 @@ export class WorkflowRunStore {
       );
       const run = this.run(runId);
       if (!run) throw new Error("A new workflow run was not stored.");
-      created(run);
+      created?.(run);
       return { run, created: true };
     });
   }
 
   hasWebhookReceipt(receipt: Pick<WorkflowWebhookReceipt, "workflowId" | "nodeId" | "deliveryId" | "receivedAt">) {
     return (
-      databaseRow(
-        this.#database.connection
-          .prepare(
-            `SELECT 1 AS found FROM workflow_webhook_receipts
-             WHERE workflow_id = ? AND node_id = ? AND delivery_id = ? AND received_at >= ?`,
-          )
-          .get(receipt.workflowId, receipt.nodeId, receipt.deliveryId, webhookReceiptCutoff(receipt.receivedAt)),
+      this.#get(
+        "hasReceipt",
+        `SELECT 1 AS found FROM workflow_webhook_receipts
+         WHERE workflow_id = ? AND node_id = ? AND delivery_id = ? AND received_at >= ?`,
+        [receipt.workflowId, receipt.nodeId, receipt.deliveryId, webhookReceiptCutoff(receipt.receivedAt)],
       ) !== null
     );
   }
 
   addWebhookReceipt(receipt: WorkflowWebhookReceipt): void {
+    const rust = workflowsGoToRust(this.#database);
+    if (rust) {
+      rust.call("db:workflows.addReceipt", {
+        ...receipt,
+        receiptId: this.#createId(),
+        cutoff: webhookReceiptCutoff(receipt.receivedAt),
+      });
+      return;
+    }
     this.#transaction(() => {
       const db = this.#database.connection;
       db.prepare("DELETE FROM workflow_webhook_receipts WHERE received_at < ?").run(
@@ -220,32 +251,37 @@ export class WorkflowRunStore {
   }
 
   run(runId: string): StoredWorkflowRun | null {
-    const row = databaseRow(this.#database.connection.prepare(`${RUN_SELECT} WHERE run_id = ?`).get(runId));
+    const row = this.#get("run", `${RUN_SELECT} WHERE run_id = ?`, [runId]);
     return row ? strictRun(row) : null;
   }
 
   handoffSource(runId: string): WorkflowRunSource | null {
-    const connection = this.#database.connection;
-    const run = databaseRow(connection.prepare("SELECT source FROM workflow_runs WHERE run_id = ?").get(runId));
+    const run = this.#get("handoffRun", "SELECT source FROM workflow_runs WHERE run_id = ?", [runId]);
     if (run) return isOneOf(WORKFLOW_RUN_SOURCES, run.source) ? run.source : null;
-    const alone = connection.prepare("SELECT 1 FROM workflow_steps WHERE step_id = ? AND run_id IS NULL").get(runId);
-    return alone === undefined ? null : "manual";
+    const alone = this.#get(
+      "handoffSolo",
+      "SELECT 1 AS found FROM workflow_steps WHERE step_id = ? AND run_id IS NULL",
+      [runId],
+    );
+    return alone === null ? null : "manual";
   }
 
   openRuns(): StoredWorkflowRun[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(`${RUN_SELECT} WHERE status IN (${placeholders(OPEN_RUN_STATUSES)}) ORDER BY started_at, run_id`)
-        .all(...OPEN_RUN_STATUSES),
+    return this.#all(
+      "openRuns",
+      `${RUN_SELECT} WHERE status IN (${placeholders(OPEN_RUN_STATUSES)}) ORDER BY started_at, run_id`,
+      [...OPEN_RUN_STATUSES],
+      [],
     ).flatMap((row) => readableRun(row) ?? []);
   }
 
   unreadableOpenRunIds(): Set<string> {
     return new Set(
-      databaseRows(
-        this.#database.connection
-          .prepare(`SELECT run_id, graph_json FROM workflow_runs WHERE status IN (${placeholders(OPEN_RUN_STATUSES)})`)
-          .all(...OPEN_RUN_STATUSES),
+      this.#all(
+        "openRunGraphs",
+        `SELECT run_id, graph_json FROM workflow_runs WHERE status IN (${placeholders(OPEN_RUN_STATUSES)})`,
+        [...OPEN_RUN_STATUSES],
+        [],
       ).flatMap((row) => (runGraph(row) ? [] : [requiredStringColumn(row, "run_id")])),
     );
   }
@@ -254,115 +290,111 @@ export class WorkflowRunStore {
     const at = now.toISOString();
     const ended = isOneOf(OPEN_RUN_STATUSES, status) ? null : at;
     return (
-      this.#database.connection
-        .prepare(
-          `UPDATE workflow_runs SET status = ?, error = ?, ended_at = ?, updated_at = ?
-           WHERE run_id = ? AND status IN (${placeholders(OPEN_RUN_STATUSES)}) AND (status <> ? OR error IS NOT ?)`,
-        )
-        .run(status, error, ended, at, runId, ...OPEN_RUN_STATUSES, status, error).changes > 0
+      this.#exec(
+        "setRunStatus",
+        `UPDATE workflow_runs SET status = ?, error = ?, ended_at = ?, updated_at = ?
+         WHERE run_id = ? AND status IN (${placeholders(OPEN_RUN_STATUSES)}) AND (status <> ? OR error IS NOT ?)`,
+        [status, error, ended, at, runId, ...OPEN_RUN_STATUSES, status, error],
+        [status, error, ended, at, runId, status, error],
+      ) > 0
     );
   }
 
   reopenRun(runId: string, now = new Date()): boolean {
     return (
-      this.#database.connection
-        .prepare(
-          `UPDATE workflow_runs SET status = 'running', error = NULL, ended_at = NULL, updated_at = ?
-           WHERE run_id = ? AND status IN ('done', 'failed', 'stopped')`,
-        )
-        .run(now.toISOString(), runId).changes > 0
+      this.#exec(
+        "reopenRun",
+        `UPDATE workflow_runs SET status = 'running', error = NULL, ended_at = NULL, updated_at = ?
+         WHERE run_id = ? AND status IN ('done', 'failed', 'stopped')`,
+        [now.toISOString(), runId],
+      ) > 0
     );
   }
 
   steps(runId: string): StoredWorkflowStep[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(`${STEP_SELECT} WHERE run_id = ? ORDER BY created_at, attempt, step_id`)
-        .all(runId),
-    ).map(toStep);
+    return this.#all("steps", `${STEP_SELECT} WHERE run_id = ? ORDER BY created_at, attempt, step_id`, [runId]).map(
+      toStep,
+    );
   }
 
   step(stepId: string): StoredWorkflowStep | null {
-    const row = databaseRow(this.#database.connection.prepare(`${STEP_SELECT} WHERE step_id = ?`).get(stepId));
+    const row = this.#get("step", `${STEP_SELECT} WHERE step_id = ?`, [stepId]);
     return row ? toStep(row) : null;
   }
 
   earlierAttempts(step: StoredWorkflowStep, limit: number): StoredWorkflowStep[] {
     const rows =
       step.runId === null
-        ? this.#database.connection
-            .prepare(
-              `${STEP_SELECT} WHERE run_id IS NULL AND workflow_id = ? AND node_id = ? AND rowid < ? ORDER BY rowid DESC LIMIT ?`,
-            )
-            .all(step.workflowId, step.nodeId, step.sequence, limit)
-        : this.#database.connection
-            .prepare(`${STEP_SELECT} WHERE run_id = ? AND node_id = ? AND attempt < ? ORDER BY attempt DESC LIMIT ?`)
-            .all(step.runId, step.nodeId, step.attempt, limit);
-    return databaseRows(rows).map(toStep);
+        ? this.#all(
+            "earlierSolo",
+            `${STEP_SELECT} WHERE run_id IS NULL AND workflow_id = ? AND node_id = ? AND rowid < ? ORDER BY rowid DESC LIMIT ?`,
+            [step.workflowId, step.nodeId, step.sequence, limit],
+          )
+        : this.#all(
+            "earlierRun",
+            `${STEP_SELECT} WHERE run_id = ? AND node_id = ? AND attempt < ? ORDER BY attempt DESC LIMIT ?`,
+            [step.runId, step.nodeId, step.attempt, limit],
+          );
+    return rows.map(toStep);
   }
 
   runningAgentStep(deliveryId: string): StoredWorkflowStep | null {
-    const row = databaseRow(
-      this.#database.connection
-        .prepare(`${STEP_SELECT} WHERE delivery_id = ? AND status = 'running' AND kind = 'agent'`)
-        .get(deliveryId),
+    const row = this.#get(
+      "runningAgentStep",
+      `${STEP_SELECT} WHERE delivery_id = ? AND status = 'running' AND kind = 'agent'`,
+      [deliveryId],
     );
     return row ? toStep(row) : null;
   }
 
   keepAgentAnswer(stepId: string, deliveryId: string, output: string, now = new Date()): boolean {
     return (
-      this.#database.connection
-        .prepare(
-          "UPDATE workflow_steps SET output = ?, updated_at = ? WHERE step_id = ? AND delivery_id = ? AND status = 'running'",
-        )
-        .run(output, now.toISOString(), stepId, deliveryId).changes > 0
+      this.#exec(
+        "keepAgentAnswer",
+        "UPDATE workflow_steps SET output = ?, updated_at = ? WHERE step_id = ? AND delivery_id = ? AND status = 'running'",
+        [output, now.toISOString(), stepId, deliveryId],
+      ) > 0
     );
   }
 
   openSteps(): StoredWorkflowStep[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(`${STEP_SELECT} WHERE status IN (${placeholders(OPEN_STEP_STATUSES)}) ORDER BY created_at, step_id`)
-        .all(...OPEN_STEP_STATUSES),
+    return this.#all(
+      "openSteps",
+      `${STEP_SELECT} WHERE status IN (${placeholders(OPEN_STEP_STATUSES)}) ORDER BY created_at, step_id`,
+      [...OPEN_STEP_STATUSES],
+      [],
     ).map(toStep);
   }
 
   latestDone(workflowId: string): Map<string, StoredWorkflowStep> {
-    const rows = databaseRows(
-      this.#database.connection
-        .prepare(
-          `${STEP_SELECT} WHERE workflow_id = ? AND status = 'done'
-             AND (run_id IS NULL OR request_id <> run_id || ':' || node_id || ':reused')
-           ORDER BY created_at, attempt, step_id`,
-        )
-        .all(workflowId),
+    const rows = this.#all(
+      "latestDone",
+      `${STEP_SELECT} WHERE workflow_id = ? AND status = 'done'
+         AND (run_id IS NULL OR request_id <> run_id || ':' || node_id || ':reused')
+       ORDER BY created_at, attempt, step_id`,
+      [workflowId],
     ).map(toStep);
     return new Map(rows.map((step) => [step.nodeId, step]));
   }
 
   latestSettled(workflowId: string): Map<string, StoredWorkflowStep> {
-    const rows = databaseRows(
-      this.#database.connection
-        .prepare(
-          `${STEP_SELECT} WHERE workflow_id = ? AND status IN ('done', 'failed', 'stopped')
-             AND (run_id IS NULL OR request_id <> run_id || ':' || node_id || ':reused')
-           ORDER BY created_at, attempt, step_id`,
-        )
-        .all(workflowId),
+    const rows = this.#all(
+      "latestSettled",
+      `${STEP_SELECT} WHERE workflow_id = ? AND status IN ('done', 'failed', 'stopped')
+         AND (run_id IS NULL OR request_id <> run_id || ':' || node_id || ':reused')
+       ORDER BY created_at, attempt, step_id`,
+      [workflowId],
     ).map(toStep);
     return new Map(rows.map((step) => [step.nodeId, step]));
   }
 
   mediaOutputs(): WorkflowMediaOutput[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT output, workflow_id, ended_at FROM workflow_steps
-           WHERE kind = 'image' AND status = 'done' AND output IS NOT NULL
-           ORDER BY created_at, step_id`,
-        )
-        .all(),
+    return this.#all(
+      "mediaOutputs",
+      `SELECT output, workflow_id, ended_at FROM workflow_steps
+       WHERE kind = 'image' AND status = 'done' AND output IS NOT NULL
+       ORDER BY created_at, step_id`,
+      [],
     ).map((row) => ({
       attachmentId: requiredStringColumn(row, "output"),
       workflowId: requiredStringColumn(row, "workflow_id"),
@@ -371,6 +403,29 @@ export class WorkflowRunStore {
   }
 
   addStep(input: NewWorkflowStep, now = new Date()): StoredWorkflowStep {
+    const rust = workflowsGoToRust(this.#database);
+    if (rust) {
+      const row = rust.call<unknown>("db:workflows.addStep", {
+        stepId: this.#createId(),
+        workflowId: input.workflowId,
+        runId: input.runId,
+        nodeId: input.nodeId,
+        requestId: input.requestId,
+        kind: input.kind,
+        agentId: input.agentId,
+        status: input.status,
+        input: input.input,
+        settingsJson: input.settings ? JSON.stringify(input.settings) : null,
+        sourcesJson: input.sources ? JSON.stringify(input.sources) : null,
+        output: input.output ?? null,
+        branch: input.branch ?? null,
+        error: input.error ?? null,
+        now: now.toISOString(),
+      });
+      const stored = databaseRow(row);
+      if (!stored) throw new Error("A new workflow step was not stored.");
+      return toStep(stored);
+    }
     return this.#transaction(() => {
       const db = this.#database.connection;
       const existing = databaseRow(
@@ -432,103 +487,98 @@ export class WorkflowRunStore {
   recordUsedSettings(stepId: string, used: WorkflowFields): void {
     const settings = this.step(stepId)?.settings;
     if (!settings) return;
-    this.#database.connection
-      .prepare("UPDATE workflow_steps SET settings_json = ? WHERE step_id = ?")
-      .run(JSON.stringify({ ...settings, ...used }), stepId);
+    this.#exec("recordUsedSettings", "UPDATE workflow_steps SET settings_json = ? WHERE step_id = ?", [
+      JSON.stringify({ ...settings, ...used }),
+      stepId,
+    ]);
   }
 
   attachDelivery(stepId: string, deliveryId: string, now = new Date()): void {
-    this.#database.connection
-      .prepare("UPDATE workflow_steps SET delivery_id = ?, updated_at = ? WHERE step_id = ? AND delivery_id IS NULL")
-      .run(deliveryId, now.toISOString(), stepId);
+    this.#exec(
+      "attachDelivery",
+      "UPDATE workflow_steps SET delivery_id = ?, updated_at = ? WHERE step_id = ? AND delivery_id IS NULL",
+      [deliveryId, now.toISOString(), stepId],
+    );
   }
 
   replaceDelivery(stepId: string, deliveryId: string, nextDeliveryId: string, now = new Date()): boolean {
     return (
-      this.#database.connection
-        .prepare(
-          "UPDATE workflow_steps SET delivery_id = ?, turn_id = NULL, updated_at = ? WHERE step_id = ? AND delivery_id = ? AND status = 'running'",
-        )
-        .run(nextDeliveryId, now.toISOString(), stepId, deliveryId).changes > 0
+      this.#exec(
+        "replaceDelivery",
+        "UPDATE workflow_steps SET delivery_id = ?, turn_id = NULL, updated_at = ? WHERE step_id = ? AND delivery_id = ? AND status = 'running'",
+        [nextDeliveryId, now.toISOString(), stepId, deliveryId],
+      ) > 0
     );
   }
 
   attachTurn(stepId: string, turnId: string, now = new Date()): void {
-    this.#database.connection
-      .prepare("UPDATE workflow_steps SET turn_id = ?, updated_at = ? WHERE step_id = ? AND turn_id IS NOT ?")
-      .run(turnId, now.toISOString(), stepId, turnId);
+    this.#exec(
+      "attachTurn",
+      "UPDATE workflow_steps SET turn_id = ?, updated_at = ? WHERE step_id = ? AND turn_id IS NOT ?",
+      [turnId, now.toISOString(), stepId, turnId],
+    );
   }
 
   awaitApproval(stepId: string, now = new Date()): boolean {
     return (
-      this.#database.connection
-        .prepare(
-          "UPDATE workflow_steps SET status = 'approval', updated_at = ? WHERE step_id = ? AND status = 'running'",
-        )
-        .run(now.toISOString(), stepId).changes > 0
+      this.#exec(
+        "awaitApproval",
+        "UPDATE workflow_steps SET status = 'approval', updated_at = ? WHERE step_id = ? AND status = 'running'",
+        [now.toISOString(), stepId],
+      ) > 0
     );
   }
 
   settleStep(stepId: string, end: WorkflowStepEnd, now = new Date()): boolean {
     const at = now.toISOString();
+    const bound = [end.status, end.output ?? null, end.branch ?? null, end.error ?? null, at, at, at, stepId];
     return (
-      this.#database.connection
-        .prepare(
-          `UPDATE workflow_steps SET status = ?, output = ?, branch = ?, error = ?, ended_at = ?, updated_at = ?,
-            started_at = COALESCE(started_at, ?)
-           WHERE step_id = ? AND status IN (${placeholders(OPEN_STEP_STATUSES)})`,
-        )
-        .run(
-          end.status,
-          end.output ?? null,
-          end.branch ?? null,
-          end.error ?? null,
-          at,
-          at,
-          at,
-          stepId,
-          ...OPEN_STEP_STATUSES,
-        ).changes > 0
+      this.#exec(
+        "settleStep",
+        `UPDATE workflow_steps SET status = ?, output = ?, branch = ?, error = ?, ended_at = ?, updated_at = ?,
+          started_at = COALESCE(started_at, ?)
+         WHERE step_id = ? AND status IN (${placeholders(OPEN_STEP_STATUSES)})`,
+        [...bound, ...OPEN_STEP_STATUSES],
+        bound,
+      ) > 0
     );
   }
 
   addOutput(output: Pick<WorkflowOutputDelivery, "stepId" | "connectionId" | "placeId" | "text">, now = new Date()) {
     const at = now.toISOString();
-    this.#database.connection
-      .prepare(
-        `INSERT OR IGNORE INTO workflow_output_deliveries
-           (step_id, connection_id, place_id, text, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 'pending', ?, ?)`,
-      )
-      .run(output.stepId, output.connectionId, output.placeId, output.text, at, at);
+    this.#exec(
+      "addOutput",
+      `INSERT OR IGNORE INTO workflow_output_deliveries
+         (step_id, connection_id, place_id, text, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'pending', ?, ?)`,
+      [output.stepId, output.connectionId, output.placeId, output.text, at, at],
+    );
   }
 
   output(stepId: string): WorkflowOutputDelivery | null {
-    const row = databaseRow(
-      this.#database.connection.prepare("SELECT * FROM workflow_output_deliveries WHERE step_id = ?").get(stepId),
-    );
+    const row = this.#get("output", "SELECT * FROM workflow_output_deliveries WHERE step_id = ?", [stepId]);
     return row ? toOutput(row) : null;
   }
 
   claimOutput(stepId: string, now = new Date()): boolean {
     return (
-      this.#database.connection
-        .prepare(
-          `UPDATE workflow_output_deliveries SET status = 'sending', attempts = attempts + 1, updated_at = ?
-           WHERE step_id = ? AND status = 'pending'`,
-        )
-        .run(now.toISOString(), stepId).changes > 0
+      this.#exec(
+        "claimOutput",
+        `UPDATE workflow_output_deliveries SET status = 'sending', attempts = attempts + 1, updated_at = ?
+         WHERE step_id = ? AND status = 'pending'`,
+        [now.toISOString(), stepId],
+      ) > 0
     );
   }
 
   endOutput(stepId: string, status: WorkflowOutputEnd, reason: string | null, now = new Date()): void {
     const at = now.toISOString();
-    this.#database.connection
-      .prepare(
-        `UPDATE workflow_output_deliveries SET status = ?, reason = ?, sent_at = ?, updated_at = ?
-         WHERE step_id = ? AND status IN ('pending', 'sending')`,
-      )
-      .run(status, reason, status === "sent" ? at : null, at, stepId);
+    this.#exec(
+      "endOutput",
+      `UPDATE workflow_output_deliveries SET status = ?, reason = ?, sent_at = ?, updated_at = ?
+       WHERE step_id = ? AND status IN ('pending', 'sending')`,
+      [status, reason, status === "sent" ? at : null, at, stepId],
+    );
   }
 
   page(
@@ -537,30 +587,28 @@ export class WorkflowRunStore {
     limit: number,
     shown: (step: StoredWorkflowStep) => WorkflowStep,
   ): WorkflowRunPage {
-    const db = this.#database.connection;
     const cursor = before === undefined ? null : runCursor(before);
-    const rows = databaseRows(
+    const rows = (
       cursor === null
-        ? db
-            .prepare(`${RUN_SELECT} WHERE workflow_id = ? ORDER BY started_at DESC, run_id DESC LIMIT ?`)
-            .all(workflowId, limit + 1)
-        : db
-            .prepare(
-              `${RUN_SELECT} WHERE workflow_id = ? AND (started_at < ? OR (started_at = ? AND run_id < ?))
-               ORDER BY started_at DESC, run_id DESC LIMIT ?`,
-            )
-            .all(workflowId, cursor.startedAt, cursor.startedAt, cursor.runId, limit + 1),
+        ? this.#all("pageFirst", `${RUN_SELECT} WHERE workflow_id = ? ORDER BY started_at DESC, run_id DESC LIMIT ?`, [
+            workflowId,
+            limit + 1,
+          ])
+        : this.#all(
+            "pageBefore",
+            `${RUN_SELECT} WHERE workflow_id = ? AND (started_at < ? OR (started_at = ? AND run_id < ?))
+             ORDER BY started_at DESC, run_id DESC LIMIT ?`,
+            [workflowId, cursor.startedAt, cursor.startedAt, cursor.runId, limit + 1],
+          )
     ).map((row) => toRun(row, runGraph(row) ?? { nodes: [], edges: [], strokes: [] }));
     const runs = rows.slice(0, limit);
     const last = runs.at(-1);
     const soloSteps =
       before === undefined
-        ? databaseRows(
-            db
-              .prepare(
-                `${STEP_SELECT} WHERE workflow_id = ? AND run_id IS NULL ORDER BY created_at DESC, step_id DESC LIMIT ?`,
-              )
-              .all(workflowId, limit),
+        ? this.#all(
+            "pageSolo",
+            `${STEP_SELECT} WHERE workflow_id = ? AND run_id IS NULL ORDER BY created_at DESC, step_id DESC LIMIT ?`,
+            [workflowId, limit],
           ).map(toStep)
         : [];
     return {
@@ -568,6 +616,28 @@ export class WorkflowRunStore {
       soloSteps: soloSteps.map(shown),
       nextBefore: rows.length > limit && last ? `${last.startedAt}|${last.id}` : null,
     };
+  }
+
+  /** One catalogue statement on Rust (`db:workflows.q`) or the same SQL on the TS connection. */
+  #all(op: string, sql: string, args: readonly Bound[], rustArgs: readonly Bound[] = args): DynamicRecord[] {
+    const rust = workflowsGoToRust(this.#database);
+    return databaseRows(
+      rust ? rust.call("db:workflows.q", { op, args: rustArgs }) : this.#database.connection.prepare(sql).all(...args),
+    );
+  }
+
+  #get(op: string, sql: string, args: readonly Bound[]): DynamicRecord | null {
+    const rust = workflowsGoToRust(this.#database);
+    return databaseRow(
+      rust ? rust.call("db:workflows.q", { op, args }) : this.#database.connection.prepare(sql).get(...args),
+    );
+  }
+
+  #exec(op: string, sql: string, args: readonly Bound[], rustArgs: readonly Bound[] = args): number {
+    const rust = workflowsGoToRust(this.#database);
+    return rust
+      ? rust.call<number>("db:workflows.q", { op, args: rustArgs })
+      : Number(this.#database.connection.prepare(sql).run(...args).changes);
   }
 
   #transaction<T>(work: () => T): T {

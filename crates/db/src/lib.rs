@@ -33,6 +33,7 @@ pub mod threads;
 pub mod usage;
 pub mod validators;
 pub mod webhook_routes;
+pub mod workflow_runs;
 pub mod workflows;
 
 pub use host::Host;

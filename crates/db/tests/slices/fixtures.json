@@ -108699,5 +108699,802 @@
     }
    }
   ]
+ },
+ {
+  "name": "workflow-runs",
+  "steps": [
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO workflows (workflow_id, title, paused, created_at, updated_at) VALUES ('w1', 'One', 0, ?, ?)",
+    "params": [
+     "2026-10-01T08:00:00.000Z",
+     "2026-10-01T08:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.startRun",
+    "params": {
+     "workflowId": "w1",
+     "idempotencyKey": "k1",
+     "runId": "run-id-0001",
+     "triggerNodeId": "t1",
+     "fromNodeId": null,
+     "source": "manual",
+     "scheduledFor": null,
+     "revision": 3,
+     "graphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+     "payload": "héllo ✓",
+     "now": "2026-10-01T09:00:00.000Z"
+    },
+    "result": {
+     "created": true,
+     "runId": "run-id-0001"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.startRun",
+    "params": {
+     "workflowId": "w1",
+     "idempotencyKey": "k1",
+     "runId": "run-id-0002",
+     "triggerNodeId": "t1",
+     "fromNodeId": null,
+     "source": "manual",
+     "scheduledFor": null,
+     "revision": 3,
+     "graphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+     "payload": "héllo ✓",
+     "now": "2026-10-01T09:00:00.000Z"
+    },
+    "result": {
+     "created": false,
+     "runId": "run-id-0001"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.startRun",
+    "params": {
+     "workflowId": "w1",
+     "idempotencyKey": "k2",
+     "runId": "run-id-0002",
+     "triggerNodeId": "t1",
+     "fromNodeId": "t1",
+     "source": "schedule",
+     "scheduledFor": "2026-10-01T09:00:00.000Z",
+     "revision": 3,
+     "graphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+     "payload": null,
+     "now": "2026-10-01T09:05:00.000Z"
+    },
+    "result": {
+     "created": true,
+     "runId": "run-id-0002"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.startRun",
+    "params": {
+     "workflowId": "nope",
+     "idempotencyKey": "k3",
+     "runId": "run-id-0003",
+     "triggerNodeId": "t1",
+     "fromNodeId": null,
+     "source": "manual",
+     "scheduledFor": null,
+     "revision": 3,
+     "graphJson": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+     "payload": "héllo ✓",
+     "now": "2026-10-01T09:05:00.000Z"
+    },
+    "result": {
+     "error": "The workflow of a new run does not exist."
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "workflows": [
+      {
+       "workflow_id": "w1",
+       "title": "One",
+       "next_run_number": 3
+      }
+     ],
+     "workflow_runs": [
+      {
+       "run_id": "run-id-0001",
+       "workflow_id": "w1",
+       "number": 1,
+       "trigger_node_id": "t1",
+       "from_node_id": null,
+       "source": "manual",
+       "scheduled_for": null,
+       "idempotency_key": "k1",
+       "graph_revision": 3,
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+       "payload": "héllo ✓",
+       "status": "running",
+       "error": null,
+       "started_at": "2026-10-01T09:00:00.000Z",
+       "ended_at": null,
+       "updated_at": "2026-10-01T09:00:00.000Z"
+      },
+      {
+       "run_id": "run-id-0002",
+       "workflow_id": "w1",
+       "number": 2,
+       "trigger_node_id": "t1",
+       "from_node_id": "t1",
+       "source": "schedule",
+       "scheduled_for": "2026-10-01T09:00:00.000Z",
+       "idempotency_key": "k2",
+       "graph_revision": 3,
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+       "payload": null,
+       "status": "running",
+       "error": null,
+       "started_at": "2026-10-01T09:05:00.000Z",
+       "ended_at": null,
+       "updated_at": "2026-10-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_steps": [],
+     "workflow_webhook_receipts": []
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.addStep",
+    "params": {
+     "stepId": "run-id-0003",
+     "workflowId": "w1",
+     "runId": "run-id-0001",
+     "nodeId": "n1",
+     "requestId": "req-1",
+     "kind": "llm",
+     "agentId": null,
+     "status": "running",
+     "input": "in",
+     "settingsJson": null,
+     "sourcesJson": null,
+     "output": null,
+     "branch": null,
+     "error": null,
+     "now": "2026-10-01T09:10:00.000Z"
+    },
+    "result": {
+     "step_id": "run-id-0003",
+     "workflow_id": "w1",
+     "run_id": "run-id-0001",
+     "node_id": "n1",
+     "attempt": 1,
+     "kind": "llm",
+     "agent_id": null,
+     "status": "running",
+     "delivery_id": null,
+     "turn_id": null,
+     "input": "in",
+     "settings_json": null,
+     "sources_json": null,
+     "output": null,
+     "branch": null,
+     "error": null,
+     "started_at": "2026-10-01T09:10:00.000Z",
+     "ended_at": null,
+     "created_at": "2026-10-01T09:10:00.000Z",
+     "sequence": 1
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.addStep",
+    "params": {
+     "stepId": "run-id-0004",
+     "workflowId": "w1",
+     "runId": "run-id-0001",
+     "nodeId": "n1",
+     "requestId": "req-1",
+     "kind": "llm",
+     "agentId": null,
+     "status": "running",
+     "input": "in",
+     "settingsJson": null,
+     "sourcesJson": null,
+     "output": null,
+     "branch": null,
+     "error": null,
+     "now": "2026-10-01T09:10:00.000Z"
+    },
+    "result": {
+     "step_id": "run-id-0003",
+     "workflow_id": "w1",
+     "run_id": "run-id-0001",
+     "node_id": "n1",
+     "attempt": 1,
+     "kind": "llm",
+     "agent_id": null,
+     "status": "running",
+     "delivery_id": null,
+     "turn_id": null,
+     "input": "in",
+     "settings_json": null,
+     "sources_json": null,
+     "output": null,
+     "branch": null,
+     "error": null,
+     "started_at": "2026-10-01T09:10:00.000Z",
+     "ended_at": null,
+     "created_at": "2026-10-01T09:10:00.000Z",
+     "sequence": 1
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.addStep",
+    "params": {
+     "stepId": "run-id-0004",
+     "workflowId": "w1",
+     "runId": "run-id-0001",
+     "nodeId": "n1",
+     "requestId": "req-2",
+     "kind": "llm",
+     "agentId": null,
+     "status": "done",
+     "input": "in",
+     "settingsJson": "{\"a\":1}",
+     "sourcesJson": null,
+     "output": "answer",
+     "branch": null,
+     "error": null,
+     "now": "2026-10-01T09:10:00.000Z"
+    },
+    "result": {
+     "step_id": "run-id-0004",
+     "workflow_id": "w1",
+     "run_id": "run-id-0001",
+     "node_id": "n1",
+     "attempt": 2,
+     "kind": "llm",
+     "agent_id": null,
+     "status": "done",
+     "delivery_id": null,
+     "turn_id": null,
+     "input": "in",
+     "settings_json": "{\"a\":1}",
+     "sources_json": null,
+     "output": "answer",
+     "branch": null,
+     "error": null,
+     "started_at": "2026-10-01T09:10:00.000Z",
+     "ended_at": "2026-10-01T09:10:00.000Z",
+     "created_at": "2026-10-01T09:10:00.000Z",
+     "sequence": 2
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.addStep",
+    "params": {
+     "stepId": "run-id-0005",
+     "workflowId": "w1",
+     "runId": "run-id-0001",
+     "nodeId": "n2",
+     "requestId": "req-3",
+     "kind": "agent",
+     "agentId": "agent-1",
+     "status": "running",
+     "input": "in",
+     "settingsJson": null,
+     "sourcesJson": null,
+     "output": null,
+     "branch": null,
+     "error": null,
+     "now": "2026-10-01T09:10:00.000Z"
+    },
+    "result": {
+     "step_id": "run-id-0005",
+     "workflow_id": "w1",
+     "run_id": "run-id-0001",
+     "node_id": "n2",
+     "attempt": 1,
+     "kind": "agent",
+     "agent_id": "agent-1",
+     "status": "running",
+     "delivery_id": null,
+     "turn_id": null,
+     "input": "in",
+     "settings_json": null,
+     "sources_json": null,
+     "output": null,
+     "branch": null,
+     "error": null,
+     "started_at": "2026-10-01T09:10:00.000Z",
+     "ended_at": null,
+     "created_at": "2026-10-01T09:10:00.000Z",
+     "sequence": 3
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.addStep",
+    "params": {
+     "stepId": "run-id-0006",
+     "workflowId": "w1",
+     "runId": null,
+     "nodeId": "solo",
+     "requestId": "req-4",
+     "kind": "llm",
+     "agentId": null,
+     "status": "failed",
+     "input": "in",
+     "settingsJson": null,
+     "sourcesJson": null,
+     "output": null,
+     "branch": null,
+     "error": "boom",
+     "now": "2026-10-01T09:10:00.000Z"
+    },
+    "result": {
+     "step_id": "run-id-0006",
+     "workflow_id": "w1",
+     "run_id": null,
+     "node_id": "solo",
+     "attempt": 1,
+     "kind": "llm",
+     "agent_id": null,
+     "status": "failed",
+     "delivery_id": null,
+     "turn_id": null,
+     "input": "in",
+     "settings_json": null,
+     "sources_json": null,
+     "output": null,
+     "branch": null,
+     "error": "boom",
+     "started_at": "2026-10-01T09:10:00.000Z",
+     "ended_at": "2026-10-01T09:10:00.000Z",
+     "created_at": "2026-10-01T09:10:00.000Z",
+     "sequence": 4
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.addStep",
+    "params": {
+     "stepId": "run-id-0007",
+     "workflowId": "w1",
+     "runId": "run-id-0001",
+     "nodeId": "n1",
+     "requestId": "req-5",
+     "kind": "llm",
+     "agentId": null,
+     "status": "approval",
+     "input": "in",
+     "settingsJson": null,
+     "sourcesJson": null,
+     "output": null,
+     "branch": null,
+     "error": null,
+     "now": "2026-10-01T09:10:00.000Z"
+    },
+    "result": {
+     "step_id": "run-id-0007",
+     "workflow_id": "w1",
+     "run_id": "run-id-0001",
+     "node_id": "n1",
+     "attempt": 3,
+     "kind": "llm",
+     "agent_id": null,
+     "status": "approval",
+     "delivery_id": null,
+     "turn_id": null,
+     "input": "in",
+     "settings_json": null,
+     "sources_json": null,
+     "output": null,
+     "branch": null,
+     "error": null,
+     "started_at": "2026-10-01T09:10:00.000Z",
+     "ended_at": null,
+     "created_at": "2026-10-01T09:10:00.000Z",
+     "sequence": 5
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "workflows": [
+      {
+       "workflow_id": "w1",
+       "title": "One",
+       "next_run_number": 3
+      }
+     ],
+     "workflow_runs": [
+      {
+       "run_id": "run-id-0001",
+       "workflow_id": "w1",
+       "number": 1,
+       "trigger_node_id": "t1",
+       "from_node_id": null,
+       "source": "manual",
+       "scheduled_for": null,
+       "idempotency_key": "k1",
+       "graph_revision": 3,
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+       "payload": "héllo ✓",
+       "status": "running",
+       "error": null,
+       "started_at": "2026-10-01T09:00:00.000Z",
+       "ended_at": null,
+       "updated_at": "2026-10-01T09:00:00.000Z"
+      },
+      {
+       "run_id": "run-id-0002",
+       "workflow_id": "w1",
+       "number": 2,
+       "trigger_node_id": "t1",
+       "from_node_id": "t1",
+       "source": "schedule",
+       "scheduled_for": "2026-10-01T09:00:00.000Z",
+       "idempotency_key": "k2",
+       "graph_revision": 3,
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+       "payload": null,
+       "status": "running",
+       "error": null,
+       "started_at": "2026-10-01T09:05:00.000Z",
+       "ended_at": null,
+       "updated_at": "2026-10-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_steps": [
+      {
+       "step_id": "run-id-0003",
+       "workflow_id": "w1",
+       "run_id": "run-id-0001",
+       "node_id": "n1",
+       "attempt": 1,
+       "request_id": "req-1",
+       "kind": "llm",
+       "agent_id": null,
+       "status": "running",
+       "input": "in",
+       "settings_json": null,
+       "sources_json": null,
+       "output": null,
+       "branch": null,
+       "error": null,
+       "started_at": "2026-10-01T09:10:00.000Z",
+       "ended_at": null,
+       "created_at": "2026-10-01T09:10:00.000Z",
+       "updated_at": "2026-10-01T09:10:00.000Z"
+      },
+      {
+       "step_id": "run-id-0004",
+       "workflow_id": "w1",
+       "run_id": "run-id-0001",
+       "node_id": "n1",
+       "attempt": 2,
+       "request_id": "req-2",
+       "kind": "llm",
+       "agent_id": null,
+       "status": "done",
+       "input": "in",
+       "settings_json": "{\"a\":1}",
+       "sources_json": null,
+       "output": "answer",
+       "branch": null,
+       "error": null,
+       "started_at": "2026-10-01T09:10:00.000Z",
+       "ended_at": "2026-10-01T09:10:00.000Z",
+       "created_at": "2026-10-01T09:10:00.000Z",
+       "updated_at": "2026-10-01T09:10:00.000Z"
+      },
+      {
+       "step_id": "run-id-0005",
+       "workflow_id": "w1",
+       "run_id": "run-id-0001",
+       "node_id": "n2",
+       "attempt": 1,
+       "request_id": "req-3",
+       "kind": "agent",
+       "agent_id": "agent-1",
+       "status": "running",
+       "input": "in",
+       "settings_json": null,
+       "sources_json": null,
+       "output": null,
+       "branch": null,
+       "error": null,
+       "started_at": "2026-10-01T09:10:00.000Z",
+       "ended_at": null,
+       "created_at": "2026-10-01T09:10:00.000Z",
+       "updated_at": "2026-10-01T09:10:00.000Z"
+      },
+      {
+       "step_id": "run-id-0006",
+       "workflow_id": "w1",
+       "run_id": null,
+       "node_id": "solo",
+       "attempt": 1,
+       "request_id": "req-4",
+       "kind": "llm",
+       "agent_id": null,
+       "status": "failed",
+       "input": "in",
+       "settings_json": null,
+       "sources_json": null,
+       "output": null,
+       "branch": null,
+       "error": "boom",
+       "started_at": "2026-10-01T09:10:00.000Z",
+       "ended_at": "2026-10-01T09:10:00.000Z",
+       "created_at": "2026-10-01T09:10:00.000Z",
+       "updated_at": "2026-10-01T09:10:00.000Z"
+      },
+      {
+       "step_id": "run-id-0007",
+       "workflow_id": "w1",
+       "run_id": "run-id-0001",
+       "node_id": "n1",
+       "attempt": 3,
+       "request_id": "req-5",
+       "kind": "llm",
+       "agent_id": null,
+       "status": "approval",
+       "input": "in",
+       "settings_json": null,
+       "sources_json": null,
+       "output": null,
+       "branch": null,
+       "error": null,
+       "started_at": "2026-10-01T09:10:00.000Z",
+       "ended_at": null,
+       "created_at": "2026-10-01T09:10:00.000Z",
+       "updated_at": "2026-10-01T09:10:00.000Z"
+      }
+     ],
+     "workflow_webhook_receipts": []
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.addReceipt",
+    "params": {
+     "workflowId": "w1",
+     "nodeId": "t1",
+     "deliveryId": "d1",
+     "status": "started",
+     "reason": null,
+     "runId": "run-id-0001",
+     "receivedAt": "2026-10-01T10:00:00.000Z",
+     "receiptId": "run-id-0008",
+     "cutoff": "2026-09-24T10:00:00.000Z"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.addReceipt",
+    "params": {
+     "workflowId": "w1",
+     "nodeId": "t1",
+     "deliveryId": "d2",
+     "status": "ignored",
+     "reason": "busy",
+     "runId": null,
+     "receivedAt": "2026-10-02T10:00:00.000Z",
+     "receiptId": "run-id-0009",
+     "cutoff": "2026-09-25T10:00:00.000Z"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.addReceipt",
+    "params": {
+     "workflowId": "w1",
+     "nodeId": "t1",
+     "deliveryId": "d1",
+     "status": "ignored",
+     "reason": "refused",
+     "runId": null,
+     "receivedAt": "2026-10-03T10:00:00.000Z",
+     "receiptId": "run-id-0010",
+     "cutoff": "2026-09-26T10:00:00.000Z"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:workflows.addReceipt",
+    "params": {
+     "workflowId": "w1",
+     "nodeId": "t1",
+     "deliveryId": "d3",
+     "status": "started",
+     "reason": null,
+     "runId": "run-id-0001",
+     "receivedAt": "2026-10-20T10:00:00.000Z",
+     "receiptId": "run-id-0011",
+     "cutoff": "2026-10-13T10:00:00.000Z"
+    },
+    "result": null
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "workflows": [
+      {
+       "workflow_id": "w1",
+       "title": "One",
+       "next_run_number": 3
+      }
+     ],
+     "workflow_runs": [
+      {
+       "run_id": "run-id-0001",
+       "workflow_id": "w1",
+       "number": 1,
+       "trigger_node_id": "t1",
+       "from_node_id": null,
+       "source": "manual",
+       "scheduled_for": null,
+       "idempotency_key": "k1",
+       "graph_revision": 3,
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+       "payload": "héllo ✓",
+       "status": "running",
+       "error": null,
+       "started_at": "2026-10-01T09:00:00.000Z",
+       "ended_at": null,
+       "updated_at": "2026-10-01T09:00:00.000Z"
+      },
+      {
+       "run_id": "run-id-0002",
+       "workflow_id": "w1",
+       "number": 2,
+       "trigger_node_id": "t1",
+       "from_node_id": "t1",
+       "source": "schedule",
+       "scheduled_for": "2026-10-01T09:00:00.000Z",
+       "idempotency_key": "k2",
+       "graph_revision": 3,
+       "graph_json": "{\"nodes\":[{\"id\":\"t1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}}],\"edges\":[],\"strokes\":[]}",
+       "payload": null,
+       "status": "running",
+       "error": null,
+       "started_at": "2026-10-01T09:05:00.000Z",
+       "ended_at": null,
+       "updated_at": "2026-10-01T09:05:00.000Z"
+      }
+     ],
+     "workflow_steps": [
+      {
+       "step_id": "run-id-0003",
+       "workflow_id": "w1",
+       "run_id": "run-id-0001",
+       "node_id": "n1",
+       "attempt": 1,
+       "request_id": "req-1",
+       "kind": "llm",
+       "agent_id": null,
+       "status": "running",
+       "input": "in",
+       "settings_json": null,
+       "sources_json": null,
+       "output": null,
+       "branch": null,
+       "error": null,
+       "started_at": "2026-10-01T09:10:00.000Z",
+       "ended_at": null,
+       "created_at": "2026-10-01T09:10:00.000Z",
+       "updated_at": "2026-10-01T09:10:00.000Z"
+      },
+      {
+       "step_id": "run-id-0004",
+       "workflow_id": "w1",
+       "run_id": "run-id-0001",
+       "node_id": "n1",
+       "attempt": 2,
+       "request_id": "req-2",
+       "kind": "llm",
+       "agent_id": null,
+       "status": "done",
+       "input": "in",
+       "settings_json": "{\"a\":1}",
+       "sources_json": null,
+       "output": "answer",
+       "branch": null,
+       "error": null,
+       "started_at": "2026-10-01T09:10:00.000Z",
+       "ended_at": "2026-10-01T09:10:00.000Z",
+       "created_at": "2026-10-01T09:10:00.000Z",
+       "updated_at": "2026-10-01T09:10:00.000Z"
+      },
+      {
+       "step_id": "run-id-0005",
+       "workflow_id": "w1",
+       "run_id": "run-id-0001",
+       "node_id": "n2",
+       "attempt": 1,
+       "request_id": "req-3",
+       "kind": "agent",
+       "agent_id": "agent-1",
+       "status": "running",
+       "input": "in",
+       "settings_json": null,
+       "sources_json": null,
+       "output": null,
+       "branch": null,
+       "error": null,
+       "started_at": "2026-10-01T09:10:00.000Z",
+       "ended_at": null,
+       "created_at": "2026-10-01T09:10:00.000Z",
+       "updated_at": "2026-10-01T09:10:00.000Z"
+      },
+      {
+       "step_id": "run-id-0006",
+       "workflow_id": "w1",
+       "run_id": null,
+       "node_id": "solo",
+       "attempt": 1,
+       "request_id": "req-4",
+       "kind": "llm",
+       "agent_id": null,
+       "status": "failed",
+       "input": "in",
+       "settings_json": null,
+       "sources_json": null,
+       "output": null,
+       "branch": null,
+       "error": "boom",
+       "started_at": "2026-10-01T09:10:00.000Z",
+       "ended_at": "2026-10-01T09:10:00.000Z",
+       "created_at": "2026-10-01T09:10:00.000Z",
+       "updated_at": "2026-10-01T09:10:00.000Z"
+      },
+      {
+       "step_id": "run-id-0007",
+       "workflow_id": "w1",
+       "run_id": "run-id-0001",
+       "node_id": "n1",
+       "attempt": 3,
+       "request_id": "req-5",
+       "kind": "llm",
+       "agent_id": null,
+       "status": "approval",
+       "input": "in",
+       "settings_json": null,
+       "sources_json": null,
+       "output": null,
+       "branch": null,
+       "error": null,
+       "started_at": "2026-10-01T09:10:00.000Z",
+       "ended_at": null,
+       "created_at": "2026-10-01T09:10:00.000Z",
+       "updated_at": "2026-10-01T09:10:00.000Z"
+      }
+     ],
+     "workflow_webhook_receipts": [
+      {
+       "receipt_id": "run-id-0011",
+       "workflow_id": "w1",
+       "node_id": "t1",
+       "delivery_id": "d3",
+       "status": "started",
+       "reason": null,
+       "run_id": "run-id-0001",
+       "received_at": "2026-10-20T10:00:00.000Z"
+      }
+     ]
+    }
+   }
+  ]
  }
 ]
