@@ -310,3 +310,31 @@ New port methods: `deletion_set` and `deletion_in_progress` (now required), `que
 Boundaries for p4-db / the caller: (1) the TS class `RoutineInputError` is told apart from other failures by a message prefix `routine_tools::INPUT_ERROR` that a port puts in front of its error (a store validation error, `tool_schedule`); the scheduler texts `routineGone`, `routineWaitForAgent`, `routineDeletionBusy` are recognised by value. (2) `tool_schedule` is a port because `routineToolSchedule` builds its message from the zod schema and `isRoutineSchedule` (workflows crate territory); the replay feeds the recorded result of the real function. (3) New ports: `list_routines`, `list_records`, `latest_run` (`listRuns(.., 1, true)`), `queue_hold`, `redact_text` (use `redaction::Redactor`), `turn_sender_timezone`, `default_timezone`, `has_webhook_writer`, `webhook_save`, `webhook_delete`, `tool_schedule`, `public_thread_id`, `is_task_thread`.
 
 This finishes item 3. The recorder fixture is now two files, `routine-scheduler.json` (0.94 MB) and `routine-tools.json`.
+
+## Decided: snapshot cache limits
+
+The user decided to keep the chat snapshot cache limits at 4 MiB per chat and 32 MiB in total (half of the TS 8 MiB / 64 MiB, chosen for an 8 GB Mac). `DEFAULT_LIMITS` in `crates/runtime/src/snapshot_cache.rs` stays as it is.
+
+## What is left of S6
+
+Order of `agent-runtime-plan.md` section 2. Size: S under 300 lines of Rust, M 300 to 1,000, L 1,000 to 4,000, XL more. "Blocked" means I cannot finish it without someone else; it does not mean I cannot start (I build against traits and record the real TS).
+
+Done so far (steps 1 to 4 of the plan, and the scheduler): plan continuation, compaction budget math, usage pricing, usage collection and limit gate, prompts and text builders, tool catalog and guidance, step labels, thread items, step details, provider error classes, delta buffer, queues, waits and tasks helpers, quiet runs, start retry, routine timer, the whole routine scheduler (with the tool handler), conversation order, the chat snapshot cache and the conversation runtime state machine. All replay recorded TS. None of it is wired into the app yet (flag `CODEBOT_RUST_RUNTIME` is off; `crates/core` has to register `runtime::rpc`).
+
+| # | Piece | TS files (lines) | Rust size | Depends on | Blocked? |
+| --- | --- | --- | --- | --- | --- |
+| 2 | Text left from delivery-content: `displayMessageReferences`, `routineLocalTime`, `memoryContext`, `instructionsFileUpdate` | turn-context 136, delivery-content 825 (part), memory-changes-message | S (about 400) | redaction (done), a time zone library, memory store port | No |
+| 6a | Context compaction runner (timers, refusal holds, cache expiry) | context-compaction 789, cache-expiry-compaction 62 | M (about 900) | provider request trait, fake clock, thread lifecycle seam | No for the logic; the real provider call needs the providers/claude client API |
+| 6b | Drain scheduler, turn slots, mailbox sync, queue controls rest | drain-scheduler 1,618, turn-slots 91, mailbox-sync 265, queue-controls 402 | L (about 2,000) | p4-db mailbox ports, turn lifecycle, plan continuation (done) | Partly: needs the p4-db mailbox port names |
+| 7a | Turn lifecycle (the main turn loop) | turn-lifecycle 4,021, turn-traces 157, finish-check 170 | L (about 4,500) | provider client trait (`agent-client.ts` 206), conversation runtime (done), compaction, attention, memories, p4-db ports, providers and claude crates | Partly: needs the provider event stream API of the providers and claude crates |
+| 7b | Thread lifecycle (provider sessions, rotate, load) | thread-lifecycle 1,782, handoff-history 253, provider-status 173 | L (about 2,000) | turn lifecycle, compaction, mcp-tools, providers and claude crates | Same as 7a |
+| 7c | Attention registry and approvals | attention-registry 2,548, approval-automation 19, plan-approval 29 | L (about 2,500) | conversation runtime and thread items (done), waits, user events | No |
+| 7d | Boot recovery | boot-recovery 639 | M (about 700) | p4-db ports, plan continuation (done), thread lifecycle | Partly: db ports |
+| 6c | Memories store, tools, review run | agent-memories 772, memory-review 678, memory-hold, memory tool inputs | M (about 900) | p4-db memory store port, model calls | Yes until the p4-db memory port is named |
+| 6d | Background model, warm generations | background-model 26, warm-generations 176 | S (about 250) | usage pricing (done), provider requests | Needs provider API |
+| 8 | Tool router and the tool groups | codebot-tool-router 3,695, model-tools 495, mcp-tools 605, history-tools 622, about 40 more `*-tools.ts` | XL (about 8,000), by tool group | everything above, browser and workflows crates | Yes: last, depends on 7a to 7d |
+| 9 | agent-service reduced to wiring | agent-service 8,125 | XL (about 3,000 after the rest moved) | all of the above | Yes: last |
+
+Stores (agent-store 2,221, routine-store 1,452, agent-tasks 1,161, agent-thread-store 578, agent-waits stores) belong to p4-db. Providers (provider-runtime 4,862 and the accounts files) belong to the providers and claude crates. Live voice, image generation, browser tools and the login flows stay TypeScript until their phase.
+
+What I will do next, in this order: 7a first part (the provider client trait and a whole-turn recorder, because every other piece after it needs that replay), then 6a (compaction runner), then 6b (drain scheduler). I stop at a clean commit when a piece is too large and list what is left here.
