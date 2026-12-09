@@ -64,3 +64,37 @@ The conversation port (the part p4-db's thread storage fills): `begin_conversati
 (`database.appendConversationMessage`), `persist_conversation_changes(input) -> revision` (`persistConversationChanges`),
 `end_conversation_tx(tx, ok)` (commit and publish the snapshot, or roll back), plus `ensure_snapshot`, `sync_mailbox_messages`,
 `emit_conversation` (cache and event side, stays with the app process). Inputs are the JSON the TS passes; see `tests/routine_scheduler.rs`.
+
+## Conversation runtime: the exact storage trait for p4-db (decision of the user: threads in Rust only outside TS save steps)
+
+`ConversationRuntime` (`src/backend/agent/conversation-runtime.ts`) reaches storage through `AgentStore` and `CodeBotDatabase`
+with exactly these calls (counted in the source). A Rust `ConversationRuntime` takes this trait; p4-db implements it on
+`crates/db` (the conversation reads and writes already exist there: `conversation_queries.rs`, `conversation_writer.rs`):
+
+```rust
+pub trait ConversationStore {
+    // AgentStore
+    fn agent(&mut self, agent_id: &str) -> Option<AgentThreadInfo>;            // store.get(agentId): thread_id: Option<String>, updated_at
+    fn owns_thread(&mut self, thread_id: &str) -> bool;                        // store.ownsThread
+    fn ensure_thread_id_now(&mut self, agent_id: &str) -> Res<String>;         // store.ensureThreadIdNow
+    fn restore_thread_identity(&mut self, agent_id: &str, thread_id: Option<&str>, updated_at: &str) -> Res<()>;
+    // CodeBotDatabase (conversation area)
+    fn read_conversation_page_latest(&mut self, agent_id: &str, thread_id: Option<&str>, limit: usize) -> Res<ConversationPage>; // readConversationPage(.., {type:"latest"}, 100)
+    fn deleted_conversation_message_ids(&mut self, thread_id: &str) -> Res<Vec<String>>;
+    fn changed_conversation_messages(&mut self, thread_id: &str, messages: &[Value]) -> Res<Vec<Value>>;
+    fn persist_conversation_changes(&mut self, input: &Value) -> Res<i64>;     // revision
+    fn persist_streaming_message(&mut self, input: &Value) -> Res<i64>;
+    fn in_transaction(&mut self) -> bool;                                      // connection.isTransaction (idle eviction waits while true)
+}
+```
+Guard rule: `in_transaction()` is true between `begin_conversation_tx` and `end_conversation_tx` of the scheduler ports above. While it
+is true the implementation must not call Rust-owned writers; it answers from the TS connection (p4-db rule "threads go to Rust only
+outside TS save steps"). Every method above is one of the endpoints p4-db already routes behind `CODEBOT_RUST_DB_THREADS`, so the
+guard applies unchanged; no new endpoint is needed except `ensure_thread_id_now` / `restore_thread_identity` / `owns_thread`
+(AgentStore thread identity), which `crates/db` `roster.rs` has in some form. Please confirm which names to use.
+
+What the runtime crate has of `ConversationRuntime` now: `thread_registry.rs` (bind and load tables, routine sessions; no storage
+needed) and `conversation_order.rs` (message sorting). What is left (needs the trait above plus a Rust design decision, see
+`p4-runtime.md`): the snapshot cache (`snapshot`, `setSnapshot`, `ensureSnapshot`, execution snapshots, `emitConversation` with
+change detection and signatures), the cache byte budget and idle eviction, `forgetDeletedMessage`, `forgetAgent`'s snapshot part,
+and the two transaction wrappers `withConversationTransaction` / `withThreadTransaction`.
