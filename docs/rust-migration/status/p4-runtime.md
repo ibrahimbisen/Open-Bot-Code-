@@ -338,3 +338,11 @@ Done so far (steps 1 to 4 of the plan, and the scheduler): plan continuation, co
 Stores (agent-store 2,221, routine-store 1,452, agent-tasks 1,161, agent-thread-store 578, agent-waits stores) belong to p4-db. Providers (provider-runtime 4,862 and the accounts files) belong to the providers and claude crates. Live voice, image generation, browser tools and the login flows stay TypeScript until their phase.
 
 What I will do next, in this order: 7a first part (the provider client trait and a whole-turn recorder, because every other piece after it needs that replay), then 6a (compaction runner), then 6b (drain scheduler). I stop at a clean commit when a piece is too large and list what is left here.
+
+## Twenty-eighth pass: turn lifecycle decision core (7a, first slice)
+
+Done: `crates/runtime/src/turn_core.rs`. Port of the continuation decision of `TurnLifecycle.continuesAfterProviderExit` (`#planContinues`, `#mayContinue`) and `isStreamingDelta`, built against the trait `TurnDecisionPorts` (plan limit, answersRequestOf, turnStopped, hasOpenWait, hasAttentionFor, laneQueuedIds, getDelivery). Recorder `tools/record-turn-core.ts` runs the real `TurnLifecycle` with logging fakes (200 scenarios, 15 continue, fixture 70 KB); `tests/turn_core.rs` replays and compares the whole call log, so the order of the checks is covered.
+
+Left of 7a (about 4,300 lines): the notification handlers (turn/started, item/*, turn/completed), the turn start and finish path, traces, finish check, the provider event translation. A whole-turn recorder (real TurnLifecycle with 14 option deps, real ConversationRuntime) is the next step and is the largest piece; it needs the provider client API below.
+
+Provider API need (for the providers and claude owners): Rust has no common event stream like TS `AgentClient` (`request(method, params)`, `notify`, `respond`, `on` notification/request/diagnostic, `once` exit, capability members). claude exposes `ClaudeSession` with `Event`/`next_event`; providers expose `rpc::Incoming`. Needed: one trait (or enum) with `request`, `notify`, `respond`, a single ordered stream of notifications, server requests, diagnostics and exit, plus the capability flags, so the turn loop can be written once and replayed from recorded event streams.
