@@ -103,7 +103,9 @@ describe.skipIf(!built || !hasChrome)("download limits of hosted tabs against th
     await vi.waitFor(() => expect(s.log).toContain("TOO LARGE"), { timeout: 20_000 });
     expect(s.canceled).toHaveLength(1);
     const guid = s.canceled[0] ?? "";
-    await vi.waitFor(() => expect(downloadEvents(s.events, guid).some((e) => e.kind === "download" && e.state === "canceled")).toBe(true));
+    await vi.waitFor(() =>
+      expect(downloadEvents(s.events, guid).some((e) => e.kind === "download" && e.state === "canceled")).toBe(true),
+    );
     // The server's stream was closed by the browser and the active count is back to zero.
     await vi.waitFor(() => expect(s.open.size).toBe(0), { timeout: 10_000 });
     expect(s.active()).toBe(0);
@@ -114,17 +116,22 @@ describe.skipIf(!built || !hasChrome)("download limits of hosted tabs against th
 
   it("refuses the fifth active download and cancels it; the other four keep going", async () => {
     const s = await setup({ maxActive: 4, maxBytes: 1024 * 1024 * 1024 });
-    for (const name of ["a", "b", "c", "d"]) await s.host.navigate(s.tabId, `${s.base}/${name}`, "load", 10_000).catch(() => undefined);
+    for (const name of ["a", "b", "c", "d"])
+      await s.host.navigate(s.tabId, `${s.base}/${name}`, "load", 10_000).catch(() => undefined);
     await vi.waitFor(() => expect(s.active()).toBe(4), { timeout: 20_000 });
     await s.host.navigate(s.tabId, `${s.base}/e`, "load", 10_000).catch(() => undefined);
-    await vi.waitFor(() =>
-      expect(s.log).toContain(
-        "Download refused: 4 downloads are already in progress. No file was saved. Try again when one is done.",
-      ),
-    { timeout: 20_000 });
+    await vi.waitFor(
+      () =>
+        expect(s.log).toContain(
+          "Download refused: 4 downloads are already in progress. No file was saved. Try again when one is done.",
+        ),
+      { timeout: 20_000 },
+    );
     expect(s.canceled).toHaveLength(1);
     const guid = s.canceled[0] ?? "";
-    await vi.waitFor(() => expect(downloadEvents(s.events, guid).some((e) => e.kind === "download" && e.state === "canceled")).toBe(true));
+    await vi.waitFor(() =>
+      expect(downloadEvents(s.events, guid).some((e) => e.kind === "download" && e.state === "canceled")).toBe(true),
+    );
     // Four streams are still open, the refused one is closed.
     await vi.waitFor(() => expect(s.open.size).toBe(4), { timeout: 10_000 });
     expect(s.active()).toBe(4);

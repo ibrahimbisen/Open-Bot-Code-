@@ -674,7 +674,8 @@ export class ViewerViewports {
       }
       const base = this.#base;
       this.#base = null;
-      if (base?.width != null && base.height != null) await this.#host.setViewport(tabId, base.width, base.height, base.scale ?? 1);
+      if (base?.width != null && base.height != null)
+        await this.#host.setViewport(tabId, base.width, base.height, base.scale ?? 1);
       else await this.#host.viewportClear(tabId);
     } catch {
       // The tab is gone or the host stopped: nothing to restore.
@@ -1059,9 +1060,9 @@ async function prepareHostedSecret(
   const firstInput = inputTargets[0];
   let companionFingerprint: string | undefined;
   if (singlePassword && firstInput && !kinds[0]?.password) {
-    const value = await call(firstInput, SECRET_FINGERPRINT_FUNCTION, [], { through: SECRET_HIDDEN_PASSWORD_FUNCTION }).catch(
-      () => undefined,
-    );
+    const value = await call(firstInput, SECRET_FINGERPRINT_FUNCTION, [], {
+      through: SECRET_HIDDEN_PASSWORD_FUNCTION,
+    }).catch(() => undefined);
     if (typeof value === "string") companionFingerprint = value;
   }
   if (submission === "enter" && hiddenPasswords.at(-1))
@@ -1098,7 +1099,8 @@ async function prepareHostedSecret(
       const companion = companionFingerprint !== undefined && firstInput !== undefined ? firstInput : undefined;
       if (vault && companion) {
         const through = { through: SECRET_HIDDEN_PASSWORD_FUNCTION };
-        if ((await call(companion, SECRET_FINGERPRINT_FUNCTION, [], through)) !== companionFingerprint) throw changedTarget();
+        if ((await call(companion, SECRET_FINGERPRINT_FUNCTION, [], through)) !== companionFingerprint)
+          throw changedTarget();
         const text = values[0];
         if (text === undefined || values.length !== 1) throw changedTarget();
         await writeHidden(companion, text, SECRET_HIDDEN_PASSWORD_FUNCTION);
@@ -1124,7 +1126,8 @@ async function prepareHostedSecret(
       } else if (submission === "enter") {
         const last = inputTargets.at(-1);
         if (!last) throw changedTarget();
-        if ((await call(last, SECRET_FINGERPRINT_FUNCTION)) !== fingerprints[inputTargets.length - 1]) throw changedTarget();
+        if ((await call(last, SECRET_FINGERPRINT_FUNCTION)) !== fingerprints[inputTargets.length - 1])
+          throw changedTarget();
         await call(last, "function() { return true; }", [], { focus: true });
         onSubmitSent();
         await route.host.press(tabId, "Enter");
@@ -1134,7 +1137,9 @@ async function prepareHostedSecret(
         const why = secureInputFailure(error);
         return Effect.fail(
           browserFailure(
-            new Error(`Secure authentication could not be completed.${why ? ` ${why}` : ""} Take over to check the page.`),
+            new Error(
+              `Secure authentication could not be completed.${why ? ` ${why}` : ""} Take over to check the page.`,
+            ),
           ),
         );
       }),

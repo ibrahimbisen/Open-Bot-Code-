@@ -16,6 +16,7 @@ pub mod hosted_site;
 pub mod routines;
 pub mod host;
 pub mod mailbox_projection;
+pub mod channel_writes;
 pub mod channels;
 pub mod mcp;
 pub mod memory;

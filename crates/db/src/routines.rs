@@ -1484,7 +1484,7 @@ pub const METHODS: &[&str] = &[
     "markPausedByRun", "importRuns", "skipMissed", "save", "receiveWebhook", "createRun", "attachHandle", "updateRunStatus", "skipOccurrences", "recordMissed",
 ];
 
-fn delete_history(conn: &rusqlite::Connection, aggregate_type: &str, ids: &[String]) -> Result<()> {
+pub(crate) fn delete_history(conn: &rusqlite::Connection, aggregate_type: &str, ids: &[String]) -> Result<()> {
     if ids.is_empty() {
         return Ok(());
     }

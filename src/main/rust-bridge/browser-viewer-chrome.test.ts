@@ -67,7 +67,17 @@ async function start(): Promise<Fixture> {
 }
 
 const move = (x: number, y: number) =>
-  ({ type: "pointer", action: "move", x, y, button: "left", clickCount: 0, deltaX: 0, deltaY: 0, modifiers: 0 }) as const;
+  ({
+    type: "pointer",
+    action: "move",
+    x,
+    y,
+    button: "left",
+    clickCount: 0,
+    deltaX: 0,
+    deltaY: 0,
+    modifiers: 0,
+  }) as const;
 
 describe.skipIf(!built || !hasChrome)("remote viewer extras of a hosted page against the real host", () => {
   it("reports the cursor shape under the pointer while someone watches, only changes", async () => {
@@ -117,7 +127,13 @@ describe.skipIf(!built || !hasChrome)("remote viewer extras of a hosted page aga
     const engine = routeEngine(stub as unknown as BrowserCdpEngine, route);
     const stop = await Effect.runPromise(
       engine.startScreencast(
-        { quality: 50, maxWidth: 800, maxHeight: 600, viewport: { width: 500, height: 400 }, onPageCopy: (text) => copies.push(text) },
+        {
+          quality: 50,
+          maxWidth: 800,
+          maxHeight: 600,
+          viewport: { width: 500, height: 400 },
+          onPageCopy: (text) => copies.push(text),
+        },
         () => {},
       ),
     );
@@ -137,7 +153,10 @@ describe.skipIf(!built || !hasChrome)("remote viewer extras of a hosted page aga
     // biome-ignore lint/nursery/noUnsafeTypeAssertion: a stub with the engine methods the route reads.
     const otherEngine = routeEngine(stub as unknown as BrowserCdpEngine, otherRoute);
     const stopOther = await Effect.runPromise(
-      otherEngine.startScreencast({ quality: 50, maxWidth: 800, maxHeight: 600, viewport: { width: 321, height: 222 } }, () => {}),
+      otherEngine.startScreencast(
+        { quality: 50, maxWidth: 800, maxHeight: 600, viewport: { width: 321, height: 222 } },
+        () => {},
+      ),
     );
     expect((await current.host.evaluate(other, "innerWidth + 'x' + innerHeight")).value).toBe("321x222");
     await Effect.runPromise(stopOther());

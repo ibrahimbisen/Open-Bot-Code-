@@ -47,11 +47,15 @@ describe.skipIf(!built || !hasChrome)("waits of a hosted tab while it navigates 
       // Two names for the same server are two sites: every round swaps the page's process.
       const name = round % 2 === 0 ? "127.0.0.1" : "localhost";
       const url = `http://${name}:${port}/${round}`;
-      const navigation = host.navigate(tabId, url, "load", 15_000).catch((error: unknown) => failures.push(String(error)));
+      const navigation = host
+        .navigate(tabId, url, "load", 15_000)
+        .catch((error: unknown) => failures.push(String(error)));
       await host
         .waitFor(tabId, { text: `page-marker-${round}` }, 10_000)
         .catch((error: unknown) => failures.push(`waitFor ${round}: ${String(error)}`));
-      await host.waitFor(tabId, { url: `/${round}`, state: "load" }, 10_000).catch((error: unknown) => failures.push(`waitFor url ${round}: ${String(error)}`));
+      await host
+        .waitFor(tabId, { url: `/${round}`, state: "load" }, 10_000)
+        .catch((error: unknown) => failures.push(`waitFor url ${round}: ${String(error)}`));
       await navigation;
     }
     // The page starts its own navigation (a form submit does the same) while the wait reads the document state.

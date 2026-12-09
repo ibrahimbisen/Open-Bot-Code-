@@ -124,9 +124,9 @@ import type { BrowserProxyConnection } from "./browser-profiles/browser-proxy-st
 import { BrowserRecorder, recordingFrameSize } from "./browser-recorder";
 import {
   cookieBannerRoute,
+  type HostedViewerState,
   hostNavigation,
   popupRefusal,
-  type HostedViewerState,
   type RustPageHostPort,
   type RustPagesOptions,
   routeEngine,
@@ -2576,8 +2576,7 @@ export class BrowserHost {
           Effect.andThen(
             this.#enqueue(
               tab.id,
-              (current) =>
-                current.secret === protection ? this.#loadBlank(current) : Effect.void,
+              (current) => (current.secret === protection ? this.#loadBlank(current) : Effect.void),
               true,
             ),
           ),
@@ -4317,7 +4316,8 @@ export class BrowserHost {
         const set = listeners(this.#hostedCursorListeners);
         set.add(listener);
         const hosted = this.#pageHostById(tabId);
-        if (set.size === 1 && hosted) hosted.host.cursorWatch(hosted.hostTabId, true).catch(this.#hostError("cursorWatch"));
+        if (set.size === 1 && hosted)
+          hosted.host.cursorWatch(hosted.hostTabId, true).catch(this.#hostError("cursorWatch"));
         return () => {
           set.delete(listener);
           const now = this.#pageHostById(tabId);

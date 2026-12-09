@@ -98,6 +98,7 @@ import {
 } from "./browser-fill-fields";
 import { describeBrowserTarget, stopLoadingAndWait, waitForLoading } from "./browser-navigation";
 import { guardedPress } from "./browser-press-guard";
+import { createFramePacer } from "./browser-screencast-pacing";
 import {
   SECRET_BUTTON_READY_FUNCTION,
   SECRET_ENTER_VALID_FUNCTION,
@@ -109,7 +110,6 @@ import {
   SECRET_TARGET_FUNCTION,
   SECRET_WRITE_HIDDEN_FUNCTION,
 } from "./browser-secret-fields";
-import { createFramePacer } from "./browser-screencast-pacing";
 import { probeSettle, SETTLE_BUSY_WAIT_MS, SETTLE_RESERVE_MS, waitForSettle } from "./browser-settle";
 import { CLICK_READ_TIMEOUT_MS, readClickTarget } from "./browser-user-click";
 import { onceContentsClose } from "./electron-typings";
@@ -4174,7 +4174,6 @@ const waitForDomQuietAcrossTargets = Effect.fn("Browser.waitForDomQuietAcrossTar
     return yield* browserFailure(new Error("DOM did not become quiet."));
   }
 });
-
 
 export function documentIdFunctionDeclaration(): string {
   return `function() {

@@ -33,12 +33,15 @@ function fakeHost(overrides: { target?: unknown; scan?: boolean; fingerprints?: 
   const nodeCall: RustPageHostPort["nodeCall"] = (_tab, target, declaration, args = [], options = {}) => {
     calls.push(["nodeCall", target, declaration.slice(0, 40), args, options]);
     if (declaration === SECRET_TARGET_FUNCTION) return Promise.resolve({ value: overrides.target ?? "https://a.test" });
-    if (declaration.includes("DOCUMENT") || declaration.includes("documentNode")) return Promise.resolve({ value: "doc-1" });
-    if (declaration === SECRET_FINGERPRINT_FUNCTION) return Promise.resolve({ value: prints.shift() ?? '["input","password"]' });
+    if (declaration.includes("DOCUMENT") || declaration.includes("documentNode"))
+      return Promise.resolve({ value: "doc-1" });
+    if (declaration === SECRET_FINGERPRINT_FUNCTION)
+      return Promise.resolve({ value: prints.shift() ?? '["input","password"]' });
     if (declaration === SECRET_KIND_FUNCTION)
       return Promise.resolve({ value: { password: true, oneTimeCode: false, hiddenPassword: false, network: true } });
     if (declaration === SECRET_ENTER_VALID_FUNCTION) return Promise.resolve({ value: true });
-    if (declaration === SECRET_SELECT_FUNCTION || declaration === SECRET_BUTTON_READY_FUNCTION) return Promise.resolve({ value: null });
+    if (declaration === SECRET_SELECT_FUNCTION || declaration === SECRET_BUTTON_READY_FUNCTION)
+      return Promise.resolve({ value: null });
     if (declaration === SECRET_SCAN_FUNCTION) return Promise.resolve({ value: overrides.scan ?? false });
     return Promise.resolve({ value: true });
   };
@@ -192,7 +195,7 @@ describe("secure typing of a hosted page with a fake host", () => {
     entry.hide(PASSWORD, true);
     expect(remembered).toEqual([`true:${PASSWORD.length}`]);
     // The next call through the route waits for the host to know the secret.
-    await Effect.runPromise(engine.pageAnswers());
+    await Effect.runPromise(engine.pageStatus());
     expect(order.slice(-2)).toEqual(["documentSecret:start", "documentSecret:done"]);
   });
 

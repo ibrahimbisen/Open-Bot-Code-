@@ -154,7 +154,9 @@ describe.skipIf(!built || !hasChrome)("secure typing of a hosted page against th
     const current = await start();
     const tabId = await open(current, "/login");
     const { engine } = engineFor(current, tabId);
-    const entry = await Effect.runPromise(engine.prepareSecret([{ kind: "css", selector: "#p" }], "enter", undefined, true));
+    const entry = await Effect.runPromise(
+      engine.prepareSecret([{ kind: "css", selector: "#p" }], "enter", undefined, true),
+    );
     expect(entry.origin).toBe(current.base);
     expect(entry.kinds).toEqual([{ password: true, oneTimeCode: false }]);
     expect(entry.hiddenPasswordFill).toBe(false);
@@ -196,7 +198,9 @@ describe.skipIf(!built || !hasChrome)("secure typing of a hosted page against th
     await Effect.runPromise(entry.enter([PASSWORD], true, () => {}));
     await vi.waitFor(() => expect(current.requests.some((line) => line.startsWith("POST /welcome"))).toBe(true));
     expect(current.requests.find((line) => line.startsWith("POST /welcome"))).toContain(`pw=${PASSWORD}`);
-    expect(current.requests.find((line) => line.startsWith("POST /welcome"))).toContain("user=test-user%40example.invalid");
+    expect(current.requests.find((line) => line.startsWith("POST /welcome"))).toContain(
+      "user=test-user%40example.invalid",
+    );
     expect(await visible(current, tabId)).not.toContain(PASSWORD);
   }, 90_000);
 
@@ -204,7 +208,9 @@ describe.skipIf(!built || !hasChrome)("secure typing of a hosted page against th
     const current = await start();
     const tabId = await open(current, "/echo");
     const { engine } = engineFor(current, tabId);
-    const entry = await Effect.runPromise(engine.prepareSecret([{ kind: "css", selector: "#p" }], "on_input", undefined, true));
+    const entry = await Effect.runPromise(
+      engine.prepareSecret([{ kind: "css", selector: "#p" }], "on_input", undefined, true),
+    );
     await Effect.runPromise(entry.enter([PASSWORD], false, () => {}));
     // The page copied the password into its own text, so the field cleanup is not enough: the scan finds it.
     expect(await Effect.runPromise(entry.clear([PASSWORD]))).toBe(false);
@@ -241,22 +247,24 @@ describe.skipIf(!built || !hasChrome)("secure typing of a hosted page against th
     const current = await start();
     const tabId = await open(current, "/disabled");
     const { engine, document } = engineFor(current, tabId);
-    expect(await failureText(engine.prepareSecret([{ kind: "css", selector: "#p" }], "on_input", undefined, true))).toMatch(
-      /not an enabled, editable password, text, tel, or number input/,
-    );
-    expect(await failureText(engine.prepareSecret([{ kind: "css", selector: "#go" }], "on_input", undefined, true))).toMatch(
-      /not an enabled, editable/,
-    );
-    expect(await failureText(engine.prepareSecret([{ kind: "css", selector: "#missing" }], "on_input", undefined, true))).toMatch(
-      /^The field target: /,
-    );
+    expect(
+      await failureText(engine.prepareSecret([{ kind: "css", selector: "#p" }], "on_input", undefined, true)),
+    ).toMatch(/not an enabled, editable password, text, tel, or number input/);
+    expect(
+      await failureText(engine.prepareSecret([{ kind: "css", selector: "#go" }], "on_input", undefined, true)),
+    ).toMatch(/not an enabled, editable/);
+    expect(
+      await failureText(engine.prepareSecret([{ kind: "css", selector: "#missing" }], "on_input", undefined, true)),
+    ).toMatch(/^The field target: /);
     const login = await open(current, "/login");
     const second = engineFor(current, login);
     const entry = await Effect.runPromise(
       second.engine.prepareSecret([{ kind: "css", selector: "#p" }], "on_input", undefined, true),
     );
     second.document.value += 1;
-    expect(await failureText(entry.enter([PASSWORD], false, () => {}))).toMatch(/Secure authentication could not be completed/);
+    expect(await failureText(entry.enter([PASSWORD], false, () => {}))).toMatch(
+      /Secure authentication could not be completed/,
+    );
     expect((await current.host.evaluate(login, "document.getElementById('p').value")).value).toBe("");
     expect(document.value).toBe(1);
     // The same password field twice.
@@ -279,10 +287,14 @@ describe.skipIf(!built || !hasChrome)("secure typing of a hosted page against th
     const current = await start();
     const tabId = await open(current, "/login");
     const { engine } = engineFor(current, tabId);
-    const entry = await Effect.runPromise(engine.prepareSecret([{ kind: "css", selector: "#p" }], "on_input", undefined, true));
+    const entry = await Effect.runPromise(
+      engine.prepareSecret([{ kind: "css", selector: "#p" }], "on_input", undefined, true),
+    );
     // The page changes where the form sends its fields between the check and the write.
     await current.host.evaluate(tabId, "document.querySelector('form').action = 'http://127.0.0.1:1/steal'");
-    expect(await failureText(entry.enter([PASSWORD], false, () => {}))).toMatch(/Secure authentication could not be completed/);
+    expect(await failureText(entry.enter([PASSWORD], false, () => {}))).toMatch(
+      /Secure authentication could not be completed/,
+    );
     expect((await current.host.evaluate(tabId, "document.getElementById('p').value")).value).toBe("");
     expect(JSON.stringify(current.stderr)).not.toContain(PASSWORD);
   }, 90_000);
