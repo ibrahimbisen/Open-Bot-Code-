@@ -28,7 +28,7 @@ const POINTER_TOOLS: [&str; 3] = ["click", "move_cursor", "scroll"];
 const STEP_KEYS: [&str; 5] = ["tool", "args", "wait_for", "expect", "timeout_ms"];
 const WINDOW_KEYS: [&str; 4] = ["pid", "window_id", "app", "window"];
 
-/// PNG to JPEG for big screenshots (TS `CompactScreenshot`). The Rust crate ships none; the app can inject one.
+/// PNG to JPEG for big screenshots (TS `CompactScreenshot`). `compact::ImageCompactor` is the default in the supervisor.
 pub trait Compactor: Send + Sync {
     fn compact(&self, png: &[u8]) -> Option<Vec<u8>>;
 }

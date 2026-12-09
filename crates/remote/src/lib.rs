@@ -10,6 +10,7 @@
 //! The host pushes `remote` events and takes new methods by name, so these can be added without changing callers.
 
 pub mod api;
+pub mod compact;
 pub mod cua;
 pub mod daemon;
 pub mod host;

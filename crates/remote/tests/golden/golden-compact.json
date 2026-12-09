@@ -1,0 +1,185 @@
+{
+ "recordedWith": "Electron nativeImage via real compactScreenshot (src/main/agent-image-fit.ts)",
+ "quality": 85,
+ "files": {
+  "noise-rgb-300x250": "noise-rgb-300x250.png",
+  "gradient-rgb-120x80": "gradient-rgb-120x80.png",
+  "alpha-rgba-64x64": "alpha-rgba-64x64.png",
+  "gray-50x50": "gray-50x50.png",
+  "gray-alpha-40x40": "gray-alpha-40x40.png",
+  "rgb16-32x32": "rgb16-32x32.png",
+  "palette-48x48": "palette-48x48.png",
+  "flat-64x64": "flat-64x64.png",
+  "corrupt-data": "corrupt-data.png",
+  "truncated-header": "truncated-header.png",
+  "not-png-jpeg-magic": "not-png-jpeg-magic.bin",
+  "too-many-pixels-header": "too-many-pixels-header.png"
+ },
+ "cases": {
+  "noise-rgb-300x250": {
+   "pngBytes": 221606,
+   "jpeg": {
+    "bytes": 43886,
+    "sof": {
+     "height": 250,
+     "width": 300
+    },
+    "decodedSize": {
+     "width": 300,
+     "height": 250
+    },
+    "mean": [
+     127.98734666666667,
+     128.03326666666666,
+     127.41210666666667
+    ],
+    "startsWithSoi": true
+   }
+  },
+  "gradient-rgb-120x80": {
+   "pngBytes": 26007,
+   "jpeg": {
+    "bytes": 1721,
+    "sof": {
+     "height": 80,
+     "width": 120
+    },
+    "decodedSize": {
+     "width": 120,
+     "height": 80
+    },
+    "mean": [
+     118.981875,
+     118.51364583333333,
+     129.81510416666666
+    ],
+    "startsWithSoi": true
+   }
+  },
+  "alpha-rgba-64x64": {
+   "pngBytes": 10444,
+   "jpeg": {
+    "bytes": 1714,
+    "sof": {
+     "height": 64,
+     "width": 64
+    },
+    "decodedSize": {
+     "width": 64,
+     "height": 64
+    },
+    "mean": [
+     125.12744140625,
+     54.851806640625,
+     78.07763671875
+    ],
+    "startsWithSoi": true
+   }
+  },
+  "gray-50x50": {
+   "pngBytes": 2618,
+   "jpeg": {
+    "bytes": 1681,
+    "sof": {
+     "height": 50,
+     "width": 50
+    },
+    "decodedSize": {
+     "width": 50,
+     "height": 50
+    },
+    "mean": [
+     129.1044,
+     129.1044,
+     129.1044
+    ],
+    "startsWithSoi": true
+   }
+  },
+  "gray-alpha-40x40": {
+   "pngBytes": 2725,
+   "jpeg": {
+    "bytes": 899,
+    "sof": {
+     "height": 40,
+     "width": 40
+    },
+    "decodedSize": {
+     "width": 40,
+     "height": 40
+    },
+    "mean": [
+     81.2025,
+     81.2025,
+     81.2025
+    ],
+    "startsWithSoi": true
+   }
+  },
+  "rgb16-32x32": {
+   "pngBytes": 3974,
+   "jpeg": {
+    "bytes": 857,
+    "sof": {
+     "height": 32,
+     "width": 32
+    },
+    "decodedSize": {
+     "width": 32,
+     "height": 32
+    },
+    "mean": [
+     120.6171875,
+     120.6171875,
+     120.6171875
+    ],
+    "startsWithSoi": true
+   }
+  },
+  "palette-48x48": {
+   "pngBytes": 140,
+   "jpeg": null
+  },
+  "flat-64x64": {
+   "pngBytes": 133,
+   "jpeg": null
+  },
+  "corrupt-data": {
+   "pngBytes": 26007,
+   "jpeg": null
+  },
+  "truncated-header": {
+   "pngBytes": 20,
+   "jpeg": null
+  },
+  "not-png-jpeg-magic": {
+   "pngBytes": 44,
+   "jpeg": null
+  },
+  "too-many-pixels-header": {
+   "pngBytes": 133,
+   "jpeg": null
+  }
+ },
+ "tap": {
+  "noise-rgb-300x250": {
+   "answerBase64Chars": 295476,
+   "line": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"image\",\"mimeType\":\"image/jpeg\",\"data\":\"<jpeg>\"},{\"type\":\"text\",\"text\":\"shot\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"w\\\":1}\"}],\"structuredContent\":{\"w\":1}}}\n",
+   "unchanged": false,
+   "jpeg": {
+    "bytes": 43886,
+    "decodedSize": {
+     "width": 300,
+     "height": 250
+    },
+    "startsWithSoi": true
+   }
+  },
+  "corrupt-data-padded": {
+   "answerBase64Chars": 301344,
+   "line": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"image\",\"mimeType\":\"image/png\",\"data\":\"<png>\"},{\"type\":\"text\",\"text\":\"shot\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"w\\\":1}\"}],\"structuredContent\":{\"w\":1}}}\n",
+   "unchanged": false,
+   "jpeg": null
+  }
+ }
+}

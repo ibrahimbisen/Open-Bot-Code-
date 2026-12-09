@@ -29,5 +29,8 @@ rand = "0.9"
 base64 = "0.22"
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 
+# PNG to JPEG for Computer Use screenshots (replaces Electron nativeImage). Only the two codecs, no rayon/exr/etc.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+
 [dev-dependencies]
 tempfile = "3"

@@ -40,7 +40,7 @@ pub struct Options {
     pub stop_grace: Duration,
     /// Force `delivery_mode: foreground` in the tap (Linux without a separate agent display).
     pub foreground_input: bool,
-    /// PNG to JPEG for big screenshots; none by default.
+    /// PNG to JPEG for big screenshots; `ImageCompactor` by default (TS `compactScreenshot`), `None` leaves PNG.
     pub compactor: Option<Arc<dyn Compactor>>,
 }
 
@@ -61,7 +61,7 @@ impl Options {
             recheck_stable: Duration::from_millis(cua::RECHECK_STABLE_MS),
             stop_grace: Duration::from_millis(3_000),
             foreground_input: false,
-            compactor: None,
+            compactor: Some(Arc::new(crate::compact::ImageCompactor)),
         }
     }
 }
