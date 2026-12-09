@@ -4204,7 +4204,7 @@ const SECRET_SCAN_FUNCTION = `function(secret) {
   return walk(document);
 }`;
 
-function documentIdFunctionDeclaration(): string {
+export function documentIdFunctionDeclaration(): string {
   return `function() {
     const documentNode = this.nodeType === Node.DOCUMENT_NODE ? this : this.ownerDocument;
     if (!documentNode) return null;
@@ -4218,7 +4218,7 @@ function documentIdFunctionDeclaration(): string {
   }`;
 }
 
-function documentIdsExpression(documentIds: string[]): string {
+export function documentIdsExpression(documentIds: string[]): string {
   return `(() => {
     const key = ${JSON.stringify(DOCUMENT_ID_PROPERTY)};
     const wanted = new Set(${JSON.stringify(documentIds)});

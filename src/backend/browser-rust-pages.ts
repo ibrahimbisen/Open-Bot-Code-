@@ -3,9 +3,10 @@
 // Proxy: for a tab that has a host tab the page operations below go to `host.*`, everything else (and every tab without a
 // host tab) is the unchanged Electron engine. One dispatch point, no change to the tool layer.
 //
-// What is NOT covered (the host takes refs and points only, see status/p4-core.md "Tenth round"): css/role/text targets,
-// element screenshots, press/scroll with a target, hover on a point, dialogs, card/secret fill, user-visible view.
+// Targets of every kind (ref, css, role, text, point), time limits, typing mode/submit, host waits and element
+// screenshots go to the host. NOT covered: dialogs, secret/password fill (refused).
 
+import { stat } from "node:fs/promises";
 import type {
   BrowserActionHistoryEntry,
   BrowserDiagnosticEntry,
@@ -39,7 +40,13 @@ import type {
   SnapshotContext,
   SnapshotReadResult,
 } from "./browser-cdp";
+import { documentIdFunctionDeclaration, documentIdsExpression } from "./browser-cdp";
 import { type BrowserOperationError, browserCall, browserFailure } from "./browser-effects";
+import {
+  BrowserFillFieldsFailure,
+  type BrowserFillFieldsProgress,
+  FILL_FIELD_STATE_FUNCTION,
+} from "./browser-fill-fields";
 import { createFramePacer } from "./browser-screencast-pacing";
 import type { VaultCardSecret } from "./vault-items";
 
@@ -67,6 +74,8 @@ export type RustPageHostPort = Pick<
   | "select"
   | "drag"
   | "uploadFiles"
+  | "resolveTarget"
+  | "waitFor"
   | "evaluate"
   | "screenshot"
   | "pageContains"
@@ -122,16 +131,7 @@ export interface RustPageRoute {
   screencast?: RustScreencastPort;
 }
 
-const UNSUPPORTED =
-  "This page runs in the Rust browser and accepts only element refs from the last snapshot (or x/y points) for this action. Take a snapshot and use a ref.";
-
 type ActionDispatch = () => void;
-
-function refOf(target: BrowserTarget | undefined, allowPoint = false): { ref: string } | { x: number; y: number } {
-  if (target?.kind === "ref") return { ref: target.ref };
-  if (allowPoint && target?.kind === "point") return { x: target.x, y: target.y };
-  throw new Error(UNSUPPORTED);
-}
 
 const MODIFIER_BITS: Record<string, number> = { Alt: 1, Control: 2, Meta: 4, Shift: 8 };
 
@@ -142,7 +142,25 @@ export function modifierMask(modifiers: readonly string[] | undefined): number {
 }
 
 function checkDeadline(deadline: number | undefined): void {
-  if (deadline !== undefined && Date.now() >= deadline) throw new Error("Browser operation timed out.");
+  if (deadline !== undefined && Date.now() >= deadline) throw new Error("Browser wait condition timed out.");
+}
+
+/** The time limit of a host action: what is left of the TS operation deadline (the host default applies without one). */
+export function timeoutOf(deadline: number | undefined): { timeoutMs?: number } {
+  return deadline === undefined ? {} : { timeoutMs: Math.max(1, deadline - Date.now()) };
+}
+
+function waitState(state: string | undefined): "load" | "domcontentloaded" | "dom-quiet" | undefined {
+  if (state === undefined || state === "") return undefined;
+  if (state === "load" || state === "domcontentloaded" || state === "dom-quiet") return state;
+  throw new Error(`Unknown wait state: ${state}.`);
+}
+
+/** The TS upload limits (`BrowserCdpEngine.uploadFiles`): 1 to 10 paths, 64 KB of arguments. */
+function checkUploadPaths(paths: string[]): string[] {
+  if (paths.length === 0 || paths.length > 10) throw new Error("Upload requires between 1 and 10 files.");
+  if (Buffer.byteLength(JSON.stringify(paths)) > 64 * 1024) throw new Error("Upload path arguments exceed 64 KB.");
+  return paths;
 }
 
 export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): BrowserCdpEngine {
@@ -170,6 +188,16 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
       yield* call(run);
     });
   const fail = (error: unknown) => Effect.fail(browserFailure(error));
+  /** TS `#identifyUploadTargetEffect`: the random id of the input's document and `documentId:backendNodeId`. */
+  const uploadDocumentIds = new Set<string>();
+  const uploadAssignment = async (tabId: string, target: BrowserTarget) => {
+    const resolved = await route.host.resolveTarget(tabId, target);
+    if (resolved.backendNodeId === null) throw new Error("Unable to identify the upload document.");
+    const { value } = await route.host.nodeCall(tabId, target, documentIdFunctionDeclaration());
+    if (typeof value !== "string") throw new Error("Unable to identify the upload document.");
+    uploadDocumentIds.add(value);
+    return { inputId: `${value}:${resolved.backendNodeId}`, documentId: value };
+  };
   // The host runs every request in its own task: input of a viewer goes one call at a time, in order.
   let inputChain: Promise<unknown> = Promise.resolve();
   const inOrder = <A>(run: () => Promise<A>): Promise<A> => {
@@ -251,29 +279,22 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
       markDispatched?: ActionDispatch,
     ) =>
       Effect.suspend(() => {
-        let where: { ref: string } | { x: number; y: number };
-        try {
-          where = refOf(target, true);
-        } catch (error) {
-          return fail(error);
-        }
         const extra = {
           ...(options.button ? { button: options.button } : {}),
           ...(options.clickCount ? { clickCount: options.clickCount } : {}),
           ...(options.modifiers?.length ? { modifiers: modifierMask(options.modifiers) } : {}),
         };
-        return action(deadline, markDispatched, (tabId) => route.host.click(tabId, { ...where, ...extra }));
+        return action(deadline, markDispatched, (tabId) =>
+          route.host.click(
+            tabId,
+            target.kind === "point" ? { x: target.x, y: target.y, ...extra } : { target: target },
+            { ...extra, ...timeoutOf(deadline) },
+          ),
+        );
       }),
 
     hover: (target: BrowserTarget, deadline?: number, markDispatched?: ActionDispatch) =>
-      Effect.suspend(() => {
-        try {
-          const { ref } = refOfOnly(target);
-          return action(deadline, markDispatched, (tabId) => route.host.hover(tabId, ref));
-        } catch (error) {
-          return fail(error);
-        }
-      }),
+      action(deadline, markDispatched, (tabId) => route.host.hover(tabId, target, timeoutOf(deadline))),
 
     type: (
       target: BrowserTarget | undefined,
@@ -282,25 +303,17 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
       deadline?: number,
       markDispatched?: ActionDispatch,
     ) =>
-      Effect.suspend(() => {
-        try {
-          const ref = target === undefined ? undefined : refOfOnly(target).ref;
-          return action(deadline, markDispatched, async (tabId) => {
-            await route.host.type(tabId, text, {
-              ...(ref === undefined ? {} : { ref }),
-              clear: ref !== undefined && (options.mode ?? "replace") === "replace",
-            });
-            if (options.submit === true) await route.host.press(tabId, "Enter");
-          });
-        } catch (error) {
-          return fail(error);
-        }
-      }),
+      action(deadline, markDispatched, (tabId) =>
+        route.host.type(tabId, text, {
+          ...(target === undefined ? {} : { target }),
+          mode: options.mode ?? "replace",
+          ...(options.submit === true ? { submit: true } : {}),
+          ...timeoutOf(deadline),
+        }),
+      ),
 
     press: (key: string, target: BrowserTarget | undefined, deadline?: number, markDispatched?: ActionDispatch) =>
-      target === undefined
-        ? action(deadline, markDispatched, (tabId) => route.host.press(tabId, key))
-        : fail(new Error(UNSUPPORTED)),
+      action(deadline, markDispatched, (tabId) => route.host.press(tabId, key, target, timeoutOf(deadline))),
 
     scroll: (
       target: BrowserTarget | undefined,
@@ -309,48 +322,28 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
       deadline?: number,
       markDispatched?: ActionDispatch,
     ) =>
-      Effect.suspend(() => {
-        try {
-          const at = target === undefined ? {} : refOf(target, true);
-          if ("ref" in at) throw new Error(UNSUPPORTED);
-          return action(deadline, markDispatched, (tabId) =>
-            route.host.scroll(tabId, { dx: deltaX, dy: deltaY, ...at }),
-          );
-        } catch (error) {
-          return fail(error);
-        }
-      }),
+      action(deadline, markDispatched, (tabId) =>
+        route.host.scroll(
+          tabId,
+          target === undefined
+            ? { dx: deltaX, dy: deltaY }
+            : target.kind === "point"
+              ? { dx: deltaX, dy: deltaY, x: target.x, y: target.y }
+              : { target, dx: deltaX, dy: deltaY },
+          timeoutOf(deadline),
+        ),
+      ),
 
     selectOption: (target: BrowserTarget, values: string[], deadline?: number, markDispatched?: ActionDispatch) =>
-      Effect.suspend(() => {
-        try {
-          const { ref } = refOfOnly(target);
-          return action(deadline, markDispatched, (tabId) => route.host.select(tabId, ref, values));
-        } catch (error) {
-          return fail(error);
-        }
-      }),
+      action(deadline, markDispatched, (tabId) => route.host.select(tabId, target, values, timeoutOf(deadline))),
 
     setChecked: (target: BrowserTarget, checked: boolean, deadline?: number, markDispatched?: ActionDispatch) =>
-      Effect.suspend(() => {
-        try {
-          const { ref } = refOfOnly(target);
-          return action(deadline, markDispatched, (tabId) => route.host.setChecked(tabId, ref, checked));
-        } catch (error) {
-          return fail(error);
-        }
-      }),
+      action(deadline, markDispatched, (tabId) => route.host.setChecked(tabId, target, checked, timeoutOf(deadline))),
 
     drag: (source: BrowserTarget, target: BrowserTarget, deadline?: number, markDispatched?: ActionDispatch) =>
-      Effect.suspend(() => {
-        try {
-          const from = refOfOnly(source).ref;
-          const to = refOfOnly(target).ref;
-          return action(deadline, markDispatched, (tabId) => route.host.drag(tabId, from, to));
-        } catch (error) {
-          return fail(error);
-        }
-      }),
+      action(deadline, markDispatched, (tabId) => route.host.drag(tabId, source, target, timeoutOf(deadline))),
+
+    resolveUploadTarget: (target: BrowserTarget) => call((tabId) => uploadAssignment(tabId, target)),
 
     uploadFiles: (
       target: BrowserTarget,
@@ -359,19 +352,43 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
       deadline?: number,
       markDispatched?: ActionDispatch,
     ) =>
-      Effect.suspend(() => {
-        try {
-          const { ref } = refOfOnly(target);
-          // The host has no upload assignment ids yet: the ref and the document counter stand in for them.
-          const assignment = { inputId: ref, documentId: String(route.state().document) };
+      Effect.gen(function* () {
+        const checked = yield* Effect.try({ try: () => checkUploadPaths(paths), catch: browserFailure });
+        yield* browserCall(async () => {
+          for (const path of checked) {
+            const info = await stat(path).catch(() => null);
+            if (!info?.isFile()) throw new Error(`Upload file does not exist or is not a regular file: ${path}`);
+          }
+        });
+        let assignment: { inputId: string; documentId: string } | undefined;
+        yield* action(deadline, markDispatched, async (tabId) => {
+          assignment = await uploadAssignment(tabId, target);
           onResolved(assignment);
-          return action(deadline, markDispatched, (tabId) => route.host.uploadFiles(tabId, ref, paths)).pipe(
-            Effect.as(assignment),
-          );
-        } catch (error) {
-          return fail(error);
-        }
+          await route.host.uploadFiles(tabId, target, paths, timeoutOf(deadline));
+        });
+        if (assignment === undefined) return yield* fail(new Error("Unable to identify the upload document."));
+        return assignment;
       }),
+
+    documentIds: () =>
+      call(async (tabId) => {
+        if (uploadDocumentIds.size === 0) return new Set<string>();
+        // The ids live in the page's automation world (like `nodeCall`), so the scan runs there on the root element.
+        const { value } = await route.host.nodeCall(
+          tabId,
+          { kind: "css", selector: "html" },
+          `function() { return ${documentIdsExpression([...uploadDocumentIds])}; }`,
+        );
+        const payload = isDynamicRecord(value) ? value : undefined;
+        const ids = payload?.ids;
+        if (!Array.isArray(ids) || typeof payload?.complete !== "boolean")
+          throw new Error("Browser documents returned invalid identities.");
+        const found = new Set(ids.filter((id): id is string => typeof id === "string"));
+        if (!payload.complete) return new Set(uploadDocumentIds);
+        for (const id of uploadDocumentIds) if (!found.has(id)) uploadDocumentIds.delete(id);
+        return found;
+      }),
+    hasUploadDocuments: () => uploadDocumentIds.size > 0,
 
     evaluate: (
       expression: string,
@@ -391,13 +408,15 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
         return JSON.parse(serialized);
       }),
 
-    screenshot: (target?: BrowserTarget) =>
-      target === undefined
-        ? call(async (tabId) => {
-            const { data } = await route.host.screenshot(tabId, { format: "png" });
-            return route.createImage(Buffer.from(data, "base64"));
-          })
-        : fail(new Error("Element screenshots are not available on this page yet. Take a screenshot of the page.")),
+    screenshot: (target?: BrowserTarget, deadline?: number) =>
+      call(async (tabId) => {
+        const { data } = await route.host.screenshot(tabId, {
+          format: "png",
+          ...(target === undefined ? {} : { target }),
+          ...timeoutOf(deadline),
+        });
+        return route.createImage(Buffer.from(data, "base64"));
+      }),
 
     waitFor: (
       condition: {
@@ -411,18 +430,17 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
       call(async (tabId) => {
         if (inner.revealsCardValue(condition.text, condition.url))
           throw new Error("A wait cannot name a filled card value.");
-        if (condition.target) throw new Error(UNSUPPORTED);
-        const deadline = Date.now() + timeoutMs;
-        if (condition.text) {
-          const { matched } = await route.host.pageContains(tabId, condition.text, Math.max(1, deadline - Date.now()));
-          if (!matched) throw new Error("Browser wait condition timed out.");
-        }
-        while (condition.url) {
-          const { url } = await route.host.location(tabId);
-          if (url.includes(condition.url)) break;
-          if (Date.now() >= deadline) throw new Error("Browser wait condition timed out.");
-          await new Promise((resolve) => setTimeout(resolve, 250));
-        }
+        const state = waitState(condition.state);
+        await route.host.waitFor(
+          tabId,
+          {
+            ...(condition.target === undefined ? {} : { target: condition.target }),
+            ...(condition.text ? { text: condition.text } : {}),
+            ...(condition.url ? { url: condition.url } : {}),
+            ...(state === undefined ? {} : { state }),
+          },
+          timeoutMs,
+        );
       }),
 
     ...(route.screencast ? { startScreencast: screencastOverride(route.screencast, call, route.host) } : {}),
@@ -437,6 +455,14 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
     // Card fill: the same rules and page functions as the Electron engine (browser-card-fill.ts), run through the host.
     fillCard: (targets: BrowserCardTargets, card: VaultCardSecret, policy: CardFillPolicy, deadline: number) =>
       call((tabId) => fillHostedCard(tabId, route, inner, targets, card, policy, deadline)),
+    fillFields: (
+      revision: number,
+      fields: readonly { ref: string; text: string }[],
+      deadline: number,
+      progress: BrowserFillFieldsProgress,
+      checkPolicy: () => void,
+    ) => call((tabId) => fillHostedFields(tabId, route, revision, fields, deadline, progress, checkPolicy)),
+
     // Secure authentication (typed passwords and codes) is not ported to hosted pages yet: the caller falls back to takeover.
     prepareSecret: () =>
       fail(new Error("This page runs in the Rust browser, where secure typing is not available yet.")),
@@ -508,11 +534,6 @@ function screencastOverride(
           await stop();
         });
     });
-}
-
-function refOfOnly(target: BrowserTarget): { ref: string } {
-  if (target.kind === "ref") return { ref: target.ref };
-  throw new Error(UNSUPPORTED);
 }
 
 /** Navigation of a hosted tab: a url, or history/reload. */
@@ -686,6 +707,102 @@ async function fillHostedCard(
     );
   }
   return { filled, unconfirmed };
+}
+
+/**
+ * TS `BrowserCdpEngine.fillFields` for a hosted page: every field is checked by the same page function
+ * (FILL_FIELD_STATE_FUNCTION: plain text input, never password/code/card, visible, same origin, top frame), selected,
+ * typed with insertText and read back. The host's ref check ("Stale browser reference...") stands in for the role, name
+ * and text comparison with the snapshot. A document change (the route's document counter) stops the fill.
+ */
+async function fillHostedFields(
+  tabId: string,
+  route: RustPageRoute,
+  revision: number,
+  fields: readonly { ref: string; text: string }[],
+  deadline: number,
+  progress: BrowserFillFieldsProgress,
+  checkPolicy: () => void,
+): Promise<void> {
+  const failure = (reason: BrowserFillFieldsFailure["reason"]) => new BrowserFillFieldsFailure({ reason });
+  const documentAtStart = route.state().document;
+  const origin = new URL((await route.host.location(tabId)).url).origin;
+  const checkDocument = () => {
+    if (progress.stopped || Date.now() >= deadline) throw failure("deadline");
+    if (route.state().document !== documentAtStart) throw failure("document_changed");
+    try {
+      checkPolicy();
+    } catch (error) {
+      if (error instanceof BrowserFillFieldsFailure) throw error;
+      throw failure("policy_changed");
+    }
+  };
+  const state = async (
+    target: BrowserTarget,
+    expected: string | null,
+    select: boolean,
+    text: string | null,
+    requireActive: boolean,
+    options: { focus?: boolean; insertText?: string } = {},
+  ): Promise<string> => {
+    const { value } = await route.host.nodeCall(
+      tabId,
+      hostTarget(target),
+      FILL_FIELD_STATE_FUNCTION,
+      [expected, origin, select, text, requireActive],
+      options,
+    );
+    if (typeof value !== "string") throw failure("target_changed");
+    return value;
+  };
+  const prepared: Array<{ target: BrowserTarget; fingerprint: string; empty: boolean; text: string }> = [];
+  for (const [index, field] of fields.entries()) {
+    progress.failedIndex = index;
+    checkDocument();
+    const target: BrowserTarget = { kind: "ref", ref: field.ref, revision };
+    const resolved = await route.host.resolveTarget(tabId, target).catch((error: unknown) => {
+      if (error instanceof Error && error.message.startsWith("Stale browser reference"))
+        throw failure("stale_snapshot");
+      throw failure(Date.now() >= deadline ? "deadline" : "invalid_target");
+    });
+    if (resolved.targetId !== null) throw failure("invalid_target");
+    const fingerprint = await state(target, null, false, null, false).catch(() => {
+      throw failure("invalid_target");
+    });
+    prepared.push({ target, fingerprint, empty: JSON.parse(fingerprint)[1] === "", text: field.text });
+  }
+  progress.failedIndex = null;
+  for (const [index, field] of prepared.entries()) {
+    progress.failedIndex = index;
+    checkDocument();
+    await state(field.target, field.fingerprint, false, null, false);
+    await state(field.target, field.fingerprint, true, null, false, { focus: true });
+    checkDocument();
+    await state(field.target, field.fingerprint, false, null, true);
+    checkDocument();
+    progress.uncertainIndex = index;
+    if (field.text.length > 0) {
+      await state(field.target, field.fingerprint, false, null, true, { insertText: field.text });
+    } else if (!field.empty) {
+      await route.host.press(tabId, "Backspace");
+    }
+    checkPolicyAfterInput(checkPolicy);
+    if (route.state().document !== documentAtStart) throw failure("document_changed");
+    await state(field.target, field.fingerprint, false, field.text, false);
+    if (route.state().document !== documentAtStart) throw failure("document_changed");
+    progress.confirmed.push(index);
+    progress.uncertainIndex = null;
+  }
+  progress.failedIndex = null;
+}
+
+function checkPolicyAfterInput(checkPolicy: () => void): void {
+  try {
+    checkPolicy();
+  } catch (error) {
+    if (error instanceof BrowserFillFieldsFailure) throw error;
+    throw new BrowserFillFieldsFailure({ reason: "policy_changed" });
+  }
 }
 
 function hostTarget(target: BrowserTarget): RustBrowserTarget {

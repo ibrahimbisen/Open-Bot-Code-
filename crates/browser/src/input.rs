@@ -29,8 +29,21 @@ const MAX_KEYED_TEXT: usize = 128;
 
 /// Tiny xorshift so the crate needs no rand dependency. Humanised timing only, not security.
 pub struct Jitter(u64);
+
+/// Tests set a seed so the pointer path is the same on every run (0 = off: time-based seeds).
+static TEST_SEED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Make every `Jitter::seeded()` after this call start from `seed` (tests only; the host never calls it).
+pub fn set_test_seed(seed: u64) {
+    TEST_SEED.store(seed, std::sync::atomic::Ordering::SeqCst);
+}
+
 impl Jitter {
     pub fn seeded() -> Self {
+        let fixed = TEST_SEED.load(std::sync::atomic::Ordering::SeqCst);
+        if fixed != 0 {
+            return Self::fixed(fixed);
+        }
         let t = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos() as u64)

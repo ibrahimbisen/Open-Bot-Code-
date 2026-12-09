@@ -86,6 +86,8 @@ async fn engine_scenarios_match_ts() {
         eprintln!("SKIP: no Chrome install found");
         return;
     }
+    // The same pointer path on every run (the TS path is random too; norm_log still collapses repeated pointer entries).
+    codebot_browser::input::set_test_seed(0x9e37_79b9_7f4a_7c15);
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let (port, server) = common::serve().await;
     let (b, root) = common::launch("engine", DialogPolicy::Dismiss).await;

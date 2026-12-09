@@ -1,6 +1,11 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { isDynamicRecord } from "@codebot/contracts/runtime-values";
 import { Effect } from "effect";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import type { BrowserCdpEngine } from "../../backend/browser-cdp";
+import type { BrowserFillFieldsProgress } from "../../backend/browser-fill-fields";
 import {
   cookieBannerRoute,
   hostNavigation,
@@ -13,6 +18,12 @@ import {
 import { RustTabSignals, turnRunningChange } from "../../backend/browser-rust-signals";
 
 const OK = { ok: true } as const;
+
+const isRecord = isDynamicRecord;
+
+function freshProgress(): BrowserFillFieldsProgress {
+  return { confirmed: [], failedIndex: null, uncertainIndex: null, stopped: false };
+}
 
 function fakePageHost() {
   const calls: [string, ...unknown[]][] = [];
@@ -63,6 +74,8 @@ function fakePageHost() {
     select: record("select", { selected: ["a"] }),
     drag: record("drag", OK),
     uploadFiles: record("uploadFiles", OK),
+    resolveTarget: record("resolveTarget", { backendNodeId: 77, targetId: null, x: 1, y: 2, ref: null }),
+    waitFor: record("waitFor", OK),
     evaluate: record("evaluate", { value: { n: 1 } }),
     screenshot: record("screenshot", { data: Buffer.from("png").toString("base64") }),
     pageContains: record("pageContains", { matched: true }),
@@ -70,7 +83,7 @@ function fakePageHost() {
     paneInput: record("paneInput", OK),
     selectionText: record("selectionText", { text: "selected" }),
     setViewport: record("setViewport", OK),
-    nodeCall: record("nodeCall", { value: null }),
+    nodeCall: record("nodeCall", { value: "doc0123" }),
     cardFilled: record("cardFilled", OK),
     endDocument: record("endDocument", OK),
     tabsClosedNote: record("tabsClosedNote", { message: null, ownerThreadId: null, ownerAgentId: null }),
@@ -86,6 +99,10 @@ function setup(hosted: string | null = "h1") {
   const inner = {
     click: () => {
       innerCalls.push("click");
+      return Effect.void;
+    },
+    fillFields: () => {
+      innerCalls.push("fillFields");
       return Effect.void;
     },
     revealsCardValue: (...values: Array<string | undefined>) => values.includes("4242424242424242"),
@@ -104,7 +121,7 @@ function setup(hosted: string | null = "h1") {
   };
   // biome-ignore lint/nursery/noUnsafeTypeAssertion: a stub with only the methods this test reads.
   const engine = routeEngine(inner as unknown as BrowserCdpEngine, route);
-  return { engine, calls, innerCalls, state, documents: () => documents };
+  return { engine, calls, innerCalls, state, route, documents: () => documents };
 }
 
 function failureText(result: { _tag: string; failure?: unknown }): string {
@@ -112,6 +129,11 @@ function failureText(result: { _tag: string; failure?: unknown }): string {
   if (typeof failure !== "object" || failure === null || !("cause" in failure)) return "";
   return failure.cause instanceof Error ? failure.cause.message : String(failure.cause);
 }
+
+const uploadDir = mkdtempSync(join(tmpdir(), "cb-pages-upload-"));
+const uploadFile = join(uploadDir, "a.txt");
+writeFileSync(uploadFile, "fake");
+afterAll(() => rmSync(uploadDir, { recursive: true, force: true }));
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
 
@@ -145,38 +167,133 @@ describe("page routing to the Rust browser host", () => {
     await run(engine.selectOption(ref, ["a"], undefined, mark));
     await run(engine.setChecked(ref, true, undefined, mark));
     await run(engine.drag(ref, ref, undefined, mark));
-    const assignment = await run(engine.uploadFiles(ref, ["/tmp/a"], () => {}, undefined, mark));
-    expect(assignment).toEqual({ inputId: "1:main:5", documentId: "3" });
+    const assignment = await run(engine.uploadFiles(ref, [uploadFile], () => {}, undefined, mark));
+    expect(assignment.inputId).toBe("doc0123:77");
     expect(dispatched).toBe(11);
     expect(calls.map((call) => call[0])).toEqual([
       "click",
       "click",
       "hover",
       "type",
-      "press",
       "type",
       "press",
       "scroll",
       "select",
       "setChecked",
       "drag",
+      "resolveTarget",
+      "nodeCall",
       "uploadFiles",
     ]);
-    expect(calls[0]).toEqual(["click", "h1", { ref: "1:main:5", button: "right", clickCount: 2, modifiers: 10 }]);
-    expect(calls[1]).toEqual(["click", "h1", { x: 4, y: 5 }]);
-    expect(calls[3]).toEqual(["type", "h1", "hi", { ref: "1:main:5", clear: true }]);
-    expect(calls[4]).toEqual(["press", "h1", "Enter"]);
-    expect(calls[6]).toEqual(["press", "h1", "Enter"]);
-    expect(calls[7]).toEqual(["scroll", "h1", { dx: 0, dy: 300 }]);
+    expect(calls[0]).toEqual(["click", "h1", { target: ref }, { button: "right", clickCount: 2, modifiers: 10 }]);
+    expect(calls[1]).toEqual(["click", "h1", { x: 4, y: 5 }, {}]);
+    // The typing options go to the host: no separate Enter press.
+    expect(calls[3]).toEqual(["type", "h1", "hi", { target: ref, mode: "replace", submit: true }]);
+    expect(calls[4]).toEqual(["type", "h1", "x", { mode: "replace" }]);
+    expect(calls[5]).toEqual(["press", "h1", "Enter", undefined, {}]);
+    expect(calls[6]).toEqual(["scroll", "h1", { dx: 0, dy: 300 }, {}]);
   });
 
-  it("explains targets the host cannot take", async () => {
+  it("passes css, role and text targets to the host as they are", async () => {
+    const { engine, calls } = setup();
+    const css = { kind: "css", selector: "button", nth: 1 } as const;
+    const role = { kind: "role", role: "button", name: "Go" } as const;
+    const text = { kind: "text", text: "Go", exact: true } as const;
+    await run(engine.click(css, {}, undefined, undefined));
+    await run(engine.hover(role, undefined, undefined));
+    await run(engine.press("Tab", text, undefined, undefined));
+    await run(engine.scroll(css, 0, 40, undefined, undefined));
+    await run(engine.screenshot(css));
+    await run(engine.drag(css, { kind: "point", x: 1, y: 2 }, undefined, undefined));
+    expect(calls[0]).toEqual(["click", "h1", { target: css }, {}]);
+    expect(calls[1]).toEqual(["hover", "h1", role, {}]);
+    expect(calls[2]).toEqual(["press", "h1", "Tab", text, {}]);
+    expect(calls[3]).toEqual(["scroll", "h1", { target: css, dx: 0, dy: 40 }, {}]);
+    expect(calls[4]).toEqual(["screenshot", "h1", { format: "png", target: css }]);
+    expect(calls[5]).toEqual(["drag", "h1", css, { kind: "point", x: 1, y: 2 }, {}]);
+  });
+
+  it("gives every host action the time left of its deadline", async () => {
+    const { engine, calls } = setup();
+    const ref = { kind: "ref", ref: "1:main:5", revision: 1 } as const;
+    await run(engine.click(ref, {}, Date.now() + 4000, undefined));
+    await run(engine.type(ref, "a", {}, Date.now() + 4000, undefined));
+    await run(engine.selectOption(ref, ["a"], Date.now() + 4000, undefined));
+    await run(engine.hover(ref, Date.now() + 4000, undefined));
+    const limits = calls.map((call) => {
+      const options = call.at(-1);
+      return isRecord(options) ? options.timeoutMs : undefined;
+    });
+    expect(limits).toHaveLength(4);
+    for (const limit of limits) {
+      expect(limit).toBeGreaterThan(0);
+      expect(limit).toBeLessThanOrEqual(4000);
+    }
+  });
+
+  it("fails an action that starts after its deadline with the host's timeout text", async () => {
     const { engine, calls } = setup();
     const result = await Effect.runPromise(
-      Effect.result(engine.click({ kind: "css", selector: "button" }, {}, undefined, undefined)),
+      Effect.result(engine.click({ kind: "ref", ref: "1:main:5", revision: 1 }, {}, Date.now() - 1, undefined)),
+    );
+    expect(failureText(result)).toBe("Browser wait condition timed out.");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("lets the host's error text through unchanged", async () => {
+    const { host } = fakePageHost();
+    host.click = () => Promise.reject(new Error("Stale browser reference. The target changed after the snapshot."));
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: a stub with only the methods this test reads.
+    const engine = routeEngine({} as unknown as BrowserCdpEngine, {
+      host,
+      hostTabId: () => "h1",
+      state: () => ({ document: 0, secret: false, httpSignIn: false }),
+      documentChanged: () => {},
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: a stub image, only its bytes are compared.
+      createImage: (png) => ({ png }) as never,
+    });
+    const result = await Effect.runPromise(
+      Effect.result(engine.click({ kind: "ref", ref: "1:main:5", revision: 1 }, {}, undefined, undefined)),
+    );
+    expect(failureText(result)).toBe("Stale browser reference. The target changed after the snapshot.");
+  });
+
+  it("fills form fields through the host with the TS checks and refuses a changed document", async () => {
+    const made = setup();
+    const fingerprint = JSON.stringify(["[]", ""]);
+    const nodeCalls: unknown[][] = [];
+    let valueAfter = "";
+    // Replace the fake's nodeCall: the state function answers with the fingerprint, then the typed value.
+    const route = made.route;
+    route.host.nodeCall = (...args) => {
+      nodeCalls.push(args);
+      const options = args[4];
+      if (isRecord(options) && typeof options.insertText === "string") valueAfter = options.insertText;
+      return Promise.resolve({ value: args[3] === undefined ? null : JSON.stringify([fingerprint, valueAfter]) });
+    };
+    const progress = freshProgress();
+    await run(made.engine.fillFields(4, [{ ref: "1:main:5", text: "hello" }], Date.now() + 5000, progress, () => {}));
+    expect(progress.confirmed).toEqual([0]);
+    expect(nodeCalls.some((call) => isRecord(call[4]) && call[4].insertText === "hello")).toBe(true);
+    // A document change in the middle stops the fill.
+    made.state.document = 3;
+    const moving = freshProgress();
+    route.host.nodeCall = (...args) => {
+      made.state.document += 1;
+      return Promise.resolve({ value: JSON.stringify([fingerprint, args.length ? "" : ""]) });
+    };
+    const result = await Effect.runPromise(
+      Effect.result(made.engine.fillFields(4, [{ ref: "1:main:5", text: "x" }], Date.now() + 5000, moving, () => {})),
     );
     expect(result._tag).toBe("Failure");
-    expect(failureText(result)).toContain("accepts only element refs");
+    expect(moving.confirmed).toEqual([]);
+  });
+
+  it("does not take part when the tab is not hosted (fill fields stays on the Electron engine)", async () => {
+    const { engine, calls, innerCalls } = setup(null);
+    const progress = { confirmed: [], failedIndex: null, uncertainIndex: null, stopped: false };
+    await run(engine.fillFields(1, [{ ref: "r", text: "t" }], Date.now() + 1000, progress, () => {}));
+    expect(innerCalls).toEqual(["fillFields"]);
     expect(calls).toHaveLength(0);
   });
 
@@ -214,10 +331,18 @@ describe("page routing to the Rust browser host", () => {
     const { engine, calls, documents } = setup();
     expect(await run(engine.evaluate("1", true, 1000, false, 100))).toEqual({ n: 1 });
     expect(await run(engine.screenshot())).toEqual({ png: Buffer.from("png") });
-    await run(engine.waitFor({ text: "x", url: "a.test" }, 1000));
+    await run(
+      engine.waitFor({ text: "x", url: "a.test", state: "load", target: { kind: "css", selector: "b" } }, 1000),
+    );
     await run(engine.navigate("https://a.test/"));
     expect(documents()).toBe(1);
-    expect(calls.map((call) => call[0])).toEqual(["evaluate", "screenshot", "pageContains", "location", "navigate"]);
+    expect(calls.map((call) => call[0])).toEqual(["evaluate", "screenshot", "waitFor", "navigate"]);
+    expect(calls[2]).toEqual([
+      "waitFor",
+      "h1",
+      { target: { kind: "css", selector: "b" }, text: "x", url: "a.test", state: "load" },
+      1000,
+    ]);
   });
 
   it("answers with the host's closed-tab note when a call fails", async () => {

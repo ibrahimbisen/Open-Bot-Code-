@@ -358,7 +358,6 @@ impl Host {
                     } else {
                         vec![]
                     },
-                    ..LaunchOpts::default()
                 };
                 let policy = match p["dialogPolicy"].as_str() {
                     Some("accept") => DialogPolicy::Accept,

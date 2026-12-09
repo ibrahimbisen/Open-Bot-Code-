@@ -424,8 +424,13 @@ export class RustBrowserHost {
   ): Promise<ActionResult> {
     return this.call("drag", { tabId, from: targetValue(from), to: targetValue(to), ...options });
   }
-  uploadFiles(tabId: string, target: RustBrowserTarget, paths: string[]): Promise<{ ok: true }> {
-    return this.call("uploadFiles", { tabId, ...targetParams(target), paths });
+  uploadFiles(
+    tabId: string,
+    target: RustBrowserTarget,
+    paths: string[],
+    options: ActionTimeout = {},
+  ): Promise<{ ok: true }> {
+    return this.call("uploadFiles", { tabId, ...targetParams(target), paths, ...options });
   }
   /**
    * Runs `declaration` with the element of `target` as `this` (the app's card fill of a hosted page): focus first when
