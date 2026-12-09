@@ -14,11 +14,15 @@ path = "src/lib.rs"
 name = "codebot-os-host"
 path = "src/main.rs"
 
+[features]
+# Compile the Linux Secret Service module on any platform (it is always on for Linux).
+linux-secrets = ["dep:secret-service", "dep:zbus"]
+
 [lints]
 workspace = true
 
 [dependencies]
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "io-std", "sync", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "io-std", "sync", "time", "fs"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
@@ -33,6 +37,12 @@ sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 user-idle = "0.6"
 notify-rust = "4"
 keyring = { version = "3", default-features = false }
+# Linux Secret Service (D-Bus, pure Rust zbus). Optional here so macOS and Windows can compile and test the same code
+# with `--features linux-secrets`; Linux always has it (target table below).
+secret-service = { version = "5", features = ["rt-tokio-crypto-rust"], optional = true }
+# KWallet over D-Bus for the Electron safeStorage port (src/safe_storage/keyring.rs); the same zbus 5 that secret-service
+# uses (its tokio feature comes from secret-service).
+zbus = { version = "5", default-features = false, optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3", features = ["apple-native"] }
@@ -42,9 +52,11 @@ keyring = { version = "3", features = ["windows-native"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3", features = ["linux-native"] }
+secret-service = { version = "5", features = ["rt-tokio-crypto-rust"] }
+zbus = { version = "5", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.30", features = ["signal", "process"] }
+nix = { version = "0.30", features = ["signal", "process", "fs"] }
 
 [dev-dependencies]
 tempfile = "3"

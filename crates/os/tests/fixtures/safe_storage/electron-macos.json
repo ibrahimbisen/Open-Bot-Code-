@@ -1,0 +1,108 @@
+{
+  "electron": "45.3.0",
+  "chrome": "156.0.8078.96",
+  "platform": "darwin",
+  "appName": "CodeBot SafeStorage Fixture",
+  "password": "mock_password",
+  "beforeReady": {
+    "available": false,
+    "encrypt": {
+      "error": "safeStorage cannot be used before app is ready"
+    },
+    "decrypt": {
+      "error": "safeStorage cannot be used before app is ready"
+    }
+  },
+  "available": true,
+  "encrypt": [
+    {
+      "plain": "",
+      "value": ""
+    },
+    {
+      "plain": "a",
+      "value": "djEwvuZpgrw4238XBxJmTchWwA=="
+    },
+    {
+      "plain": "hello secret",
+      "value": "djEwkmyhfbzzxf1uDrDCtgAFqw=="
+    },
+    {
+      "plain": "0123456789abcdef",
+      "value": "djEwCbpYXjc1vwkxd7kDaWT3z/EeZ8EnM4NXtLBKltkz4S0="
+    },
+    {
+      "plain": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "value": "djEw4x50aB8kWMEfHw8TLmPiIbL/iCGJMzqqaBDLOxlMuM5kLce6JSWO1x9TwnYhoy/Zc8TjZxmAvRuUvOPhPpBSIE5qER2L6iqvq2gM1wAvbbnR+ot5gKglM28FLd1PKn7r6I6Ujjuru24j1QJjXi6RPw=="
+    },
+    {
+      "plain": "ünïcødé ✓ 😀",
+      "value": "djEwbdwztMDklCIGKZz+/qcFSybrvdvYnQaAskpvAyrUg4U="
+    },
+    {
+      "plain": "line1\nline2\u0000end",
+      "value": "djEw8GTljqNWamvYcB+S1mzWEA=="
+    },
+    {
+      "plain": "{\"values\":{\"API_KEY\":\"sk-test-not-real\"}}",
+      "value": "djEwvyRyYLdzv27cr3dBFXlJV48iauSqr/QQzlqZR0aMaaWvKBBIoKN6E2bAAmK/vTHT"
+    }
+  ],
+  "decrypt": {
+    "empty": {
+      "blob": "",
+      "value": ""
+    },
+    "plainNoPrefix": {
+      "blob": "cGxhaW4gdGV4dA==",
+      "error": "Error while decrypting the ciphertext provided to safeStorage.decryptString. Ciphertext does not appear to be encrypted."
+    },
+    "obk1Blob": {
+      "blob": "b2JrMQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+      "error": "Error while decrypting the ciphertext provided to safeStorage.decryptString. Ciphertext does not appear to be encrypted."
+    },
+    "v10Only": {
+      "blob": "djEw",
+      "error": "Error while decrypting the ciphertext provided to safeStorage.decryptString."
+    },
+    "v10NotBlockMultiple": {
+      "blob": "djEwBwcHBwc=",
+      "error": "Error while decrypting the ciphertext provided to safeStorage.decryptString."
+    },
+    "v10BadPadding": {
+      "blob": "djEwLSO1kqP4nfI/cFC0z1LosA==",
+      "error": "Error while decrypting the ciphertext provided to safeStorage.decryptString."
+    },
+    "v10WrongKey": {
+      "blob": "djEw8kO6NU0nUUzrV2WWbCOcjg==",
+      "error": "Error while decrypting the ciphertext provided to safeStorage.decryptString."
+    },
+    "v10EmptyPlain": {
+      "blob": "djEwD5OAw0kF+htEao3FbFZFgQ==",
+      "value": ""
+    },
+    "v10Utf8": {
+      "blob": "djEwbdwztMDklCIGKZz+/qcFSybrvdvYnQaAskpvAyrUg4U=",
+      "value": "ünïcødé ✓ 😀"
+    },
+    "v10InvalidUtf8": {
+      "blob": "djEwkIjlvV9X1qLE6iY2j13VcA==",
+      "value": "a��A�"
+    },
+    "v10LoneSurrogateBytes": {
+      "blob": "djEw0UrZz2z6A62xP79NBltNZA==",
+      "value": "���b"
+    },
+    "v11WithMockKey": {
+      "blob": "djExZcEbeSLSCpIEX7O6DesWyQ==",
+      "error": "Error while decrypting the ciphertext provided to safeStorage.decryptString."
+    },
+    "v20": {
+      "blob": "djIwZcEbeSLSCpIEX7O6DesWyQ==",
+      "error": "Error while decrypting the ciphertext provided to safeStorage.decryptString. Ciphertext does not appear to be encrypted."
+    }
+  },
+  "loneSurrogate": {
+    "value": "djEwtracshEqgykK7YJIQnnntg=="
+  }
+}

@@ -4,6 +4,12 @@
 pub mod host;
 pub mod idle;
 pub mod launcher;
+#[cfg(any(target_os = "linux", feature = "linux-secrets"))]
+pub mod linux;
+pub mod machine;
 pub mod notify;
 pub mod resource;
+pub mod safe_storage;
 pub mod secrets;
+#[cfg(windows)]
+pub mod windows;

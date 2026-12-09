@@ -314,6 +314,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     fn text(events: &[LauncherEvent], stream_out: bool) -> String {
         let mut bytes = Vec::new();
         for event in events {
