@@ -19,11 +19,20 @@
 - Core registers `runtime:*` (state owned by Rust) and `workflows:*` (`crates/core/src/domain_endpoints.rs`). The shell now hides main-process names from the renderer: `db:`, `runtime:`, `os:secrets.`, `debug.` (`renderer_may_call`). Test `crates/core/tests/registry.rs`.
 - `docs/rust-migration/status/overview.md`: table of every part.
 
+## Done (third run, 2026-12-08)
+- Runtime switch: `rustRuntimeForApp()` (`rust-bridge/index.ts`) decides once: `CODEBOT_RUST_RUNTIME` on, sidecar started (it starts it itself, because `AgentService` needs the answer when it is built; `startRustBridge` is idempotent) and ready; else null (TS classes). `application-services.ts` passes `rustRuntime` to `AgentService`; the service already calls `plan.init(5)`. Tests: `routing.test.ts` (off by default, no sidecar means null, both flags send `runtime:planContinuation.init` once and share the decision) and `crates/core/tests/runtime_wire.rs` (real registry over the line protocol: `runtime:*` and `services:*` answer). Not tried: a real model turn with the flag on.
+- Core registers `services:*` (spawn_blocking). Core had registered `runtime:*`/`workflows:*` before.
+- Renderer filter widened: all `os:`, `catalog:`, `workflows:`, `services:`, `team:` plus `db:`, `runtime:`, `debug.` are hidden. Renderer check: no `os:` (or other internal) name appears in src/renderer, src/preload, or the shell web shim; nothing was kept exposed. The shell test now asserts catalog/os/services/workflows are hidden.
+- Cargo.lock committed (2 commits). `cargo check --workspace` passes now (browser and workflows compiled at that moment; other agents' in-progress edits can break it again). The claude (`serde_yaml_ng`, `sha2`) and db (`regex`) deps were already in the lock.
+- Db files were committed by p4-db; the `db:*` registration in core stays as theirs (per-area switches).
+- Not routed: `team:*` (team dispatch has no method list), `browser`, `remote` (own hosts). `services.ts` adapter still uses `services-probe`; it is p5-services' file.
+
 ## Open
 - `crates/core/Cargo.toml`, `src/lib.rs` and `src/db_endpoints.rs` carry p4-db's uncommitted `db:*` registration (and `codebot-db` dep); it depends on uncommitted files in crates/db. I committed only my own lines. p4-db should commit those together with `crates/db/src/endpoints.rs`.
 - Team methods are not registered in core (team dispatch has no method list yet, crate in flux). Remote and browser keep their own hosts.
 
 ## Next
+0. Switch `services.ts` / `workflows.ts` / `team.ts` adapters to the bridge client (own agents' files), register `team:*` when a method list exists.
 1. Read channel folders and project provider settings in `app_config`; refresh on db change instead of a 5 s timer.
 2. Register team methods in core when p4-team exposes a method list; stage the other hosts.
 3. Sign the staged binaries on macOS; build release in CI for Windows and Linux.

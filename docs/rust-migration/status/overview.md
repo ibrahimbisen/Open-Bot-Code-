@@ -1,4 +1,4 @@
-# Rust migration overview (written 2026-12-08 by p4-core)
+# Rust migration overview (refreshed 2026-12-08 by p4-core, third round)
 
 Percentages are the integration owner's estimate of how much of the section's TypeScript behavior has a tested Rust equivalent, NOT of how much is switched on. Every flag is off by default; nothing here changes the shipped app. "Wired" means a TS call site uses the Rust part when its flag is on.
 
@@ -13,13 +13,13 @@ Percentages are the integration owner's estimate of how much of the section's Ty
 | S4 OS services | os (`codebot-os-host`), `os.ts`, core `os:*` | 70% (macOS/Linux; Windows pieces missing) | `CODEBOT_RUST_OS` | partly (core registers `os:*`; no app caller yet) | Windows DPAPI/CredRead/short path/session; Linux Secret Service; callers not switched |
 | S5 workspace (explorer, git, watch) | workspace, `workspace.ts` | 80% | `CODEBOT_RUST_WORKSPACE`, group `explorer` | yes (explorer routed in its service, tested in Electron dev smoke) | channel folders in `app_config`; local servers, password CLIs, connectors not ported |
 | S5 catalog (skills, plugins, templates, memory text, password helpers) | catalog, `catalog.ts`, core `catalog:*` | 60% | `CODEBOT_RUST_CATALOG` | no caller | switch callers; memory writes now possible via db crate |
-| S5 services plan | docs/services-plan.md | plan only | - | - | implementation of the leaf services in the plan |
-| S6 agent runtime | runtime, `runtime.ts`, core `runtime:*` | 25% (prompts, plan continuation, context budget, usage, pricing; state owned in Rust) | `CODEBOT_RUST_RUNTIME` | no (core registers the methods; main-only, hidden from the renderer) | turns/queues/tools/threads/waits not ported; async compaction runner; TS call sites |
+| S5 leaf services (skill state, custom agents, bw CLI, model servers, connectors) | services (`services-probe`), `services.ts`, core `services:*` | 50% (450 TS-recorded cases) | `CODEBOT_RUST_SERVICES` | no (core registers the methods; adapter still spawns `services-probe`, not the bridge) | adapter switch to `RustBridgeClient.request`; Cipher/HTTP reader/bw runner supplied by the host; marketplace install state not ported |
+| S6 agent runtime | runtime, `runtime.ts`, core `runtime:*` | 30% (prompts, plan continuation, context budget, usage, pricing, queues, waits, read gate; state owned in Rust) | `CODEBOT_RUST_RUNTIME` (needs `CODEBOT_RUST_CORE=1`) | yes: `rustRuntimeForApp()` starts the sidecar and passes `rustRuntime` to `AgentService`; plan chains and context budgets run in Rust, TS classes when off (core test over the real protocol, TS test for the switch) | no real turn tried with it on; known limit: sync budget reads can see state before an in-flight write; turns/tools/threads not ported |
 | S7 workflows, routines, webhooks | workflows (`workflows-probe`), `workflows.ts`, core `workflows:*` | 25% (schedule, nodes, webhook signatures, project rules) | `CODEBOT_RUST_WORKFLOWS` | no | stateful parts (routine store/scheduler, graph walk, run store, relay) need db + runtime; TS schedule functions are sync inside SQLite transactions |
 | S8 Team API + protocol | team (`team-probe`), `team.ts` | 35% (codec all versions, auth, 594 of 594 route codecs, v1-v8 adapters in progress) | `CODEBOT_RUST_TEAM` | no (probe only, not in core) | remaining version adapters, real route handlers on db/runtime, WebRTC, register in core |
 | S9 messaging (Discord, Telegram, Slack, WhatsApp) | none | 0% | - | - | not started; decision D4 for WhatsApp |
 | S10 computer use + remote desktop | remote (`codebot-remote-host`), `remote.ts` | 60% | `CODEBOT_RUST_REMOTE` | no | TS callers (`sunshine-moonlight-runtime.ts`, `cua-driver-runtime.ts`, `windows-short-path.ts`) not switched; cua action tap not ported; Windows pipe untested |
-| S11 Tauri shell | tauri-shell | 35% (renderer runs on mock data, real `ipc_invoke` into the in-process core, explorer works) | none (separate binary) | n/a | window drag, drag-drop paths, dialogs, preload shim sweep, tray/updater/deep link, signing, packaging; main-only names are now hidden from the renderer |
+| S11 Tauri shell | tauri-shell | 35% (renderer runs on mock data, real `ipc_invoke` into the in-process core, explorer works) | none (separate binary) | n/a | window drag, drag-drop paths, dialogs, preload shim sweep, tray/updater/deep link, signing, packaging; the renderer only reaches app groups (explorer, workspace); db, runtime, os, catalog, workflows, services, team are hidden (tests) |
 | Packaging | `scripts/stage-rust-binaries.ts`, `electron-builder.yml` | 60% | - | yes (resources/bin lookup in core, claude, providers resolvers) | other hosts (db, os, remote, browser, team, workflows probes) not staged; mac signing/notarization of the staged binaries not tested; Windows/Linux not built |
 
 ## Switch-on order that is realistic today (macOS, dev only)
@@ -27,6 +27,9 @@ Percentages are the integration owner's estimate of how much of the section's Ty
 2. `CODEBOT_RUST_CLAUDE=1` (started in the smoke; no real model turn tried).
 3. `CODEBOT_RUST_PROVIDERS=1` for Codex and the ACP pipe.
 Everything else needs the blocks in the table first.
+
+## Internal endpoints (renderer cannot call)
+`db:`, `runtime:`, `os:` (all of it; no renderer code uses an `os:` name), `catalog:`, `workflows:`, `services:`, `team:`, `debug.`. Source of truth: `crates/core/src/domain_endpoints.rs` (`MAIN_ONLY_PREFIXES`), tests in the same file, `crates/core/tests/registry.rs` and `crates/tauri-shell/src/core.rs`.
 
 ## Known environment facts
 - Plain Electron dev start hangs in this environment because `safeStorage.isEncryptionAvailable()` blocks in the macOS Keychain (unsigned Electron is not in the item's ACL). Smoke runs use `--use-mock-keychain`. Not a Rust problem; flags off changes nothing.
