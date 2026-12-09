@@ -445,6 +445,48 @@ export class RoutineStore {
       trigger.kind === "schedule"
         ? { kind: "schedule", schedule }
         : { kind: "webhook", eventType: trigger.eventType, filters: trigger.filters };
+    const eventPayload = {
+      ownerId,
+      name: input.name,
+      instruction: input.instruction,
+      active: input.active,
+      timezone: input.timezone,
+      limitPolicy,
+      missedPolicy,
+      ...(runIn ? { runIn } : {}),
+      trigger: eventTrigger,
+    };
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      return rust.call(
+        "db:routines.save",
+        this.#on({
+          ownerId,
+          routineId: id,
+          now: timestamp,
+          commandSuffix: randomUUID(),
+          triggerId: randomUUID(),
+          routeId: randomUUID(),
+          name: input.name,
+          instruction: input.instruction,
+          active: input.active,
+          timezone: input.timezone,
+          limitPolicy,
+          missedPolicy,
+          ...(runIn ? { runIn } : {}),
+          trigger:
+            trigger.kind === "schedule"
+              ? { kind: "schedule", schedule }
+              : {
+                  kind: "webhook",
+                  eventType: trigger.eventType,
+                  filters: trigger.filters,
+                  secretCiphertext: trigger.secretCiphertext,
+                },
+          payload: eventPayload,
+        }),
+      );
+    }
     return this.database.dispatch(
       `${commandPrefix}:${current ? "update" : "create"}:${id}:${randomUUID()}`,
       [
@@ -452,17 +494,7 @@ export class RoutineStore {
           aggregateType: routineAggregate,
           aggregateId: id,
           eventType: `${eventPrefix}.${current ? "updated" : "created"}`,
-          payload: {
-            ownerId,
-            name: input.name,
-            instruction: input.instruction,
-            active: input.active,
-            timezone: input.timezone,
-            limitPolicy,
-            missedPolicy,
-            ...(runIn ? { runIn } : {}),
-            trigger: eventTrigger,
-          },
+          payload: eventPayload,
         },
       ],
       (db, sequences) => {
@@ -550,6 +582,21 @@ export class RoutineStore {
   }
 
   protected receiveWebhookRow(ownerId: string, routineId: string, event: ReceivedWebhookEvent): WebhookReceiveResult {
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      return rust.call(
+        "db:routines.receiveWebhook",
+        this.#on({
+          ownerId,
+          routineId,
+          event,
+          receiptId: randomUUID(),
+          runId: randomUUID(),
+          commandSuffix: randomUUID(),
+          now: new Date().toISOString(),
+        }),
+      );
+    }
     const routine = this.getRecord(ownerId, routineId);
     if (routine?.trigger.kind !== "webhook") return { kind: "gone" };
     const db = this.database.connection;

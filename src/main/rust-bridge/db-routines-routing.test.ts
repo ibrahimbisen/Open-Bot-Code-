@@ -163,6 +163,77 @@ describe.skipIf(!existsSync(binary))("routine store routing rule (CODEBOT_RUST_D
     }
   });
 
+  function webhookWork(database: CodeBotDatabase): unknown[] {
+    const store = new AgentRoutineStore(database);
+    const webhook = {
+      kind: "webhook" as const,
+      eventType: "push",
+      filters: [{ pointer: "/a", value: 1 }],
+      secretCiphertext: "sealed",
+    };
+    const record = store.saveRecord(
+      "a1",
+      undefined,
+      { name: "Hook", instruction: "Do", active: true, timezone: "UTC", trigger: webhook },
+      new Date(AT),
+    );
+    const event = (deliveryId: string, data: unknown) =>
+      ({ deliveryId, eventType: "push", data, occurredAt: AT, receivedAt: AT }) as never;
+    return [
+      record,
+      store.receiveWebhook("a1", record.id, event("d1", { a: 1 })),
+      store.receiveWebhook("a1", record.id, event("d1", { a: 1 })),
+      store.receiveWebhook("a1", record.id, event("d2", { a: 2 })),
+      store.receiveWebhook("a1", "missing", event("d3", {})),
+      store.saveRecord(
+        "a1",
+        record.id,
+        {
+          name: "Hook",
+          instruction: "Do",
+          active: true,
+          timezone: "UTC",
+          trigger: { kind: "schedule", schedule: { kind: "daily", time: "09:00" } },
+        },
+        new Date(AT),
+      ),
+      store.listRecords("a1"),
+    ];
+  }
+
+  it("(a) save and receive webhooks go to Rust and match a TS-only copy", async () => {
+    const tsDatabase = await openDatabase(newDir(), null);
+    const rsDir = newDir();
+    startHelper(rsDir);
+    const rsDatabase = await openDatabase(rsDir, helper);
+    try {
+      setRoutinesRust(null);
+      const expected = webhookWork(tsDatabase);
+      setRoutinesRust(rust);
+      const actual = webhookWork(rsDatabase);
+      expect(calls).toContain("db:routines.save");
+      expect(calls).toContain("db:routines.receiveWebhook");
+      expect(normalize(actual)).toEqual(normalize(expected));
+      const rows = (database: CodeBotDatabase) =>
+        normalize({
+          webhooks: database.connection
+            .prepare("SELECT event_type, filters_json, secret_ciphertext FROM projection_routine_webhooks")
+            .all(),
+          receipts: database.connection
+            .prepare("SELECT delivery_id, status, reason FROM projection_webhook_receipts ORDER BY delivery_id")
+            .all(),
+          revocations: database.connection
+            .prepare("SELECT COUNT(*) AS n FROM projection_webhook_route_revocations")
+            .all(),
+          runs: database.connection.prepare("SELECT run_kind, run_source, status FROM projection_routine_runs").all(),
+        });
+      expect(rows(rsDatabase)).toEqual(rows(tsDatabase));
+    } finally {
+      tsDatabase.close();
+      rsDatabase.close();
+    }
+  });
+
   it("(b) switch on, inside a TS transaction: falls back to TS, no hang, rollback undoes the write", async () => {
     const dir = newDir();
     startHelper(dir);

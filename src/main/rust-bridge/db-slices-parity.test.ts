@@ -2850,7 +2850,7 @@ function ownedShape(value: unknown): unknown {
         : key === "deliveryId" || key === "requestMessageId"
           ? "handleId"
           : key;
-    out[name] = key === "routine" || key === "trigger" ? ownedShape(entry) : entry;
+    out[name] = key === "routine" || key === "trigger" || key === "run" ? ownedShape(entry) : entry;
   }
   return out;
 }
@@ -3375,6 +3375,235 @@ async function routinesScenario(): Promise<Scenario> {
     call("db:routines.nextDueAt", { ...C, excluded: [] }, () => channels.nextDueAt());
     dump();
     return { name: "routines", steps: recorder.steps };
+  } finally {
+    vi.useRealTimers();
+    close();
+  }
+}
+
+async function routineWebhooksScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const recorder = new Recorder(database);
+    const at = (time: string, day = "01") => `2026-10-${day}T${time}.000Z`;
+    const tick = (time: string, day = "01") => {
+      vi.setSystemTime(new Date(at(time, day)));
+      return at(time, day);
+    };
+    const store = new AgentRoutineStore(database);
+    const a1 = agent("a1", "Alpha", { threadId: "th1" });
+    recorder.callEffect(
+      "db:roster.replace",
+      {
+        commandId: "roster:1",
+        agentsJson: [JSON.stringify(a1)],
+        eventType: "agents.synced",
+        payloadJson: JSON.stringify({ agents: [a1] }),
+      },
+      () => database.replaceAgents("roster:1", [a1] as never, "agents.synced"),
+    );
+    const dump = () =>
+      recorder.dump({
+        ...ROUTINE_TABLES_DUMP,
+        projection_webhook_receipts:
+          "SELECT receipt_id, owner_kind, routine_id, delivery_id, event_type, status, reason, run_id, received_at FROM projection_webhook_receipts ORDER BY receipt_id",
+      });
+    const one = (sql: string, ...args: (string | number)[]) =>
+      database.connection.prepare(sql).get(...args) as Record<string, string> | undefined;
+    const lastSuffix = () => {
+      const row = database.connection
+        .prepare("SELECT command_id FROM orchestration_events ORDER BY sequence DESC LIMIT 1")
+        .get() as { command_id: string };
+      return row.command_id.slice(row.command_id.lastIndexOf(":") + 1);
+    };
+    type Trigger =
+      | { kind: "schedule"; schedule: unknown }
+      | { kind: "webhook"; eventType: string | null; filters: unknown[]; secretCiphertext: string | null };
+    const save = (
+      time: string,
+      routineId: string | undefined,
+      input: Record<string, unknown> & { trigger: Trigger },
+    ) => {
+      const now = tick(time);
+      type Saved = {
+        id: string;
+        limitPolicy: string;
+        missedPolicy: string;
+        runIn?: string;
+        trigger: { schedule?: unknown };
+      };
+      const attempt = (): Saved | string => {
+        try {
+          return store.saveRecord("a1", routineId, input as never, new Date(now)) as unknown as Saved;
+        } catch (caught) {
+          return (caught as Error).message;
+        }
+      };
+      const saved = attempt();
+      if (typeof saved === "string") return saved;
+      const record = saved;
+      const trigger = input.trigger;
+      const eventTrigger =
+        trigger.kind === "schedule"
+          ? { kind: "schedule", schedule: record.trigger.schedule }
+          : { kind: "webhook", eventType: trigger.eventType, filters: trigger.filters };
+      const webhook = one("SELECT route_id FROM projection_routine_webhooks WHERE routine_id = ?", record.id);
+      const schedule = one("SELECT trigger_id FROM projection_routine_triggers WHERE routine_id = ?", record.id);
+      recorder.steps.push({
+        kind: "call",
+        method: "db:routines.save",
+        params: {
+          kind: "agent",
+          ownerId: "a1",
+          routineId: record.id,
+          now,
+          commandSuffix: lastSuffix(),
+          triggerId: schedule?.trigger_id ?? "unused",
+          routeId: webhook?.route_id ?? "unused",
+          name: input.name,
+          instruction: input.instruction,
+          active: input.active,
+          timezone: input.timezone,
+          limitPolicy: record.limitPolicy,
+          missedPolicy: record.missedPolicy,
+          runIn: record.runIn,
+          trigger: trigger.kind === "schedule" ? { kind: "schedule", schedule: record.trigger.schedule } : trigger,
+          payload: {
+            ownerId: "a1",
+            name: input.name,
+            instruction: input.instruction,
+            active: input.active,
+            timezone: input.timezone,
+            limitPolicy: record.limitPolicy,
+            missedPolicy: record.missedPolicy,
+            runIn: record.runIn,
+            trigger: eventTrigger,
+          },
+        },
+        result: json(record),
+      });
+      return record.id as string;
+    };
+    const hook = {
+      eventType: "push",
+      filters: [{ pointer: "/repo/name", value: "codebot" }],
+      secretCiphertext: "sealed-1",
+    };
+    const base = { name: "On push", instruction: "Review the push", active: true, timezone: "UTC" };
+    const id = save("08:00:00", undefined, { ...base, trigger: { kind: "webhook", ...hook } }) as string;
+    dump();
+    save("08:01:00", id, {
+      ...base,
+      name: "On push 2",
+      trigger: { kind: "webhook", eventType: null, filters: [], secretCiphertext: null },
+    });
+    save("08:02:00", id, { ...base, trigger: { kind: "webhook", ...hook, secretCiphertext: "sealed-2" } });
+    save("08:03:00", "nope", { ...base, trigger: { kind: "webhook", ...hook } });
+    save("08:04:00", id, { ...base, name: "", trigger: { kind: "webhook", ...hook } });
+    dump();
+
+    let n = 0;
+    const receive = (time: string, day: string, routineId: string, event: Record<string, unknown>, owner = "a1") => {
+      const now = tick(time, day);
+      n += 1;
+      const receiptBefore = one(
+        "SELECT receipt_id FROM projection_webhook_receipts ORDER BY rowid DESC LIMIT 1",
+      )?.receipt_id;
+      const runs = (one("SELECT COUNT(*) AS n FROM projection_routine_runs") as unknown as { n: number }).n;
+      let result: unknown;
+      try {
+        result = json(ownedShape(store.receiveWebhook(owner, routineId, event as never)));
+      } catch (caught) {
+        result = { error: (caught as Error).message };
+      }
+      const receipt = one("SELECT receipt_id FROM projection_webhook_receipts ORDER BY rowid DESC LIMIT 1");
+      const run = one("SELECT run_id FROM projection_routine_runs ORDER BY rowid DESC LIMIT 1");
+      const started = (result as { kind?: string }).kind === "started";
+      const newReceipts = receipt?.receipt_id !== receiptBefore;
+      recorder.steps.push({
+        kind: "call",
+        method: "db:routines.receiveWebhook",
+        params: {
+          kind: "agent",
+          ownerId: owner,
+          routineId,
+          event,
+          now,
+          receiptId: newReceipts ? receipt?.receipt_id : "unused",
+          runId:
+            started && (one("SELECT COUNT(*) AS n FROM projection_routine_runs") as unknown as { n: number }).n > runs
+              ? run?.run_id
+              : "unused",
+          commandSuffix: started ? lastSuffix() : "unused",
+        },
+        result,
+      });
+    };
+    const ev = (deliveryId: string, eventType: string, data: unknown, receivedAt: string) => ({
+      deliveryId,
+      eventType,
+      data,
+      occurredAt: receivedAt,
+      receivedAt,
+    });
+    receive("09:00:00", "01", id, ev("d1", "push", { repo: { name: "codebot" }, text: "héllo ✓" }, at("09:00:00")));
+    receive("09:01:00", "01", id, ev("d1", "push", { repo: { name: "codebot" } }, at("09:01:00")));
+    receive("09:02:00", "01", id, ev("d2", "issue", { repo: { name: "codebot" } }, at("09:02:00")));
+    receive("09:03:00", "01", id, ev("d3", "push", { repo: { name: "other" } }, at("09:03:00")));
+    receive(
+      "09:04:00",
+      "01",
+      id,
+      ev("d4", "push", { repo: { name: "codebot" }, big: "x".repeat(100_100) }, at("09:04:00")),
+    );
+    receive(
+      "09:05:00",
+      "01",
+      id,
+      ev("d5", "push", { repo: { name: "codebot" }, n: 1.5, list: [1, null, "a"] }, at("09:05:00")),
+    );
+    receive("09:06:00", "01", "unknown", ev("d6", "push", {}, at("09:06:00")));
+    receive("09:07:00", "01", id, ev("d7", "push", {}, "not a date"));
+    dump();
+    // The receipt of d1 is older than seven days at this time: not a duplicate any more, and old receipts are removed.
+    receive("10:00:00", "09", id, ev("d1", "push", { repo: { name: "codebot" } }, at("10:00:00", "09")));
+    // A paused routine ignores events.
+    save("10:05:00", id, { ...base, active: false, trigger: { kind: "webhook", ...hook } });
+    receive("10:06:00", "09", id, ev("d8", "push", { repo: { name: "codebot" } }, at("10:06:00", "09")));
+    dump();
+
+    // Webhook routine becomes a schedule routine (route revoked, receipts kept), then back; schedule edits.
+    save("11:00:00", id, { ...base, trigger: { kind: "schedule", schedule: { kind: "daily", time: "09:00" } } });
+    dump();
+    receive("11:01:00", "09", id, ev("d9", "push", {}, at("11:01:00", "09")));
+    save("11:02:00", id, {
+      ...base,
+      active: false,
+      trigger: { kind: "schedule", schedule: { kind: "daily", time: "09:00" } },
+    });
+    save("11:03:00", id, {
+      ...base,
+      active: true,
+      trigger: { kind: "schedule", schedule: { kind: "daily", time: "09:00" } },
+    });
+    save("11:04:00", id, {
+      ...base,
+      active: true,
+      trigger: { kind: "schedule", schedule: { kind: "hourly", minute: 5 } },
+    });
+    save("11:05:00", id, {
+      ...base,
+      active: true,
+      trigger: { kind: "webhook", eventType: "release", filters: [], secretCiphertext: "sealed-3" },
+    });
+    save("11:06:00", undefined, {
+      ...base,
+      name: "Plain",
+      trigger: { kind: "schedule", schedule: { kind: "weekdays", time: "07:30" } },
+    });
+    dump();
+    return { name: "routine-webhooks", steps: recorder.steps };
   } finally {
     vi.useRealTimers();
     close();
@@ -4525,6 +4754,7 @@ async function build(): Promise<Scenario[]> {
     await hostedSiteScenario(),
     await validatorsScenario(),
     await routinesScenario(),
+    await routineWebhooksScenario(),
   ];
 }
 
