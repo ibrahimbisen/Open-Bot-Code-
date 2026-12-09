@@ -227,6 +227,31 @@ pub const METHODS: &[&str] = &[
     "db:usage.record",
     "db:usage.readTurnTotals",
     "db:usage.recordUsageMessage",
+    "db:browser.profileList",
+    "db:browser.profileGet",
+    "db:browser.profileCreate",
+    "db:browser.profileRename",
+    "db:browser.profileSetHue",
+    "db:browser.profileDelete",
+    "db:browser.proxyList",
+    "db:browser.proxyGet",
+    "db:browser.proxyEnsureComputer",
+    "db:browser.proxyPassword",
+    "db:browser.proxyAssignments",
+    "db:browser.proxyOfProfile",
+    "db:browser.proxyCreate",
+    "db:browser.proxyUpdate",
+    "db:browser.proxyDelete",
+    "db:browser.proxyAssign",
+    "db:agentstate.waits.list",
+    "db:agentstate.waits.get",
+    "db:agentstate.waits.open",
+    "db:agentstate.waits.count",
+    "db:agentstate.waits.countByAgent",
+    "db:agentstate.waits.delete",
+    "db:agentstate.waits.forRoutineRun",
+    "db:agentstate.waits.markWoken",
+    "db:agentstate.waits.wokenBy",
 ];
 
 /// The areas of `codebot.db` that can move to Rust one at a time. Each has its own switch
@@ -241,6 +266,8 @@ pub struct Areas {
     pub mcp: bool,
     pub workflows: bool,
     pub channels: bool,
+    pub agentstate: bool,
+    pub browser: bool,
 }
 
 fn flag_on(value: Option<String>) -> bool {
@@ -248,7 +275,7 @@ fn flag_on(value: Option<String>) -> bool {
 }
 
 impl Areas {
-    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true, routines: true, mcp: true, workflows: true, channels: true };
+    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true, routines: true, mcp: true, workflows: true, channels: true, agentstate: true, browser: true };
 
     pub fn from_env() -> Self {
         let read = |name: &str| flag_on(std::env::var(name).ok());
@@ -261,11 +288,13 @@ impl Areas {
             mcp: read("CODEBOT_RUST_DB_MCP"),
             workflows: read("CODEBOT_RUST_DB_WORKFLOWS"),
             channels: read("CODEBOT_RUST_DB_CHANNELS"),
+            agentstate: read("CODEBOT_RUST_DB_AGENTSTATE"),
+            browser: read("CODEBOT_RUST_DB_BROWSER"),
         }
     }
 
     pub fn any(&self) -> bool {
-        self.memory || self.roster || self.usage || self.threads || self.routines || self.mcp || self.workflows || self.channels
+        self.memory || self.roster || self.usage || self.threads || self.routines || self.mcp || self.workflows || self.channels || self.agentstate || self.browser
     }
 
     pub fn allows(&self, method: &str) -> bool {
@@ -278,6 +307,8 @@ impl Areas {
             Some("mcp") => self.mcp,
             Some("workflows") => self.workflows,
             Some("channels") => self.channels,
+            Some("agentstate") => self.agentstate,
+            Some("browser") => self.browser,
             _ => method == "db:init",
         }
     }
@@ -425,7 +456,9 @@ impl MainDb {
             Some(("routines", op)) => crate::routines::call(db, op, input).map_err(EndpointError::from),
             Some(("workflows", op)) => crate::workflows::call(db, op, input).map_err(EndpointError::from),
             Some(("channels", op)) => crate::channels::call(db, op, input).map_err(EndpointError::from),
+            Some(("agentstate", op)) => crate::agent_state::call(db, op, input).map_err(EndpointError::from),
             Some(("mcp", op)) => crate::mcp::call(db, op, input).map_err(EndpointError::from),
+            Some(("browser", op)) => crate::browser::call(db, op, input).map_err(EndpointError::from),
             _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method {method}"), reason: None }),
         }
     }

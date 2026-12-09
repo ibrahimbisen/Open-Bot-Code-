@@ -6,8 +6,12 @@
 //! keeps the kill-on-block deadline: it kills this process if a statement runs
 //! past its deadline, which is why requests are handled strictly one at a time.
 
+pub mod agent_state;
+pub mod agent_waits;
+pub mod area_sql;
 pub mod authorizer;
 pub mod backup;
+pub mod browser;
 pub mod conversation_queries;
 pub mod conversation_writer;
 pub mod emoji_pattern;
