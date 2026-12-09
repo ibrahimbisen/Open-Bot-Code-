@@ -48,7 +48,6 @@ import {
   app,
   BaseWindow,
   BrowserWindow,
-  type BrowserWindowConstructorOptions,
   clipboard,
   type Event as ElectronEvent,
   screen as electronScreen,
@@ -199,6 +198,7 @@ import {
   parseBrowserToolCall,
 } from "./browser-tools";
 import { runCauseEffect } from "./effect-boundary";
+import { onContentsClose, type PopupWindowOptions } from "./electron-typings";
 import {
   BROWSER_STRING_MORE,
   BROWSER_VALUE_MORE,
@@ -4027,7 +4027,7 @@ export class BrowserHost {
     ownerThreadId: string | null,
     ownerAgentId: string | null,
     environment: BrowserEnvironment = defaultBrowserEnvironment(),
-    popupOptions?: BrowserWindowConstructorOptions,
+    popupOptions?: PopupWindowOptions,
     privateSession?: Session,
     tabSession?: BrowserTabSession,
   ): BrowserHostTab {
@@ -4079,7 +4079,7 @@ export class BrowserHost {
     return tab;
   }
 
-  #createView(popupOptions: BrowserWindowConstructorOptions | undefined, tabSession: Session): WebContentsView {
+  #createView(popupOptions: PopupWindowOptions | undefined, tabSession: Session): WebContentsView {
     const view = new WebContentsView({
       ...(popupOptions?.webContents ? { webContents: popupOptions.webContents } : {}),
       webPreferences: {
@@ -4316,7 +4316,7 @@ export class BrowserHost {
     contents.on("did-redirect-navigation", (details) => {
       if (details.isMainFrame) tab.mainFrameRequestUrl = withoutFragment(details.url);
     });
-    contents.on("close", () => {
+    onContentsClose(contents, () => {
       if (tab.contents !== contents) return;
       if (!tab.closing && !this.#destroying && this.#tabs.get(tab.id) === tab) this.#notePageClosedTab(tab);
       tab.closing = true;
@@ -4572,7 +4572,7 @@ export class BrowserHost {
         overrideBrowserWindowOptions: {
           webPreferences: { ...this.#webPreferences, session: this.#tabSession(tab) },
         },
-        createWindow: (options) => {
+        createWindow: (options: PopupWindowOptions) => {
           if (popup) return popup.contents;
           popup = this.#createTab(
             randomUUID(),

@@ -102,6 +102,7 @@ import { guardedPress } from "./browser-press-guard";
 import { createFramePacer } from "./browser-screencast-pacing";
 import { probeSettle, SETTLE_BUSY_WAIT_MS, SETTLE_RESERVE_MS, waitForSettle } from "./browser-settle";
 import { CLICK_READ_TIMEOUT_MS, readClickTarget } from "./browser-user-click";
+import { onceContentsClose } from "./electron-typings";
 import { BROWSER_VALUE_TOO_LARGE } from "./model-text-limit";
 import type { VaultCardSecret } from "./vault-items";
 
@@ -959,7 +960,7 @@ export class BrowserCdpEngine {
   constructor(contents: WebContents, cardScrub = new CardValueScrub()) {
     this.#contents = contents;
     this.#cardScrub = cardScrub;
-    contents.once("close", () => {
+    onceContentsClose(contents, () => {
       this.#closing = true;
     });
     const internalEvents: NodeJS.EventEmitter = contents;
