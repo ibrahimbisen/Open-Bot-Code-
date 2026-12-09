@@ -2171,8 +2171,18 @@ export class BrowserCdpEngine {
     return this.#cardScrub.text(value);
   }
 
+  /** A card was filled by another engine (a page in the Rust browser): hide its number and code in everything this engine reports. */
+  rememberCard(number: string, securityCode: string): void {
+    this.#cardScrub.add(number, securityCode);
+  }
+
   forContents(contents: WebContents): BrowserCdpEngine {
     return new BrowserCdpEngine(contents, this.#cardScrub);
+  }
+
+  /** True when one of these texts names a filled card value (a wait or a target must not). */
+  revealsCardValue(...values: Array<string | undefined>): boolean {
+    return this.#namesCardValue(...values);
   }
 
   #namesCardValue(...values: Array<string | undefined>): boolean {

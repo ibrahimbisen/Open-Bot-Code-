@@ -80,6 +80,8 @@ export interface BrowserLaunchParams {
   profilesRoot?: string;
   /** Stored proxy address text (`socks5://user:pass@host:1080`); SOCKS5 with a user name runs through a local relay. */
   proxyAddress?: string;
+  /** Tests only (the host also needs `CODEBOT_BROWSER_TESTS` in its environment): accept the self-signed certificate of a local https test page. */
+  testIgnoreCertificateErrors?: boolean;
   /** Tests only: also send loopback addresses through the proxy. */
   proxyLoopback?: boolean;
   /** Where finished recordings go (default: the download folder). */
@@ -176,6 +178,8 @@ export type BrowserHostEvent =
   | { kind: "tab.created"; tabId: string; url: string; title: string; openerId: string | null }
   | { kind: "tab.updated"; tabId: string; url: string; title: string }
   | { kind: "tab.closed" | "tab.crashed"; tabId: string }
+  /** The main frame loaded a new document (not a change inside the same document). */
+  | { kind: "tab.navigated"; tabId: string }
   | { kind: "dialog.opened"; tabId: string; type: string; message: string; defaultPrompt: string }
   | { kind: "dialog.closed"; tabId: string; accepted: boolean }
   | {
@@ -422,6 +426,26 @@ export class RustBrowserHost {
   }
   uploadFiles(tabId: string, target: RustBrowserTarget, paths: string[]): Promise<{ ok: true }> {
     return this.call("uploadFiles", { tabId, ...targetParams(target), paths });
+  }
+  /**
+   * Runs `declaration` with the element of `target` as `this` (the app's card fill of a hosted page): focus first when
+   * `focus`, then `insertText` typed into it afterwards. The function runs in the page's automation world; returns its value.
+   */
+  nodeCall(
+    tabId: string,
+    target: RustBrowserTarget,
+    declaration: string,
+    args: BrowserParamValue[] = [],
+    options: { focus?: boolean; insertText?: string } = {},
+  ): Promise<{ value: unknown }> {
+    return this.call("nodeCall", {
+      tabId,
+      ...targetParams(target),
+      function: declaration,
+      args,
+      ...(options.focus ? { focus: true } : {}),
+      ...(options.insertText === undefined ? {} : { insertText: options.insertText }),
+    });
   }
   describeTargets(tabId: string, refs: string[]): Promise<(TargetCandidateText | null)[]> {
     return this.call("describeTargets", { tabId, refs });

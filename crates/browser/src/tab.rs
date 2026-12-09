@@ -89,6 +89,10 @@ pub enum BrowserEvent {
     TabCrashed {
         target_id: String,
     },
+    /// The main frame loaded a new document (not a change inside the same document).
+    TabNavigated {
+        target_id: String,
+    },
     DialogOpened {
         target_id: String,
         dialog: DialogInfo,
@@ -643,6 +647,9 @@ async fn pump(
                     .and_then(|s| inner.by_session.lock().unwrap().get(s).cloned())
                 {
                     st.nav.fetch_add(1, Ordering::Relaxed);
+                    let _ = inner.events.send(BrowserEvent::TabNavigated {
+                        target_id: st.target_id.clone(),
+                    });
                 }
             }
             "Page.javascriptDialogClosed" => {
@@ -1859,6 +1866,29 @@ impl Tab {
 
     pub async fn upload_files(&self, r: &str, paths: &[String]) -> Res<()> {
         self.upload_target(&Target::Ref(r.to_string()), paths).await
+    }
+
+    /// Runs `declaration` with the element of `t` as `this` (app side card fill of a hosted page): the element gets the
+    /// focus first when `focus` is set, and `insert_text` is typed into it afterwards (`Input.insertText`, so the text goes
+    /// to the focused field in its own frame process). The function runs in the automation world; its value is returned.
+    pub async fn node_call(
+        &self,
+        t: &Target,
+        declaration: &str,
+        args: Vec<Value>,
+        focus: bool,
+        insert_text: Option<&str>,
+    ) -> Res<Value> {
+        self.live()?;
+        let (n, s) = self.resolve_element(t).await?;
+        if focus {
+            s.call("DOM.focus", json!({"backendNodeId": n})).await?;
+        }
+        let value = actions::call_on_node(&s, n, declaration, args, None).await?;
+        if let Some(text) = insert_text {
+            s.call("Input.insertText", json!({"text": text})).await?;
+        }
+        Ok(value)
     }
 
     pub async fn upload_target(&self, t: &Target, paths: &[String]) -> Res<()> {

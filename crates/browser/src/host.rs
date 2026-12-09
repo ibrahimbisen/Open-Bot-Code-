@@ -352,6 +352,12 @@ impl Host {
                     proxy_loopback: p["proxyLoopback"] == json!(true),
                     headless: p["headless"] != json!(false),
                     window: (p["width"].as_u64().unwrap_or(1280) as u32, p["height"].as_u64().unwrap_or(800) as u32),
+                    // Tests only (needs CODEBOT_BROWSER_TESTS in the environment): local pages over https with a self-signed certificate.
+                    extra: if p["testIgnoreCertificateErrors"] == json!(true) && std::env::var_os("CODEBOT_BROWSER_TESTS").is_some() {
+                        vec!["--ignore-certificate-errors".to_string()]
+                    } else {
+                        vec![]
+                    },
                     ..LaunchOpts::default()
                 };
                 let policy = match p["dialogPolicy"].as_str() {
@@ -403,6 +409,7 @@ impl Host {
                             BrowserEvent::TabUpdated(t) => ("tab.updated", json!({"tabId": t.target_id, "url": t.url, "title": t.title})),
                             BrowserEvent::TabClosed { target_id } => ("tab.closed", json!({"tabId": target_id})),
                             BrowserEvent::TabCrashed { target_id } => ("tab.crashed", json!({"tabId": target_id})),
+                            BrowserEvent::TabNavigated { target_id } => ("tab.navigated", json!({"tabId": target_id})),
                             BrowserEvent::DialogOpened { target_id, dialog } => ("dialog.opened", json!({"tabId": target_id, "type": dialog.kind, "message": dialog.message, "defaultPrompt": dialog.default_prompt})),
                             BrowserEvent::DialogClosed { target_id, accepted } => ("dialog.closed", json!({"tabId": target_id, "accepted": accepted})),
                             BrowserEvent::Download(d) => ("download", json!({"guid": d.guid, "url": d.url, "filename": d.suggested_filename, "state": d.state, "received": d.received, "total": d.total, "path": d.path})),
@@ -685,6 +692,15 @@ impl Host {
                 let paths: Vec<String> = p["paths"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
                 self.tab(&p).await?.upload_target(&target(&p)?, &paths).await?;
                 Ok(json!({"ok": true}))
+            }
+            "nodeCall" => {
+                let args = p["args"].as_array().cloned().unwrap_or_default();
+                let value = self
+                    .tab(&p)
+                    .await?
+                    .node_call(&target(&p)?, need(&p, "function")?, args, p["focus"] == json!(true), p["insertText"].as_str())
+                    .await?;
+                Ok(json!({"value": value}))
             }
             "describeTargets" => {
                 let refs: Vec<String> = p["refs"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();

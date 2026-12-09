@@ -2302,7 +2302,9 @@ export class BrowserHost {
     const site = approximateSite(origin);
     for (const connected of this.#connectedTabs(tab)) {
       if (connected === tab) continue;
+      // A connected tab whose page runs in the Rust browser: its frames are not visible here, so any such tab counts as showing the site.
       if (
+        this.#hostedPageTab(connected) ||
         frameOrigins(connected.contents).some(
           (frameOrigin) => frameOrigin !== "null" && approximateSite(frameOrigin) === site,
         )
@@ -2312,6 +2314,29 @@ export class BrowserHost {
         );
     }
   }
+
+  /** True when the page of this tab runs in the Rust browser (the Electron view is blank). */
+  #hostedPageTab(tab: BrowserHostTab): boolean {
+    return this.#rustPages !== null && this.#rustSignals?.hostTabId(tab.id) !== undefined;
+  }
+
+  /** Origins the tab shows. A page in the Rust browser: only the origin of its address (its frames are not visible here). */
+  #frameOriginsOf(tab: BrowserHostTab): string[] {
+    if (!this.#hostedPageTab(tab)) return frameOrigins(tab.contents);
+    const origin = urlOrigin(currentTabUrl(tab));
+    return origin ? [origin] : [];
+  }
+
+  /**
+   * The address of a page in the Rust browser, read from the host just now. `currentTabUrl` (origins for card fill and
+   * scripted-page rules) reads the tab's remembered address, which the Electron view keeps up to date by itself.
+   */
+  readonly #syncHostedUrl = Effect.fn("BrowserHost.syncHostedUrl")(function* (this: BrowserHost, tab: BrowserHostTab) {
+    const hosted = this.#pageHostTab(tab);
+    if (!hosted) return;
+    const where = yield* Effect.promise(() => hosted.host.location(hosted.hostTabId).catch(() => null));
+    if (where && isPersistableBrowserUrl(where.url)) tab.requestedUrl = persistentBrowserUrl(where.url);
+  });
 
   #requireNoSecretDocument(tab: BrowserHostTab, action: string): void {
     if ([...this.#connectedTabs(tab)].some((connected) => connected.secretDocument || connected.filledCard))
@@ -2355,7 +2380,7 @@ export class BrowserHost {
     const connected = this.#connectedTabs(tab);
     for (const other of this.#sessionTabs(target)) {
       if (other === tab) continue;
-      const otherOrigins = new Set(frameOrigins(other.contents));
+      const otherOrigins = new Set(this.#frameOriginsOf(other));
       for (const origin of scripted) {
         if (!otherOrigins.has(origin)) continue;
         if (connected.has(other)) markScriptedOrigin(other, origin);
@@ -2464,7 +2489,7 @@ export class BrowserHost {
 
   #originOpenElsewhere(target: Session, origin: string, tab: BrowserHostTab): boolean {
     return [...this.#tabs.values()].some(
-      (other) => other !== tab && this.#tabSession(other) === target && frameOrigins(other.contents).includes(origin),
+      (other) => other !== tab && this.#tabSession(other) === target && this.#frameOriginsOf(other).includes(origin),
     );
   }
 
@@ -3478,6 +3503,7 @@ export class BrowserHost {
   ) {
     const tab = yield* this.#requireTab(args.tabId);
     if (tab.secret) return yield* browserFailure(new Error(sourceText("error.backend.authActive")));
+    yield* this.#syncHostedUrl(tab);
     let result: BrowserCardFillResult = { filled: [], unconfirmed: [] };
     const outcome: { approval: { page: string; frames: string[] } | null } = { approval: null };
     const snapshot = yield* this.#runAction(
@@ -4983,6 +5009,25 @@ export class BrowserHost {
       this.#adoptHostPopup(event.tabId, event.openerId, event.url, event.title);
       return;
     }
+    if (event.kind === "tab.navigated") {
+      // The same end of a document as the Electron `did-navigate` handler: a page that received a card or a typed secret
+      // is gone, the protection ends.
+      const tabId = this.#rustSignals?.tabIdOf(event.tabId);
+      const navigated = tabId === undefined ? undefined : this.#tabs.get(tabId);
+      if (!navigated) return;
+      navigated.documents += 1;
+      this.#releaseScriptedDocument(navigated);
+      if (navigated.secretDocument) {
+        navigated.secretDocument = false;
+        navigated.secretShown = false;
+      }
+      if (navigated.filledCard) navigated.filledCard = false;
+      this.#rustPages.host.endDocument(event.tabId).catch(this.#hostError("endDocument"));
+      this.#pushHold(navigated);
+      this.#syncAttachedView();
+      this.#emitChanged();
+      return;
+    }
     if (event.kind === "tab.closed") {
       // A popup that closes itself (window.close()) goes away like an Electron popup does.
       const tabId = this.#rustSignals?.tabIdOf(event.tabId);
@@ -4996,6 +5041,8 @@ export class BrowserHost {
       const known = this.#hostedInfo.get(tabId);
       if (known?.url === event.url && known.title === event.title) return;
       this.#hostedInfo.set(tabId, { url: event.url, title: event.title });
+      const hostedTab = this.#tabs.get(tabId);
+      if (hostedTab && isPersistableBrowserUrl(event.url)) hostedTab.requestedUrl = persistentBrowserUrl(event.url);
       this.#emitChanged();
     } else if (event.kind === "download") {
       this.#hostedDownloads.handle(event);
@@ -5482,6 +5529,7 @@ export class BrowserHost {
     maxBytes?: number,
   ): Effect.fn.Return<BrowserJsonValue, BrowserOperationError> {
     const tab = yield* this.#requireTab(tabId);
+    yield* this.#syncHostedUrl(tab);
     const markScripted = () => {
       const origin = urlOrigin(currentTabUrl(tab));
       if (!origin) return;
@@ -5499,7 +5547,12 @@ export class BrowserHost {
       timeoutMs,
       undefinedAsNull,
       maxBytes,
-    ).pipe(Effect.ensuring(Effect.sync(markScripted)));
+    ).pipe(
+      Effect.ensuring(
+        // The page may have moved while the script ran: its address now and the one before both count as scripted.
+        this.#syncHostedUrl(tab).pipe(Effect.andThen(Effect.sync(markScripted))),
+      ),
+    );
   });
 
   #tabHasFocus(): boolean {

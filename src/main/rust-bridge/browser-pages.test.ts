@@ -70,6 +70,9 @@ function fakePageHost() {
     paneInput: record("paneInput", OK),
     selectionText: record("selectionText", { text: "selected" }),
     setViewport: record("setViewport", OK),
+    nodeCall: record("nodeCall", { value: null }),
+    cardFilled: record("cardFilled", OK),
+    endDocument: record("endDocument", OK),
     tabsClosedNote: record("tabsClosedNote", { message: null, ownerThreadId: null, ownerAgentId: null }),
   };
   return { host, calls };
@@ -85,6 +88,7 @@ function setup(hosted: string | null = "h1") {
       innerCalls.push("click");
       return Effect.void;
     },
+    revealsCardValue: (...values: Array<string | undefined>) => values.includes("4242424242424242"),
     forContents: () => inner,
     label: "inner",
   };
@@ -321,5 +325,13 @@ describe("thread start and stop reach the host at once", () => {
       [[], ["a"]],
       [[], []],
     ]);
+  });
+
+  it("a wait on a hosted page cannot name a filled card value", async () => {
+    const { engine, calls } = setup();
+    const result = await Effect.runPromise(Effect.result(engine.waitFor({ text: "4242424242424242" }, 1000)));
+    expect(result._tag).toBe("Failure");
+    expect(failureText(result)).toContain("A wait cannot name a filled card value.");
+    expect(calls.some((call) => call[0] === "pageContains")).toBe(false);
   });
 });

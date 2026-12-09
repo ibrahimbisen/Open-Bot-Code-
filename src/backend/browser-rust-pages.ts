@@ -13,9 +13,24 @@ import type {
   BrowserSnapshot,
   BrowserTarget,
 } from "@codebot/contracts/ipc";
+import { isDynamicRecord } from "@codebot/contracts/runtime-values";
 import { Effect } from "effect";
 import type { NativeImage } from "electron";
-import type { RustBrowserHost } from "../main/rust-bridge/browser";
+import type { RustBrowserHost, RustBrowserTarget } from "../main/rust-bridge/browser";
+import {
+  BROWSER_CARD_FIELDS,
+  type BrowserCardField,
+  type BrowserCardFillResult,
+  type BrowserCardTargets,
+  CARD_FIELD_CHECK_FUNCTION,
+  CARD_FIELD_DESCRIPTION_FUNCTION,
+  CARD_FIELD_FINGERPRINT_FUNCTION,
+  CARD_FIELD_SELECT_FUNCTION,
+  CARD_SELECT_OPTION_FUNCTION,
+  cardFieldAccepts,
+  cardFieldText,
+  parseCardFieldDescription,
+} from "./browser-card-fill";
 import type {
   BrowserCdpEngine,
   BrowserScreencastFrame,
@@ -26,6 +41,7 @@ import type {
 } from "./browser-cdp";
 import { type BrowserOperationError, browserCall, browserFailure } from "./browser-effects";
 import { createFramePacer } from "./browser-screencast-pacing";
+import type { VaultCardSecret } from "./vault-items";
 
 /** Off by default and only meaningful with `CODEBOT_RUST_BROWSER` on. */
 export function rustBrowserPagesEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -59,6 +75,9 @@ export type RustPageHostPort = Pick<
   | "paneInput"
   | "selectionText"
   | "setViewport"
+  | "nodeCall"
+  | "cardFilled"
+  | "endDocument"
 >;
 
 /** The shared screencast of hosted tabs (src/main/rust-bridge/browser-screencast.ts implements it). */
@@ -390,6 +409,8 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
       timeoutMs = 30_000,
     ) =>
       call(async (tabId) => {
+        if (inner.revealsCardValue(condition.text, condition.url))
+          throw new Error("A wait cannot name a filled card value.");
         if (condition.target) throw new Error(UNSUPPORTED);
         const deadline = Date.now() + timeoutMs;
         if (condition.text) {
@@ -412,6 +433,13 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
     viewportSelectionText: (max: number) => call(async (tabId) => (await route.host.selectionText(tabId, max)).text),
     releaseViewButton: () => undefined,
     viewPress: () => null,
+
+    // Card fill: the same rules and page functions as the Electron engine (browser-card-fill.ts), run through the host.
+    fillCard: (targets: BrowserCardTargets, card: VaultCardSecret, policy: CardFillPolicy, deadline: number) =>
+      call((tabId) => fillHostedCard(tabId, route, inner, targets, card, policy, deadline)),
+    // Secure authentication (typed passwords and codes) is not ported to hosted pages yet: the caller falls back to takeover.
+    prepareSecret: () =>
+      fail(new Error("This page runs in the Rust browser, where secure typing is not available yet.")),
 
     // The host navigation and actions already wait for the page; nothing is left loading or highlighted.
     settle: () => Effect.void,
@@ -545,4 +573,122 @@ export function popupRefusal(state: {
   if (!state.hasCapacity) return "error.backend.popupTabLimit";
   if (state.memoryLow) return "error.backend.browserLowMemory";
   return undefined;
+}
+
+export interface CardFillPolicy {
+  checkOrigin: (origin: string, servedByWorker: boolean) => void;
+  allowFill: () => Effect.Effect<boolean, BrowserOperationError>;
+  onFill: () => void;
+}
+
+const CARD_DESCRIBE_FUNCTION = `function() {
+  const description = (${CARD_FIELD_DESCRIPTION_FUNCTION}).call(this);
+  const box = this.getBoundingClientRect();
+  description.place = JSON.stringify([box.x, box.y, box.width, box.height]);
+  return description;
+}`;
+
+/**
+ * Card fill of a hosted page: TS `BrowserCdpEngine.fillCard` with the page steps going through the host (`nodeCall`).
+ * Every rule stays: an HTTPS page and field, the origin checks and the approval callbacks of the caller (nothing is typed
+ * before `allowFill` says yes), fields that take the value, no form that sends fields in the address, the fingerprint of
+ * each field re-checked before it is written, the page not changing in between, the value hidden in everything reported.
+ */
+async function fillHostedCard(
+  tabId: string,
+  route: RustPageRoute,
+  inner: BrowserCdpEngine,
+  targets: BrowserCardTargets,
+  card: VaultCardSecret,
+  policy: CardFillPolicy,
+  deadline: number,
+): Promise<BrowserCardFillResult> {
+  const documentAtStart = route.state().document;
+  const unavailable = (field: BrowserCardField, reason: string) => new Error(`The ${field} target ${reason}`);
+  const call = (
+    target: BrowserTarget,
+    declaration: string,
+    args: Array<string | number | boolean> = [],
+    options: { focus?: boolean; insertText?: string } = {},
+  ) => route.host.nodeCall(tabId, hostTarget(target), declaration, args, options).then((answer) => answer.value);
+  const fields: Array<{
+    field: BrowserCardField;
+    target: BrowserTarget;
+    tag: string;
+    text: string;
+    fingerprint: string;
+  }> = [];
+  const places = new Set<string>();
+  for (const field of BROWSER_CARD_FIELDS) {
+    const target = targets[field];
+    if (!target) continue;
+    checkDeadline(deadline);
+    const described = await call(target, CARD_DESCRIBE_FUNCTION);
+    const description = parseCardFieldDescription(described);
+    if (!description?.connected)
+      throw unavailable(field, "is unavailable here. Take a fresh snapshot, or use request_takeover.");
+    if (!description.secure) throw unavailable(field, "is not in an HTTPS page. Use request_takeover.");
+    policy.checkOrigin(description.origin, !description.network);
+    if (description.disabled || !cardFieldAccepts(field, description))
+      throw unavailable(field, "is not an enabled field that takes this value.");
+    if (description.sendsGet && (field === "number" || field === "securityCode"))
+      throw unavailable(field, "is in a form that sends its fields in the page address. Use request_takeover.");
+    const text = cardFieldText(field, card, description);
+    if (text === null)
+      throw unavailable(field, "has no saved value on this card. Leave it to the user with request_takeover.");
+    const fingerprint = await call(target, CARD_FIELD_FINGERPRINT_FUNCTION);
+    if (typeof fingerprint !== "string") throw unavailable(field, "is unavailable. Take a fresh snapshot.");
+    const place = isDynamicRecord(described) && typeof described.place === "string" ? described.place : "";
+    const identity = `${description.origin} ${fingerprint} ${place}`;
+    if (places.has(identity)) throw new Error("Each card field needs its own target.");
+    places.add(identity);
+    fields.push({ field, target, tag: description.tag, text, fingerprint });
+  }
+  if (!(await Effect.runPromise(policy.allowFill().pipe(Effect.mapError((error) => error.cause))))) {
+    return { filled: [], unconfirmed: [] };
+  }
+  checkDeadline(deadline);
+  if (route.state().document !== documentAtStart) throw new Error("The card page changed. Take a fresh snapshot.");
+  // Hide the value in everything the app reports (the host's snapshots and this engine's titles, addresses, logs).
+  inner.rememberCard(card.number, card.securityCode);
+  await route.host.cardFilled(tabId, card.number, card.securityCode);
+  policy.onFill();
+  const filled: BrowserCardField[] = [];
+  const unconfirmed: BrowserCardField[] = [];
+  try {
+    for (const entry of fields) {
+      checkDeadline(deadline);
+      if (route.state().document !== documentAtStart) throw new Error("The card page changed.");
+      if (entry.tag === "select") {
+        await call(entry.target, CARD_SELECT_OPTION_FUNCTION, [
+          entry.field === "expYear" ? "year" : "month",
+          card.expMonth,
+          card.expYear,
+          entry.fingerprint,
+        ]);
+        filled.push(entry.field);
+        continue;
+      }
+      await call(entry.target, CARD_FIELD_SELECT_FUNCTION, [entry.fingerprint], {
+        focus: true,
+        insertText: entry.text,
+      });
+      filled.push(entry.field);
+      const holds = await call(entry.target, CARD_FIELD_CHECK_FUNCTION, [
+        entry.text,
+        entry.field !== "nameOnCard",
+      ]).catch(() => false);
+      if (holds !== true) unconfirmed.push(entry.field);
+    }
+  } catch (error) {
+    throw new Error(
+      `Card fill stopped. Filled fields: ${filled.join(", ") || "none"}. Read the page before you continue. ${error instanceof Error ? inner.scrubText(error.message) : ""}`.trim(),
+    );
+  }
+  return { filled, unconfirmed };
+}
+
+function hostTarget(target: BrowserTarget): RustBrowserTarget {
+  if (target.kind === "point") throw new Error("This operation requires an element target, not coordinates.");
+  return target;
 }
