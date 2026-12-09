@@ -58,7 +58,7 @@ fn thread_revision(conn: &Connection, thread_id: &str) -> Result<i64> {
         .unwrap_or(0))
 }
 
-fn delete_receipts_of(conn: &Connection, command_ids: &[String]) -> Result<()> {
+pub fn delete_receipts_of(conn: &Connection, command_ids: &[String]) -> Result<()> {
     let mut delete = conn.prepare_cached(
         "DELETE FROM orchestration_command_receipts
      WHERE command_id = ?
@@ -74,7 +74,7 @@ fn is_turn_end_event(event_type: &str) -> bool {
     ["turn.completed", "turn.reconciled-after-restart", "turn.interrupted-by-restart"].contains(&event_type)
 }
 
-fn activity_turn_id(event_type: &str, detail: &Value, active_turn_id: &Value) -> Value {
+pub fn activity_turn_id(event_type: &str, detail: &Value, active_turn_id: &Value) -> Value {
     if is_turn_end_event(event_type)
         && let Some(turn) = detail.get("turnId").filter(|v| v.is_string())
     {
@@ -715,7 +715,7 @@ pub fn changed_conversation_messages(db: &CodeBotDb, thread_id: &str, written: &
 
 // ---- persistConversationChanges
 
-static GENERATED_UPDATE_COMMAND: LazyLock<regex::Regex> = LazyLock::new(|| {
+pub static GENERATED_UPDATE_COMMAND: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r"^conversation:conversation\.snapshot-updated:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$").expect("regex")
 });
 

@@ -40,7 +40,7 @@ impl<'a> ThreadSummaries<'a> {
                 aggregate_id: summary.thread_id.clone(),
                 event_type: "thread.summary-created".into(),
                 payload_json: payload_json.into(),
-                occurred_at: None,
+                occurred_at: Some(summary.created_at.clone()),
             }],
             |db, sequences| {
                 db.connection().execute(

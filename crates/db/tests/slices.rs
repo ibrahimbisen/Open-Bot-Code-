@@ -65,6 +65,7 @@ fn dump(db: &codebot_db::store::CodeBotDb, tables: &Map<String, Value>) -> Value
             "projection_thread_read_baselines" => "thread_id".into(),
             "projection_thread_activities" => "activity_id".into(),
             "projection_provider_sessions" => "id".into(),
+            "thread_event_compaction" => "thread_id".into(),
             "projection_turns" => "turn_id".into(),
             "projection_attachments" => "attachment_id".into(),
             "projection_agent_memories" | "agent_memory_selections" => "memory_id".into(),

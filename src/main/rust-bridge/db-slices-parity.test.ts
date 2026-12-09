@@ -782,6 +782,10 @@ const THREAD_TABLES = {
     "SELECT sequence, command_id, aggregate_type, aggregate_id, event_type, payload_json FROM orchestration_events ORDER BY sequence",
   orchestration_command_receipts:
     "SELECT command_id, first_sequence, last_sequence, result_json FROM orchestration_command_receipts ORDER BY command_id",
+  thread_event_compaction:
+    "SELECT thread_id, through_sequence, compacted_at FROM thread_event_compaction ORDER BY thread_id",
+  projection_provider_sessions:
+    "SELECT id, thread_id, provider, external_session_id, model, effort, state, created_at, updated_at, resume_cursor, last_event_sequence FROM projection_provider_sessions ORDER BY id",
 };
 
 async function threadsScenario(): Promise<Scenario> {
@@ -1665,6 +1669,90 @@ async function writerScenario(): Promise<Scenario> {
       database.deleteThreadHistory({ agentId: "a2", threadId: "th2" }),
     );
     dump();
+
+    // Replay and compaction: sessions, a summary, repeated updates written like old generated ones.
+    now = tick("11:00:00");
+    const session = database.bindProviderSession({
+      threadId: "th1",
+      provider: "claude",
+      externalSessionId: "ext-r1",
+      model: "m-1",
+      effort: "high",
+    });
+    recorder.steps.push({
+      kind: "call",
+      method: "db:threads.sessions.bind",
+      params: { session, payloadJson: JSON.stringify(session) },
+      result: json(session),
+    });
+    now = tick("11:01:00");
+    const kept = database.saveThreadSummary("th1", "u1", "Summary of th1", 7);
+    recorder.steps.push({
+      kind: "call",
+      method: "db:threads.saveSummary",
+      params: { ...kept, payloadJson: JSON.stringify(kept) },
+      result: json(kept),
+    });
+    const generated = (n: number) =>
+      `conversation:${CONVERSATION_UPDATED}:00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    const manualChange = (n: number, extra: Record<string, unknown>) => {
+      now = tick(`11:02:${String(n).padStart(2, "0")}`);
+      change({ commandId: `manual:${n}`, activeTurnId: "t3", ...extra });
+      recorder.sql("UPDATE orchestration_events SET command_id = ? WHERE command_id = ?", generated(n), `manual:${n}`);
+      recorder.sql(
+        "UPDATE orchestration_command_receipts SET command_id = ? WHERE command_id = ?",
+        generated(n),
+        `manual:${n}`,
+      );
+    };
+    manualChange(1, { changedMessages: [message("s1", "assistant", "10:02:10", { turnId: "t2", text: "r1" })] });
+    manualChange(2, { changedMessages: [message("s1", "assistant", "10:02:10", { turnId: "t2", text: "r2" })] });
+    manualChange(3, {
+      changedMessages: [
+        message("s1", "assistant", "10:02:10", { turnId: "t2", text: "r2" }),
+        message("n9", "assistant", "11:02:03", { turnId: "t3", text: "new" }),
+      ],
+    });
+    manualChange(4, { changedMessages: [message("n9", "assistant", "11:02:03", { turnId: "t3", text: "newer" })] });
+    manualChange(5, {
+      changedMessages: [message("n9", "assistant", "11:02:03", { turnId: "t3", text: "newer" })],
+    });
+    dump();
+    now = tick("11:05:00");
+    const eventCount = (
+      database.connection
+        .prepare("SELECT count(*) AS n FROM orchestration_events WHERE aggregate_type = 'thread' AND aggregate_id = 'th1'")
+        .get() as { n: number }
+    ).n;
+    const rebuilt = json(database.rebuildThreadProjection("th1"));
+    const rebuiltIds = (
+      database.connection
+        .prepare("SELECT activity_id FROM projection_thread_activities WHERE thread_id = 'th1' ORDER BY rowid")
+        .all() as { activity_id: string }[]
+    ).map((row) => row.activity_id);
+    expect(rebuiltIds).toHaveLength(eventCount);
+    recorder.steps.push({
+      kind: "call",
+      method: "db:threads.replay.rebuild",
+      params: { threadId: "th1", now, activityIds: rebuiltIds },
+      result: rebuilt,
+    });
+    recorder.call("db:threads.replay.rebuild", { threadId: "ghost", now, activityIds: [] }, () =>
+      database.rebuildThreadProjection("ghost"),
+    );
+    dump();
+    for (let round = 0; round < 12; round += 1) {
+      now = tick(`11:10:${String(round).padStart(2, "0")}`);
+      const batch = database.compactThreadEvents();
+      recorder.steps.push({
+        kind: "call",
+        method: "db:threads.replay.compactNext",
+        params: { now },
+        result: json(batch),
+      });
+      dump();
+      if (batch.done) break;
+    }
     return { name: "writer", steps: recorder.steps };
   } finally {
     vi.useRealTimers();

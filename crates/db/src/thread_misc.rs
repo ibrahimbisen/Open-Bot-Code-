@@ -14,7 +14,7 @@ const AGENT_PROVIDERS: [&str; 18] = [
     "hermes", "acp", "kimi", "devin", "copilot", "mistral",
 ];
 
-fn is_agent_provider(value: &str) -> bool {
+pub(crate) fn is_agent_provider(value: &str) -> bool {
     AGENT_PROVIDERS.contains(&value)
 }
 
@@ -140,7 +140,8 @@ impl<'a> ProviderSessions<'a> {
                 aggregate_id: thread_id.clone(),
                 event_type: "provider-session.bound".into(),
                 payload_json: payload_json.into(),
-                occurred_at: None,
+                // TypeScript uses the same clock reading for the event as for the session time.
+                occurred_at: Some(now.clone()),
             }],
             |db, sequences| {
                 db.connection().execute(

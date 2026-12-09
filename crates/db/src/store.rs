@@ -53,6 +53,7 @@ pub struct CodeBotDb {
     conn: Connection,
     /// Remembered sequence of the last streamed event per (thread, event type, message), like the TS writer's map.
     pub streamed_events: std::cell::RefCell<StreamedEvents>,
+    pub compaction: std::cell::RefCell<crate::thread_replay::CompactionState>,
 }
 
 /// At most 1024 entries; the oldest set goes first (`StreamedEventSequences`).
@@ -115,7 +116,7 @@ impl CodeBotDb {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
         }
-        Ok(CodeBotDb { path, conn, streamed_events: Default::default() })
+        Ok(CodeBotDb { path, conn, streamed_events: Default::default(), compaction: Default::default() })
     }
 
     fn configure(conn: &Connection, closed_cleanly: bool, options: &MigrationOptions) -> Result<()> {

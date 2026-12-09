@@ -77,6 +77,8 @@ pub const METHODS: &[&str] = &[
     "db:threads.writer.persistChanges",
     "db:threads.writer.deleteHistory",
     "db:threads.writer.upsertProviderHistory",
+    "db:threads.replay.rebuild",
+    "db:threads.replay.compactNext",
     "db:threads.queries.read",
     "db:threads.queries.readTurn",
     "db:threads.queries.latestTurnId",
@@ -757,6 +759,8 @@ fn threads_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             let p: P = params(input)?;
             to_json(&summaries.latest(&p.thread_id)?)
         }
+        "replay.rebuild" => Ok(crate::thread_replay::rebuild_thread_projection(db, input)?),
+        "replay.compactNext" => Ok(crate::thread_replay::compact_next(db, input)?),
         other if other.starts_with("queries.") => conversation_queries_call(db, other, input),
         other if other.starts_with("sessions.") || other.starts_with("storage.") || other.starts_with("history.") || other.starts_with("writer.") => {
             thread_misc_call(db, other, input)
