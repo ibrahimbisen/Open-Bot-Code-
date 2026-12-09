@@ -46,7 +46,19 @@ pub(crate) async fn open(path: &str) -> std::io::Result<Box<dyn Duplex>> {
     }
     #[cfg(windows)]
     {
-        Ok(Box::new(tokio::net::windows::named_pipe::ClientOptions::new().open(path)?))
+        // ERROR_PIPE_BUSY (231): every instance of the pipe is taken for a moment (the tap or the driver is between two
+        // clients). Wait and try again, as libuv does for Node's `net.connect` on a pipe.
+        let mut attempts = 0;
+        loop {
+            match tokio::net::windows::named_pipe::ClientOptions::new().open(path) {
+                Ok(client) => return Ok(Box::new(client)),
+                Err(error) if error.raw_os_error() == Some(231) && attempts < 40 => {
+                    attempts += 1;
+                    tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+                }
+                Err(error) => return Err(error),
+            }
+        }
     }
 }
 

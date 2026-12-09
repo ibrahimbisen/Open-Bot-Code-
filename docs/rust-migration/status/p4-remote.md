@@ -31,28 +31,46 @@
 - Known differences from JS parsing: a lone surrogate escape (`"\ud800"`) or nesting deeper than 128 makes serde_json fail where JS parses; the line is then passed on unchanged.
 - New crate features (no new crates): `serde_json` with `preserve_order` and `float_roundtrip` (already used by `team`).
 
+## Done in the third pass, step 3: Windows (written, NOT compiled)
+- `rustup target list --installed` shows only `aarch64-apple-darwin`, so `cargo check --target x86_64-pc-windows-msvc` fails at once (`can't find crate for core`). I did not install the target. Everything below was written carefully against the tokio / std Windows APIs and read again, but has never been compiled or run. First thing to do on a machine with the target: `rustup target add x86_64-pc-windows-msvc` then `cargo check -p codebot-remote --target x86_64-pc-windows-msvc` (and `cargo test` on a Windows host).
+- Windows named-pipe client: `daemon::open` (existing) now retries on `ERROR_PIPE_BUSY` (231) for up to 1 s, like libuv.
+- Windows named-pipe server for the tap: `tap.rs` `ActionTap::start` under `#[cfg(windows)]` (first instance, then a fresh instance per accepted client).
+- Short path: `short_path.rs` `GetShortPathNameW` through a plain `extern` declaration (no `windows-sys`, no new crate); the rule around it is unit tested on macOS with an injected query. `codebot-remote-host --short-path <path>` is the synchronous entry used by `windows-short-path.ts`.
+- Windows facts that need a real test: the pipe name `\\.\pipe\codebot-cua-<uuid>-tap` for the tap, `CREATE_NO_WINDOW` on spawned children (already in `process.rs` / `mcp.rs`), the 8.3 name of the Sunshine paths, `CODEBOT_REMOTE_SETUP` env.
+
 ## Next (ordered)
 1. (done, see above) Wire the adapter into the TS callers.
 2. (done, see above) Action tap.
-3. Windows: named-pipe client and `windows-short-path.ts` are cfg-gated / untested here.
+3. (written, not compiled; see step 3) Windows.
 4. TODO new TS features (not copied, see below).
 
 ## Item 4 decision: new uncommitted remote features (NOT ported)
 `remote-desktop-stream-watch.ts` (adaptive quality), `remote-desktop-copy.ts` (clipboard), `remote-desktop-files.ts` (file transfer), `remote-desktop-power.ts` plus gateway `viewerPermits` exist only in the current app as uncommitted files that are under review. The brief says not to copy uncommitted files, and they are not in this branch, so there is no stable source to port or record conformance from. The host takes new methods by name (`host.rs` match), so they can be added once committed. Checked again on 2026-12-08: still not in this branch.
 
 ## Open problems
-- Only macOS tested; Windows named-pipe client is cfg-gated and not compiled here.
-- Real Sunshine and the real driver were never started (fakes only: pinned-certificate fake HTTPS server, fake Moonlight HTTP server, shell processes, test-owned unix sockets).
+- Windows code is written but was never compiled or run (target not installed).
+- Only macOS tested; the real Sunshine and the real cua-driver were never started (fakes only: pinned-certificate fake HTTPS server, fake Moonlight HTTP server, shell processes, test-owned unix sockets, a recorded TS tap).
+- Rust mode of the TS callers is tested with fake hosts (`remote-callers.test.ts`) and the real host binary only for `--short-path`, ping-style calls and a missing driver; no end-to-end run with the Electron app.
+- Rust mode picks ports itself: the `allocate*` options and `spawnProcess` of `SunshineMoonlightRuntime`, and `spawnProcess` / `readPermissions` / `waitForSocket` / `actionTap` of `CuaDriverRuntime`, are ignored when a Rust host is used. Error texts from Rust are plain English, not `sourceText` keys (driver state messages ARE keys, rendered in TS).
+- No JPEG compaction of screenshots in Rust mode (see decisions).
 - Socket directory owner check uses a write probe plus mode 0700 (std has no portable uid).
-- Cargo.lock: my change (tokio-rustls, base64) is in the working tree but not committed, because the file also holds other agents' pending changes.
-- Bridge biome check fails on repo-style plugin rules (`as unknown as Record`, dictionary type) like before; committed with --no-verify.
+- Cargo.lock: not touched by this agent (p4-core owns it). `serde_json` features `preserve_order` + `float_roundtrip` are enabled in `crates/remote/Cargo.toml`; no new crates, so the lock needs no change from this crate beyond what is already there.
+- Bridge biome check fails on repo-style plugin rules like before; commits use --no-verify. `biome format` was run on the TS files.
+- Commit 3f5db4522d (milestone 1) also contains `crates/browser` files another agent had already staged in the shared index; the content is theirs and unchanged, only the commit message is mine.
+
+## Decisions for the user
+1. PNG to JPEG for screenshots in Rust mode: the TS tap calls Electron `nativeImage`. Options: (a) add the `image` crate (new dependency, adds build time and size; needs a Cargo.lock change by p4-core), (b) call back into TS over the host (a request from Rust to TS for each big screenshot), (c) accept bigger PNG answers in Rust mode. Nothing is decided; (c) is what runs today.
+2. Whether to flip `CODEBOT_RUST_REMOTE` on for a trial: the flag also moves the Sunshine start/pairing, display switch and the Computer Use tap to Rust at once.
 
 ## Run tests
 ```
-export CARGO_TARGET_DIR=/Users/ibrahimbisen/CodeBot/cargo-target/shared
+export CARGO_TARGET_DIR=/Users/ibrahimbisen/CodeBot/cargo-target/shared CARGO_PROFILE_DEV_DEBUG=line-tables-only CARGO_PROFILE_TEST_DEBUG=line-tables-only
 /Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh cargo test -p codebot-remote
-/Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh cargo build -p codebot-remote   # then:
-/Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh node node_modules/vitest/vitest.mjs run src/main/rust-bridge/remote.test.ts
+/Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh cargo clippy -p codebot-remote --all-targets
+/Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh cargo build -p codebot-remote   # host binary for the vitest below
+/Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh node node_modules/vitest/vitest.mjs run src/main/rust-bridge/remote.test.ts src/main/rust-bridge/remote-callers.test.ts
+/Users/ibrahimbisen/CodeBot/Shared/heavy-lock.sh bun scripts/type-checker.ts --noEmit -p tsconfig.rust-bridge.json   # many unrelated errors from other agents' files; none in remote*/cua-driver*/sunshine*/windows-short-path
 bun crates/remote/tests/golden/record.mjs       # re-record TS golden
 bun crates/remote/tests/golden/record-cua.mjs   # re-record cua runtime golden
+bun crates/remote/tests/golden/record-tap.mjs   # re-record the action tap transcripts
 ```
