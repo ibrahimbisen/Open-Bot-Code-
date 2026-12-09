@@ -365,3 +365,7 @@ Traces committed as b0fac4f8d0. `cache_expiry.rs`: `CacheExpiryCompaction` as a 
 ## Thirty-second pass: turn slots (6b, first slice)
 
 Cache expiry committed as 9420b2657e. `turn_slots.rs`: `TurnSlots` (`may_start`, `round` with per-round read cache, nested round joins) against `TurnSlotPorts` (limit, lanes, is_running, is_waiting, head as `{person, created_at}`); JS string order by UTF-16 units. Recorder `tools/record-turn-slots.ts` (200 scenarios, 800 steps incl. nested rounds, log of every read compared; 0.35 MB), replay `tests/turn_slots.rs`.
+
+### Resume point (for a fresh agent)
+
+Turn slots committed as 04e92ab1ca. Commits of this round: e85036118f (AgentClient trait), 9b8c0f37a7 (finish check), b0fac4f8d0 (traces), 9420b2657e (cache expiry), 04e92ab1ca (turn slots), plus the turn decision core (fc92568f06). Next, in order: (1) 6b mailbox-sync 265 and queue-controls 402 (small, define the mailbox port trait in `p4-runtime-ports.md`), (2) 7a notification handlers: `handleStreamingDelta` (turn-lifecycle 1284) first, then `handleNotification` (1334 to 2072) split by method with a recorder that builds the real `TurnLifecycle` with Proxy fakes for its 14 deps and a real `ConversationRuntime`, (3) `#completeTurn` (2271 to 2931), (4) 6a runner over `AgentClient` and `BudgetPort`, (5) 7c attention registry, (6) 6b drain scheduler. Recorder pattern for every piece: logging fakes of exactly the deps the slice touches, compare the whole call log in Rust.
