@@ -95,6 +95,7 @@ describe.skipIf(!built || !hasChrome)("hosted pane against the real host", () =>
         stopped: (message) => completed.push(`stopped ${message}`),
         completed: (path) => completed.push(path),
         active: () => {},
+        activeCount: () => 0,
       }),
     });
     host.onEvent((event) => {

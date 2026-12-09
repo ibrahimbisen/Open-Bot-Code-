@@ -20,11 +20,26 @@ export interface DownloadReporter {
   completed(path: string, bytes: number): void;
   /** Number of downloads in progress changed by this much (shared with the Electron downloads). */
   active(delta: 1 | -1): void;
+  /** Downloads in progress now, hosted and Electron together (the 4-active limit counts all of them). */
+  activeCount(): number;
+}
+
+/** The download limits of the browser (TS `MAX_ACTIVE_DOWNLOADS`, `MAX_DOWNLOAD_BYTES` and their texts). */
+export interface DownloadLimits {
+  maxActive: number;
+  maxBytes: number;
+  /** The note when a file is larger than `maxBytes`. */
+  tooLarge: string;
 }
 
 export interface HostedDownloadsOptions {
   /** The reporter for the tab that started a download; undefined = the download belongs to no known tab (ignored). */
-  reporter(event: HostDownloadEvent): DownloadReporter | undefined;
+  reporter(event: HostDownloadEvent): DownloadReporter | "refuse" | undefined;
+  /** Stop a download in the host (the file is dropped). */
+  cancel?(guid: string): Promise<unknown>;
+  limits?: DownloadLimits;
+  /** A failed cancel (the download keeps running; logged by the caller). */
+  onCancelError?(error: unknown): void;
   /** Where the host saves (the downloads folder it was launched with); only used to name the file when the host sent no path. */
   directory?: string;
 }
@@ -39,6 +54,8 @@ interface Entry {
 export class HostedDownloads {
   readonly #options: HostedDownloadsOptions;
   readonly #entries = new Map<string, Entry>();
+  /** Downloads this tracker canceled before they were reported: later events of the same guid are ignored. */
+  readonly #refused = new Set<string>();
 
   constructor(options: HostedDownloadsOptions) {
     this.#options = options;
@@ -50,12 +67,43 @@ export class HostedDownloads {
     return count;
   }
 
+  #refuse(guid: string): void {
+    this.#refused.add(guid);
+    this.#cancel(guid);
+  }
+
+  #cancel(guid: string): void {
+    this.#options.cancel?.(guid).catch((error: unknown) => this.#options.onCancelError?.(error));
+  }
+
   handle(event: HostDownloadEvent): void {
+    if (this.#refused.has(event.guid)) {
+      if (event.state !== "inProgress") this.#refused.delete(event.guid);
+      return;
+    }
     let entry = this.#entries.get(event.guid);
     if (!entry) {
       if (event.state !== "inProgress") return;
       const reporter = this.#options.reporter(event);
+      if (reporter === "refuse") {
+        // A secure input is running in the tab: the download is dropped without a note (TS `will-download` with `tab.secret`).
+        this.#refuse(event.guid);
+        return;
+      }
       if (!reporter) return;
+      const { limits } = this.#options;
+      if (limits && reporter.activeCount() >= limits.maxActive) {
+        this.#refuse(event.guid);
+        reporter.stopped(
+          `Download refused: ${limits.maxActive} downloads are already in progress. No file was saved. Try again when one is done.`,
+        );
+        return;
+      }
+      if (limits && event.total > limits.maxBytes) {
+        this.#refuse(event.guid);
+        reporter.stopped(limits.tooLarge);
+        return;
+      }
       const name = safeName(event.filename) || `download-${Date.now()}`;
       const path = this.#options.directory ? join(this.#options.directory, name) : null;
       entry = { reporter, path, done: false };
@@ -69,6 +117,15 @@ export class HostedDownloads {
       return;
     }
     if (entry.done) return;
+    const { limits } = this.#options;
+    if (limits && event.state === "inProgress" && (event.received > limits.maxBytes || event.total > limits.maxBytes)) {
+      // The size was not known at the start (Chrome reports it with the first progress): stop the file once it passes the limit.
+      entry.done = true;
+      entry.reporter.active(-1);
+      this.#cancel(event.guid);
+      entry.reporter.stopped(limits.tooLarge);
+      return;
+    }
     if (event.state === "completed") {
       entry.done = true;
       entry.reporter.active(-1);

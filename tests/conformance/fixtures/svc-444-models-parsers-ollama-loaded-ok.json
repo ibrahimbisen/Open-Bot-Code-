@@ -1,1 +1,0 @@
-{"format":1,"name":"models-parsers-ollama-loaded-ok","method":"services:models.parsers","params":{"which":"ollamaLoaded","body":"{\"models\":[{\"name\":\"a\",\"size\":10,\"size_vram\":5,\"expires_at\":\"2024-01-02T03:04:05Z\"}]}"},"source":"sample","events":[],"outcome":{"result":[{"name":"a","sizeBytes":10,"vramBytes":5,"expiresAt":1704164645000}]}}

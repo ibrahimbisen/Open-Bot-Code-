@@ -1,1 +1,0 @@
-{"format":1,"name":"model-list-skips-non-records","method":"services:models.parseModelList","params":{"entries":[1,"x",null,[],{"id":5},{"id":"ok"}]},"source":"recorded","outcome":{"result":[{"id":"ok"}]},"events":[]}

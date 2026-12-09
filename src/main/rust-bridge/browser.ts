@@ -145,6 +145,14 @@ function targetValue(target: RustBrowserTarget): Exclude<RustBrowserTarget, stri
   return typeof target === "string" ? { kind: "ref", ref: target } : target;
 }
 
+/** Options of `nodeCall`: `frameWorld` runs in the world of the frame that owns the element; `through` is a function run on the element that returns another element (the hidden password of a form), `declaration` then runs on that one. */
+export interface NodeCallOptions {
+  focus?: boolean;
+  insertText?: string;
+  frameWorld?: boolean;
+  through?: string;
+}
+
 export interface RustBrowserFocus {
   tag: string;
   role: string | null;
@@ -180,6 +188,10 @@ export type BrowserHostEvent =
   | { kind: "tab.closed" | "tab.crashed"; tabId: string }
   /** The main frame loaded a new document (not a change inside the same document). */
   | { kind: "tab.navigated"; tabId: string }
+  /** The secure-submit guard refused a document request whose address carried a typed secret. */
+  | { kind: "secret.blocked"; tabId: string }
+  /** The cursor under the pointer of pane input changed (only while `cursorWatch` is on); a CSS cursor name. */
+  | { kind: "cursor"; tabId: string; cursor: string }
   | { kind: "dialog.opened"; tabId: string; type: string; message: string; defaultPrompt: string }
   | { kind: "dialog.closed"; tabId: string; accepted: boolean }
   | {
@@ -310,12 +322,15 @@ export class RustBrowserHost {
   readonly #child: ChildProcessWithoutNullStreams;
   readonly #pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   readonly #listeners: ((event: BrowserHostEvent) => void)[] = [];
+  readonly #stderrListeners: ((text: string) => void)[] = [];
   #next = 1;
 
   constructor(binary = resolveBrowserHostBinary()) {
     this.#child = spawn(binary, [], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     this.#child.stdin.on("error", () => {});
-    this.#child.stderr.on("data", () => {});
+    this.#child.stderr.on("data", (chunk: Buffer) => {
+      for (const listener of this.#stderrListeners) listener(chunk.toString("utf8"));
+    });
     createInterface({ input: this.#child.stdout }).on("line", (line) => {
       let message: Reply & { event?: string; payload?: BrowserHostEvent };
       try {
@@ -347,6 +362,11 @@ export class RustBrowserHost {
       this.#pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
       this.#child.stdin.write(`${JSON.stringify({ id, method, params })}\n`);
     });
+  }
+
+  /** What the host prints on its error stream (tests check that no secret is in it). */
+  onStderr(listener: (text: string) => void): void {
+    this.#stderrListeners.push(listener);
   }
 
   onEvent(listener: (event: BrowserHostEvent) => void): void {
@@ -413,6 +433,37 @@ export class RustBrowserHost {
   endDocument(tabId: string): Promise<{ ok: true }> {
     return this.call("endDocument", { tabId });
   }
+  /** Secure submit: document requests whose address carries one of `secrets` fail until `secretGuardEnd` (TS `will-frame-navigate` guard). */
+  secretGuardStart(tabId: string, secrets: string[]): Promise<{ ok: true }> {
+    return this.call("secretGuardStart", { tabId, secrets });
+  }
+  secretGuardEnd(tabId: string): Promise<{ leaked: boolean }> {
+    return this.call("secretGuardEnd", { tabId });
+  }
+  /** Runs `declaration(...args)` in the page's automation world (no element). */
+  automationCall(tabId: string, declaration: string, args: BrowserParamValue[] = []): Promise<{ value: unknown }> {
+    return this.call("automationCall", { tabId, function: declaration, args });
+  }
+  /** TS `navigationHistory.clear()`. */
+  historyClear(tabId: string): Promise<{ ok: true }> {
+    return this.call("historyClear", { tabId });
+  }
+  /** The size last set with `setViewport` (`width` null = the window's own size). */
+  viewportGet(tabId: string): Promise<{ width: number | null; height: number | null; scale: number | null }> {
+    return this.call("viewportGet", { tabId });
+  }
+  /** Back to the window's own size. */
+  viewportClear(tabId: string): Promise<{ ok: true }> {
+    return this.call("viewportClear", { tabId });
+  }
+  /** Report the cursor shape under the pointer of `paneInput` as `cursor` events. */
+  cursorWatch(tabId: string, enabled: boolean): Promise<{ ok: true }> {
+    return this.call("cursorWatch", { tabId, enabled });
+  }
+  /** Stops a running download (`canceled` event follows). */
+  cancelDownload(guid: string): Promise<{ ok: true }> {
+    return this.call("cancelDownload", { guid });
+  }
   scrubText(tabId: string, text: string): Promise<{ text: string }> {
     return this.call("scrubText", { tabId, text });
   }
@@ -441,7 +492,7 @@ export class RustBrowserHost {
     target: RustBrowserTarget,
     declaration: string,
     args: BrowserParamValue[] = [],
-    options: { focus?: boolean; insertText?: string } = {},
+    options: NodeCallOptions = {},
   ): Promise<{ value: unknown }> {
     return this.call("nodeCall", {
       tabId,
@@ -450,6 +501,8 @@ export class RustBrowserHost {
       args,
       ...(options.focus ? { focus: true } : {}),
       ...(options.insertText === undefined ? {} : { insertText: options.insertText }),
+      ...(options.frameWorld ? { frameWorld: true } : {}),
+      ...(options.through === undefined ? {} : { through: options.through }),
     });
   }
   describeTargets(tabId: string, refs: string[]): Promise<(TargetCandidateText | null)[]> {

@@ -1,1 +1,0 @@
-{"format":1,"name":"model-list-context-and-output","method":"services:models.parseModelList","params":{"entries":[{"id":"a","context_length":8192,"top_provider":{"max_completion_tokens":2048}}]},"source":"recorded","outcome":{"result":[{"id":"a","contextWindow":8192,"maxOutput":2048}]},"events":[]}

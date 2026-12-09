@@ -126,6 +126,7 @@ import {
   cookieBannerRoute,
   hostNavigation,
   popupRefusal,
+  type HostedViewerState,
   type RustPageHostPort,
   type RustPagesOptions,
   routeEngine,
@@ -624,6 +625,13 @@ export class BrowserHost {
   #hostedShownTabId: string | null = null;
   /** Address and title of hosted tabs, from the host's `tab.created`/`tab.updated` events (the Electron view stays blank). */
   readonly #hostedInfo = new Map<string, { url: string; title: string }>();
+  /** The JavaScript dialog open in a hosted page (from host events), for remote viewers. */
+  readonly #hostedDialogs = new Map<string, { id: string; type: "alert" | "confirm"; message: string }>();
+  readonly #hostedDialogListeners = new Map<string, Set<() => void>>();
+  /** Remote viewers watching the cursor of a hosted page (the host reports it while someone listens). */
+  readonly #hostedCursorListeners = new Map<string, Set<(cssCursor: string) => void>>();
+  /** A secure submit running on a hosted tab: the host's end-of-document and blocked-request events reach it here. */
+  readonly #hostedSubmits = new Map<string, { navigated(): void; blocked(): void }>();
   readonly #hostedDownloads: HostedDownloads;
   readonly #runningThreadIds: () => Iterable<string>;
   readonly #userControlWaiters = new Map<string, Set<Deferred.Deferred<void>>>();
@@ -712,6 +720,13 @@ export class BrowserHost {
     this.#hostedDownloads = new HostedDownloads({
       reporter: (event) => this.#hostedDownloadReporter(event),
       directory: downloadsRoot,
+      limits: { maxActive: MAX_ACTIVE_DOWNLOADS, maxBytes: MAX_DOWNLOAD_BYTES, tooLarge: DOWNLOAD_TOO_LARGE },
+      cancel: (guid) => {
+        const host = this.#rustPages?.host;
+        if (!host) return Promise.reject(new Error("The Rust browser is not running."));
+        return host.cancelDownload(guid);
+      },
+      onCancelError: this.#hostError("cancelDownload"),
     });
     this.#runningThreadIds = options.runningThreadIds ?? (() => []);
     this.#awakeTabGraceMs = options.tabSleep?.awakeGraceMs ?? AWAKE_TAB_GRACE_MS;
@@ -1795,6 +1810,9 @@ export class BrowserHost {
   #forgetLocation(tabId: string): void {
     this.#rustSignals?.close(tabId);
     this.#hostedInfo.delete(tabId);
+    this.#hostedDialogs.delete(tabId);
+    this.#hostedDialogListeners.delete(tabId);
+    this.#hostedCursorListeners.delete(tabId);
     if (this.#hostedShownTabId === tabId) this.#hostedShownTabId = null;
     this.#locations.forget(tabId);
     this.#sharedLocations.delete(tabId);
@@ -2063,6 +2081,8 @@ export class BrowserHost {
     yield* browserSync(() => this.#requireToolTab(params, args.tabId));
     const tab = yield* this.#requireTab(args.tabId);
     if (tab.secret) return yield* browserFailure(new Error(sourceText("error.backend.authActive")));
+    // A hosted page: the address is the host's, read just now.
+    yield* this.#syncHostedUrl(tab);
     const url = yield* browserSync(() => new URL(currentTabUrl(tab)));
     if (!isWebProtocol(url)) return yield* browserFailure(new Error(sourceText("error.backend.authWebPageRequired")));
     yield* browserSync(() => this.#requireIsolatedFromConnectedTabs(tab, url.origin));
@@ -2193,12 +2213,24 @@ export class BrowserHost {
               event.preventDefault();
               stopWaiting();
             };
-            if (vault) contents.on("will-frame-navigate", blockLeak);
+            const hosted = this.#pageHostTab(tab);
+            if (vault && !hosted) contents.on("will-frame-navigate", blockLeak);
+            if (hosted)
+              this.#hostedSubmits.set(tab.id, {
+                navigated: () => stopWaiting(),
+                blocked: () => {
+                  leaked = true;
+                  stopWaiting();
+                },
+              });
             yield* Effect.gen({ self: this }, function* () {
               yield* this.#enqueue(
                 args.tabId,
                 (_tab, keepQueueBlocked) =>
                   Effect.gen({ self: this }, function* () {
+                    // The page runs in the Rust browser: document requests whose address carries the secret are refused there.
+                    if (hosted && vault)
+                      yield* browserCall(() => hosted.host.secretGuardStart(hosted.hostTabId, secrets));
                     yield* boundEngineOperation(
                       tab,
                       entry.enter(values, vault, () => {
@@ -2229,7 +2261,8 @@ export class BrowserHost {
                         };
                         const timer = setTimeout(finish, 5_000);
                         stopWaiting = finish;
-                        contents.once("did-navigate", finish);
+                        // A hosted page's end of document arrives as the host event (`rustHostEvent`, `#hostedSubmits`).
+                        if (!hosted) contents.once("did-navigate", finish);
                         contents.once("destroyed", finish);
                         return Effect.sync(cleanup);
                       });
@@ -2251,7 +2284,7 @@ export class BrowserHost {
                     if (!protection.replaced && !kept) {
                       yield* boundEngineOperation(
                         tab,
-                        reloadWithGet(tab),
+                        this.#reloadGet(tab),
                         10_000,
                         "Authentication page reload timed out.",
                         keepQueueBlocked,
@@ -2262,12 +2295,21 @@ export class BrowserHost {
               );
             }).pipe(
               Effect.ensuring(
-                Effect.sync(() => {
+                Effect.gen({ self: this }, function* () {
+                  if (hosted) {
+                    this.#hostedSubmits.delete(tab.id);
+                    if (vault) {
+                      const ended = yield* Effect.promise(() =>
+                        hosted.host.secretGuardEnd(hosted.hostTabId).catch(() => ({ leaked: false })),
+                      );
+                      if (ended.leaked) leaked = true;
+                    }
+                  }
                   contents.off("will-frame-navigate", blockLeak);
                   protection.running = false;
                   tab.diagnostics.clearDiagnostics();
                   if (protection.replaced) {
-                    tab.contents.navigationHistory.clear();
+                    this.#clearHistory(tab);
                     tab.secret = undefined;
                     this.#syncAttachedView();
                   } else if (kept) {
@@ -2535,9 +2577,7 @@ export class BrowserHost {
             this.#enqueue(
               tab.id,
               (current) =>
-                current.secret === protection
-                  ? navigateAndWait(current.contents, () => current.contents.loadURL("about:blank"))
-                  : Effect.void,
+                current.secret === protection ? this.#loadBlank(current) : Effect.void,
               true,
             ),
           ),
@@ -2551,11 +2591,11 @@ export class BrowserHost {
     return this.#enqueue(
       tab.id,
       (current) =>
-        Effect.gen(function* () {
-          if (current.contents.isLoadingMainFrame())
+        Effect.gen({ self: this }, function* () {
+          if (!this.#pageHostTab(current) && current.contents.isLoadingMainFrame())
             yield* waitForLoading(current.contents, 10_000).pipe(Effect.ignore);
           if (current.secret !== protection) return;
-          yield* untilStopped(current, reloadWithGet(current));
+          yield* untilStopped(current, this.#reloadGet(current));
         }),
       true,
     );
@@ -2564,9 +2604,34 @@ export class BrowserHost {
   #reloadShownSecret(tab: BrowserHostTab) {
     return this.#enqueue(
       tab.id,
-      (current) => (current.secretShown ? untilStopped(current, reloadWithGet(current)) : Effect.void),
+      (current) => (current.secretShown ? untilStopped(current, this.#reloadGet(current)) : Effect.void),
       true,
     );
+  }
+
+  /** Load the tab's current address again with GET (the page that received a secret is dropped). A hosted page loads in the Rust browser. */
+  #reloadGet(tab: BrowserHostTab): Effect.Effect<void, BrowserOperationError> {
+    const hosted = this.#pageHostTab(tab);
+    if (!hosted) return reloadWithGet(tab);
+    return Effect.gen({ self: this }, function* () {
+      yield* this.#syncHostedUrl(tab);
+      yield* browserCall(() => hostNavigation(hosted.host, hosted.hostTabId, { url: currentTabUrl(tab) }, 30_000));
+      tab.documents += 1;
+    });
+  }
+
+  /** Load a blank page in the tab (a page that received a secret is gone after a takeover). */
+  #loadBlank(tab: BrowserHostTab): Effect.Effect<void, BrowserOperationError> {
+    const hosted = this.#pageHostTab(tab);
+    if (!hosted) return navigateAndWait(tab.contents, () => tab.contents.loadURL("about:blank"));
+    return browserCall(() => hostNavigation(hosted.host, hosted.hostTabId, { url: "about:blank" }, 30_000));
+  }
+
+  /** TS `navigationHistory.clear()`; a hosted page's history is in the Rust browser. */
+  #clearHistory(tab: BrowserHostTab): void {
+    const hosted = this.#pageHostTab(tab);
+    if (hosted) hosted.host.historyClear(hosted.hostTabId).catch(this.#hostError("historyClear"));
+    else tab.contents.navigationHistory.clear();
   }
 
   readonly setVisible = Effect.fn("BrowserHost.setVisible")(function* (
@@ -2848,9 +2913,11 @@ export class BrowserHost {
       onDialog?.(dialog ? { id: dialog.id, type: dialog.type, message: dialog.message } : null);
     };
     const stopDialog = onDialog ? dialogEngine.onDialogChange(reportDialog) : () => undefined;
+    let stopCursor = () => {};
     const stopEvents = () => {
       stopDialog();
-      if (onCursor && !tab.contents.isDestroyed()) tab.contents.off("cursor-changed", cursorChanged);
+      stopCursor();
+      stopCursor = () => {};
     };
     const end = (reason: string) => {
       invalidated = true;
@@ -2925,7 +2992,7 @@ export class BrowserHost {
       pauseUntilProtectionEnds(stopStream);
     };
     tab.viewInvalidations.add(invalidate);
-    if (onCursor) tab.contents.on("cursor-changed", cursorChanged);
+    if (onCursor) stopCursor = tab.engine.onCursorChange((type) => cursorChanged(null, type));
     reportDialog();
     return yield* Effect.gen({ self: this }, function* () {
       stopStream = yield* this.#startViewStream(tab, () => openStream(generation));
@@ -4227,9 +4294,37 @@ export class BrowserHost {
         const current = tab();
         if (current) current.documents += 1;
       },
+      viewer: this.#hostedViewer(tabId),
       createImage: pages.createImage,
       ...(pages.screencast ? { screencast: pages.screencast } : {}),
     });
+  }
+
+  /** Dialog and cursor state of a hosted page for the remote viewers of the tab (`startView`). */
+  #hostedViewer(tabId: string): HostedViewerState {
+    const listeners = <A>(map: Map<string, Set<A>>) => {
+      const set = map.get(tabId) ?? new Set<A>();
+      map.set(tabId, set);
+      return set;
+    };
+    return {
+      dialog: () => this.#hostedDialogs.get(tabId),
+      onDialogChange: (listener) => {
+        listeners(this.#hostedDialogListeners).add(listener);
+        return () => this.#hostedDialogListeners.get(tabId)?.delete(listener);
+      },
+      onCursor: (listener) => {
+        const set = listeners(this.#hostedCursorListeners);
+        set.add(listener);
+        const hosted = this.#pageHostById(tabId);
+        if (set.size === 1 && hosted) hosted.host.cursorWatch(hosted.hostTabId, true).catch(this.#hostError("cursorWatch"));
+        return () => {
+          set.delete(listener);
+          const now = this.#pageHostById(tabId);
+          if (set.size === 0 && now) now.host.cursorWatch(now.hostTabId, false).catch(this.#hostError("cursorWatch"));
+        };
+      },
+    };
   }
 
   #hostError(what: string): (error: unknown) => void {
@@ -4247,7 +4342,11 @@ export class BrowserHost {
 
   /** The host tab that holds this tab's page, or undefined when the page lives in the Electron view. */
   #pageHostTab(tab: BrowserHostTab): { host: RustPageHostPort; hostTabId: string } | undefined {
-    const hostTabId = this.#rustPages ? this.#rustSignals?.hostTabId(tab.id) : undefined;
+    return this.#pageHostById(tab.id);
+  }
+
+  #pageHostById(tabId: string): { host: RustPageHostPort; hostTabId: string } | undefined {
+    const hostTabId = this.#rustPages ? this.#rustSignals?.hostTabId(tabId) : undefined;
     return this.#rustPages && hostTabId !== undefined ? { host: this.#rustPages.host, hostTabId } : undefined;
   }
 
@@ -5017,15 +5116,52 @@ export class BrowserHost {
       if (!navigated) return;
       navigated.documents += 1;
       this.#releaseScriptedDocument(navigated);
+      // A page that received a card or a typed secret is gone: its history entries go too (as in the Electron handler).
       if (navigated.secretDocument) {
         navigated.secretDocument = false;
         navigated.secretShown = false;
+        this.#clearHistory(navigated);
       }
-      if (navigated.filledCard) navigated.filledCard = false;
+      if (navigated.filledCard) {
+        navigated.filledCard = false;
+        this.#clearHistory(navigated);
+      }
+      navigated.engine.endDocumentSecrets();
       this.#rustPages.host.endDocument(event.tabId).catch(this.#hostError("endDocument"));
       this.#pushHold(navigated);
+      if (navigated.secret?.submitted) {
+        navigated.secret.replaced = true;
+        if (!navigated.secret.running) {
+          this.#clearHistory(navigated);
+          navigated.secret = undefined;
+          navigated.diagnostics.clearDiagnostics();
+        }
+      }
+      this.#hostedSubmits.get(navigated.id)?.navigated();
       this.#syncAttachedView();
       this.#emitChanged();
+      return;
+    }
+    if (event.kind === "dialog.opened" || event.kind === "dialog.closed" || event.kind === "cursor") {
+      const tabId = this.#rustSignals?.tabIdOf(event.tabId);
+      if (tabId === undefined) return;
+      if (event.kind === "cursor") {
+        for (const listener of [...(this.#hostedCursorListeners.get(tabId) ?? [])]) listener(event.cursor);
+        return;
+      }
+      if (event.kind === "dialog.opened")
+        this.#hostedDialogs.set(tabId, {
+          id: randomUUID(),
+          type: event.type === "alert" ? "alert" : "confirm",
+          message: event.message.slice(0, 2_000),
+        });
+      else this.#hostedDialogs.delete(tabId);
+      for (const listener of [...(this.#hostedDialogListeners.get(tabId) ?? [])]) listener();
+      return;
+    }
+    if (event.kind === "secret.blocked") {
+      const tabId = this.#rustSignals?.tabIdOf(event.tabId);
+      if (tabId !== undefined) this.#hostedSubmits.get(tabId)?.blocked();
       return;
     }
     if (event.kind === "tab.closed") {
@@ -5109,12 +5245,13 @@ export class BrowserHost {
   }
 
   /** Host download events carry no tab id: the shown hosted tab owns the download, else the most recently used hosted tab. */
-  #hostedDownloadReporter(event: HostDownloadEvent): DownloadReporter | undefined {
+  #hostedDownloadReporter(event: HostDownloadEvent): DownloadReporter | "refuse" | undefined {
     const candidates = [...this.#tabs.values()].filter((tab) => !tab.closing && this.#hostedPane(tab));
     const tab =
       candidates.find((candidate) => candidate.id === this.#hostedShownTabId) ??
       candidates.sort((left, right) => right.lastUsedAt - left.lastUsedAt)[0];
-    if (!tab || tab.secret) return undefined;
+    if (!tab) return undefined;
+    if (tab.secret) return "refuse";
     const { noteDownload, stopped } = this.#downloadReporting(tab, event.url);
     return {
       note: noteDownload,
@@ -5127,6 +5264,7 @@ export class BrowserHost {
       active: (delta) => {
         this.#activeDownloads = Math.max(0, this.#activeDownloads + delta);
       },
+      activeCount: () => this.#activeDownloads,
     };
   }
 

@@ -29,7 +29,6 @@ import {
   CARD_SELECT_OPTION_FUNCTION,
   cardFieldAccepts,
   cardFieldText,
-  LOADED_FROM_NETWORK,
   parseCardFieldDescription,
 } from "./browser-card-fill";
 import {
@@ -99,6 +98,17 @@ import {
 } from "./browser-fill-fields";
 import { describeBrowserTarget, stopLoadingAndWait, waitForLoading } from "./browser-navigation";
 import { guardedPress } from "./browser-press-guard";
+import {
+  SECRET_BUTTON_READY_FUNCTION,
+  SECRET_ENTER_VALID_FUNCTION,
+  SECRET_FINGERPRINT_FUNCTION,
+  SECRET_HIDDEN_PASSWORD_FUNCTION,
+  SECRET_KIND_FUNCTION,
+  SECRET_SCAN_FUNCTION,
+  SECRET_SELECT_FUNCTION,
+  SECRET_TARGET_FUNCTION,
+  SECRET_WRITE_HIDDEN_FUNCTION,
+} from "./browser-secret-fields";
 import { createFramePacer } from "./browser-screencast-pacing";
 import { probeSettle, SETTLE_BUSY_WAIT_MS, SETTLE_RESERVE_MS, waitForSettle } from "./browser-settle";
 import { CLICK_READ_TIMEOUT_MS, readClickTarget } from "./browser-user-click";
@@ -324,7 +334,7 @@ const PASTE_EVENT_SCRIPT = `(text) => {${FOCUSED_SELECTION}
 }`;
 
 const PAGE_COPY_RETRY_MS = 500;
-const PAGE_COPY_SCRIPT = `(() => {
+export const PAGE_COPY_SCRIPT = `(() => {
   const key = Symbol.for("codebot.pageCopy");
   let state = globalThis[key];
   if (!state) {
@@ -452,8 +462,7 @@ export class BrowserCdpEngine {
     BrowserOperationError
   > {
     const generation = this.#documentGeneration;
-    const fingerprintFields = `[this.localName, this.type, this.id, this.name, this.getAttribute('autocomplete'), this.getAttribute('aria-label'), this.form?.action, this.form?.method, [...(this.form?.elements ?? [])].some((element) => element.hasAttribute('formmethod') && element.getAttribute('formmethod').trim().toLowerCase() !== 'post')]`;
-    const fingerprint = `function() { return JSON.stringify(${fingerprintFields}); }`;
+    const fingerprint = SECRET_FINGERPRINT_FUNCTION;
     const nodes = yield* this.#leaseEffect((send) =>
       Effect.gen({ self: this }, function* () {
         const labels = [
@@ -486,7 +495,7 @@ export class BrowserCdpEngine {
               : yield* this.#callOnNode(
                   send,
                   node.backendNodeId,
-                  `function(input) { return this.isConnected && this.ownerDocument === document && (location.protocol === 'https:' || location.protocol === 'http:') && (!input || (this.localName === 'input' && !this.disabled && !this.readOnly && ['password','text','tel','number'].includes(this.type))) ? location.origin : false; }`,
+                  SECRET_TARGET_FUNCTION,
                   [input],
                   node.sessionId,
                   contextId,
@@ -532,18 +541,7 @@ export class BrowserCdpEngine {
           const kind = yield* this.#callOnNode(
             send,
             node.backendNodeId,
-            `function() {
-              const words = (text) => text.replace(/([a-z])([A-Z0-9])/g, '$1 $2').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
-              const labelledBy = (this.getAttribute('aria-labelledby') ?? '').split(/\\s+/).map((id) => (id && this.getRootNode().getElementById?.(id)?.textContent) || '');
-              const named = words([this.id, this.name, this.getAttribute('aria-label') ?? '', this.getAttribute('placeholder') ?? '', this.title, ...[...(this.labels ?? [])].map((label) => label.textContent ?? ''), ...labelledBy].join(' '));
-              const codeWord = /totp|\\b(?:otp|2fa|mfa)+(?:code|token|pin)?\\b|\\bauthenticator\\b|\\bauthentication ?(?:app|code)\\b|\\bone ?time ?(?:code|password|passcode|pin)\\b|\\bverification ?code\\b|\\btwo ?(?:factor|step)\\b|\\bmulti ?factor\\b/;
-              const authenticatorForm = () => { const text = words(this.form?.innerText ?? ''); return /\\bauthenticator\\b|\\bauthentication ?app\\b|\\btotp\\b/.test(text) && !/\\be ?mail(?:ed)?\\b|\\bsms\\b|\\btext (?:message|messaged)\\b|\\btexted\\b/.test(text); };
-              const oneTimeCode = (this.getAttribute('autocomplete') ?? '').toLowerCase().split(/\\s+/).includes('one-time-code') || (['text', 'tel', 'number'].includes(this.type) && (codeWord.test(named) || (/\\b(?:pass)?code\\b/.test(named) && authenticatorForm())) && !/backup|recovery|mail|phone|sms|name|label|promo|coupon|voucher|discount|gift|invite|referral|zip|postal|country|card|cvc|cvv|csc/.test(named));
-              const shown = (element) => element.checkVisibility({ visibilityProperty: true });
-              const formInputs = [...(this.form?.elements ?? [])].filter((element) => element.localName === 'input' && element !== this);
-              const hiddenPassword = this.type === 'password' && !shown(this) && formInputs.some((element) => ['text', 'email', 'tel'].includes(element.type) && !element.disabled && !element.readOnly && shown(element)) && !formInputs.some((element) => element.type === 'password' && shown(element));
-              return { password: this.type === 'password' || (this.type === 'text' && !['', 'none'].includes(getComputedStyle(this).getPropertyValue('-webkit-text-security'))), oneTimeCode, hiddenPassword, network: ${LOADED_FROM_NETWORK} };
-            }`,
+            SECRET_KIND_FUNCTION,
             [],
             node.sessionId,
             node.contextId,
@@ -601,12 +599,7 @@ export class BrowserCdpEngine {
       this.#callOnNode(
         send,
         node.backendNodeId,
-        `function(origin, text) {
-                if (!this.isConnected || this.ownerDocument !== document || location.origin !== origin || this.disabled || this.readOnly || this.type !== 'password') throw new Error('Authentication target changed.');
-                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(this, text);
-                this.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText' }));
-                if (this.value !== text) throw new Error('Authentication field did not keep the value.');
-              }`,
+        SECRET_WRITE_HIDDEN_FUNCTION,
         [nodes.origin, text],
         node.sessionId,
         node.contextId,
@@ -633,7 +626,7 @@ export class BrowserCdpEngine {
                 const valid = yield* this.#callOnNode(
                   send,
                   node.backendNodeId,
-                  `function(origin, input) { return this.isConnected && this.ownerDocument === document && location.origin === origin && (!input || (!this.disabled && !this.readOnly)); }`,
+                  SECRET_ENTER_VALID_FUNCTION,
                   [nodes.origin, nodes.inputs.includes(node)],
                   node.sessionId,
                   node.contextId,
@@ -672,10 +665,7 @@ export class BrowserCdpEngine {
                 yield* this.#callOnNode(
                   send,
                   node.backendNodeId,
-                  `function(origin) {
-                if (!this.isConnected || this.ownerDocument !== document || location.origin !== origin || this.disabled || this.readOnly) throw new Error('Authentication target changed.');
-                this.select();
-              }`,
+                  SECRET_SELECT_FUNCTION,
                   [nodes.origin],
                   node.sessionId,
                   node.contextId,
@@ -692,20 +682,7 @@ export class BrowserCdpEngine {
                 yield* this.#callOnNode(
                   send,
                   button.backendNodeId,
-                  `function(origin, expected) {
-                return new Promise((resolve, reject) => {
-                  const finish = (error) => { observer.disconnect(); clearTimeout(timer); error ? reject(new Error(error)) : resolve(); };
-                  const check = () => {
-                    if (!this.isConnected || this.ownerDocument !== document || location.origin !== origin || JSON.stringify(${fingerprintFields}) !== expected) return finish('Authentication target changed.');
-                    if (!this.disabled && this.getAttribute('aria-disabled') !== 'true') finish();
-                  };
-                  const observer = new MutationObserver(check);
-                  const timer = setTimeout(() => finish('Authentication submit button is not ready.'), 2000);
-                  observer.observe(this, { attributes: true });
-                  observer.observe(this.getRootNode(), { childList: true, subtree: true });
-                  check();
-                });
-              }`,
+                  SECRET_BUTTON_READY_FUNCTION,
                   [nodes.origin, nodes.fingerprints.at(-1)],
                   button.sessionId,
                   button.contextId,
@@ -2176,6 +2153,16 @@ export class BrowserCdpEngine {
     this.#cardScrub.add(number, securityCode);
   }
 
+  /** A typed password or code shown by a page that another engine fills (a page in the Rust browser): hide it until the document ends. */
+  rememberDocumentSecret(secret: string, shown: boolean): void {
+    this.#cardScrub.addDocumentSecret(secret, shown);
+  }
+
+  /** The document of a page that another engine fills ended: typed secrets are no longer on the page. */
+  endDocumentSecrets(): void {
+    this.#cardScrub.endDocument();
+  }
+
   forContents(contents: WebContents): BrowserCdpEngine {
     return new BrowserCdpEngine(contents, this.#cardScrub);
   }
@@ -2246,6 +2233,16 @@ export class BrowserCdpEngine {
     if (this.#dialog?.id !== id) return yield* browserFailure(new Error(DIALOG_CLOSED_ERROR));
     yield* this.#sendDialogAnswer(id, accept);
   });
+
+  /** The cursor of the page changed (Electron type name, see browser-cursor.ts). */
+  onCursorChange(listener: (electronType: string) => void): () => void {
+    const contents = this.#contents;
+    const changed = (_event: unknown, type: string) => listener(type);
+    contents.on("cursor-changed", changed);
+    return () => {
+      if (!contents.isDestroyed()) contents.off("cursor-changed", changed);
+    };
+  }
 
   onDialogChange(listener: () => void): () => void {
     this.#dialogListeners.add(listener);
@@ -2918,13 +2915,7 @@ export class BrowserCdpEngine {
         "Runtime.callFunctionOn",
         {
           objectId,
-          functionDeclaration: `function() {
-            const shown = (element) => element.checkVisibility({ visibilityProperty: true });
-            if (this.localName !== 'input' || this.type !== 'text' || !shown(this)) return null;
-            const passwords = [...(this.form?.elements ?? [])].filter((element) => element.localName === 'input' && element.type === 'password');
-            const [password] = passwords;
-            return passwords.length === 1 && !shown(password) && !password.disabled && !password.readOnly ? password : null;
-          }`,
+          functionDeclaration: SECRET_HIDDEN_PASSWORD_FUNCTION,
           returnByValue: false,
         },
         node.sessionId,
@@ -4184,25 +4175,6 @@ const waitForDomQuietAcrossTargets = Effect.fn("Browser.waitForDomQuietAcrossTar
   }
 });
 
-const SECRET_SCAN_FUNCTION = `function(secret) {
-  const found = (value) => typeof value === 'string' && value.includes(secret);
-  if (found(document.title) || found(location.href)) return true;
-  const walk = (root) => {
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
-    for (let node = walker.currentNode; node; node = walker.nextNode()) {
-      if (node.nodeType === Node.TEXT_NODE) {
-        if (found(node.data)) return true;
-        continue;
-      }
-      if (node.nodeType !== Node.ELEMENT_NODE) continue;
-      if ('value' in node && found(String(node.value))) return true;
-      for (const attribute of node.attributes) if (found(attribute.value)) return true;
-      if (node.shadowRoot && walk(node.shadowRoot)) return true;
-    }
-    return false;
-  };
-  return walk(document);
-}`;
 
 export function documentIdFunctionDeclaration(): string {
   return `function() {

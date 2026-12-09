@@ -412,6 +412,8 @@ impl Host {
                             BrowserEvent::DialogOpened { target_id, dialog } => ("dialog.opened", json!({"tabId": target_id, "type": dialog.kind, "message": dialog.message, "defaultPrompt": dialog.default_prompt})),
                             BrowserEvent::DialogClosed { target_id, accepted } => ("dialog.closed", json!({"tabId": target_id, "accepted": accepted})),
                             BrowserEvent::Download(d) => ("download", json!({"guid": d.guid, "url": d.url, "filename": d.suggested_filename, "state": d.state, "received": d.received, "total": d.total, "path": d.path})),
+                            BrowserEvent::Cursor { target_id, cursor } => ("cursor", json!({"tabId": target_id, "cursor": cursor})),
+                            BrowserEvent::SecretBlocked { target_id } => ("secret.blocked", json!({"tabId": target_id})),
                             BrowserEvent::Exited => ("exited", json!({})),
                         };
                         if out.send(event(ev.0, ev.1)).await.is_err() {
@@ -672,6 +674,38 @@ impl Host {
                 self.tab(&p).await?.scrub().end_document();
                 Ok(json!({"ok": true}))
             }
+            "secretGuardStart" => {
+                let secrets: Vec<String> = p["secrets"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
+                self.tab(&p).await?.guard_start(secrets).await?;
+                Ok(json!({"ok": true}))
+            }
+            "secretGuardEnd" => Ok(json!({"leaked": self.tab(&p).await?.guard_end().await})),
+            "automationCall" => {
+                let args = p["args"].as_array().cloned().unwrap_or_default();
+                Ok(json!({"value": self.tab(&p).await?.automation_call(need(&p, "function")?, args).await?}))
+            }
+            "viewportGet" => {
+                Ok(match self.tab(&p).await?.viewport() {
+                    Some((width, height, scale)) => json!({"width": width, "height": height, "scale": scale}),
+                    None => json!({"width": null, "height": null, "scale": null}),
+                })
+            }
+            "viewportClear" => {
+                self.tab(&p).await?.clear_viewport().await?;
+                Ok(json!({"ok": true}))
+            }
+            "cursorWatch" => {
+                self.tab(&p).await?.set_cursor_watch(p["enabled"] != json!(false));
+                Ok(json!({"ok": true}))
+            }
+            "historyClear" => {
+                self.tab(&p).await?.history_clear().await?;
+                Ok(json!({"ok": true}))
+            }
+            "cancelDownload" => {
+                self.browser().await?.cancel_download(need(&p, "guid")?).await?;
+                Ok(json!({"ok": true}))
+            }
             "scrubText" => Ok(json!({"text": self.tab(&p).await?.scrub().text(need(&p, "text")?)})),
             "paneInput" => {
                 self.tab(&p).await?.pane_input(&crate::pane::PaneInput::parse(&p["input"])?).await?;
@@ -697,7 +731,17 @@ impl Host {
                 let value = self
                     .tab(&p)
                     .await?
-                    .node_call(&target(&p)?, need(&p, "function")?, args, p["focus"] == json!(true), p["insertText"].as_str())
+                    .node_call_with(
+                        &target(&p)?,
+                        need(&p, "function")?,
+                        args,
+                        crate::tab::NodeCallOptions {
+                            focus: p["focus"] == json!(true),
+                            insert_text: p["insertText"].as_str(),
+                            frame_world: p["frameWorld"] == json!(true),
+                            through: p["through"].as_str(),
+                        },
+                    )
                     .await?;
                 Ok(json!({"value": value}))
             }

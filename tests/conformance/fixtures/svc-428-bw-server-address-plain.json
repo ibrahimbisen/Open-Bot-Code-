@@ -1,1 +1,0 @@
-{"format":1,"name":"bw-server-address-plain","method":"services:bw.serverAddress","params":{"value":"https://vault.example.com"},"source":"sample","events":[],"outcome":{"result":"https://vault.example.com"}}

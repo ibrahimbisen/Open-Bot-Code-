@@ -1,1 +1,0 @@
-{"format":1,"name":"models-parsers-lmstudio-no-state","method":"services:models.parsers","params":{"which":"lmStudio","body":"{\"data\":[{\"id\":\"a\"}]}"},"source":"sample","events":[],"outcome":{"result":null}}

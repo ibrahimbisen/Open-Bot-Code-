@@ -1,1 +1,0 @@
-{"format":1,"name":"models-parsers-has-vllm-series-comment","method":"services:models.parsers","params":{"which":"hasVllmSeries","body":"# vllm:x\n"},"source":"sample","events":[],"outcome":{"result":false}}

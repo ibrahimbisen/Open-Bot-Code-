@@ -102,6 +102,15 @@ pub enum BrowserEvent {
         accepted: bool,
     },
     Download(Download),
+    /// The cursor under the pointer of a watching viewer changed (CSS cursor name; `hand` is not used: `pointer` = the hand).
+    Cursor {
+        target_id: String,
+        cursor: String,
+    },
+    /// The secret-submit guard refused a document request whose address carried a typed secret (the secret is not in the event).
+    SecretBlocked {
+        target_id: String,
+    },
     Exited,
 }
 
@@ -153,6 +162,113 @@ pub(crate) struct TabState {
     settle_timed_out: Mutex<Option<f64>>,
     /// Main-frame navigations seen (TS `#navigationGeneration`).
     nav: AtomicU64,
+    /// Secrets whose appearance in the address of a document request must stop the request (`guard_start`).
+    guard: Mutex<Option<NavigationGuard>>,
+    /// The size last set with `set_viewport` (width, height, scale); `None` = the browser window's own size.
+    viewport: Mutex<Option<(u32, u32, f64)>>,
+    /// A remote viewer wants the cursor shape under the pointer (`cursor` events from pane pointer input).
+    cursor_watch: std::sync::atomic::AtomicBool,
+    last_cursor: Mutex<String>,
+}
+
+/// Chrome errors that only mean "the page is between two documents": the caller asks again.
+pub(crate) fn is_transient_page_swap(message: &str) -> bool {
+    ["Not attached to an active page", "Cannot find context with specified id", "Execution context was destroyed", "Inspected target navigated or closed"]
+        .iter()
+        .any(|text| message.contains(text))
+}
+
+#[cfg(test)]
+mod transient_tests {
+    use super::is_transient_page_swap;
+
+    #[test]
+    fn only_page_swap_errors_are_transient() {
+        assert!(is_transient_page_swap("Not attached to an active page"));
+        assert!(is_transient_page_swap("cdp error -32000: Cannot find context with specified id"));
+        assert!(!is_transient_page_swap("Browser wait condition timed out."));
+        assert!(!is_transient_page_swap("Browser tab was closed."));
+    }
+
+    #[test]
+    fn url_carries_secret_like_the_ts_check() {
+        use super::url_carries_secret;
+        let secret = "test-password-123";
+        assert!(url_carries_secret("https://a.test/?pw=test-password-123", secret));
+        // Encoded, with a plus for a space, and as a query value.
+        assert!(url_carries_secret("https://a.test/?pw=test%2Dpassword%2D123", secret));
+        assert!(url_carries_secret("https://a.test/?q=my+pass+word", "my pass word"));
+        assert!(url_carries_secret("https://a.test/?q=x&pw=%74est-password-123&z", secret));
+        assert!(!url_carries_secret("https://a.test/?pw=other", secret));
+        assert!(!url_carries_secret("https://a.test/%zz", secret));
+        assert!(!url_carries_secret("https://a.test/?pw=test-password-123", ""));
+    }
+}
+
+/// Options of `Tab::node_call_with`.
+#[derive(Default, Clone, Copy)]
+pub struct NodeCallOptions<'a> {
+    pub focus: bool,
+    pub insert_text: Option<&'a str>,
+    pub frame_world: bool,
+    pub through: Option<&'a str>,
+}
+
+/// TS `will-frame-navigate` leak guard of a secure submit: documents whose address carries a typed secret are refused.
+struct NavigationGuard {
+    secrets: Vec<String>,
+    leaked: bool,
+    /// The sign-in handler already paused every request, so the guard must not turn `Fetch` off at the end.
+    keep_fetch: bool,
+}
+
+/// TS `urlCarriesSecret`: the secret in the address itself, in its decoded form, or in a query value.
+pub fn url_carries_secret(url: &str, secret: &str) -> bool {
+    if secret.is_empty() {
+        return false;
+    }
+    if url.contains(secret) {
+        return true;
+    }
+    if let Some(decoded) = percent_decode(&url.replace('+', " "), true) {
+        if decoded.contains(secret) {
+            return true;
+        }
+    }
+    let query = url.split_once('?').map(|(_, q)| q).unwrap_or("");
+    let query = query.split('#').next().unwrap_or("");
+    query.split('&').any(|pair| {
+        let value = pair.split_once('=').map(|(_, v)| v).unwrap_or("");
+        percent_decode(&value.replace('+', " "), false).is_some_and(|v| v.contains(secret))
+    })
+}
+
+/// `decodeURIComponent` (strict: a bad sequence gives `None`) or the lenient form of `URLSearchParams` (bad sequences stay).
+fn percent_decode(text: &str, strict: bool) -> Option<String> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            let hex = bytes.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok());
+            match hex {
+                Some(b) => {
+                    out.push(b);
+                    i += 3;
+                    continue;
+                }
+                None if strict => return None,
+                None => {}
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    if strict {
+        String::from_utf8(out).ok()
+    } else {
+        Some(String::from_utf8_lossy(&out).into_owned())
+    }
 }
 
 struct Inner {
@@ -177,6 +293,34 @@ struct Inner {
 
 /// Most documents (page + frame processes) one snapshot reads, like TS `MAX_SNAPSHOT_FRAMES`.
 const MAX_SNAPSHOT_FRAMES: usize = 12;
+
+/// Cursor shape under a point (a page cannot be asked for the browser's cursor, so the CSS `cursor` of the element there
+/// is read; `auto` follows the browser rule for text and editable fields).
+const CURSOR_SCRIPT: &str = r#"function(x, y) {
+  let el = document.elementFromPoint(x, y);
+  for (let depth = 0; el && depth < 8; depth++) {
+    let inner = null;
+    if (el.shadowRoot) inner = el.shadowRoot.elementFromPoint(x, y);
+    else if (el.localName === 'iframe' || el.localName === 'frame') {
+      try {
+        const box = el.getBoundingClientRect();
+        const doc = el.contentDocument;
+        if (doc) { x -= box.left; y -= box.top; inner = doc.elementFromPoint(x, y); }
+      } catch {}
+    }
+    if (!inner || inner === el) break;
+    el = inner;
+  }
+  if (!el) return 'default';
+  const style = getComputedStyle(el);
+  const names = String(style.cursor || 'auto').split(',').map((part) => part.trim()).filter((part) => !part.startsWith('url('));
+  const name = names.at(-1) || 'auto';
+  if (name !== 'auto') return name;
+  const editable = el.isContentEditable || el.localName === 'textarea' || (el.localName === 'input' && !['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'image'].includes(el.type));
+  if (editable) return 'text';
+  const text = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim() !== '');
+  return text && style.userSelect !== 'none' ? 'text' : 'default';
+}"#;
 
 const CLICK_SCRIPT: &str = include_str!("click_script.js");
 
@@ -306,6 +450,12 @@ impl Browser {
         v
     }
 
+    /// Stop a running download (the file is dropped by Chrome). The `canceled` event follows.
+    pub async fn cancel_download(&self, guid: &str) -> Res<()> {
+        self.inner.cdp.send("Browser.cancelDownload", json!({"guid": guid}), None).await?;
+        Ok(())
+    }
+
     pub fn downloads(&self) -> Vec<Download> {
         self.inner
             .downloads
@@ -416,6 +566,10 @@ impl Browser {
             empty_waited: Mutex::new(None),
             settle_timed_out: Mutex::new(None),
             nav: AtomicU64::new(0),
+            guard: Mutex::new(None),
+            viewport: Mutex::new(None),
+            cursor_watch: false.into(),
+            last_cursor: Mutex::new(String::new()),
         });
         self.inner
             .by_session
@@ -671,14 +825,30 @@ async fn pump(
                         inner.cdp.clone(),
                         p["requestId"].as_str().unwrap_or("").to_string(),
                     );
+                    let url = p["request"]["url"].as_str().unwrap_or("");
+                    let document = p["resourceType"] == json!("Document");
+                    let blocked = document && {
+                        let tabs: Vec<_> = inner.by_session.lock().unwrap().values().cloned().collect();
+                        tabs.into_iter()
+                            .find(|t| t.session == sess || t.children.lock().unwrap().iter().any(|c| c.session == sess))
+                            .is_some_and(|t| {
+                                let mut g = t.guard.lock().unwrap();
+                                match g.as_mut() {
+                                    Some(g) if g.secrets.iter().any(|s| url_carries_secret(url, s)) => {
+                                        g.leaked = true;
+                                        let _ = inner.events.send(BrowserEvent::SecretBlocked { target_id: t.target_id.clone() });
+                                        true
+                                    }
+                                    _ => false,
+                                }
+                            })
+                    };
                     jobs.spawn(async move {
-                        let _ = cdp
-                            .send(
-                                "Fetch.continueRequest",
-                                json!({"requestId": id}),
-                                Some(&sess),
-                            )
-                            .await;
+                        let _ = if blocked {
+                            cdp.send("Fetch.failRequest", json!({"requestId": id, "errorReason": "Aborted"}), Some(&sess)).await
+                        } else {
+                            cdp.send("Fetch.continueRequest", json!({"requestId": id}), Some(&sess)).await
+                        };
                     });
                 }
             }
@@ -1049,7 +1219,34 @@ impl Tab {
             json!({"width": width, "height": height, "deviceScaleFactor": scale, "mobile": mobile}),
         )
         .await?;
+        *self.st.viewport.lock().unwrap() = Some((width, height, scale));
         Ok(())
+    }
+
+    /// The size last set with `set_viewport`, or `None` when the page has the window's own size.
+    pub fn viewport(&self) -> Option<(u32, u32, f64)> {
+        *self.st.viewport.lock().unwrap()
+    }
+
+    /// Back to the window's own size (a remote viewer that sized the page has left).
+    pub async fn clear_viewport(&self) -> Res<()> {
+        self.call("Emulation.clearDeviceMetricsOverride", json!({})).await?;
+        *self.st.viewport.lock().unwrap() = None;
+        Ok(())
+    }
+
+    /// Watch (or stop watching) the cursor shape under the pointer of pane input.
+    pub fn set_cursor_watch(&self, on: bool) {
+        self.st.cursor_watch.store(on, Ordering::Relaxed);
+        if !on {
+            self.st.last_cursor.lock().unwrap().clear();
+        }
+    }
+
+    /// CSS cursor under the point `(x, y)` of the page (open shadow roots and same-origin frames followed).
+    async fn cursor_at(&self, x: f64, y: f64) -> Res<String> {
+        let script = format!("({CURSOR_SCRIPT})({x}, {y})");
+        Ok(self.eval(&script).await?.as_str().unwrap_or("default").to_string())
     }
 
     // ----- snapshot -----
@@ -1580,7 +1777,13 @@ impl Tab {
         let deadline = Instant::now() + timeout.clamp(Duration::from_millis(1), Duration::from_secs(30));
         let timed_out = || -> Res<()> { err("Browser wait condition timed out.") };
         loop {
-            if self.wait_matches(c, deadline).await? {
+            // While the page swaps documents (a navigation that changes the process) Chrome answers "Not attached to an
+            // active page" or says the context is gone: that is "not yet", not a failure of the wait.
+            let matches = match self.wait_matches(c, deadline).await {
+                Err(e) if is_transient_page_swap(&e.to_string()) => false,
+                other => other?,
+            };
+            if matches {
                 if c.state.as_deref() != Some("dom-quiet") {
                     return Ok(());
                 }
@@ -1589,7 +1792,11 @@ impl Tab {
                     Err(e) if e.to_string() == "DOM did not become quiet." => return timed_out(),
                     Err(e) => return Err(e),
                 }
-                if self.wait_matches(c, deadline).await? {
+                let again = match self.wait_matches(c, deadline).await {
+                    Err(e) if is_transient_page_swap(&e.to_string()) => false,
+                    other => other?,
+                };
+                if again {
                     return Ok(());
                 }
             }
@@ -1696,6 +1903,70 @@ impl Tab {
         Ok(snap)
     }
 
+    /// Start the leak guard of a secure submit (TS `will-frame-navigate` handler): a document request whose address carries one
+    /// of `secrets` (as is, decoded, or as a query value) is aborted (the page stays, no error page) until `guard_end`.
+    pub async fn guard_start(&self, secrets: Vec<String>) -> Res<()> {
+        self.live()?;
+        let keep_fetch = self.b.inner.proxy_sign_in.is_some();
+        *self.st.guard.lock().unwrap() = Some(NavigationGuard { secrets, leaked: false, keep_fetch });
+        if keep_fetch {
+            return Ok(());
+        }
+        let mut sessions = vec![self.st.session.clone()];
+        sessions.extend(self.st.children.lock().unwrap().iter().map(|c| c.session.clone()));
+        for session in sessions {
+            self.cdp()
+                .send(
+                    "Fetch.enable",
+                    json!({"patterns": [{"resourceType": "Document", "requestStage": "Request"}]}),
+                    Some(&session),
+                )
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// Stop the leak guard; true when it refused a request.
+    pub async fn guard_end(&self) -> bool {
+        let ended = self.st.guard.lock().unwrap().take();
+        let Some(guard) = ended else { return false };
+        if !guard.keep_fetch {
+            let mut sessions = vec![self.st.session.clone()];
+            sessions.extend(self.st.children.lock().unwrap().iter().map(|c| c.session.clone()));
+            for session in sessions {
+                let _ = self.cdp().send("Fetch.disable", json!({}), Some(&session)).await;
+            }
+        }
+        guard.leaked
+    }
+
+    /// Run `declaration(...args)` in the page's automation world (no element); the value comes back by value.
+    pub async fn automation_call(&self, declaration: &str, args: Vec<Value>) -> Res<Value> {
+        self.live()?;
+        let sess = self.sess();
+        let ctx = snapshot::automation_context(&sess.cdp, sess.session.as_deref()).await?;
+        let r = sess
+            .call(
+                "Runtime.callFunctionOn",
+                json!({"executionContextId": ctx, "functionDeclaration": declaration,
+                       "arguments": args.iter().map(|v| json!({"value": v})).collect::<Vec<_>>(),
+                       "awaitPromise": true, "returnByValue": true}),
+            )
+            .await?;
+        if let Some(ex) = r.get("exceptionDetails") {
+            let d = ex["exception"]["description"].as_str().unwrap_or("");
+            return Err(if d.is_empty() { ex["text"].as_str().unwrap_or("Script failed.").to_string() } else { d.to_string() }.into());
+        }
+        Ok(r["result"]["value"].clone())
+    }
+
+    /// Forget the back/forward entries of this tab (TS `navigationHistory.clear()`).
+    pub async fn history_clear(&self) -> Res<()> {
+        self.live()?;
+        self.cdp().send("Page.resetNavigationHistory", json!({}), Some(&self.st.session)).await?;
+        Ok(())
+    }
+
     /// The card/secret scrub of this tab (shared with the host, which applies it to snapshots and titles).
     pub fn scrub(&self) -> std::sync::MutexGuard<'_, crate::scrub::CardValueScrub> {
         self.st.scrub.lock().unwrap()
@@ -1726,7 +1997,24 @@ impl Tab {
             crate::pane::PaneInput::Paste { .. } | crate::pane::PaneInput::Cut { .. } => Some(self.focused_world().await?),
             _ => None,
         };
-        crate::pane::dispatch(&self.sess(), input, held, world.as_ref()).await
+        crate::pane::dispatch(&self.sess(), input, held, world.as_ref()).await?;
+        if self.st.cursor_watch.load(Ordering::Relaxed)
+            && let PaneInput::Pointer { x, y, .. } = input
+            && let Ok(cursor) = self.cursor_at(*x, *y).await
+        {
+            let changed = {
+                let mut last = self.st.last_cursor.lock().unwrap();
+                let changed = *last != cursor;
+                if changed {
+                    last.clone_from(&cursor);
+                }
+                changed
+            };
+            if changed {
+                let _ = self.b.inner.events.send(BrowserEvent::Cursor { target_id: self.st.target_id.clone(), cursor });
+            }
+        }
+        Ok(())
     }
 
     fn child_session(&self, frame_id: &str) -> Option<String> {
@@ -1879,13 +2167,37 @@ impl Tab {
         focus: bool,
         insert_text: Option<&str>,
     ) -> Res<Value> {
+        self.node_call_with(t, declaration, args, NodeCallOptions { focus, insert_text, ..Default::default() }).await
+    }
+
+    /// `node_call` with the extra options of the secure fill: `frame_world` runs in the world of the frame that owns the
+    /// element (TS `#nodeFrameContextId`), `through` first runs a function on the element that returns another element
+    /// (the hidden password of a form) and `declaration` then runs on that one.
+    pub async fn node_call_with(
+        &self,
+        t: &Target,
+        declaration: &str,
+        args: Vec<Value>,
+        o: NodeCallOptions<'_>,
+    ) -> Res<Value> {
         self.live()?;
         let (n, s) = self.resolve_element(t).await?;
-        if focus {
+        if o.focus {
             s.call("DOM.focus", json!({"backendNodeId": n})).await?;
         }
-        let value = actions::call_on_node(&s, n, declaration, args, None).await?;
-        if let Some(text) = insert_text {
+        let ctx = if o.frame_world {
+            match actions::node_frame_context(&s, n).await {
+                Some(c) => Some(c),
+                None => return err("Element is not in a frame of this page."),
+            }
+        } else {
+            None
+        };
+        let value = match o.through {
+            None => actions::call_on_node(&s, n, declaration, args, ctx).await?,
+            Some(through) => actions::call_through_node(&s, n, through, declaration, args, ctx).await?,
+        };
+        if let Some(text) = o.insert_text {
             s.call("Input.insertText", json!({"text": text})).await?;
         }
         Ok(value)

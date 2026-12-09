@@ -1,1 +1,0 @@
-{"format":1,"name":"models-parsers-ollama-loaded-not-array","method":"services:models.parsers","params":{"which":"ollamaLoaded","body":"{\"models\":{}}"},"source":"sample","events":[],"outcome":{"result":null}}

@@ -86,6 +86,16 @@ function fakePageHost() {
     nodeCall: record("nodeCall", { value: "doc0123" }),
     cardFilled: record("cardFilled", OK),
     endDocument: record("endDocument", OK),
+    documentSecret: record("documentSecret", OK),
+    automationCall: record("automationCall", { value: false }),
+    secretGuardStart: record("secretGuardStart", OK),
+    secretGuardEnd: record("secretGuardEnd", { leaked: false }),
+    historyClear: record("historyClear", OK),
+    cancelDownload: record("cancelDownload", OK),
+    handleDialog: record("handleDialog", OK),
+    cursorWatch: record("cursorWatch", OK),
+    viewportGet: record("viewportGet", { width: null, height: null, scale: null }),
+    viewportClear: record("viewportClear", OK),
     tabsClosedNote: record("tabsClosedNote", { message: null, ownerThreadId: null, ownerAgentId: null }),
   };
   return { host, calls };

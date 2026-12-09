@@ -40,14 +40,25 @@ import type {
   SnapshotContext,
   SnapshotReadResult,
 } from "./browser-cdp";
-import { documentIdFunctionDeclaration, documentIdsExpression } from "./browser-cdp";
-import { type BrowserOperationError, browserCall, browserFailure } from "./browser-effects";
+import { documentIdFunctionDeclaration, documentIdsExpression, PAGE_COPY_SCRIPT } from "./browser-cdp";
+import { type BrowserOperationError, browserCall, browserFailure, secureInputFailure } from "./browser-effects";
 import {
   BrowserFillFieldsFailure,
   type BrowserFillFieldsProgress,
   FILL_FIELD_STATE_FUNCTION,
 } from "./browser-fill-fields";
 import { createFramePacer } from "./browser-screencast-pacing";
+import {
+  SECRET_BUTTON_READY_FUNCTION,
+  SECRET_ENTER_VALID_FUNCTION,
+  SECRET_FINGERPRINT_FUNCTION,
+  SECRET_HIDDEN_PASSWORD_FUNCTION,
+  SECRET_KIND_FUNCTION,
+  SECRET_SCAN_FUNCTION,
+  SECRET_SELECT_FUNCTION,
+  SECRET_TARGET_FUNCTION,
+  SECRET_WRITE_HIDDEN_FUNCTION,
+} from "./browser-secret-fields";
 import type { VaultCardSecret } from "./vault-items";
 
 /** Off by default and only meaningful with `CODEBOT_RUST_BROWSER` on. */
@@ -87,6 +98,16 @@ export type RustPageHostPort = Pick<
   | "nodeCall"
   | "cardFilled"
   | "endDocument"
+  | "documentSecret"
+  | "automationCall"
+  | "secretGuardStart"
+  | "secretGuardEnd"
+  | "historyClear"
+  | "cancelDownload"
+  | "handleDialog"
+  | "cursorWatch"
+  | "viewportGet"
+  | "viewportClear"
 >;
 
 /** The shared screencast of hosted tabs (src/main/rust-bridge/browser-screencast.ts implements it). */
@@ -129,6 +150,17 @@ export interface RustPageRoute {
   createImage(png: Buffer): NativeImage;
   /** Present: `startScreencast` of a hosted tab streams from the host. Absent: it stays on the Electron engine. */
   screencast?: RustScreencastPort;
+  /** Present: dialogs and the cursor of a hosted page for remote viewers (BrowserHost keeps the state from host events). */
+  viewer?: HostedViewerState;
+}
+
+/** What a remote viewer of a hosted tab sees besides frames. */
+export interface HostedViewerState {
+  /** The open JavaScript dialog of the page, if any. */
+  dialog(): { id: string; type: "alert" | "confirm"; message: string } | undefined;
+  onDialogChange(listener: () => void): () => void;
+  /** CSS cursor names under the viewer's pointer (the host watches while a listener is registered). */
+  onCursor(listener: (cssCursor: string) => void): () => void;
 }
 
 type ActionDispatch = () => void;
@@ -165,10 +197,13 @@ function checkUploadPaths(paths: string[]): string[] {
 
 export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): BrowserCdpEngine {
   /** One host call. A host that no longer knows the tab explains why (limit, idle close) with its own text. */
+  // A typed secret registered with the host (`documentSecret`) must be known there before any later host read.
+  let hidden: Promise<unknown> = Promise.resolve();
   const call = <A>(run: (tabId: string) => Promise<A>): Effect.Effect<A, BrowserOperationError> =>
     browserCall(async () => {
       const tabId = route.hostTabId();
       if (tabId === undefined) throw new Error("Browser tab was closed.");
+      await hidden;
       try {
         return await run(tabId);
       } catch (error) {
@@ -445,6 +480,9 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
 
     ...(route.screencast ? { startScreencast: screencastOverride(route.screencast, call, route.host) } : {}),
 
+    // Remote viewers: dialogs (answered by a person through the host) and the cursor shape under their pointer.
+    ...(route.viewer ? viewerOverrides(route.viewer, call, route.host) : {}),
+
     // Input of a person (remote viewer, preview) reaches the page through the host's pane input.
     dispatchViewportInput: (input: BrowserViewportInput) =>
       call((tabId) => inOrder(() => route.host.paneInput(tabId, input))).pipe(Effect.asVoid),
@@ -463,9 +501,18 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
       checkPolicy: () => void,
     ) => call((tabId) => fillHostedFields(tabId, route, revision, fields, deadline, progress, checkPolicy)),
 
-    // Secure authentication (typed passwords and codes) is not ported to hosted pages yet: the caller falls back to takeover.
-    prepareSecret: () =>
-      fail(new Error("This page runs in the Rust browser, where secure typing is not available yet.")),
+    // Secure authentication (typed passwords and codes): the same page functions and checks as the Electron engine, steps through the host.
+    prepareSecret: (
+      targets: BrowserTarget[],
+      submission: "on_input" | "enter" | "click",
+      submitTarget: BrowserTarget | undefined,
+      singlePassword: boolean,
+    ) =>
+      call((tabId) =>
+        prepareHostedSecret(tabId, route, inner, targets, submission, submitTarget, singlePassword, (pending) => {
+          hidden = pending.catch(() => undefined);
+        }),
+      ),
 
     // The host navigation and actions already wait for the page; nothing is left loading or highlighted.
     settle: () => Effect.void,
@@ -483,6 +530,10 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
     (property === "forContents" || route.hostTabId() !== undefined);
   return new Proxy(inner, {
     get(target, property) {
+      if (property === "dialog" && route.viewer && route.hostTabId() !== undefined) {
+        const open = route.viewer.dialog();
+        return open ? { ...open, agent: false } : undefined;
+      }
       if (isOverride(property)) return overrides[property];
       // biome-ignore lint/plugin: the engine's private fields need the real instance as `this`, so methods are bound to it.
       const value = Reflect.get(target, property, target);
@@ -491,12 +542,45 @@ export function routeEngine(inner: BrowserCdpEngine, route: RustPageRoute): Brow
   });
 }
 
+/** Dialogs and cursor of a hosted page for remote viewers (the engine methods BrowserHost.startView reads). */
+function viewerOverrides(
+  viewer: HostedViewerState,
+  call: <A>(run: (tabId: string) => Promise<A>) => Effect.Effect<A, BrowserOperationError>,
+  host: Pick<RustPageHostPort, "handleDialog">,
+) {
+  return {
+    onDialogChange: (listener: () => void) => viewer.onDialogChange(listener),
+    onCursorChange: (listener: (electronType: string) => void) =>
+      viewer.onCursor((css) => listener(electronCursorType(css))),
+    answerPersonDialog: (id: string, accept: boolean): Effect.Effect<void, BrowserOperationError> =>
+      call(async (tabId) => {
+        if (viewer.dialog()?.id !== id) throw new Error(DIALOG_CLOSED_ERROR);
+        await host.handleDialog(tabId, accept);
+      }).pipe(Effect.asVoid),
+  };
+}
+
+const DIALOG_CLOSED_ERROR = "This dialog is closed. A person answered it, or the page closed it. Read the tab again.";
+
+/** The Electron cursor type (see browser-cursor.ts) of a CSS cursor name: Electron calls the arrow "pointer" and the hand "hand". */
+export function electronCursorType(css: string): string {
+  if (css === "pointer") return "hand";
+  if (css === "default" || css === "auto") return "pointer";
+  return css;
+}
+
+/** The page's `copy` and clipboard writes, as one script that waits (at most 20 s) for the next copy by the person. */
+const HOSTED_PAGE_COPY_WAIT = (script: string) =>
+  `Promise.race([${script}, new Promise((resolve) => setTimeout(() => resolve(null), 20000))])`;
+const PAGE_COPY_RETRY_MS = 500;
+
 /** `startScreencast` of a hosted tab: frames of the shared host cast, paced like the Electron engine's. */
 function screencastOverride(
   hub: RustScreencastPort,
   call: <A>(run: (tabId: string) => Promise<A>) => Effect.Effect<A, BrowserOperationError>,
-  host: Pick<RustPageHostPort, "setViewport">,
+  host: Pick<RustPageHostPort, "setViewport" | "viewportGet" | "viewportClear" | "evaluate">,
 ) {
+  const viewports = new ViewerViewports(host);
   return (
     options: BrowserScreencastOptions,
     onFrame: (frame: BrowserScreencastFrame) => void,
@@ -505,6 +589,7 @@ function screencastOverride(
     call(async (tabId) => {
       let sequence = 0;
       let stopped = false;
+      const held = options.viewport ? { ...options.viewport } : null;
       const pacer = createFramePacer<{ image: Uint8Array; width: number; height: number }>((frame) => {
         if (stopped) return;
         sequence += 1;
@@ -518,22 +603,90 @@ function screencastOverride(
           if (stopped) return;
           stopped = true;
           pacer.stop();
+          viewports.release(tabId, held);
           onEnded?.(new Error(reason));
         },
       );
-      if (options.viewport) {
-        await host.setViewport(tabId, options.viewport.width, options.viewport.height, 1).catch(async (error) => {
+      if (held) {
+        await viewports.push(tabId, held).catch(async (error) => {
           await stop();
           throw error;
         });
       }
+      // The person's copy in the page (`onPageCopy`): wait for the next one, ask again, until the view stops.
+      const watchCopies = async () => {
+        const onPageCopy = options.onPageCopy;
+        if (!onPageCopy) return;
+        while (!stopped) {
+          try {
+            const { value } = await host.evaluate(tabId, HOSTED_PAGE_COPY_WAIT(PAGE_COPY_SCRIPT));
+            if (stopped) return;
+            if (typeof value === "string" && value.length > 0) onPageCopy(value);
+            else await new Promise((resolve) => setTimeout(resolve, 50));
+          } catch {
+            if (!stopped) await new Promise((resolve) => setTimeout(resolve, PAGE_COPY_RETRY_MS));
+          }
+        }
+      };
+      void watchCopies();
       return () =>
         Effect.promise(async () => {
+          const wasStopped = stopped;
           stopped = true;
           pacer.stop();
           await stop();
+          if (!wasStopped) await viewports.release(tabId, held);
         });
     });
+}
+
+/**
+ * The sizes remote viewers asked for (TS `#viewViewports`). The first viewer remembers the size the page had (the panel's, or
+ * the window's own); when the last viewer leaves, the page gets that size back, and while others remain the newest of them.
+ */
+export class ViewerViewports {
+  readonly #host: Pick<RustPageHostPort, "setViewport" | "viewportGet" | "viewportClear">;
+  readonly #held: Array<{ width: number; height: number }> = [];
+  #base: { width: number | null; height: number | null; scale: number | null } | null = null;
+
+  constructor(host: Pick<RustPageHostPort, "setViewport" | "viewportGet" | "viewportClear">) {
+    this.#host = host;
+  }
+
+  async push(tabId: string, viewport: { width: number; height: number }): Promise<void> {
+    if (this.#held.length === 0) this.#base = await this.#host.viewportGet(tabId);
+    this.#held.push(viewport);
+    try {
+      await this.#host.setViewport(tabId, viewport.width, viewport.height, 1);
+    } catch (error) {
+      this.#remove(viewport);
+      throw error;
+    }
+  }
+
+  async release(tabId: string, viewport: { width: number; height: number } | null): Promise<void> {
+    if (!viewport || !this.#remove(viewport)) return;
+    try {
+      const top = this.#held.at(-1);
+      if (top) {
+        await this.#host.setViewport(tabId, top.width, top.height, 1);
+        return;
+      }
+      const base = this.#base;
+      this.#base = null;
+      if (base?.width != null && base.height != null) await this.#host.setViewport(tabId, base.width, base.height, base.scale ?? 1);
+      else await this.#host.viewportClear(tabId);
+    } catch {
+      // The tab is gone or the host stopped: nothing to restore.
+    }
+  }
+
+  #remove(viewport: { width: number; height: number }): boolean {
+    const index = this.#held.indexOf(viewport);
+    if (index < 0) return false;
+    this.#held.splice(index, 1);
+    return true;
+  }
 }
 
 /** Navigation of a hosted tab: a url, or history/reload. */
@@ -803,6 +956,217 @@ function checkPolicyAfterInput(checkPolicy: () => void): void {
     if (error instanceof BrowserFillFieldsFailure) throw error;
     throw new BrowserFillFieldsFailure({ reason: "policy_changed" });
   }
+}
+
+/** What `prepareSecret` of the Electron engine returns (the caller, BrowserHost.prepareSecret, is the same for both). */
+export interface HostedSecretEntry {
+  enter: (
+    values: readonly string[],
+    vault: boolean,
+    onSubmitSent: () => void,
+  ) => Effect.Effect<void, BrowserOperationError>;
+  clear: (secrets: readonly string[]) => Effect.Effect<boolean, BrowserOperationError>;
+  hide: (secret: string, shown: boolean) => void;
+  kinds: Array<{ password: boolean; oneTimeCode: boolean }>;
+  hiddenPasswordFill: boolean;
+  servedByWorker: boolean;
+  origin: string;
+}
+
+/**
+ * Secure authentication of a hosted page: TS `BrowserCdpEngine.prepareSecret` with the page steps going through the host
+ * (`nodeCall`, same page functions from browser-secret-fields.ts). The checks stay: fields are enabled, editable inputs of one
+ * frame and one origin (http or https), fingerprints (form action, method, names) re-checked before every write, the page
+ * not changing in between (document counter), a hidden password field only for the saved-login fill, the page scanned for the
+ * typed secret afterwards and the secret hidden in everything the app reports. The secret only travels in the arguments of
+ * host calls (never in a snapshot, log or error text).
+ */
+async function prepareHostedSecret(
+  tabId: string,
+  route: RustPageRoute,
+  inner: BrowserCdpEngine,
+  targets: BrowserTarget[],
+  submission: "on_input" | "enter" | "click",
+  submitTarget: BrowserTarget | undefined,
+  singlePassword: boolean,
+  hold: (pending: Promise<unknown>) => void,
+): Promise<HostedSecretEntry> {
+  const generation = route.state().document;
+  const changed = () => route.state().document !== generation;
+  const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
+  const labels = [
+    ...targets.map((_, index) => (targets.length === 1 ? "The field target" : `Field target ${index + 1}`)),
+    ...(submitTarget ? ["submitTarget"] : []),
+  ];
+  const all = [...targets, ...(submitTarget ? [submitTarget] : [])];
+  const call = (
+    target: BrowserTarget,
+    declaration: string,
+    args: Array<string | number | boolean | null> = [],
+    options: { focus?: boolean; insertText?: string; through?: string } = {},
+  ) =>
+    route.host
+      .nodeCall(tabId, hostTarget(target), declaration, args, { frameWorld: true, ...options })
+      .then((answer) => answer.value);
+  const identities: string[] = [];
+  const documents: string[] = [];
+  let fieldOrigin = "";
+  for (const [index, target] of all.entries()) {
+    const input = index < targets.length;
+    let resolved: Awaited<ReturnType<typeof route.host.resolveTarget>>;
+    try {
+      resolved = await route.host.resolveTarget(tabId, hostTarget(target));
+    } catch (error) {
+      throw new Error(`${labels[index]}: ${reason(error)}`);
+    }
+    const valid = await call(target, SECRET_TARGET_FUNCTION, [input]).catch(() => false);
+    if (typeof valid !== "string")
+      throw new Error(
+        input
+          ? `${labels[index]} is not an enabled, editable password, text, tel, or number input of this page. Target the input itself, not its label or container.`
+          : `${labels[index]} is not on this page. Take a fresh snapshot and target the page's submit button.`,
+      );
+    const documentId = await call(target, documentIdFunctionDeclaration()).catch(() => null);
+    if (typeof documentId !== "string") throw new Error(`${labels[index]} is not on this page. Take a fresh snapshot.`);
+    if (documents[0] !== undefined && (documents[0] !== documentId || fieldOrigin !== valid))
+      throw new Error(`${labels[index]} is in another frame than the first field target. Target one form.`);
+    fieldOrigin = valid;
+    documents.push(documentId);
+    identities.push(`${resolved.targetId ?? "main"}:${resolved.backendNodeId ?? "none"}`);
+  }
+  const inputTargets = targets;
+  const button = submitTarget;
+  if (new Set(identities.slice(0, targets.length)).size !== targets.length)
+    throw new Error("Authentication fields must be distinct.");
+  const fingerprints: string[] = [];
+  for (const [index, target] of all.entries()) {
+    const value = await call(target, SECRET_FINGERPRINT_FUNCTION).catch(() => null);
+    if (typeof value !== "string") throw new Error(`${labels[index]} is no longer available. Take a fresh snapshot.`);
+    fingerprints.push(value);
+  }
+  const kinds: Array<{ password: boolean; oneTimeCode: boolean }> = [];
+  const hiddenPasswords: boolean[] = [];
+  let servedByWorker = false;
+  for (const target of inputTargets) {
+    const kind = await call(target, SECRET_KIND_FUNCTION);
+    kinds.push({
+      password: isDynamicRecord(kind) && kind.password === true,
+      oneTimeCode: isDynamicRecord(kind) && kind.oneTimeCode === true,
+    });
+    hiddenPasswords.push(isDynamicRecord(kind) && kind.hiddenPassword === true);
+    servedByWorker ||= !isDynamicRecord(kind) || kind.network !== true;
+  }
+  const firstInput = inputTargets[0];
+  let companionFingerprint: string | undefined;
+  if (singlePassword && firstInput && !kinds[0]?.password) {
+    const value = await call(firstInput, SECRET_FINGERPRINT_FUNCTION, [], { through: SECRET_HIDDEN_PASSWORD_FUNCTION }).catch(
+      () => undefined,
+    );
+    if (typeof value === "string") companionFingerprint = value;
+  }
+  if (submission === "enter" && hiddenPasswords.at(-1))
+    throw new Error(
+      "The password field is hidden, so Enter cannot be pressed in it. Use submission=click with the page's sign-in button as submitTarget.",
+    );
+  if (changed()) throw new Error("Authentication page changed.");
+
+  const writeHidden = (target: BrowserTarget, text: string, through?: string) =>
+    call(target, SECRET_WRITE_HIDDEN_FUNCTION, [fieldOrigin, text], through === undefined ? {} : { through });
+  const run = <A>(work: () => Promise<A>): Effect.Effect<A, BrowserOperationError> =>
+    browserCall(async () => {
+      try {
+        return await work();
+      } catch (error) {
+        // The host explains a tab it no longer has with its own text.
+        const note = await route.host.tabsClosedNote(tabId).catch(() => null);
+        if (note?.message) throw new Error(note.message);
+        throw error;
+      }
+    });
+  const enter = (values: readonly string[], vault: boolean, onSubmitSent: () => void) =>
+    run(async () => {
+      const pageChanged = () => {
+        if (changed()) throw new Error("Authentication page changed.");
+      };
+      const changedTarget = () => new Error("Authentication target changed.");
+      const sequence = [...inputTargets, ...(button ? [button] : [])];
+      for (const [index, node] of sequence.entries()) {
+        if ((await call(node, SECRET_FINGERPRINT_FUNCTION)) !== fingerprints[index]) throw changedTarget();
+        const valid = await call(node, SECRET_ENTER_VALID_FUNCTION, [fieldOrigin, index < inputTargets.length]);
+        if (valid !== true) throw changedTarget();
+      }
+      const companion = companionFingerprint !== undefined && firstInput !== undefined ? firstInput : undefined;
+      if (vault && companion) {
+        const through = { through: SECRET_HIDDEN_PASSWORD_FUNCTION };
+        if ((await call(companion, SECRET_FINGERPRINT_FUNCTION, [], through)) !== companionFingerprint) throw changedTarget();
+        const text = values[0];
+        if (text === undefined || values.length !== 1) throw changedTarget();
+        await writeHidden(companion, text, SECRET_HIDDEN_PASSWORD_FUNCTION);
+      }
+      for (const [index, node] of inputTargets.entries()) {
+        if (vault && companion) break;
+        pageChanged();
+        const text = values[index];
+        if (text === undefined) throw changedTarget();
+        if (hiddenPasswords[index]) {
+          await writeHidden(node, text);
+          continue;
+        }
+        await call(node, SECRET_SELECT_FUNCTION, [fieldOrigin], { focus: true, insertText: text });
+        pageChanged();
+      }
+      if (submission === "on_input" || changed()) return;
+      if (submission === "click" && button) {
+        await call(button, SECRET_BUTTON_READY_FUNCTION, [fieldOrigin, fingerprints.at(-1) ?? null]);
+        pageChanged();
+        onSubmitSent();
+        await route.host.click(tabId, { target: hostTarget(button) });
+      } else if (submission === "enter") {
+        const last = inputTargets.at(-1);
+        if (!last) throw changedTarget();
+        if ((await call(last, SECRET_FINGERPRINT_FUNCTION)) !== fingerprints[inputTargets.length - 1]) throw changedTarget();
+        await call(last, "function() { return true; }", [], { focus: true });
+        onSubmitSent();
+        await route.host.press(tabId, "Enter");
+      }
+    }).pipe(
+      Effect.catch((error) => {
+        const why = secureInputFailure(error);
+        return Effect.fail(
+          browserFailure(
+            new Error(`Secure authentication could not be completed.${why ? ` ${why}` : ""} Take over to check the page.`),
+          ),
+        );
+      }),
+    );
+  const clear = (secrets: readonly string[]) =>
+    run(async () => {
+      const wipe = `function() { this.value = ''; this.defaultValue = ''; return this.value === ''; }`;
+      for (const node of inputTargets) if ((await call(node, wipe).catch(() => false)) !== true) return false;
+      if (companionFingerprint !== undefined && firstInput) {
+        const done = await call(firstInput, wipe, [], { through: SECRET_HIDDEN_PASSWORD_FUNCTION }).catch(() => false);
+        if (done !== true) return false;
+      }
+      for (const secret of secrets) {
+        const main = await route.host.automationCall(tabId, SECRET_SCAN_FUNCTION, [secret]);
+        if (main.value !== false) return false;
+        if (firstInput && (await call(firstInput, SECRET_SCAN_FUNCTION, [secret])) !== false) return false;
+      }
+      return true;
+    }).pipe(Effect.catch(() => Effect.succeed(false)));
+  const hide = (secret: string, shown: boolean) => {
+    inner.rememberDocumentSecret(secret, shown);
+    hold(route.host.documentSecret(tabId, secret, shown));
+  };
+  return {
+    enter,
+    clear,
+    hide,
+    kinds,
+    hiddenPasswordFill: companionFingerprint !== undefined,
+    servedByWorker,
+    origin: fieldOrigin,
+  };
 }
 
 function hostTarget(target: BrowserTarget): RustBrowserTarget {

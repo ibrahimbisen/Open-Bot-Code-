@@ -71,6 +71,53 @@ pub async fn call_on_node(
     Ok(r["result"]["value"].clone())
 }
 
+/// `call_on_node` for an element found from the node: `through` runs on the node and returns another element, then
+/// `declaration` runs on that element. Fails with "Authentication target changed." when `through` finds none.
+pub async fn call_through_node(
+    sess: &Sess,
+    backend_node_id: i64,
+    through: &str,
+    declaration: &str,
+    args: Vec<Value>,
+    context_id: Option<i64>,
+) -> Res<Value> {
+    let ctx = match context_id {
+        Some(c) => c,
+        None => snapshot::automation_context(&sess.cdp, sess.session.as_deref()).await?,
+    };
+    let r = sess
+        .call("DOM.resolveNode", json!({"backendNodeId": backend_node_id, "executionContextId": ctx}))
+        .await?;
+    let oid = s(&r["object"]["objectId"]);
+    if oid.is_empty() {
+        return err("Element is no longer attached to the document.");
+    }
+    let found = sess
+        .call("Runtime.callFunctionOn", json!({"objectId": oid, "functionDeclaration": through, "returnByValue": false}))
+        .await;
+    let _ = sess.call("Runtime.releaseObject", json!({"objectId": oid})).await;
+    let found = found?;
+    let other = s(&found["result"]["objectId"]);
+    if found.get("exceptionDetails").is_some() || other.is_empty() {
+        return err("Authentication target changed.");
+    }
+    let result = sess
+        .call(
+            "Runtime.callFunctionOn",
+            json!({"objectId": other, "functionDeclaration": declaration,
+                   "arguments": args.iter().map(|v| json!({"value": v})).collect::<Vec<_>>(),
+                   "awaitPromise": true, "returnByValue": true, "userGesture": true}),
+        )
+        .await;
+    let _ = sess.call("Runtime.releaseObject", json!({"objectId": other})).await;
+    let r = result?;
+    if let Some(ex) = r.get("exceptionDetails") {
+        let d = s(&ex["exception"]["description"]);
+        return err(if d.is_empty() { s(&ex["text"]) } else { d });
+    }
+    Ok(r["result"]["value"].clone())
+}
+
 /// Context id of the automation world of the frame that owns the node (`nodeFrameContextId`).
 pub async fn node_frame_context(sess: &Sess, backend_node_id: i64) -> Option<i64> {
     let tree = sess.call("Page.getFrameTree", json!({})).await.ok()?;
