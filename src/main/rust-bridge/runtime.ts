@@ -389,6 +389,16 @@ export class RustRuntime {
       this.#call("threadItems.traceStepFacts", { item, filePaths }),
   } as const;
 
+  /** Provider error classifiers of thread-items.ts (crates/runtime/src/provider_errors.rs). Not wired in TS. */
+  readonly providerErrors = {
+    call: <R = unknown>(name: string, params: Record<string, unknown>) => this.#call<R>(`providerErrors.${name}`, params),
+    refusedSessionFailure: (provider: string, message: string, contextWindow?: number | null): Promise<string | null> =>
+      this.#call("providerErrors.refusedSessionFailure", { provider, message, contextWindow: contextWindow ?? null }),
+    isNonActionableCodexWarning: (message: string): Promise<boolean> =>
+      this.#call("providerErrors.isNonActionableCodexWarning", { message }),
+    classifyFailure: (message: string): Promise<string> => this.#call("providerErrors.classifyFailure", { message }),
+  } as const;
+
   /** Pure helpers of routine-scheduler.ts (crates/runtime/src/routine_scheduler.rs). Not wired in TS. */
   readonly scheduler = {
     queuedRunReason: (hold: string): Promise<string> => this.#call("scheduler.queuedRunReason", { hold }),

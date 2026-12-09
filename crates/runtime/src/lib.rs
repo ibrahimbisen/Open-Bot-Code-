@@ -12,6 +12,7 @@ pub mod js_text;
 pub mod memory_review;
 pub mod plan_continuation;
 pub mod prompts;
+pub mod provider_errors;
 pub mod queues;
 pub mod quiet_runs;
 pub mod read_gate;

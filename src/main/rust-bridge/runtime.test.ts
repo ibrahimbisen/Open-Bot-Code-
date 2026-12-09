@@ -150,6 +150,17 @@ describe("RustRuntime requests", () => {
       },
     ]);
   });
+  it("sends the provider error calls", async () => {
+    const { rpc, calls } = fake(null);
+    const runtime = new RustRuntime(rpc);
+    await runtime.providerErrors.refusedSessionFailure("codex", "boom");
+    expect(calls).toEqual([
+      {
+        method: "runtime:providerErrors.refusedSessionFailure",
+        params: { provider: "codex", message: "boom", contextWindow: null },
+      },
+    ]);
+  });
   it("sends the thread item calls", async () => {
     const { rpc, calls } = fake(null);
     const runtime = new RustRuntime(rpc);
