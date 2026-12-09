@@ -53,3 +53,8 @@ export function stopRustBrowserSignals(): void {
   shared = undefined;
   host?.close();
 }
+
+/** The running host (after `startRustBrowserSignals`), for the page routing of `CODEBOT_RUST_BROWSER_PAGES`. */
+export function rustBrowserHost(): RustBrowserHost | undefined {
+  return shared;
+}

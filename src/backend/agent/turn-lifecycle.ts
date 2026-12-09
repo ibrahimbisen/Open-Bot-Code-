@@ -265,6 +265,8 @@ export interface AgentBrowserHost extends AttentionBrowserHost, BrowserUploadTar
   unshareThread(threadId: string): void;
   agentTab(tabId: string, agentId: string): { title: string; url: string } | null;
   releaseIdleTabs?(runningThreadIds: ReadonlySet<string>): Effect.Effect<void>;
+  /** A thread started or stopped running (Rust browser host: pushed at once, not at the next sweep). */
+  turnRunningChanged?(threadId: string, running: boolean): void;
 }
 
 export interface TurnHooks {

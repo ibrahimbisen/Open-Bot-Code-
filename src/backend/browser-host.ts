@@ -120,6 +120,7 @@ import {
 } from "./browser-profiles/browser-proxy-relay";
 import type { BrowserProxyConnection } from "./browser-profiles/browser-proxy-store";
 import { BrowserRecorder, recordingFrameSize } from "./browser-recorder";
+import { hostNavigation, type RustPageHostPort, type RustPagesOptions, routeEngine } from "./browser-rust-pages";
 import { NotifyMap, NotifySet, type RustTabSignals, rustTabHeld } from "./browser-rust-signals";
 import {
   BROWSER_PAGE_CRASH_KEPT,
@@ -607,6 +608,7 @@ export class BrowserHost {
   readonly #teachRecordings = new NotifyMap<string, BrowserTeachRecording>(() => this.#tabStateChanged());
   /** Set with `CODEBOT_RUST_BROWSER`: pushes the in-use signal to the Rust browser host. Null (the default) means no host call. */
   readonly #rustSignals: RustTabSignals | null;
+  readonly #rustPages: RustPagesOptions | null;
   readonly #runningThreadIds: () => Iterable<string>;
   readonly #userControlWaiters = new Map<string, Set<Deferred.Deferred<void>>>();
   readonly #cacheTaintedOrigins = new WeakMap<Session, Set<string>>();
@@ -653,6 +655,8 @@ export class BrowserHost {
       otherAgentTabEvictMs?: number;
       threadRunning?: (threadId: string) => boolean;
       rustSignals?: RustTabSignals;
+      /** CODEBOT_RUST_BROWSER_PAGES: tabs with a host tab keep their page in the Rust browser. */
+      rustPages?: RustPagesOptions;
       runningThreadIds?: () => Iterable<string>;
       browserProfile?: (agentId: string) => AgentBrowserProfile;
       profileExists?: (profileId: string) => boolean;
@@ -688,6 +692,7 @@ export class BrowserHost {
     this.#otherAgentTabEvictMs = options.otherAgentTabEvictMs ?? OTHER_AGENT_TAB_EVICT_MS;
     this.#threadRunning = options.threadRunning ?? (() => true);
     this.#rustSignals = options.rustSignals ?? null;
+    this.#rustPages = this.#rustSignals ? (options.rustPages ?? null) : null;
     this.#runningThreadIds = options.runningThreadIds ?? (() => []);
     this.#awakeTabGraceMs = options.tabSleep?.awakeGraceMs ?? AWAKE_TAB_GRACE_MS;
     this.#idleTabFreezeMs = options.tabSleep?.freezeMs ?? IDLE_TAB_FREEZE_MS;
@@ -914,6 +919,19 @@ export class BrowserHost {
   syncRunningThreads(): void {
     this.#pushControl();
     this.#rustSignals?.memory(this.#memoryLow());
+  }
+
+  /**
+   * A thread started or stopped running right now (turn start/end). Pushes the control state at once instead of at the
+   * next 60 s sweep. The database may not show the change yet, so the thread is added or removed here.
+   */
+  turnRunningChanged(threadId: string, running: boolean): void {
+    const signals = this.#rustSignals;
+    if (!signals) return;
+    const ids = new Set(this.#runningThreadIds());
+    if (running) ids.add(threadId);
+    else ids.delete(threadId);
+    signals.control(this.#controls.state().sessions, ids);
   }
 
   /** The host opened a tab for this tab: from now on its in-use signal goes there. */
@@ -1377,10 +1395,17 @@ export class BrowserHost {
       yield* Effect.gen({ self: this }, function* () {
         tab.opening = true;
         this.#pushHold(tab);
-        yield* navigateAndWait(
-          tab.contents,
-          () => tab.contents.loadURL(normalizedUrl, browserLoadOptions()),
-          firstLoadTimeoutMs,
+        const hosted = this.#pageHostTab(tab);
+        yield* (
+          hosted
+            ? browserCall(() =>
+                hostNavigation(hosted.host, hosted.hostTabId, { url: normalizedUrl }, firstLoadTimeoutMs ?? 30_000),
+              ).pipe(Effect.tap(() => Effect.sync(() => (tab.documents += 1))))
+            : navigateAndWait(
+                tab.contents,
+                () => tab.contents.loadURL(normalizedUrl, browserLoadOptions()),
+                firstLoadTimeoutMs,
+              )
         ).pipe(
           Effect.catchIf(isCommittedNavigationTimeout, () => Effect.void),
           Effect.ensuring(
@@ -3493,15 +3518,27 @@ export class BrowserHost {
           if (url) {
             const normalizedUrl = yield* browserSync(() => normalizeBrowserUrl(url));
             tab.requestedUrl = normalizedUrl;
-            yield* navigateAndWait(
-              tab.contents,
-              () => tab.contents.loadURL(normalizedUrl, browserLoadOptions()),
-              operationTimeout,
+            const hosted = this.#pageHostTab(tab);
+            yield* (
+              hosted
+                ? browserCall(() =>
+                    hostNavigation(hosted.host, hosted.hostTabId, { url: normalizedUrl }, operationTimeout),
+                  ).pipe(Effect.tap(() => Effect.sync(() => (tab.documents += 1))))
+                : navigateAndWait(
+                    tab.contents,
+                    () => tab.contents.loadURL(normalizedUrl, browserLoadOptions()),
+                    operationTimeout,
+                  )
             ).pipe(
               Effect.catch((failure) =>
                 this.#loadFailure(tab, failure, normalizedUrl).pipe(Effect.flatMap(Effect.fail)),
               ),
             );
+          } else if (direction && this.#pageHostTab(tab)) {
+            const hosted = this.#pageHostTab(tab);
+            if (hosted)
+              yield* browserCall(() => hostNavigation(hosted.host, hosted.hostTabId, { direction }, operationTimeout));
+            tab.documents += 1;
           } else if (direction === "reload") {
             yield* navigateAndWait(
               tab.contents,
@@ -4063,7 +4100,7 @@ export class BrowserHost {
       },
       focusOnVisible: false,
       environment,
-      engine: new BrowserCdpEngine(view.webContents),
+      engine: this.#pageEngine(new BrowserCdpEngine(view.webContents), id, () => created),
       diagnostics,
       recording: false,
       captureGeneration: 0,
@@ -4077,6 +4114,36 @@ export class BrowserHost {
     };
     created = tab;
     return tab;
+  }
+
+  /** With CODEBOT_RUST_BROWSER_PAGES the engine sends page operations of a tab with a host tab to the Rust browser. */
+  #pageEngine(engine: BrowserCdpEngine, tabId: string, tab: () => BrowserHostTab | undefined): BrowserCdpEngine {
+    const pages = this.#rustPages;
+    const signals = this.#rustSignals;
+    if (!pages || !signals) return engine;
+    return routeEngine(engine, {
+      host: pages.host,
+      hostTabId: () => signals.hostTabId(tabId),
+      state: () => {
+        const current = tab();
+        return {
+          document: current?.documents ?? 0,
+          secret: current?.secret !== undefined,
+          httpSignIn: current?.httpSignIn !== undefined,
+        };
+      },
+      documentChanged: () => {
+        const current = tab();
+        if (current) current.documents += 1;
+      },
+      createImage: pages.createImage,
+    });
+  }
+
+  /** The host tab that holds this tab's page, or undefined when the page lives in the Electron view. */
+  #pageHostTab(tab: BrowserHostTab): { host: RustPageHostPort; hostTabId: string } | undefined {
+    const hostTabId = this.#rustPages ? this.#rustSignals?.hostTabId(tab.id) : undefined;
+    return this.#rustPages && hostTabId !== undefined ? { host: this.#rustPages.host, hostTabId } : undefined;
   }
 
   #createView(popupOptions: PopupWindowOptions | undefined, tabSession: Session): WebContentsView {

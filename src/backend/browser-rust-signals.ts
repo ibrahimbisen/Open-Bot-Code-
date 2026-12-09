@@ -223,3 +223,15 @@ export class NotifyMap<K, V> extends Map<K, V> {
     if (had) this.#changed();
   }
 }
+
+/** A thread started or stopped running: the event that says so, or null for every other event (a continuing turn still runs). */
+export function turnRunningChange(event: {
+  type: string;
+  threadId?: string;
+  continues?: true;
+}): { threadId: string; running: boolean } | null {
+  if (typeof event.threadId !== "string") return null;
+  if (event.type === "turn-started") return { threadId: event.threadId, running: true };
+  if (event.type === "turn-completed" && event.continues !== true) return { threadId: event.threadId, running: false };
+  return null;
+}

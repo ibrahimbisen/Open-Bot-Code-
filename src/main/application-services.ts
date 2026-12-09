@@ -88,6 +88,7 @@ import { AgentThreadStore } from "../backend/agent-threads/agent-thread-store";
 import { AGENT_TAB_IDLE_CLOSE_MS, type BrowserAgentChat, BrowserHost } from "../backend/browser-host";
 import { BrowserProfileStore } from "../backend/browser-profiles/browser-profile-store";
 import { BrowserProxyStore } from "../backend/browser-profiles/browser-proxy-store";
+import { rustBrowserPagesEnabled } from "../backend/browser-rust-pages";
 import { CodeBotDatabase } from "../backend/codebot-database";
 import { type CrmHandle, createCrm } from "../backend/crm/crm";
 import { CrmError } from "../backend/crm/crm-handle";
@@ -480,7 +481,7 @@ import { StatementTimings } from "./resource-summary";
 import { RoutineFeedServer } from "./routine-feed-server";
 import { clearRoutineHold, ROUTINE_HOLD_FILE, takeRoutineHold, writeRoutineHold } from "./routine-hold-file";
 import { rustClaudeQuery, rustRuntimeForApp } from "./rust-bridge";
-import { startRustBrowserSignals } from "./rust-bridge/browser-signals";
+import { rustBrowserHost, startRustBrowserSignals } from "./rust-bridge/browser-signals";
 import { startRustMainDb } from "./rust-bridge/db-startup";
 import { ScreenCapturer } from "./screen-capture";
 import type { SecretStorageCipher } from "./secret-storage-cipher";
@@ -1467,9 +1468,14 @@ export async function createApplicationServices({
     downloadDir: store.downloadsRoot,
     onError: (what, error) => logger.warn("Rust browser host call failed", { what, error: toLogValue(error) }),
   });
+  const rustPagesHost = rustBrowserSignals && rustBrowserPagesEnabled() ? rustBrowserHost() : undefined;
   const browser = new BrowserHost(mainWindow, store.downloadsRoot, join(app.getPath("userData"), BROWSER_STATE_FILE), {
     ...(rustBrowserSignals
       ? { rustSignals: rustBrowserSignals, runningThreadIds: () => store.database.readRunningTurnIds().keys() }
+      : {}),
+    // CODEBOT_RUST_BROWSER_PAGES (off by default, needs CODEBOT_RUST_BROWSER): agent page operations go to the Rust host.
+    ...(rustPagesHost
+      ? { rustPages: { host: rustPagesHost, createImage: (png) => nativeImage.createFromBuffer(png) } }
       : {}),
     enabled: () => browserSwitchStore.get().enabled,
     agentTabLimit: () => browserTabLimitStore.get().limit,
