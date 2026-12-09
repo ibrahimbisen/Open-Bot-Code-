@@ -41,11 +41,11 @@ export interface BrowserPermissionRequest {
   permission: "geolocation";
 }
 
-export interface BrowserGeoLocation {
+export type BrowserGeoLocation = {
   latitude: number;
   longitude: number;
   accuracyMeters: number | null;
-}
+};
 
 export interface BrowserUserAgentMetadata {
   brands: { brand: string; version: string }[];
