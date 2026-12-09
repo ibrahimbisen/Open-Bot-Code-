@@ -1,0 +1,5667 @@
+{
+ "scenarios": [
+  {
+   "scenario": {
+    "name": "slack: a first message goes to the orchestrator, waits, works and answers",
+    "platform": "slack",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {},
+    "threads": {
+     "receive": [
+      {
+       "status": "queued",
+       "linkId": "L1",
+       "waiting": true
+      }
+     ]
+    },
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d1",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p1",
+       "isDirect": false,
+       "requiresLink": false,
+       "authorId": "U1",
+       "text": "hello 1",
+       "mentionedUserIds": [],
+       "files": []
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "started",
+       "linkId": "L1",
+       "turnId": "t1",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p1"
+       },
+       "followUp": false,
+       "teammateRequest": false
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "progress",
+       "linkId": "L1",
+       "turnId": "t1",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p1"
+       },
+       "text": "Reading the files"
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "finished",
+       "linkId": "L1",
+       "turnId": "t1",
+       "status": "completed",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p1"
+       },
+       "followUp": false,
+       "teammateRequest": false,
+       "answer": "All done. <@U2>, please check.",
+       "files": [],
+       "reason": null
+      }
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "mention",
+     "slack",
+     {
+      "connectionId": "c1",
+      "workspaceName": "Acme",
+      "channelId": "C1",
+      "channelName": "#C1",
+      "messageId": "p1",
+      "threadId": "T1",
+      "authorId": "U1",
+      "authorName": "Name U1",
+      "text": "hello 1",
+      "files": []
+     }
+    ],
+    [
+     "receive",
+     {
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "title": "#C1 · hello 1",
+      "text": "hello 1",
+      "sourcePaths": [],
+      "origin": {
+       "authorId": "U1",
+       "authorName": "Name U1",
+       "platformMessageId": "p1"
+      },
+      "idempotencyKey": "messaging:c1:d1"
+     }
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p1",
+     "received",
+     true
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "Waiting for an earlier request to finish. The answer comes here."
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "edit",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "m1",
+     {
+      "text": "Working on it…",
+      "buttons": [
+       {
+        "action": "stop",
+        "label": "Stop",
+        "token": "<token1>"
+       }
+      ]
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "edit",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "m1",
+     {
+      "text": "Reading the files",
+      "buttons": [
+       {
+        "action": "stop",
+        "label": "Stop",
+        "token": "<token1>"
+       }
+      ]
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p1",
+     "received",
+     false
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p1",
+     "done",
+     true
+    ],
+    [
+     "postAnswer",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "All done. <@U2>, please check.",
+     "m1"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "discord: roles, workflows that start or skip, then a message",
+    "platform": "discord",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [
+     {
+      "id": "R1",
+      "name": "Mods"
+     }
+    ],
+    "adapter": {},
+    "threads": {
+     "mention": [
+      "started",
+      "skipped"
+     ],
+     "receive": [
+      {
+       "status": "queued",
+       "linkId": "L1",
+       "waiting": false
+      }
+     ]
+    },
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d1",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p1",
+       "isDirect": false,
+       "requiresLink": false,
+       "authorId": "U1",
+       "text": "hello 1",
+       "mentionedUserIds": [],
+       "files": [],
+       "authorRoleIds": [
+        "R2"
+       ]
+      }
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d2",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p2",
+       "isDirect": false,
+       "requiresLink": false,
+       "authorId": "U1",
+       "text": "hello 2",
+       "mentionedUserIds": [],
+       "files": [],
+       "authorRoleIds": [
+        "R1"
+       ]
+      }
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d3",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p3",
+       "isDirect": false,
+       "requiresLink": false,
+       "authorId": "U1",
+       "text": "hello 3",
+       "mentionedUserIds": [],
+       "files": [],
+       "authorRoleIds": [
+        "R1"
+       ]
+      }
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d4",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p4",
+       "isDirect": false,
+       "requiresLink": false,
+       "authorId": "U1",
+       "text": "hi <@U7>",
+       "mentionedUserIds": [
+        "U7"
+       ],
+       "files": [],
+       "authorRoleIds": [
+        "R1"
+       ]
+      }
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "mention",
+     "discord",
+     {
+      "connectionId": "c1",
+      "serverName": "Acme",
+      "channelId": "C1",
+      "channelName": "#C1",
+      "messageId": "p2",
+      "authorId": "U1",
+      "authorName": "Name U1",
+      "authorRoleIds": [
+       "R1"
+      ],
+      "text": "hello 2",
+      "files": []
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "mention",
+     "discord",
+     {
+      "connectionId": "c1",
+      "serverName": "Acme",
+      "channelId": "C1",
+      "channelName": "#C1",
+      "messageId": "p3",
+      "authorId": "U1",
+      "authorName": "Name U1",
+      "authorRoleIds": [
+       "R1"
+      ],
+      "text": "hello 3",
+      "files": []
+     }
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p3",
+     "failed",
+     true
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "mention",
+     "discord",
+     {
+      "connectionId": "c1",
+      "serverName": "Acme",
+      "channelId": "C1",
+      "channelName": "#C1",
+      "messageId": "p4",
+      "authorId": "U1",
+      "authorName": "Name U1",
+      "authorRoleIds": [
+       "R1"
+      ],
+      "text": "hi <@Name U7>",
+      "files": []
+     }
+    ],
+    [
+     "receive",
+     {
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "title": "#C1 · hi <@Name U7>",
+      "text": "hi <@Name U7>",
+      "sourcePaths": [],
+      "origin": {
+       "authorId": "U1",
+       "authorName": "Name U1",
+       "platformMessageId": "p4"
+      },
+      "idempotencyKey": "messaging:c1:d4"
+     }
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p4",
+     "received",
+     true
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "telegram: no agent answers yet",
+    "platform": "telegram",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": null,
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [],
+    "links": [],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {},
+    "threads": {},
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d1",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p1",
+       "isDirect": false,
+       "requiresLink": false,
+       "authorId": "U1",
+       "text": "hello 1",
+       "mentionedUserIds": [],
+       "files": []
+      }
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "mention",
+     "telegram",
+     {
+      "connectionId": "c1",
+      "chatName": "Acme",
+      "chatId": "C1",
+      "threadKey": "T1",
+      "messageId": "p1",
+      "authorId": "U1",
+      "authorName": "Name U1",
+      "text": "hello 1"
+     }
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "No agent can answer here yet. In OpenBot Code, open Marketplace > Apps > Telegram and click Add agent."
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "slack: stop and cancel in a conversation",
+    "platform": "slack",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [
+     {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {},
+    "threads": {
+     "stop": [
+      true,
+      false
+     ],
+     "receive": [
+      {
+       "status": "queued",
+       "linkId": "L1",
+       "waiting": false
+      }
+     ]
+    },
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d1",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p1",
+       "isDirect": false,
+       "requiresLink": false,
+       "authorId": "U1",
+       "text": "Stop",
+       "mentionedUserIds": [],
+       "files": []
+      }
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d2",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p2",
+       "isDirect": false,
+       "requiresLink": false,
+       "authorId": "U1",
+       "text": "cancel",
+       "mentionedUserIds": [],
+       "files": []
+      }
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "stopLink",
+     "L1",
+     "U1"
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p1",
+     "stopped",
+     true
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "stopLink",
+     "L1",
+     "U1"
+    ],
+    [
+     "receive",
+     {
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "title": "#C1 · cancel",
+      "text": "cancel",
+      "sourcePaths": [],
+      "origin": {
+       "authorId": "U1",
+       "authorName": "Name U1",
+       "platformMessageId": "p2"
+      },
+      "idempotencyKey": "messaging:c1:d2"
+     }
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p2",
+     "received",
+     true
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "slack: too many requests wait",
+    "platform": "slack",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [
+     {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {},
+    "threads": {
+     "receive": [
+      {
+       "status": "busy",
+       "linkId": "L1"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d1",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p1",
+       "isDirect": false,
+       "requiresLink": false,
+       "authorId": "U1",
+       "text": "hello 1",
+       "mentionedUserIds": [],
+       "files": []
+      }
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "receive",
+     {
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "title": "#C1 · hello 1",
+      "text": "hello 1",
+      "sourcePaths": [],
+      "origin": {
+       "authorId": "U1",
+       "authorName": "Name U1",
+       "platformMessageId": "p1"
+      },
+      "idempotencyKey": "messaging:c1:d1"
+     }
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "Too many requests are waiting. Try again later."
+     }
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p1",
+     "failed",
+     true
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "slack: the same message twice is handed over once",
+    "platform": "slack",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [
+     {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {},
+    "threads": {
+     "receive": [
+      {
+       "status": "duplicate"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d1",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p1",
+       "isDirect": false,
+       "requiresLink": false,
+       "authorId": "U1",
+       "text": "hello 1",
+       "mentionedUserIds": [],
+       "files": []
+      }
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d1",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p1",
+       "isDirect": false,
+       "requiresLink": false,
+       "authorId": "U1",
+       "text": "hello 1",
+       "mentionedUserIds": [],
+       "files": []
+      }
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "receive",
+     {
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "title": "#C1 · hello 1",
+      "text": "hello 1",
+      "sourcePaths": [],
+      "origin": {
+       "authorId": "U1",
+       "authorName": "Name U1",
+       "platformMessageId": "p1"
+      },
+      "idempotencyKey": "messaging:c1:d1"
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "approval: others are refused, the requester approves, a second click is late",
+    "platform": "slack",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [
+     {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {},
+    "threads": {
+     "runningOrigin": {
+      "L1": {
+       "linkId": "L1",
+       "authorId": "U1",
+       "authorName": "Name U1",
+       "platformMessageId": "p1"
+      }
+     }
+    },
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "approval",
+      "approval": {
+       "requestId": 7,
+       "agentId": "a1",
+       "threadId": "th-L1",
+       "turnId": "t1",
+       "kind": "command",
+       "command": "rm -rf build",
+       "cwd": "/repo",
+       "reason": null,
+       "grantRoot": null,
+       "permissions": null
+      }
+     },
+     {
+      "do": "action",
+      "action": {
+       "type": "approval",
+       "token": "<token1>",
+       "actorId": "U2",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "m1",
+       "decision": "accept"
+      }
+     },
+     {
+      "do": "action",
+      "action": {
+       "type": "approval",
+       "token": "<token1>",
+       "actorId": "U1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "m1",
+       "decision": "accept"
+      }
+     },
+     {
+      "do": "action",
+      "action": {
+       "type": "approval",
+       "token": "<token2>",
+       "actorId": "U1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "m1",
+       "decision": "decline"
+      }
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "OpenBot Code asks for approval to continue.\n**Run a command**\n```\nrm -rf build\n/repo\n```",
+      "buttons": [
+       {
+        "action": "accept",
+        "label": "Approve",
+        "token": "<token1>",
+        "style": "primary"
+       },
+       {
+        "action": "decline",
+        "label": "Deny",
+        "token": "<token2>",
+        "style": "danger"
+       }
+      ]
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "postPrivate",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "U2",
+     "Only <@U1> can do this. The OpenBot Code host can also answer.",
+     null
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "respondToApproval",
+     7,
+     "accept"
+    ],
+    [
+     "edit",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "m1",
+     {
+      "text": "OpenBot Code asks for approval to continue.\n**Run a command**\n```\nrm -rf build\n/repo\n```\nApproved by <@U1>."
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "edit",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "m1",
+     {
+      "text": "This request is no longer active."
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "approval: a teammate asks, the host answers, a request without requester",
+    "platform": "slack",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     },
+     {
+      "id": "a2",
+      "name": "Helper"
+     }
+    ],
+    "links": [
+     {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {},
+    "threads": {
+     "teammateRequest": {
+      "a2:t2": {
+       "linkId": "L1",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p1"
+       }
+      }
+     }
+    },
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "approval",
+      "approval": {
+       "requestId": "r2",
+       "agentId": "a2",
+       "threadId": "th-x",
+       "turnId": "t2",
+       "kind": "file-change",
+       "command": null,
+       "cwd": null,
+       "reason": "update the docs",
+       "grantRoot": null,
+       "permissions": null
+      }
+     },
+     {
+      "do": "resolved",
+      "requestId": "r2"
+     },
+     {
+      "do": "approval",
+      "approval": {
+       "requestId": 9,
+       "agentId": "a1",
+       "threadId": "th-L1",
+       "turnId": "t1",
+       "kind": "permissions",
+       "command": "",
+       "cwd": "/repo",
+       "reason": null,
+       "grantRoot": null,
+       "permissions": null
+      }
+     },
+     {
+      "do": "action",
+      "action": {
+       "type": "approval",
+       "token": "<token3>",
+       "actorId": "U1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "m1",
+       "decision": "accept"
+      }
+     },
+     {
+      "do": "resolved",
+      "requestId": 9
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "Teammate Helper asks for approval to continue.\n**Change files**\n```\nupdate the docs\n```",
+      "buttons": [
+       {
+        "action": "accept",
+        "label": "Approve",
+        "token": "<token1>",
+        "style": "primary"
+       },
+       {
+        "action": "decline",
+        "label": "Deny",
+        "token": "<token2>",
+        "style": "danger"
+       }
+      ]
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "edit",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "m1",
+     {
+      "text": "Teammate Helper asks for approval to continue.\n**Change files**\n```\nupdate the docs\n```\nAnswered on the OpenBot Code host."
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "OpenBot Code asks for approval to continue.\n**Get more permissions**\n```\n/repo\n```",
+      "buttons": [
+       {
+        "action": "accept",
+        "label": "Approve",
+        "token": "<token3>",
+        "style": "primary"
+       },
+       {
+        "action": "decline",
+        "label": "Deny",
+        "token": "<token4>",
+        "style": "danger"
+       }
+      ]
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "postPrivate",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "U1",
+     "Only the OpenBot Code host can answer this request.",
+     null
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "edit",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "m2",
+     {
+      "text": "OpenBot Code asks for approval to continue.\n**Get more permissions**\n```\n/repo\n```\nAnswered on the OpenBot Code host."
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "approval: the agent is gone when the requester approves",
+    "platform": "discord",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [
+     {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {},
+    "threads": {
+     "runningOrigin": {
+      "L1": {
+       "linkId": "L1",
+       "authorId": "U1",
+       "authorName": "Name U1",
+       "platformMessageId": "p1"
+      }
+     },
+     "respondFails": true
+    },
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "approval",
+      "approval": {
+       "requestId": 7,
+       "agentId": "a1",
+       "threadId": "th-L1",
+       "turnId": "t1",
+       "kind": "command",
+       "command": "rm -rf build",
+       "cwd": "/repo",
+       "reason": null,
+       "grantRoot": null,
+       "permissions": null
+      }
+     },
+     {
+      "do": "action",
+      "action": {
+       "type": "approval",
+       "token": "<token2>",
+       "actorId": "U1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "m1",
+       "decision": "decline"
+      }
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "OpenBot Code asks for approval to continue.\n**Run a command**\n```\nrm -rf build\n/repo\n```",
+      "buttons": [
+       {
+        "action": "accept",
+        "label": "Approve",
+        "token": "<token1>",
+        "style": "primary"
+       },
+       {
+        "action": "decline",
+        "label": "Deny",
+        "token": "<token2>",
+        "style": "danger"
+       }
+      ]
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "respondToApproval",
+     7,
+     "decline"
+    ],
+    [
+     "edit",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "m1",
+     {
+      "text": "OpenBot Code asks for approval to continue.\n**Run a command**\n```\nrm -rf build\n/repo\n```\nThis request is no longer active."
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "stop button: only the requester stops, a cancel ends the post",
+    "platform": "slack",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [
+     {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {},
+    "threads": {},
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "started",
+       "linkId": "L1",
+       "turnId": "t1",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p1"
+       },
+       "followUp": false,
+       "teammateRequest": false
+      }
+     },
+     {
+      "do": "action",
+      "action": {
+       "type": "stop",
+       "token": "<token1>",
+       "actorId": "U2",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "m1"
+      }
+     },
+     {
+      "do": "action",
+      "action": {
+       "type": "stop",
+       "token": "<token1>",
+       "actorId": "U1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "m1"
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "cancelled",
+       "linkId": "L1",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p1"
+       }
+      }
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "Working on it…",
+      "buttons": [
+       {
+        "action": "stop",
+        "label": "Stop",
+        "token": "<token1>"
+       }
+      ]
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "postPrivate",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "U2",
+     "Only <@U1> can do this. The OpenBot Code host can also answer.",
+     null
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "stopLink",
+     "L1",
+     "U1"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p1",
+     "received",
+     false
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p1",
+     "stopped",
+     true
+    ],
+    [
+     "edit",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "m1",
+     {
+      "text": "Stopped."
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "turn ends: failed, no answer, teammate report, quiet answer",
+    "platform": "slack",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [
+     {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {
+     "canRemove": true
+    },
+    "threads": {},
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "started",
+       "linkId": "L1",
+       "turnId": "t1",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p1"
+       },
+       "followUp": false,
+       "teammateRequest": false
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "finished",
+       "linkId": "L1",
+       "turnId": "t1",
+       "status": "failed",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p1"
+       },
+       "followUp": false,
+       "teammateRequest": false,
+       "answer": null,
+       "files": [],
+       "reason": "The provider refused."
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "started",
+       "linkId": "L1",
+       "turnId": "t2",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p2"
+       },
+       "followUp": false,
+       "teammateRequest": false
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "finished",
+       "linkId": "L1",
+       "turnId": "t2",
+       "status": "completed",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p2"
+       },
+       "followUp": false,
+       "teammateRequest": false,
+       "answer": null,
+       "files": [],
+       "reason": null
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "started",
+       "linkId": "L1",
+       "turnId": "t3",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p3"
+       },
+       "followUp": false,
+       "teammateRequest": true
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "finished",
+       "linkId": "L1",
+       "turnId": "t3",
+       "status": "completed",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p3"
+       },
+       "followUp": false,
+       "teammateRequest": true,
+       "answer": "**Status:** done. Files changed.",
+       "files": [],
+       "reason": null
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "started",
+       "linkId": "L1",
+       "turnId": "t4",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p4"
+       },
+       "followUp": false,
+       "teammateRequest": false
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "finished",
+       "linkId": "L1",
+       "turnId": "t4",
+       "status": "completed",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p4"
+       },
+       "followUp": false,
+       "teammateRequest": false,
+       "answer": "NO_REPLY",
+       "files": [],
+       "reason": null
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "started",
+       "linkId": "L1",
+       "turnId": "t5",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p5"
+       },
+       "followUp": true,
+       "teammateRequest": false
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "finished",
+       "linkId": "L1",
+       "turnId": "t5",
+       "status": "interrupted",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p5"
+       },
+       "followUp": true,
+       "teammateRequest": false,
+       "answer": null,
+       "files": [],
+       "reason": null
+      }
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "Working on it…",
+      "buttons": [
+       {
+        "action": "stop",
+        "label": "Stop",
+        "token": "<token1>"
+       }
+      ]
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p1",
+     "received",
+     false
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p1",
+     "failed",
+     true
+    ],
+    [
+     "edit",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "m1",
+     {
+      "text": "The provider refused."
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "Working on it…",
+      "buttons": [
+       {
+        "action": "stop",
+        "label": "Stop",
+        "token": "<token2>"
+       }
+      ]
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p2",
+     "received",
+     false
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p2",
+     "done",
+     true
+    ],
+    [
+     "edit",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "m2",
+     {
+      "text": "OpenBot Code finished without a written answer."
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p3",
+     "received",
+     false
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p3",
+     "done",
+     true
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "Working on it…",
+      "buttons": [
+       {
+        "action": "stop",
+        "label": "Stop",
+        "token": "<token3>"
+       }
+      ]
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p4",
+     "received",
+     false
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p4",
+     "done",
+     true
+    ],
+    [
+     "remove",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "m3"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "Working on it…",
+      "buttons": [
+       {
+        "action": "stop",
+        "label": "Stop",
+        "token": "<token4>"
+       }
+      ]
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "edit",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "m4",
+     {
+      "text": "Stopped."
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "turn ends: answer files are sent and a skipped one is named",
+    "platform": "telegram",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [
+     {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {
+     "uploadSkipped": [
+      "b.txt"
+     ]
+    },
+    "threads": {},
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "started",
+       "linkId": "L1",
+       "turnId": "t1",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p1"
+       },
+       "followUp": false,
+       "teammateRequest": false
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "finished",
+       "linkId": "L1",
+       "turnId": "t1",
+       "status": "completed",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p1"
+       },
+       "followUp": false,
+       "teammateRequest": false,
+       "answer": "Here they are.",
+       "files": [
+        {
+         "name": "a.txt",
+         "path": "/out/a.txt",
+         "mimeType": "text/plain"
+        },
+        {
+         "name": "b.txt",
+         "path": "/out/b.txt",
+         "mimeType": "text/plain"
+        }
+       ],
+       "reason": null
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "finished",
+       "linkId": "L1",
+       "turnId": "t2",
+       "status": "completed",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p2"
+       },
+       "followUp": false,
+       "teammateRequest": false,
+       "answer": null,
+       "files": [
+        {
+         "name": "c.txt",
+         "path": "/out/c.txt",
+         "mimeType": "text/plain"
+        }
+       ],
+       "reason": null
+      }
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "Working on it…",
+      "buttons": [
+       {
+        "action": "stop",
+        "label": "Stop",
+        "token": "<token1>"
+       }
+      ]
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p1",
+     "received",
+     false
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p1",
+     "done",
+     true
+    ],
+    [
+     "postAnswer",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "Here they are.",
+     "m1"
+    ],
+    [
+     "upload",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     [
+      {
+       "name": "a.txt",
+       "path": "/out/a.txt",
+       "mimeType": "text/plain"
+      },
+      {
+       "name": "b.txt",
+       "path": "/out/b.txt",
+       "mimeType": "text/plain"
+      }
+     ]
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "Some files were not sent: b.txt."
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p2",
+     "received",
+     false
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p2",
+     "done",
+     true
+    ],
+    [
+     "upload",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     [
+      {
+       "name": "c.txt",
+       "path": "/out/c.txt",
+       "mimeType": "text/plain"
+      }
+     ]
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "Some files were not sent: b.txt."
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "turn ends: the answer post fails and the failure text waits for a retry",
+    "platform": "slack",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [
+     {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {
+     "fail": {
+      "postAnswer": [
+       {
+        "kind": "slack",
+        "code": "msg_too_long"
+       }
+      ]
+     }
+    },
+    "threads": {},
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "started",
+       "linkId": "L1",
+       "turnId": "t1",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p1"
+       },
+       "followUp": false,
+       "teammateRequest": false
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "finished",
+       "linkId": "L1",
+       "turnId": "t1",
+       "status": "completed",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p1"
+       },
+       "followUp": false,
+       "teammateRequest": false,
+       "answer": "A long answer",
+       "files": [],
+       "reason": null
+      }
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "Working on it…",
+      "buttons": [
+       {
+        "action": "stop",
+        "label": "Stop",
+        "token": "<token1>"
+       }
+      ]
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p1",
+     "received",
+     false
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p1",
+     "done",
+     true
+    ],
+    [
+     "postAnswer",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "A long answer",
+     "m1"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "slack outbound: posts, refusals, files, places, history, sends",
+    "platform": "slack",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {
+     "places": {
+      "places": [
+       {
+        "id": "C1",
+        "name": "general",
+        "kind": "channel"
+       }
+      ]
+     },
+     "recent": {
+      "messages": [
+       {
+        "id": "p9",
+        "authorName": "Ann",
+        "text": "old",
+        "sentAt": "2026-01-01T00:00:00.000Z"
+       }
+      ]
+     },
+     "fail": {
+      "postAnswer": [
+       null,
+       {
+        "kind": "slack",
+        "method": "chat.postMessage",
+        "code": "channel_not_found"
+       }
+      ]
+     }
+    },
+    "threads": {},
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "post",
+      "target": {
+       "platformChannelId": "C2",
+       "replyThreadId": null
+      },
+      "markdown": "Hi <@U2> and <@B1>"
+     },
+     {
+      "do": "post",
+      "target": {
+       "platformChannelId": "C2",
+       "replyThreadId": null
+      },
+      "markdown": "x",
+      "embeds": [
+       {
+        "title": "t"
+       }
+      ]
+     },
+     {
+      "do": "post",
+      "target": {
+       "platformChannelId": "C2",
+       "replyThreadId": null
+      },
+      "markdown": "Again"
+     },
+     {
+      "do": "post",
+      "target": {
+       "platformChannelId": "C2",
+       "replyThreadId": null
+      },
+      "markdown": "  ",
+      "files": [
+       {
+        "name": "a.txt",
+        "path": "/out/a.txt",
+        "mimeType": "text/plain"
+       }
+      ]
+     },
+     {
+      "do": "places"
+     },
+     {
+      "do": "history",
+      "placeId": "C1",
+      "limit": 5
+     },
+     {
+      "do": "history",
+      "placeId": "C1",
+      "limit": 5,
+      "filter": {
+       "query": "old"
+      }
+     },
+     {
+      "do": "history",
+      "placeId": "C9",
+      "limit": 5
+     },
+     {
+      "do": "send",
+      "platform": "slack",
+      "send": {
+       "action": "reply",
+       "channelId": "C1",
+       "threadId": "T1",
+       "text": "ok"
+      }
+     },
+     {
+      "do": "send",
+      "platform": "slack",
+      "send": {
+       "action": "react",
+       "channelId": "C1",
+       "messageId": "p1",
+       "emoji": "eyes"
+      }
+     },
+     {
+      "do": "send",
+      "platform": "discord",
+      "send": {
+       "action": "post",
+       "channelId": "C1",
+       "text": "wrong platform"
+      }
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "postAnswer",
+     {
+      "platformChannelId": "C2",
+      "replyThreadId": null
+     },
+     "Hi <@U2> and <@B1>",
+     null
+    ],
+    [
+     "result",
+     {
+      "posted": true,
+      "messageId": "m1",
+      "ping": {
+       "userIds": [
+        "U2"
+       ],
+       "text": "Hi <@U2> and <@B1>"
+      }
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "result",
+     {
+      "error": "Only a Discord post can have embeds. Post the text alone.",
+      "failure": "refused"
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "postAnswer",
+     {
+      "platformChannelId": "C2",
+      "replyThreadId": null
+     },
+     "Again",
+     null
+    ],
+    [
+     "result",
+     {
+      "error": "The platform refused the call: channel_not_found. Check the connection and place ids with codebot.messaging_list_places. A long text goes in more than one post, so a part of it can be posted already. Do not post it again only because of this error.",
+      "failure": "unknown"
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "upload",
+     {
+      "platformChannelId": "C2",
+      "replyThreadId": null
+     },
+     [
+      {
+       "name": "a.txt",
+       "path": "/out/a.txt",
+       "mimeType": "text/plain"
+      }
+     ]
+    ],
+    [
+     "result",
+     {
+      "posted": true,
+      "messageId": "f2"
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "result",
+     {
+      "places": [
+       {
+        "id": "C1",
+        "name": "general",
+        "kind": "channel"
+       }
+      ]
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "result",
+     {
+      "history": {
+       "platform": "slack",
+       "place": "general",
+       "messages": [
+        {
+         "id": "p9",
+         "authorName": "Ann",
+         "text": "old",
+         "sentAt": "2026-01-01T00:00:00.000Z"
+        }
+       ]
+      }
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "result",
+     {
+      "history": {
+       "platform": "slack",
+       "place": "general",
+       "messages": [
+        {
+         "id": "p9",
+         "authorName": "Ann",
+         "text": "old",
+         "sentAt": "2026-01-01T00:00:00.000Z"
+        }
+       ],
+       "note": "query and before searched only the newest 5 messages."
+      }
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "result",
+     {
+      "error": "This connection has no place with that id. Call codebot.messaging_list_places with the connection for the ids."
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "postAnswer",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "ok",
+     null
+    ],
+    [
+     "result",
+     {
+      "posted": true
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "addEmoji",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": null
+     },
+     "p1",
+     "eyes"
+    ],
+    [
+     "result",
+     {
+      "posted": true
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "result",
+     {
+      "failure": "not-running"
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "discord outbound: embeds, links, replies, files",
+    "platform": "discord",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {
+     "uploadSkipped": [
+      "b.txt"
+     ]
+    },
+    "threads": {},
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "post",
+      "target": {
+       "platformChannelId": "C1",
+       "replyThreadId": null
+      },
+      "markdown": "Report",
+      "embeds": [
+       {
+        "title": "Build",
+        "description": "green",
+        "fields": [
+         {
+          "name": "time",
+          "value": "3 min"
+         }
+        ],
+        "footer": {
+         "text": "ci"
+        }
+       }
+      ]
+     },
+     {
+      "do": "send",
+      "platform": "discord",
+      "send": {
+       "action": "reply",
+       "channelId": "C1",
+       "messageId": "p1",
+       "text": "Thanks"
+      }
+     },
+     {
+      "do": "post",
+      "target": {
+       "platformChannelId": "C1",
+       "replyThreadId": null
+      },
+      "markdown": "Two files",
+      "files": [
+       {
+        "name": "a.txt",
+        "path": "/out/a.txt",
+        "mimeType": "text/plain"
+       },
+       {
+        "name": "b.txt",
+        "path": "/out/b.txt",
+        "mimeType": "text/plain"
+       }
+      ]
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "postEmbeds",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": null
+     },
+     "Report",
+     [
+      {
+       "title": "Build",
+       "description": "green",
+       "footer": {
+        "text": "ci"
+       },
+       "fields": [
+        {
+         "name": "time",
+         "value": "3 min"
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "result",
+     {
+      "posted": true,
+      "messageId": "m1",
+      "url": "https://discord.com/channels/W1/C1/m1"
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "postAnswer",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "p1"
+     },
+     "Thanks",
+     null
+    ],
+    [
+     "result",
+     {
+      "posted": true
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "postAnswer",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": null
+     },
+     "Two files",
+     null
+    ],
+    [
+     "upload",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": null
+     },
+     [
+      {
+       "name": "a.txt",
+       "path": "/out/a.txt",
+       "mimeType": "text/plain"
+      },
+      {
+       "name": "b.txt",
+       "path": "/out/b.txt",
+       "mimeType": "text/plain"
+      }
+     ]
+    ],
+    [
+     "result",
+     {
+      "posted": true,
+      "messageId": "m3",
+      "url": "https://discord.com/channels/W1/C1/m3",
+      "skippedFiles": [
+       "b.txt"
+      ]
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "telegram outbound and a renamed chat",
+    "platform": "telegram",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret",
+     "chatTitle": "Old"
+    },
+    "identity": {
+     "workspaceId": "-100",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {},
+    "threads": {},
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "post",
+      "target": {
+       "platformChannelId": "-200",
+       "replyThreadId": null
+      },
+      "markdown": "Hi"
+     },
+     {
+      "do": "send",
+      "platform": "telegram",
+      "send": {
+       "action": "post",
+       "text": "Hello chat"
+      }
+     },
+     {
+      "do": "send",
+      "platform": "telegram",
+      "send": {
+       "action": "reply",
+       "threadKey": "T1",
+       "messageId": "5",
+       "text": "Re"
+      }
+     },
+     {
+      "do": "send",
+      "platform": "telegram",
+      "send": {
+       "action": "react",
+       "messageId": "5",
+       "emoji": "👍"
+      }
+     },
+     {
+      "do": "renamed",
+      "name": "New name"
+     },
+     {
+      "do": "placeCreated",
+      "id": "C5"
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "result",
+     {
+      "error": "A Telegram connection posts only in its own chat. Use the connection of that chat.",
+      "failure": "refused"
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "postAnswer",
+     {
+      "platformChannelId": "-100",
+      "replyThreadId": null
+     },
+     "Hello chat",
+     null
+    ],
+    [
+     "result",
+     {
+      "posted": true
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "postAnswer",
+     {
+      "platformChannelId": "-100",
+      "replyThreadId": "T1:5"
+     },
+     "Re",
+     null
+    ],
+    [
+     "result",
+     {
+      "posted": true
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "addEmoji",
+     {
+      "platformChannelId": "-100",
+      "replyThreadId": null
+     },
+     "5",
+     "👍"
+    ],
+    [
+     "result",
+     {
+      "posted": true
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "New name"
+     }
+    ],
+    [
+     "setCredentials",
+     "c1",
+     {
+      "botToken": "secret",
+      "chatTitle": "New name"
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "joinPlace",
+     "C5"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "identify: the platform refuses the token",
+    "platform": "slack",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {},
+    "threads": {},
+    "identityFail": {
+     "kind": "connection",
+     "state": "invalid_token"
+    },
+    "steps": [
+     {
+      "do": "start"
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "lastErrorCode": "invalid_token"
+     }
+    ],
+    [
+     "state",
+     "invalid_token"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "identify: the platform cannot be reached",
+    "platform": "discord",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {},
+    "threads": {},
+    "identityFail": {
+     "kind": "other",
+     "message": "offline"
+    },
+    "steps": [
+     {
+      "do": "start"
+     }
+    ]
+   },
+   "log": [
+    [
+     "state",
+     "reconnecting"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "a bot removed from its chat",
+    "platform": "telegram",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {},
+    "threads": {},
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "state",
+      "state": "removed"
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "updateConnection",
+     "c1",
+     {
+      "lastErrorCode": "removed"
+     }
+    ],
+    [
+     "transport.stop"
+    ],
+    [
+     "state",
+     "removed"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "files: downloads, limits, quotes and earlier files",
+    "platform": "discord",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [
+     {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {
+     "fail": {
+      "download": [
+       null,
+       null,
+       {
+        "kind": "other",
+        "message": "file_too_large"
+       },
+       {
+        "kind": "other",
+        "message": "reset"
+       }
+      ]
+     },
+     "history": [
+      {
+       "id": "p10",
+       "authorName": "Bo",
+       "text": "first",
+       "sentAt": "2026-01-01T00:00:00.000Z",
+       "files": [
+        {
+         "id": "F5",
+         "name": "early.txt",
+         "mimeType": "text/plain",
+         "size": 3,
+         "url": "https://files/F5"
+        }
+       ]
+      },
+      {
+       "id": "p11",
+       "authorName": "Cy",
+       "text": "second",
+       "sentAt": "2026-01-01T00:00:01.000Z",
+       "files": [
+        {
+         "id": "F6",
+         "name": "given.txt",
+         "mimeType": "text/plain",
+         "size": 3,
+         "url": "https://files/F6"
+        }
+       ]
+      },
+      {
+       "id": "p12",
+       "authorName": "Di",
+       "text": "third",
+       "sentAt": "2026-01-01T00:00:02.000Z",
+       "files": [
+        {
+         "id": "F7",
+         "name": "late.txt",
+         "mimeType": "text/plain",
+         "size": 3,
+         "url": "https://files/F7"
+        }
+       ]
+      }
+     ]
+    },
+    "threads": {
+     "receive": [
+      {
+       "status": "queued",
+       "linkId": "L1",
+       "waiting": false
+      },
+      {
+       "status": "queued",
+       "linkId": "L1",
+       "waiting": false
+      },
+      {
+       "status": "queued",
+       "linkId": "L1",
+       "waiting": false
+      },
+      {
+       "status": "queued",
+       "linkId": "L1",
+       "waiting": false
+      }
+     ],
+     "received": [
+      "messaging:c1:C1:p11"
+     ]
+    },
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d1",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p1",
+       "isDirect": false,
+       "requiresLink": false,
+       "authorId": "U1",
+       "text": "hello 1",
+       "mentionedUserIds": [],
+       "files": [
+        {
+         "id": "F1",
+         "name": "notes.txt",
+         "mimeType": "text/plain",
+         "size": 10,
+         "url": "https://files/F1"
+        },
+        {
+         "id": "F2",
+         "name": "big.zip",
+         "mimeType": "text/plain",
+         "size": 209715200,
+         "url": "https://files/F2"
+        }
+       ]
+      }
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d2",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p2",
+       "isDirect": false,
+       "requiresLink": false,
+       "authorId": "U1",
+       "text": "hello 2",
+       "mentionedUserIds": [],
+       "files": [],
+       "replyTo": {
+        "authorName": "Ann",
+        "text": "see <@U9>",
+        "mentionedUserIds": [
+         "U9"
+        ],
+        "sentAt": "2026-01-01T00:00:00.000Z",
+        "messageId": "p0",
+        "files": [
+         {
+          "id": "F3",
+          "name": "q.txt",
+          "mimeType": "text/plain",
+          "size": 5,
+          "url": "https://files/F3"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d3",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p3",
+       "isDirect": false,
+       "requiresLink": false,
+       "authorId": "U1",
+       "text": "hello 3",
+       "mentionedUserIds": [],
+       "files": [
+        {
+         "id": "F4",
+         "name": "../x.bin",
+         "mimeType": "text/plain",
+         "size": 7,
+         "url": "https://files/F4"
+        },
+        {
+         "id": "F8",
+         "name": "y.bin",
+         "mimeType": "text/plain",
+         "size": 7,
+         "url": "https://files/F8"
+        }
+       ]
+      }
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d4",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p4",
+       "isDirect": false,
+       "requiresLink": false,
+       "authorId": "U1",
+       "text": "hello 4",
+       "mentionedUserIds": [],
+       "files": []
+      }
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "download",
+     "F1",
+     "<staging>/0/notes.txt",
+     104857600
+    ],
+    [
+     "receive",
+     {
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "title": "#C1 · hello 1",
+      "text": "hello 1\n\n(Files that did not arrive: big.zip (too large))",
+      "sourcePaths": [
+       "<staging>/0/notes.txt"
+      ],
+      "origin": {
+       "authorId": "U1",
+       "authorName": "Name U1",
+       "platformMessageId": "p1"
+      },
+      "idempotencyKey": "messaging:c1:d1"
+     }
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p1",
+     "received",
+     true
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "download",
+     "F3",
+     "<staging>/0/q.txt",
+     104857600
+    ],
+    [
+     "receive",
+     {
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "title": "#C1 · hello 2",
+      "text": "hello 2\n\n(Files of earlier messages, given with this one: Ann: q.txt)",
+      "sourcePaths": [
+       "<staging>/0/q.txt"
+      ],
+      "origin": {
+       "authorId": "U1",
+       "authorName": "Name U1",
+       "platformMessageId": "p2",
+       "replyTo": {
+        "authorName": "Ann",
+        "text": "see <@Name U9>",
+        "sentAt": "2026-01-01T00:00:00.000Z"
+       }
+      },
+      "idempotencyKey": "messaging:c1:d2"
+     }
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p2",
+     "received",
+     true
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "download",
+     "F4",
+     "<staging>/0/x.bin",
+     104857600
+    ],
+    [
+     "download",
+     "F8",
+     "<staging>/1/y.bin",
+     104857600
+    ],
+    [
+     "receive",
+     {
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "title": "#C1 · hello 3",
+      "text": "hello 3\n\n(Files that did not arrive: ../x.bin (too large), y.bin (the download failed; the sender can send it again))",
+      "sourcePaths": [],
+      "origin": {
+       "authorId": "U1",
+       "authorName": "Name U1",
+       "platformMessageId": "p3"
+      },
+      "idempotencyKey": "messaging:c1:d3"
+     }
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p3",
+     "received",
+     true
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "download",
+     "F7",
+     "<staging>/0/late.txt",
+     104857600
+    ],
+    [
+     "download",
+     "F5",
+     "<staging>/1/early.txt",
+     104857600
+    ],
+    [
+     "receive",
+     {
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "title": "#C1 · hello 4",
+      "text": "hello 4\n\n(Files of earlier messages, given with this one: Di: late.txt, Bo: early.txt)",
+      "sourcePaths": [
+       "<staging>/0/late.txt",
+       "<staging>/1/early.txt"
+      ],
+      "origin": {
+       "authorId": "U1",
+       "authorName": "Name U1",
+       "platformMessageId": "p4"
+      },
+      "idempotencyKey": "messaging:c1:d4"
+     }
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p4",
+     "received",
+     true
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "slack pings: a reply to a post of the orchestrator, and a ping that is not for this person",
+    "platform": "slack",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [
+     {
+      "connectionId": "c1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "userId": "U1",
+      "agentId": "a1",
+      "text": "Can you check?",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "allowedRoles": [],
+    "adapter": {},
+    "threads": {
+     "receive": [
+      {
+       "status": "queued",
+       "linkId": "L1",
+       "waiting": false
+      }
+     ]
+    },
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d1",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p1",
+       "isDirect": false,
+       "requiresLink": true,
+       "authorId": "U3",
+       "text": "hello 1",
+       "mentionedUserIds": [],
+       "files": []
+      }
+     },
+     {
+      "do": "message",
+      "message": {
+       "dedupKey": "d2",
+       "platformChannelId": "C1",
+       "threadKey": "T1",
+       "target": {
+        "platformChannelId": "C1",
+        "replyThreadId": "T1"
+       },
+       "platformMessageId": "p2",
+       "isDirect": false,
+       "requiresLink": true,
+       "authorId": "U1",
+       "text": "hello 2",
+       "mentionedUserIds": [],
+       "files": []
+      }
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "receive",
+     {
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "title": "#C1 · hello 2",
+      "text": "hello 2",
+      "sourcePaths": [],
+      "origin": {
+       "authorId": "U1",
+       "authorName": "Name U1",
+       "platformMessageId": "p2",
+       "replyTo": {
+        "authorName": "CodeBot, a post of yours",
+        "text": "Can you check?",
+        "sentAt": "2026-01-01T00:00:00.000Z"
+       }
+      },
+      "idempotencyKey": "messaging:c1:d2"
+     }
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p2",
+     "received",
+     true
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "rate limit, context and recent messages",
+    "platform": "slack",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [
+     {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": "p0",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {
+     "history": [
+      {
+       "id": "p2",
+       "authorName": "Ann",
+       "text": "earlier",
+       "sentAt": "2026-01-01T00:00:00.000Z"
+      }
+     ],
+     "recent": {
+      "messages": [
+       {
+        "id": "p2",
+        "authorName": "Ann",
+        "text": "earlier",
+        "sentAt": "2026-01-01T00:00:00.000Z"
+       }
+      ],
+      "note": "Only the newest."
+     }
+    },
+    "threads": {},
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "rateLimited",
+      "inSeconds": 3600
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "context",
+      "linkId": "L1",
+      "origin": {
+       "linkId": "L1",
+       "authorId": "U1",
+       "authorName": "Name U1",
+       "platformMessageId": "p3"
+      }
+     },
+     {
+      "do": "recent",
+      "linkId": "L1",
+      "scope": "conversation",
+      "limit": 10
+     },
+     {
+      "do": "recent",
+      "linkId": "L1",
+      "scope": "channel",
+      "limit": 10,
+      "filter": {
+       "query": "earl"
+      }
+     },
+     {
+      "do": "stop"
+     },
+     {
+      "do": "context",
+      "linkId": "L1",
+      "origin": {
+       "linkId": "L1",
+       "authorId": "U1",
+       "authorName": "Name U1",
+       "platformMessageId": "p3"
+      }
+     },
+     {
+      "do": "recent",
+      "linkId": "L1",
+      "scope": "channel",
+      "limit": 10
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "state",
+     "rate_limited"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "result",
+     {
+      "workspaceName": "Acme",
+      "place": "#C1",
+      "messages": [
+       {
+        "id": "p2",
+        "authorName": "Ann",
+        "text": "earlier",
+        "sentAt": "2026-01-01T00:00:00.000Z"
+       }
+      ],
+      "cursor": "p3",
+      "skippedFiles": []
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "result",
+     {
+      "platform": "slack",
+      "place": "#C1",
+      "messages": [
+       {
+        "id": "p2",
+        "authorName": "Ann",
+        "text": "earlier",
+        "sentAt": "2026-01-01T00:00:00.000Z"
+       }
+      ],
+      "note": "Only the newest."
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "result",
+     {
+      "platform": "slack",
+      "place": "#C1",
+      "messages": [
+       {
+        "id": "p2",
+        "authorName": "Ann",
+        "text": "earlier",
+        "sentAt": "2026-01-01T00:00:00.000Z"
+       }
+      ],
+      "note": "Only the newest. query and before searched only the newest 10 messages."
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "result",
+     {
+      "workspaceName": null,
+      "place": "#C1 · hello",
+      "messages": [],
+      "cursor": null,
+      "skippedFiles": []
+     }
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "result",
+     null
+    ],
+    [
+     "state",
+     "connecting"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "name": "a status post the platform replaced while the agent works",
+    "platform": "discord",
+    "connection": {
+     "connectionId": "c1",
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "enabled": true,
+     "botUserId": null,
+     "appId": null,
+     "orchestratorAgentId": "a1",
+     "lastErrorCode": null
+    },
+    "credentials": {
+     "botToken": "secret"
+    },
+    "identity": {
+     "workspaceId": "W1",
+     "workspaceName": "Acme",
+     "botUserId": "B1",
+     "appId": "A1",
+     "missingScopes": []
+    },
+    "agents": [
+     {
+      "id": "a1",
+      "name": "Orchestrator"
+     }
+    ],
+    "links": [
+     {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    ],
+    "newLinks": {
+     "L1": {
+      "linkId": "L1",
+      "connectionId": "c1",
+      "agentId": "a1",
+      "platformChannelId": "C1",
+      "threadKey": "T1",
+      "isDirect": false,
+      "threadId": "th-L1",
+      "title": "#C1 · hello",
+      "historyCursor": null,
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+     }
+    },
+    "pings": [],
+    "allowedRoles": [],
+    "adapter": {
+     "editIds": {
+      "m1": "m9"
+     },
+     "canRemove": true
+    },
+    "threads": {},
+    "steps": [
+     {
+      "do": "start"
+     },
+     {
+      "do": "state",
+      "state": "connected"
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "started",
+       "linkId": "L1",
+       "turnId": "t1",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p1"
+       },
+       "followUp": false,
+       "teammateRequest": false
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "progress",
+       "linkId": "L1",
+       "turnId": "t1",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p1"
+       },
+       "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+     },
+     {
+      "do": "activity",
+      "activity": {
+       "type": "finished",
+       "linkId": "L1",
+       "turnId": "t1",
+       "status": "completed",
+       "origin": {
+        "linkId": "L1",
+        "authorId": "U1",
+        "authorName": "Name U1",
+        "platformMessageId": "p1"
+       },
+       "followUp": false,
+       "teammateRequest": false,
+       "answer": "Done",
+       "files": [],
+       "reason": null
+      }
+     }
+    ]
+   },
+   "log": [
+    [
+     "updateConnection",
+     "c1",
+     {
+      "workspaceName": "Acme",
+      "botUserId": "B1",
+      "appId": "A1"
+     }
+    ],
+    [
+     "transport.start"
+    ],
+    [
+     "joinPublicPlaces"
+    ],
+    [
+     "state",
+     "connecting"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "post",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     {
+      "text": "Working on it…",
+      "buttons": [
+       {
+        "action": "stop",
+        "label": "Stop",
+        "token": "<token1>"
+       }
+      ]
+     }
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "edit",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "m1",
+     {
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…",
+      "buttons": [
+       {
+        "action": "stop",
+        "label": "Stop",
+        "token": "<token1>"
+       }
+      ]
+     }
+    ],
+    [
+     "remove",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "m1"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p1",
+     "received",
+     false
+    ],
+    [
+     "react",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "p1",
+     "done",
+     true
+    ],
+    [
+     "postAnswer",
+     {
+      "platformChannelId": "C1",
+      "replyThreadId": "T1"
+     },
+     "Done",
+     "m9"
+    ],
+    [
+     "state",
+     "connected"
+    ],
+    [
+     "transport.stop"
+    ]
+   ]
+  }
+ ],
+ "texts": [
+  {
+   "key": "status.messaging.working",
+   "text": "Working on it…"
+  },
+  {
+   "key": "status.messaging.queued",
+   "text": "Waiting for an earlier request to finish. The answer comes here."
+  },
+  {
+   "key": "status.messaging.busy",
+   "text": "Too many requests are waiting. Try again later."
+  },
+  {
+   "key": "status.messaging.failed",
+   "text": "OpenBot Code could not finish this request. The OpenBot Code host has the details."
+  },
+  {
+   "key": "status.messaging.noAnswer",
+   "text": "OpenBot Code finished without a written answer."
+  },
+  {
+   "key": "status.messaging.stopped",
+   "text": "Stopped."
+  },
+  {
+   "key": "status.messaging.stop",
+   "text": "Stop"
+  },
+  {
+   "key": "status.messaging.noAgent",
+   "text": "No agent can answer here yet. Add the Slack Orchestrator in OpenBot Code."
+  },
+  {
+   "key": "status.messaging.discordNoAgent",
+   "text": "No agent can answer here yet. Add the Discord Orchestrator in OpenBot Code."
+  },
+  {
+   "key": "status.messaging.telegramNoAgent",
+   "text": "No agent can answer here yet. In OpenBot Code, open Marketplace > Apps > Telegram and click Add agent."
+  },
+  {
+   "key": "status.messaging.whatsappNoAgent",
+   "text": "No agent can answer here yet. Add the WhatsApp Orchestrator in OpenBot Code."
+  },
+  {
+   "key": "status.messaging.approvalTitle",
+   "text": "OpenBot Code asks for approval to continue."
+  },
+  {
+   "key": "status.messaging.approvalTitleTeammate",
+   "text": "Teammate Ada asks for approval to continue."
+  },
+  {
+   "key": "status.messaging.approvalCommand",
+   "text": "Run a command"
+  },
+  {
+   "key": "status.messaging.approvalFileChange",
+   "text": "Change files"
+  },
+  {
+   "key": "status.messaging.approvalPermissions",
+   "text": "Get more permissions"
+  },
+  {
+   "key": "status.messaging.approve",
+   "text": "Approve"
+  },
+  {
+   "key": "status.messaging.deny",
+   "text": "Deny"
+  },
+  {
+   "key": "status.messaging.approvedBy",
+   "text": "Approved by @U1."
+  },
+  {
+   "key": "status.messaging.deniedBy",
+   "text": "Denied by @U1."
+  },
+  {
+   "key": "status.messaging.answeredOnHost",
+   "text": "Answered on the OpenBot Code host."
+  },
+  {
+   "key": "status.messaging.requestInactive",
+   "text": "This request is no longer active."
+  },
+  {
+   "key": "status.messaging.onlyRequester",
+   "text": "Only @U1 can do this. The OpenBot Code host can also answer."
+  },
+  {
+   "key": "status.messaging.hostOnly",
+   "text": "Only the OpenBot Code host can answer this request."
+  },
+  {
+   "key": "status.messaging.filesSkipped",
+   "text": "Some files were not sent: a.txt, b.txt."
+  },
+  {
+   "key": "status.messaging.whatsappNotDelivered",
+   "text": "WhatsApp did not accept this answer, so the person did not get it."
+  },
+  {
+   "key": "status.messaging.whatsappPartlyDelivered",
+   "text": "WhatsApp did not accept all of this answer, so the person got only a part of it."
+  }
+ ]
+}
