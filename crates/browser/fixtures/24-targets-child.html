@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><title>24-targets-child</title><body style="margin:4px">
+<p>Inside the other origin secret</p>
+<button class=dup onclick="parent.postMessage('save', '*')">Save</button>
+<button id=only onclick="parent.postMessage('only', '*')">Child only</button>
+<input id=nm aria-label="Child name" oninput="parent.postMessage('input:' + this.value, '*')">
+<div id=scroller style="height:50px;overflow:auto" onscroll="parent.postMessage('scroll:' + this.scrollTop, '*')"><div style="height:400px">tall</div></div>

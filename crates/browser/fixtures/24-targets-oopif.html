@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>24-targets-oopif</title><body style="margin:8px">
+<h1>Outer page</h1>
+<button class=dup onclick="window.__log.push('top:save')">Save</button>
+<p>Outer visible text</p>
+<iframe id=f title="Other origin" width=420 height=260></iframe>
+<script>
+window.__log = [];
+addEventListener('message', (e) => window.__log.push('child:' + e.data));
+document.getElementById('f').src = 'http://localhost:' + location.port + '/24-targets-child.html';
+</script>

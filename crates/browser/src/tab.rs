@@ -11,6 +11,7 @@ use crate::{
     launch::{self, LaunchOpts, Launched},
     settle,
     snapshot::{self, Capture, Snapshot, TargetRecord},
+    target::{ResolveOpts, Resolved, Target},
 };
 use base64::Engine;
 use serde_json::{Value, json};
@@ -145,6 +146,8 @@ pub(crate) struct TabState {
     /// `performance.timeOrigin` of documents that already had their empty-page wait / busy timeout.
     empty_waited: Mutex<Option<f64>>,
     settle_timed_out: Mutex<Option<f64>>,
+    /// Main-frame navigations seen (TS `#navigationGeneration`).
+    nav: AtomicU64,
 }
 
 struct Inner {
@@ -169,6 +172,16 @@ struct Inner {
 
 /// Most documents (page + frame processes) one snapshot reads, like TS `MAX_SNAPSHOT_FRAMES`.
 const MAX_SNAPSHOT_FRAMES: usize = 12;
+
+const CLICK_SCRIPT: &str = include_str!("click_script.js");
+
+/// TS `stepText`: whitespace collapsed, at most 80 characters (UTF-16 units) with an ellipsis.
+fn step_text(text: &str) -> String {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if crate::text::utf16_len(&line) > 80 { format!("{}\u{2026}", crate::text::slice16(&line, 79)) } else { line }
+}
+
+const DOM_QUIET_SCRIPT: &str = include_str!("dom_quiet.js");
 
 /// URL fragment that marks a tab as internal (see `open_hidden_tab`).
 pub const HIDDEN_TAB_MARK: &str = "#codebot-internal";
@@ -397,6 +410,7 @@ impl Browser {
             view_button: Mutex::new(None),
             empty_waited: Mutex::new(None),
             settle_timed_out: Mutex::new(None),
+            nav: AtomicU64::new(0),
         });
         self.inner
             .by_session
@@ -621,6 +635,15 @@ async fn pump(
                     }
                 }
             }
+            "Page.frameNavigated" if p["frame"]["parentId"].is_null() => {
+                if let Some(st) = ev
+                    .session_id
+                    .as_deref()
+                    .and_then(|s| inner.by_session.lock().unwrap().get(s).cloned())
+                {
+                    st.nav.fetch_add(1, Ordering::Relaxed);
+                }
+            }
             "Page.javascriptDialogClosed" => {
                 if let Some(st) = ev
                     .session_id
@@ -740,6 +763,16 @@ pub enum ActionOutcome {
     Done,
     /// A JavaScript dialog opened while the action ran; the action finishes after `handle_dialog`.
     DialogOpened(DialogInfo),
+}
+
+/// What `Tab::wait_for` checks (TS `waitFor` condition).
+#[derive(Clone, Debug, Default)]
+pub struct WaitCondition {
+    pub target: Option<Target>,
+    pub text: Option<String>,
+    pub url: Option<String>,
+    /// `load`, `domcontentloaded` or `dom-quiet`.
+    pub state: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1019,6 +1052,15 @@ impl Tab {
         let url = self.url().await.ok();
         // The page, then its attached frame processes (TS `#snapshotTargets`, at most 12 documents).
         tokio::task::yield_now().await;
+        let caps = self.captures(MAX_SNAPSHOT_FRAMES, url);
+        let snap = snapshot::collect(&self.b.inner.cdp, &caps, revision, include_text).await?;
+        *self.st.targets.lock().unwrap() = snap.targets.clone();
+        self.st.revision.store(revision, Ordering::Relaxed);
+        Ok(snap)
+    }
+
+    /// The page and its attached frame processes, at most `limit` documents (TS `#snapshotTargets(limit)`).
+    pub(crate) fn captures(&self, limit: usize, url: Option<String>) -> Vec<Capture> {
         let mut caps = vec![Capture {
             session: Some(self.st.session.clone()),
             target_id: None,
@@ -1031,7 +1073,7 @@ impl Tab {
                 .lock()
                 .unwrap()
                 .iter()
-                .take(MAX_SNAPSHOT_FRAMES - 1)
+                .take(limit.saturating_sub(1))
                 .map(|c| Capture {
                     session: Some(c.session.clone()),
                     target_id: Some(c.target_id.clone()),
@@ -1039,30 +1081,45 @@ impl Tab {
                     child: true,
                 }),
         );
-        let snap = snapshot::collect(&self.b.inner.cdp, &caps, revision, include_text).await?;
-        *self.st.targets.lock().unwrap() = snap.targets.clone();
-        self.st.revision.store(revision, Ordering::Relaxed);
-        Ok(snap)
+        caps
     }
 
-    fn record(&self, r: &str) -> Res<TargetRecord> {
+    /// Target ids of the attached frame processes, in attach order.
+    pub fn child_target_ids(&self) -> Vec<String> {
+        self.st.children.lock().unwrap().iter().map(|c| c.target_id.clone()).collect()
+    }
+
+    pub(crate) fn nav_generation(&self) -> u64 {
+        self.st.nav.load(Ordering::Relaxed)
+    }
+
+    /// Revision of the last snapshot (0 = none) and whether `key` (`<revision>:<target|main>:<id>`) is one of its refs.
+    pub(crate) fn last_revision(&self) -> u64 {
+        self.st.revision.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn has_ref(&self, key: &str) -> bool {
+        self.st.targets.lock().unwrap().contains_key(key)
+    }
+
+    pub(crate) fn record(&self, r: &str) -> Res<TargetRecord> {
         let rev: u64 = r
             .split(':')
             .next()
             .and_then(|x| x.parse().ok())
             .unwrap_or(0);
         if rev != self.st.revision.load(Ordering::Relaxed) {
-            return err("The page changed since that snapshot. Take a fresh snapshot.");
+            return err("Stale browser reference. Take a fresh snapshot before acting.");
         }
         match self.st.targets.lock().unwrap().get(r) {
             Some(t) => Ok(t.clone()),
-            None => err("Unknown element reference. Take a fresh snapshot."),
+            None => err("Element reference is no longer available. Take a fresh snapshot."),
         }
     }
 
     /// The record of a ref and the session its element lives in: the page, or the attached frame
     /// process (TS `#resolveTargetEffect`: a frame that detached makes the ref unavailable).
-    fn resolve(&self, r: &str) -> Res<(TargetRecord, Sess)> {
+    pub(crate) fn resolve(&self, r: &str) -> Res<(TargetRecord, Sess)> {
         let rec = self.record(r)?;
         let session = match &rec.target_id {
             None => self.st.session.clone(),
@@ -1197,17 +1254,55 @@ impl Tab {
         clicks: u32,
         modifiers: u32,
     ) -> Res<ActionOutcome> {
-        let (rec, s) = self.resolve(r)?;
-        self.click_node_in(s, rec.backend_node_id, button, clicks, modifiers)
-            .await
+        self.click_target(&Target::Ref(r.to_string()), button, clicks, modifiers).await
     }
 
-    /// TS `hover`: scroll the element in, hit-test it and move the pointer there (trusted input).
+    /// Session of an element resolved from a target: the page, or the frame process that owns it.
+    fn sess_of(&self, r: &Resolved) -> Sess {
+        Sess {
+            cdp: self.b.inner.cdp.clone(),
+            session: Some(r.frame.clone().unwrap_or_else(|| self.st.session.clone())),
+        }
+    }
+
+    /// An element (not a point): the error texts of TS `#resolveElementEffect`.
+    async fn resolve_element(&self, t: &Target) -> Res<(i64, Sess)> {
+        let r = self.resolve_target(t, &ResolveOpts::default()).await?;
+        match r.node {
+            Some(n) => Ok((n, self.sess_of(&r))),
+            None => err("This operation requires an element target, not coordinates."),
+        }
+    }
+
+    /// TS `click` on any target: an element is hit-tested and guarded, a point is clicked as it is.
+    pub async fn click_target(
+        &self,
+        t: &Target,
+        button: Button,
+        clicks: u32,
+        modifiers: u32,
+    ) -> Res<ActionOutcome> {
+        let r = self.resolve_target(t, &ResolveOpts::default()).await?;
+        match r.node {
+            Some(n) => self.click_node_in(self.sess_of(&r), n, button, clicks, modifiers).await,
+            None => self.click_at(r.x, r.y, button, clicks, modifiers).await,
+        }
+    }
+
     pub async fn hover_ref(&self, r: &str) -> Res<ActionOutcome> {
-        let (rec, s) = self.resolve(r)?;
+        self.hover_target(&Target::Ref(r.to_string())).await
+    }
+
+    /// TS `hover`: scroll the element in, hit-test it and move the pointer there (trusted input); a point is moved to.
+    pub async fn hover_target(&self, t: &Target) -> Res<ActionOutcome> {
+        let r = self.resolve_target(t, &ResolveOpts::default()).await?;
+        let (s, node, point) = (self.sess_of(&r), r.node, Point { x: r.x, y: r.y });
         let st = self.st.clone();
         self.run_input(async move {
-            let at = actions::element_point(&s, rec.backend_node_id, true, true).await?;
+            let at = match node {
+                Some(n) => actions::element_point(&s, n, true, true).await?,
+                None => point,
+            };
             let from = {
                 let mut p = st.pointer.lock().unwrap();
                 let from = p.as_ref().filter(|(_, ps)| *ps == s.session).map(|(pt, _)| *pt);
@@ -1221,8 +1316,11 @@ impl Tab {
 
     /// TS `setChecked`: checkbox and radio inputs only, clicked once when the state differs.
     pub async fn set_checked(&self, r: &str, checked: bool) -> Res<ActionOutcome> {
-        let (rec, s) = self.resolve(r)?;
-        let id = rec.backend_node_id;
+        self.set_checked_target(&Target::Ref(r.to_string()), checked).await
+    }
+
+    pub async fn set_checked_target(&self, t: &Target, checked: bool) -> Res<ActionOutcome> {
+        let (id, s) = self.resolve_element(t).await?;
         self.run_input(async move {
             let state = actions::call_on_node(
                 &s,
@@ -1257,12 +1355,20 @@ impl Tab {
         .await
     }
 
-    /// Focus the element (when given) and type. Text goes through key events when short and plain.
     pub async fn type_text(&self, r: Option<&str>, text: &str, clear: bool) -> Res<ActionOutcome> {
+        self.type_target(r.map(|r| Target::Ref(r.to_string())).as_ref(), text, clear).await
+    }
+
+    /// Focus the element (when given) and type. Text goes through key events when short and plain.
+    pub async fn type_target(&self, t: Option<&Target>, text: &str, clear: bool) -> Res<ActionOutcome> {
         let mut s = self.sess();
-        if let Some(r) = r {
-            let (rec, rs) = self.resolve(r)?;
-            input::prepare_text_target(&rs, rec.backend_node_id, clear).await?;
+        if let Some(t) = t {
+            let r = self.resolve_target(t, &ResolveOpts::default()).await?;
+            let Some(node) = r.node else {
+                return err("Typing requires an element target.");
+            };
+            let rs = self.sess_of(&r);
+            input::prepare_text_target(&rs, node, clear).await?;
             s = rs;
         }
         let text = text.to_string();
@@ -1271,45 +1377,69 @@ impl Tab {
     }
 
     pub async fn press(&self, spec: &str) -> Res<ActionOutcome> {
-        let (s, spec) = (self.sess(), spec.to_string());
+        self.press_target(spec, None).await
+    }
+
+    /// TS `press`: with a target the element is focused first and the key goes to its frame.
+    pub async fn press_target(&self, spec: &str, t: Option<&Target>) -> Res<ActionOutcome> {
+        let mut s = self.sess();
+        if let Some(t) = t {
+            if matches!(t, Target::Point { .. }) {
+                return err("Press requires an element target, not coordinates.");
+            }
+            let r = self.resolve_target(t, &ResolveOpts::default()).await?;
+            s = self.sess_of(&r);
+            if let Some(n) = r.node {
+                input::focus_node(&s, n).await?;
+            }
+        }
+        let spec = spec.to_string();
         self.run_input(async move { input::press(&s, &spec).await })
             .await
     }
 
-    /// Wheel scroll at the viewport centre (or `at`).
+    /// TS `scroll` without a target (or with a point): wheel at (1, 1) of the page, deltas clamped to +-100000.
     pub async fn scroll_by(&self, dx: f64, dy: f64, at: Option<Point>) -> Res<()> {
-        let p = match at {
-            Some(p) => p,
-            None => {
-                let m = self.call("Page.getLayoutMetrics", json!({})).await?;
-                Point {
-                    x: m["cssVisualViewport"]["clientWidth"]
-                        .as_f64()
-                        .unwrap_or(800.0)
-                        / 2.0,
-                    y: m["cssVisualViewport"]["clientHeight"]
-                        .as_f64()
-                        .unwrap_or(600.0)
-                        / 2.0,
-                }
+        let p = at.unwrap_or(Point { x: 1.0, y: 1.0 });
+        input::wheel(&self.sess(), p, dx.clamp(-100_000.0, 100_000.0), dy.clamp(-100_000.0, 100_000.0), 0).await
+    }
+
+    /// TS `scroll` with a target: an element scrolls itself (`scrollBy`), a point gets a wheel event there.
+    pub async fn scroll_target(&self, t: &Target, dx: f64, dy: f64) -> Res<()> {
+        let r = self.resolve_target(t, &ResolveOpts::default()).await?;
+        match r.node {
+            None => input::wheel(&self.sess_of(&r), Point { x: r.x, y: r.y }, dx, dy, 0).await,
+            Some(n) => {
+                actions::call_on_node(
+                    &self.sess_of(&r),
+                    n,
+                    "function(x, y) { this.scrollBy({ left: x, top: y, behavior: 'instant' }); }",
+                    vec![json!(dx), json!(dy)],
+                    None,
+                )
+                .await?;
+                Ok(())
             }
-        };
-        input::wheel(&self.sess(), p, dx, dy, 0).await
+        }
     }
 
     pub async fn scroll_into_view(&self, r: &str) -> Res<()> {
-        let (rec, s) = self.resolve(r)?;
-        s.call(
-            "DOM.scrollIntoViewIfNeeded",
-            json!({"backendNodeId": rec.backend_node_id}),
-        )
-        .await?;
+        self.scroll_target_into_view(&Target::Ref(r.to_string())).await
+    }
+
+    pub async fn scroll_target_into_view(&self, t: &Target) -> Res<()> {
+        let (n, s) = self.resolve_element(t).await?;
+        s.call("DOM.scrollIntoViewIfNeeded", json!({"backendNodeId": n})).await?;
         Ok(())
     }
 
     pub async fn select(&self, r: &str, values: &[String]) -> Res<Vec<String>> {
-        let (rec, s) = self.resolve(r)?;
-        input::select_options(&s, rec.backend_node_id, values).await
+        self.select_target(&Target::Ref(r.to_string()), values).await
+    }
+
+    pub async fn select_target(&self, t: &Target, values: &[String]) -> Res<Vec<String>> {
+        let (n, s) = self.resolve_element(t).await?;
+        input::select_options(&s, n, values).await
     }
 
     pub async fn handle_dialog(&self, accept: bool, prompt_text: Option<&str>) -> Res<()> {
@@ -1335,6 +1465,154 @@ impl Tab {
         }
         let r = self.call("Page.captureScreenshot", p).await?;
         Ok(base64::engine::general_purpose::STANDARD.decode(r["data"].as_str().unwrap_or(""))?)
+    }
+
+    /// TS `screenshot` of an element (`#elementClipEffect`): the element's border box plus 8 px, clipped to the viewport.
+    pub async fn screenshot_target(&self, format: ImageFormat, t: &Target) -> Res<Vec<u8>> {
+        let r = self.resolve_target(t, &ResolveOpts::default()).await?;
+        if r.frame.is_some() {
+            return err("This element is in a frame that the image cannot clip. Call screenshot without a target.");
+        }
+        let Some(n) = r.node else {
+            return err("This operation requires an element target, not coordinates.");
+        };
+        self.call("DOM.scrollIntoViewIfNeeded", json!({"backendNodeId": n})).await?;
+        let bx = self.call("DOM.getBoxModel", json!({"backendNodeId": n})).await?;
+        let corners: Vec<f64> = bx["model"]["border"].as_array().map(|a| a.iter().filter_map(Value::as_f64).take(8).collect()).unwrap_or_default();
+        let m = self.call("Page.getLayoutMetrics", json!({})).await?;
+        let (cw, ch) = (m["cssLayoutViewport"]["clientWidth"].as_f64().unwrap_or(0.0), m["cssLayoutViewport"]["clientHeight"].as_f64().unwrap_or(0.0));
+        let xs: Vec<f64> = corners.iter().step_by(2).copied().collect();
+        let ys: Vec<f64> = corners.iter().skip(1).step_by(2).copied().collect();
+        let fold = |v: &[f64], f: fn(f64, f64) -> f64, init: f64| v.iter().copied().fold(init, f);
+        let margin = 8.0;
+        let left = (fold(&xs, f64::min, f64::INFINITY) - margin).max(0.0);
+        let top = (fold(&ys, f64::min, f64::INFINITY) - margin).max(0.0);
+        let right = cw.min(fold(&xs, f64::max, f64::NEG_INFINITY) + margin);
+        let bottom = ch.min(fold(&ys, f64::max, f64::NEG_INFINITY) + margin);
+        if corners.len() < 8 || right - left < 1.0 || bottom - top < 1.0 {
+            return err("Element has no visible bounds.");
+        }
+        // The clip of `Page.captureScreenshot` is in page coordinates; the box is relative to the viewport.
+        let (px, py) = (m["cssVisualViewport"]["pageX"].as_f64().unwrap_or(0.0), m["cssVisualViewport"]["pageY"].as_f64().unwrap_or(0.0));
+        let mut p = match format {
+            ImageFormat::Png => json!({"format": "png"}),
+            ImageFormat::Jpeg(q) => json!({"format": "jpeg", "quality": q}),
+        };
+        p["clip"] = json!({"x": left.floor() + px, "y": top.floor() + py, "width": (right - left).ceil(), "height": (bottom - top).ceil(), "scale": 1});
+        let r = self.call("Page.captureScreenshot", p).await?;
+        Ok(base64::engine::general_purpose::STANDARD.decode(r["data"].as_str().unwrap_or(""))?)
+    }
+
+    /// TS `pageContainsText`: the page and every attached frame process (at most 12 documents), in order.
+    pub async fn page_contains(&self, text: &str, deadline: Instant) -> Res<bool> {
+        for cap in self.captures(MAX_SNAPSHOT_FRAMES, None) {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return err("Browser wait condition timed out.");
+            }
+            let found = snapshot::page_contains_text(self.cdp(), cap.session.as_deref(), text, left.as_millis().max(1) as u64, cap.child).await?;
+            if Instant::now() >= deadline && !found {
+                return err("Browser wait condition timed out.");
+            }
+            if found {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// TS `waitFor`: every given condition must hold (text anywhere in the page or frames, address, element target,
+    /// `load` / `domcontentloaded` state); `dom-quiet` also waits for 250 ms without mutations in every document.
+    pub async fn wait_for(&self, c: &WaitCondition, timeout: Duration) -> Res<()> {
+        {
+            let scrub = self.scrub();
+            if c.text.as_deref().is_some_and(|t| scrub.reveals(t)) || c.url.as_deref().is_some_and(|u| scrub.reveals(u)) {
+                return err("A wait cannot name a filled card value.");
+            }
+            if scrub.document_secret_shown() && (c.text.as_deref().is_some_and(|t| !t.is_empty()) || c.url.as_deref().is_some_and(|u| !u.is_empty())) {
+                return err("A wait cannot check page text or the address while the page can show a password or code that CodeBot typed. Use snapshots until it navigates.");
+            }
+        }
+        let deadline = Instant::now() + timeout.clamp(Duration::from_millis(1), Duration::from_secs(30));
+        let timed_out = || -> Res<()> { err("Browser wait condition timed out.") };
+        loop {
+            if self.wait_matches(c, deadline).await? {
+                if c.state.as_deref() != Some("dom-quiet") {
+                    return Ok(());
+                }
+                match self.dom_quiet(deadline.saturating_duration_since(Instant::now())).await {
+                    Ok(()) => {}
+                    Err(e) if e.to_string() == "DOM did not become quiet." => return timed_out(),
+                    Err(e) => return Err(e),
+                }
+                if self.wait_matches(c, deadline).await? {
+                    return Ok(());
+                }
+            }
+            if Instant::now() >= deadline {
+                return timed_out();
+            }
+            tokio::time::sleep(Duration::from_millis(100).min(deadline.saturating_duration_since(Instant::now()))).await;
+        }
+    }
+
+    async fn wait_matches(&self, c: &WaitCondition, deadline: Instant) -> Res<bool> {
+        let mut matched = true;
+        if let Some(u) = c.url.as_deref().filter(|u| !u.is_empty()) {
+            matched &= self.url().await?.contains(u);
+        }
+        if let Some(t) = c.text.as_deref().filter(|t| !t.is_empty()) {
+            matched &= self.page_contains(t, deadline).await?;
+        }
+        if let Some(t) = &c.target {
+            let t = match t.clone() {
+                Target::Css { selector, nth } => Target::Css { selector, nth: Some(nth.unwrap_or(0)) },
+                Target::Role { role, name, exact, nth } => Target::Role { role, name, exact, nth: Some(nth.unwrap_or(0)) },
+                Target::Text { text, exact, nth } => Target::Text { text, exact, nth: Some(nth.unwrap_or(0)) },
+                other => other,
+            };
+            let o = ResolveOpts { deadline: Some(deadline), allow_non_actionable_role: true, describe_ambiguity: false };
+            if self.resolve_target(&t, &o).await.is_err() {
+                matched = false;
+            }
+        }
+        match c.state.as_deref() {
+            Some("load") => matched &= self.eval("document.readyState === 'complete'").await? == json!(true),
+            Some("domcontentloaded") => matched &= self.eval("document.readyState !== 'loading'").await? == json!(true),
+            _ => {}
+        }
+        Ok(matched)
+    }
+
+    /// TS `waitForDomQuietAcrossTargets`.
+    async fn dom_quiet(&self, timeout: Duration) -> Res<()> {
+        if timeout.is_zero() {
+            return err("DOM did not become quiet.");
+        }
+        let ms = timeout.as_millis().max(1) as u64;
+        let expr = DOM_QUIET_SCRIPT.replace("__QUIET__", "250").replace("__SCANNED__", &snapshot::MAX_SCANNED_NODES.to_string()).replace("__DEADLINE__", &ms.to_string());
+        let reads = self.captures(MAX_SNAPSHOT_FRAMES, None).into_iter().map(|cap| {
+            let expr = expr.clone();
+            async move {
+                let run = async {
+                    let ctx = snapshot::automation_context(self.cdp(), cap.session.as_deref()).await?;
+                    self.cdp()
+                        .send("Runtime.evaluate", json!({"expression": expr, "contextId": ctx, "awaitPromise": true, "returnByValue": true}), cap.session.as_deref())
+                        .await
+                };
+                match tokio::time::timeout(timeout, run).await {
+                    Err(_) => false,
+                    Ok(Ok(v)) => v["result"]["value"] == json!(true),
+                    Ok(Err(e)) if cap.child && snapshot::is_gone(&e.to_string()) => true,
+                    Ok(Err(_)) => false,
+                }
+            }
+        });
+        if futures_util::future::join_all(reads).await.iter().all(|ok| *ok) {
+            Ok(())
+        } else {
+            err("DOM did not become quiet.")
+        }
     }
 
     /// Snapshot like TS `BrowserTab.snapshot`: when the page shows busy markers (or is a young empty
@@ -1400,30 +1678,146 @@ impl Tab {
                 _ => {}
             }
         }
-        crate::pane::dispatch(&self.sess(), input, held).await
+        let world = match input {
+            crate::pane::PaneInput::Paste { .. } | crate::pane::PaneInput::Cut { .. } => Some(self.focused_world().await?),
+            _ => None,
+        };
+        crate::pane::dispatch(&self.sess(), input, held, world.as_ref()).await
+    }
+
+    fn child_session(&self, frame_id: &str) -> Option<String> {
+        self.st.children.lock().unwrap().iter().find(|c| c.target_id == frame_id).map(|c| c.session.clone())
+    }
+
+    /// TS `#focusedWorld`: follow the focus through frames, also into frames of other processes.
+    pub async fn focused_world(&self) -> Res<crate::pane::World> {
+        let mut sess = self.sess();
+        let mut ctx = snapshot::automation_context(self.cdp(), sess.session.as_deref()).await?;
+        for _ in 0..crate::pane::MAX_FOCUSED_FRAME_DEPTH {
+            let probe = sess
+                .call("Runtime.evaluate", json!({"expression": crate::pane::focused_frame_script(), "contextId": ctx, "returnByValue": false}))
+                .await?;
+            let oid = probe["result"]["objectId"].as_str().unwrap_or("").to_string();
+            if oid.is_empty() {
+                break;
+            }
+            let described = sess.call("DOM.describeNode", json!({"objectId": oid})).await;
+            let _ = sess.call("Runtime.releaseObject", json!({"objectId": oid})).await;
+            let frame_id = described?["node"]["frameId"].as_str().unwrap_or("").to_string();
+            if frame_id.is_empty() {
+                break;
+            }
+            match self.child_session(&frame_id) {
+                Some(cs) => {
+                    sess = Sess { cdp: self.b.inner.cdp.clone(), session: Some(cs) };
+                    ctx = snapshot::automation_context(self.cdp(), sess.session.as_deref()).await?;
+                }
+                None => ctx = snapshot::frame_automation_context(self.cdp(), &frame_id, sess.session.as_deref()).await?,
+            }
+        }
+        Ok(crate::pane::World { sess, ctx })
+    }
+
+    /// TS `clickTargetAt`: role and name of the control under a user click (`in_page`) or under the pointer
+    /// (`!in_page`), looked up through frames; `None` for passwords, nothing hit, or after 1 s.
+    pub async fn click_target_at(&self, x: f64, y: f64, in_page: bool) -> Option<(String, String)> {
+        let run = async {
+            let mut sess = self.sess();
+            let mut ctx = snapshot::automation_context(self.cdp(), sess.session.as_deref()).await?;
+            let mut point = in_page.then_some((x, y));
+            for _ in 0..=8 {
+                let pt = point.map_or("null".to_string(), |(px, py)| format!("{{\"x\":{},\"y\":{}}}", px.round(), py.round()));
+                let expression = CLICK_SCRIPT.replace("__POINT__", &pt).replace("__HOVER__", if in_page { "false" } else { "true" });
+                let read = sess.call("Runtime.evaluate", json!({"expression": expression, "contextId": ctx, "returnByValue": true})).await?;
+                let v = &read["result"]["value"];
+                if !v.is_object() {
+                    return Ok::<_, Box<dyn std::error::Error + Send + Sync>>(None);
+                }
+                let (Some(fl), Some(ft)) = (v["frameLeft"].as_f64(), v["frameTop"].as_f64()) else {
+                    let Some(role) = v["role"].as_str() else { return Ok(None) };
+                    let (role, name) = (step_text(role), step_text(v["name"].as_str().unwrap_or("")));
+                    return Ok((!role.is_empty()).then_some((role, name)));
+                };
+                let owner = sess
+                    .call("Runtime.evaluate", json!({"expression": "(() => { const frame = globalThis.__codebotClickFrame; globalThis.__codebotClickFrame = null; return frame; })()", "contextId": ctx, "returnByValue": false}))
+                    .await?;
+                let oid = owner["result"]["objectId"].as_str().unwrap_or("").to_string();
+                if oid.is_empty() {
+                    return Ok(None);
+                }
+                let described = sess.call("DOM.describeNode", json!({"objectId": oid})).await;
+                let _ = sess.call("Runtime.releaseObject", json!({"objectId": oid})).await;
+                let frame_id = described?["node"]["frameId"].as_str().unwrap_or("").to_string();
+                if frame_id.is_empty() {
+                    return Ok(None);
+                }
+                let inner = point.map(|(px, py)| (px - fl, py - ft));
+                match self.child_session(&frame_id) {
+                    None => {
+                        ctx = snapshot::frame_automation_context(self.cdp(), &frame_id, sess.session.as_deref()).await?;
+                        point = inner;
+                    }
+                    Some(cs) => {
+                        sess = Sess { cdp: self.b.inner.cdp.clone(), session: Some(cs) };
+                        ctx = snapshot::automation_context(self.cdp(), sess.session.as_deref()).await?;
+                        point = if in_page { inner } else { Some((x, y)) };
+                    }
+                }
+            }
+            Ok(None)
+        };
+        tokio::time::timeout(Duration::from_secs(1), run).await.ok()?.ok()?
     }
 
     /// Selected text of the focused field (None when longer than `max` or a password).
     pub async fn selection_text(&self, max: usize) -> Res<Option<String>> {
         self.live()?;
-        crate::pane::selection_text(&self.sess(), max).await
+        let world = self.focused_world().await?;
+        crate::pane::selection_text(&world, max).await
     }
 
     pub async fn drag(&self, from_ref: &str, to_ref: &str) -> Res<ActionOutcome> {
-        let ((a, s), (b, s2)) = (self.resolve(from_ref)?, self.resolve(to_ref)?);
-        if s.session != s2.session {
+        self.drag_targets(&Target::Ref(from_ref.to_string()), &Target::Ref(to_ref.to_string())).await
+    }
+
+    /// TS `drag`: both ends resolve first (an ambiguous end fails before any input), then both must be in one frame.
+    pub async fn drag_targets(&self, from: &Target, to: &Target) -> Res<ActionOutcome> {
+        let opts = ResolveOpts::default();
+        let a = self.resolve_target(from, &opts).await?;
+        let b = self.resolve_target(to, &opts).await?;
+        if a.frame != b.frame {
             return err("Cross-frame drag is not supported.");
         }
+        let s = self.sess_of(&a);
         self.run_input(async move {
-            actions::drag(&s, a.backend_node_id, b.backend_node_id, None).await
+            match (a.node, b.node) {
+                (Some(x), Some(y)) => actions::drag(&s, x, y, None).await,
+                _ => {
+                    let end = |r: &Resolved| {
+                        let (s, node, p) = (s.clone(), r.node, Point { x: r.x, y: r.y });
+                        async move {
+                            match node {
+                                Some(n) => actions::element_point(&s, n, true, true).await,
+                                None => Ok(p),
+                            }
+                        }
+                    };
+                    let (f, t) = (end(&a).await?, end(&b).await?);
+                    actions::drag_points(&s, f, t, None).await
+                }
+            }
         })
         .await
     }
 
     pub async fn upload_files(&self, r: &str, paths: &[String]) -> Res<()> {
+        self.upload_target(&Target::Ref(r.to_string()), paths).await
+    }
+
+    pub async fn upload_target(&self, t: &Target, paths: &[String]) -> Res<()> {
         self.live()?;
-        let (rec, s) = self.resolve(r)?;
-        actions::upload_files(&s, rec.backend_node_id, paths).await
+        let (n, s) = self.resolve_element(t).await?;
+        actions::upload_files(&s, n, paths).await
     }
 
     /// Ambiguity text (own text and list-item text) for refs of the last snapshot.

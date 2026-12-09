@@ -168,7 +168,8 @@ impl Cdp {
         let res = tokio::time::timeout(timeout, rx).await;
         match res {
             Ok(Ok(Ok(v))) => Ok(v),
-            Ok(Ok(Err(e))) => err(format!("{method}: {e}")),
+            // The CDP message as it is (Electron's `debugger.sendCommand` rejects with the same text, which TS shows).
+            Ok(Ok(Err(e))) => err(e),
             Ok(Err(_)) => err("connection dropped"),
             Err(_) => {
                 self.pending.lock().unwrap().remove(&id);

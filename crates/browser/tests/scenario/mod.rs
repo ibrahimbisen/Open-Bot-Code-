@@ -1,7 +1,7 @@
 //! Scenario runner shared by `tests/engine.rs` and `examples/golden_engine.rs`: plays a scenario file
 //! (see `tools/ts-engine.ts`) with the Rust tab and returns the same step records as the TS tool.
 #![allow(dead_code)]
-use codebot_browser::tab::Tab;
+use codebot_browser::{input::Button, tab::{Tab, WaitCondition}, target::Target};
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -51,6 +51,22 @@ pub async fn run(tab: &Tab, steps: &[Value]) -> Vec<Value> {
                 .collect();
             hits[f["nth"].as_u64().unwrap_or(0) as usize]["ref"].as_str().unwrap().to_string()
         };
+        // `find` = a ref of the last snapshot, `target` = a BrowserTarget object (css / role / text / point).
+        let tgt = |elements: &[Value]| -> Target {
+            if step["target"].is_object() {
+                Target::from_value(&step["target"]).unwrap()
+            } else {
+                Target::Ref(find(elements))
+            }
+        };
+        let side = |v: &Value, elements: &[Value]| -> Target {
+            if v["kind"].is_string() {
+                Target::from_value(v).unwrap()
+            } else {
+                let hits: Vec<&Value> = elements.iter().filter(|e| e["role"] == v["role"] && e["name"] == v["name"]).collect();
+                Target::Ref(hits[v["nth"].as_u64().unwrap_or(0) as usize]["ref"].as_str().unwrap().to_string())
+            }
+        };
         let res: Result<(), String> = match op {
             "snapshot" => {
                 let s = tab.snapshot(true).await.map_err(|e| e.to_string());
@@ -63,18 +79,51 @@ pub async fn run(tab: &Tab, steps: &[Value]) -> Vec<Value> {
                     Err(e) => Err(e),
                 }
             }
-            "hover" => tab.hover_ref(&find(&elements)).await.map(|_| ()).map_err(|e| e.to_string()),
-            "click" => tab.click_ref(&find(&elements)).await.map(|_| ()).map_err(|e| e.to_string()),
+            "hover" => tab.hover_target(&tgt(&elements)).await.map(|_| ()).map_err(|e| e.to_string()),
+            "click" => tab.click_target(&tgt(&elements), Button::Left, 1, 0).await.map(|_| ()).map_err(|e| e.to_string()),
             "setChecked" => tab
-                .set_checked(&find(&elements), step["checked"].as_bool().unwrap_or(true))
+                .set_checked_target(&tgt(&elements), step["checked"].as_bool().unwrap_or(true))
                 .await
                 .map(|_| ())
                 .map_err(|e| e.to_string()),
             "type" => tab
-                .type_text(Some(&find(&elements)), step["text"].as_str().unwrap_or(""), true)
+                .type_target(Some(&tgt(&elements)), step["text"].as_str().unwrap_or(""), true)
                 .await
                 .map(|_| ())
                 .map_err(|e| e.to_string()),
+            "select" => {
+                let values: Vec<String> = step["values"].as_array().unwrap().iter().filter_map(|v| v.as_str().map(String::from)).collect();
+                tab.select_target(&tgt(&elements), &values).await.map(|_| ()).map_err(|e| e.to_string())
+            }
+            "scroll" => {
+                let (dx, dy) = (step["dx"].as_f64().unwrap_or(0.0), step["dy"].as_f64().unwrap_or(0.0));
+                if step["target"].is_object() || step["find"].is_object() {
+                    tab.scroll_target(&tgt(&elements), dx, dy).await.map_err(|e| e.to_string())
+                } else {
+                    tab.scroll_by(dx, dy, None).await.map_err(|e| e.to_string())
+                }
+            }
+            "press" => {
+                let t = if step["target"].is_object() || step["find"].is_object() { Some(tgt(&elements)) } else { None };
+                tab.press_target(step["key"].as_str().unwrap_or(""), t.as_ref()).await.map(|_| ()).map_err(|e| e.to_string())
+            }
+            "drag" => tab.drag_targets(&side(&step["from"], &elements), &side(&step["to"], &elements)).await.map(|_| ()).map_err(|e| e.to_string()),
+            "waitFor" => {
+                let c = WaitCondition {
+                    target: step["target"].is_object().then(|| Target::from_value(&step["target"]).unwrap()),
+                    text: step["text"].as_str().map(String::from),
+                    url: step["url"].as_str().map(String::from),
+                    state: step["state"].as_str().map(String::from),
+                };
+                tab.wait_for(&c, Duration::from_millis(step["timeoutMs"].as_u64().unwrap_or(30_000))).await.map_err(|e| e.to_string())
+            }
+            "focus" => match codebot_browser::snapshot::collect_focus(tab.cdp(), Some(tab.session())).await {
+                Ok(f) => {
+                    rec["result"] = f.unwrap_or(Value::Null);
+                    Ok(())
+                }
+                Err(e) => Err(e.to_string()),
+            },
             "eval" => {
                 let v = tab.eval(step["expression"].as_str().unwrap_or("")).await.map_err(|e| e.to_string());
                 match v {
@@ -98,7 +147,7 @@ pub async fn run(tab: &Tab, steps: &[Value]) -> Vec<Value> {
                 rec["error"] = json!(e);
             }
         }
-        if !["snapshot", "eval", "wait"].contains(&op) {
+        if !["snapshot", "eval", "wait", "waitFor", "focus"].contains(&op) {
             tokio::time::sleep(Duration::from_millis(150)).await;
             rec["log"] = tab.eval("JSON.stringify(window.__log || [])").await.unwrap_or(Value::Null);
         }

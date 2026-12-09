@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf-8><title>23-targets</title>
+<body style="margin:8px;font:14px sans-serif">
+<h1>Targets</h1>
+<ul>
+  <li class=row><span>Alpha item</span> <button class=del onclick="window.__log.push('del:alpha')">Delete</button></li>
+  <li class=row><span>Beta item</span> <button class=del onclick="window.__log.push('del:beta')">Delete</button></li>
+  <li class=row><span>Gamma item</span> <button class=del onclick="window.__log.push('del:gamma')">Delete</button></li>
+</ul>
+<button id=save onclick="window.__log.push('save')">Save</button>
+<button id=save2 onclick="window.__log.push('save2')">Save draft</button>
+<a id=docs href="#docs" onclick="window.__log.push('docs')">Docs</a>
+<label>Email <input id=email oninput="window.__log.push('email:' + this.value)"></label>
+<label><input id=agree type=checkbox onchange="window.__log.push('agree:' + this.checked)"> Agree</label>
+<select id=pick aria-label="Pick" onchange="window.__log.push('pick:' + this.value)"><option value=a>Alpha<option value=b>Beta</select>
+<p id=note>Plain note without a role</p>
+<div id=box style="width:200px;height:60px;overflow:auto;border:1px solid #888" onscroll="window.__log.push('box:' + this.scrollTop)"><div style="height:600px">Scroll me</div></div>
+<div style="height:1200px"></div>
+<button id=far onclick="window.__log.push('far')">Far away</button>
+<script>window.__log = [];</script>

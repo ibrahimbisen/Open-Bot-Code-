@@ -124,6 +124,8 @@ const find = (f: any) => {
   if (!e) throw new Error(`scenario: no element ${JSON.stringify(f)}`);
   return { kind: "ref", ref: e.ref, revision };
 };
+// A step names its target either with `find` (a ref from the last snapshot) or with `target` (a BrowserTarget as the tools send it).
+const targetOf = (step: any) => (step.target ? step.target : step.find ? find(step.find) : undefined);
 const out: any[] = [];
 for (const step of scenario.steps) {
   const rec: any = { ...step };
@@ -133,16 +135,36 @@ for (const step of scenario.steps) {
         rec.result = await snapshot();
         break;
       case "hover":
-        await run(engine.hover(find(step.find)));
+        await run(engine.hover(targetOf(step)));
         break;
       case "click":
-        await run(engine.click(find(step.find)));
+        await run(engine.click(targetOf(step)));
         break;
       case "setChecked":
-        await run(engine.setChecked(find(step.find), step.checked));
+        await run(engine.setChecked(targetOf(step), step.checked));
         break;
       case "type":
-        await run(engine.type(find(step.find), step.text, { mode: "replace" }));
+        await run(engine.type(targetOf(step), step.text, { mode: "replace" }));
+        break;
+      case "select":
+        await run(engine.selectOption(targetOf(step), step.values));
+        break;
+      case "scroll":
+        await run(engine.scroll(targetOf(step), step.dx ?? 0, step.dy ?? 0));
+        break;
+      case "press":
+        await run(engine.press(step.key, targetOf(step)));
+        break;
+      case "drag":
+        await run(engine.drag(step.from.kind ? step.from : find(step.from), step.to.kind ? step.to : find(step.to)));
+        break;
+      case "waitFor":
+        await run(
+          engine.waitFor({ target: step.target, text: step.text, url: step.url, state: step.state }, step.timeoutMs),
+        );
+        break;
+      case "focus":
+        rec.result = (await run<any>(engine.pageStatus())).focus;
         break;
       case "eval":
         rec.result = await evaluate(step.expression);
@@ -158,7 +180,7 @@ for (const step of scenario.steps) {
     rec.ok = false;
     rec.error = String(e?.message ?? e);
   }
-  if (step.op !== "snapshot" && step.op !== "eval" && step.op !== "wait") {
+  if (!["snapshot", "eval", "wait", "waitFor", "focus"].includes(step.op)) {
     await new Promise((r) => setTimeout(r, 150));
     rec.log = await evaluate("JSON.stringify(window.__log || [])");
   }

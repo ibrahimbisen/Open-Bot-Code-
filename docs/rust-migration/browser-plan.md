@@ -41,6 +41,7 @@ The TS browser runs inside Electron (`WebContentsView` + `webContents.debugger`)
 8. DONE (user decision: keep, no ffmpeg; the recorded tab must stay visible and the first frame sets the video size): recorder from screencast frames (hidden helper tab + MediaRecorder VP8 WebM). NEXT: Windows/Linux hashes (`fetch --record`), Job Object kill tree.
 
 9. DONE (fourth pass, see `status/p4-browser.md`): cookie banners, idle sleep/freeze, identity, location, computer proxy exit. NEXT: p4-core wiring (the in-use tab signal first), team side of the computer exit.
+10. DONE (sixth pass, see `status/p4-browser.md`): action targets css/role/text/point with TS goldens, frame lookups (pageContains, findText, waitFor, pane paste/cut/selection, click target, challenge frame ids), element screenshot. NEXT: p4-core routes the new params.
 
 ## Snapshot parity (the iframe duplicate)
 

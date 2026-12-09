@@ -1,0 +1,611 @@
+{
+  "scenario": "targets",
+  "steps": [
+    {
+      "op": "click",
+      "target": {
+        "kind": "css",
+        "selector": ".del"
+      },
+      "ok": false,
+      "error": "CSS selector is ambiguous (at least 3 matches): .del. No input was sent. Candidates:\n1. button \"Delete\" in \"Alpha item Delete\"\n2. button \"Delete\" in \"Beta item Delete\"\n3. button \"Delete\" in \"Gamma item Delete\"\nAct on the ref of the intended item, add nth (0 for candidate 1) to the target, or use a target that matches only that item. Take a fresh snapshot to get a ref for a candidate that has none. If the task does not say which item, ask the user.",
+      "log": "[]"
+    },
+    {
+      "op": "snapshot",
+      "result": {
+        "text": "Targets Alpha item Delete Beta item Delete Gamma item Delete Save Save draft Docs Email Agree Plain note without a role Scroll me Far away",
+        "truncated": false,
+        "elements": [
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Delete",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Delete",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Delete",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Save",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Save draft",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "link",
+            "name": "Docs",
+            "description": "",
+            "tag": "a",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "textbox",
+            "name": "Email",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "readonly:false",
+              "required:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "checkbox",
+            "name": "Agree",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "checked:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "combobox",
+            "name": "Pick",
+            "description": "",
+            "tag": "select",
+            "value": "Alpha",
+            "disabled": false,
+            "states": [
+              "expanded:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Far away",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "css",
+        "selector": ".del"
+      },
+      "ok": false,
+      "error": "CSS selector is ambiguous (at least 3 matches): .del. No input was sent. Candidates:\n1. ref=1:main:7 button \"Delete\" in \"Alpha item Delete\"\n2. ref=1:main:8 button \"Delete\" in \"Beta item Delete\"\n3. ref=1:main:9 button \"Delete\" in \"Gamma item Delete\"\nAct on the ref of the intended item, add nth (0 for candidate 1) to the target, or use a target that matches only that item. If the task does not say which item, ask the user.",
+      "log": "[]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "css",
+        "selector": ".del",
+        "nth": 1
+      },
+      "ok": true,
+      "log": "[\"del:beta\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "css",
+        "selector": ".del",
+        "nth": 7
+      },
+      "ok": false,
+      "error": "css .del nth=7 has no match at that index: it matches 3 elements, and nth counts from 0.",
+      "log": "[\"del:beta\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "css",
+        "selector": "#nothing"
+      },
+      "ok": false,
+      "error": "No element matches CSS selector: #nothing",
+      "log": "[\"del:beta\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "css",
+        "selector": "li["
+      },
+      "ok": false,
+      "error": "SyntaxError: Failed to execute 'querySelectorAll' on 'Document': 'li[' is not a valid selector.\n    at <anonymous>:12:35\n    at <anonymous>:33:9",
+      "log": "[\"del:beta\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "css",
+        "selector": "#save"
+      },
+      "ok": true,
+      "log": "[\"del:beta\",\"save\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "role",
+        "role": "button",
+        "name": "Save"
+      },
+      "ok": false,
+      "error": "Target is ambiguous (at least 2 matches): role button “Save”. No input was sent. Candidates:\n1. ref=1:main:22 button \"Save\"\n2. ref=1:main:24 button \"Save draft\"\nAct on the ref of the intended item, add nth (0 for candidate 1) to the target, or use a target that matches only that item. If the task does not say which item, ask the user.",
+      "log": "[\"del:beta\",\"save\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "role",
+        "role": "button",
+        "name": "Save",
+        "exact": true
+      },
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "role",
+        "role": "button",
+        "name": "Delete"
+      },
+      "ok": false,
+      "error": "Target is ambiguous (at least 3 matches): role button “Delete”. No input was sent. Candidates:\n1. ref=1:main:7 button \"Delete\" in \"Alpha item Delete\"\n2. ref=1:main:8 button \"Delete\" in \"Beta item Delete\"\n3. ref=1:main:9 button \"Delete\" in \"Gamma item Delete\"\nAct on the ref of the intended item, add nth (0 for candidate 1) to the target, or use a target that matches only that item. If the task does not say which item, ask the user.",
+      "log": "[\"del:beta\",\"save\",\"save\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "role",
+        "role": "button",
+        "name": "Delete",
+        "nth": 2
+      },
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "role",
+        "role": "button",
+        "name": "Delete",
+        "nth": 3
+      },
+      "ok": false,
+      "error": "role button “Delete” nth=3 has no match at that index: it matches 3 elements, and nth counts from 0.",
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "role",
+        "role": "button",
+        "name": "Missing"
+      },
+      "ok": false,
+      "error": "No element matches role button “Missing”.",
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "role",
+        "role": "link",
+        "name": "docs"
+      },
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "text",
+        "text": "Docs"
+      },
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "text",
+        "text": "Save",
+        "exact": true
+      },
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "text",
+        "text": "Save"
+      },
+      "ok": false,
+      "error": "Target is ambiguous (at least 2 matches): text “Save”. No input was sent. Candidates:\n1. ref=1:main:22 button \"Save\"\n2. ref=1:main:24 button \"Save draft\"\nAct on the ref of the intended item, add nth (0 for candidate 1) to the target, or use a target that matches only that item. If the task does not say which item, ask the user.",
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "text",
+        "text": "save",
+        "nth": 1
+      },
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "text",
+        "text": "Plain note"
+      },
+      "ok": false,
+      "error": "No element matches text “Plain note”.",
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "text",
+        "text": "Delete",
+        "nth": 9
+      },
+      "ok": false,
+      "error": "text “Delete” nth=9 has no match at that index: it matches 3 elements, and nth counts from 0.",
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Email"
+      },
+      "text": "a@b.c",
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#note"
+      },
+      "text": "x",
+      "ok": false,
+      "error": "Element is not focusable",
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "point",
+        "x": 5,
+        "y": 5
+      },
+      "text": "x",
+      "ok": false,
+      "error": "Typing requires an element target.",
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\"]"
+    },
+    {
+      "op": "setChecked",
+      "target": {
+        "kind": "text",
+        "text": "Agree"
+      },
+      "checked": true,
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\",\"agree:true\"]"
+    },
+    {
+      "op": "setChecked",
+      "target": {
+        "kind": "css",
+        "selector": "#agree"
+      },
+      "checked": false,
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\",\"agree:true\",\"agree:false\"]"
+    },
+    {
+      "op": "select",
+      "target": {
+        "kind": "css",
+        "selector": "#pick"
+      },
+      "values": [
+        "b"
+      ],
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\",\"agree:true\",\"agree:false\",\"pick:b\"]"
+    },
+    {
+      "op": "select",
+      "target": {
+        "kind": "role",
+        "role": "combobox",
+        "name": "Pick"
+      },
+      "values": [
+        "a"
+      ],
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\",\"agree:true\",\"agree:false\",\"pick:b\",\"pick:a\"]"
+    },
+    {
+      "op": "hover",
+      "target": {
+        "kind": "css",
+        "selector": "#docs"
+      },
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\",\"agree:true\",\"agree:false\",\"pick:b\",\"pick:a\"]"
+    },
+    {
+      "op": "hover",
+      "target": {
+        "kind": "point",
+        "x": 40,
+        "y": 40
+      },
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\",\"agree:true\",\"agree:false\",\"pick:b\",\"pick:a\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "point",
+        "x": 5000,
+        "y": 5
+      },
+      "ok": false,
+      "error": "Point target is outside the current viewport (1265x657).",
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\",\"agree:true\",\"agree:false\",\"pick:b\",\"pick:a\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "point",
+        "x": -1,
+        "y": 5
+      },
+      "ok": false,
+      "error": "Point target is outside the current viewport (1265x657).",
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\",\"agree:true\",\"agree:false\",\"pick:b\",\"pick:a\"]"
+    },
+    {
+      "op": "scroll",
+      "target": {
+        "kind": "css",
+        "selector": "#box"
+      },
+      "dx": 0,
+      "dy": 80,
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\",\"agree:true\",\"agree:false\",\"pick:b\",\"pick:a\",\"box:80\"]"
+    },
+    {
+      "op": "scroll",
+      "target": {
+        "kind": "point",
+        "x": 20,
+        "y": 20
+      },
+      "dx": 0,
+      "dy": 50,
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\",\"agree:true\",\"agree:false\",\"pick:b\",\"pick:a\",\"box:80\"]"
+    },
+    {
+      "op": "scroll",
+      "dx": 0,
+      "dy": 30,
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\",\"agree:true\",\"agree:false\",\"pick:b\",\"pick:a\",\"box:80\"]"
+    },
+    {
+      "op": "press",
+      "key": "Tab",
+      "target": {
+        "kind": "css",
+        "selector": "#email"
+      },
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\",\"agree:true\",\"agree:false\",\"pick:b\",\"pick:a\",\"box:80\"]"
+    },
+    {
+      "op": "press",
+      "key": "a",
+      "target": {
+        "kind": "point",
+        "x": 5,
+        "y": 5
+      },
+      "ok": false,
+      "error": "Press requires an element target, not coordinates.",
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\",\"agree:true\",\"agree:false\",\"pick:b\",\"pick:a\",\"box:80\"]"
+    },
+    {
+      "op": "focus",
+      "result": {
+        "tag": "input",
+        "role": null,
+        "name": "agree",
+        "editable": true,
+        "inFrame": false
+      },
+      "ok": true
+    },
+    {
+      "op": "drag",
+      "from": {
+        "kind": "css",
+        "selector": "#save"
+      },
+      "to": {
+        "kind": "css",
+        "selector": "#docs"
+      },
+      "ok": true,
+      "log": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\",\"agree:true\",\"agree:false\",\"pick:b\",\"pick:a\",\"box:80\"]"
+    },
+    {
+      "op": "waitFor",
+      "text": "Plain note",
+      "timeoutMs": 2000,
+      "ok": true
+    },
+    {
+      "op": "waitFor",
+      "text": "No such words anywhere",
+      "timeoutMs": 700,
+      "ok": false,
+      "error": "Browser wait condition timed out."
+    },
+    {
+      "op": "waitFor",
+      "target": {
+        "kind": "css",
+        "selector": "#far"
+      },
+      "timeoutMs": 2000,
+      "ok": true
+    },
+    {
+      "op": "waitFor",
+      "target": {
+        "kind": "css",
+        "selector": "#nothing"
+      },
+      "timeoutMs": 700,
+      "ok": false,
+      "error": "Browser wait condition timed out."
+    },
+    {
+      "op": "waitFor",
+      "target": {
+        "kind": "role",
+        "role": "button",
+        "name": "Delete"
+      },
+      "timeoutMs": 2000,
+      "ok": true
+    },
+    {
+      "op": "waitFor",
+      "target": {
+        "kind": "role",
+        "role": "heading",
+        "name": "Targets"
+      },
+      "timeoutMs": 2000,
+      "ok": true
+    },
+    {
+      "op": "waitFor",
+      "state": "load",
+      "timeoutMs": 2000,
+      "ok": true
+    },
+    {
+      "op": "waitFor",
+      "state": "domcontentloaded",
+      "timeoutMs": 2000,
+      "ok": true
+    },
+    {
+      "op": "waitFor",
+      "state": "dom-quiet",
+      "timeoutMs": 3000,
+      "ok": true
+    },
+    {
+      "op": "eval",
+      "expression": "JSON.stringify(window.__log)",
+      "result": "[\"del:beta\",\"save\",\"save\",\"del:gamma\",\"docs\",\"docs\",\"save\",\"save2\",\"email:a\",\"email:a@\",\"email:a@b\",\"email:a@b.\",\"email:a@b.c\",\"agree:true\",\"agree:false\",\"pick:b\",\"pick:a\",\"box:80\"]",
+      "ok": true
+    }
+  ]
+}

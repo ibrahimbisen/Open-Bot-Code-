@@ -5,7 +5,6 @@
 use crate::{
     Res, err,
     input::{Button, SHIFT, Sess, named_key, printable_key_code},
-    snapshot,
 };
 use serde_json::{Value, json};
 
@@ -274,8 +273,21 @@ pub fn mouse_event_params(
     json!({"type": kind, "x": x, "y": y, "button": name, "buttons": buttons, "clickCount": clicks, "modifiers": modifiers})
 }
 
-pub async fn selection_text(s: &Sess, max: usize) -> Res<Option<String>> {
-    let ctx = snapshot::automation_context(&s.cdp, s.session.as_deref()).await?;
+/// The document that holds the focus: the page, or a frame (also in another process) down the focus chain (TS `#focusedWorld`).
+pub struct World {
+    pub sess: Sess,
+    pub ctx: i64,
+}
+
+const FOCUSED_FRAME_SCRIPT_TAIL: &str = "\n  return active?.tagName === \"IFRAME\" || active?.tagName === \"FRAME\" ? active : null;\n})()";
+pub const MAX_FOCUSED_FRAME_DEPTH: usize = 8;
+
+pub(crate) fn focused_frame_script() -> String {
+    format!("(() => {{{FOCUSED_SELECTION}{FOCUSED_FRAME_SCRIPT_TAIL}")
+}
+
+pub async fn selection_text(w: &World, max: usize) -> Res<Option<String>> {
+    let (s, ctx) = (&w.sess, w.ctx);
     let r = s
         .call("Runtime.evaluate", json!({"expression": selection_text_script(max), "contextId": ctx, "returnByValue": true}))
         .await?;
@@ -283,22 +295,23 @@ pub async fn selection_text(s: &Sess, max: usize) -> Res<Option<String>> {
 }
 
 /// Send one pane input. `held` is the pointer button that is down (kept by the caller between events).
-pub async fn dispatch(s: &Sess, input: &PaneInput, held: Option<Button>) -> Res<()> {
+/// `world` is the focused document (looked up by the caller for paste and cut only); events go to the page session.
+pub async fn dispatch(s: &Sess, input: &PaneInput, held: Option<Button>, world: Option<&World>) -> Res<()> {
     match input {
         PaneInput::Paste { text } => {
-            let ctx = snapshot::automation_context(&s.cdp, s.session.as_deref()).await?;
-            let r = s
-                .call("Runtime.evaluate", json!({"expression": paste_script(text), "contextId": ctx, "returnByValue": true}))
+            let w = world.ok_or("no focused document")?;
+            let r = w.sess
+                .call("Runtime.evaluate", json!({"expression": paste_script(text), "contextId": w.ctx, "returnByValue": true}))
                 .await?;
             if r["result"]["value"] != json!(false) {
                 s.call("Input.insertText", json!({"text": text})).await?;
             }
         }
         PaneInput::Cut { text } => {
-            let ctx = snapshot::automation_context(&s.cdp, s.session.as_deref()).await?;
-            s.call(
+            let w = world.ok_or("no focused document")?;
+            w.sess.call(
                 "Runtime.evaluate",
-                json!({"expression": cut_script(text), "contextId": ctx, "returnByValue": true}),
+                json!({"expression": cut_script(text), "contextId": w.ctx, "returnByValue": true}),
             )
             .await?;
         }

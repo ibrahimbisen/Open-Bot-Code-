@@ -3,18 +3,19 @@
 //! `{"event":"browser","payload":{"kind":"tab.created",..}}`. Logs go to stderr. Method names are the same in the TS adapter.
 use crate::{
     Res, download, err,
-    input::{Button, Point},
+    input::Button,
     launch::LaunchOpts,
     profiles::{self, ProxyConnection, ProxyPlan, TabSession},
     recorder::{self, Recorder, StopReason},
     relay::{self, Relay},
     screencast::{Frame, Screencast, ScreencastOpts},
-    snapshot::{self, SemanticTarget},
+    snapshot,
+    target::{ResolveOpts, Target},
     challenge::{self, TabChallenge},
     tablimits::{self, ControlSession, TabLimits, TabMeta},
     tab::{
         ActionOutcome, Browser, BrowserEvent, BrowserOpts, DialogPolicy, ImageFormat, Tab,
-        WaitUntil,
+        WaitCondition, WaitUntil,
     },
 };
 use base64::Engine;
@@ -116,6 +117,14 @@ fn detected_json(d: &challenge::Detected) -> Value {
            "checkbox": d.checkbox.map(|c| json!({"x": challenge::num(c.x), "y": challenge::num(c.y)}))})
 }
 
+/// The target of an action: `target` (TS `BrowserTarget` object or a ref string), else the flat `ref` or `x` + `y`.
+fn target(p: &Value) -> Res<Target> {
+    match Target::from_params(p, "target")? {
+        Some(t) => Ok(t),
+        None => err("missing parameter: target (ref, point, css, role or text)"),
+    }
+}
+
 fn button(p: &Value) -> Button {
     match p["button"].as_str() {
         Some("right") => Button::Right,
@@ -125,6 +134,18 @@ fn button(p: &Value) -> Button {
 }
 
 impl Host {
+    /// TS `pageStatus().focus`: the focused element of the page (frames in other processes show up as the frame element).
+    async fn focus_of(&self, t: &Tab) -> Res<Value> {
+        let f = snapshot::collect_focus(t.cdp(), Some(t.session())).await?;
+        Ok(match f {
+            Some(mut f) => {
+                f["name"] = json!(t.scrub().text(f["name"].as_str().unwrap_or("")));
+                f
+            }
+            None => Value::Null,
+        })
+    }
+
     pub fn new(out: mpsc::Sender<Value>) -> Arc<Host> {
         Arc::new(Host {
             browser: Mutex::new(None),
@@ -540,7 +561,8 @@ impl Host {
             "challenge" => {
                 let t = self.tab(&p).await?;
                 let id = t.target_id().to_string();
-                let frames: Vec<String> = vec![];
+                // Frames in other processes (TS `[...#targetSessions.keys()]`): their frame id is the target id.
+                let frames: Vec<String> = t.child_target_ids();
                 let first = challenge::detect(&t, &frames).await;
                 if p["wait"] != json!(true) {
                     return Ok(json!({"detected": first.as_ref().map(detected_json), "challenge": challenge::describe(first.as_ref(), None, 0, false, None, false)}));
@@ -612,7 +634,14 @@ impl Host {
                 // Card numbers, security codes and typed secrets never leave the host (TS: cardScrub).
                 let mut sn = t.scrub().snapshot(&sn)?;
                 snapshot::bound_serialized(&mut sn)?;
-                Ok(sn.to_json())
+                let mut out = sn.to_json();
+                // TS `pageStatus` next to the snapshot, so the caller needs no second call.
+                let (url, title) = (t.url().await.unwrap_or_default(), t.title().await.unwrap_or_default());
+                out["url"] = json!(t.scrub().text(&url));
+                out["title"] = json!(t.scrub().text(&title.chars().take(500).collect::<String>()));
+                out["loading"] = json!(t.eval("document.readyState !== 'complete'").await.map(|v| v == json!(true)).unwrap_or(false));
+                out["focus"] = self.focus_of(&t).await.unwrap_or(Value::Null);
+                Ok(out)
             }
             "cardFilled" => {
                 self.tab(&p).await?.scrub().add(need(&p, "number")?, p["securityCode"].as_str().unwrap_or(""));
@@ -631,11 +660,19 @@ impl Host {
                 self.tab(&p).await?.pane_input(&crate::pane::PaneInput::parse(&p["input"])?).await?;
                 Ok(json!({"ok": true}))
             }
+            "clickTargetAt" => {
+                let t = self.tab(&p).await?;
+                let found = t.click_target_at(p["x"].as_f64().unwrap_or(0.0), p["y"].as_f64().unwrap_or(0.0), p["inPage"] != json!(false)).await;
+                Ok(json!({"target": found.map(|(role, name)| if name.is_empty() { json!({"role": role}) } else { json!({"role": role, "name": name}) })}))
+            }
             "selectionText" => Ok(json!({"text": self.tab(&p).await?.selection_text(p["max"].as_u64().unwrap_or(10_000) as usize).await?})),
-            "drag" => Ok(outcome(self.tab(&p).await?.drag(need(&p, "from")?, need(&p, "to")?).await?)),
+            "drag" => {
+                let (from, to) = (Target::from_params(&p, "from")?.ok_or("missing from")?, Target::from_params(&p, "to")?.ok_or("missing to")?);
+                Ok(outcome(self.tab(&p).await?.drag_targets(&from, &to).await?))
+            }
             "uploadFiles" => {
                 let paths: Vec<String> = p["paths"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
-                self.tab(&p).await?.upload_files(need(&p, "ref")?, &paths).await?;
+                self.tab(&p).await?.upload_target(&target(&p)?, &paths).await?;
                 Ok(json!({"ok": true}))
             }
             "describeTargets" => {
@@ -643,44 +680,62 @@ impl Host {
                 let d = self.tab(&p).await?.describe_refs(&refs).await?;
                 Ok(json!(d.iter().map(|x| x.as_ref().map(|c| json!({"tag": c.tag, "text": c.text, "item": c.item}))).collect::<Vec<_>>()))
             }
-            "focus" => Ok(json!({"focus": snapshot::collect_focus(self.tab(&p).await?.cdp(), Some(self.tab(&p).await?.session())).await?})),
+            "focus" => {
+                let t = self.tab(&p).await?;
+                Ok(json!({"focus": self.focus_of(&t).await?}))
+            }
+            "resolveTarget" => {
+                let t = self.tab(&p).await?;
+                let o = ResolveOpts { deadline: None, allow_non_actionable_role: p["allowNonActionableRole"] == json!(true), describe_ambiguity: p["describeAmbiguity"] != json!(false) };
+                let r = t.resolve_target(&target(&p)?, &o).await?;
+                let rev = t.last_revision();
+                let r#ref = r.node.map(|n| format!("{rev}:{}:{n}", r.target_id.as_deref().unwrap_or("main"))).filter(|k| t.has_ref(k));
+                Ok(json!({"backendNodeId": r.node, "targetId": r.target_id, "x": r.x, "y": r.y, "ref": r#ref}))
+            }
+            "waitFor" => {
+                let t = self.tab(&p).await?;
+                let c = WaitCondition {
+                    target: Target::from_params(&p, "target")?,
+                    text: p["text"].as_str().map(String::from),
+                    url: p["url"].as_str().map(String::from),
+                    state: p["state"].as_str().map(String::from),
+                };
+                t.wait_for(&c, Duration::from_millis(p["timeoutMs"].as_u64().unwrap_or(30_000))).await?;
+                Ok(json!({"ok": true}))
+            }
             "click" => {
                 let t = self.tab(&p).await?;
                 let (clicks, mods) = (p["clickCount"].as_u64().unwrap_or(1).clamp(1, 3) as u32, p["modifiers"].as_u64().unwrap_or(0) as u32);
-                let o = if let Some(r) = p["ref"].as_str() {
-                    t.click_ref_with(r, button(&p), clicks, mods).await?
-                } else {
-                    t.click_at(p["x"].as_f64().ok_or("missing x")?, p["y"].as_f64().ok_or("missing y")?, button(&p), clicks, mods).await?
-                };
-                Ok(outcome(o))
+                Ok(outcome(t.click_target(&target(&p)?, button(&p), clicks, mods).await?))
             }
-            "hover" => Ok(outcome(self.tab(&p).await?.hover_ref(need(&p, "ref")?).await?)),
-            "setChecked" => Ok(outcome(self.tab(&p).await?.set_checked(need(&p, "ref")?, p["checked"] != json!(false)).await?)),
-            "type" => Ok(outcome(self.tab(&p).await?.type_text(p["ref"].as_str(), need(&p, "text")?, p["clear"] == json!(true)).await?)),
-            "press" => Ok(outcome(self.tab(&p).await?.press(need(&p, "key")?).await?)),
+            "hover" => Ok(outcome(self.tab(&p).await?.hover_target(&target(&p)?).await?)),
+            "setChecked" => Ok(outcome(self.tab(&p).await?.set_checked_target(&target(&p)?, p["checked"] != json!(false)).await?)),
+            "type" => Ok(outcome(self.tab(&p).await?.type_target(Target::from_params(&p, "target")?.as_ref(), need(&p, "text")?, p["clear"] == json!(true)).await?)),
+            "press" => Ok(outcome(self.tab(&p).await?.press_target(need(&p, "key")?, Target::from_params(&p, "target")?.as_ref()).await?)),
             "scroll" => {
                 let t = self.tab(&p).await?;
-                if let Some(r) = p["ref"].as_str() {
-                    t.scroll_into_view(r).await?;
-                } else {
-                    let at = p["x"].as_f64().zip(p["y"].as_f64()).map(|(x, y)| Point { x, y });
-                    t.scroll_by(p["dx"].as_f64().unwrap_or(0.0), p["dy"].as_f64().unwrap_or(0.0), at).await?;
+                let (dx, dy) = (p["dx"].as_f64().unwrap_or(0.0), p["dy"].as_f64().unwrap_or(0.0));
+                let deltas = !p["dx"].is_null() || !p["dy"].is_null();
+                match Target::from_params(&p, "target")? {
+                    Some(tg) if deltas || matches!(tg, Target::Point { .. }) => t.scroll_target(&tg, dx, dy).await?,
+                    Some(tg) => t.scroll_target_into_view(&tg).await?,
+                    None => t.scroll_by(dx, dy, None).await?,
                 }
                 Ok(json!({"ok": true}))
             }
             "select" => {
                 let values: Vec<String> = p["values"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
-                Ok(json!({"selected": self.tab(&p).await?.select(need(&p, "ref")?, &values).await?}))
+                Ok(json!({"selected": self.tab(&p).await?.select_target(&target(&p)?, &values).await?}))
             }
             "findText" => {
                 let t = self.tab(&p).await?;
-                let target = SemanticTarget::Text { text: need(&p, "text")?, exact: p["exact"] == json!(true) };
-                let m = snapshot::semantic_ax_matches(t.cdp(), Some(t.session()), &target, false, snapshot::MAX_TARGET_CANDIDATES).await?;
-                Ok(json!(m.iter().map(|x| json!({"backendNodeId": x.backend_node_id, "role": x.role, "name": x.name})).collect::<Vec<_>>()))
+                let tg = Target::Text { text: need(&p, "text")?.to_string(), exact: p["exact"] == json!(true), nth: None };
+                let m = t.semantic_candidates(&tg, &ResolveOpts::default(), snapshot::MAX_TARGET_CANDIDATES).await?;
+                Ok(json!(m.iter().map(|x| json!({"backendNodeId": x.node, "targetId": x.target_id, "role": x.role, "name": x.name})).collect::<Vec<_>>()))
             }
             "pageContains" => {
                 let t = self.tab(&p).await?;
-                Ok(json!({"matched": snapshot::page_contains_text(t.cdp(), Some(t.session()), need(&p, "text")?, timeout(&p).as_millis() as u64).await?}))
+                Ok(json!({"matched": t.page_contains(need(&p, "text")?, std::time::Instant::now() + timeout(&p)).await?}))
             }
             "handleDialog" => {
                 self.tab(&p).await?.handle_dialog(p["accept"] != json!(false), p["promptText"].as_str()).await?;
@@ -688,7 +743,11 @@ impl Host {
             }
             "screenshot" => {
                 let fmt = if p["format"] == "png" { ImageFormat::Png } else { ImageFormat::Jpeg(p["quality"].as_u64().unwrap_or(70).clamp(1, 100) as u8) };
-                let bytes = self.tab(&p).await?.screenshot(fmt, p["fullPage"] == json!(true)).await?;
+                let t = self.tab(&p).await?;
+                let bytes = match Target::from_params(&p, "target")? {
+                    Some(tg) => t.screenshot_target(fmt, &tg).await?,
+                    None => t.screenshot(fmt, p["fullPage"] == json!(true)).await?,
+                };
                 Ok(json!({"data": base64::engine::general_purpose::STANDARD.encode(bytes)}))
             }
             "viewport" => {

@@ -417,6 +417,11 @@ pub async fn drag(
     element_point(sess, to_node, true, true).await?;
     let from = element_point(sess, from_node, true, false).await?;
     let to = element_point(sess, to_node, true, false).await?;
+    drag_points(sess, from, to, frame_wait_ms).await
+}
+
+/// The pointer part of a drag between two viewport points of one session.
+pub async fn drag_points(sess: &Sess, from: Point, to: Point, frame_wait_ms: Option<u64>) -> Res<()> {
     let mut rx = sess.cdp.subscribe();
     let intercept_until = Instant::now() + Duration::from_secs(2);
     let off = || async {

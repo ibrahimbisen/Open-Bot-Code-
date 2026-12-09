@@ -1,0 +1,314 @@
+{
+  "scenario": "targets-oopif",
+  "steps": [
+    {
+      "op": "snapshot",
+      "result": {
+        "text": "Outer page Save Outer visible text Inside the other origin secret Save Child only tall",
+        "truncated": false,
+        "elements": [
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Save",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "frame",
+            "role": "button",
+            "name": "Save",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": {
+              "url": "http://localhost:PORT/24-targets-child.html"
+            }
+          },
+          {
+            "ref": "frame",
+            "role": "button",
+            "name": "Child only",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": {
+              "url": "http://localhost:PORT/24-targets-child.html"
+            }
+          },
+          {
+            "ref": "frame",
+            "role": "textbox",
+            "name": "Child name",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "readonly:false",
+              "required:false"
+            ],
+            "frame": {
+              "url": "http://localhost:PORT/24-targets-child.html"
+            }
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "css",
+        "selector": "#only"
+      },
+      "ok": true,
+      "log": "[\"child:only\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "css",
+        "selector": ".dup"
+      },
+      "ok": false,
+      "error": "CSS selector is ambiguous (at least 2 matches): .dup. No input was sent. Candidates:\n1. ref=1:main:5 button \"Save\" in \"Outer page Save Outer visible text\"\n2. ref=1:9DA54FA3DF70FD2BFF514B8E1D3DDFB2:3 button \"Save\" in \"Inside the other origin secret Save Child only tall\"\nAct on the ref of the intended item, add nth (0 for candidate 1) to the target, or use a target that matches only that item. If the task does not say which item, ask the user.",
+      "log": "[\"child:only\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "css",
+        "selector": ".dup",
+        "nth": 0
+      },
+      "ok": true,
+      "log": "[\"child:only\",\"top:save\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "css",
+        "selector": ".dup",
+        "nth": 1
+      },
+      "ok": true,
+      "log": "[\"child:only\",\"top:save\",\"child:save\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "css",
+        "selector": ".dup",
+        "nth": 2
+      },
+      "ok": false,
+      "error": "css .dup nth=2 has no match at that index: it matches 2 elements, and nth counts from 0.",
+      "log": "[\"child:only\",\"top:save\",\"child:save\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "role",
+        "role": "button",
+        "name": "Child only"
+      },
+      "ok": true,
+      "log": "[\"child:only\",\"top:save\",\"child:save\",\"child:only\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "role",
+        "role": "button",
+        "name": "Save"
+      },
+      "ok": false,
+      "error": "Target is ambiguous (at least 2 matches): role button “Save”. No input was sent. Candidates:\n1. ref=1:main:5 button \"Save\" in \"Outer page Save Outer visible text\"\n2. ref=1:9DA54FA3DF70FD2BFF514B8E1D3DDFB2:3 button \"Save\" in \"Inside the other origin secret Save Child only tall\"\nAct on the ref of the intended item, add nth (0 for candidate 1) to the target, or use a target that matches only that item. If the task does not say which item, ask the user.",
+      "log": "[\"child:only\",\"top:save\",\"child:save\",\"child:only\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "role",
+        "role": "button",
+        "name": "Save",
+        "nth": 1
+      },
+      "ok": true,
+      "log": "[\"child:only\",\"top:save\",\"child:save\",\"child:only\",\"child:save\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "text",
+        "text": "Child only"
+      },
+      "ok": true,
+      "log": "[\"child:only\",\"top:save\",\"child:save\",\"child:only\",\"child:save\",\"child:only\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "text",
+        "text": "Save",
+        "nth": 1
+      },
+      "ok": true,
+      "log": "[\"child:only\",\"top:save\",\"child:save\",\"child:only\",\"child:save\",\"child:only\",\"child:save\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "text",
+        "text": "Save"
+      },
+      "ok": false,
+      "error": "Target is ambiguous (at least 2 matches): text “Save”. No input was sent. Candidates:\n1. ref=1:main:5 button \"Save\" in \"Outer page Save Outer visible text\"\n2. ref=1:9DA54FA3DF70FD2BFF514B8E1D3DDFB2:3 button \"Save\" in \"Inside the other origin secret Save Child only tall\"\nAct on the ref of the intended item, add nth (0 for candidate 1) to the target, or use a target that matches only that item. If the task does not say which item, ask the user.",
+      "log": "[\"child:only\",\"top:save\",\"child:save\",\"child:only\",\"child:save\",\"child:only\",\"child:save\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Child name"
+      },
+      "text": "hi",
+      "ok": true,
+      "log": "[\"child:only\",\"top:save\",\"child:save\",\"child:only\",\"child:save\",\"child:only\",\"child:save\",\"child:input:h\",\"child:input:hi\"]"
+    },
+    {
+      "op": "focus",
+      "result": {
+        "tag": "iframe",
+        "role": null,
+        "name": "f",
+        "editable": false,
+        "inFrame": false
+      },
+      "ok": true
+    },
+    {
+      "op": "press",
+      "key": "End",
+      "target": {
+        "kind": "css",
+        "selector": "#nm"
+      },
+      "ok": true,
+      "log": "[\"child:only\",\"top:save\",\"child:save\",\"child:only\",\"child:save\",\"child:only\",\"child:save\",\"child:input:h\",\"child:input:hi\"]"
+    },
+    {
+      "op": "scroll",
+      "target": {
+        "kind": "css",
+        "selector": "#scroller"
+      },
+      "dx": 0,
+      "dy": 40,
+      "ok": true,
+      "log": "[\"child:only\",\"top:save\",\"child:save\",\"child:only\",\"child:save\",\"child:only\",\"child:save\",\"child:input:h\",\"child:input:hi\",\"child:scroll:40\"]"
+    },
+    {
+      "op": "hover",
+      "target": {
+        "kind": "text",
+        "text": "Child only"
+      },
+      "ok": true,
+      "log": "[\"child:only\",\"top:save\",\"child:save\",\"child:only\",\"child:save\",\"child:only\",\"child:save\",\"child:input:h\",\"child:input:hi\",\"child:scroll:40\"]"
+    },
+    {
+      "op": "drag",
+      "from": {
+        "kind": "css",
+        "selector": "#only"
+      },
+      "to": {
+        "kind": "css",
+        "selector": "#nm"
+      },
+      "ok": true,
+      "log": "[\"child:only\",\"top:save\",\"child:save\",\"child:only\",\"child:save\",\"child:only\",\"child:save\",\"child:input:h\",\"child:input:hi\",\"child:scroll:40\"]"
+    },
+    {
+      "op": "drag",
+      "from": {
+        "kind": "css",
+        "selector": "#only"
+      },
+      "to": {
+        "kind": "css",
+        "selector": ".dup",
+        "nth": 0
+      },
+      "ok": false,
+      "error": "Cross-frame drag is not supported.",
+      "log": "[\"child:only\",\"top:save\",\"child:save\",\"child:only\",\"child:save\",\"child:only\",\"child:save\",\"child:input:h\",\"child:input:hi\",\"child:scroll:40\"]"
+    },
+    {
+      "op": "waitFor",
+      "text": "Outer visible text",
+      "timeoutMs": 2000,
+      "ok": true
+    },
+    {
+      "op": "waitFor",
+      "text": "Inside the other origin",
+      "timeoutMs": 2000,
+      "ok": true
+    },
+    {
+      "op": "waitFor",
+      "text": "Not anywhere at all",
+      "timeoutMs": 700,
+      "ok": false,
+      "error": "Browser wait condition timed out."
+    },
+    {
+      "op": "waitFor",
+      "target": {
+        "kind": "css",
+        "selector": "#only"
+      },
+      "timeoutMs": 2000,
+      "ok": true
+    },
+    {
+      "op": "waitFor",
+      "target": {
+        "kind": "role",
+        "role": "button",
+        "name": "Child only"
+      },
+      "timeoutMs": 2000,
+      "ok": true
+    },
+    {
+      "op": "waitFor",
+      "state": "dom-quiet",
+      "timeoutMs": 3000,
+      "ok": true
+    },
+    {
+      "op": "wait",
+      "ms": 200,
+      "ok": true
+    },
+    {
+      "op": "eval",
+      "expression": "JSON.stringify(window.__log)",
+      "result": "[\"child:only\",\"top:save\",\"child:save\",\"child:only\",\"child:save\",\"child:only\",\"child:save\",\"child:input:h\",\"child:input:hi\",\"child:scroll:40\"]",
+      "ok": true
+    }
+  ]
+}

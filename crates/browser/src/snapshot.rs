@@ -228,7 +228,7 @@ pub fn ax_value(v: &Value) -> String {
     }
 }
 
-fn is_gone(e: &str) -> bool {
+pub(crate) fn is_gone(e: &str) -> bool {
     e.contains("Session with given id not found")
         || e.contains("Frame with the given frameId is not found")
 }
@@ -534,7 +534,7 @@ async fn collection_ids(
     Ok(items.into_iter().map(|x| x.1).take(cap).collect())
 }
 
-async fn release_all(cdp: &Cdp, sess: Option<&str>, ids: &[String]) {
+pub(crate) async fn release_all(cdp: &Cdp, sess: Option<&str>, ids: &[String]) {
     join_all(
         ids.iter()
             .map(|o| cdp.send("Runtime.releaseObject", json!({"objectId": o}), sess)),
@@ -864,10 +864,11 @@ pub async fn page_contains_text(
     sess: Option<&str>,
     needle: &str,
     budget_ms: u64,
+    child: bool,
 ) -> Res<bool> {
     let ctx = match automation_context(cdp, sess).await {
         Ok(c) => c,
-        Err(e) if is_gone(&e.to_string()) => return Ok(false),
+        Err(e) if child && is_gone(&e.to_string()) => return Ok(false),
         Err(e) => return Err(e),
     };
     let expr = format!(

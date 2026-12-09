@@ -35,7 +35,33 @@ fn norm_error(v: &Value) -> Value {
         rest = rest.trim_start_matches(|c: char| c.is_ascii_digit());
     }
     out.push_str(rest);
-    json!(out)
+    // Ref tokens in ambiguity lists: the revision counter is browser-wide here, per tab in TS; node ids differ per session.
+    let mut refs = String::new();
+    let mut rest = out.as_str();
+    while let Some(i) = rest.find("ref=") {
+        refs.push_str(&rest[..i + 4]);
+        rest = &rest[i + 4..];
+        let end = rest.find([' ', '\n']).unwrap_or(rest.len());
+        let parts: Vec<&str> = rest[..end].split(':').collect();
+        refs.push_str(&format!("R:{}:N", parts.get(1).copied().unwrap_or("")));
+        rest = &rest[end..];
+    }
+    refs.push_str(rest);
+    let out = refs;
+    // Frame target ids (`<revision>:<32 hex>:<node>`) are different in every run.
+    let b: Vec<char> = out.chars().collect();
+    let mut norm = String::new();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == ':' && i + 33 < b.len() && b[i + 1..i + 33].iter().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_lowercase()) && b[i + 33] == ':' {
+            norm.push_str(":FRAME");
+            i += 33;
+        } else {
+            norm.push(b[i]);
+            i += 1;
+        }
+    }
+    json!(norm)
 }
 
 fn norm(step: &Value) -> Value {
@@ -64,7 +90,7 @@ async fn engine_scenarios_match_ts() {
     let (port, server) = common::serve().await;
     let (b, root) = common::launch("engine", DialogPolicy::Dismiss).await;
     let mut problems = vec![];
-    for name in ["hover", "checks", "oopif"] {
+    for name in ["hover", "checks", "oopif", "targets", "targets-oopif"] {
         let sc: Value = serde_json::from_slice(&std::fs::read(dir.join(format!("tests/scenarios/{name}.json"))).unwrap()).unwrap();
         let golden: Value = serde_json::from_slice(&std::fs::read(dir.join(format!("tests/golden/engine-{name}.ts.json"))).unwrap()).unwrap();
         let tab = b.open_tab("about:blank").await.unwrap();

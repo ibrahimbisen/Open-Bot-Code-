@@ -122,7 +122,41 @@ export interface RustBrowserElement {
   frame: { id: string; url: string } | null;
 }
 
+/**
+ * An action target, the shape of the TS `BrowserTarget` (a plain string is a ref of the last snapshot). Lookup order, ambiguity,
+ * no-match and `nth` texts are the TS ones (`BrowserCdpEngine.#resolveTargetEffect`), frames in other processes included.
+ */
+export type RustBrowserTarget =
+  | string
+  | { kind: "ref"; ref: string; revision?: number }
+  | { kind: "point"; x: number; y: number }
+  | { kind: "css"; selector: string; nth?: number }
+  | { kind: "role"; role: string; name?: string; exact?: boolean; nth?: number }
+  | { kind: "text"; text: string; exact?: boolean; nth?: number };
+
+/** Host params for a target: `{ref}` for a ref string, else `{target}`. */
+function targetParams(target: RustBrowserTarget): { ref: string } | { target: Exclude<RustBrowserTarget, string> } {
+  return typeof target === "string" ? { ref: target } : { target };
+}
+
+function targetValue(target: RustBrowserTarget): Exclude<RustBrowserTarget, string> {
+  return typeof target === "string" ? { kind: "ref", ref: target } : target;
+}
+
+export interface RustBrowserFocus {
+  tag: string;
+  role: string | null;
+  name: string;
+  editable: boolean;
+  inFrame: boolean;
+}
+
 export interface RustBrowserSnapshot {
+  /** TS `pageStatus` next to the snapshot (card values hidden). */
+  url?: string;
+  title?: string;
+  loading?: boolean;
+  focus?: RustBrowserFocus | null;
   text: string;
   truncated: boolean;
   elements: RustBrowserElement[];
@@ -371,11 +405,11 @@ export class RustBrowserHost {
   scrubText(tabId: string, text: string): Promise<{ text: string }> {
     return this.call("scrubText", { tabId, text });
   }
-  drag(tabId: string, from: string, to: string): Promise<ActionResult> {
-    return this.call("drag", { tabId, from, to });
+  drag(tabId: string, from: RustBrowserTarget, to: RustBrowserTarget): Promise<ActionResult> {
+    return this.call("drag", { tabId, from: targetValue(from), to: targetValue(to) });
   }
-  uploadFiles(tabId: string, ref: string, paths: string[]): Promise<{ ok: true }> {
-    return this.call("uploadFiles", { tabId, ref, paths });
+  uploadFiles(tabId: string, target: RustBrowserTarget, paths: string[]): Promise<{ ok: true }> {
+    return this.call("uploadFiles", { tabId, ...targetParams(target), paths });
   }
   describeTargets(tabId: string, refs: string[]): Promise<(TargetCandidateText | null)[]> {
     return this.call("describeTargets", { tabId, refs });
@@ -521,36 +555,111 @@ export class RustBrowserHost {
   relayFailure(): Promise<{ failure: "unreachable" | "signIn" | "address" | null }> {
     return this.call("relayFailure");
   }
+  /** `target` may be any `RustBrowserTarget` (also in `{target}`); `{x, y}` stays a point. */
   click(
     tabId: string,
     target:
       | { ref: string }
+      | { target: RustBrowserTarget }
       | { x: number; y: number; button?: "left" | "middle" | "right"; clickCount?: number; modifiers?: number },
+    options: { button?: "left" | "middle" | "right"; clickCount?: number; modifiers?: number } = {},
   ): Promise<ActionResult> {
-    return this.call("click", { tabId, ...target });
+    const resolved = "target" in target ? { target: targetValue(target.target) } : target;
+    return this.call("click", { tabId, ...resolved, ...options });
   }
-  /** TS `hover`: moves the pointer onto the element of a snapshot ref (page or frame in another process). */
-  hover(tabId: string, ref: string): Promise<ActionResult> {
-    return this.call("hover", { tabId, ref });
+  /** TS `hover`: moves the pointer onto an element (page or frame in another process) or a point. */
+  hover(tabId: string, target: RustBrowserTarget): Promise<ActionResult> {
+    return this.call("hover", { tabId, ...targetParams(target) });
   }
-  /** TS `setChecked`: checkbox or radio input of a snapshot ref; errors carry the TS texts. */
-  setChecked(tabId: string, ref: string, checked: boolean): Promise<ActionResult> {
-    return this.call("setChecked", { tabId, ref, checked });
+  /** TS `setChecked`: checkbox or radio input; errors carry the TS texts. */
+  setChecked(tabId: string, target: RustBrowserTarget, checked: boolean): Promise<ActionResult> {
+    return this.call("setChecked", { tabId, ...targetParams(target), checked });
   }
-  type(tabId: string, text: string, options: { ref?: string; clear?: boolean } = {}): Promise<ActionResult> {
-    return this.call("type", { tabId, text, ...options });
+  /** `ref` stays for old callers; `target` takes any target kind. Without a target the focused element gets the text. */
+  type(
+    tabId: string,
+    text: string,
+    options: { ref?: string; target?: RustBrowserTarget; clear?: boolean } = {},
+  ): Promise<ActionResult> {
+    const { target, ...rest } = options;
+    return this.call("type", {
+      tabId,
+      text,
+      ...rest,
+      ...(target === undefined ? {} : { target: targetValue(target) }),
+    });
   }
-  press(tabId: string, key: string): Promise<ActionResult> {
-    return this.call("press", { tabId, key });
+  /** With a target the element is focused first and the key goes to its frame (TS `press`). */
+  press(tabId: string, key: string, target?: RustBrowserTarget): Promise<ActionResult> {
+    return this.call("press", { tabId, key, ...(target === undefined ? {} : { target: targetValue(target) }) });
   }
+  /**
+   * TS `scroll`: no target = the page; an element target scrolls that element by `dx/dy`; a point gets a wheel event there.
+   * A target without `dx`/`dy` scrolls the element into view. The old `{ref}` / `{x, y}` forms still work.
+   */
   scroll(
     tabId: string,
-    target: { ref: string } | { dx?: number; dy?: number; x?: number; y?: number },
+    target:
+      | { ref: string; dx?: number; dy?: number }
+      | { target: RustBrowserTarget; dx?: number; dy?: number }
+      | { dx?: number; dy?: number; x?: number; y?: number },
   ): Promise<{ ok: true }> {
-    return this.call("scroll", { tabId, ...target });
+    const resolved = "target" in target ? { ...target, target: targetValue(target.target) } : target;
+    return this.call("scroll", { tabId, ...resolved });
   }
-  select(tabId: string, ref: string, values: string[]): Promise<{ selected: string[] }> {
-    return this.call("select", { tabId, ref, values });
+  select(tabId: string, target: RustBrowserTarget, values: string[]): Promise<{ selected: string[] }> {
+    return this.call("select", { tabId, ...targetParams(target), values });
+  }
+  /**
+   * Look a target up without acting (TS `#resolveTargetEffect`): `ref` is the snapshot ref when the element is in the
+   * last snapshot, else null. Throws the TS ambiguity / no-match / nth texts.
+   */
+  resolveTarget(
+    tabId: string,
+    target: RustBrowserTarget,
+    options: { allowNonActionableRole?: boolean; describeAmbiguity?: boolean } = {},
+  ): Promise<{ backendNodeId: number | null; targetId: string | null; x: number; y: number; ref: string | null }> {
+    return this.call("resolveTarget", { tabId, ...targetParams(target), ...options });
+  }
+  /** TS `waitFor`: every given condition holds (text anywhere incl. frames, address, element target, `load` / `domcontentloaded` / `dom-quiet`). */
+  waitFor(
+    tabId: string,
+    condition: {
+      target?: RustBrowserTarget;
+      text?: string;
+      url?: string;
+      state?: "load" | "domcontentloaded" | "dom-quiet";
+    },
+    timeoutMs = 30_000,
+  ): Promise<{ ok: true }> {
+    const { target, ...rest } = condition;
+    return this.call("waitFor", {
+      tabId,
+      ...rest,
+      ...(target === undefined ? {} : { target: targetValue(target) }),
+      timeoutMs,
+    });
+  }
+  /** Text lookup like the TS text target (AX tree, then visible text) over the page and its frames; up to 5 matches. */
+  findText(
+    tabId: string,
+    text: string,
+    exact = false,
+  ): Promise<{ backendNodeId: number; targetId: string | null; role: string; name: string }[]> {
+    return this.call("findText", { tabId, text, exact });
+  }
+  /** TS `pageStatus().focus` of the page. */
+  focus(tabId: string): Promise<{ focus: RustBrowserFocus | null }> {
+    return this.call("focus", { tabId });
+  }
+  /** TS `clickTargetAt`: role and name of the control under a user click (`inPage`) or under the pointer, through frames. */
+  clickTargetAt(
+    tabId: string,
+    x: number,
+    y: number,
+    inPage = true,
+  ): Promise<{ target: { role: string; name?: string } | null }> {
+    return this.call("clickTargetAt", { tabId, x, y, inPage });
   }
   pageContains(tabId: string, text: string, timeoutMs = 5_000): Promise<{ matched: boolean }> {
     return this.call("pageContains", { tabId, text, timeoutMs });
@@ -560,9 +669,14 @@ export class RustBrowserHost {
   }
   screenshot(
     tabId: string,
-    options: { format?: "png" | "jpeg"; quality?: number; fullPage?: boolean } = {},
+    options: { format?: "png" | "jpeg"; quality?: number; fullPage?: boolean; target?: RustBrowserTarget } = {},
   ): Promise<{ data: string }> {
-    return this.call("screenshot", { tabId, ...options });
+    const { target, ...rest } = options;
+    return this.call("screenshot", {
+      tabId,
+      ...rest,
+      ...(target === undefined ? {} : { target: targetValue(target) }),
+    });
   }
   setViewport(tabId: string, width: number, height: number, scale = 1): Promise<{ ok: true }> {
     return this.call("viewport", { tabId, width, height, scale });

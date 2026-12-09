@@ -61,10 +61,54 @@ describe("rust browser host adapter", () => {
       await host.hover(tabId, ref("Menu"));
       expect((await host.location(tabId)).title).toBe("over");
       await host.setChecked(tabId, ref("Agree"), true);
-      expect(await host.call("eval", { tabId, expression: "document.getElementById('c').checked" })).toEqual({ value: true });
+      expect(await host.call("eval", { tabId, expression: "document.getElementById('c').checked" })).toEqual({
+        value: true,
+      });
       await expect(host.setChecked(tabId, ref("Name"), true)).rejects.toMatchObject({
         message: expect.stringContaining("Target is not checkable."),
       });
+      await host.closeBrowser();
+    } finally {
+      host.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(!built || !hasChrome)("acts on css, role and text targets with the TS error texts", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "cb-browser-ts-"));
+    const host = new RustBrowserHost(binary);
+    try {
+      await host.launch({ profile: join(dir, "profile"), chromeRoot });
+      const page =
+        "data:text/html,<title>t</title><button class=b onclick=\"document.title='one'\">One</button><button class=b onclick=\"document.title='two'\">Two</button><input aria-label=Email><p>Plain words</p>";
+      const { tabId } = await host.openTab(page);
+      await expect(host.click(tabId, { target: { kind: "css", selector: ".b" } })).rejects.toMatchObject({
+        message: expect.stringContaining(
+          "CSS selector is ambiguous (at least 2 matches): .b. No input was sent. Candidates:",
+        ),
+      });
+      await expect(host.click(tabId, { target: { kind: "css", selector: ".b", nth: 4 } })).rejects.toMatchObject({
+        message: "css .b nth=4 has no match at that index: it matches 2 elements, and nth counts from 0.",
+      });
+      await expect(
+        host.click(tabId, { target: { kind: "role", role: "button", name: "Missing" } }),
+      ).rejects.toMatchObject({
+        message: "No element matches role button \u201cMissing\u201d.",
+      });
+      await host.click(tabId, { target: { kind: "role", role: "button", name: "Two" } });
+      expect((await host.location(tabId)).title).toBe("two");
+      await host.click(tabId, { target: { kind: "text", text: "One" } });
+      expect((await host.location(tabId)).title).toBe("one");
+      await host.type(tabId, "a@b.c", { target: { kind: "role", role: "textbox", name: "Email" } });
+      expect(await host.evaluate(tabId, "document.querySelector('input').value")).toEqual({ value: "a@b.c" });
+      const found = await host.resolveTarget(tabId, { kind: "css", selector: ".b", nth: 1 });
+      expect(found.backendNodeId).toBeGreaterThan(0);
+      await host.waitFor(tabId, { text: "Plain words", target: { kind: "css", selector: "input" } }, 3_000);
+      await expect(host.waitFor(tabId, { text: "not on the page" }, 400)).rejects.toMatchObject({
+        message: "Browser wait condition timed out.",
+      });
+      expect((await host.findText(tabId, "Two"))[0]).toMatchObject({ role: "button", targetId: null });
+      expect((await host.snapshot(tabId)).title).toBe("one");
       await host.closeBrowser();
     } finally {
       host.close();

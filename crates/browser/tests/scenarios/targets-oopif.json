@@ -1,0 +1,33 @@
+{
+  "name": "targets-oopif",
+  "fixture": "24-targets-oopif.html",
+  "steps": [
+    { "op": "snapshot" },
+    { "op": "click", "target": { "kind": "css", "selector": "#only" } },
+    { "op": "click", "target": { "kind": "css", "selector": ".dup" } },
+    { "op": "click", "target": { "kind": "css", "selector": ".dup", "nth": 0 } },
+    { "op": "click", "target": { "kind": "css", "selector": ".dup", "nth": 1 } },
+    { "op": "click", "target": { "kind": "css", "selector": ".dup", "nth": 2 } },
+    { "op": "click", "target": { "kind": "role", "role": "button", "name": "Child only" } },
+    { "op": "click", "target": { "kind": "role", "role": "button", "name": "Save" } },
+    { "op": "click", "target": { "kind": "role", "role": "button", "name": "Save", "nth": 1 } },
+    { "op": "click", "target": { "kind": "text", "text": "Child only" } },
+    { "op": "click", "target": { "kind": "text", "text": "Save", "nth": 1 } },
+    { "op": "click", "target": { "kind": "text", "text": "Save" } },
+    { "op": "type", "target": { "kind": "role", "role": "textbox", "name": "Child name" }, "text": "hi" },
+    { "op": "focus" },
+    { "op": "press", "key": "End", "target": { "kind": "css", "selector": "#nm" } },
+    { "op": "scroll", "target": { "kind": "css", "selector": "#scroller" }, "dx": 0, "dy": 40 },
+    { "op": "hover", "target": { "kind": "text", "text": "Child only" } },
+    { "op": "drag", "from": { "kind": "css", "selector": "#only" }, "to": { "kind": "css", "selector": "#nm" } },
+    { "op": "drag", "from": { "kind": "css", "selector": "#only" }, "to": { "kind": "css", "selector": ".dup", "nth": 0 } },
+    { "op": "waitFor", "text": "Outer visible text", "timeoutMs": 2000 },
+    { "op": "waitFor", "text": "Inside the other origin", "timeoutMs": 2000 },
+    { "op": "waitFor", "text": "Not anywhere at all", "timeoutMs": 700 },
+    { "op": "waitFor", "target": { "kind": "css", "selector": "#only" }, "timeoutMs": 2000 },
+    { "op": "waitFor", "target": { "kind": "role", "role": "button", "name": "Child only" }, "timeoutMs": 2000 },
+    { "op": "waitFor", "state": "dom-quiet", "timeoutMs": 3000 },
+    { "op": "wait", "ms": 200 },
+    { "op": "eval", "expression": "JSON.stringify(window.__log)" }
+  ]
+}
