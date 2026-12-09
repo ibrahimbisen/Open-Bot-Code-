@@ -830,9 +830,30 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
   wakesAfterBackgroundWork(): Effect.Effect<boolean, ProviderClientOperationError> {
     return Effect.succeed(false);
   }
+  /** `releaseIdleThreads`: the facade closes the sessions of idle threads; the next use opens them again. */
   releaseIdleThreads(): Effect.Effect<void, ProviderClientOperationError> {
-    return Effect.void;
+    return Effect.tryPromise({
+      try: async () => {
+        if (!this.#running) return;
+        await this.#opened;
+        await this.#host.call("request", { client: this.#name, method: "codebot/releaseIdle", params: {} });
+      },
+      catch: (cause) => new ProviderClientOperationError({ cause }),
+    });
   }
+  /** `readUsageText`: a private session of the agent answers the usage prompt; the text is redacted like the TS client does. */
+  readonly readUsageText = (_model: string, prompt: string): Effect.Effect<string | null, ProviderClientOperationError> =>
+    Effect.tryPromise({
+      try: async () => {
+        if (!this.#running) throw new Error("ACP client is not running.");
+        await this.#opened;
+        const answer = await this.#host.call("request", { client: this.#name, method: "codebot/usageText", params: { prompt } });
+        const text = isRecord(answer) && typeof answer.text === "string" ? redactText(answer.text).trim() : "";
+        return text === "" ? null : text;
+      },
+      catch: (cause) =>
+        isHostError(cause) ? hostFailure(cause, "usage prompt", this.#options.label) : new ProviderClientOperationError({ cause }),
+    });
   releaseQuietBackgroundThreads(): Effect.Effect<void, ProviderClientOperationError> {
     return Effect.void;
   }

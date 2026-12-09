@@ -1,0 +1,20 @@
+{
+ "events": [],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "codebot/usageText",
+   "params": {
+    "prompt": "/usage"
+   },
+   "ok": true,
+   "result": {
+    "text": null
+   }
+  }
+ ]
+}

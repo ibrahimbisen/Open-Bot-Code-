@@ -2,7 +2,7 @@
 // session-level behaviors the Rust facade ports: model discovery, resume/load, history, MCP servers,
 // steering by prompt, stall handling. Output: tests/fixtures/ts-session-<name>.jsonl and .json.
 // Run: bun crates/providers/tests/ts/record-acp-session.ts
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AcpAgentClient } from "../../../../src/backend/acp-client";
@@ -568,6 +568,70 @@ await run(media("images", { audio: true, image: true }));
 await run(media("images-no-audio", { image: true }));
 await run(media("images-full", { audio: true }, {}, { ...customAgentFlavor("fake"), promptMediaBase64Bytes: 200 }));
 
+// Attachments the agent cannot get: the texts are Node's own (`readFile`/`stat` errors), recorded as they come out of the client.
+await run({
+  name: "attachment-errors",
+  script: settings,
+  agent: { newResult: listed, capabilities: { loadSession: true, promptCapabilities: { audio: true, image: true } }, prompts: { "*": {} } },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    const at = (name: string) => join(c.workspace, name);
+    writeFileSync(at("locked.png"), "x");
+    chmodSync(at("locked.png"), 0o000);
+    writeFileSync(at("locked.wav"), "x");
+    chmodSync(at("locked.wav"), 0o000);
+    writeFileSync(at("plain.txt"), "x");
+    mkdirSync(at("folder.png"));
+    mkdirSync(at("folder.wav"));
+    for (const item of [
+      { type: "localImage", path: at("missing.png") },
+      { type: "localImage", path: at("folder.png") },
+      { type: "localImage", path: at("locked.png") },
+      { type: "localImage", path: join(at("plain.txt"), "inside.png") },
+      { type: "mention", name: "m", path: at("missing.wav") },
+      { type: "mention", name: "m", path: at("locked.wav") },
+      { type: "mention", name: "m", path: at("folder.wav") },
+    ])
+      await quiet(c.request("turn/start", { threadId: thread, input: [{ type: "text", text: "x", text_elements: [] }, item] }));
+    chmodSync(at("locked.png"), 0o600);
+    chmodSync(at("locked.wav"), 0o600);
+  },
+});
+
+// `readUsageText`: a private session, reused by the next read; an empty answer is null; an error is the failure text.
+const usageRead = (c: Ctx, prompt: string) =>
+  quiet(c.sessionSettings("codebot/usageText", { prompt }, () => runCauseEffect(c.client.readUsageText("m", prompt)).then((text) => ({ text }))));
+await run({
+  name: "usage-text",
+  script: settings,
+  agent: {
+    newResult: listed,
+    promptSeq: [
+      { updates: [{ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "  5 of " } }, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "hmm" } }, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "10 left\n" } }] },
+      {},
+      { error: { code: -32603, message: "usage broke" } },
+      { updates: [{ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "back" } }] },
+    ],
+  },
+  run: async (c) => {
+    await init(c);
+    await usageRead(c, "/usage");
+    await usageRead(c, "/usage");
+    await usageRead(c, "/usage");
+    await usageRead(c, "/usage again");
+  },
+});
+await run({
+  name: "usage-text-signed-out",
+  script: settings,
+  agent: { newResult: listed, newErrors: [{ code: -32000, message: "Authentication required" }] },
+  run: async (c) => {
+    await init(c);
+    await usageRead(c, "/usage");
+  },
+});
+
 const bridgeTools = [{ type: "namespace", name: "codebot", tools: [{ type: "function", name: "echo", inputSchema: { type: "object" } }] }];
 const choices = [{ optionId: "yes", name: "Yes", kind: "allow_once" }, { optionId: "no", name: "No", kind: "reject_once" }];
 await run({
@@ -684,6 +748,81 @@ await run({
     }
   },
 });
+
+// ---- idle release: the 5 minute timer is shortened to 400 ms for the scenarios that follow ----
+const realSetTimeout = globalThis.setTimeout;
+let shortIdle = false;
+(globalThis as { setTimeout: unknown }).setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) =>
+  realSetTimeout(fn, shortIdle && ms === 5 * 60_000 ? 400 : ms, ...rest)) as typeof setTimeout;
+const pause = (ms: number) => new Promise((resolve) => realSetTimeout(resolve, ms));
+const closable = { loadSession: true, sessionCapabilities: { close: {} } };
+const releaseIdle = (c: Ctx) => c.sessionSettings("codebot/releaseIdle", {}, () => runCauseEffect(c.client.releaseIdleThreads()).then(() => ({})));
+await run({
+  name: "idle-release",
+  script: settings,
+  agent: { newResult: listed, capabilities: closable, prompts: { "*": ok() } },
+  run: async (c) => {
+    shortIdle = true;
+    await init(c);
+    const thread = await start(c, { developerInstructions: "be brief" });
+    await turn(c, thread, {}, "one");
+    await done(c, 1);
+    await pause(1200);
+    await c.request("turn/interrupt", { threadId: thread });
+    await c.sessionSettings("codebot/sessionSettings/read", { threadId: thread }, () => runCauseEffect(c.client.readSessionSettings(thread)) as Promise<unknown>);
+    await turn(c, thread, {}, "two after release");
+    await done(c, 2);
+    await releaseIdle(c);
+    await pause(200);
+    await turn(c, thread, {}, "three after forced release");
+    await done(c, 3);
+    await c.sessionSettings("codebot/releaseThread", { threadId: thread }, () => runCauseEffect(c.client.releaseThread(thread)).then(() => ({})));
+    shortIdle = false;
+  },
+});
+await run({
+  name: "idle-limit",
+  script: settings,
+  agent: { newResult: listed, capabilities: closable, prompts: { "*": ok() } },
+  run: async (c) => {
+    shortIdle = false;
+    await init(c);
+    const first = await start(c);
+    const second = await start(c);
+    await turn(c, first, {}, "a1");
+    await done(c, 1);
+    await turn(c, second, {}, "b1");
+    await done(c, 2);
+    await pause(200);
+    await turn(c, first, {}, "a2 wakes the first");
+    await done(c, 3);
+    await pause(200);
+    await c.sessionSettings("codebot/releaseThread", { threadId: first }, () => runCauseEffect(c.client.releaseThread(first)).then(() => ({})));
+    await c.sessionSettings("codebot/releaseThread", { threadId: second }, () => runCauseEffect(c.client.releaseThread(second)).then(() => ({})));
+  },
+});
+await run({
+  name: "idle-reload-note",
+  script: settings,
+  flavor: { ...customAgentFlavor("fake"), restartNoticeOnReload: true },
+  agent: { newResult: listed, capabilities: closable, prompts: { "*": ok() } },
+  run: async (c) => {
+    await init(c);
+    const thread = await start(c);
+    await turn(c, thread, {}, "one");
+    await done(c, 1);
+    await releaseIdle(c);
+    await pause(200);
+    await turn(c, thread, {}, "/help after release");
+    await done(c, 2);
+    await turn(c, thread, {}, "three keeps the note for the first prompt");
+    await done(c, 3);
+    await turn(c, thread, {}, "four");
+    await done(c, 4);
+    await c.sessionSettings("codebot/releaseThread", { threadId: thread }, () => runCauseEffect(c.client.releaseThread(thread)).then(() => ({})));
+  },
+});
+shortIdle = false;
 
 await run({
   name: "computer-use-change",

@@ -98,6 +98,14 @@ pub struct FacadeOptions {
     /// Emit `codebot/historyTurn` (the finished turn's items) before each `turn/completed`, so the app can
     /// persist the turn (`history.append` of the TS client).
     pub record_history: bool,
+    /// `ACP_SESSION_IDLE_RELEASE_MS`: an idle thread is released (its session closed, reopened on the next use) after this.
+    pub idle_release: Duration,
+    /// `ACP_IDLE_SESSION_LIMIT`: idle threads kept open beyond the timer; the older ones are released when a thread turns idle.
+    pub idle_limit: usize,
+    /// `requestTimeoutMs`: the longest a usage read (`readUsageText`) may take.
+    pub request_timeout: Duration,
+    /// The flavor's `sessionMeta`, sent as `_meta` with the private usage session.
+    pub session_meta: Option<Value>,
 }
 
 impl Default for FacadeOptions {
@@ -118,6 +126,10 @@ impl Default for FacadeOptions {
             authenticate: None,
             flavor_overrides: Vec::new(),
             record_history: false,
+            idle_release: Duration::from_secs(5 * 60),
+            idle_limit: 1,
+            request_timeout: Duration::from_secs(30),
+            session_meta: None,
         }
     }
 }
@@ -147,6 +159,9 @@ pub struct OpenParams {
 #[derive(Debug, Clone, Default)]
 pub struct TurnParams {
     pub blocks: Value,
+    /// `input` items to turn into `blocks` after the settings were written (a file that cannot be read then
+    /// fails the turn after the settings update, like the TS client).
+    pub input: Option<Vec<Value>>,
     pub model: Option<String>,
     pub effort: Option<String>,
     /// `sessionSettings`: config id to value.
@@ -193,6 +208,20 @@ struct Thread {
     computer_use_off: bool,
     /// `startedAt` (seconds) of the running turn.
     started_at: f64,
+    /// How the thread was opened (without model and effort): what a release keeps to open it again.
+    open: OpenParams,
+    /// `idleSince`: order in which threads turned idle (0 = never used since it was opened).
+    idle_since: u64,
+    /// `idleRelease`: the timer that releases the thread when it stays idle.
+    idle_timer: Option<tokio::task::AbortHandle>,
+}
+
+/// A thread released while idle (`IdleThreadPool` snapshot): enough to open the session again.
+struct Released {
+    open: OpenParams,
+    sent: Option<String>,
+    context_used: Option<f64>,
+    prompts_since: u32,
 }
 
 enum Pending {
@@ -229,6 +258,16 @@ struct Inner {
     /// `#lastTurnStartedAt`: turn start times rise by at least a millisecond.
     last_turn_started: Mutex<f64>,
     prompt_timeout: Duration,
+    /// Session of `readUsageText` (`#privateSession`) and the answer text it collects (`#privateAnswer`).
+    private_session: Mutex<Option<String>>,
+    private_answer: Mutex<Option<Vec<String>>>,
+    private_lock: tokio::sync::Mutex<()>,
+    /// Threads released while idle, and the lock that lets one wake reopen a thread.
+    released: Mutex<HashMap<String, Released>>,
+    wake_lock: tokio::sync::Mutex<()>,
+    idle_order: AtomicU64,
+    /// `idleStoppedSessions`: sessions stopped while idle; their next prompt starts with the reload note.
+    idle_stopped: Mutex<HashSet<String>>,
 }
 
 #[derive(Clone)]
@@ -300,6 +339,13 @@ impl AcpFacade {
             next_request: AtomicU64::new(1),
             last_turn_started: Mutex::new(0.0),
             prompt_timeout: Duration::from_secs(60 * 60),
+            private_session: Mutex::new(None),
+            private_answer: Mutex::new(None),
+            private_lock: tokio::sync::Mutex::new(()),
+            released: Mutex::new(HashMap::new()),
+            wake_lock: tokio::sync::Mutex::new(()),
+            idle_order: AtomicU64::new(1),
+            idle_stopped: Mutex::new(HashSet::new()),
         });
         let facade = AcpFacade { inner };
         facade.pump(events, barrier_rx);
@@ -383,6 +429,17 @@ impl AcpFacade {
     fn handle(&self, event: AcpEvent) {
         match event {
             AcpEvent::Update { session_id, update } => {
+                if self.inner.private_session.lock().unwrap().as_deref() == Some(session_id.as_str()) {
+                    // The usage read's own session: only its answer text counts (`#sessionUpdate`).
+                    if update.get("sessionUpdate").and_then(Value::as_str) == Some("agent_message_chunk")
+                        && update.pointer("/content/type").and_then(Value::as_str) == Some("text")
+                        && let (Some(answer), Some(text)) =
+                            (self.inner.private_answer.lock().unwrap().as_mut(), update.pointer("/content/text").and_then(Value::as_str))
+                    {
+                        answer.push(text.to_string());
+                    }
+                    return;
+                }
                 if let Some(replay) = self.inner.replays.lock().unwrap().get_mut(&session_id) {
                     let fragments = replay.state.update(&session_id, &update);
                     replay.fragments.extend(fragments);
@@ -872,10 +929,69 @@ impl AcpFacade {
 
     /// End the agent process and forget the threads.
     pub async fn stop(&self) {
+        *self.inner.private_session.lock().unwrap() = None;
         self.inner.client.stop().await;
-        self.inner.threads.lock().unwrap().clear();
+        for thread in self.inner.threads.lock().unwrap().drain().map(|(_, thread)| thread) {
+            if let Some(timer) = thread.lock().unwrap().idle_timer.take() {
+                timer.abort();
+            }
+        }
+        self.inner.released.lock().unwrap().clear();
         self.inner.pending.lock().unwrap().clear();
         *self.inner.initialization.lock().unwrap() = None;
+    }
+
+    /// `readUsageText`: ask the agent `prompt` in a private session (not a thread of the app) and return its
+    /// answer text, trimmed; `None` while signed out or when the agent said nothing. The app redacts the text.
+    pub async fn read_usage_text(&self, prompt: &str) -> Result<Option<String>, ClientError> {
+        if !self.inner.client.is_running() {
+            return Err(ClientError::NotRunning("ACP client is not running.".into()));
+        }
+        self.initialize().await?;
+        if !self.is_signed_in() {
+            return Ok(None);
+        }
+        let _permit = self.inner.private_lock.lock().await;
+        let timeout = self.inner.options.request_timeout;
+        let timeout_error = || RpcError::Timeout { provider: self.inner.label.clone(), method: "usage prompt".into() };
+        let answer = match tokio::time::timeout(timeout, self.private_prompt_once(prompt)).await {
+            Ok(result) => result?,
+            Err(_) => {
+                // The interrupted read drops its session and cancels it (`privatePrompt` onExit).
+                let session = self.inner.private_session.lock().unwrap().take();
+                *self.inner.private_answer.lock().unwrap() = None;
+                if let Some(session) = session {
+                    let _ = self.inner.client.cancel(&session);
+                }
+                return Err(timeout_error().into());
+            }
+        };
+        let text = answer.trim();
+        Ok((!text.is_empty()).then(|| text.to_string()))
+    }
+
+    async fn private_prompt_once(&self, text: &str) -> Result<String, ClientError> {
+        if self.inner.private_session.lock().unwrap().is_none() {
+            let mut params = json!({"cwd": self.inner.options.discovery_cwd, "mcpServers": []});
+            if let Some(meta) = &self.inner.options.session_meta {
+                params["_meta"] = meta.clone();
+            }
+            let created = self.inner.client.request("session/new", params).await?;
+            let id = created.get("sessionId").and_then(Value::as_str).unwrap_or("").to_string();
+            *self.inner.private_session.lock().unwrap() = Some(id);
+        }
+        let session = self.inner.private_session.lock().unwrap().clone().unwrap_or_default();
+        *self.inner.private_answer.lock().unwrap() = Some(Vec::new());
+        let result = self
+            .inner
+            .client
+            .request_with_timeout("session/prompt", json!({"sessionId": session, "prompt": [{"type": "text", "text": text}]}), self.inner.prompt_timeout)
+            .await;
+        // Updates sent before the answer are collected first.
+        self.settle().await;
+        let answer = self.inner.private_answer.lock().unwrap().take().unwrap_or_default();
+        result?;
+        Ok(answer.concat())
     }
 
     /// `model/list`: a fresh discovery while signed in, then the app's model list. An agent whose flavor
@@ -994,12 +1110,15 @@ impl AcpFacade {
             instructions: crate::acp_context::Instructions { text: open.developer_instructions.clone().unwrap_or_default(), ..Default::default() },
             computer_use_off: open.computer_use_off,
             started_at: 0.0,
+            open: OpenParams { model: None, effort: None, ..open.clone() },
+            idle_since: 0,
+            idle_timer: None,
         }))
     }
 
     fn register_thread(&self, id: &str, cwd: &str, response: &Value) {
         let thread = self.build_thread(cwd, response, &OpenParams::default());
-        self.inner.threads.lock().unwrap().insert(id.to_string(), thread);
+        self.add_thread(id, thread);
     }
 
     /// A failed open: the sign-in problems of the flavor sign the facade out (`authRequiredSignsOut`), and a
@@ -1047,7 +1166,7 @@ impl AcpFacade {
         };
         let thread = self.build_thread(&open.cwd, &response, open);
         self.apply_config(&thread, &id, open.model.as_deref(), open.effort.as_deref(), false).await?;
-        self.inner.threads.lock().unwrap().insert(id.clone(), thread);
+        self.add_thread(&id, thread);
         Ok(id)
     }
 
@@ -1093,6 +1212,9 @@ impl AcpFacade {
     /// The answer (also an error) is not waited for longer than a normal request.
     async fn close_thread(&self, thread_id: &str) {
         let removed = self.inner.threads.lock().unwrap().remove(thread_id);
+        if let Some(thread) = &removed {
+            self.note_idle_stop(thread_id, thread);
+        }
         if removed.is_none() || !self.inner.client.is_running() {
             return;
         }
@@ -1105,8 +1227,152 @@ impl AcpFacade {
 
     /// `releaseThread`: the app is done with the thread; its turn context and session go.
     pub async fn release_thread(&self, thread_id: &str) {
+        self.inner.released.lock().unwrap().remove(thread_id);
         self.inner.contexts.lock().unwrap().remove(thread_id);
         self.close_thread(thread_id).await;
+        self.inner.idle_stopped.lock().unwrap().remove(thread_id);
+    }
+
+    // ----- idle release (`IdleThreadPool`) -----
+
+    /// `#closesSessions`.
+    fn closes_sessions(&self) -> bool {
+        self.capability(&["agentCapabilities", "sessionCapabilities", "close"]).is_some_and(|close| close != json!(false))
+    }
+
+    /// `IdleThreadPool.add`: the thread is held now; an idle one that is never used is released after the timeout.
+    fn add_thread(&self, id: &str, thread: Arc<Mutex<Thread>>) {
+        self.inner.threads.lock().unwrap().insert(id.to_string(), thread);
+        self.inner.released.lock().unwrap().remove(id);
+        self.arm(id);
+    }
+
+    /// `#arm`: start the release timer of an idle thread (only when the agent can load and close sessions).
+    fn arm(&self, id: &str) {
+        let Some(thread) = self.thread(id) else { return };
+        let mut guard = thread.lock().unwrap();
+        if let Some(timer) = guard.idle_timer.take() {
+            timer.abort();
+        }
+        if !(self.loads_sessions() && self.closes_sessions()) {
+            return;
+        }
+        let facade = self.clone();
+        let (key, held) = (id.to_string(), thread.clone());
+        let after = self.inner.options.idle_release;
+        guard.idle_timer = Some(
+            tokio::spawn(async move {
+                tokio::time::sleep(after).await;
+                {
+                    let mut guard = held.lock().unwrap();
+                    guard.idle_timer = None;
+                    if guard.mapper.is_some() || guard.opening {
+                        return;
+                    }
+                }
+                if facade.thread(&key).is_some_and(|current| Arc::ptr_eq(&current, &held)) {
+                    facade.release_idle_thread(&key);
+                }
+            })
+            .abort_handle(),
+        );
+    }
+
+    /// `holdForTurn`: a running turn keeps the thread.
+    fn hold_for_turn(guard: &mut Thread) {
+        if let Some(timer) = guard.idle_timer.take() {
+            timer.abort();
+        }
+    }
+
+    /// `markIdle`: the thread finished its work; the oldest idle threads beyond the limit are released.
+    fn mark_idle(&self, id: &str) {
+        let Some(thread) = self.thread(id) else { return };
+        thread.lock().unwrap().idle_since = self.inner.idle_order.fetch_add(1, Ordering::SeqCst);
+        self.arm(id);
+        self.release_idle_over(self.inner.options.idle_limit);
+    }
+
+    fn release_idle_over(&self, limit: usize) {
+        let mut idle: Vec<(u64, String)> = self
+            .inner
+            .threads
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|(id, thread)| {
+                let guard = thread.lock().unwrap();
+                (guard.idle_timer.is_some() && guard.idle_since > 0 && guard.mapper.is_none() && !guard.opening).then(|| (guard.idle_since, id.clone()))
+            })
+            .collect();
+        idle.sort();
+        let count = idle.len().saturating_sub(limit);
+        for (_, id) in idle.into_iter().take(count) {
+            self.release_idle_thread(&id);
+        }
+    }
+
+    /// `releaseIdleThreads`: every idle thread whose timer runs is released now.
+    pub fn release_idle_threads(&self) {
+        self.release_idle_over(0);
+    }
+
+    /// `#release`: keep what a reopen needs, forget the thread and close its session without waiting for the answer.
+    fn release_idle_thread(&self, id: &str) {
+        let Some(thread) = self.inner.threads.lock().unwrap().remove(id) else { return };
+        let (open, sent, context_used, prompts_since) = {
+            let mut guard = thread.lock().unwrap();
+            Self::hold_for_turn(&mut guard);
+            (guard.open.clone(), guard.instructions.sent.clone(), guard.context_used, guard.instructions.prompts_since)
+        };
+        self.note_idle_stop(id, &thread);
+        self.inner.released.lock().unwrap().insert(id.to_string(), Released { open, sent, context_used, prompts_since });
+        if self.inner.client.is_running() {
+            let mut params = json!({"sessionId": id});
+            if let Some(extra) = self.forced_close().as_object() {
+                params.as_object_mut().unwrap().extend(extra.clone());
+            }
+            if let Ok(reply) = self.inner.client.send_request("session/close", params) {
+                tokio::spawn(async move {
+                    let _ = tokio::time::timeout(Duration::from_secs(30), reply).await;
+                });
+            }
+        }
+    }
+
+    /// `#noteIdleStop`: a flavor that restarts its server on reload tells the model about it with the next prompt.
+    fn note_idle_stop(&self, id: &str, thread: &Arc<Mutex<Thread>>) {
+        if self.flag("restartNoticeOnReload") != json!(true) || thread.lock().unwrap().mapper.is_some() {
+            return;
+        }
+        self.inner.idle_stopped.lock().unwrap().insert(id.to_string());
+    }
+
+    /// `IdleThreadPool.wake`: a released thread is opened again before it is used.
+    async fn wake(&self, thread_id: &str) -> Result<(), ClientError> {
+        let known = |facade: &Self| facade.inner.released.lock().unwrap().contains_key(thread_id) && facade.thread(thread_id).is_none();
+        if !known(self) {
+            return Ok(());
+        }
+        let _one_at_a_time = self.inner.wake_lock.lock().await;
+        if !known(self) {
+            return Ok(());
+        }
+        let (open, kept) = {
+            let released = self.inner.released.lock().unwrap();
+            let Some(held) = released.get(thread_id) else { return Ok(()) };
+            (held.open.clone(), (held.sent.clone(), held.context_used, held.prompts_since))
+        };
+        self.thread_resume(thread_id, &open).await?;
+        if self.flag("reopenKeepsPrompts") == json!(true)
+            && let Some(thread) = self.thread(thread_id)
+        {
+            let mut guard = thread.lock().unwrap();
+            guard.instructions.sent = kept.0;
+            guard.context_used = kept.1;
+            guard.instructions.prompts_since = kept.2;
+        }
+        Ok(())
     }
 
     async fn restore(&self, thread_id: &str, open: &OpenParams) -> Result<Value, ClientError> {
@@ -1175,6 +1441,7 @@ impl AcpFacade {
 
     /// `turn/start`: settings first (model, effort, session settings), then the prompt.
     pub async fn turn_start_with(&self, thread_id: &str, params: TurnParams) -> Result<String, ClientError> {
+        self.wake(thread_id).await?;
         let thread = self.thread(thread_id).ok_or_else(|| ClientError::NotRunning(format!("Unknown ACP session: {thread_id}")))?;
         {
             let mut guard = thread.lock().unwrap();
@@ -1186,7 +1453,37 @@ impl AcpFacade {
         let prepared = self.apply_turn_settings(&thread, thread_id, &params).await;
         if let Err(error) = prepared {
             thread.lock().unwrap().opening = false;
+            self.arm(thread_id);
             return Err(error);
+        }
+        let mut params = params;
+        if let Some(items) = params.input.take() {
+            match self.blocks_for(&items) {
+                Ok(blocks) => params.blocks = blocks,
+                Err(error) => {
+                    // The TS client already announced the settings when it reads the attachments.
+                    let announced = {
+                        let mut guard = thread.lock().unwrap();
+                        guard.opening = false;
+                        TurnMapper::new(TurnOptions {
+                            thread_id: thread_id.to_string(),
+                            turn_id: String::new(),
+                            flavor: self.inner.flavor,
+                            label: self.inner.label.clone(),
+                            config_options: guard.config_options.clone(),
+                            context_used: guard.context_used,
+                            answer_optional: false,
+                        })
+                        .start()
+                        .into_iter()
+                        .take(1)
+                        .collect::<Vec<_>>()
+                    };
+                    self.emit_all(announced);
+                    self.arm(thread_id);
+                    return Err(error);
+                }
+            }
         }
         let turn_id = params.turn_id.clone().unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         let (start, reply) = {
@@ -1212,6 +1509,7 @@ impl AcpFacade {
             let prompt = json!({"sessionId": thread_id, "prompt": blocks});
             let reply = self.inner.client.send_request("session/prompt", prompt)?;
             guard.mapper = Some(mapper);
+            Self::hold_for_turn(&mut guard);
             guard.last_activity = Instant::now();
             guard.steer_replies.clear();
             (start, reply)
@@ -1234,7 +1532,8 @@ impl AcpFacade {
             .is_some_and(crate::acp_context::is_slash_command);
         let mut contexts = self.inner.contexts.lock().unwrap();
         let context = contexts.entry(thread_id.to_string()).or_default();
-        let prefix = crate::acp_context::prompt_prefix(&mut thread.instructions, context, command, thread.context_used, false);
+        let reload = !command && self.inner.idle_stopped.lock().unwrap().remove(thread_id);
+        let prefix = crate::acp_context::prompt_prefix(&mut thread.instructions, context, command, thread.context_used, reload);
         let mut all: Vec<Value> = prefix.into_iter().map(|text| json!({"type": "text", "text": text})).collect();
         all.extend(blocks.as_array().cloned().unwrap_or_default());
         Value::Array(all)
@@ -1312,6 +1611,8 @@ impl AcpFacade {
             self.emit(FacadeEvent::Exit { message: text::with_provider(text::ACP_SIGN_IN_LOST, &self.inner.label), detail: None });
             let facade = self.clone();
             tokio::spawn(async move { facade.stop().await });
+        } else {
+            self.mark_idle(&session);
         }
     }
 
@@ -1322,6 +1623,9 @@ impl AcpFacade {
 
     /// `turn/interrupt`: stop the running turn of `thread_id`.
     pub fn turn_interrupt(&self, thread_id: &str) -> Result<(), ClientError> {
+        if self.inner.released.lock().unwrap().contains_key(thread_id) && self.thread(thread_id).is_none() {
+            return Ok(());
+        }
         if let Some(thread) = self.thread(thread_id)
             && let Some(mapper) = thread.lock().unwrap().mapper.as_mut()
         {
@@ -1457,7 +1761,8 @@ impl AcpFacade {
                     .turn_start_with(
                         &thread,
                         TurnParams {
-                            blocks: self.blocks_for(&input())?,
+                            blocks: Value::Null,
+                            input: Some(input()),
                             model: text_of("model").filter(|m| !m.is_empty()),
                             effort: text_of("effort").filter(|m| !m.is_empty()),
                             session_settings: params.get("sessionSettings").and_then(Value::as_object).cloned(),
@@ -1476,8 +1781,12 @@ impl AcpFacade {
                 self.turn_interrupt(&required("threadId")?)?;
                 Ok(json!({}))
             }
-            "codebot/sessionSettings/read" => self.session_settings_read(&required("threadId")?),
+            "codebot/sessionSettings/read" => {
+                self.wake(&required("threadId")?).await?;
+                self.session_settings_read(&required("threadId")?)
+            }
             "codebot/sessionSettings/set" => {
+                self.wake(&required("threadId")?).await?;
                 let value = params.get("value").cloned().unwrap_or(Value::Null);
                 self.session_setting_set(&required("threadId")?, &required("configId")?, &value).await
             }
@@ -1509,6 +1818,14 @@ impl AcpFacade {
                         }).collect::<Vec<_>>(),
                     }),
                 })
+            }
+            "codebot/releaseIdle" => {
+                self.release_idle_threads();
+                Ok(json!({}))
+            }
+            "codebot/usageText" => {
+                let text = self.read_usage_text(&required("prompt")?).await?;
+                Ok(json!({"text": text}))
             }
             "codebot/releaseThread" => {
                 self.release_thread(&required("threadId")?).await;

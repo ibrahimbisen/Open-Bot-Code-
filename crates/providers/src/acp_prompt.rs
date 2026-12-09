@@ -59,13 +59,31 @@ pub fn mime_type_for_name(name: &str) -> &'static str {
     }
 }
 
-fn io_failure(error: &std::io::Error, path: &str) -> String {
-    let code = match error.kind() {
-        std::io::ErrorKind::NotFound => "ENOENT: no such file or directory",
-        std::io::ErrorKind::PermissionDenied => "EACCES: permission denied",
+/// Node's text of a failed file call: `<CODE>: <message>, <syscall> '<path>'` (`readFile` and `stat` errors).
+/// `open` and `stat` name the path; a failed `read` (a directory) does not.
+fn io_failure(error: &std::io::Error, syscall: &str, path: &str) -> String {
+    use std::io::ErrorKind;
+    let code = match (error.kind(), error.raw_os_error()) {
+        (_, Some(1)) => "EPERM: operation not permitted",
+        (ErrorKind::NotFound, _) => "ENOENT: no such file or directory",
+        (ErrorKind::PermissionDenied, _) => "EACCES: permission denied",
+        (ErrorKind::IsADirectory, _) => "EISDIR: illegal operation on a directory",
+        (ErrorKind::NotADirectory, _) => "ENOTDIR: not a directory",
+        (ErrorKind::InvalidFilename, _) => "ENAMETOOLONG: name too long",
+        (_, Some(24)) => "EMFILE: too many open files",
+        (_, Some(23)) => "ENFILE: file table overflow",
         _ => "EIO: i/o error",
     };
-    format!("{code}, open '{path}'")
+    if syscall == "read" { format!("{code}, read") } else { format!("{code}, {syscall} '{path}'") }
+}
+
+/// `readFile(path)`: opening and reading fail with different syscalls in the message.
+fn read_file(path: &str) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path).map_err(|e| io_failure(&e, "open", path))?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).map_err(|e| io_failure(&e, "read", path))?;
+    Ok(bytes)
 }
 
 /// The ACP `prompt` blocks for the `input` items of a `turn/start` or `turn/steer`.
@@ -89,12 +107,12 @@ pub fn prompt_blocks(input: &[Value], media: &PromptMedia) -> Result<Vec<Value>,
                 if !media.accepts_audio || !mime.starts_with("audio/") {
                     continue;
                 }
-                let size = std::fs::metadata(path).map_err(|e| io_failure(&e, path))?.len() as usize;
+                let size = std::fs::metadata(path).map_err(|e| io_failure(&e, "stat", path))?.len() as usize;
                 let base64_bytes = size.div_ceil(3) * 4;
                 if audio_bytes + base64_bytes > AUDIO_BASE64_BYTES || media_bytes + base64_bytes > media.base64_bytes {
                     continue;
                 }
-                let data = STANDARD.encode(std::fs::read(path).map_err(|e| io_failure(&e, path))?);
+                let data = STANDARD.encode(read_file(path)?);
                 audio_bytes += data.len();
                 media_bytes += data.len();
                 blocks.push(json!({"type": "audio", "data": data, "mimeType": mime}));
@@ -108,7 +126,7 @@ pub fn prompt_blocks(input: &[Value], media: &PromptMedia) -> Result<Vec<Value>,
                         _ => None,
                     }
                 } else {
-                    let bytes = std::fs::read(path).map_err(|e| io_failure(&e, path))?;
+                    let bytes = read_file(path)?;
                     Some((STANDARD.encode(bytes), mime_type_for_name(path).to_string()))
                 };
                 match image {

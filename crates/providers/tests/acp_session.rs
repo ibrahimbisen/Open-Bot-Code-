@@ -42,7 +42,7 @@ impl Run {
             Ok(result) => json!({"method": method, "ok": true, "result": result}),
             Err(error) => json!({"method": method, "ok": false, "error": error.to_string()}),
         };
-        if method.starts_with("codebot/sessionSettings") || method == "codebot/releaseThread" {
+        if method.starts_with("codebot/sessionSettings") || matches!(method, "codebot/releaseThread" | "codebot/releaseIdle" | "codebot/usageText") {
             // The recorder keeps the arguments of these client methods next to the method name.
             let mut with = json!({"method": method, "params": params});
             with.as_object_mut().unwrap().extend(answer.as_object().unwrap().iter().filter(|(k, _)| *k != "method").map(|(k, v)| (k.clone(), v.clone())));
@@ -691,4 +691,123 @@ async fn finish_without_results(mut run: Run, agent: tokio::task::JoinHandle<()>
     tokio::time::sleep(Duration::from_millis(100)).await;
     run.drain();
     agent.await.expect("the recorded exchange did not complete");
+}
+
+// ---- usage text, attachments that cannot be read, idle release ----
+
+async fn usage(name: &str, prompts: &[&str]) {
+    let (mut run, agent) = open_scenario(name, custom_agent_flavor("fake"), options()).await;
+    for prompt in prompts {
+        run.call("codebot/usageText", json!({"prompt": prompt})).await;
+    }
+    finish(name, run, agent).await;
+}
+
+#[tokio::test]
+async fn usage_text_is_read_in_a_private_session_and_trimmed() {
+    usage("usage-text", &["/usage", "/usage", "/usage", "/usage again"]).await;
+}
+
+#[tokio::test]
+async fn usage_text_of_a_signed_out_agent_is_null() {
+    usage("usage-text-signed-out", &["/usage"]).await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn unreadable_attachments_fail_with_the_texts_of_node() {
+    use std::os::unix::fs::PermissionsExt;
+    let (mut run, agent) = open_scenario("attachment-errors", custom_agent_flavor("fake"), options()).await;
+    let dir = std::env::temp_dir().join(format!("acp-attach-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let at = |name: &str| dir.join(name).to_string_lossy().to_string();
+    for name in ["locked.png", "locked.wav", "plain.txt"] {
+        std::fs::write(at(name), "x").unwrap();
+    }
+    for name in ["locked.png", "locked.wav"] {
+        std::fs::set_permissions(at(name), std::fs::Permissions::from_mode(0o000)).unwrap();
+    }
+    std::fs::create_dir(at("folder.png")).unwrap();
+    std::fs::create_dir(at("folder.wav")).unwrap();
+    let thread = start(&mut run, json!({})).await;
+    let items = [
+        json!({"type": "localImage", "path": at("missing.png")}),
+        json!({"type": "localImage", "path": at("folder.png")}),
+        json!({"type": "localImage", "path": at("locked.png")}),
+        json!({"type": "localImage", "path": format!("{}/inside.png", at("plain.txt"))}),
+        json!({"type": "mention", "name": "m", "path": at("missing.wav")}),
+        json!({"type": "mention", "name": "m", "path": at("locked.wav")}),
+        json!({"type": "mention", "name": "m", "path": at("folder.wav")}),
+    ];
+    for item in items {
+        run.call("turn/start", json!({"threadId": thread, "input": [{"type": "text", "text": "x", "text_elements": []}, item]})).await;
+    }
+    // The agent is root-free here; the files are only opened by the facade.
+    for name in ["locked.png", "locked.wav"] {
+        let _ = std::fs::set_permissions(at(name), std::fs::Permissions::from_mode(0o600));
+    }
+    let shown = dir.to_string_lossy().to_string();
+    run.results = run.results.into_iter().map(|r| serde_json::from_str(&r.to_string().replace(&shown, "/w")).unwrap()).collect();
+    let _ = std::fs::remove_dir_all(&dir);
+    finish("attachment-errors", run, agent).await;
+}
+
+fn idle_options(extra: Vec<(String, Value)>) -> FacadeOptions {
+    FacadeOptions { idle_release: Duration::from_millis(400), flavor_overrides: extra, ..options() }
+}
+
+#[tokio::test]
+async fn an_idle_thread_is_released_after_the_timeout_and_opened_again_on_use() {
+    let (mut run, agent) = open_scenario("idle-release", custom_agent_flavor("fake"), idle_options(Vec::new())).await;
+    let thread = start(&mut run, json!({"developerInstructions": "be brief"})).await;
+    turn(&mut run, &thread, json!({}), "one").await;
+    run.done(1).await;
+    tokio::time::sleep(Duration::from_millis(1200)).await;
+    run.call("turn/interrupt", json!({"threadId": thread})).await;
+    run.call("codebot/sessionSettings/read", json!({"threadId": thread})).await;
+    turn(&mut run, &thread, json!({}), "two after release").await;
+    run.done(2).await;
+    run.call("codebot/releaseIdle", json!({})).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    turn(&mut run, &thread, json!({}), "three after forced release").await;
+    run.done(3).await;
+    run.call("codebot/releaseThread", json!({"threadId": thread})).await;
+    finish("idle-release", run, agent).await;
+}
+
+#[tokio::test]
+async fn the_older_idle_thread_is_released_when_another_turns_idle() {
+    let (mut run, agent) = open_scenario("idle-limit", custom_agent_flavor("fake"), options()).await;
+    let first = start(&mut run, json!({})).await;
+    let second = start(&mut run, json!({})).await;
+    turn(&mut run, &first, json!({}), "a1").await;
+    run.done(1).await;
+    turn(&mut run, &second, json!({}), "b1").await;
+    run.done(2).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    turn(&mut run, &first, json!({}), "a2 wakes the first").await;
+    run.done(3).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    run.call("codebot/releaseThread", json!({"threadId": first})).await;
+    run.call("codebot/releaseThread", json!({"threadId": second})).await;
+    finish("idle-limit", run, agent).await;
+}
+
+#[tokio::test]
+async fn a_restart_notice_flavor_tells_the_model_about_the_idle_stop_once() {
+    let options = idle_options(vec![("restartNoticeOnReload".into(), json!(true))]);
+    let (mut run, agent) = open_scenario("idle-reload-note", custom_agent_flavor("fake"), options).await;
+    let thread = start(&mut run, json!({})).await;
+    turn(&mut run, &thread, json!({}), "one").await;
+    run.done(1).await;
+    run.call("codebot/releaseIdle", json!({})).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    turn(&mut run, &thread, json!({}), "/help after release").await;
+    run.done(2).await;
+    turn(&mut run, &thread, json!({}), "three keeps the note for the first prompt").await;
+    run.done(3).await;
+    turn(&mut run, &thread, json!({}), "four").await;
+    run.done(4).await;
+    run.call("codebot/releaseThread", json!({"threadId": thread})).await;
+    finish("idle-reload-note", run, agent).await;
 }

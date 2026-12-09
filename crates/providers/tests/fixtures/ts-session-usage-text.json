@@ -1,0 +1,48 @@
+{
+ "events": [],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "codebot/usageText",
+   "params": {
+    "prompt": "/usage"
+   },
+   "ok": true,
+   "result": {
+    "text": "5 of 10 left"
+   }
+  },
+  {
+   "method": "codebot/usageText",
+   "params": {
+    "prompt": "/usage"
+   },
+   "ok": true,
+   "result": {
+    "text": null
+   }
+  },
+  {
+   "method": "codebot/usageText",
+   "params": {
+    "prompt": "/usage"
+   },
+   "ok": false,
+   "error": "usage broke"
+  },
+  {
+   "method": "codebot/usageText",
+   "params": {
+    "prompt": "/usage again"
+   },
+   "ok": true,
+   "result": {
+    "text": "back"
+   }
+  }
+ ]
+}

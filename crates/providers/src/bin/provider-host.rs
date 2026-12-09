@@ -193,6 +193,8 @@ fn open(params: &Value, clients: &Clients, out: &Out) -> Result<Value, Value> {
                 account: params.get("account").filter(|v| v.is_object()).cloned(),
                 authenticate: Some(text(params, "authenticate")).filter(|m| !m.is_empty()).map(str::to_owned),
                 record_history: params.get("recordHistory").and_then(Value::as_bool).unwrap_or(false),
+                request_timeout: timeout,
+                idle_release: params.get("idleReleaseMs").and_then(Value::as_u64).map(Duration::from_millis).unwrap_or(FacadeOptions::default().idle_release),
                 label,
                 ..FacadeOptions::default()
             };

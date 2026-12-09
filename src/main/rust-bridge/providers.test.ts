@@ -402,6 +402,32 @@ describe("rust providers adapter", () => {
     expect(diagnostics[0]).toContain("ACP history persistence failed");
   });
 
+  it("reads the usage text through the host, redacted and trimmed, and null when empty or not running", async () => {
+    const secret = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789";
+    let answer = `  used 5 ${secret} \n`;
+    const { host, calls } = fakeHost((_op, params) => (params.method === "codebot/usageText" ? { text: answer } : {}));
+    const client = new RustAcpFacadeClient(host, facadeOptions);
+    const failure = await Effect.runPromise(Effect.flip(client.readUsageText("m", "/usage")));
+    expect((failure.cause as Error).message).toBe("ACP client is not running.");
+    client.start();
+    const text = await Effect.runPromise(client.readUsageText("m", "/usage"));
+    expect(text).toContain("used 5");
+    expect(text).not.toContain(secret);
+    expect(calls.find((call) => call.params.method === "codebot/usageText")!.params.params).toEqual({ prompt: "/usage" });
+    answer = "   ";
+    expect(await Effect.runPromise(client.readUsageText("m", "/usage"))).toBeNull();
+  });
+
+  it("asks the host to release idle threads", async () => {
+    const { host, calls } = fakeHost(() => ({}));
+    const client = new RustAcpFacadeClient(host, facadeOptions);
+    await Effect.runPromise(client.releaseIdleThreads());
+    expect(calls.some((call) => call.params.method === "codebot/releaseIdle")).toBe(false);
+    client.start();
+    await Effect.runPromise(client.releaseIdleThreads());
+    expect(calls.some((call) => call.params.method === "codebot/releaseIdle")).toBe(true);
+  });
+
   it("reads history from the app's store first, then from the agent's replay", async () => {
     const { host, calls } = fakeHost((_op, params) =>
       params.method === "codebot/historyFragments"

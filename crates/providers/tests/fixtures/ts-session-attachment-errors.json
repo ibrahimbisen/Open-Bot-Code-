@@ -1,0 +1,111 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": false,
+   "error": "ENOENT: no such file or directory, open '/w/missing.png'"
+  },
+  {
+   "method": "turn/start",
+   "ok": false,
+   "error": "EISDIR: illegal operation on a directory, read"
+  },
+  {
+   "method": "turn/start",
+   "ok": false,
+   "error": "EACCES: permission denied, open '/w/locked.png'"
+  },
+  {
+   "method": "turn/start",
+   "ok": false,
+   "error": "ENOTDIR: not a directory, open '/w/plain.txt/inside.png'"
+  },
+  {
+   "method": "turn/start",
+   "ok": false,
+   "error": "ENOENT: no such file or directory, stat '/w/missing.wav'"
+  },
+  {
+   "method": "turn/start",
+   "ok": false,
+   "error": "EACCES: permission denied, open '/w/locked.wav'"
+  },
+  {
+   "method": "turn/start",
+   "ok": false,
+   "error": "EISDIR: illegal operation on a directory, read"
+  }
+ ]
+}
