@@ -111,6 +111,31 @@ pub const METHODS: &[&str] = &[
     "runtime:tasks.isStartedTask",
     "runtime:tasks.runPages",
     "runtime:tasks.branchFiles",
+    "runtime:usageLimitGate.failed",
+    "runtime:usageLimitGate.notOffered",
+    "runtime:usageLimitGate.reached",
+    "runtime:usageLimitGate.completed",
+    "runtime:usageLimitGate.accountReset",
+    "runtime:usageLimitGate.credentialChanged",
+    "runtime:usageLimitGate.retry",
+    "runtime:usageLimitGate.chosen",
+    "runtime:usageLimitGate.tryStarted",
+    "runtime:usageLimitGate.returnConfirmed",
+    "runtime:usageLimitGate.advance",
+    "runtime:usageLimitGate.readDone",
+    "runtime:usageLimitGate.dispose",
+    "runtime:usageLimitGate.mayDrain",
+    "runtime:usageLimitGate.passesOver",
+    "runtime:usageLimitGate.mayTry",
+    "runtime:usageLimitGate.isLimited",
+    "runtime:usageLimitGate.returnPending",
+    "runtime:usageLimitGate.isFailed",
+    "runtime:usageLimitGate.isSpent",
+    "runtime:usageLimitGate.failureKey",
+    "runtime:usageLimitGate.backupWaitEnd",
+    "runtime:usageLimitGate.limitedAgents",
+    "runtime:usageLimitGate.limitedModels",
+    "runtime:usageLimitGate.failedModels",
 ];
 
 pub struct RuntimeService {
@@ -120,6 +145,7 @@ pub struct RuntimeService {
 struct State {
     plan: PlanContinuation,
     budget: ContextBudget,
+    gate: crate::usage_limit_gate::UsageLimitGate,
 }
 
 impl Default for RuntimeService {
@@ -204,7 +230,7 @@ fn phase_name(phase: Phase) -> &'static str {
 
 impl RuntimeService {
     pub fn new() -> Self {
-        Self { state: Mutex::new(State { plan: PlanContinuation::new(AGENT_SERVICE_CONTINUATION_LIMIT), budget: ContextBudget::new() }) }
+        Self { state: Mutex::new(State { plan: PlanContinuation::new(AGENT_SERVICE_CONTINUATION_LIMIT), budget: ContextBudget::new(), gate: crate::usage_limit_gate::UsageLimitGate::new() }) }
     }
 
     /// Run one `runtime:*` request. `method` may include the `runtime:` prefix.
@@ -218,6 +244,7 @@ impl RuntimeService {
             "planContinuation" => plan_call(&mut state.plan, name, params),
             "contextBudget" => budget_call(&mut state.budget, name, params),
             "usage" => usage_call(name, params),
+            "usageLimitGate" => crate::usage_limit_gate::call(&mut state.gate, name, params),
             "queues" => crate::queues::call(name, params),
             "waits" => crate::waits::call(name, params),
             "tasks" => crate::tasks::call(name, params),

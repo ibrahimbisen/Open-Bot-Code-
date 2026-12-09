@@ -106,6 +106,8 @@ export interface InputItem {
   [key: string]: unknown;
 }
 
+export type UsageGateEffect = { h: string; [key: string]: unknown };
+
 /** `CodeBotToolResponse` as the Rust side builds it. */
 export interface TaskToolResponse {
   success: true;
@@ -291,6 +293,16 @@ export class RustRuntime {
     runPages: <M>(messages: readonly M[]): Promise<M[]> => this.#call("tasks.runPages", { messages }),
     branchFiles: <A>(messages: readonly { attachments?: readonly A[]; voiceRecording?: A | null }[]): Promise<A[]> =>
       this.#call("tasks.branchFiles", { messages }),
+  };
+
+  /**
+   * `UsageLimitGate` with an injected clock (see crates/runtime/src/usage_limit_gate.rs). Every call can carry `agents`
+   * (what the store lists) and `now` (ms). Answers `{ effects, result }`: apply `effects` (snapshot, drain, held,
+   * released, emit, read) in order; a `read` effect is answered with `readDone({ id, usage })`.
+   */
+  readonly usageLimitGate = {
+    call: <R = unknown>(name: string, params: Record<string, unknown>) =>
+      this.#call<{ effects: UsageGateEffect[]; result: R }>(`usageLimitGate.${name}`, params),
   };
 
   readonly usage = {

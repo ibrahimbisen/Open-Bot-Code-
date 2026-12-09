@@ -16,6 +16,7 @@ pub mod service;
 pub mod static_text;
 pub mod tasks;
 pub mod usage_collection;
+pub mod usage_limit_gate;
 pub mod usage_pricing;
 pub mod waits;
 #[cfg(feature = "rpc")]
