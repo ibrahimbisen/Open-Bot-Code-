@@ -4,7 +4,7 @@ edition.workspace = true
 version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Leaf domain services: skill install state, custom agents, Bitwarden CLI, local model servers, connectors"
+description = "Leaf domain services: skill install state and lock writes, custom agents, Bitwarden CLI, local model servers, connectors"
 
 [lib]
 name = "codebot_services"
@@ -15,14 +15,21 @@ workspace = true
 
 [dependencies]
 codebot-catalog = { path = "../catalog" }
+# The Electron safeStorage port and the app key file (`safe_storage`), for the secret cipher of the stores.
+codebot-os = { path = "../os" }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# preserve_order: the rewritten skills lock keeps the key order that JSON.parse and JSON.stringify give (the core
+# binary already gets this feature through other crates, so the tests now see the same maps as production);
+# float_roundtrip: JSON.parse rounds numbers exactly.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 serde_yaml_ng = "0.10"
 regex = "1"
 base64 = "0.22"
 sha2 = "0.10"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
+# Local model servers over HTTP (`model_server_http.rs`); already in Cargo.lock through other crates.
+ureq = "3.6"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]

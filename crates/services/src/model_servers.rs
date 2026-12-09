@@ -1,8 +1,8 @@
 //! Local model servers (Ollama, LM Studio, vLLM and other OpenAI-compatible servers): the readings the monitor shows
 //! (`src/main/local-model-servers/*`, `model-server-probe.ts` parsing). HTTP stays behind the `ServerReader` trait.
-//! Not ported: the monitor timers and watches (`monitor.ts` scheduling), the saved-server settings store, and a real
-//! HTTP reader (the host passes one; tests pass a script). Dates in `expires_at` use a strict ISO 8601 reader
-//! (JavaScript `Date.parse` accepts more shapes).
+//! The HTTP reader of the app is `model_server_http::HttpServerReader`; tests pass a script. Not ported: the monitor
+//! timers and watches (`monitor.ts` scheduling) and the saved-server settings store. Dates in `expires_at` use a strict
+//! ISO 8601 reader (JavaScript `Date.parse` accepts more shapes).
 use crate::js_len;
 use codebot_catalog::skills::js_trim;
 use serde_json::{Map, Value, json};
@@ -221,7 +221,7 @@ fn percent(value: f64) -> Option<f64> {
 }
 
 /// `Math.round`: halves go up.
-fn js_round(value: f64) -> f64 {
+pub(crate) fn js_round(value: f64) -> f64 {
     (value + 0.5).floor()
 }
 
@@ -683,8 +683,9 @@ pub struct ReadRequest<'a> {
     pub accept: &'a str,
 }
 
-/// How the host reads a URL: GET, no redirects, body limit, timeout (the TypeScript `readServer`).
-pub trait ServerReader {
+/// How the host reads a URL: GET, no redirects, body limit, timeout (the TypeScript `readServer`). A measurement reads
+/// several URLs at the same time, like the TypeScript code, so a reader must be usable from many threads.
+pub trait ServerReader: Sync {
     fn read(&self, request: &ReadRequest) -> Result<Answer, ReadFailure>;
 }
 
@@ -847,10 +848,14 @@ fn measure_models(target: &MeasureTarget, options: &MeasureOptions, reader: &dyn
         Some(Kind { kind: "vllm", version, loaded: Some(served), available: Some(models.len()), memory: None, metrics: vllm_metrics(&exported.body) })
     };
     let detect = || -> Kind {
-        let ollama_version = json_read("/api/version");
-        let ollama_tags = json_read("/api/tags");
-        let lm = lm_studio();
-        let vllm_version = json_read("/version");
+        // The four probes run at the same time (`Effect.all` with unbounded concurrency).
+        let (ollama_version, ollama_tags, lm, vllm_version) = std::thread::scope(|scope| {
+            let ollama_version = scope.spawn(|| json_read("/api/version"));
+            let ollama_tags = scope.spawn(|| json_read("/api/tags"));
+            let lm = scope.spawn(lm_studio);
+            let vllm_version = json_read("/version");
+            (joined(ollama_version), joined(ollama_tags), joined(lm), vllm_version)
+        });
         let version_text = ollama_version.as_ref().and_then(|a| version_of(&a.body));
         let is_ollama = version_text.is_some()
             || ollama_tags.as_ref().is_some_and(|a| parse_json_record(&a.body).is_some_and(|r| r.get("models").is_some_and(Value::is_array)));
@@ -897,10 +902,18 @@ fn read_gpu_status(target: &MeasureTarget, timeout_ms: u64, reader: &dyn ServerR
     }
 }
 
-/// `measureServer(target, options)`: the models reading plus the GPU reading.
+/// The result of a scoped thread; a panic in it goes on in the caller.
+fn joined<T>(handle: std::thread::ScopedJoinHandle<'_, T>) -> T {
+    handle.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
+/// `measureServer(target, options)`: the models reading plus the GPU reading, read at the same time.
 pub fn measure_server(target: &MeasureTarget, options: &MeasureOptions, reader: &dyn ServerReader) -> Value {
-    let mut server = measure_models(target, options, reader);
-    let gpu = read_gpu_status(target, options.timeout_ms, reader);
+    let (mut server, gpu) = std::thread::scope(|scope| {
+        let gpu = scope.spawn(|| read_gpu_status(target, options.timeout_ms, reader));
+        let server = measure_models(target, options, reader);
+        (server, joined(gpu))
+    });
     if let (Some(a), Some(b)) = (server.as_object_mut(), gpu.as_object()) {
         a.extend(b.clone());
     }

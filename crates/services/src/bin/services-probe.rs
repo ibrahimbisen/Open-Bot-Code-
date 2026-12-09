@@ -2,10 +2,16 @@
 //! Request: `{"id": 1, "method": "services:models.hostScan", "params": {...}}`.
 //! Reply: `{"id": 1, "result": ...}` or `{"id": 1, "error": {"code": -32000, "message": "..."}}`.
 //! Used by `src/main/rust-bridge/services.ts` until the methods are registered in `codebot-core`.
+//!
+//! The secret cipher (`secret_cipher`) never reads a real Keychain item or keyring here: its keys come from the
+//! test password in `CODEBOT_SAFE_STORAGE_TEST_PASSWORD`, and without it there is no key at all (calls that need one
+//! fail with `NOT_RUN`).
+use codebot_services::secret_cipher::{KeySource, set_key_source};
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 
 fn main() {
+    set_key_source(KeySource::Test(std::env::var("CODEBOT_SAFE_STORAGE_TEST_PASSWORD").ok()));
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout().lock();
     for line in stdin.lock().lines() {

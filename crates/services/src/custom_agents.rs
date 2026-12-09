@@ -1,8 +1,9 @@
 //! Custom agents: input checks (`ipc/custom-agent-inputs.ts`, `acp-agent-command.ts`, contracts `ipc-custom-agents.ts`),
 //! the `custom-agents.json` store (`custom-agent-store.ts`) and the save-if-unchanged rules (`custom-agent-changes.ts`).
 //! Not ported: resolving a command on the real PATH by the app login shell, and the ACP check (`acp-agent-check.ts`).
-use crate::{Cipher, ServiceError, fsutil::write_atomically, js_len};
+use crate::{Cipher, NOT_RUN, ServiceError, fsutil::write_atomically, js_len};
 use base64::Engine;
+use codebot_os::safe_storage::crypto::node_base64_decode;
 use codebot_catalog::skills::js_trim;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -301,10 +302,29 @@ fn parse_stored(value: &Value) -> Option<Stored> {
     })
 }
 
+/// A stored entry as the app keeps it in memory (`snapshot`): taken as it is (no `usagePrompt` trim), strict types.
+fn stored_from_state(value: &Value) -> Option<Stored> {
+    let o = value.as_object()?;
+    let text = |key: &str| o.get(key)?.as_str().map(str::to_owned);
+    let strings = |key: &str| -> Option<Vec<String>> { o.get(key)?.as_array()?.iter().map(|v| v.as_str().map(str::to_owned)).collect() };
+    let usage_prompt = match o.get("usagePrompt") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) => Some(s.clone()),
+        Some(_) => return None,
+    };
+    let secret = match o.get("secret") {
+        None => None,
+        Some(v @ (Value::Null | Value::String(_))) => Some(v.clone()),
+        Some(_) => return None,
+    };
+    Some(Stored { id: text("id")?, name: text("name")?, command: text("command")?, args: strings("args")?, env_names: strings("envNames")?, usage_prompt, secret })
+}
+
 fn parse_agent_file(contents: &str) -> Option<Vec<Stored>> {
     let value: Value = serde_json::from_str(contents).ok()?;
     let o = value.as_object()?;
-    if o.get("version")?.as_i64()? != 1 {
+    // `z.literal(1)` after `JSON.parse`: `1.0` is 1 too.
+    if o.get("version")?.as_f64()? != 1.0 {
         return None;
     }
     o.get("agents")?.as_array()?.iter().map(parse_stored).collect()
@@ -376,17 +396,49 @@ impl CustomAgentStore {
         Self { path: path.into(), cipher, resolve, entries: Vec::new(), read_only: false }
     }
 
-    fn open_secret(&self, sealed: Option<&Value>) -> Option<Values> {
-        let sealed = sealed?.as_str().filter(|s| !s.is_empty())?;
-        let bytes = base64::engine::general_purpose::STANDARD.decode(sealed).ok()?;
-        let plain = self.cipher.decrypt(&bytes).ok()?;
-        serde_json::from_str::<SecretBlob>(&plain).ok().map(|blob| blob.values.0)
+    /// The store with the state the app keeps in memory (`snapshot` of an earlier call): `save` and `remove` then work
+    /// on that state like the TypeScript store, which does not read the file again after `load`.
+    pub fn from_state(path: impl Into<PathBuf>, cipher: Box<dyn Cipher>, resolve: Resolver, state: &Value) -> Result<Self, ServiceError> {
+        let bad = || ServiceError::invalid("Parameter state is not a custom agent store state.");
+        let read_only = state.get("readOnly").and_then(Value::as_bool).ok_or_else(bad)?;
+        let entries = state
+            .get("entries")
+            .and_then(Value::as_array)
+            .ok_or_else(bad)?
+            .iter()
+            .map(|entry| {
+                let stored = stored_from_state(entry.get("stored").ok_or_else(bad)?).ok_or_else(bad)?;
+                let values = match entry.get("values") {
+                    None | Some(Value::Null) => None,
+                    Some(values) => Some(serde_json::from_value::<OrderedValues>(values.clone()).map_err(|_| bad())?.0),
+                };
+                Ok(Entry { stored, values })
+            })
+            .collect::<Result<Vec<_>, ServiceError>>()?;
+        let mut store = Self::new(path, cipher, resolve);
+        store.entries = entries;
+        store.read_only = read_only;
+        Ok(store)
+    }
+
+    /// `#openSecret`: values that cannot be read are null, except that a cipher which did not run (`NOT_RUN`: the
+    /// Rust cipher has no key) stops the whole call, so that the app reads the file itself.
+    fn open_secret(&self, sealed: Option<&Value>) -> Result<Option<Values>, ServiceError> {
+        let Some(sealed) = sealed.and_then(Value::as_str).filter(|s| !s.is_empty()) else { return Ok(None) };
+        // `Buffer.from(sealed, "base64")` is lenient.
+        match self.cipher.decrypt(&node_base64_decode(sealed)) {
+            // Through a `Value` first: a repeated key keeps its first place and last value, like `JSON.parse`.
+            Ok(plain) => Ok(serde_json::from_str::<Value>(&plain).and_then(serde_json::from_value::<SecretBlob>).ok().map(|blob| blob.values.0)),
+            Err(error) if error.code == NOT_RUN => Err(error),
+            Err(_) => Ok(None),
+        }
     }
 
     /// `load()`: a missing file is empty; an unreadable or newer file makes the store read-only.
     pub fn load(&mut self) -> Result<(), ServiceError> {
-        let contents = match std::fs::read_to_string(&self.path) {
-            Ok(c) => c,
+        // `readFile(path, "utf8")`: bad UTF-8 becomes U+FFFD.
+        let contents = match std::fs::read(&self.path) {
+            Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
             Err(e) => return Err(e.into()),
         };
@@ -396,14 +448,12 @@ impl CustomAgentStore {
                 self.entries = Vec::new();
             }
             Some(stored) => {
-                self.read_only = false;
-                self.entries = stored
+                let entries = stored
                     .into_iter()
-                    .map(|stored| {
-                        let values = self.open_secret(stored.secret.as_ref());
-                        Entry { stored, values }
-                    })
-                    .collect();
+                    .map(|stored| self.open_secret(stored.secret.as_ref()).map(|values| Entry { stored, values }))
+                    .collect::<Result<Vec<_>, _>>()?;
+                self.read_only = false;
+                self.entries = entries;
             }
         }
         Ok(())
@@ -440,6 +490,24 @@ impl CustomAgentStore {
     pub fn check_env(&self, env: &[EnvInput], saved_agent_id: Option<&str>) -> Result<Values, ServiceError> {
         let saved = saved_agent_id.and_then(|id| self.entries.iter().find(|e| e.stored.id == id));
         merge_env(env, saved.and_then(|e| e.values.as_ref()))
+    }
+
+    pub fn read_only(&self) -> bool {
+        self.read_only
+    }
+
+    /// What the TypeScript store keeps in memory after a load or a change: each stored entry (as written to the file)
+    /// with its secret values (null when they could not be read). Holds secret values; never log it.
+    pub fn snapshot(&self) -> Value {
+        let entries: Vec<Value> = self
+            .entries
+            .iter()
+            .map(|Entry { stored, values }| {
+                let values = values.as_ref().map_or(Value::Null, |v| Value::Object(v.iter().map(|(k, v)| (k.clone(), Value::String(v.clone()))).collect()));
+                json!({ "stored": stored, "values": values })
+            })
+            .collect();
+        json!({ "readOnly": self.read_only, "entries": entries })
     }
 
     pub fn assert_writable(&self) -> Result<(), ServiceError> {

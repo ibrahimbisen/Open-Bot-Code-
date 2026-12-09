@@ -7,7 +7,6 @@ use crate::skill_state::MANAGED_SKILL_FOLDERS;
 use crate::{ServiceError, js_len};
 use codebot_catalog::skills as catalog;
 use regex::Regex;
-use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,8 +14,8 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-static SKILL_FOLDER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z0-9][a-z0-9-]{0,63}$").expect("regex"));
-const LOCK_INVALID: &str = "The installed skill record is invalid. It was left unchanged.";
+pub(crate) static SKILL_FOLDER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z0-9][a-z0-9-]{0,63}$").expect("regex"));
+pub(crate) const LOCK_INVALID: &str = "The installed skill record is invalid. It was left unchanged.";
 
 #[derive(Debug, Clone)]
 pub struct LockEntry {
@@ -31,11 +30,11 @@ pub struct LockEntry {
 }
 
 impl LockEntry {
-    fn is_enabled(&self) -> bool {
+    pub(crate) fn is_enabled(&self) -> bool {
         self.enabled != Some(false)
     }
 
-    fn version_f64(&self) -> f64 {
+    pub(crate) fn version_f64(&self) -> f64 {
         self.version.as_f64().unwrap_or(0.0)
     }
 
@@ -49,37 +48,6 @@ impl LockEntry {
 pub struct SkillsLock {
     /// In file order, like `Object.values(lock.skills)`.
     pub skills: Vec<(String, LockEntry)>,
-}
-
-/// A JSON object whose members stay in file order (a later duplicate replaces the value at the first position).
-struct Ordered(Vec<(String, Value)>);
-
-impl<'de> Deserialize<'de> for Ordered {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct Visit;
-        impl<'de> serde::de::Visitor<'de> for Visit {
-            type Value = Ordered;
-            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-                f.write_str("an object")
-            }
-            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<Ordered, A::Error> {
-                let mut out: Vec<(String, Value)> = Vec::new();
-                while let Some((key, value)) = map.next_entry::<String, Value>()? {
-                    match out.iter_mut().find(|(k, _)| *k == key) {
-                        Some(slot) => slot.1 = value,
-                        None => out.push((key, value)),
-                    }
-                }
-                Ok(Ordered(out))
-            }
-        }
-        deserializer.deserialize_map(Visit)
-    }
-}
-
-#[derive(Deserialize)]
-struct Top {
-    skills: Option<Ordered>,
 }
 
 /// `isLockEntry(value)`.
@@ -125,18 +93,19 @@ fn lock_entry(value: &Value) -> Option<LockEntry> {
     Some(LockEntry { skill_id, slug, name, version: version.clone(), files, enabled, description, folders })
 }
 
-fn parse_lock(text: &str) -> Result<SkillsLock, ServiceError> {
+pub(crate) fn parse_lock(text: &str) -> Result<SkillsLock, ServiceError> {
     let invalid = || ServiceError::failed(LOCK_INVALID);
     // A file that is not JSON fails with the parser's own text, like `JSON.parse`.
+    // serde_json keeps file order here (feature `preserve_order`); a repeated key keeps its first place and takes the
+    // last value, like `JSON.parse`.
     let value: Value = serde_json::from_str(text).map_err(|e| ServiceError::failed(e.to_string()))?;
-    let valid_head = value.get("version").and_then(Value::as_f64) == Some(1.0) && value.get("skills").is_some_and(Value::is_object);
-    if !valid_head {
+    let (Some(1.0), Some(Value::Object(members))) = (value.get("version").and_then(Value::as_f64), value.get("skills")) else {
         return Err(invalid());
-    }
-    let top: Top = serde_json::from_str(text).map_err(|_| invalid())?;
-    let mut skills = Vec::new();
-    for (key, value) in top.skills.ok_or_else(invalid)?.0 {
-        skills.push((key, lock_entry(&value).ok_or_else(invalid)?));
+    };
+    let mut skills = Vec::with_capacity(members.len());
+    // `Object.keys` / `Object.values` order: skill ids that look like array indexes ("42") come first.
+    for (key, entry) in crate::js::object_order(members.iter().map(|(key, entry)| (key.clone(), entry)).collect()) {
+        skills.push((key, lock_entry(entry).ok_or_else(invalid)?));
     }
     Ok(SkillsLock { skills })
 }
@@ -169,20 +138,20 @@ pub fn locked_slugs(lock: &SkillsLock) -> BTreeSet<String> {
     lock.skills.iter().flat_map(|(_, entry)| entry.all_folders()).collect()
 }
 
-fn target_directories(workspace: &Path, slug: &str) -> [PathBuf; 2] {
+pub(crate) fn target_directories(workspace: &Path, slug: &str) -> [PathBuf; 2] {
     [workspace.join(MANAGED_SKILL_FOLDERS[0]).join(slug), workspace.join(MANAGED_SKILL_FOLDERS[1]).join(slug)]
 }
 
-fn disabled_directory(workspace: &Path, slug: &str) -> PathBuf {
+pub(crate) fn disabled_directory(workspace: &Path, slug: &str) -> PathBuf {
     workspace.join(".codebot").join("skills-disabled").join(slug)
 }
 
-fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// `skillFolders(slug, files, children)`: the locked files grouped by the folder they are installed in.
-fn skill_folders(slug: &str, files: &BTreeMap<String, String>, children: &[String]) -> Vec<(String, BTreeMap<String, String>)> {
+pub(crate) fn skill_folders(slug: &str, files: &BTreeMap<String, String>, children: &[String]) -> Vec<(String, BTreeMap<String, String>)> {
     let mut folders: Vec<(String, BTreeMap<String, String>)> = vec![(slug.to_owned(), BTreeMap::new())];
     for (path, value) in files {
         let parts: Vec<&str> = path.split('/').collect();
@@ -202,7 +171,7 @@ fn skill_folders(slug: &str, files: &BTreeMap<String, String>, children: &[Strin
 }
 
 /// `hasUnexpectedSkillFiles(root, expected)`: a link, an odd entry or a file the lock does not list.
-fn has_unexpected_files(root: &Path, directory: &Path, expected: &BTreeMap<String, String>) -> std::io::Result<bool> {
+pub(crate) fn has_unexpected_files(root: &Path, directory: &Path, expected: &BTreeMap<String, String>) -> std::io::Result<bool> {
     for entry in std::fs::read_dir(directory)? {
         let entry = entry?;
         let path = entry.path();
@@ -294,7 +263,7 @@ fn markdown_description(text: &str) -> Option<String> {
 }
 
 /// `installedSkillDescription(workspace, entry)`: the stored one, else the SKILL.md frontmatter of the first copy.
-fn installed_description(workspace: &Path, entry: &LockEntry) -> Option<String> {
+pub(crate) fn installed_description(workspace: &Path, entry: &LockEntry) -> Option<String> {
     if let Some(stored) = entry.description.as_deref().and_then(trimmed_description) {
         return Some(stored);
     }
@@ -306,7 +275,7 @@ fn installed_description(workspace: &Path, entry: &LockEntry) -> Option<String> 
 }
 
 /// `toInstalledSkill(entry, availableVersion, state, description)`.
-fn to_installed_skill(entry: &LockEntry, available: f64, state: &str, description: Option<String>) -> Value {
+pub(crate) fn to_installed_skill(entry: &LockEntry, available: f64, state: &str, description: Option<String>) -> Value {
     let resolved = if state == "installed" && available > entry.version_f64() { "update-available" } else { state };
     let shown = description.as_deref().and_then(trimmed_description).or_else(|| entry.description.as_deref().and_then(trimmed_description));
     let mut skill = Map::new();
@@ -314,7 +283,7 @@ fn to_installed_skill(entry: &LockEntry, available: f64, state: &str, descriptio
     skill.insert("slug".into(), json!(entry.slug));
     skill.insert("name".into(), json!(entry.name));
     skill.insert("installedVersion".into(), Value::Number(entry.version.clone()));
-    skill.insert("availableVersion".into(), serde_json::Number::from_f64(available).map_or(Value::Null, Value::Number));
+    skill.insert("availableVersion".into(), crate::js::number_value(available));
     skill.insert("state".into(), json!(resolved));
     skill.insert("enabled".into(), json!(entry.is_enabled()));
     skill.insert("origin".into(), json!(if entry.skill_id.starts_with("local-skill-") { "local" } else { "marketplace" }));
@@ -341,8 +310,13 @@ pub fn list_installed(
     for skill in catalog::list_folder_skills(workspace, provider, &locked_slugs(&lock)) {
         installed.push(serde_json::to_value(skill).map_err(|e| ServiceError::failed(e.to_string()))?);
     }
-    // `localeCompare` in TS is ICU based; this is the closest cheap match (case-insensitive, then case).
-    let name = |v: &Value| v["name"].as_str().unwrap_or_default().to_owned();
-    installed.sort_by(|a, b| name(a).to_lowercase().cmp(&name(b).to_lowercase()).then_with(|| name(b).cmp(&name(a))));
+    sort_by_name(&mut installed);
     Ok(installed)
+}
+
+/// `.sort((a, b) => a.name.localeCompare(b.name))`: the ICU root collation of the catalog crate (what V8 uses), in a
+/// stable sort like the JS one.
+pub(crate) fn sort_by_name(skills: &mut [Value]) {
+    let name = |v: &Value| v["name"].as_str().unwrap_or_default().to_owned();
+    skills.sort_by(|a, b| codebot_catalog::collate::locale_compare(&name(a), &name(b)));
 }

@@ -1,8 +1,9 @@
 //! Connector config parsing and the encrypted record stores (`github-connector-config.ts`, `github-connector-store.ts`,
 //! `onepassword-connector-store.ts`, `bitwarden-connector-store.ts`). OAuth and network flows stay in TypeScript.
 //! The record is sealed with a `Cipher` and wrapped as `{"version":1,"record":"<base64>"}`.
-use crate::{Cipher, ServiceError, fsutil::write_atomically, js_len};
+use crate::{Cipher, NOT_RUN, ServiceError, fsutil::write_atomically, js_len};
 use base64::Engine;
+use codebot_os::safe_storage::crypto::node_base64_decode;
 use regex::Regex;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -72,19 +73,29 @@ impl ConnectorKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpProxy {
-    pub port: u32,
+    /// A JS number (`8080.0` and `8.08e3` are 8080 too); `valid` checks `int().min(1).max(65_535)`.
+    pub port: f64,
     pub secret: String,
+}
+
+/// A field that must be present but may be `null` (zod `.nullable()`; serde would take a missing key as `None`).
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(deserializer: D) -> Result<Option<T>, D::Error> {
+    Option::<T>::deserialize(deserializer)
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitHubRecord {
     pub access_token: String,
+    #[serde(deserialize_with = "present")]
     pub access_token_expires_at: Option<f64>,
+    #[serde(deserialize_with = "present")]
     pub refresh_token: Option<String>,
+    #[serde(deserialize_with = "present")]
     pub refresh_token_expires_at: Option<f64>,
     pub login: String,
     pub user_id: f64,
+    #[serde(deserialize_with = "present")]
     pub avatar_url: Option<String>,
     /// `None`: the key is absent. `Some(None)`: the key is `null` (the TypeScript record keeps both shapes).
     #[serde(default, deserialize_with = "double_option", skip_serializing_if = "Option::is_none")]
@@ -95,6 +106,7 @@ pub struct GitHubRecord {
 #[serde(rename_all = "camelCase")]
 pub struct OnePasswordRecord {
     pub token: String,
+    #[serde(deserialize_with = "present")]
     pub account_id: Option<String>,
     pub connected_at: f64,
 }
@@ -125,7 +137,7 @@ impl ConnectorRecord for GitHubRecord {
         !self.access_token.is_empty()
             && self.refresh_token.as_ref().is_none_or(|t| !t.is_empty())
             && !self.login.is_empty()
-            && self.mcp_proxy.as_ref().and_then(Option::as_ref).is_none_or(|p| (1..=65_535).contains(&p.port) && js_len(&p.secret) >= 32)
+            && self.mcp_proxy.as_ref().and_then(Option::as_ref).is_none_or(|p| p.port.fract() == 0.0 && (1.0..=65_535.0).contains(&p.port) && js_len(&p.secret) >= 32)
     }
 }
 impl ConnectorRecord for OnePasswordRecord {
@@ -139,6 +151,11 @@ impl ConnectorRecord for BitwardenRecord {
     fn valid(&self) -> bool {
         true
     }
+}
+
+enum ReadFailure {
+    Message(String),
+    NotRun(ServiceError),
 }
 
 /// The encrypted single-record file store.
@@ -155,35 +172,57 @@ impl<R: ConnectorRecord> ConnectorStore<R> {
 
     /// `load()`: returns the error the TypeScript store returns (None on success); the record is None after a failure.
     pub fn load(&mut self) -> Option<String> {
+        self.load_checked().unwrap_or_else(|error| Some(error.message))
+    }
+
+    /// `load()` for the app: like [`Self::load`], but a cipher that did not run (`NOT_RUN`) is an `Err`, so that the
+    /// app reads the file itself instead of taking it as unreadable.
+    pub fn load_checked(&mut self) -> Result<Option<String>, ServiceError> {
         self.record = None;
         match self.read() {
             Ok(record) => {
                 self.record = record;
-                None
+                Ok(None)
             }
-            Err(message) => Some(message),
+            Err(ReadFailure::Message(message)) => Ok(Some(message)),
+            Err(ReadFailure::NotRun(error)) => Err(error),
         }
     }
 
-    fn read(&self) -> Result<Option<R>, String> {
-        let source = match std::fs::read_to_string(&self.path) {
-            Ok(s) => s,
+    fn read(&self) -> Result<Option<R>, ReadFailure> {
+        // `readFile(path, "utf8")`: bad UTF-8 becomes U+FFFD.
+        let source = match std::fs::read(&self.path) {
+            Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return Err(ReadFailure::Message(e.to_string())),
         };
         if js_len(&source) > MAX_ENVELOPE_CHARS {
-            return Err(R::KIND.too_large().to_owned());
+            return Err(ReadFailure::Message(R::KIND.too_large().to_owned()));
         }
-        let unreadable = || R::KIND.unreadable().to_owned();
+        let unreadable = || ReadFailure::Message(R::KIND.unreadable().to_owned());
         let envelope: Value = serde_json::from_str(&source).map_err(|_| unreadable())?;
-        if envelope.get("version").and_then(Value::as_i64) != Some(1) {
+        // `literal(1)` after `JSON.parse`: `1.0` is 1 too.
+        if envelope.get("version").and_then(Value::as_f64) != Some(1.0) {
             return Err(unreadable());
         }
         let sealed = envelope.get("record").and_then(Value::as_str).ok_or_else(unreadable)?;
-        let bytes = base64::engine::general_purpose::STANDARD.decode(sealed).map_err(|_| unreadable())?;
-        let plain = self.cipher.decrypt(&bytes).map_err(|_| unreadable())?;
-        let record: R = serde_json::from_str(&plain).map_err(|_| unreadable())?;
+        // `Buffer.from(record, "base64")` is lenient.
+        let plain = match self.cipher.decrypt(&node_base64_decode(sealed)) {
+            Ok(plain) => plain,
+            Err(error) if error.code == NOT_RUN => return Err(ReadFailure::NotRun(error)),
+            Err(_) => return Err(unreadable()),
+        };
+        // Through a `Value` first: a repeated key keeps its last value, like `JSON.parse`.
+        let record: R = serde_json::from_str::<Value>(&plain).and_then(serde_json::from_value).map_err(|_| unreadable())?;
         record.valid().then_some(Some(record)).ok_or_else(unreadable)
+    }
+
+    /// The `write` of the app: `plain` is `JSON.stringify(record)` of the record the app passed (written as given,
+    /// like the TypeScript store, which does not check it).
+    pub fn write_plain(&mut self, plain: &str) -> Result<(), ServiceError> {
+        let sealed = base64::engine::general_purpose::STANDARD.encode(self.cipher.encrypt(plain)?);
+        write_atomically(&self.path, &format!("{{\"version\":1,\"record\":\"{sealed}\"}}\n"), true)?;
+        Ok(())
     }
 
     pub fn read_record(&self) -> Option<&R> {

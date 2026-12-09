@@ -415,7 +415,8 @@ impl LocalSkillLibrary {
         Ok(detail)
     }
 
-    /// `listWithUnreadable()`: `{skills, unreadable}`; managed slugs are hidden; skills sort by name (ASCII, case-insensitive).
+    /// `listWithUnreadable()`: `{skills, unreadable}`; managed slugs are hidden; skills sort by name like the other
+    /// skill lists (`skill_install::sort_by_name`).
     pub fn list_with_unreadable(&self) -> Result<Value, ServiceError> {
         create_dir_private(&self.root)?;
         let mut published = Vec::new();
@@ -439,7 +440,7 @@ impl LocalSkillLibrary {
             }
         }
         skills.retain(|s| !MANAGED_SKILL_SLUGS.contains(&s["slug"].as_str().unwrap_or_default()));
-        skills.sort_by_key(|s| s["name"].as_str().unwrap_or_default().to_lowercase());
+        crate::skill_install::sort_by_name(&mut skills);
         Ok(json!({ "skills": skills, "unreadable": unreadable }))
     }
 
@@ -533,15 +534,15 @@ impl LocalSkillLibrary {
         self.get(id, Some(next as i64))
     }
 
-    /// `withdraw(id, revision)`.
+    /// `withdraw(id, revision)`. Like `rm(path, { recursive: true, force: true })`, only a missing path is not an error.
     pub fn withdraw(&self, id: &str, revision: i64) -> Result<(), ServiceError> {
         let directory = self.directory(id)?;
         let path = directory.join(self.revision(id, Some(revision))?.to_string());
         reject_links(&self.root, &path)?;
-        let _ = std::fs::remove_dir_all(&path);
+        crate::fsutil::remove_all(&path)?;
         let left = std::fs::read_dir(&directory)?.filter_map(Result::ok).any(|e| REVISION_NAME.is_match(&e.file_name().to_string_lossy()));
         if !left {
-            let _ = std::fs::remove_dir_all(&directory);
+            crate::fsutil::remove_all(&directory)?;
         }
         Ok(())
     }

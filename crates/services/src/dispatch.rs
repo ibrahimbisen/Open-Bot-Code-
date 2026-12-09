@@ -1,15 +1,22 @@
 //! The `services:*` request methods. Each takes the JSON params and returns the JSON result or a `ServiceError`.
-//! `services-probe` serves them over stdin/stdout, and `tests/conformance/fixtures/svc-*.json` replay through `call`.
+//! `codebot-core` and `services-probe` serve them, and `tests/conformance/fixtures/svc-*.json` / `svcw-*.json` replay
+//! through `call`.
 //!
 //! "Scenario" methods (`*.scenario`, `*.store`, ...) build a scratch folder from `files` (relative path to text or
 //! `{"b64": ...}`; `links` makes symlinks on unix), run a list of `ops`, and report each op's result plus the tree
 //! left on disk. This is how file based behaviour is compared with the recorded TypeScript output.
+//!
+//! "Real-path" methods ([`REAL_PATH_METHODS`]) are what the app calls: they take the real workspace and library
+//! folders (absolute paths) and run the same functions the scenarios run. Bundles travel as base64 text.
 use crate::bitwarden::{self, BitwardenService, BwCli, BwRunner, RunError};
 use crate::connectors::{BitwardenRecord, ConnectorKind, ConnectorStore, GitHubRecord, OnePasswordRecord};
 use crate::custom_agents::{self as agents, CustomAgentStore, EnvInput, SaveInput};
 use crate::model_servers as models;
 use crate::skill_install;
+use crate::skill_lock::{self, InstallOptions, ResolvedSkill};
 use crate::skill_state as skills;
+use crate::secret_cipher::AppCipher;
+use crate::Cipher;
 use crate::{FakeCipher, METHOD_NOT_FOUND, ServiceError};
 use base64::Engine;
 use serde_json::{Map, Value, json};
@@ -41,9 +48,85 @@ pub const METHODS: &[&str] = &[
     "services:models.parsers",
     "services:models.measure",
     "services:models.hostScan",
+    "services:models.measureServer",
     "services:connectors.githubConfig",
     "services:connectors.store",
+    "services:skills.listInstalled",
+    "services:skills.listForChatTags",
+    "services:skills.lockedIds",
+    "services:skills.versionIds",
+    "services:skills.installedRevision",
+    "services:skills.packFolders",
+    "services:skills.install",
+    "services:skills.uninstall",
+    "services:skills.setEnabled",
+    "services:skills.library.list",
+    "services:skills.library.get",
+    "services:skills.library.revisions",
+    "services:skills.library.bundle",
+    "services:skills.library.createFromBundle",
+    "services:skills.library.reviseFromBundle",
+    "services:skills.library.createFromSource",
+    "services:skills.library.reviseFromSource",
+    "services:skills.library.withdraw",
+    "services:secretStorage.prepare",
+    "services:secretStorage.canPersist",
+    "services:secretStorage.encrypt",
+    "services:secretStorage.decrypt",
+    "services:agents.load",
+    "services:agents.save",
+    "services:agents.remove",
+    "services:connectors.load",
+    "services:connectors.write",
+    "services:connectors.clear",
 ];
+
+/// The methods of [`METHODS`] that read and write the app's secrets with the real cipher (`secret_cipher`: Electron
+/// `safeStorage` and the key file) on real paths: the secret cipher itself, `custom-agents.json` and the three
+/// connector files. Each takes `storage` (see `secret_cipher::StorageParams`); results carry `keyFileMade`. They can
+/// fail with `NOT_RUN` (nothing changed) when Rust has no key; the app then runs its TypeScript code.
+/// `src/main/rust-bridge/services-secrets.test.ts` compares them with the TypeScript stores.
+pub const SECRET_STORE_METHODS: &[&str] = &[
+    "services:secretStorage.prepare",
+    "services:secretStorage.canPersist",
+    "services:secretStorage.encrypt",
+    "services:secretStorage.decrypt",
+    "services:agents.load",
+    "services:agents.save",
+    "services:agents.remove",
+    "services:connectors.load",
+    "services:connectors.write",
+    "services:connectors.clear",
+];
+
+/// The methods of [`METHODS`] that work on the real folders named in their params (absolute paths). They have no
+/// fixtures of their own: each runs the functions a scenario op runs (`installState` ops `list`, `install`, ...,
+/// `localLibrary` ops), and `tests/real_paths.rs` plus `src/main/rust-bridge/services-skills.test.ts` check them.
+pub const REAL_PATH_METHODS: &[&str] = &[
+    "services:skills.listInstalled",
+    "services:skills.listForChatTags",
+    "services:skills.lockedIds",
+    "services:skills.versionIds",
+    "services:skills.installedRevision",
+    "services:skills.packFolders",
+    "services:skills.install",
+    "services:skills.uninstall",
+    "services:skills.setEnabled",
+    "services:skills.library.list",
+    "services:skills.library.get",
+    "services:skills.library.revisions",
+    "services:skills.library.bundle",
+    "services:skills.library.createFromBundle",
+    "services:skills.library.reviseFromBundle",
+    "services:skills.library.createFromSource",
+    "services:skills.library.reviseFromSource",
+    "services:skills.library.withdraw",
+];
+
+/// The methods of [`METHODS`] that read other hosts for the app: `services:models.measureServer` reads a local model
+/// server over HTTP (`model_server_http`). No fixtures: `tests/model_server_http.rs` serves real HTTP answers, and
+/// `src/main/rust-bridge/services-models.test.ts` compares the readings with the TypeScript reader.
+pub const HOST_METHODS: &[&str] = &["services:models.measureServer"];
 
 fn invalid(text: impl Into<String>) -> ServiceError {
     ServiceError::invalid(text)
@@ -309,15 +392,13 @@ fn skills_local_library(params: &Value) -> Result<Value, ServiceError> {
     Ok(json!({ "results": results, "tree": scratch.tree_with(zip_contents) }))
 }
 
-/// `SkillMarketplaceService` install tracking over a lock file: `list` (listInstalled), `lockedIds`, `revision`, `packFolders`.
+/// `SkillMarketplaceService` over a lock file: install tracking (`list` = listInstalled, `lockedIds`, `revision`,
+/// `packFolders`), lock writes (`install` = installResolved with a given detail and bundle, `installLocal`, `uninstall`,
+/// `setEnabled`) and `chatTags` (listInstalledForChatTags; home skills come from `home/` of the scratch folder).
 fn skills_install_state(params: &Value) -> Result<Value, ServiceError> {
     let scratch = Scratch::new(params.get("files"), params.get("links"))?;
     let workspace = scratch.path(opt_str(params, "workspace").unwrap_or("ws"));
-    let provider = codebot_catalog::skills::FolderProvider {
-        reads: string_list(params.get("reads")),
-        cli_name: opt_str(params, "cliName").unwrap_or_default().to_owned(),
-        all_folders: string_list(params.get("allFolders")),
-    };
+    let provider = folder_provider(params);
     let known = params.get("available").and_then(Value::as_object).cloned().unwrap_or_default();
     // Local skills ask the local library for their newest revision; GitHub skills are never asked (TypeScript:
     // no GitHub reader here); the others ask the catalog, which `available` stands in for.
@@ -331,6 +412,10 @@ fn skills_install_state(params: &Value) -> Result<Value, ServiceError> {
         }
         known.get(id).and_then(Value::as_f64)
     };
+    let install = |detail: &Value, bytes: &[u8], replace_modified: bool| -> Result<Value, ServiceError> {
+        let options = InstallOptions { replace_modified, library: Some(&library), limit: skill_lock::AGENT_SKILLS_LIMIT };
+        skill_lock::install(&workspace, &ResolvedSkill::from_detail(detail)?, bytes, &options).map(|installed| installed.skill)
+    };
     let results: Vec<Value> = ops_of(params)
         .iter()
         .map(|op| {
@@ -342,12 +427,189 @@ fn skills_install_state(params: &Value) -> Result<Value, ServiceError> {
                     l.skills.iter().find(|(k, _)| k == id).map_or(Value::Null, |(_, e)| Value::Number(e.version.clone()))
                 }),
                 Some("packFolders") => skill_install::read_pack_folders(&workspace).map(|m| json!(m)),
+                Some("install") => base64::engine::general_purpose::STANDARD
+                    .decode(op["b64"].as_str().unwrap_or_default())
+                    .map_err(|_| invalid("Bad base64."))
+                    .and_then(|bytes| install(&op["detail"], &bytes, op["replaceModified"].as_bool().unwrap_or(false))),
+                Some("installLocal") => {
+                    let id = op["skillId"].as_str().unwrap_or_default();
+                    let revision = op["revision"].as_i64().unwrap_or(0);
+                    library.get(id, Some(revision)).and_then(|detail| library.bundle(id, revision).and_then(|bytes| install(&detail, &bytes, false)))
+                }
+                Some("uninstall") => skill_lock::uninstall(&workspace, op["skillId"].as_str().unwrap_or_default(), op["removeModified"].as_bool().unwrap_or(false))
+                    .map(|_| Value::Null),
+                Some("setEnabled") => skill_lock::set_enabled(&workspace, op["skillId"].as_str().unwrap_or_default(), op["enabled"].as_bool().unwrap_or(false))
+                    .map(|change| change.skill),
+                Some("chatTags") => skill_lock::list_for_chat_tags(&workspace, &provider, &scratch.path("home"), op["problems"].as_bool().unwrap_or(false))
+                    .map(Value::Array),
                 _ => Err(invalid("Unknown op.")),
             };
             op_result(result, &scratch)
         })
         .collect();
-    Ok(json!({ "results": results, "tree": scratch.tree() }))
+    Ok(json!({ "results": results, "tree": scrub_receipts(scratch.tree()) }))
+}
+
+static NEW_RECEIPT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r#""receiptId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}""#).expect("regex")
+});
+
+/// A new install gets a random receipt id; in the lock text it becomes `<new>` so trees compare.
+fn scrub_receipts(mut tree: Value) -> Value {
+    if let Some(map) = tree.as_object_mut() {
+        for (name, content) in map.iter_mut() {
+            if name.ends_with("skills-lock.json")
+                && let Value::String(text) = content
+            {
+                *text = NEW_RECEIPT.replace_all(text, r#""receiptId": "<new>""#).into_owned();
+            }
+        }
+    }
+    tree
+}
+
+/// The folder scan facts of the agent's provider: `reads`, `cliName`, `allFolders`.
+fn folder_provider(params: &Value) -> codebot_catalog::skills::FolderProvider {
+    codebot_catalog::skills::FolderProvider {
+        reads: string_list(params.get("reads")),
+        cli_name: opt_str(params, "cliName").unwrap_or_default().to_owned(),
+        all_folders: string_list(params.get("allFolders")),
+    }
+}
+
+// ---- real paths (the app) --------------------------------------------------------------------------------------------
+
+/// An absolute folder path from the params.
+fn path_field(params: &Value, name: &str) -> Result<PathBuf, ServiceError> {
+    let path = PathBuf::from(str_field(params, name)?);
+    if !path.is_absolute() {
+        return Err(invalid(format!("Parameter {name} must be an absolute path.")));
+    }
+    Ok(path)
+}
+
+fn optional_path_field(params: &Value, name: &str) -> Result<Option<PathBuf>, ServiceError> {
+    match params.get(name) {
+        None | Some(Value::Null) => Ok(None),
+        Some(_) => path_field(params, name).map(Some),
+    }
+}
+
+fn bytes_field(params: &Value, name: &str) -> Result<Vec<u8>, ServiceError> {
+    base64::engine::general_purpose::STANDARD.decode(str_field(params, name)?).map_err(|_| invalid(format!("Parameter {name} must be base64.")))
+}
+
+fn bool_field(params: &Value, name: &str) -> bool {
+    params.get(name).and_then(Value::as_bool).unwrap_or(false)
+}
+
+/// A safe integer (`Number.isSafeInteger`) from a JSON number.
+fn safe_integer(value: &Value) -> Option<i64> {
+    const MAX_SAFE: f64 = 9_007_199_254_740_991.0;
+    let number = value.as_number()?;
+    number.as_i64().filter(|n| n.unsigned_abs() <= MAX_SAFE as u64).or_else(|| number.as_f64().filter(|f| f.fract() == 0.0 && f.abs() <= MAX_SAFE).map(|f| f as i64))
+}
+
+/// A revision for the library. Missing or null is `None` (the latest, where a method allows it). Anything that is not
+/// a safe integer becomes 0, so the library refuses it with "Invalid skill revision." at the point the TypeScript code
+/// does (after the id check in `bundle` and `withdraw`, before it in `get`).
+fn revision_field(params: &Value, name: &str) -> Option<i64> {
+    match params.get(name) {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(safe_integer(value).unwrap_or(0)),
+    }
+}
+
+fn required_revision(params: &Value, name: &str) -> i64 {
+    revision_field(params, name).unwrap_or(0)
+}
+
+/// The revision a revise expects. A value that is not a safe integer never equals a revision, like `!==` in TS.
+fn expected_revision(params: &Value) -> i64 {
+    params.get("expected").and_then(safe_integer).unwrap_or(i64::MIN)
+}
+
+fn skills_real(method: &str, params: &Value) -> Result<Value, ServiceError> {
+    match method {
+        "services:skills.listInstalled" => {
+            let workspace = path_field(params, "workspace")?;
+            let known = params.get("available").and_then(Value::as_object).cloned().unwrap_or_default();
+            let available = |id: &str| known.get(id).and_then(Value::as_f64);
+            skill_install::list_installed(&workspace, &folder_provider(params), &available).map(Value::Array)
+        }
+        "services:skills.listForChatTags" => {
+            let workspace = path_field(params, "workspace")?;
+            let home = path_field(params, "home")?;
+            skill_lock::list_for_chat_tags(&workspace, &folder_provider(params), &home, bool_field(params, "problems")).map(Value::Array)
+        }
+        "services:skills.lockedIds" => {
+            skill_install::read_lock(&path_field(params, "workspace")?).map(|l| json!(l.skills.into_iter().map(|(k, _)| k).collect::<Vec<_>>()))
+        }
+        "services:skills.versionIds" => skill_lock::version_ids(&path_field(params, "workspace")?).map(|ids| json!(ids)),
+        "services:skills.installedRevision" => {
+            let id = str_field(params, "skillId")?;
+            skill_install::read_lock(&path_field(params, "workspace")?)
+                .map(|l| l.skills.into_iter().find(|(k, _)| k == id).map_or(Value::Null, |(_, e)| Value::Number(e.version)))
+        }
+        "services:skills.packFolders" => skill_install::read_pack_folders(&path_field(params, "workspace")?).map(|m| json!(m)),
+        "services:skills.install" => {
+            let workspace = path_field(params, "workspace")?;
+            let detail = ResolvedSkill::from_detail(field(params, "detail")?)?;
+            let bundle = bytes_field(params, "bundle")?;
+            let library = match params.get("libraryRoot").and_then(Value::as_str) {
+                Some(_) => Some(skills::LocalSkillLibrary::new(path_field(params, "libraryRoot")?)),
+                None => None,
+            };
+            let limit = params.get("limit").and_then(Value::as_u64).map_or(skill_lock::AGENT_SKILLS_LIMIT, |n| n as usize);
+            let options = InstallOptions { replace_modified: bool_field(params, "replaceModified"), library: library.as_ref(), limit };
+            skill_lock::install(&workspace, &detail, &bundle, &options).map(|installed| json!({ "skill": installed.skill, "receiptId": installed.receipt_id }))
+        }
+        "services:skills.uninstall" => {
+            skill_lock::uninstall(&path_field(params, "workspace")?, str_field(params, "skillId")?, bool_field(params, "removeModified")).map(Value::Bool)
+        }
+        "services:skills.setEnabled" => {
+            let enabled = field(params, "enabled")?.as_bool().ok_or_else(|| invalid("Parameter enabled must be true or false."))?;
+            skill_lock::set_enabled(&path_field(params, "workspace")?, str_field(params, "skillId")?, enabled)
+                .map(|change| json!({ "skill": change.skill, "changed": change.changed }))
+        }
+        library_method => {
+            let root = path_field(params, "root")?;
+            let library = skills::LocalSkillLibrary::new(root.clone());
+            match library_method {
+                "services:skills.library.list" => library.list_with_unreadable(),
+                "services:skills.library.get" => library.get(str_field(params, "id")?, revision_field(params, "revision")),
+                "services:skills.library.revisions" => library.revisions(str_field(params, "id")?).map(|r| json!(r)),
+                "services:skills.library.bundle" => library
+                    .bundle(str_field(params, "id")?, required_revision(params, "revision"))
+                    .map(|bytes| Value::String(base64::engine::general_purpose::STANDARD.encode(bytes))),
+                // Writes to one library run one at a time, like its `#writes` semaphore.
+                "services:skills.library.createFromBundle" => {
+                    let bundle = bytes_field(params, "bundle")?;
+                    skill_lock::serialized(&root, || library.create_from_bundle(&bundle, None))
+                }
+                "services:skills.library.reviseFromBundle" => {
+                    let (id, bundle) = (str_field(params, "id")?, bytes_field(params, "bundle")?);
+                    let expected = expected_revision(params);
+                    skill_lock::serialized(&root, || library.revise_from_bundle(id, expected, &bundle))
+                }
+                // `workspace` is null when the agent was not found ("Choose a local agent first.", in the TypeScript order).
+                "services:skills.library.createFromSource" => {
+                    let (workspace, source) = (optional_path_field(params, "workspace")?, str_field(params, "source")?);
+                    skill_lock::serialized(&root, || library.create_from_source(workspace.as_deref(), source, None))
+                }
+                "services:skills.library.reviseFromSource" => {
+                    let (workspace, source, id) = (optional_path_field(params, "workspace")?, str_field(params, "source")?, str_field(params, "id")?);
+                    let expected = expected_revision(params);
+                    skill_lock::serialized(&root, || library.revise_from_source(workspace.as_deref(), id, expected, source))
+                }
+                "services:skills.library.withdraw" => {
+                    let (id, revision) = (str_field(params, "id")?, required_revision(params, "revision"));
+                    skill_lock::serialized(&root, || library.withdraw(id, revision)).map(|()| Value::Null)
+                }
+                other => Err(ServiceError::new(METHOD_NOT_FOUND, format!("Unknown method {other}."))),
+            }
+        }
+    }
 }
 
 // ---- custom agents ------------------------------------------------------------------------------------------
@@ -397,6 +659,94 @@ fn agents_store(params: &Value) -> Result<Value, ServiceError> {
         .collect();
     let _ = save_input_json;
     Ok(json!({ "results": results, "tree": scratch.tree() }))
+}
+
+// ---- the app's secret stores (real paths, real cipher) -------------------------------------------------------
+
+/// Adds `keyFileMade` (the key file was made during the call; the app logs its warning) to an object result.
+fn with_key_file(mut value: Value, cipher: &AppCipher) -> Value {
+    if let Value::Object(map) = &mut value {
+        map.insert("keyFileMade".to_owned(), cipher.key_file_made());
+    }
+    value
+}
+
+fn secret_storage(method: &str, params: &Value) -> Result<Value, ServiceError> {
+    let cipher = AppCipher::from_value(params.get("storage"))?;
+    let value = match method {
+        // The first call of the app: the Keychain prompt (if any) shows now; `false` keeps the app on TypeScript.
+        "services:secretStorage.prepare" => match cipher.prepare() {
+            Ok(()) => json!({ "value": true, "reason": null }),
+            Err(reason) => json!({ "value": false, "reason": reason }),
+        },
+        "services:secretStorage.canPersist" => json!({ "value": cipher.can_persist() }),
+        "services:secretStorage.encrypt" => json!({ "value": base64::engine::general_purpose::STANDARD.encode(cipher.encrypt(str_field(params, "value")?)?) }),
+        _ => {
+            let blob = base64::engine::general_purpose::STANDARD.decode(str_field(params, "value")?).map_err(|_| invalid("Parameter value must be base64."))?;
+            json!({ "value": cipher.decrypt(&blob)? })
+        }
+    };
+    Ok(with_key_file(value, &cipher))
+}
+
+/// `CustomAgentStore` on the real file: each call reads the file (the source of truth), runs the change and returns
+/// what the TypeScript store keeps in memory (`snapshot`).
+fn agents_real(method: &str, params: &Value) -> Result<Value, ServiceError> {
+    let cipher = AppCipher::from_value(params.get("storage"))?;
+    let path = path_field(params, "path")?;
+    let resolve: agents::Resolver = Box::new(|_| None);
+    let mut missing = false;
+    let store = if method == "services:agents.load" {
+        // `load()` keeps the store as it is when there is no file; the app needs to know.
+        missing = matches!(std::fs::symlink_metadata(&path), Err(e) if e.kind() == std::io::ErrorKind::NotFound);
+        let mut store = CustomAgentStore::new(path, Box::new(cipher.clone()), resolve);
+        store.load()?;
+        store
+    } else {
+        // A change works on the state the app holds (`state`: the snapshot of the last call), not on the file.
+        let mut store = CustomAgentStore::from_state(path, Box::new(cipher.clone()), resolve, field(params, "state")?)?;
+        if method == "services:agents.save" {
+            let input: SaveInput = serde_json::from_value(field(params, "input")?.clone()).map_err(|e| invalid(e.to_string()))?;
+            store.save(&input)?;
+        } else {
+            store.remove(str_field(params, "id")?)?;
+        }
+        store
+    };
+    let mut snapshot = store.snapshot();
+    snapshot["missing"] = json!(missing);
+    Ok(with_key_file(snapshot, &cipher))
+}
+
+fn connectors_real(method: &str, params: &Value) -> Result<Value, ServiceError> {
+    let kind = ConnectorKind::parse(str_field(params, "kind")?).ok_or_else(|| invalid("Unknown connector."))?;
+    let path = path_field(params, "path")?;
+    if method == "services:connectors.clear" {
+        // `rm(path, { force: true })`.
+        return match std::fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+            _ => Ok(Value::Null),
+        };
+    }
+    let cipher = AppCipher::from_value(params.get("storage"))?;
+    fn load<R: crate::connectors::ConnectorRecord>(path: PathBuf, cipher: &AppCipher) -> Result<Value, ServiceError> {
+        let mut store = ConnectorStore::<R>::new(path, Box::new(cipher.clone()));
+        let error = store.load_checked()?;
+        let record = store.read_record().map_or(Value::Null, |r| crate::js::js_numbers(serde_json::to_value(r).expect("serializable")));
+        Ok(json!({ "record": record, "error": error }))
+    }
+    let value = if method == "services:connectors.load" {
+        match kind {
+            ConnectorKind::GitHub => load::<GitHubRecord>(path, &cipher)?,
+            ConnectorKind::OnePassword => load::<OnePasswordRecord>(path, &cipher)?,
+            ConnectorKind::Bitwarden => load::<BitwardenRecord>(path, &cipher)?,
+        }
+    } else {
+        // `write(record)`: `JSON.stringify(record)`, sealed, in the `{"version":1,"record":...}` envelope.
+        ConnectorStore::<GitHubRecord>::new(path, Box::new(cipher.clone())).write_plain(&crate::js::stringify(field(params, "record")?))?;
+        json!({})
+    };
+    Ok(with_key_file(value, &cipher))
 }
 
 // ---- bitwarden ---------------------------------------------------------------------------------------------------
@@ -511,7 +861,7 @@ fn samples_json(samples: &[models::Sample]) -> Value {
 
 struct MockReader {
     routes: Map<String, Value>,
-    requests: RefCell<Vec<Value>>,
+    requests: std::sync::Mutex<Vec<Value>>,
 }
 
 impl models::ServerReader for MockReader {
@@ -520,7 +870,7 @@ impl models::ServerReader for MockReader {
         let authorization = headers.iter().any(|(n, _)| n.eq_ignore_ascii_case("authorization"));
         let mut extra: Vec<String> = headers.iter().filter(|(n, _)| !n.eq_ignore_ascii_case("accept") && !n.eq_ignore_ascii_case("authorization")).map(|(n, _)| n.to_lowercase()).collect();
         extra.sort();
-        self.requests.borrow_mut().push(json!({ "url": request.url.as_str(), "authorization": authorization, "extraHeaders": extra, "accept": request.accept }));
+        self.requests.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(json!({ "url": request.url.as_str(), "authorization": authorization, "extraHeaders": extra, "accept": request.accept }));
         let Some(route) = self.routes.get(request.url.as_str()) else { return Err(models::ReadFailure::Refused) };
         if let Some(kind) = route.get("failure").and_then(Value::as_str) {
             return Err(models::ReadFailure::parse(kind, None));
@@ -567,11 +917,63 @@ fn models_measure(params: &Value) -> Result<Value, ServiceError> {
         known_kind: opts.get("knownKind").and_then(Value::as_str).map(str::to_owned),
         known_version: opts.get("knownVersion").and_then(Value::as_str).map(str::to_owned),
     };
-    let reader = MockReader { routes: params.get("routes").and_then(Value::as_object).cloned().unwrap_or_default(), requests: RefCell::new(Vec::new()) };
+    let reader = MockReader { routes: params.get("routes").and_then(Value::as_object).cloned().unwrap_or_default(), requests: std::sync::Mutex::new(Vec::new()) };
     let reading = models::measure_server(&measure_target, &options, &reader);
-    let mut requests = reader.requests.borrow().clone();
+    let mut requests = reader.requests.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner);
     requests.sort_by_key(|r| r["url"].as_str().unwrap_or_default().to_owned());
     Ok(json!({ "reading": reading, "requests": requests }))
+}
+
+/// `measureServer(target, options)` for the app, read with [`crate::model_server_http::HttpServerReader`]. The target is
+/// the TypeScript `MeasureTarget`: the credentials come as `serverCredentials` made them (`origin`, `apiKey`, `headers`).
+fn models_measure_server(params: &Value) -> Result<Value, ServiceError> {
+    let target = field(params, "target")?;
+    let options = field(params, "options")?;
+    let text = |value: &Value, name: &str| -> Result<Option<String>, ServiceError> {
+        match value.get(name) {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(text)) => Ok(Some(text.clone())),
+            Some(_) => Err(invalid(format!("Parameter {name} must be a string or null."))),
+        }
+    };
+    let measure_target = models::MeasureTarget {
+        base_url: str_field(target, "baseUrl")?.to_owned(),
+        credentials: given_credentials(target, "credentials")?,
+        gpu_status_url: text(target, "gpuStatusUrl")?,
+        gpu_credentials: given_credentials(target, "gpuCredentials")?,
+    };
+    let measure_options = models::MeasureOptions {
+        timeout_ms: options.get("timeoutMs").and_then(Value::as_u64).ok_or_else(|| invalid("Parameter timeoutMs must be a whole number of milliseconds."))?,
+        known_kind: text(options, "knownKind")?,
+        known_version: text(options, "knownVersion")?,
+    };
+    Ok(models::measure_server(&measure_target, &measure_options, &crate::model_server_http::HttpServerReader))
+}
+
+/// `ServerCredentials | null` as given: an empty key sends no `Authorization` header, like the TypeScript code.
+fn given_credentials(target: &Value, name: &str) -> Result<Option<models::Credentials>, ServiceError> {
+    let credentials = match target.get(name) {
+        None | Some(Value::Null) => return Ok(None),
+        Some(Value::Object(credentials)) => credentials,
+        Some(_) => return Err(invalid(format!("Parameter {name} must be an object or null."))),
+    };
+    let shape = || invalid(format!("Parameter {name} must have origin, apiKey and headers."));
+    let origin = credentials.get("origin").and_then(Value::as_str).ok_or_else(shape)?.to_owned();
+    let api_key = match credentials.get("apiKey") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(key)) => Some(key.clone()).filter(|key| !key.is_empty()),
+        Some(_) => return Err(shape()),
+    };
+    let headers = match credentials.get("headers") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(list)) => list
+            .iter()
+            .map(|header| Some((header.get("name")?.as_str()?.to_owned(), header.get("value")?.as_str()?.to_owned())))
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(shape)?,
+        Some(_) => return Err(shape()),
+    };
+    Ok(Some(models::Credentials { origin, api_key, headers }))
 }
 
 fn models_parsers(params: &Value) -> Result<Value, ServiceError> {
@@ -671,6 +1073,7 @@ pub fn call(method: &str, params: &Value) -> Result<Value, ServiceError> {
         "services:models.parseModelList" => Ok(Value::Array(models::parse_model_list(field(params, "entries")?.as_array().map_or(&[][..], |v| v.as_slice())))),
         "services:models.parsers" => models_parsers(params),
         "services:models.measure" => models_measure(params),
+        "services:models.measureServer" => models_measure_server(params),
         "services:models.hostScan" => Ok(json!(models::host_scan_targets(str_field(params, "input")?))),
         "services:connectors.githubConfig" => {
             let env: BTreeMap<String, String> = params
@@ -681,6 +1084,12 @@ pub fn call(method: &str, params: &Value) -> Result<Value, ServiceError> {
             Ok(json!(crate::connectors::github_app_config(&env)))
         }
         "services:connectors.store" => connectors_store(params),
+        "services:secretStorage.prepare" | "services:secretStorage.canPersist" | "services:secretStorage.encrypt" | "services:secretStorage.decrypt" => {
+            secret_storage(method, params)
+        }
+        "services:agents.load" | "services:agents.save" | "services:agents.remove" => agents_real(method, params),
+        "services:connectors.load" | "services:connectors.write" | "services:connectors.clear" => connectors_real(method, params),
+        real if REAL_PATH_METHODS.contains(&real) => skills_real(real, params),
         other => Err(ServiceError::new(METHOD_NOT_FOUND, format!("Unknown method {other}."))),
     }
 }
