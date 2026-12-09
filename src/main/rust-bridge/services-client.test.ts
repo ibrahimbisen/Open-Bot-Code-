@@ -1,11 +1,11 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  servicesApi,
   RustServicesClient,
   RustServicesError,
   resolveServicesProbeBinary,
   rustServicesEnabled,
+  servicesApi,
 } from "./services";
 
 describe("rust services adapter", () => {
