@@ -18,6 +18,8 @@ workspace = true
 default = []
 # The `runtime:*` endpoints for the sidecar (needs codebot-bridge). codebot-core turns it on once the wiring is applied.
 rpc = ["dep:codebot-bridge"]
+# RT-D: the agent-memories store seam over codebot-db (memory::backend::DbMemoryBackend).
+memory-db = ["dep:codebot-db"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
@@ -26,3 +28,4 @@ fancy-regex = "0.14"
 sha2 = "0.10"
 url = "2"
 codebot-bridge = { path = "../bridge", optional = true }
+codebot-db = { path = "../db", optional = true }
