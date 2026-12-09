@@ -1,8 +1,8 @@
 //! `stepLabel` of `step-labels.ts`: the short status line ("Reading the file x…") for a thread item.
-//! Inputs the TS code reads from the process: `home` (os.homedir) and `redact` (`redactText` of the logging package, not
-//! ported yet: pass the real one when it exists, the default is the identity). Texts are the `status.agent.*` English source strings.
+//! Inputs the TS code reads from the process: `home` (os.homedir) and the redaction (`redactText`, `crate::redaction`). Texts are the `status.agent.*` English source strings.
 //! Replayed against 2,400 cases recorded from the real function (`tests/step_labels.rs`).
 use crate::js_text::{js_regex, js_trim, utf16_len};
+use crate::redaction::Redactor;
 use fancy_regex::Regex;
 use serde_json::Value;
 use std::sync::OnceLock;
@@ -17,17 +17,13 @@ const PROCESS_PROGRAMS: [&str; 9] = ["ps", "top", "htop", "lsof", "pgrep", "vm_s
 
 pub struct Env<'a> {
     pub home: &'a str,
-    pub redact: &'a dyn Fn(&str) -> String,
-}
-
-fn identity(s: &str) -> String {
-    s.to_string()
+    /// Redaction of every quoted piece (`redactText` of the logging package, with the registered secrets of the process).
+    pub redactor: &'a Redactor,
 }
 
 impl<'a> Env<'a> {
-    /// No redaction (see the module note).
-    pub fn plain(home: &'a str) -> Env<'a> {
-        Env { home, redact: &identity }
+    pub fn new(home: &'a str, redactor: &'a Redactor) -> Env<'a> {
+        Env { home, redactor }
     }
 }
 
@@ -79,7 +75,7 @@ fn slice_units(s: &str, n: usize) -> String {
 }
 
 fn quote(value: &str, env: &Env) -> String {
-    let redacted = (env.redact)(js_trim(value));
+    let redacted = env.redactor.redact_text(js_trim(value));
     if utf16_len(&redacted) > QUOTE_LIMIT { format!("{}…", slice_units(&redacted, QUOTE_LIMIT - 1)) } else { redacted }
 }
 
@@ -326,4 +322,13 @@ fn program_label(program: &str, args: &[&str], env: &Env) -> String {
         };
     }
     command_running(&quote(program, env))
+}
+
+/// `runtime:stepLabels.stepLabel`: `{ item, home }` -> label or null, redacted with the service's registered secrets.
+pub fn call(redactor: &Redactor, name: &str, p: &Value) -> Option<Result<Value, crate::service::ServiceError>> {
+    if name != "stepLabel" {
+        return None;
+    }
+    let env = Env::new(str_of(p, "home").unwrap_or(""), redactor);
+    Some(Ok(step_label(p.get("item").unwrap_or(&Value::Null), &env).map_or(Value::Null, Value::String)))
 }

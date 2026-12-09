@@ -1,13 +1,13 @@
 // biome-ignore-all lint: fixture recorder script, run by hand with bun; it feeds loose JSON to the code under test.
 // Records tests/fixtures/step-labels.json from the real stepLabel(). The real home directory is used while recording and
-// replaced by /home/tester in the written file, so that the fixture holds no real path. Cases where the logging redaction (redactText) would change any part of the item are
-// skipped: redaction is a hook in the Rust port (identity by default) until the logging port exists. Run from the repo root:
+// replaced by /home/tester in the written file, so that the fixture holds no real path. Secret-bearing items (made-up keys, tokens, passwords, credential URLs) are part of the set; the real
+// redactText runs inside quote().
+// // included: the Rust port redacts with its own port of redactText (crates/runtime/src/redaction.rs). Run from the repo root:
 //   bun crates/runtime/tools/record-step-labels.ts
 import { homedir } from "node:os";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { redactText } from "@codebot/logging";
 import { stepLabel } from "../../../src/backend/agent/step-labels";
 
 const out = join(dirname(fileURLToPath(import.meta.url)), "..", "tests", "fixtures");
@@ -25,9 +25,10 @@ function rng(seed: number) {
 const pick = <T>(r: () => number, l: readonly T[]): T => l[Math.floor(r() * l.length)] as T;
 
 const HOME = homedir();
+const SECRET_TEXTS = ["sk-ant-api03-" + "x".repeat(40), "password=hunter2", "token: ghp_" + "G".repeat(36), "https://user:pw12345@host.example/a", "Bearer abcdefghijklmnop", "a@example.com", "AKIA" + "A".repeat(16), "api_key=abc123 and more"];
 const programs = ["ls", "cat", "rg", "grep", "du", "df", "ps", "git", "curl", "wget", "node", "python3", "cd", "export", "find", "sed", "tree", "npm", "LS", "Cd", "$x", "{", "bun", "head", "pwd"];
-const args = ["-la", "src/main.ts", "/etc/hosts", "./a.txt", "--flag", "status", "log", "push", "https://example.com/x", "http://Example.ORG:8080/p", "ftp://x.y/z", "'quoted arg'", '"dq.txt"', `${HOME}`, `${HOME}/docs/readme.md`, "x", "-", "a/b/c/", "ünï.txt", "https://[::1]:3000/", "'https://sq.example.net/a'", "very-long-" + "n".repeat(70) + ".txt", "\u{1F600}.md"];
-const prefixes = ["", "", "sudo ", "time ", "FOO=1 ", "env A=b ", "nice -n 5 ", "cd /tmp && ", "export X=1; ", "bash -c '", 'sh -lc "', "/bin/zsh -c ", "dash -c ", "$env:X=1; ", "{ ", "nohup ", "timeout 5 "];
+const args = [...SECRET_TEXTS.map((t) => `${t.replace(/ /g, "_")}`), "--password=hunter2", "https://user:pw12345@host.example/a", "-la", "src/main.ts", "/etc/hosts", "./a.txt", "--flag", "status", "log", "push", "https://example.com/x", "http://Example.ORG:8080/p", "ftp://x.y/z", "'quoted arg'", '"dq.txt"', `${HOME}`, `${HOME}/docs/readme.md`, "x", "-", "a/b/c/", "ünï.txt", "https://[::1]:3000/", "'https://sq.example.net/a'", "very-long-" + "n".repeat(70) + ".txt", "\u{1F600}.md"];
+const prefixes = ["TOKEN=sk-" + "k".repeat(30) + " ", "curl -H 'Authorization: Bearer abcdefghijkl' ", "", "", "sudo ", "time ", "FOO=1 ", "env A=b ", "nice -n 5 ", "cd /tmp && ", "export X=1; ", "bash -c '", 'sh -lc "', "/bin/zsh -c ", "dash -c ", "$env:X=1; ", "{ ", "nohup ", "timeout 5 "];
 const joins = [" | ", " && ", " ; ", " || ", "\n", " | head -5"];
 const commandText = (r: () => number) => {
   let s = pick(r, prefixes);
@@ -39,7 +40,7 @@ const commandText = (r: () => number) => {
   }
   return pick(r, ["", "", "  ", "'", '"']) === "" ? s : s;
 };
-const texts = ["react hooks", "a".repeat(60), "  padded  ", "q\u{1F600}", "日本語の検索", "x".repeat(47), "x".repeat(48), "x".repeat(49), "“curly”", ""];
+const texts = [...SECRET_TEXTS, "react hooks", "a".repeat(60), "  padded  ", "q\u{1F600}", "日本語の検索", "x".repeat(47), "x".repeat(48), "x".repeat(49), "“curly”", ""];
 const names = ["Read", "read", "WebSearch", "websearch", "grep", "Glob", "bash", "tool_call", "mcp__codebot__tool_call", "other", ""];
 const types = ["commandExecution", "toolCall", "webSearch", "WebSearch", "dynamicToolCall", "mcpToolCall", "message", "fileChange"];
 
@@ -85,11 +86,6 @@ let skipped = 0;
 for (let seed = 1; seed <= 3000 && cases.length < 2400; seed++) {
   const r = rng(seed * 13);
   const item = makeItem(r);
-  const json = JSON.stringify(item);
-  if (redactText(json) !== json) {
-    skipped++;
-    continue;
-  }
   cases.push({ item, result: stepLabel(item) });
 }
 const labels = new Set(cases.map((c) => c.result));

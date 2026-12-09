@@ -361,6 +361,26 @@ export class RustRuntime {
       this.#call("schemas.nullStructuredItemPaths", { args, schema }),
   };
 
+  /** Secret redaction of packages/logging (crates/runtime/src/redaction.rs). The service keeps the registered secrets. */
+  readonly redaction = {
+    registerSecretValues: (values: readonly string[], allowShort = false): Promise<null> =>
+      this.#call("redaction.registerSecretValues", { values, allowShort }),
+    registerPublicValues: (values: readonly string[]): Promise<null> =>
+      this.#call("redaction.registerPublicValues", { values }),
+    redactText: (text: string): Promise<string> => this.#call("redaction.redactText", { text }),
+    redactSecrets: (text: string): Promise<string> => this.#call("redaction.redactSecrets", { text }),
+    containsSecret: (text: string): Promise<boolean> => this.#call("redaction.containsSecret", { text }),
+    redactPostText: (text: string): Promise<string> => this.#call("redaction.redactPostText", { text }),
+    redactValue: <V>(value: V): Promise<V> => this.#call("redaction.redactValue", { value }),
+    toSecretSafeValue: <V>(value: V): Promise<V> => this.#call("redaction.toSecretSafeValue", { value }),
+  };
+
+  /** The status line of a thread item (step-labels.ts), redacted by the service. */
+  readonly stepLabels = {
+    stepLabel: (item: Record<string, unknown>, home: string): Promise<string | null> =>
+      this.#call("stepLabels.stepLabel", { item, home }),
+  };
+
   readonly usage = {
     estimateCost: (args: {
       provider: string;

@@ -127,6 +127,15 @@ pub const METHODS: &[&str] = &[
     "runtime:schemas.compact",
     "runtime:schemas.withSchemaTypes",
     "runtime:schemas.nullStructuredItemPaths",
+    "runtime:redaction.registerSecretValues",
+    "runtime:redaction.registerPublicValues",
+    "runtime:redaction.redactText",
+    "runtime:redaction.redactSecrets",
+    "runtime:redaction.containsSecret",
+    "runtime:redaction.redactPostText",
+    "runtime:redaction.redactValue",
+    "runtime:redaction.toSecretSafeValue",
+    "runtime:stepLabels.stepLabel",
     "runtime:startRetry.schedule",
     "runtime:startRetry.waiting",
     "runtime:startRetry.agentWaits",
@@ -171,6 +180,7 @@ struct State {
     budget: ContextBudget,
     gate: crate::usage_limit_gate::UsageLimitGate,
     start_retry: crate::start_retry::RoutineStartRetry,
+    redactor: crate::redaction::Redactor,
 }
 
 impl Default for RuntimeService {
@@ -255,7 +265,7 @@ fn phase_name(phase: Phase) -> &'static str {
 
 impl RuntimeService {
     pub fn new() -> Self {
-        Self { state: Mutex::new(State { plan: PlanContinuation::new(AGENT_SERVICE_CONTINUATION_LIMIT), budget: ContextBudget::new(), gate: crate::usage_limit_gate::UsageLimitGate::new(), start_retry: crate::start_retry::RoutineStartRetry::new() }) }
+        Self { state: Mutex::new(State { plan: PlanContinuation::new(AGENT_SERVICE_CONTINUATION_LIMIT), budget: ContextBudget::new(), gate: crate::usage_limit_gate::UsageLimitGate::new(), start_retry: crate::start_retry::RoutineStartRetry::new(), redactor: crate::redaction::Redactor::new() }) }
     }
 
     /// Run one `runtime:*` request. `method` may include the `runtime:` prefix.
@@ -271,6 +281,8 @@ impl RuntimeService {
             "usage" => usage_call(name, params),
             "quietRuns" => crate::quiet_runs::call(name, params),
             "schemas" => crate::schemas::call(name, params),
+            "redaction" => crate::redaction::call(&mut state.redactor, name, params),
+            "stepLabels" => crate::step_labels::call(&state.redactor, name, params),
             "startRetry" => crate::start_retry::call(&mut state.start_retry, name, params),
             "usageLimitGate" => crate::usage_limit_gate::call(&mut state.gate, name, params),
             "queues" => crate::queues::call(name, params),

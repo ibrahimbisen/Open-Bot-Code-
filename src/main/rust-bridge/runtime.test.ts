@@ -144,4 +144,16 @@ describe("RustRuntime requests", () => {
       },
     ]);
   });
+  it("sends the redaction and step label calls", async () => {
+    const { rpc, calls } = fake(null);
+    const runtime = new RustRuntime(rpc);
+    await runtime.redaction.registerSecretValues(["abcdefghij"]);
+    await runtime.redaction.redactText("password=x");
+    await runtime.stepLabels.stepLabel({ type: "x" }, "/home/u");
+    expect(calls.map(({ method }) => method)).toEqual([
+      "runtime:redaction.registerSecretValues",
+      "runtime:redaction.redactText",
+      "runtime:stepLabels.stepLabel",
+    ]);
+  });
 });

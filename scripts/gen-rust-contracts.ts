@@ -5,10 +5,12 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+// Types come from the 6.x package (TypeScript 7 ships no JavaScript API types); `tsApi` is the runtime object.
+import type * as ts from "@typescript/typescript6";
 
 // TypeScript 7 (native) has no JavaScript compiler API. The 6.x package that ships next to it still has one.
 const nodeRequire = createRequire(import.meta.url);
-function loadCompilerApi(): typeof import("typescript") {
+function loadCompilerApi(): typeof ts {
   for (const name of ["@typescript/typescript6", "@typescript/old", "typescript"]) {
     try {
       const api = nodeRequire(name);
@@ -18,7 +20,7 @@ function loadCompilerApi(): typeof import("typescript") {
   }
   throw new Error("No TypeScript compiler API found (need typescript 6.x, for example @typescript/typescript6).");
 }
-const ts = loadCompilerApi();
+const tsApi = loadCompilerApi();
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUTPUT = join(root, "crates/contracts/src/generated.rs");
@@ -31,9 +33,9 @@ const groupsFlag = args.indexOf("--groups");
 const groups = groupsFlag >= 0 ? (args[groupsFlag + 1] ?? "").split(",").filter(Boolean) : DEFAULT_GROUPS;
 
 const configPath = join(root, "packages/contracts/tsconfig.json");
-const config = ts.readConfigFile(configPath, ts.sys.readFile);
-const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, dirname(configPath));
-const program = ts.createProgram({
+const config = tsApi.readConfigFile(configPath, tsApi.sys.readFile);
+const parsed = tsApi.parseJsonConfigFileContent(config.config, tsApi.sys, dirname(configPath));
+const program = tsApi.createProgram({
   rootNames: [ENTRY],
   options: { ...parsed.options, noEmit: true, incremental: false, tsBuildInfoFile: undefined },
 });
@@ -139,7 +141,7 @@ function snake(text: string): string {
 }
 
 function typeLabel(type: ts.Type): string {
-  return checker.typeToString(type, undefined, ts.TypeFormatFlags.NoTruncation).slice(0, 120);
+  return checker.typeToString(type, undefined, tsApi.TypeFormatFlags.NoTruncation).slice(0, 120);
 }
 
 function isBrand(type: ts.Type): boolean {
@@ -175,24 +177,24 @@ function wrapOption(ty: string): string {
 
 function toRust(type: ts.Type, hint: string, path: string): string {
   const flags = type.flags;
-  if (flags & ts.TypeFlags.Any || flags & ts.TypeFlags.Unknown) return "serde_json::Value";
-  if (flags & ts.TypeFlags.Never) return "serde_json::Value";
-  if (flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined | ts.TypeFlags.Null)) return "()";
-  if (flags & ts.TypeFlags.StringLike && !(flags & ts.TypeFlags.StringLiteral)) {
+  if (flags & tsApi.TypeFlags.Any || flags & tsApi.TypeFlags.Unknown) return "serde_json::Value";
+  if (flags & tsApi.TypeFlags.Never) return "serde_json::Value";
+  if (flags & (tsApi.TypeFlags.Void | tsApi.TypeFlags.Undefined | tsApi.TypeFlags.Null)) return "()";
+  if (flags & tsApi.TypeFlags.StringLike && !(flags & tsApi.TypeFlags.StringLiteral)) {
     return "String";
   }
-  if (flags & ts.TypeFlags.StringLiteral) return "String";
-  if (flags & (ts.TypeFlags.NumberLike | ts.TypeFlags.BigIntLike)) {
-    if (flags & ts.TypeFlags.NumberLiteral) return "f64";
+  if (flags & tsApi.TypeFlags.StringLiteral) return "String";
+  if (flags & (tsApi.TypeFlags.NumberLike | tsApi.TypeFlags.BigIntLike)) {
+    if (flags & tsApi.TypeFlags.NumberLiteral) return "f64";
     return "f64";
   }
-  if (flags & ts.TypeFlags.BooleanLike) return "bool";
-  if (flags & ts.TypeFlags.TemplateLiteral) return "String";
-  if (flags & (ts.TypeFlags.ESSymbolLike | ts.TypeFlags.NonPrimitive)) {
+  if (flags & tsApi.TypeFlags.BooleanLike) return "bool";
+  if (flags & tsApi.TypeFlags.TemplateLiteral) return "String";
+  if (flags & (tsApi.TypeFlags.ESSymbolLike | tsApi.TypeFlags.NonPrimitive)) {
     note(path, `symbol or object keyword (${typeLabel(type)}), mapped to Value`);
     return "serde_json::Value";
   }
-  if (flags & ts.TypeFlags.TypeParameter) {
+  if (flags & tsApi.TypeFlags.TypeParameter) {
     note(path, `unresolved type parameter ${typeLabel(type)}, mapped to Value`);
     return "serde_json::Value";
   }
@@ -235,7 +237,7 @@ function literalValues(types: readonly ts.Type[]): string[] | undefined {
   const out: string[] = [];
   for (const t of types) {
     // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
-    if (t.flags & ts.TypeFlags.StringLiteral) out.push((t as ts.StringLiteralType).value);
+    if (t.flags & tsApi.TypeFlags.StringLiteral) out.push((t as ts.StringLiteralType).value);
     else return undefined;
   }
   return out;
@@ -245,7 +247,7 @@ function unionToRust(type: ts.Type & ts.UnionType, hint: string, path: string): 
   let members = [...type.types];
   let optional = false;
   members = members.filter((m) => {
-    if (m.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void | ts.TypeFlags.Null)) {
+    if (m.flags & (tsApi.TypeFlags.Undefined | tsApi.TypeFlags.Void | tsApi.TypeFlags.Null)) {
       optional = true;
       return false;
     }
@@ -253,8 +255,8 @@ function unionToRust(type: ts.Type & ts.UnionType, hint: string, path: string): 
   });
   const wrap = (inner: string) => (optional ? wrapOption(inner) : inner);
   // boolean is a union of true | false.
-  const bools = members.filter((m) => m.flags & ts.TypeFlags.BooleanLiteral);
-  if (bools.length > 0) members = members.filter((m) => !(m.flags & ts.TypeFlags.BooleanLiteral));
+  const bools = members.filter((m) => m.flags & tsApi.TypeFlags.BooleanLiteral);
+  if (bools.length > 0) members = members.filter((m) => !(m.flags & tsApi.TypeFlags.BooleanLiteral));
   if (members.length === 0) return wrap(bools.length ? "bool" : "()");
   if (bools.length && members.length) {
     note(path, `union mixes boolean with other types (${typeLabel(type)}), mapped to Value`);
@@ -283,7 +285,7 @@ function unionToRust(type: ts.Type & ts.UnionType, hint: string, path: string): 
 
   const kinds = new Set(
     members.map((m) =>
-      m.flags & ts.TypeFlags.StringLike ? "string" : m.flags & ts.TypeFlags.NumberLike ? "number" : "object",
+      m.flags & tsApi.TypeFlags.StringLike ? "string" : m.flags & tsApi.TypeFlags.NumberLike ? "number" : "object",
     ),
   );
   if (kinds.size === 1 && (kinds.has("string") || kinds.has("number"))) {
@@ -291,7 +293,7 @@ function unionToRust(type: ts.Type & ts.UnionType, hint: string, path: string): 
   }
 
   // Tagged union of objects with a shared literal discriminant.
-  const objects = members.filter((m) => !(m.flags & ts.TypeFlags.Primitive));
+  const objects = members.filter((m) => !(m.flags & tsApi.TypeFlags.Primitive));
   if (objects.length === members.length) {
     const tag = findTag(members);
     if (tag) {
@@ -327,7 +329,7 @@ function findTag(members: readonly ts.Type[]): string | undefined {
         break;
       }
       const t = checker.getTypeOfSymbol(p);
-      if (!(t.flags & ts.TypeFlags.StringLiteral)) {
+      if (!(t.flags & tsApi.TypeFlags.StringLiteral)) {
         ok = false;
         break;
       }
@@ -340,15 +342,15 @@ function findTag(members: readonly ts.Type[]): string | undefined {
 }
 
 function objectToRust(type: ts.Type, hint: string, path: string, skipTag?: string): string {
-  const stringIndex = checker.getIndexTypeOfType(type, ts.IndexKind.String);
+  const stringIndex = checker.getIndexTypeOfType(type, tsApi.IndexKind.String);
   const props = type.getProperties().filter((p) => !p.name.startsWith("__@") && p.name !== skipTag);
   if (stringIndex && props.length === 0) {
     return `std::collections::BTreeMap<String, ${toRust(stringIndex, `${hint}Value`, `${path}{}`)}>`;
   }
   if (stringIndex) note(path, `object has both known keys and an index signature, index signature dropped`);
-  if (checker.getIndexTypeOfType(type, ts.IndexKind.Number) && props.length === 0) {
+  if (checker.getIndexTypeOfType(type, tsApi.IndexKind.Number) && props.length === 0) {
     // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
-    return `Vec<${toRust(checker.getIndexTypeOfType(type, ts.IndexKind.Number) as ts.Type, `${hint}Item`, `${path}[]`)}>`;
+    return `Vec<${toRust(checker.getIndexTypeOfType(type, tsApi.IndexKind.Number) as ts.Type, `${hint}Item`, `${path}[]`)}>`;
   }
   const base = skipTag ? hint : namedBase(type, hint);
   const name = uniqueName(base, type);
@@ -359,7 +361,7 @@ function objectToRust(type: ts.Type, hint: string, path: string, skipTag?: strin
   const usedRust = new Set<string>();
   for (const prop of props) {
     const propType = checker.getTypeOfSymbol(prop);
-    const optional = (prop.flags & ts.SymbolFlags.Optional) !== 0;
+    const optional = (prop.flags & tsApi.SymbolFlags.Optional) !== 0;
     let ty = toRust(propType, `${name}${pascal(prop.name)}`, `${path}.${prop.name}`);
     const isOption = ty.startsWith("Option<");
     if (optional && !isOption) ty = wrapOption(ty);
@@ -393,11 +395,11 @@ function stringProp(type: ts.Type, name: string): string | undefined {
   const t = checker.getTypeOfSymbol(p);
   const plain = unwrapOptional(t);
   // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
-  return plain.flags & ts.TypeFlags.StringLiteral ? (plain as ts.StringLiteralType).value : undefined;
+  return plain.flags & tsApi.TypeFlags.StringLiteral ? (plain as ts.StringLiteralType).value : undefined;
 }
 function unwrapOptional(type: ts.Type): ts.Type {
   if (type.isUnion()) {
-    const rest = type.types.filter((t) => !(t.flags & ts.TypeFlags.Undefined));
+    const rest = type.types.filter((t) => !(t.flags & tsApi.TypeFlags.Undefined));
     // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
     if (rest.length === 1) return rest[0] as ts.Type;
   }
@@ -428,7 +430,7 @@ for (const group of groups) {
       name: endpoint.name,
       channel,
       kind,
-      scoped: ((p) => p !== undefined && (p.flags & ts.SymbolFlags.Optional) === 0)(type.getProperty("scope")),
+      scoped: ((p) => p !== undefined && (p.flags & tsApi.SymbolFlags.Optional) === 0)(type.getProperty("scope")),
       payload: payloadType ? toRust(payloadType, `${hintBase}Payload`, `${path}.payload`) : "()",
       result:
         kind === "request" ? (resultType ? toRust(resultType, `${hintBase}Result`, `${path}.result`) : "()") : "()",
