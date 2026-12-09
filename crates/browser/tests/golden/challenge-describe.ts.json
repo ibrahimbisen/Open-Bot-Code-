@@ -1,0 +1,4754 @@
+{
+ "cases": [
+  {
+   "detected": null,
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": null
+  },
+  {
+   "detected": null,
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": null
+  },
+  {
+   "detected": null,
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": null
+  },
+  {
+   "detected": null,
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": null
+  },
+  {
+   "detected": null,
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": null
+  },
+  {
+   "detected": null,
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": null
+  },
+  {
+   "detected": null,
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": null
+  },
+  {
+   "detected": null,
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": null
+  },
+  {
+   "detected": null,
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "cloudflare",
+    "status": "cleared",
+    "waitedMs": 4200,
+    "next": "The security check passed while CodeBot waited. Continue with this snapshot."
+   }
+  },
+  {
+   "detected": null,
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "cloudflare",
+    "status": "cleared",
+    "waitedMs": 4200,
+    "next": "The security check passed while CodeBot waited. Continue with this snapshot."
+   }
+  },
+  {
+   "detected": null,
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "cloudflare",
+    "status": "cleared",
+    "waitedMs": 4200,
+    "next": "The security check passed while CodeBot waited. Continue with this snapshot."
+   }
+  },
+  {
+   "detected": null,
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "cloudflare",
+    "status": "cleared",
+    "waitedMs": 4200,
+    "next": "The security check passed while CodeBot waited. Continue with this snapshot."
+   }
+  },
+  {
+   "detected": null,
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "cloudflare",
+    "status": "cleared",
+    "waitedMs": 4200,
+    "next": "The security check passed while CodeBot waited. Continue with this snapshot."
+   }
+  },
+  {
+   "detected": null,
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "cloudflare",
+    "status": "cleared",
+    "waitedMs": 4200,
+    "next": "The security check passed while CodeBot waited. Continue with this snapshot."
+   }
+  },
+  {
+   "detected": null,
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "cloudflare",
+    "status": "cleared",
+    "waitedMs": 4200,
+    "next": "The security check passed while CodeBot waited. Continue with this snapshot."
+   }
+  },
+  {
+   "detected": null,
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "cloudflare",
+    "status": "cleared",
+    "waitedMs": 4200,
+    "next": "The security check passed while CodeBot waited. Continue with this snapshot."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "non-interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "checking",
+    "waitedMs": 4200,
+    "next": "The security check is still running. Do not reload or click it; call snapshot, which waits for it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "needs-user",
+    "waitedMs": 4200,
+    "next": "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "click-once",
+    "waitedMs": 4200,
+    "target": {
+     "kind": "point",
+     "x": 12,
+     "y": 34
+    },
+    "next": "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "turnstile",
+    "kind": "interactive",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "turnstile",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The user took over this tab, and the security check is still here: the site refuses this browser, often because of its network address. Do not reload, retry, or call request_takeover for it again unless the user asks. In one plain sentence, tell the user that the site blocks this browser."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": null,
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": false
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": null,
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": false,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": null,
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": false,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  },
+  {
+   "detected": {
+    "vendor": "generic",
+    "kind": "block",
+    "signal": "s",
+    "checkbox": {
+     "x": 40,
+     "y": 120
+    },
+    "puzzle": true
+   },
+   "cleared": "cloudflare",
+   "checking": true,
+   "click": {
+    "x": 12,
+    "y": 34
+   },
+   "afterTakeover": true,
+   "waitedMs": 4200,
+   "out": {
+    "vendor": "generic",
+    "status": "blocked",
+    "waitedMs": 4200,
+    "next": "The site's bot protection refuses this browser. Do not reload or retry; report it to the user."
+   }
+  }
+ ],
+ "httpSignIn": {
+  "vendor": "http-sign-in",
+  "status": "needs-user",
+  "waitedMs": 0,
+  "next": "The site asks for a username and password in its own sign-in prompt, not in the page, so the page has no fields to fill. Call request_takeover: the user types them in the sign-in box of the browser. Never ask for them in chat. In a routine run, report the sign-in requirement."
+ }
+}
