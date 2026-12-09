@@ -253,6 +253,47 @@ pub fn run_scenario(params: &Value) -> std::result::Result<Value, ScheduleError>
     Ok(Value::Array(store.actions.iter().map(Action::to_json).collect()))
 }
 
+/// State after `skipMissed` (`workflows:routine.skipMissedState`): the routines with their active flag and next run,
+/// and the cancelled "missed" run rows, as read back from SQLite in the recording.
+pub fn run_scenario_state(params: &Value) -> std::result::Result<Value, ScheduleError> {
+    let actions = run_scenario(params)?;
+    let mut routines: Vec<(String, bool, String)> = params["routines"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|r| (r["id"].as_str().unwrap_or("").to_owned(), true, r["nextRunAt"].as_str().unwrap_or("").to_owned()))
+        .collect();
+    let trigger_of = |id: &str| -> Option<usize> {
+        params["routines"].as_array()?.iter().position(|r| r["id"].as_str() == Some(id))
+    };
+    let mut runs: Vec<(String, String, i64, Value)> = Vec::new();
+    for a in actions.as_array().into_iter().flatten() {
+        let Some(i) = trigger_of(a["routineId"].as_str().unwrap_or("")) else { continue };
+        match a["type"].as_str() {
+            Some("advance") => routines[i].2 = a["nextRunAt"].as_str().unwrap_or("").to_owned(),
+            Some("complete") => routines[i].1 = false,
+            _ => {
+                runs.push((
+                    routines[i].0.clone(),
+                    a["first"].as_str().unwrap_or("").to_owned(),
+                    a["count"].as_i64().unwrap_or(0),
+                    a["until"].clone(),
+                ));
+                match a["next"].as_str() {
+                    Some(next) => routines[i].2 = next.to_owned(),
+                    None => routines[i].1 = false,
+                }
+            }
+        }
+    }
+    routines.sort_by(|a, b| a.0.cmp(&b.0));
+    runs.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
+    Ok(json!({
+        "routines": routines.iter().map(|(id, active, next)| json!({"id": id, "active": active, "nextRunAt": next})).collect::<Vec<_>>(),
+        "runs": runs.iter().map(|(id, first, count, until)| json!({"id": id, "scheduledFor": first, "missedCount": count, "missedUntil": until})).collect::<Vec<_>>(),
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

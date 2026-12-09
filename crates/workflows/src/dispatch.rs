@@ -55,6 +55,7 @@ pub const METHODS: &[&str] = &[
     "workflows:github.publicUrl",
     "workflows:projects.scenario",
     "workflows:routine.skipMissed",
+    "workflows:routine.skipMissedState",
     "workflows:routine.missedOccurrences",
     "workflows:routine.timerDelay",
     "workflows:routine.policies",
@@ -254,6 +255,7 @@ pub fn call(method: &str, params: &Value) -> Result<Value, WorkflowError> {
         m if m.starts_with("workflows:events.") => events(&m["workflows:events.".len()..], params),
         m if m.starts_with("workflows:github.") => github(&m["workflows:github.".len()..], params),
         "workflows:projects.scenario" => Ok(crate::projects::run_scenario(params)),
+        "workflows:routine.skipMissedState" => sched(crate::routines::run_scenario_state(params)),
         "workflows:routine.skipMissed" => sched(crate::routines::run_scenario(params)),
         "workflows:routine.missedOccurrences" => {
             let p: ScheduleParams = decode(params)?;
