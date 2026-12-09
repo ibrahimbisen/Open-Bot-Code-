@@ -389,6 +389,11 @@ export class RustRuntime {
       this.#call("threadItems.traceStepFacts", { item, filePaths }),
   } as const;
 
+  /** `sortConversationMessages` (crates/runtime/src/conversation_order.rs). Not wired in TS. */
+  readonly conversationOrder = {
+    sort: <M = unknown>(messages: readonly M[]): Promise<M[]> => this.#call("conversationOrder.sort", { messages }),
+  } as const;
+
   /** Step detail capping of turn-step-details.ts and line-diff.ts (crates/runtime/src/step_details.rs). Not wired in TS. */
   readonly stepDetails = {
     call: <R = unknown>(name: string, params: Record<string, unknown>) => this.#call<R>(`stepDetails.${name}`, params),

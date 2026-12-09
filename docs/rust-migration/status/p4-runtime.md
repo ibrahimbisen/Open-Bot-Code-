@@ -239,3 +239,9 @@ The hook and mailbox half (`excluded_agents`, `usage_limited`, `delivery_status`
 - Not covered by the fixture: the table-limit branch of `lineDiff` (over 1,000,000 cells), and JS number formatting of non-integer `structuredPatch` values beyond plain decimals. JSON objects with integer-like keys keep insertion order (JS puts them first); none of the recorded shapes use them.
 - Methods `runtime:stepDetails.*` (6); adapter `rust.stepDetails`.
 - New deps: none.
+
+## Done in the nineteenth pass: conversation message order
+
+- `src/conversation_order.rs` ports `sortConversationMessages` (turn groups, steered turns, message ranks). The comparator is not a total order, so lists under 64 messages use the same steps as V8's TimSort (run detection plus binary insertion) and give the same result even for inconsistent comparisons; longer lists use a stable sort (same whenever the comparison is consistent). Used by the scheduler's conversation events and the conversation runtime.
+- Fixture `tests/fixtures/conversation-order.json` (0.7 MB): 260 random lists of 0 to 90 messages. Test: `--test conversation_order` (1 test, passes). Method `runtime:conversationOrder.sort`; adapter `rust.conversationOrder`.
+- New deps: none.

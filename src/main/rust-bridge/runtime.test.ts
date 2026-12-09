@@ -150,6 +150,12 @@ describe("RustRuntime requests", () => {
       },
     ]);
   });
+  it("sends the conversation order call", async () => {
+    const { rpc, calls } = fake(null);
+    const runtime = new RustRuntime(rpc);
+    await runtime.conversationOrder.sort([{ id: "a" }]);
+    expect(calls).toEqual([{ method: "runtime:conversationOrder.sort", params: { messages: [{ id: "a" }] } }]);
+  });
   it("sends the step detail calls", async () => {
     const { rpc, calls } = fake(null);
     const runtime = new RustRuntime(rpc);

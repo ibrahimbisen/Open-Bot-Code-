@@ -5,6 +5,7 @@
 //! (`tools/record-fixtures.ts` writes `tests/fixtures/*.json`).
 
 pub mod context_budget;
+pub mod conversation_order;
 pub mod delivery;
 pub mod delta_buffer;
 pub mod developer;
