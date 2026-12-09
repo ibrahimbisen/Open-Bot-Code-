@@ -5429,6 +5429,120 @@ async function teamChatScenario(): Promise<Scenario> {
   }
 }
 
+async function channelRowsScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  try {
+    const recorder = new Recorder(database);
+    const channel = JSON.stringify({ id: "c1", name: "General", archived: false });
+    recorder.sql("INSERT INTO projection_channels (channel_id, channel_json) VALUES ('c1', ?)", channel);
+    recorder.sql(
+      "INSERT INTO projection_channels (channel_id, channel_json) VALUES ('c2', ?)",
+      JSON.stringify({ id: "c2", archived: true }),
+    );
+    const message = (id: string, extra: Record<string, unknown> = {}) =>
+      JSON.stringify({
+        id,
+        channelId: "c1",
+        author: { kind: "member", id: "u1", name: "Una" },
+        message: { id, text: `héllo ${id}`, author: "user", status: "completed" },
+        ...extra,
+      });
+    for (const [id, sequence, extra] of [
+      ["m1", 1, {}],
+      ["m2", 2, { deleted: true }],
+      ["m3", 3, { deleted: false }],
+      ["m4", 4, {}],
+    ] as const)
+      recorder.sql(
+        "INSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c1', ?, ?, ?)",
+        id,
+        sequence,
+        message(id, { sequence, ...extra }),
+      );
+    for (const id of ["t1", "t2"])
+      recorder.sql(
+        "INSERT INTO projection_channel_tasks (task_id, channel_id, task_json) VALUES (?, 'c1', ?)",
+        id,
+        JSON.stringify({ id, state: "queued" }),
+      );
+    for (const [id, task, agent, state, delivery] of [
+      ["a1", "t1", "ag1", "running", "d1"],
+      ["a2", "t2", "ag1", "queued", null],
+      ["a3", "t2", "ag2", "queued", "d3"],
+    ] as const)
+      recorder.sql(
+        "INSERT INTO projection_channel_assignments (assignment_id, channel_id, task_id, delivery_id, assignment_json) VALUES (?, 'c1', ?, ?, ?)",
+        id,
+        task,
+        delivery,
+        JSON.stringify({ id, agentId: agent, state }),
+      );
+    const SHOWN = "(instr(message_json, '\"deleted\"') = 0 OR json_extract(message_json, '$.deleted') IS NOT 1)";
+    const q = (op: string, args: (string | number | null)[], sql: string, mode: "get" | "all") =>
+      recorder.call("db:channels.q", { op, args }, () => {
+        const statement = database.connection.prepare(sql);
+        return mode === "get" ? (statement.get(...args) ?? null) : statement.all(...args);
+      });
+    q("chGet", ["c1"], "SELECT channel_json FROM projection_channels WHERE channel_id = ?", "get");
+    q("chGet", ["nope"], "SELECT channel_json FROM projection_channels WHERE channel_id = ?", "get");
+    q("chIds", [], "SELECT channel_id FROM projection_channels ORDER BY rowid", "all");
+    q("chExists", ["c2"], "SELECT 1 AS found FROM projection_channels WHERE channel_id = ?", "get");
+    q("chExists", ["zz"], "SELECT 1 AS found FROM projection_channels WHERE channel_id = ?", "get");
+    const messages = `SELECT message_json FROM projection_channel_messages WHERE channel_id = ? AND sequence < ? AND ${SHOWN} ORDER BY sequence DESC, message_id DESC LIMIT ?`;
+    q("chMessages", ["c1", Number.MAX_SAFE_INTEGER, -1], messages, "all");
+    q("chMessages", ["c1", 4, 1], messages, "all");
+    const one = `SELECT message_json FROM projection_channel_messages WHERE channel_id = ? AND message_id = ? AND ${SHOWN}`;
+    q("chMessage", ["c1", "m1"], one, "get");
+    q("chMessage", ["c1", "m2"], one, "get");
+    q("chMessage", ["c1", "m3"], one, "get");
+    q(
+      "chTask",
+      ["c1", "t1"],
+      "SELECT task_json FROM projection_channel_tasks WHERE channel_id = ? AND task_id = ?",
+      "get",
+    );
+    q("chTasks", ["c1"], "SELECT task_json FROM projection_channel_tasks WHERE channel_id = ? ORDER BY rowid", "all");
+    q(
+      "chAssignments",
+      ["c1"],
+      "SELECT assignment_json FROM projection_channel_assignments WHERE channel_id = ? ORDER BY rowid",
+      "all",
+    );
+    q(
+      "chAgentAssignments",
+      ["c1", "ag1"],
+      "SELECT assignment_json FROM projection_channel_assignments WHERE channel_id = ? AND json_extract(assignment_json, '$.agentId') = ? ORDER BY rowid",
+      "all",
+    );
+    q(
+      "chAssignment",
+      ["c1", "a3"],
+      "SELECT assignment_json FROM projection_channel_assignments WHERE channel_id = ? AND assignment_id = ?",
+      "get",
+    );
+    q(
+      "chAssignmentForDelivery",
+      ["d1"],
+      "SELECT assignment_json FROM projection_channel_assignments WHERE delivery_id = ?",
+      "get",
+    );
+    q(
+      "chAssignmentForDelivery",
+      ["none"],
+      "SELECT assignment_json FROM projection_channel_assignments WHERE delivery_id = ?",
+      "get",
+    );
+    recorder.dump({
+      projection_channels: "SELECT channel_id, channel_json FROM projection_channels ORDER BY channel_id",
+      projection_channel_messages:
+        "SELECT channel_id, message_id, sequence FROM projection_channel_messages ORDER BY message_id",
+    });
+    return { name: "channel-rows", steps: recorder.steps };
+  } finally {
+    close();
+  }
+}
+
 async function validatorsScenario(): Promise<Scenario> {
   const { database, close } = await open();
   try {
@@ -6582,6 +6696,7 @@ async function build(): Promise<Scenario[]> {
     await workflowGithubScenario(),
     await channelReadsScenario(),
     await teamChatScenario(),
+    await channelRowsScenario(),
   ];
 }
 

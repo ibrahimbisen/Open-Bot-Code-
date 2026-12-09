@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { ChannelStore } from "../../backend/channel-store";
 import { CodeBotDatabase } from "../../backend/codebot-database";
 import { ConversationReadStore } from "../../backend/conversation-read-store";
 import { setChannelsRust } from "../../backend/database/channels-route";
@@ -212,6 +213,88 @@ describe.skipIf(!existsSync(binary))("channel-area routing rule (CODEBOT_RUST_DB
     try {
       setChannelsRust(null);
       chatWork(database);
+      expect(calls).toEqual([]);
+    } finally {
+      database.close();
+    }
+  });
+
+  function channelWork(database: CodeBotDatabase): unknown[] {
+    const db = database.connection;
+    db.prepare("INSERT INTO projection_channels (channel_id, channel_json) VALUES ('c1', '{}')").run();
+    for (const [id, sequence, extra] of [
+      ["m1", 1, {}],
+      ["m2", 2, { deleted: true }],
+      ["m3", 3, {}],
+    ] as const)
+      db.prepare(
+        "INSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c1', ?, ?, ?)",
+      ).run(
+        id,
+        sequence,
+        JSON.stringify({
+          id,
+          channelId: "c1",
+          sequence,
+          author: { kind: "member", id: "u1", name: "Una" },
+          taskId: null,
+          superseded: false,
+          message: { id, text: `hi ${id}`, createdAt: AT, author: "user", status: "completed" },
+          ...extra,
+        }),
+      );
+    const store = new ChannelStore(database);
+    return [
+      store.ids(),
+      store.exists("c1"),
+      store.exists("zz"),
+      store.messages("c1"),
+      store.messages("c1", 3, 1),
+      store.message("c1", "m1"),
+      store.message("c1", "m2"),
+      store.tasks("c1"),
+      store.assignments("c1"),
+      store.task("c1", "none"),
+      store.assignment("c1", "none"),
+      store.assignmentForDelivery("none"),
+      store.agentAssignments("c1", "ag1"),
+    ];
+  }
+
+  it("(a) channel store reads: statements go to Rust and match a TS-only copy", async () => {
+    const ts = await open(newDir(), false);
+    const rs = await open(newDir(), true);
+    try {
+      setChannelsRust(null);
+      const expected = channelWork(ts);
+      setChannelsRust(rust);
+      const actual = channelWork(rs);
+      expect(calls).toContain("db:channels.q");
+      expect(actual).toEqual(expected);
+    } finally {
+      ts.close();
+      rs.close();
+    }
+  });
+
+  it("(b) channel store reads inside a TS transaction stay in TS", async () => {
+    const database = await open(newDir(), true);
+    try {
+      setChannelsRust(rust);
+      withTransaction(database.connection, () => {
+        expect(channelWork(database)[1]).toBe(true);
+      });
+      expect(calls).toEqual([]);
+    } finally {
+      database.close();
+    }
+  });
+
+  it("(c) channel store, switch off: no Rust call", async () => {
+    const database = await open(newDir(), true);
+    try {
+      setChannelsRust(null);
+      channelWork(database);
       expect(calls).toEqual([]);
     } finally {
       database.close();

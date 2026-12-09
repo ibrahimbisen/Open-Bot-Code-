@@ -16,6 +16,7 @@ const ORDERED: &str = "WITH ordered AS (
   SELECT created_at, ordinal, message_id, author, item_type, group_start, group_first, group_id, turn_rank
   FROM projection_thread_messages WHERE thread_id = ?
 )";
+const SHOWN: &str = "(instr(message_json, '\"deleted\"') = 0 OR json_extract(message_json, '$.deleted') IS NOT 1)";
 const KEY: &str = "group_start, group_first, group_id, turn_rank, created_at, ordinal, message_id";
 const KEY_DESC: &str = "group_start DESC, group_first DESC, group_id DESC, turn_rank DESC, created_at DESC, ordinal DESC, message_id DESC";
 
@@ -77,6 +78,18 @@ fn statement(op: &str, filter: &str) -> Option<(Mode, String)> {
            LEFT JOIN projection_direct_reads read_state
              ON read_state.thread_id = thread.thread_id AND read_state.member_id = ?
            WHERE thread.thread_id = ? AND (thread.member_a_id = ? OR thread.member_b_id = ?)".into()),
+        "chGet" => (Mode::Get, "SELECT channel_json FROM projection_channels WHERE channel_id = ?".into()),
+        "chIds" => (Mode::All, "SELECT channel_id FROM projection_channels ORDER BY rowid".into()),
+        "chExists" => (Mode::Get, "SELECT 1 AS found FROM projection_channels WHERE channel_id = ?".into()),
+        "chMessages" => (Mode::All, format!("SELECT message_json FROM projection_channel_messages WHERE channel_id = ? AND sequence < ? AND {SHOWN} ORDER BY sequence DESC, message_id DESC LIMIT ?")),
+        "chMessage" => (Mode::Get, format!("SELECT message_json FROM projection_channel_messages WHERE channel_id = ? AND message_id = ? AND {SHOWN}")),
+        "chTask" => (Mode::Get, "SELECT task_json FROM projection_channel_tasks WHERE channel_id = ? AND task_id = ?".into()),
+        "chTasks" => (Mode::All, "SELECT task_json FROM projection_channel_tasks WHERE channel_id = ? ORDER BY rowid".into()),
+        "chAssignments" => (Mode::All, "SELECT assignment_json FROM projection_channel_assignments WHERE channel_id = ? ORDER BY rowid".into()),
+        "chAgentAssignments" => (Mode::All, "SELECT assignment_json FROM projection_channel_assignments
+            WHERE channel_id = ? AND json_extract(assignment_json, '$.agentId') = ? ORDER BY rowid".into()),
+        "chAssignment" => (Mode::Get, "SELECT assignment_json FROM projection_channel_assignments WHERE channel_id = ? AND assignment_id = ?".into()),
+        "chAssignmentForDelivery" => (Mode::Get, "SELECT assignment_json FROM projection_channel_assignments WHERE delivery_id = ?".into()),
         _ => return None,
     })
 }

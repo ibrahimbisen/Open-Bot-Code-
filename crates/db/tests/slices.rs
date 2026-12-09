@@ -284,6 +284,11 @@ fn team_chat_matches_typescript() {
 }
 
 #[test]
+fn channel_rows_match_typescript() {
+    run("channel-rows");
+}
+
+#[test]
 fn read_side_validators_match_typescript() {
     run("validators");
 }

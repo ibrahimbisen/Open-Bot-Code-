@@ -25,6 +25,7 @@ import { type DynamicRecord, isDynamicRecord, isString } from "@codebot/contract
 import { sourceText } from "@codebot/i18n/source";
 import { changesModelContent } from "./channel-history";
 import type { CodeBotDatabase } from "./codebot-database";
+import { channelsGoToRust } from "./database/channels-route";
 import { deleteAggregateHistory, deleteReceiptsOf, deleteThreadAttachments } from "./database/database-core";
 import {
   databaseRow,
@@ -296,24 +297,35 @@ export class ChannelStore {
     return counts;
   }
 
+  /** One catalogue statement on Rust (`db:channels.q`) or the same SQL on the TS connection. */
+  #all(op: string, sql: string, args: readonly (string | number | null)[]): DynamicRecord[] {
+    const rust = channelsGoToRust(this.database);
+    return databaseRows(
+      rust ? rust.call("db:channels.q", { op, args }) : cachedStatement(this.database.connection, sql).all(...args),
+    );
+  }
+
+  #get(op: string, sql: string, args: readonly (string | number | null)[]): DynamicRecord | null {
+    const rust = channelsGoToRust(this.database);
+    return databaseRow(
+      rust ? rust.call("db:channels.q", { op, args }) : cachedStatement(this.database.connection, sql).get(...args),
+    );
+  }
+
   completedMessageChanges(channelId: string): number {
     return this.#completedMessageChanges.get(channelId) ?? 0;
   }
 
   get(channelId: string): Channel {
-    const row = databaseRow(
-      this.database.connection
-        .prepare("SELECT channel_json FROM projection_channels WHERE channel_id = ?")
-        .get(channelId),
-    );
+    const row = this.#get("chGet", "SELECT channel_json FROM projection_channels WHERE channel_id = ?", [channelId]);
     if (!row) throw new Error(sourceText("error.backend.channelNotFound"));
     return decodeChannel(JSON.parse(requiredStringColumn(row, "channel_json")));
   }
 
   ids(): string[] {
-    return databaseRows(
-      this.database.connection.prepare("SELECT channel_id FROM projection_channels ORDER BY rowid").all(),
-    ).map((row) => requiredStringColumn(row, "channel_id"));
+    return this.#all("chIds", "SELECT channel_id FROM projection_channels ORDER BY rowid", []).map((row) =>
+      requiredStringColumn(row, "channel_id"),
+    );
   }
 
   archivedIds(): ReadonlySet<string> {
@@ -378,17 +390,15 @@ export class ChannelStore {
 
   exists(channelId: string): boolean {
     return (
-      this.database.connection.prepare("SELECT 1 FROM projection_channels WHERE channel_id = ?").get(channelId) !==
-      undefined
+      this.#get("chExists", "SELECT 1 AS found FROM projection_channels WHERE channel_id = ?", [channelId]) !== null
     );
   }
 
   messages(channelId: string, before = Number.MAX_SAFE_INTEGER, limit?: number): ChannelMessage[] {
-    const rows = databaseRows(
-      cachedStatement(
-        this.database.connection,
-        `SELECT message_json FROM projection_channel_messages WHERE channel_id = ? AND sequence < ? AND ${SHOWN_MESSAGE_SQL} ORDER BY sequence DESC, message_id DESC LIMIT ?`,
-      ).all(channelId, before, limit ?? -1),
+    const rows = this.#all(
+      "chMessages",
+      `SELECT message_json FROM projection_channel_messages WHERE channel_id = ? AND sequence < ? AND ${SHOWN_MESSAGE_SQL} ORDER BY sequence DESC, message_id DESC LIMIT ?`,
+      [channelId, before, limit ?? -1],
     );
     return rows.reverse().map((row) => {
       const value = JSON.parse(requiredStringColumn(row, "message_json"));
@@ -398,12 +408,10 @@ export class ChannelStore {
   }
 
   message(channelId: string, messageId: string): ChannelMessage | null {
-    const row = databaseRow(
-      this.database.connection
-        .prepare(
-          `SELECT message_json FROM projection_channel_messages WHERE channel_id = ? AND message_id = ? AND ${SHOWN_MESSAGE_SQL}`,
-        )
-        .get(channelId, messageId),
+    const row = this.#get(
+      "chMessage",
+      `SELECT message_json FROM projection_channel_messages WHERE channel_id = ? AND message_id = ? AND ${SHOWN_MESSAGE_SQL}`,
+      [channelId, messageId],
     );
     if (!row) return null;
     const value = JSON.parse(requiredStringColumn(row, "message_json"));
@@ -412,11 +420,10 @@ export class ChannelStore {
   }
 
   task(channelId: string, taskId: string): ChannelTask | null {
-    const row = databaseRow(
-      cachedStatement(
-        this.database.connection,
-        "SELECT task_json FROM projection_channel_tasks WHERE channel_id = ? AND task_id = ?",
-      ).get(channelId, taskId),
+    const row = this.#get(
+      "chTask",
+      "SELECT task_json FROM projection_channel_tasks WHERE channel_id = ? AND task_id = ?",
+      [channelId, taskId],
     );
     if (!row) return null;
     const value = JSON.parse(requiredStringColumn(row, "task_json"));
@@ -425,11 +432,9 @@ export class ChannelStore {
   }
 
   tasks(channelId: string): ChannelTask[] {
-    return databaseRows(
-      this.database.connection
-        .prepare("SELECT task_json FROM projection_channel_tasks WHERE channel_id = ? ORDER BY rowid")
-        .all(channelId),
-    ).map((row) => {
+    return this.#all("chTasks", "SELECT task_json FROM projection_channel_tasks WHERE channel_id = ? ORDER BY rowid", [
+      channelId,
+    ]).map((row) => {
       const value = JSON.parse(requiredStringColumn(row, "task_json"));
       if (!isChannelTask(value)) throw new Error("Invalid stored channel task.");
       return value;
@@ -437,31 +442,27 @@ export class ChannelStore {
   }
 
   assignments(channelId: string): ChannelAssignment[] {
-    return databaseRows(
-      this.database.connection
-        .prepare("SELECT assignment_json FROM projection_channel_assignments WHERE channel_id = ? ORDER BY rowid")
-        .all(channelId),
+    return this.#all(
+      "chAssignments",
+      "SELECT assignment_json FROM projection_channel_assignments WHERE channel_id = ? ORDER BY rowid",
+      [channelId],
     ).map((row) => decodeAssignment(JSON.parse(requiredStringColumn(row, "assignment_json"))));
   }
 
   agentAssignments(channelId: string, agentId: string): ChannelAssignment[] {
-    return databaseRows(
-      this.database.connection
-        .prepare(
-          `SELECT assignment_json FROM projection_channel_assignments
+    return this.#all(
+      "chAgentAssignments",
+      `SELECT assignment_json FROM projection_channel_assignments
             WHERE channel_id = ? AND json_extract(assignment_json, '$.agentId') = ? ORDER BY rowid`,
-        )
-        .all(channelId, agentId),
+      [channelId, agentId],
     ).map((row) => decodeAssignment(JSON.parse(requiredStringColumn(row, "assignment_json"))));
   }
 
   assignment(channelId: string, assignmentId: string): ChannelAssignment | null {
-    const row = databaseRow(
-      this.database.connection
-        .prepare(
-          "SELECT assignment_json FROM projection_channel_assignments WHERE channel_id = ? AND assignment_id = ?",
-        )
-        .get(channelId, assignmentId),
+    const row = this.#get(
+      "chAssignment",
+      "SELECT assignment_json FROM projection_channel_assignments WHERE channel_id = ? AND assignment_id = ?",
+      [channelId, assignmentId],
     );
     return row ? decodeAssignment(JSON.parse(requiredStringColumn(row, "assignment_json"))) : null;
   }
@@ -532,10 +533,10 @@ export class ChannelStore {
   }
 
   assignmentForDelivery(deliveryId: string): ChannelAssignment | null {
-    const row = databaseRow(
-      this.database.connection
-        .prepare("SELECT assignment_json FROM projection_channel_assignments WHERE delivery_id = ?")
-        .get(deliveryId),
+    const row = this.#get(
+      "chAssignmentForDelivery",
+      "SELECT assignment_json FROM projection_channel_assignments WHERE delivery_id = ?",
+      [deliveryId],
     );
     return row ? decodeAssignment(JSON.parse(requiredStringColumn(row, "assignment_json"))) : null;
   }

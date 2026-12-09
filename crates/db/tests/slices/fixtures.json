@@ -111262,5 +111262,397 @@
     }
    }
   ]
+ },
+ {
+  "name": "channel-rows",
+  "steps": [
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channels (channel_id, channel_json) VALUES ('c1', ?)",
+    "params": [
+     "{\"id\":\"c1\",\"name\":\"General\",\"archived\":false}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channels (channel_id, channel_json) VALUES ('c2', ?)",
+    "params": [
+     "{\"id\":\"c2\",\"archived\":true}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c1', ?, ?, ?)",
+    "params": [
+     "m1",
+     1,
+     "{\"id\":\"m1\",\"channelId\":\"c1\",\"author\":{\"kind\":\"member\",\"id\":\"u1\",\"name\":\"Una\"},\"message\":{\"id\":\"m1\",\"text\":\"héllo m1\",\"author\":\"user\",\"status\":\"completed\"},\"sequence\":1}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c1', ?, ?, ?)",
+    "params": [
+     "m2",
+     2,
+     "{\"id\":\"m2\",\"channelId\":\"c1\",\"author\":{\"kind\":\"member\",\"id\":\"u1\",\"name\":\"Una\"},\"message\":{\"id\":\"m2\",\"text\":\"héllo m2\",\"author\":\"user\",\"status\":\"completed\"},\"sequence\":2,\"deleted\":true}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c1', ?, ?, ?)",
+    "params": [
+     "m3",
+     3,
+     "{\"id\":\"m3\",\"channelId\":\"c1\",\"author\":{\"kind\":\"member\",\"id\":\"u1\",\"name\":\"Una\"},\"message\":{\"id\":\"m3\",\"text\":\"héllo m3\",\"author\":\"user\",\"status\":\"completed\"},\"sequence\":3,\"deleted\":false}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c1', ?, ?, ?)",
+    "params": [
+     "m4",
+     4,
+     "{\"id\":\"m4\",\"channelId\":\"c1\",\"author\":{\"kind\":\"member\",\"id\":\"u1\",\"name\":\"Una\"},\"message\":{\"id\":\"m4\",\"text\":\"héllo m4\",\"author\":\"user\",\"status\":\"completed\"},\"sequence\":4}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_tasks (task_id, channel_id, task_json) VALUES (?, 'c1', ?)",
+    "params": [
+     "t1",
+     "{\"id\":\"t1\",\"state\":\"queued\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_tasks (task_id, channel_id, task_json) VALUES (?, 'c1', ?)",
+    "params": [
+     "t2",
+     "{\"id\":\"t2\",\"state\":\"queued\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_assignments (assignment_id, channel_id, task_id, delivery_id, assignment_json) VALUES (?, 'c1', ?, ?, ?)",
+    "params": [
+     "a1",
+     "t1",
+     "d1",
+     "{\"id\":\"a1\",\"agentId\":\"ag1\",\"state\":\"running\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_assignments (assignment_id, channel_id, task_id, delivery_id, assignment_json) VALUES (?, 'c1', ?, ?, ?)",
+    "params": [
+     "a2",
+     "t2",
+     null,
+     "{\"id\":\"a2\",\"agentId\":\"ag1\",\"state\":\"queued\"}"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_channel_assignments (assignment_id, channel_id, task_id, delivery_id, assignment_json) VALUES (?, 'c1', ?, ?, ?)",
+    "params": [
+     "a3",
+     "t2",
+     "d3",
+     "{\"id\":\"a3\",\"agentId\":\"ag2\",\"state\":\"queued\"}"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chGet",
+     "args": [
+      "c1"
+     ]
+    },
+    "result": {
+     "channel_json": "{\"id\":\"c1\",\"name\":\"General\",\"archived\":false}"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chGet",
+     "args": [
+      "nope"
+     ]
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chIds",
+     "args": []
+    },
+    "result": [
+     {
+      "channel_id": "c1"
+     },
+     {
+      "channel_id": "c2"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chExists",
+     "args": [
+      "c2"
+     ]
+    },
+    "result": {
+     "found": 1
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chExists",
+     "args": [
+      "zz"
+     ]
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chMessages",
+     "args": [
+      "c1",
+      9007199254740991,
+      -1
+     ]
+    },
+    "result": [
+     {
+      "message_json": "{\"id\":\"m4\",\"channelId\":\"c1\",\"author\":{\"kind\":\"member\",\"id\":\"u1\",\"name\":\"Una\"},\"message\":{\"id\":\"m4\",\"text\":\"héllo m4\",\"author\":\"user\",\"status\":\"completed\"},\"sequence\":4}"
+     },
+     {
+      "message_json": "{\"id\":\"m3\",\"channelId\":\"c1\",\"author\":{\"kind\":\"member\",\"id\":\"u1\",\"name\":\"Una\"},\"message\":{\"id\":\"m3\",\"text\":\"héllo m3\",\"author\":\"user\",\"status\":\"completed\"},\"sequence\":3,\"deleted\":false}"
+     },
+     {
+      "message_json": "{\"id\":\"m1\",\"channelId\":\"c1\",\"author\":{\"kind\":\"member\",\"id\":\"u1\",\"name\":\"Una\"},\"message\":{\"id\":\"m1\",\"text\":\"héllo m1\",\"author\":\"user\",\"status\":\"completed\"},\"sequence\":1}"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chMessages",
+     "args": [
+      "c1",
+      4,
+      1
+     ]
+    },
+    "result": [
+     {
+      "message_json": "{\"id\":\"m3\",\"channelId\":\"c1\",\"author\":{\"kind\":\"member\",\"id\":\"u1\",\"name\":\"Una\"},\"message\":{\"id\":\"m3\",\"text\":\"héllo m3\",\"author\":\"user\",\"status\":\"completed\"},\"sequence\":3,\"deleted\":false}"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chMessage",
+     "args": [
+      "c1",
+      "m1"
+     ]
+    },
+    "result": {
+     "message_json": "{\"id\":\"m1\",\"channelId\":\"c1\",\"author\":{\"kind\":\"member\",\"id\":\"u1\",\"name\":\"Una\"},\"message\":{\"id\":\"m1\",\"text\":\"héllo m1\",\"author\":\"user\",\"status\":\"completed\"},\"sequence\":1}"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chMessage",
+     "args": [
+      "c1",
+      "m2"
+     ]
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chMessage",
+     "args": [
+      "c1",
+      "m3"
+     ]
+    },
+    "result": {
+     "message_json": "{\"id\":\"m3\",\"channelId\":\"c1\",\"author\":{\"kind\":\"member\",\"id\":\"u1\",\"name\":\"Una\"},\"message\":{\"id\":\"m3\",\"text\":\"héllo m3\",\"author\":\"user\",\"status\":\"completed\"},\"sequence\":3,\"deleted\":false}"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chTask",
+     "args": [
+      "c1",
+      "t1"
+     ]
+    },
+    "result": {
+     "task_json": "{\"id\":\"t1\",\"state\":\"queued\"}"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chTasks",
+     "args": [
+      "c1"
+     ]
+    },
+    "result": [
+     {
+      "task_json": "{\"id\":\"t1\",\"state\":\"queued\"}"
+     },
+     {
+      "task_json": "{\"id\":\"t2\",\"state\":\"queued\"}"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chAssignments",
+     "args": [
+      "c1"
+     ]
+    },
+    "result": [
+     {
+      "assignment_json": "{\"id\":\"a1\",\"agentId\":\"ag1\",\"state\":\"running\"}"
+     },
+     {
+      "assignment_json": "{\"id\":\"a2\",\"agentId\":\"ag1\",\"state\":\"queued\"}"
+     },
+     {
+      "assignment_json": "{\"id\":\"a3\",\"agentId\":\"ag2\",\"state\":\"queued\"}"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chAgentAssignments",
+     "args": [
+      "c1",
+      "ag1"
+     ]
+    },
+    "result": [
+     {
+      "assignment_json": "{\"id\":\"a1\",\"agentId\":\"ag1\",\"state\":\"running\"}"
+     },
+     {
+      "assignment_json": "{\"id\":\"a2\",\"agentId\":\"ag1\",\"state\":\"queued\"}"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chAssignment",
+     "args": [
+      "c1",
+      "a3"
+     ]
+    },
+    "result": {
+     "assignment_json": "{\"id\":\"a3\",\"agentId\":\"ag2\",\"state\":\"queued\"}"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chAssignmentForDelivery",
+     "args": [
+      "d1"
+     ]
+    },
+    "result": {
+     "assignment_json": "{\"id\":\"a1\",\"agentId\":\"ag1\",\"state\":\"running\"}"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.q",
+    "params": {
+     "op": "chAssignmentForDelivery",
+     "args": [
+      "none"
+     ]
+    },
+    "result": null
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_channels": [
+      {
+       "channel_id": "c1",
+       "channel_json": "{\"id\":\"c1\",\"name\":\"General\",\"archived\":false}"
+      },
+      {
+       "channel_id": "c2",
+       "channel_json": "{\"id\":\"c2\",\"archived\":true}"
+      }
+     ],
+     "projection_channel_messages": [
+      {
+       "channel_id": "c1",
+       "message_id": "m1",
+       "sequence": 1
+      },
+      {
+       "channel_id": "c1",
+       "message_id": "m2",
+       "sequence": 2
+      },
+      {
+       "channel_id": "c1",
+       "message_id": "m3",
+       "sequence": 3
+      },
+      {
+       "channel_id": "c1",
+       "message_id": "m4",
+       "sequence": 4
+      }
+     ]
+    }
+   }
+  ]
  }
 ]
