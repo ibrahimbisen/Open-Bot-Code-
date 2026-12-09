@@ -128,3 +128,13 @@ Design (one module per side, existing panel code reused, nothing forked):
 - Tests: `browser-pane.test.ts` (30: geometry, input mapping click/wheel/keys/paste/cut, frames and ack, in-flight limit, stop when hidden/other tab/owner stops, resize, watchdog, input order, dialogs, copy, protected stop, router, flags), `browser-downloads.test.ts` (6), `browser-pane-chrome.test.ts` (real host binary + test Chrome, skipped without them: frames are JPEG, click, typed text, wheel scroll, resize with scale 2 (`innerWidth`, `devicePixelRatio`), no frames when hidden, download from a local server arrives and the file content matches; 3 of 3 runs passed, no Chrome left), `browser-decoding.test.ts` (hosted).
 - Checks: `cargo check --workspace --offline` pass; `cargo test -p codebot-core -p codebot-tauri-shell --offline` pass (core 3 + 1 ignored, registry 2, runtime_wire 1, shell 1); bridge vitest (Node 24) `src/main/rust-bridge/` + `src/preload/browser-decoding.test.ts`: 39 files pass, 1 skipped, 283 tests pass, 3 skipped, 0 failed (db-threads-routing passes now); type checks `tsconfig.node.json`, `tsconfig.rust-bridge.json`, `tsconfig.web.json`: 0 errors (web was 0 before). Biome clean on the touched files (one old warning at browser-host.ts `#pushHold`).
 - Not done / why: no full Electron smoke (optional); IME (host has `ime` input, `BrowserLiveViewInput` has no composition type and the canvas is not editable); cursor shape (host has no cursor event; Electron's `cursor-changed` is not available); popups/`window.open` of a hosted tab (host `tab.created` with an opener is not mapped to a TS tab); local sign-in window, card/secret fill (`importSignIn` uses the Electron session), HTTP sign-in; team browser-view gateway (`startView`/`dispatchViewInput`) and previews/sleep captures read the blank Electron view; PiP window; `capturePreview`; download limits.
+
+## Browser leftovers taken over from p4-browser (2026-12-08)
+p4-browser is closed. p4-core now owns `crates/browser` and `src/main/rust-bridge/browser.ts`, and these open items (queued after round 12):
+- p4-browser.md item 18: pass `timeoutMs` to every host action.
+- Item 19: `type` with `mode` and `submit: true` instead of a separate Enter press.
+- Item 20: the new host error texts in TS tool results.
+- Form fill (`fillFields`: card/sign-in fill with fingerprints) on the Rust tab.
+- Keyboard path of `select` (custom selects, `#replacementSelectEffect`).
+- Upload assignment ids (`inputId`, `documentId`), replacing the approximation.
+- Seed the random mouse path in the flaky comparison test so it is deterministic.
