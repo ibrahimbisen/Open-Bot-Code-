@@ -36,6 +36,23 @@ fn failed<T, E: ToString>(result: Result<T, E>) -> Result<T, CallError> {
     result.map_err(|e| CallError { code: 1, message: e.to_string() })
 }
 
+/// Every method name `call` answers. `codebot-core` registers exactly these. The test `methods_match_the_router`
+/// keeps the list and the `match` in `call` in step.
+pub const METHODS: &[&str] = &[
+    "team:support.decode",
+    "team:protocol.negotiate",
+    "team:capabilities.forProtocol",
+    "team:capabilities.headers",
+    "team:capabilities.fromHeaders",
+    "team:frame.decode",
+    "team:frame.encode",
+    "team:chunk.encode",
+    "team:chunk.decode",
+    "team:auth.bearerToken",
+    "team:auth.hashToken",
+    "team:auth.accessLevel",
+];
+
 pub fn call(method: &str, params: &Value) -> Result<Value, CallError> {
     match method {
         "team:support.decode" => {
@@ -125,5 +142,40 @@ pub fn call(method: &str, params: &Value) -> Result<Value, CallError> {
             Ok(serde_json::to_value(agent_access_level(&state, &member, text(params, "agentId")?)).unwrap_or(Value::Null))
         }
         other => Err(CallError { code: -32601, message: format!("no such method: {other}") }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn methods_match_the_router() {
+        // Every listed name is routed (an unknown name answers -32601).
+        for name in METHODS {
+            let routed = match call(name, &Value::Null) {
+                Ok(_) => true,
+                Err(error) => error.code != -32601,
+            };
+            assert!(routed, "{name} is listed but not routed");
+        }
+        // Every name the router matches on is listed: read the match arms of `call` from this file.
+        let source = include_str!("dispatch.rs");
+        let body = source.split("pub fn call(").nth(1).and_then(|rest| rest.split("#[cfg(test)]").next()).unwrap_or("");
+        let mut routed: Vec<&str> = Vec::new();
+        for line in body.lines() {
+            let line = line.trim_start();
+            if let Some(rest) = line.strip_prefix("\"team:")
+                && let Some(end) = rest.find('"')
+                && rest[end + 1..].trim_start().starts_with("=>")
+            {
+                routed.push(&line[1..end + 6]);
+            }
+        }
+        let mut listed: Vec<&str> = METHODS.to_vec();
+        routed.sort_unstable();
+        listed.sort_unstable();
+        assert_eq!(routed, listed);
+        assert_eq!(listed.len(), 12);
     }
 }
