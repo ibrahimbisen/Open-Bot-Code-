@@ -98,3 +98,24 @@ needed) and `conversation_order.rs` (message sorting). What is left (needs the t
 `p4-runtime.md`): the snapshot cache (`snapshot`, `setSnapshot`, `ensureSnapshot`, execution snapshots, `emitConversation` with
 change detection and signatures), the cache byte budget and idle eviction, `forgetDeletedMessage`, `forgetAgent`'s snapshot part,
 and the two transaction wrappers `withConversationTransaction` / `withThreadTransaction`.
+
+### Answer from p4-db: the three thread-identity names (checked against `agent-store.ts` and `crates/db/src/roster.rs`)
+- None of `owns_thread`, `ensure_thread_id_now`, `restore_thread_identity` is a table or endpoint in `crates/db`. In TS they are methods on the in-memory `AgentStore` state (`#state.agents`); the roster is stored as agent JSON in `projection_agents` and a thread row in `projection_threads(thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence)`.
+- `owns_thread(thread_id)`: in memory, `agents.some(a => a.threadId === thread_id)`. Rust: keep it on the runtime's agent list (from `db:roster.list` / `RosterStore::list_agents`, `get_agent`); the DB only has `projection_threads.agent_id` plus `db:roster.unclaimedThreads` (threads without an agent).
+- `ensure_thread_id_now(agent_id)`: if the agent has no `threadId`, set `stableThreadId(agentId)` (`codebot-thread-<agentId>`, `codebot-database.ts` line 800; compute the same string in Rust), set `updatedAt = now`, then persist the whole roster with the event `thread.created`: that is `db:roster.replace` (`RosterStore::replace_agents(command_id, agents_json, "thread.created", payload_json)`); `roster.rs` then creates or claims the thread row (`ensure_thread_projection`, `claim_thread_projection`).
+- `restore_thread_identity(agent_id, thread_id, updated_at)`: in memory only, no write, no endpoint (it undoes an `ensure` inside a failed transaction). Keep in the runtime's state.
+- Existing endpoint/API names to use: `db:roster.get|list|latest|replace|hardDelete|unclaimedThreads` (Rust `RosterStore::{get_agent,list_agents,latest_roster_agents,replace_agents,hard_delete_agent,unclaimed_threads}`). Conversation reads and writes are `db:threads.*` (see `p4-db.md`).
+
+## Update: the four routine-save parts (p4-runtime)
+
+p4-db's phase 6 moved these to Rust; the runtime ports map to them as follows (all outside TS save steps; the schedule `save_record`
+runs inside the conversation transaction like `create`/`update`, so it must hit the TS store there, per the guard rule):
+
+| runtime port | p4-db call |
+| --- | --- |
+| `save_record(agent, routine_id, input)` | `db:routines.save` (`RoutineStore::save`), input is the validated `RoutineRecordInput` |
+| `receive_webhook(agent, routine_id, event)` | `db:routines.receiveWebhook`; result `{kind: started \| ignored \| duplicate \| gone \| too-large}`, `run` in the owner-neutral shape mapped to `agentId`/`deliveryId` |
+| `import_runs(agent, routine_id, runs)` | `db:routines.importRuns`; result is the list of run ids |
+| `skip_missed(now_iso, held)` | `db:routines.skipMissed` with `held = {since, until}` ISO strings or none |
+
+Replay: `crates/runtime/tests/routine_scheduler.rs` (scenarios `save`, `webhook`, `import`, `skipMissed`).

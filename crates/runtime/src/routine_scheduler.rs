@@ -96,6 +96,14 @@ pub trait RoutinePorts {
     /// `AgentRoutineStore.create` / `update` (the final validated input, as TS gives it).
     fn routine_create(&mut self, input: &Value) -> Res<Value>;
     fn routine_update(&mut self, input: &Value) -> Res<Value>;
+    /// `AgentRoutineStore.saveRecord(agentId, routineId, input)`: the saved record (`db:routines.save`).
+    fn save_record(&mut self, agent_id: &str, routine_id: Option<&str>, input: &Value) -> Res<Value>;
+    /// `AgentRoutineStore.receiveWebhook(agentId, routineId, event)`: `{kind: started | ignored | duplicate | gone | too-large, ...}`.
+    fn receive_webhook(&mut self, agent_id: &str, routine_id: &str, event: &Value) -> Res<Value>;
+    /// `AgentRoutineStore.importRuns(agentId, routineId, runs)`: the ids of the imported runs.
+    fn import_runs(&mut self, agent_id: &str, routine_id: &str, runs: &[Value]) -> Res<Vec<String>>;
+    /// `AgentRoutineStore.skipMissed(now, held)`; `held` is `(since, until)` as ISO strings.
+    fn skip_missed(&mut self, now_iso: &str, held: Option<(&str, &str)>) -> Res<()>;
     /// `mailbox.getDelivery(id)?.delivery`.
     fn delivery(&mut self, delivery_id: &str) -> Option<DeliveryInfo>;
     /// `mailbox.nextQueued(agentId)` is set.

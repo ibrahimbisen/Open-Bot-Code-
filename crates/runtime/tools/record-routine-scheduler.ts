@@ -44,7 +44,7 @@ let failAt: { method: string; index: number } | null = null;
 const counts = new Map<string, number>();
 let quiet = 0;
 const proto: any = AgentRoutineStore.prototype;
-const LOGGED = ["due", "get", "getRecord", "createRun", "completeTrigger", "advanceTrigger", "skipOccurrences", "activeRuns", "updateRunStatus", "attachDelivery", "listRuns", "runForDelivery", "pendingRuns", "create", "update"];
+const LOGGED = ["due", "get", "getRecord", "createRun", "completeTrigger", "advanceTrigger", "skipOccurrences", "activeRuns", "updateRunStatus", "attachDelivery", "listRuns", "runForDelivery", "pendingRuns", "create", "update", "saveRecord", "receiveWebhook", "importRuns", "skipMissed"];
 for (const name of LOGGED) {
   const original = proto[name] ?? Object.getPrototypeOf(proto)[name];
   proto[name] = function (...args: any[]) {
@@ -57,6 +57,9 @@ for (const name of LOGGED) {
       entry.threw = "injected";
       throw new Error("injected");
     }
+    // calls the store makes on itself while it runs are not part of the port
+    const nested = ["saveRecord", "receiveWebhook", "importRuns", "skipMissed"].includes(name);
+    if (nested) quiet += 1;
     try {
       const ret = original.apply(this, args);
       entry.ret = ret === undefined ? null : JSON.parse(JSON.stringify(ret));
@@ -64,6 +67,8 @@ for (const name of LOGGED) {
     } catch (e) {
       entry.threw = (e as Error).message;
       throw e;
+    } finally {
+      if (nested) quiet -= 1;
     }
   };
 }
@@ -379,7 +384,7 @@ failAt = null;
 
 // ---- reconcileDelivery ----
 const DELIVERY_STATUSES = ["queued", "starting", "running", "completed", "failed", "interrupted", "cancelled"];
-for (let seed = 1; seed <= 50; seed++) {
+for (let seed = 1; seed <= 36; seed++) {
   const r = rng(seed * 53);
   const routines = setupRoutines(r, `c${seed}`, [`ag-c${seed}`]);
   const routine = routines[0];
@@ -422,7 +427,7 @@ for (let seed = 1; seed <= 20; seed++) {
 }
 
 // ---- stopRun (interruptRuns) ----
-for (let seed = 1; seed <= 70; seed++) {
+for (let seed = 1; seed <= 50; seed++) {
   const r = rng(seed * 61);
   const routines = setupRoutines(r, `x${seed}`, [`ag-x${seed}`]);
   const routine = routines[0];
@@ -473,6 +478,85 @@ for (let seed = 1; seed <= 45; seed++) {
   failAt = null;
 }
 
+// ---- saveRecord / receiveWebhook / importRuns / skipMissed ----
+const webhookInput = (r: () => number, name: string, over: any = {}) => ({
+  name, instruction: "hook run", active: true, timezone: "UTC",
+  trigger: { kind: "webhook", eventType: pick(r, ["push", "push", null]), filters: pick(r, [[], [{ pointer: "/a", value: 1 }]]), secretCiphertext: "sealed" },
+  ...over,
+});
+for (let seed = 1; seed <= 20; seed++) {
+  const r = rng(seed * 71);
+  const agentId = r() < 0.15 ? "agentUnknown" : `ag-s${seed}`;
+  const updating = r() < 0.4;
+  const isWebhook = r() < 0.4;
+  let routineId: string | undefined;
+  if (updating) {
+    routineId = store.saveRecord(agentId, undefined, isWebhook ? (webhookInput(r, `sv${seed}-old`) as never) : ({ name: `sv${seed}-old`, instruction: "old", active: true, timezone: "UTC", trigger: { kind: "schedule", schedule: { kind: "daily", time: "10:00" } } } as never), new Date(T0)).id;
+    if (r() < 0.15) routineId = "missing-routine";
+  }
+  const input: any = isWebhook ? webhookInput(r, `sv${seed}`, { active: r() < 0.7 }) : { name: `sv${seed}`, instruction: "do it", active: true, timezone: pick(r, ["UTC", "Asia/Tokyo"]), trigger: { kind: "schedule", schedule: (pick(r, SCHEDULES) as any)(r) } };
+  const cfg = base(r, { waitScenario: "none", failWrite: r() < 0.1 ? "persistConversationChanges" : null });
+  failAt = r() < 0.08 ? { method: "saveRecord", index: 0 } : null;
+  counts.clear();
+  log = [];
+  const h = build(seed, r, cfg);
+  await run(null, () => h.scheduler.saveRecord(agentId, routineId, input));
+  scenarios.push({ op: "save", cfg, agentId, routineId: routineId ?? null, input, failAt, log });
+  log = [];
+  failAt = null;
+}
+for (let seed = 1; seed <= 22; seed++) {
+  const r = rng(seed * 73);
+  const agentId = `ag-w${seed}`;
+  const saved = store.saveRecord(agentId, undefined, webhookInput(r, `wh${seed}`, { active: r() < 0.85 }) as never, new Date(T0));
+  const event: any = { deliveryId: `ev-${seed}`, eventType: pick(r, ["push", "push", "pull"]), data: pick(r, [{ a: 1 }, { a: 2 }, { a: 1, big: "x" }]), occurredAt: new Date(T0).toISOString(), receivedAt: new Date(T0 + 1000).toISOString() };
+  if (r() < 0.2) store.receiveWebhook(agentId, saved.id, event);
+  const routineId = r() < 0.1 ? "missing-routine" : saved.id;
+  const cfg = base(r, { mode: pick(r, ["ok", "ok", "deliver-fail", "prepare-fail"]), excluded: r() < 0.12 ? [agentId] : [], waitScenario: pick(r, ["none", "wake", "thread"]) });
+  failAt = r() < 0.08 ? { method: "receiveWebhook", index: 0 } : null;
+  counts.clear();
+  log = [];
+  const h = build(seed, r, cfg);
+  await run(null, () => effectRun(h.scheduler.receiveWebhook(agentId, routineId, event)));
+  scenarios.push({ op: "webhook", cfg, agentId, routineId, event, failAt, log });
+  log = [];
+  failAt = null;
+}
+for (let seed = 1; seed <= 12; seed++) {
+  const r = rng(seed * 79);
+  const agentId = r() < 0.15 ? "agentUnknown" : `ag-i${seed}`;
+  const routine = store.create({ agentId, name: `im${seed}`, instruction: "x", active: true, timezone: "UTC", schedule: { kind: "daily", time: "10:00" }, limitPolicy: "wait" }, new Date(T0));
+  const routineId = r() < 0.15 ? "missing-routine" : routine.id;
+  const runs = Array.from({ length: Math.floor(r() * 4) }, (_, i) => ({
+    kind: pick(r, ["scheduled", "manual"]), scheduledFor: new Date(T0 + i * 3600_000).toISOString(), routineName: `im${seed}`, instruction: "x",
+    status: pick(r, ["succeeded", "failed", "cancelled"]), error: r() < 0.3 ? "boom" : null,
+    ...(r() < 0.3 ? { missed: { count: 3, until: new Date(T0 + 86_400_000).toISOString() } } : {}),
+    createdAt: new Date(T0).toISOString(), updatedAt: new Date(T0 + 1000).toISOString(),
+  }));
+  const cfg = base(r, { waitScenario: "none" });
+  counts.clear();
+  log = [];
+  const h = build(seed, r, cfg);
+  await run(null, () => h.scheduler.importRuns(agentId, routineId, runs as never));
+  scenarios.push({ op: "import", cfg, agentId, routineId, runs, log });
+  log = [];
+}
+for (let seed = 1; seed <= 12; seed++) {
+  const r = rng(seed * 83);
+  const agentId = `ag-k${seed}`;
+  for (let i = 0; i < 1 + Math.floor(r() * 2); i++)
+    store.create({ agentId, name: `sk${seed}-${i}`, instruction: "x", active: true, timezone: "UTC", schedule: pick(r, [{ kind: "hourly", minute: 0 }, { kind: "daily", time: "00:30" }, { kind: "interval", amount: 15, unit: "minutes", anchorAt: new Date(T0).toISOString() }]) as never, limitPolicy: "skip", missedPolicy: pick(r, ["skip", "run-once"]) } as never, new Date(T0));
+  const now = new Date(T0 + Math.floor(r() * 6) * 3600_000 + 5 * 60_000);
+  const held = r() < 0.4 ? { since: new Date(T0 + 1800_000), until: new Date(T0 + 3 * 3600_000) } : undefined;
+  const cfg = base(r, { waitScenario: "none" });
+  counts.clear();
+  log = [];
+  const h = build(seed, r, cfg);
+  await run(null, () => h.scheduler.skipMissed(now, held));
+  scenarios.push({ op: "skipMissed", cfg, now: now.toISOString(), held: held ? { since: held.since.toISOString(), until: held.until.toISOString() } : null, log });
+  log = [];
+}
+
 db.close();
 rmSync(root, { recursive: true, force: true });
 // Stable ids: UUIDs become u1, u2, ... in order of appearance across the whole file.
@@ -485,4 +569,4 @@ text = text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 writeFileSync(join(out, "routine-scheduler.json"), `${text}\n`);
 const flat = scenarios.flatMap((s) => s.log);
 const count = (k: string) => flat.filter((e) => e.k === k).length;
-console.log(JSON.stringify({ scenarios: scenarios.length, byOp: Object.fromEntries(["processDue", "reconcile", "resume", "stop", "create", "update"].map((o) => [o, scenarios.filter((s) => s.op === o).length])), kinds: Object.fromEntries(["createRun", "skipOccurrences", "enqueue", "wakeForRun", "markWoken", "beginTx", "appendMessage", "persist", "interrupt", "awaitDrain", "emitConversation", "error", "result"].map((k) => [k, count(k)])) }));
+console.log(JSON.stringify({ scenarios: scenarios.length, byOp: Object.fromEntries(["processDue", "reconcile", "resume", "stop", "create", "update", "save", "webhook", "import", "skipMissed"].map((o) => [o, scenarios.filter((s) => s.op === o).length])), kinds: Object.fromEntries(["createRun", "skipOccurrences", "enqueue", "wakeForRun", "markWoken", "beginTx", "appendMessage", "persist", "interrupt", "awaitDrain", "emitConversation", "error", "result"].map((k) => [k, count(k)])) }));

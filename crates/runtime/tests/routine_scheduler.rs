@@ -1,7 +1,7 @@
 //! Replays `tests/fixtures/routine-scheduler.json`: the real `RoutineScheduler` (`processDue`, `reconcileDelivery`,
 //! `resumePendingRuns`, `stopRun` with `interruptRuns`, `create`, `update`) on a real SQLite database. The fake ports
 //! return the recorded results in order and log every call in the recorded shape; the whole log must equal the TS one.
-use codebot_runtime::routine_ops::{MutationOptions, create, reconcile_delivery, resume_pending_runs, stop_run, update};
+use codebot_runtime::routine_ops::{MutationOptions, create, import_runs, receive_webhook, reconcile_delivery, resume_pending_runs, save_record, skip_missed, stop_run, update};
 use codebot_runtime::routine_scheduler::{AgentRef, ConversationTx, DeliveryInfo, DueRoutine, Res, RoutinePorts, process_due};
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -184,6 +184,19 @@ impl RoutinePorts for Fake {
     fn routine_update(&mut self, input: &Value) -> Res<Value> {
         self.store("update", json!([input]))
     }
+    fn save_record(&mut self, agent_id: &str, routine_id: Option<&str>, input: &Value) -> Res<Value> {
+        self.store("saveRecord", json!([agent_id, routine_id, input]))
+    }
+    fn receive_webhook(&mut self, agent_id: &str, routine_id: &str, event: &Value) -> Res<Value> {
+        self.store("receiveWebhook", json!([agent_id, routine_id, event]))
+    }
+    fn import_runs(&mut self, agent_id: &str, routine_id: &str, runs: &[Value]) -> Res<Vec<String>> {
+        Ok(self.store("importRuns", json!([agent_id, routine_id, runs]))?.as_array().unwrap().iter().map(|v| s(v).to_string()).collect())
+    }
+    fn skip_missed(&mut self, now_iso: &str, held: Option<(&str, &str)>) -> Res<()> {
+        let held = held.map(|(since, until)| json!({ "since": since, "until": until }));
+        self.store("skipMissed", json!([now_iso, held])).map(|_| ())
+    }
     fn has_next_queued(&mut self, agent_id: &str) -> bool {
         self.fields("nextQueued", json!({ "agentId": agent_id })).unwrap().as_bool().unwrap()
     }
@@ -310,6 +323,13 @@ fn scheduler_matches_ts() {
                 let options = MutationOptions { no_conversation_event: o["recordConversationEvent"] == false, turn_id: opt(o["turnId"].clone()), side_thread_id: opt(o["sideThreadId"].clone()) };
                 Some(if op == "create" { create(&mut fake, &sc["input"], &options) } else { update(&mut fake, &sc["input"], &options) })
             }
+            "save" => Some(save_record(&mut fake, s(&sc["agentId"]), sc["routineId"].as_str(), &sc["input"])),
+            "webhook" => Some(receive_webhook(&mut fake, s(&sc["agentId"]), s(&sc["routineId"]), &sc["event"], false)),
+            "import" => Some(import_runs(&mut fake, s(&sc["agentId"]), s(&sc["routineId"]), sc["runs"].as_array().unwrap()).map(|ids| json!(ids))),
+            "skipMissed" => {
+                let held = sc["held"].as_object().map(|h| (s(&h["since"]).to_string(), s(&h["until"]).to_string()));
+                Some(skip_missed(&mut fake, s(&sc["now"]), held.as_ref().map(|(a, b)| (a.as_str(), b.as_str()))).map(|_| Value::Null))
+            }
             other => panic!("unknown op {other}"),
         };
         if let Some(result) = result {
@@ -328,7 +348,7 @@ fn scheduler_matches_ts() {
             assert_eq!(fake.restarts as u64, sc["restarts"].as_u64().unwrap(), "scenario {n} restart activity");
         }
     }
-    for kind in ["createRun", "skipOccurrences", "completeTrigger", "updateRunStatus", "attachDelivery", "cancelNow", "listRuns", "error", "wakeForRun", "markWoken", "beginTx", "appendMessage", "persist", "interrupt", "emitConversation", "runForDelivery", "pendingRuns", "create", "update"] {
+    for kind in ["createRun", "skipOccurrences", "completeTrigger", "updateRunStatus", "attachDelivery", "cancelNow", "listRuns", "error", "wakeForRun", "markWoken", "beginTx", "appendMessage", "persist", "interrupt", "emitConversation", "runForDelivery", "pendingRuns", "create", "update", "saveRecord", "receiveWebhook", "importRuns", "skipMissed"] {
         assert!(totals.get(kind).copied().unwrap_or(0) > 0, "no {kind} case");
     }
 }

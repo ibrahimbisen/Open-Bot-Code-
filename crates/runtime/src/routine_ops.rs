@@ -231,6 +231,51 @@ pub fn update<P: RoutinePorts>(ports: &mut P, input: &Value, options: &MutationO
     mutate_routine(ports, input, "updated", options)
 }
 
+/// `saveRecord(agentId, routineId, input)`: a schedule routine records a chat event, a webhook routine does not.
+pub fn save_record<P: RoutinePorts>(ports: &mut P, agent_id: &str, routine_id: Option<&str>, input: &Value) -> Res<Value> {
+    require_known_agent(ports, agent_id)?;
+    let schedule = input.get("trigger").and_then(|t| t.get("kind")).and_then(Value::as_str) == Some("schedule");
+    let routine = if schedule {
+        let action = if routine_id.is_none() { "created" } else { "updated" };
+        mutate_with_conversation(ports, agent_id, action, &MutationOptions::default(), |p: &mut P| p.save_record(agent_id, routine_id, input))?
+    } else {
+        ports.save_record(agent_id, routine_id, input)?
+    };
+    ports.state_changed(agent_id);
+    ports.arm();
+    Ok(routine)
+}
+
+/// `receiveWebhook(agentId, routineId, event)`; `deleting` is the scheduler's `#deletionAgents.has(agentId)`.
+pub fn receive_webhook<P: RoutinePorts>(ports: &mut P, agent_id: &str, routine_id: &str, event: &Value, deleting: bool) -> Res<Value> {
+    if deleting || ports.excluded_agents().iter().any(|a| a == agent_id) {
+        return Ok(json!({ "kind": "unavailable" }));
+    }
+    let result = ports.receive_webhook(agent_id, routine_id, event)?;
+    if text(&result, "kind") == "started"
+        && let Some(run) = result.get("run")
+        && let Err(cause) = enqueue_run(ports, run, None)
+    {
+        ports.emit_error("routine_delivery_failed", &cause, Some(agent_id));
+    }
+    ports.state_changed(agent_id);
+    Ok(result)
+}
+
+/// `importRuns(agentId, routineId, runs)`.
+pub fn import_runs<P: RoutinePorts>(ports: &mut P, agent_id: &str, routine_id: &str, runs: &[Value]) -> Res<Vec<String>> {
+    require_known_agent(ports, agent_id)?;
+    if ports.get_record(agent_id, routine_id)?.is_none() {
+        return Err(data_text("error.backend.routineGone"));
+    }
+    ports.import_runs(agent_id, routine_id, runs)
+}
+
+/// `skipMissed(now, held)`.
+pub fn skip_missed<P: RoutinePorts>(ports: &mut P, now_iso: &str, held: Option<(&str, &str)>) -> Res<()> {
+    ports.skip_missed(now_iso, held)
+}
+
 /// `runtime:scheduler.*` pure helpers of this file.
 pub fn call(name: &str, p: &Value) -> Option<Result<Value, crate::service::ServiceError>> {
     let null = Value::Null;
