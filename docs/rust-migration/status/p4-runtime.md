@@ -37,6 +37,14 @@ Fixture `tests/fixtures/parts.json` (0.65 MB), recorder `tools/record-parts.ts` 
 - **Tasks: not ported.** The pure helpers of `agent-tasks.ts` (`branchTitle`, `taskReportText`, `cutAnswer`, `taskTitle`, `startedTaskResult`, `messagedTaskResult`, `publicHold`) are file-private, so a recorder cannot import the real functions. Needs export of those functions (agent-tasks.ts belongs to nobody in particular; one line each) or a recorder through `AgentTasks` with a real database. `usage-limit-gate.ts` (553 lines of timers + Date.now + store) is also not ported: it needs the fake-timer trace recorder first.
 - New deps: none.
 
+## KNOWN LIMIT (accepted by the user for now)
+In Rust mode (`CODEBOT_RUST_RUNTIME=1`) the synchronous reads (`isCompactionTurn`, `heldThreads` / `mayDrain`, `usedPercent`, `contextInputCharacters`) answer from a copy that each reply refreshes. A read made while a write is still in flight can therefore see the old state (for example a drain check right after `reserve` was sent but before its answer). Writes are sent one at a time, in order. Flag is off by default. p4-core is applying the `crates/core` registration patch (item 1 below); p4-runtime does not edit `crates/core`.
+
+## Done in the fifth pass: agent-tasks helpers (library + `runtime:tasks.*`, nothing wired in TS)
+- `agent-tasks/agent-tasks.ts`: `export` added to `runPages`, `branchFiles`, `branchTitle`, `startedTaskResult`, `messagedTaskResult`, `isStartedTask`, `taskReportText`, `cutAnswer`, `taskTitle`, `publicHold` and the constants `BRANCH_NUMBER_ROOM`, `TASK_REPORT_ANSWER_LIMIT`, `TASK_REPORT_ERROR_LIMIT`. No logic change.
+- Recorder `tools/record-tasks.ts` (real functions, bun) -> `tests/fixtures/tasks.json` (1.1 MB, about 1,600 cases). Rust `src/tasks.rs`, replay `tests/tasks.rs` (6 tests). Methods `runtime:tasks.{branchTitle,taskReportText,cutAnswer,taskTitle,startedTaskResult,messagedTaskResult,publicHold,isStartedTask,runPages,branchFiles}`; adapter `rust.tasks.*` (+ test).
+- Recorder skips cases whose TS output contains a lone surrogate (JS slice inside an emoji; Rust writes U+FFFD).
+
 ## Not done (honest list)
 - Still to do outside this crate: `src/main/index.ts` (shared) must pass `rustRuntime: createRustRuntime(client)` in the AgentService options, and `crates/core` must register `runtime::rpc::register` (exact patch below; `crates/core` is p4-core's, AGENT-RULES forbids editing it from here). Until then the flag has no effect. Also: call `rust.budget.reset()` is done by `ContextCompaction.dispose()`; after a sidecar restart the budgets are empty (`plan.init(5)` and nothing else needs replay).
 - Not wired on purpose (patch items 8, 9, 10): `estimateUsageCost` (sync, DB hot loops), `collectProviderUsage` (sync notification path, order matters), stateless text builders (used in sync code or at module load; a process hop is slower than the string work). They are ported for the Rust turn lifecycle.

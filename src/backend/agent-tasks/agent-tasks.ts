@@ -57,9 +57,9 @@ export const CLOSE_TASK_TOOL = "close_task";
 
 const TASK_TOOLS: ReadonlySet<string> = new Set([START_TASK_TOOL, MESSAGE_TASK_TOOL, CLOSE_TASK_TOOL]);
 
-const TASK_REPORT_ANSWER_LIMIT = 6000;
+export const TASK_REPORT_ANSWER_LIMIT = 6000;
 
-const TASK_REPORT_ERROR_LIMIT = 500;
+export const TASK_REPORT_ERROR_LIMIT = 500;
 
 const TASK_REPORT_RUNNING_LIMIT = 8;
 
@@ -1059,7 +1059,7 @@ export class AgentTasks implements TaskLanes {
   }
 }
 
-function runPages(messages: readonly ConversationMessage[]): ConversationMessage[] {
+export function runPages(messages: readonly ConversationMessage[]): ConversationMessage[] {
   const run = messages.slice(
     messages.findLastIndex((message) => message.author === "user" || message.author === "agent") + 1,
   );
@@ -1067,16 +1067,16 @@ function runPages(messages: readonly ConversationMessage[]): ConversationMessage
   return [...newest.values()];
 }
 
-function branchFiles(messages: readonly ConversationMessage[]): AttachmentSummary[] {
+export function branchFiles(messages: readonly ConversationMessage[]): AttachmentSummary[] {
   return messages.flatMap((message) => [
     ...(message.attachments ?? []),
     ...(message.voiceRecording ? [message.voiceRecording] : []),
   ]);
 }
 
-const BRANCH_NUMBER_ROOM = 6;
+export const BRANCH_NUMBER_ROOM = 6;
 
-function branchTitle(sourceTitle: string, titles: readonly string[]): string {
+export function branchTitle(sourceTitle: string, titles: readonly string[]): string {
   const room = INPUT_LIMITS.agentTaskTitle - BRANCH_NUMBER_ROOM;
   const root = sourceTitle.length > room ? `${sourceTitle.slice(0, room - 1)}…` : sourceTitle;
   const prefix = `${root} #`;
@@ -1088,7 +1088,7 @@ function branchTitle(sourceTitle: string, titles: readonly string[]): string {
   return `${prefix}${last + 1}`;
 }
 
-function startedTaskResult(task: AgentThreadRecord, waiting: readonly string[]): CodeBotToolResponse {
+export function startedTaskResult(task: AgentThreadRecord, waiting: readonly string[]): CodeBotToolResponse {
   const note =
     "The task runs in its own conversation beside this chat, and the user can follow it in its tab. When its turn ends, CodeBot sends its final answer to your main chat as a task report. Start the other independent tasks now, do the quick parts yourself, tell the user in one sentence what runs, and end your turn. Do not wait for the task or read it to check progress.";
   return codeBotToolResult({
@@ -1101,7 +1101,7 @@ function startedTaskResult(task: AgentThreadRecord, waiting: readonly string[]):
   });
 }
 
-function messagedTaskResult(task: AgentThreadRecord, running: boolean): CodeBotToolResponse {
+export function messagedTaskResult(task: AgentThreadRecord, running: boolean): CodeBotToolResponse {
   return codeBotToolResult({
     taskId: task.taskId,
     title: task.title,
@@ -1110,23 +1110,23 @@ function messagedTaskResult(task: AgentThreadRecord, running: boolean): CodeBotT
   });
 }
 
-function isStartedTask(task: AgentThreadRecord): boolean {
+export function isStartedTask(task: AgentThreadRecord): boolean {
   return task.origin === "agent" && task.routineId === null && task.branch === null;
 }
 
-function taskReportText(task: AgentThreadRecord, status: string, answer: string | null): string {
+export function taskReportText(task: AgentThreadRecord, status: string, answer: string | null): string {
   const trimmed = answer?.trim();
   if (trimmed) return cutAnswer(trimmed);
   if (status === "failed" && task.error) return task.error.slice(0, TASK_REPORT_ERROR_LIMIT);
   return task.title;
 }
 
-function cutAnswer(answer: string): string {
+export function cutAnswer(answer: string): string {
   if (answer.length <= TASK_REPORT_ANSWER_LIMIT) return answer;
   return `${answer.slice(0, TASK_REPORT_ANSWER_LIMIT)}\n${TASK_REPORT_CUT_MARK}`;
 }
 
-function taskTitle(text: string): string {
+export function taskTitle(text: string): string {
   const line =
     expandAttachmentReferences(text)
       .split("\n")
@@ -1135,7 +1135,7 @@ function taskTitle(text: string): string {
   return fitAgentTaskTitle(line);
 }
 
-function publicHold(reason: string | null): AgentTaskHold | null {
+export function publicHold(reason: string | null): AgentTaskHold | null {
   switch (reason) {
     case null:
     case "providers-not-ready":

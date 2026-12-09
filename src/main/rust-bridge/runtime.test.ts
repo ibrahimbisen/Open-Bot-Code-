@@ -112,4 +112,14 @@ describe("RustRuntime requests", () => {
       { method: "runtime:waits.closeResult", params: { waitId: "w1", closed: true } },
     ]);
   });
+  it("sends the task helper calls", async () => {
+    const { rpc, calls } = fake(null);
+    const runtime = new RustRuntime(rpc);
+    await runtime.tasks.branchTitle("Plan", ["Plan #2"]);
+    await runtime.tasks.publicHold("machine");
+    expect(calls).toEqual([
+      { method: "runtime:tasks.branchTitle", params: { sourceTitle: "Plan", titles: ["Plan #2"] } },
+      { method: "runtime:tasks.publicHold", params: { reason: "machine" } },
+    ]);
+  });
 });

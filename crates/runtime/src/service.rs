@@ -101,6 +101,16 @@ pub const METHODS: &[&str] = &[
     "runtime:waits.awaitEventResult",
     "runtime:waits.listResult",
     "runtime:waits.closeResult",
+    "runtime:tasks.branchTitle",
+    "runtime:tasks.taskReportText",
+    "runtime:tasks.cutAnswer",
+    "runtime:tasks.taskTitle",
+    "runtime:tasks.startedTaskResult",
+    "runtime:tasks.messagedTaskResult",
+    "runtime:tasks.publicHold",
+    "runtime:tasks.isStartedTask",
+    "runtime:tasks.runPages",
+    "runtime:tasks.branchFiles",
 ];
 
 pub struct RuntimeService {
@@ -210,6 +220,7 @@ impl RuntimeService {
             "usage" => usage_call(name, params),
             "queues" => crate::queues::call(name, params),
             "waits" => crate::waits::call(name, params),
+            "tasks" => crate::tasks::call(name, params),
             "text" => prompts::call(name, params).or_else(|| crate::delivery::call(name, params)).or_else(|| crate::developer::call(name, params)),
             _ => None,
         };

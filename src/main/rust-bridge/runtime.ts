@@ -106,6 +106,12 @@ export interface InputItem {
   [key: string]: unknown;
 }
 
+/** `CodeBotToolResponse` as the Rust side builds it. */
+export interface TaskToolResponse {
+  success: true;
+  contentItems: { type: "inputText"; text: string }[];
+}
+
 export class RustRuntime {
   readonly #rpc: RuntimeRpc;
 
@@ -265,6 +271,26 @@ export class RustRuntime {
       this.#call<{ success: boolean; text: string }>("waits.listResult", { agentId, limit, waits }),
     closeResult: (waitId: string, closed: boolean) =>
       this.#call<{ success: boolean; text: string }>("waits.closeResult", { waitId, closed }),
+  };
+
+  /** Pure helpers of agent-tasks (see crates/runtime/src/tasks.rs). `task` is an AgentThreadRecord. */
+  readonly tasks = {
+    branchTitle: (sourceTitle: string, titles: readonly string[]): Promise<string> =>
+      this.#call("tasks.branchTitle", { sourceTitle, titles }),
+    taskReportText: (task: { title: string; error: string | null }, status: string, answer: string | null) =>
+      this.#call<string>("tasks.taskReportText", { task, status, answer }),
+    cutAnswer: (answer: string): Promise<string> => this.#call("tasks.cutAnswer", { answer }),
+    taskTitle: (text: string): Promise<string> => this.#call("tasks.taskTitle", { text }),
+    startedTaskResult: (task: { taskId: string; title: string }, waiting: readonly string[]) =>
+      this.#call<TaskToolResponse>("tasks.startedTaskResult", { task, waiting }),
+    messagedTaskResult: (task: { taskId: string; title: string }, running: boolean) =>
+      this.#call<TaskToolResponse>("tasks.messagedTaskResult", { task, running }),
+    publicHold: (reason: string | null): Promise<string | null> => this.#call("tasks.publicHold", { reason }),
+    isStartedTask: (task: { origin: string; routineId: string | null; branch: unknown | null }): Promise<boolean> =>
+      this.#call("tasks.isStartedTask", { task }),
+    runPages: <M>(messages: readonly M[]): Promise<M[]> => this.#call("tasks.runPages", { messages }),
+    branchFiles: <A>(messages: readonly { attachments?: readonly A[]; voiceRecording?: A | null }[]): Promise<A[]> =>
+      this.#call("tasks.branchFiles", { messages }),
   };
 
   readonly usage = {
