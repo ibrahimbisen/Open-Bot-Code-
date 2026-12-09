@@ -56,6 +56,7 @@ import { withTransaction } from "./database/sqlite-transaction";
 import { ThreadEventCompaction, type ThreadEventCompactionBatch } from "./database/thread-event-compaction";
 import { ThreadReplay } from "./database/thread-replay";
 import { type StoredThreadSummary, ThreadSummaries } from "./database/thread-summaries";
+import { threadsGoToRust } from "./database/threads-route";
 
 export type { OrchestrationEventInput } from "./database/database-core";
 export type {
@@ -384,34 +385,56 @@ export class CodeBotDatabase {
   }
 
   threadMessageIds(threadId: string): string[] {
+    const rust = threadsGoToRust(this);
+    if (rust) return rust.call("db:threads.messageIds", { threadId });
     return threadMessageIds(this.connection, threadId);
   }
 
   deletedConversationMessageIds(threadId: string): Set<string> {
+    const rust = threadsGoToRust(this);
+    if (rust) return new Set(rust.call<string[]>("db:threads.deletedIds", { threadId }));
     return deletedThreadMessageIds(this.connection, threadId);
   }
 
   pinnedThreadMessages(threadIds: readonly string[], limit: number): PinnedThreadMessage[] {
+    const rust = threadsGoToRust(this);
+    if (rust) return rust.call("db:threads.pinnedMessages", { threadIds, limit });
     return pinnedThreadMessages(this.connection, threadIds, limit);
   }
 
   pinnedThreadMessageCount(threadId: string): number {
+    const rust = threadsGoToRust(this);
+    if (rust) return rust.call("db:threads.pinnedCount", { threadId });
     return pinnedThreadMessageCount(this.connection, threadId);
   }
 
   threadMessagePinner(threadId: string, messageId: string): MessagePinner | null {
+    const rust = threadsGoToRust(this);
+    if (rust) return rust.call("db:threads.pinner", { threadId, messageId });
     return threadMessagePinner(this.connection, threadId, messageId);
   }
 
   pinThreadMessage(threadId: string, messageId: string, pinnedAt: string, pinnedBy: MessagePinner): void {
+    const rust = threadsGoToRust(this);
+    if (rust) {
+      rust.call("db:threads.pin", { threadId, messageId, pinnedAt, pinnedBy });
+      return;
+    }
     pinThreadMessage(this.connection, threadId, messageId, pinnedAt, pinnedBy);
   }
 
   unpinThreadMessage(threadId: string, messageId: string): void {
+    const rust = threadsGoToRust(this);
+    if (rust) {
+      rust.call("db:threads.unpin", { threadId, messageId });
+      return;
+    }
     unpinThreadMessage(this.connection, threadId, messageId);
   }
 
   threadMessagesContaining(threadId: string, quote: string, limit: number): ConversationMessage[] {
+    const rust = threadsGoToRust(this);
+    if (rust) return rust.call("db:threads.messagesContaining", { threadId, quote, limit });
     return threadMessagesContaining(this.connection, threadId, quote, limit);
   }
 
@@ -438,6 +461,29 @@ export class CodeBotDatabase {
     compact?: boolean;
     detail?: unknown;
   }): void {
+    const rust = threadsGoToRust(this);
+    if (rust) {
+      const now = new Date().toISOString();
+      rust.call("db:threads.providerHistory.importMessages", {
+        sessionId: input.sessionId,
+        turnId: input.turnId,
+        ...(input.throughItemIndex !== undefined ? { throughItemIndex: input.throughItemIndex } : {}),
+        complete: input.complete,
+        compact: input.compact ?? false,
+        now,
+        upserts: input.messages.map((message) => ({
+          agentId: input.agentId,
+          threadId: input.threadId,
+          message,
+          eventType: "provider-history.message-imported",
+          detail: input.detail,
+          commandId: `conversation:provider-history.message-imported:${randomUUID()}`,
+          activityId: randomUUID(),
+          now,
+        })),
+      });
+      return;
+    }
     withTransaction(this.connection, () => {
       for (const message of input.messages) {
         this.upsertProviderHistoryMessage({
@@ -465,6 +511,28 @@ export class CodeBotDatabase {
     mailboxState: MailboxProjectionState,
     mailboxEventType: string,
   ): ConversationSnapshot {
+    const rust = threadsGoToRust(this);
+    if (rust) {
+      const now = new Date().toISOString();
+      return rust.call("db:threads.composite.conversationAndMailbox", {
+        mailbox: {
+          commandId: `mailbox:${mailboxEventType}:${randomUUID()}`,
+          state: mailboxState,
+          eventType: mailboxEventType,
+          fileDeletions: [],
+          outboxIds: [],
+          now,
+        },
+        conversation: {
+          snapshot,
+          eventType,
+          payload,
+          commandId: `conversation:${eventType}:${randomUUID()}`,
+          activityId: randomUUID(),
+          now,
+        },
+      });
+    }
     return withTransaction(this.connection, () => {
       this.replaceMailboxState(`mailbox:${mailboxEventType}:${randomUUID()}`, mailboxState, mailboxEventType);
       return this.#conversationWrites.persistConversation(
@@ -485,6 +553,46 @@ export class CodeBotDatabase {
     mailboxChanges: MailboxProjectionChanges,
     mailboxEventType: string,
   ): ConversationSnapshot {
+    const rust = threadsGoToRust(this);
+    if (rust) {
+      const now = new Date().toISOString();
+      const mailbox = {
+        commandId: `mailbox:${mailboxEventType}:${randomUUID()}`,
+        state: mailboxState,
+        changes: {
+          messageIds: [...mailboxChanges.messageIds],
+          deliveryIds: [...mailboxChanges.deliveryIds],
+          draftIds: [...mailboxChanges.draftIds],
+          generatedAttachmentIds: [...mailboxChanges.generatedAttachmentIds],
+          reactionKeys: [...mailboxChanges.reactionKeys],
+        },
+        eventType: mailboxEventType,
+        fileDeletions: [],
+        outboxIds: [],
+        writeIdempotency: true,
+        now,
+      };
+      if (!snapshot.threadId) {
+        rust.call("db:threads.mailbox.apply", mailbox);
+        return structuredClone(snapshot);
+      }
+      const revision = rust.call<number>("db:threads.composite.conversationChangesAndMailbox", {
+        mailbox,
+        conversation: {
+          agentId: snapshot.agentId,
+          threadId: snapshot.threadId,
+          activeTurnId: snapshot.activeTurnId,
+          changedMessages,
+          eventType,
+          detail: payload,
+          commandId: `conversation:${eventType}:${randomUUID()}`,
+          commandIdGiven: true,
+          activityId: randomUUID(),
+          now,
+        },
+      });
+      return { ...structuredClone(snapshot), revision };
+    }
     return withTransaction(this.connection, () => {
       this.applyMailboxChanges(
         `mailbox:${mailboxEventType}:${randomUUID()}`,

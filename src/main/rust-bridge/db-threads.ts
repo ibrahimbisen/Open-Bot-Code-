@@ -1,11 +1,12 @@
 // biome-ignore-all lint/nursery/noUnsafeTypeAssertion: replies are JSON from the Rust helper; the parity fixtures pin the shape.
-// Thread tables on the Rust `db:threads.*` endpoints (CODEBOT_RUST_DB_THREADS). Piece 1: thread summaries.
-// The rest of the thread code runs inside TS write transactions and is not routed yet (see status/p4-db.md).
+// Thread tables on the Rust `db:threads.*` endpoints (CODEBOT_RUST_DB_THREADS).
+// Rule "threads go to Rust only outside TS save steps": see database/threads-route.ts and status/p4-db.md.
 import {
   type StoredThreadSummary,
   setThreadSummariesBackend,
   type ThreadSummariesBackend,
 } from "../../backend/database/thread-summaries";
+import { setThreadsRust } from "../../backend/database/threads-route";
 import type { SyncRustDb } from "./db-sync";
 
 export class RustThreadSummaries implements ThreadSummariesBackend {
@@ -27,4 +28,6 @@ export class RustThreadSummaries implements ThreadSummariesBackend {
 
 export function useRustThreadsBackend(db: SyncRustDb): void {
   setThreadSummariesBackend(new RustThreadSummaries(db));
+  // The routed thread methods ask `threadsGoToRust` (rule "threads go to Rust only outside TS save steps").
+  setThreadsRust({ call: (method, params) => db.call(method, params) });
 }

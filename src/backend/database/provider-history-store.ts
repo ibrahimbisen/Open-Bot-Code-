@@ -14,6 +14,7 @@ import {
   requiredStringColumn,
 } from "./database-rows";
 import { withTransaction } from "./sqlite-transaction";
+import { threadsGoToRust } from "./threads-route";
 
 export interface ProviderHistorySessionInput {
   sessionId: string;
@@ -98,6 +99,8 @@ export class ProviderHistoryStore {
   }
 
   ensureImport(input: ProviderHistorySessionInput): ProviderHistoryImportState {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.providerHistory.ensureImport", { ...input, now: new Date().toISOString() });
     const now = new Date().toISOString();
     return this.#transaction((db) => {
       db.prepare(
@@ -122,6 +125,16 @@ export class ProviderHistoryStore {
     fragment: ProviderHistoryFragment;
     cursor?: unknown;
   }): ProviderHistoryStageResult {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      return rust.call("db:threads.providerHistory.stageFragment", {
+        sessionId: input.sessionId,
+        fragment: input.fragment,
+        cursorGiven: input.cursor !== undefined,
+        ...(input.cursor !== undefined ? { cursor: input.cursor } : {}),
+        now: new Date().toISOString(),
+      });
+    }
     const now = new Date().toISOString();
     return this.#transaction((db) => {
       const existing = this.#readImport(db, input.sessionId);
@@ -259,6 +272,17 @@ export class ProviderHistoryStore {
   }
 
   markImportState(sessionId: string, state: ProviderHistoryImportState["state"], cursor?: unknown): void {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      rust.call("db:threads.providerHistory.markImportState", {
+        sessionId,
+        state,
+        cursorGiven: cursor !== undefined,
+        ...(cursor !== undefined ? { cursor } : {}),
+        now: new Date().toISOString(),
+      });
+      return;
+    }
     const now = new Date().toISOString();
     this.#transaction((db) => {
       const current = this.#readImport(db, sessionId);
@@ -280,6 +304,8 @@ export class ProviderHistoryStore {
   }
 
   readImport(sessionId: string): ProviderHistoryImportState | null {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.providerHistory.readImport", { sessionId });
     return this.#readImport(this.#core.connection, sessionId);
   }
 
@@ -291,6 +317,8 @@ export class ProviderHistoryStore {
     sessionId: string,
     input: { after?: ProviderHistoryTurnCursor; limit?: number } = {},
   ): ProviderHistoryStagedTurnPage {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.providerHistory.readStagedTurnPage", { sessionId, ...input });
     const after = input.after;
     const predicates = ["session_id = ?"];
     const parameters: Array<string | number> = [sessionId];
@@ -340,6 +368,8 @@ export class ProviderHistoryStore {
     limit?: number;
     pendingOnly?: boolean;
   }): ProviderHistoryStagedItem[] {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.providerHistory.readStagedItems", { ...input });
     const parameters = [input.sessionId, input.turnId, input.afterIndex ?? -1, boundedLimit(input.limit ?? 50)];
     const pendingFilter = input.pendingOnly ? " AND imported = 0" : "";
     const rows = databaseRows(
@@ -367,6 +397,11 @@ export class ProviderHistoryStore {
   }
 
   markItemsImportedThrough(sessionId: string, turnId: string, throughItemIndex: number): void {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      rust.call("db:threads.providerHistory.markItemsImportedThrough", { sessionId, turnId, throughItemIndex });
+      return;
+    }
     if (!Number.isSafeInteger(throughItemIndex) || throughItemIndex < 0) {
       throw new Error("Invalid provider history item progress.");
     }
@@ -380,6 +415,11 @@ export class ProviderHistoryStore {
   }
 
   markTurnImported(sessionId: string, turnId: string): void {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      rust.call("db:threads.providerHistory.markTurnImported", { sessionId, turnId, now: new Date().toISOString() });
+      return;
+    }
     this.#transaction((db) => {
       db.prepare(
         "UPDATE provider_history_turns SET imported = 1, updated_at = ? WHERE session_id = ? AND turn_id = ?",
@@ -392,6 +432,11 @@ export class ProviderHistoryStore {
   }
 
   compactImportedTurn(sessionId: string, turnId: string): void {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      rust.call("db:threads.providerHistory.compactImportedTurn", { sessionId, turnId });
+      return;
+    }
     this.#transaction((db) => {
       if (!hasCompactionSchema(db)) return;
       const rows = databaseRows(
@@ -410,6 +455,8 @@ export class ProviderHistoryStore {
   }
 
   compactImportedItems(afterRowId: number): ProviderHistoryCompactionBatch {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.providerHistory.compactImportedItems", { afterRowId });
     return this.#transaction((db) => {
       if (!hasCompactionSchema(db)) return { lastRowId: null, rows: 0, bytes: 0 };
       const select = db.prepare(
@@ -437,6 +484,11 @@ export class ProviderHistoryStore {
   }
 
   dropCompactedItems(sessionId: string, turnId: string): void {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      rust.call("db:threads.providerHistory.dropCompactedItems", { sessionId, turnId });
+      return;
+    }
     this.#transaction((db) => {
       db.prepare(
         `DELETE FROM provider_history_staging WHERE session_id = ? AND turn_id = ? AND ${compactedSql("item_json")}`,

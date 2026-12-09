@@ -16,6 +16,7 @@ import {
   requiredNumberColumn,
   requiredStringColumn,
 } from "./database-rows";
+import { threadsGoToRust } from "./threads-route";
 
 export interface AgentHistorySelection {
   before?: string;
@@ -39,6 +40,8 @@ export class AgentHistoryQueries {
   }
 
   read(agentId: string, threadId: string, selection: AgentHistorySelection) {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.history.read", { agentId, threadId, selection });
     const owner = this.#core.connection
       .prepare("SELECT thread_id FROM projection_threads WHERE thread_id = ? AND agent_id = ?")
       .get(threadId, agentId);
@@ -115,6 +118,8 @@ export class AgentHistoryQueries {
   }
 
   turnTrace(threadId: string, turnId: string): ConversationTurnTrace | null {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.history.turnTrace", { threadId, turnId });
     const row = databaseRow(
       this.#core.connection
         .prepare(

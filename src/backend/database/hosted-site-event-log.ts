@@ -8,6 +8,7 @@ import { hostedSiteConversationEvent } from "@codebot/contracts/ipc";
 import { isDynamicRecord, isString } from "@codebot/contracts/runtime-values";
 import type { DatabaseCore } from "./database-core";
 import { databaseRows, requiredStringColumn } from "./database-rows";
+import { threadsGoToRust } from "./threads-route";
 
 export interface PendingHostedSiteTerminalEvent {
   agentId: string;
@@ -41,6 +42,12 @@ export class HostedSiteEventLog {
   }
 
   recordPendingHostedSiteTerminalEvent(event: PendingHostedSiteTerminalEvent): void {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      validatePendingHostedSiteTerminalEvent(event);
+      rust.call("db:threads.hosted.recordPending", { event });
+      return;
+    }
     validatePendingHostedSiteTerminalEvent(event);
     this.#core.dispatch(
       `hosted-site-terminal-pending:${event.agentId}:${event.operationId}:${event.status}`,
@@ -58,6 +65,8 @@ export class HostedSiteEventLog {
   }
 
   pendingHostedSiteTerminalEvents(): PendingHostedSiteTerminalEvent[] {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.hosted.pendingEvents");
     const pending: PendingHostedSiteTerminalEvent[] = [];
     for (const row of databaseRows(
       this.#core.connection
@@ -84,11 +93,22 @@ export class HostedSiteEventLog {
     operationId: string,
     status: Exclude<HostedSiteConversationEventStatus, "running">,
   ): void {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      rust.call("db:threads.hosted.deletePending", { agentId, operationId, status });
+      return;
+    }
     const commandId = `hosted-site-terminal-pending:${agentId}:${operationId}:${status}`;
     this.#core.deleteEventsAndReceipt(commandId);
   }
 
   recordActiveHostedSiteConversationEvent(event: ActiveHostedSiteConversationEvent): void {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      validateActiveHostedSiteConversationEvent(event);
+      rust.call("db:threads.hosted.recordActive", { event });
+      return;
+    }
     validateActiveHostedSiteConversationEvent(event);
     this.#core.dispatch(
       `hosted-site-active:${event.agentId}:${event.event.operationId}`,
@@ -106,10 +126,17 @@ export class HostedSiteEventLog {
   }
 
   deleteActiveHostedSiteConversationEvent(agentId: string, operationId: string): void {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      rust.call("db:threads.hosted.deleteActive", { agentId, operationId });
+      return;
+    }
     this.#core.deleteEventsAndReceipt(`hosted-site-active:${agentId}:${operationId}`);
   }
 
   activeHostedSiteConversationEvents(): ActiveHostedSiteConversationEvent[] {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.hosted.activeEvents");
     const active: ActiveHostedSiteConversationEvent[] = [];
     for (const row of databaseRows(
       this.#core.connection

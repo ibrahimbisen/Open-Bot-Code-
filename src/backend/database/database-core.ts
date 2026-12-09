@@ -34,7 +34,11 @@ export const COLLAPSE_WHITESPACE_FUNCTION = "codebot_collapse_whitespace";
 
 export const LOWERCASE_FUNCTION = "codebot_lowercase";
 
-/** Areas whose Rust port is complete. `threads` is not ported yet, so Rust can never own the whole file. */
+/**
+ * Areas whose Rust port is complete. `threads` stays false: its methods are routed to Rust (CODEBOT_RUST_DB_THREADS) only
+ * outside TS transactions (rule "threads go to Rust only outside TS save steps", database/threads-route.ts), and 44 TS
+ * modules still use this file's `.connection`, so TS must keep opening it. Lifted when those stores are ported.
+ */
 const THREADS_AREA_PORTED = false;
 
 /**

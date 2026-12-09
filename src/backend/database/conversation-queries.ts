@@ -33,6 +33,7 @@ import {
   requiredNumberColumn,
   requiredStringColumn,
 } from "./database-rows";
+import { threadsGoToRust } from "./threads-route";
 
 export interface ConversationQueriesOptions {
   core: DatabaseCore;
@@ -64,6 +65,8 @@ export class ConversationQueries {
   }
 
   readConversation(agentId: string, threadId: string | null): ConversationSnapshot {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.queries.read", { agentId, threadId });
     if (!threadId) return { agentId, threadId: null, activeTurnId: null, revision: 0, messages: [] };
     return this.#snapshot(agentId, threadId, () =>
       databaseRows(
@@ -78,6 +81,8 @@ export class ConversationQueries {
   }
 
   readTurnConversation(agentId: string, threadId: string, turnId: string): ConversationSnapshot {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.queries.readTurn", { agentId, threadId, turnId });
     return this.#snapshot(agentId, threadId, () =>
       databaseRows(
         this.#core.connection
@@ -91,6 +96,8 @@ export class ConversationQueries {
   }
 
   readLatestTurnId(turnIds: string[]): string | null {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.queries.latestTurnId", { turnIds });
     if (turnIds.length === 0) return null;
     const row = databaseRow(
       this.#core.connection
@@ -125,6 +132,8 @@ export class ConversationQueries {
   }
 
   readTurnAssistantMessages(agentId: string, turnId: string): ConversationMessage[] {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.queries.turnAssistantMessages", { agentId, turnId });
     const rows = databaseRows(
       this.#core.connection
         .prepare(
@@ -141,6 +150,8 @@ export class ConversationQueries {
   }
 
   readActiveTurnId(agentId: string, threadId: string | null): string | null {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.queries.activeTurnId", { agentId, threadId });
     if (!threadId) return null;
     const row = databaseRow(
       this.#core.connection
@@ -151,6 +162,8 @@ export class ConversationQueries {
   }
 
   readRunningTurnIds(): Map<string, string[]> {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return new Map(Object.entries(rust.call<Record<string, string[]>>("db:threads.queries.runningTurnIds")));
     const turns = new Map<string, string[]>();
     for (const row of databaseRows(
       this.#core.connection.prepare("SELECT thread_id, turn_id FROM projection_turns WHERE status = 'running'").all(),
@@ -162,6 +175,8 @@ export class ConversationQueries {
   }
 
   readSentMessageStats(): SentMessageStats {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.queries.sentMessageStats");
     const row = databaseRow(
       this.#core.connection
         .prepare(
@@ -177,6 +192,8 @@ export class ConversationQueries {
   }
 
   readConversationRevision(agentId: string, threadId: string | null): number {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.queries.revision", { agentId, threadId });
     if (!threadId) return 0;
     const row = databaseRow(
       this.#core.connection
@@ -190,6 +207,8 @@ export class ConversationQueries {
     agentId: string,
     threadId: string | null,
   ): { activeTurnId: string | null; latestMessage: ConversationMessage | null } {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.queries.runtime", { agentId, threadId });
     if (!threadId) return { activeTurnId: null, latestMessage: null };
     const thread = databaseRow(
       this.#core
@@ -240,6 +259,8 @@ export class ConversationQueries {
     threadId: string | null,
     messageIds: readonly string[],
   ): ConversationMessage[] {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.queries.messages", { agentId, threadId, messageIds });
     if (!threadId || messageIds.length === 0) return [];
     const placeholders = messageIds.map(() => "?").join(", ");
     return databaseRows(
@@ -255,6 +276,8 @@ export class ConversationQueries {
   }
 
   readConversationMessagesOfItemType(agentId: string, threadId: string, itemType: string): ConversationMessage[] {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.queries.messagesOfItemType", { agentId, threadId, itemType });
     return databaseRows(
       this.#core.connection
         .prepare(
@@ -272,6 +295,8 @@ export class ConversationQueries {
     threadId: string | null,
     activeTurnId: string | null,
   ): ConversationMessage[] {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.queries.recoveryMessages", { agentId, threadId, activeTurnId });
     if (!threadId) return [];
     const rows = databaseRows(
       this.#core.connection
@@ -303,6 +328,15 @@ export class ConversationQueries {
     requestedLimit = 50,
     options: ConversationMarkerExclusions = {},
   ): ConversationPage {
+    const rust = threadsGoToRust(this.#core);
+    if (rust)
+      return rust.call("db:threads.queries.page", {
+        agentId,
+        threadId,
+        anchor,
+        limit: requestedLimit,
+        exclusions: options,
+      });
     const emptyPage = {
       agentId,
       threadId,
@@ -372,16 +406,22 @@ export class ConversationQueries {
   }
 
   conversationCursorAt(threadId: string, messageId: string): string | null {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.queries.cursorAt", { threadId, messageId });
     const row = this.#messageOrderRow(threadId, messageId);
     return row ? encodePageCursor(conversationRowCursor(row)) : null;
   }
 
   conversationCountBefore(threadId: string, messageId: string, options: ConversationMarkerExclusions = {}): number {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.queries.countBefore", { threadId, messageId, exclusions: options });
     const row = this.#messageOrderRow(threadId, messageId);
     return row ? this.#conversationRowsBefore(threadId, conversationRowCursor(row), options).count : 0;
   }
 
   conversationHasAfter(threadId: string, messageId: string, options: ConversationMarkerExclusions = {}): boolean {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.queries.hasAfter", { threadId, messageId, exclusions: options });
     const row = this.#messageOrderRow(threadId, messageId);
     if (!row) return false;
     const next = databaseRow(
@@ -414,6 +454,13 @@ export class ConversationQueries {
     throughMessageId: string | null,
     options: ConversationMarkerExclusions = {},
   ): string | null {
+    const rust = threadsGoToRust(this.#core);
+    if (rust)
+      return rust.call("db:threads.queries.supportedCursor", {
+        threadId,
+        through: throughMessageId,
+        exclusions: options,
+      });
     if (!throughMessageId) return null;
     const boundary = databaseRow(
       this.#core.connection
@@ -446,6 +493,15 @@ export class ConversationQueries {
     requestedLimit = 100,
     includeSideThreads = false,
   ): ConversationSearchPage {
+    const rust = threadsGoToRust(this.#core);
+    if (rust)
+      return rust.call("db:threads.queries.searchMessages", {
+        query,
+        agentId,
+        cursor,
+        limit: requestedLimit,
+        includeSideThreads,
+      });
     const normalized = query.trim().replace(/\s+/g, " ").toLocaleLowerCase();
     if (!normalized) return { results: [], total: 0, nextCursor: null };
     const limit = pageLimit(requestedLimit);
@@ -517,6 +573,8 @@ export class ConversationQueries {
   }
 
   searchConversationFiles(query: string, cursor?: string, requestedLimit = 50): ConversationFileSearchPage {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.queries.searchFiles", { query, cursor, limit: requestedLimit });
     const normalized = query.trim().replace(/\s+/g, " ").toLocaleLowerCase();
     const limit = pageLimit(requestedLimit);
     const offset = cursor ? decodeSearchCursor(cursor) : 0;

@@ -76,6 +76,8 @@ pub const METHODS: &[&str] = &[
     "db:threads.writer.changedMessages",
     "db:threads.writer.persistChanges",
     "db:threads.writer.deleteHistory",
+    "db:threads.composite.conversationAndMailbox",
+    "db:threads.composite.conversationChangesAndMailbox",
     "db:threads.writer.upsertProviderHistory",
     "db:threads.providerHistory.ensureImport",
     "db:threads.providerHistory.stageFragment",
@@ -803,6 +805,22 @@ fn threads_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             let t = |k: &str| input.get(k).and_then(Value::as_str).unwrap_or("");
             db.delete_events_and_receipt(&format!("hosted-site-active:{}:{}", t("agentId"), t("operationId")))?;
             Ok(Value::Null)
+        }
+        // Composite saves: one Rust transaction (mailbox write first, then the conversation write),
+        // the same order and atomicity as the TS `withTransaction` wrappers.
+        "composite.conversationAndMailbox" => {
+            let saved = crate::schema::with_transaction(db.connection(), || {
+                crate::mailbox_projection::replace_mailbox_state(db, &input["mailbox"])?;
+                crate::conversation_writer::persist_conversation(db, &input["conversation"])
+            })?;
+            Ok(saved)
+        }
+        "composite.conversationChangesAndMailbox" => {
+            let revision = crate::schema::with_transaction(db.connection(), || {
+                crate::mailbox_projection::apply_mailbox_changes(db, &input["mailbox"])?;
+                crate::conversation_writer::persist_conversation_changes(db, &input["conversation"])
+            })?;
+            to_json(&revision)
         }
         "mailbox.replace" => to_json(&crate::mailbox_projection::replace_mailbox_state(db, input)?),
         "mailbox.apply" => to_json(&crate::mailbox_projection::apply_mailbox_changes(db, input)?),

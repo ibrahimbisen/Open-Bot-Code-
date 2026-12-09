@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseCore } from "./database-core";
 import { databaseRow, optionalStringColumn, requiredNumberColumn, requiredStringColumn } from "./database-rows";
+import { threadsGoToRust } from "./threads-route";
 
 export interface StoredThreadSummary {
   id: string;
@@ -49,7 +50,7 @@ export class ThreadSummaries {
       estimatedTokens,
       createdAt: new Date().toISOString(),
     };
-    if (backend) return backend.save(summary);
+    if (backend && threadsGoToRust(this.#core)) return backend.save(summary);
     return this.#core.dispatch(
       `thread-summary:${summary.id}`,
       [
@@ -72,7 +73,7 @@ export class ThreadSummaries {
   }
 
   latestThreadSummary(threadId: string): StoredThreadSummary | null {
-    if (backend) return backend.latest(threadId);
+    if (backend && threadsGoToRust(this.#core)) return backend.latest(threadId);
     const row = decodeSummaryRow(
       this.#core.connection
         .prepare(

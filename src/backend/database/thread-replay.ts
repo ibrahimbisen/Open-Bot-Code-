@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ConversationMessage, ConversationSnapshot } from "@codebot/contracts/ipc";
 import { isAgentProvider } from "@codebot/contracts/ipc";
-import { type DynamicRecord, isNumber, isString } from "@codebot/contracts/runtime-values";
+import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@codebot/contracts/runtime-values";
 import type { ConversationQueries } from "./conversation-queries";
 import { activityTurnId } from "./conversation-writer";
 import { type DatabaseCore, deleteThreadAttachments } from "./database-core";
@@ -13,6 +13,7 @@ import { withTransaction } from "./sqlite-transaction";
 import { conversationSnapshotValue, ThreadMessageFold, threadEventMessages } from "./thread-message-fold";
 import { refreshThreadOrder } from "./thread-message-order";
 import type { StoredThreadSummary } from "./thread-summaries";
+import { threadsGoToRust } from "./threads-route";
 
 export interface ThreadReplayOptions {
   core: DatabaseCore;
@@ -29,6 +30,20 @@ export class ThreadReplay {
   }
 
   rebuildThreadProjection(threadId: string): ConversationSnapshot {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      const events = this.#core.connection
+        .prepare("SELECT count(*) AS n FROM orchestration_events WHERE aggregate_type = 'thread' AND aggregate_id = ?")
+        .get(threadId);
+      return rust.call("db:threads.replay.rebuild", {
+        threadId,
+        now: new Date().toISOString(),
+        activityIds: Array.from(
+          { length: isDynamicRecord(events) && typeof events.n === "number" ? events.n : 0 },
+          () => randomUUID(),
+        ),
+      });
+    }
     const db = this.#core.connection;
     const events = databaseRows(
       db

@@ -3,6 +3,7 @@ import type { DatabaseSync, StatementSync } from "node:sqlite";
 import { isDynamicRecord, isString } from "@codebot/contracts/runtime-values";
 import { type DatabaseCore, deleteReceiptsOf } from "./database-core";
 import { databaseRow, databaseRows, requiredStringColumn } from "./database-rows";
+import { threadsGoToRust } from "./threads-route";
 
 interface MailboxProjectionAttachment {
   id: string;
@@ -96,6 +97,17 @@ export class MailboxProjection {
     fileDeletions: string[] = [],
     _rebaseHistory = false,
   ): boolean {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      return rust.call("db:threads.mailbox.replace", {
+        commandId,
+        state,
+        eventType,
+        fileDeletions,
+        outboxIds: fileDeletions.map(() => randomUUID()),
+        now: new Date().toISOString(),
+      });
+    }
     return this.#write(commandId, state, eventType, fileDeletions, true, (db, statements, sequence) => {
       const attachments = mailboxAttachmentRows(state);
       deleteRowsNotIn(
@@ -138,6 +150,25 @@ export class MailboxProjection {
     fileDeletions: string[] = [],
     writeIdempotency = true,
   ): boolean {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      return rust.call("db:threads.mailbox.apply", {
+        commandId,
+        state,
+        changes: {
+          messageIds: [...changes.messageIds],
+          deliveryIds: [...changes.deliveryIds],
+          draftIds: [...changes.draftIds],
+          generatedAttachmentIds: [...changes.generatedAttachmentIds],
+          reactionKeys: [...changes.reactionKeys],
+        },
+        eventType,
+        fileDeletions,
+        outboxIds: fileDeletions.map(() => randomUUID()),
+        writeIdempotency,
+        now: new Date().toISOString(),
+      });
+    }
     return this.#write(commandId, state, eventType, fileDeletions, writeIdempotency, (_db, statements, sequence) => {
       const messages = changedRows(state.messages, changes.messageIds, (message) => String(message.id));
       const deliveries = changedRows(state.deliveries, changes.deliveryIds, (delivery) => String(delivery.id));
@@ -228,6 +259,8 @@ export class MailboxProjection {
   }
 
   pendingFileDeletions(): Array<{ id: string; path: string }> {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.mailbox.pendingFileDeletions");
     return databaseRows(
       this.#core.connection.prepare("SELECT id, path FROM file_deletion_outbox ORDER BY created_at").all(),
     ).map((row) => ({
@@ -237,10 +270,20 @@ export class MailboxProjection {
   }
 
   completeFileDeletion(id: string): void {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      rust.call("db:threads.mailbox.completeFileDeletion", { id });
+      return;
+    }
     this.#core.connection.prepare("DELETE FROM file_deletion_outbox WHERE id = ?").run(id);
   }
 
   failFileDeletion(id: string, error: string): void {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      rust.call("db:threads.mailbox.failFileDeletion", { id, error });
+      return;
+    }
     this.#core.connection
       .prepare(
         `UPDATE file_deletion_outbox
@@ -250,6 +293,8 @@ export class MailboxProjection {
   }
 
   readMailboxState(): unknown | null {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.mailbox.readState");
     const db = this.#core.connection;
     const marker = databaseRow(
       db.prepare("SELECT metadata_json FROM projection_queue_state WHERE agent_id = ?").get(MAILBOX_METADATA_ROW),

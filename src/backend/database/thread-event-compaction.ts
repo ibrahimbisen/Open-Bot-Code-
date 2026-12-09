@@ -12,6 +12,7 @@ import {
   ThreadMessageFold,
   threadEventMessages,
 } from "./thread-message-fold";
+import { threadsGoToRust } from "./threads-route";
 
 export interface ThreadEventCompactionOptions {
   core: DatabaseCore;
@@ -70,6 +71,8 @@ export class ThreadEventCompaction {
   }
 
   compactNext(): ThreadEventCompactionBatch {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.replay.compactNext", { now: new Date().toISOString() });
     const db = this.#core.connection;
     const empty: ThreadEventCompactionBatch = {
       done: false,

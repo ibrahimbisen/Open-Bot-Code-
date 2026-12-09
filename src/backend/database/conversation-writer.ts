@@ -24,6 +24,7 @@ import {
 } from "./deleted-thread-messages";
 import { currentConversationMessage } from "./legacy-conversation-message";
 import { readOrderInputs, refreshChangedOrder, refreshThreadOrder } from "./thread-message-order";
+import { threadsGoToRust } from "./threads-route";
 
 export function withoutQueuePositions(message: ConversationMessage): ConversationMessage {
   const { delivery, exchange } = message;
@@ -58,6 +59,17 @@ export class ConversationWriter {
     payload: unknown = {},
     commandId = `conversation:${eventType}:${randomUUID()}`,
   ): ConversationSnapshot {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      return rust.call("db:threads.writer.persistConversation", {
+        snapshot: written,
+        eventType,
+        payload,
+        commandId,
+        activityId: randomUUID(),
+        now: new Date().toISOString(),
+      });
+    }
     if (!written.threadId) return structuredClone(written);
     const threadId = written.threadId;
     const snapshot = {
@@ -198,6 +210,17 @@ export class ConversationWriter {
     detail?: unknown;
     commandId?: string;
   }): number {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      return rust.call("db:threads.writer.persistStreamingMessage", {
+        snapshot: input.snapshot,
+        messageId: input.messageId,
+        eventType: input.eventType,
+        detail: input.detail,
+        commandId: input.commandId ?? `conversation:${input.eventType}:${randomUUID()}`,
+        now: new Date().toISOString(),
+      });
+    }
     const { snapshot, messageId } = input;
     const threadId = snapshot.threadId;
     if (threadId && isDeletedThreadMessage(this.#core.connection, threadId, messageId)) {
@@ -292,6 +315,20 @@ export class ConversationWriter {
     detail?: unknown;
     commandId?: string;
   }): number {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      return rust.call("db:threads.writer.appendMessage", {
+        agentId: input.agentId,
+        threadId: input.threadId,
+        activeTurnId: input.activeTurnId,
+        message: input.message,
+        eventType: input.eventType,
+        detail: input.detail,
+        commandId: input.commandId ?? `conversation:${input.eventType}:${randomUUID()}`,
+        activityId: randomUUID(),
+        now: new Date().toISOString(),
+      });
+    }
     if (isDeletedThreadMessage(this.#core.connection, input.threadId, input.message.id)) {
       return this.#threadRevision(input.threadId);
     }
@@ -383,6 +420,10 @@ export class ConversationWriter {
   }
 
   changedConversationMessages(threadId: string, written: readonly ConversationMessage[]): ConversationMessage[] {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      return rust.call("db:threads.writer.changedMessages", { threadId, messages: written });
+    }
     const messages = withoutDeletedMessages(this.#core.connection, threadId, written);
     if (messages.length === 0) return [];
     const stored = new Map(
@@ -419,6 +460,23 @@ export class ConversationWriter {
     commandId?: string;
     deletedMessageIds?: readonly string[];
   }): number {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      return rust.call("db:threads.writer.persistChanges", {
+        agentId: input.agentId,
+        threadId: input.threadId,
+        activeTurnId: input.activeTurnId,
+        changedMessages: input.changedMessages,
+        removedMessageIds: input.removedMessageIds,
+        deletedMessageIds: input.deletedMessageIds,
+        eventType: input.eventType,
+        detail: input.detail,
+        commandId: input.commandId ?? `conversation:${input.eventType}:${randomUUID()}`,
+        commandIdGiven: input.commandId !== undefined,
+        activityId: randomUUID(),
+        now: new Date().toISOString(),
+      });
+    }
     const deletedMessageIds = input.deletedMessageIds ?? [];
     const removedMessageIds = [...new Set([...(input.removedMessageIds ?? []), ...deletedMessageIds])];
     const deleted = deletedThreadMessageIds(this.#core.connection, input.threadId);
@@ -609,6 +667,15 @@ export class ConversationWriter {
   }
 
   deleteThreadHistory(input: { agentId: string; threadId: string }): number {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      return rust.call("db:threads.writer.deleteHistory", {
+        agentId: input.agentId,
+        threadId: input.threadId,
+        commandId: `conversation:conversation.history-deleted:${randomUUID()}`,
+        now: new Date().toISOString(),
+      });
+    }
     const eventType = "conversation.history-deleted";
     return this.#core.dispatch(
       `conversation:${eventType}:${randomUUID()}`,
@@ -660,6 +727,21 @@ export class ConversationWriter {
     detail?: unknown;
     commandId?: string;
   }): number {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      return rust.call("db:threads.writer.upsertProviderHistory", {
+        agentId: input.agentId,
+        threadId: input.threadId,
+        activeTurnId: input.activeTurnId,
+        message: input.message,
+        eventType: input.eventType ?? "provider-history.message-imported",
+        detail: input.detail,
+        commandId:
+          input.commandId ?? `conversation:${input.eventType ?? "provider-history.message-imported"}:${randomUUID()}`,
+        activityId: randomUUID(),
+        now: new Date().toISOString(),
+      });
+    }
     const eventType = input.eventType ?? "provider-history.message-imported";
     if (isDeletedThreadMessage(this.#core.connection, input.threadId, input.message.id)) {
       return this.#threadRevision(input.threadId);

@@ -4,6 +4,7 @@ import type { DynamicRecord } from "@codebot/contracts/runtime-values";
 import { createCodeBotLogger } from "@codebot/logging";
 import type { DatabaseCore } from "./database-core";
 import { databaseRow, databaseRows, optionalStringColumn, requiredStringColumn } from "./database-rows";
+import { threadsGoToRust } from "./threads-route";
 
 export interface ProviderSession {
   id: string;
@@ -46,6 +47,8 @@ export class ProviderSessions {
   }
 
   activeProviderSession(threadId: string, provider: AgentProviderId): ProviderSession | null {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.sessions.active", { threadId, provider });
     const row = decodeSessionRow(
       this.#core.connection
         .prepare(
@@ -61,6 +64,8 @@ export class ProviderSessions {
   }
 
   listProviderSessions(threadId: string): ProviderSession[] {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.sessions.list", { threadId });
     return databaseRows(
       this.#core.connection
         .prepare(
@@ -90,6 +95,8 @@ export class ProviderSessions {
   }
 
   listProviderSessionIds(externalSessionId?: string): string[] {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.sessions.ids", { externalSessionId });
     return databaseRows(
       this.#core.connection
         .prepare("SELECT id FROM projection_provider_sessions WHERE ? IS NULL OR external_session_id = ?")
@@ -98,12 +105,16 @@ export class ProviderSessions {
   }
 
   listExternalSessionIds(): string[] {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.sessions.externalIds");
     return databaseRows(
       this.#core.connection.prepare("SELECT DISTINCT external_session_id FROM projection_provider_sessions").all(),
     ).map((row) => requiredStringColumn(row, "external_session_id"));
   }
 
   activeProviderSessionThreads(agentId: string): string[] {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.sessions.activeThreads", { agentId });
     return databaseRows(
       this.#core.connection
         .prepare(
@@ -138,6 +149,8 @@ export class ProviderSessions {
       updatedAt: now,
       resumeCursor: input.resumeCursor ?? input.externalSessionId,
     };
+    const rust = threadsGoToRust(this.#core);
+    if (rust) return rust.call("db:threads.sessions.bind", { session, payloadJson: JSON.stringify(session) });
     return this.#core.dispatch(
       `provider-session:bind:${input.threadId}:${input.provider}:${input.externalSessionId}`,
       [
@@ -177,6 +190,15 @@ export class ProviderSessions {
   }
 
   deactivateProviderSessions(threadId: string): void {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      rust.call("db:threads.sessions.deactivate", {
+        threadId,
+        commandId: `provider-session:deactivate:${threadId}:${randomUUID()}`,
+        now: new Date().toISOString(),
+      });
+      return;
+    }
     const active = this.listProviderSessions(threadId).filter((session) => session.state === "active");
     if (active.length === 0) return;
     this.#core.dispatch(
@@ -201,6 +223,17 @@ export class ProviderSessions {
   }
 
   updateProviderSessionConfig(sessionId: string, threadId: string, model: string, effort: string): void {
+    const rust = threadsGoToRust(this.#core);
+    if (rust) {
+      rust.call("db:threads.sessions.updateConfig", {
+        sessionId,
+        threadId,
+        model,
+        effort,
+        now: new Date().toISOString(),
+      });
+      return;
+    }
     this.#core.dispatch(
       `provider-session:config:${sessionId}:${model}:${effort}`,
       [
