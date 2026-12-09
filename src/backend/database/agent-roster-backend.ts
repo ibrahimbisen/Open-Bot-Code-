@@ -5,6 +5,8 @@
 // TS transactions (the "threads" area).
 import type { AgentSummary } from "@codebot/contracts/ipc";
 import type { AgentModelChange, AgentRoster } from "./agent-roster";
+import { outsideTsTransaction, routedBackend } from "./area-route";
+import type { DatabaseCore } from "./database-core";
 
 export interface AgentRosterBackend {
   listAgents(): AgentSummary[];
@@ -21,6 +23,16 @@ export function setAgentRosterBackendFactory(next: (() => AgentRosterBackend) | 
   factory = next;
 }
 
-export function createAgentRosterBackend(roster: AgentRoster): AgentRosterBackend {
-  return factory ? factory() : roster;
+/** The roster switch is on AND no TS transaction is open on this database (see area-route.ts). */
+export function rosterGoToRust(core: Pick<DatabaseCore, "connection">, enabled: boolean = factory !== null): boolean {
+  return enabled && outsideTsTransaction(core);
+}
+
+export function createAgentRosterBackend(
+  roster: AgentRoster,
+  core: Pick<DatabaseCore, "connection">,
+): AgentRosterBackend {
+  if (!factory) return roster;
+  // The factory was set when this database was made; the switch stays on for this backend until the process ends.
+  return routedBackend<AgentRosterBackend>(roster, factory(), () => rosterGoToRust(core, true));
 }

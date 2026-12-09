@@ -105,8 +105,14 @@ describe.skipIf(!available)("memory callers on the Rust database (CODEBOT_RUST_D
   it("the factory hands out the Rust store only after it is registered", () => {
     setAgentMemoryBackendFactory(null);
     expect(createAgentMemoryBackend(ts)).toBeInstanceOf(AgentMemoryStore);
-    setAgentMemoryBackendFactory((limit) => new RustAgentMemoryStore(db, limit));
-    expect(createAgentMemoryBackend(ts)).toBeInstanceOf(RustAgentMemoryStore);
+    let made = 0;
+    setAgentMemoryBackendFactory((limit) => {
+      made += 1;
+      return new RustAgentMemoryStore(db, limit);
+    });
+    // The backend asks the factory for the Rust store; each call then picks Rust or TS (see db-areas-routing.test.ts).
+    createAgentMemoryBackend(ts);
+    expect(made).toBe(1);
     setAgentMemoryBackendFactory(null);
   });
 

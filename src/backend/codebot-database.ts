@@ -114,7 +114,7 @@ export class CodeBotDatabase {
     this.usage = new AgentUsage(this.#core);
     this.#conversations = new ConversationQueries({ core: this.#core });
     this.#roster = new AgentRoster({ core: this.#core });
-    this.#rosterBackend = createAgentRosterBackend(this.#roster);
+    this.#rosterBackend = createAgentRosterBackend(this.#roster, this);
     this.#conversationWrites = new ConversationWriter({ core: this.#core, roster: this.#roster });
     this.#replay = new ThreadReplay({ core: this.#core, conversations: this.#conversations });
     this.#hostedSiteEvents = new HostedSiteEventLog({ core: this.#core });

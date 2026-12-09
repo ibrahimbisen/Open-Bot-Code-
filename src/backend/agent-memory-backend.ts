@@ -2,6 +2,7 @@
 // Default: the TypeScript `AgentMemoryStore` on `node:sqlite`. With CODEBOT_RUST_DB_MEMORY on, the main process
 // registers a factory (src/main/rust-bridge/db-memory.ts) that returns a store backed by the Rust `db:memory.*`
 // endpoints. Both are synchronous, so no caller changes (see docs/rust-migration/main-db-plan.md, "Sync bridge").
+
 import { AGENT_MEMORY_CONTEXT_BUDGET_BYTES, essentialMemoryBytes } from "@codebot/contracts/agent-memory-context";
 import type {
   AgentMemory,
@@ -16,6 +17,7 @@ import {
   type SaveAutomaticMemoryInput,
 } from "./agent-memory-store";
 import type { CodeBotDatabase } from "./codebot-database";
+import { outsideTsTransaction, routedBackend } from "./database/area-route";
 
 /** A staged `remember` tool call (see `AgentMemories.#commitRemember`). */
 export interface RememberCommit {
@@ -66,8 +68,16 @@ export function setAgentMemoryBackendFactory(next: AgentMemoryBackendFactory | n
   factory = next;
 }
 
+/** The memory switch is on AND no TS transaction is open on this database (see database/area-route.ts). */
+export function memoryGoToRust(database: Pick<CodeBotDatabase, "connection">): boolean {
+  return factory !== null && outsideTsTransaction(database);
+}
+
 export function createAgentMemoryBackend(database: CodeBotDatabase, limit?: () => number): AgentMemoryBackend {
-  return factory ? factory(limit) : new AgentMemoryStore(database, limit);
+  const ts = new AgentMemoryStore(database, limit);
+  if (!factory) return ts;
+  // Every call picks Rust or TS when it is made, so a save step that opens later falls back to the TS store.
+  return routedBackend<AgentMemoryBackend>(ts, factory(limit), () => memoryGoToRust(database));
 }
 
 /**

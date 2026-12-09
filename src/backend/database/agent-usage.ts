@@ -12,6 +12,7 @@ import {
   type UsageTokens,
 } from "@codebot/contracts/ipc";
 import { estimateUsageCost } from "../agent/usage-pricing";
+import { outsideTsTransaction } from "./area-route";
 import type { DatabaseCore } from "./database-core";
 import { databaseRow, databaseRows, requiredStringColumn } from "./database-rows";
 import { readUsageReport, recordCost, TOKEN_KEYS, usageCollectionStartedAt } from "./usage-report";
@@ -79,6 +80,11 @@ export function setAgentUsageBackend(next: AgentUsageBackend | null): void {
   usageBackend = next;
 }
 
+/** The usage switch is on AND no TS transaction is open on this database (see area-route.ts). */
+export function usageGoToRust(core: Pick<DatabaseCore, "connection">): boolean {
+  return usageBackend !== null && outsideTsTransaction(core);
+}
+
 export class AgentUsage {
   readonly #core: DatabaseCore;
   constructor(core: DatabaseCore) {
@@ -86,19 +92,22 @@ export class AgentUsage {
   }
 
   collectionStartedAt(): string {
-    if (usageBackend) return usageBackend.collectionStartedAt();
+    if (usageBackend && usageGoToRust(this.#core)) return usageBackend.collectionStartedAt();
     return usageCollectionStartedAt(this.#core.connection);
   }
 
   reroute(agentId: string, sessionId: string, turnId: string, model: string): void {
-    if (usageBackend) return usageBackend.reroute(agentId, sessionId, turnId, model);
+    if (usageBackend && usageGoToRust(this.#core)) {
+      usageBackend.reroute(agentId, sessionId, turnId, model);
+      return;
+    }
     this.#core.connection
       .prepare("UPDATE agent_usage_activity SET model = ? WHERE agent_id = ? AND activity_id = ?")
       .run(model, agentId, `turn:${sessionId}:${turnId}`);
   }
 
   turnModel(agentId: string, sessionId: string, turnId: string): string | null {
-    if (usageBackend) return usageBackend.turnModel(agentId, sessionId, turnId);
+    if (usageBackend && usageGoToRust(this.#core)) return usageBackend.turnModel(agentId, sessionId, turnId);
     const row = databaseRow(
       this.#core.connection
         .prepare("SELECT model FROM agent_usage_activity WHERE agent_id = ? AND activity_id = ?")
@@ -108,7 +117,10 @@ export class AgentUsage {
   }
 
   record(sample: UsageSample): void {
-    if (usageBackend) return usageBackend.record(sample);
+    if (usageBackend && usageGoToRust(this.#core)) {
+      usageBackend.record(sample);
+      return;
+    }
     const tokens = decodeUsageTokens(sample.tokens);
     const digest = createHash("sha256")
       .update(JSON.stringify([sample.counterId, sample.turnId, tokens, sample.reportedCost]))
@@ -223,7 +235,10 @@ export class AgentUsage {
   }
 
   recordSkillLoad(sample: SkillLoadSample): void {
-    if (usageBackend) return usageBackend.recordSkillLoad(sample);
+    if (usageBackend && usageGoToRust(this.#core)) {
+      usageBackend.recordSkillLoad(sample);
+      return;
+    }
     const cost =
       sample.tokens === null
         ? null
@@ -252,14 +267,17 @@ export class AgentUsage {
   }
 
   startTurn(agentId: string, sessionId: string, turnId: string, provider: string, model: string): void {
-    if (usageBackend) return usageBackend.startTurn(agentId, sessionId, turnId, provider, model);
+    if (usageBackend && usageGoToRust(this.#core)) {
+      usageBackend.startTurn(agentId, sessionId, turnId, provider, model);
+      return;
+    }
     this.#core.connection
       .prepare("INSERT OR IGNORE INTO agent_usage_activity VALUES (?, ?, ?, ?, ?, ?, 'turn', ?)")
       .run(agentId, `turn:${sessionId}:${turnId}`, sessionId, turnId, provider, model, new Date().toISOString());
   }
 
   readTurn(agentId: string, turnId: string, since: string): TurnModelUsage[] {
-    if (usageBackend) return usageBackend.readTurn(agentId, turnId, since);
+    if (usageBackend && usageGoToRust(this.#core)) return usageBackend.readTurn(agentId, turnId, since);
     const rows = databaseRows(
       this.#core.connection
         .prepare(
@@ -292,7 +310,7 @@ export class AgentUsage {
     turnId: string,
     since: string,
   ): { tokens: number; cachedInput: number; costUsd: number | null } | null {
-    if (usageBackend) return usageBackend.readTurnTotals(agentId, turnId, since);
+    if (usageBackend && usageGoToRust(this.#core)) return usageBackend.readTurnTotals(agentId, turnId, since);
     const rows = databaseRows(
       this.#core.connection
         .prepare(
