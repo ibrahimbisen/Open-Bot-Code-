@@ -9,7 +9,7 @@
 ## Not done / problems
 - Electron dev smoke (item 4) PASSED (2026-12-08). Cause of the earlier hang: the main thread blocks synchronously in macOS Keychain (`SecItemCopyMatching`, seen with `sample`) inside `safeStorage.isEncryptionAvailable()` (src/main/secret-storage-cipher.ts lines 102/105/111/131, first reached from application-services right after the update-feed log). The unsigned downloaded Electron is not in the ACL of the "OpenBot Code Safe Storage" keychain item, so macOS waits for a user prompt. Fix for smoke runs only: pass `--use-mock-keychain` (Chromium switch; no real keychain touched). Run: unzip the cached `~/Library/Caches/electron/*/electron-v45.3.0-darwin-arm64.zip` into a temp dir, then `CARGO_TARGET_DIR=<shared> CODEBOT_CLAUDE_HOST_BIN=$CARGO_TARGET_DIR/debug/claude-host CODEBOT_USER_DATA=/tmp/ud CODEBOT_RUST_CORE=1 CODEBOT_RUST_GROUPS=explorer CODEBOT_RUST_CLAUDE=1 <Electron> . --user-data-dir=/tmp/ud --use-mock-keychain --remote-debugging-port=9340`. Result: 3 windows, `codebot-core` and `claude-host` children started; `Browser.close` over CDP gave "Quitting", sidecar logged "shutting down reason=Requested", no child processes left. Temp dir, userData and downloads deleted. (Does not exercise a real explorer/claude call from the renderer.)
 - Typecheck: `tsc -p tsconfig.node.json` shows only the known environment errors, none in the touched files.
-- Commits use `--no-verify` (hook needs biome and a clean typecheck).
+- Commit with the hook: put `node_modules/@biomejs/biome/bin` and Node 24 on PATH (see overview.md). Older commits used `--no-verify`.
 - Do not `git add crates` wholesale: other agents leave untracked files there (I had to undo one such commit).
 
 ## Done (second run, 2026-12-08)
@@ -68,3 +68,8 @@ sqlite3 "file:<real db>?mode=ro" ".backup /tmp/profile/codebot.db"   # make the 
 SPIKE_MODE=explorer CODEBOT_USER_DATA=/tmp/profile $CARGO_TARGET_DIR/debug/codebot-tauri-shell
 PATH=~/.nvm/versions/node/v24.22.2/bin:$PATH heavy-lock.sh node node_modules/vitest/vitest.mjs run src/main/rust-bridge
 ```
+
+## Seventh round (2026-12-08)
+- Cargo.lock synced for catalog -> codebot-db (cc5afe4211), after p4-db's 47adaf7ec3.
+- `cargo check --workspace` passes. `--all-targets` fails only on p4-browser's uncommitted `tests/identity` (in progress).
+- Bridge vitest (Node 24): 109 passed, 40 skipped, 0 failed.
