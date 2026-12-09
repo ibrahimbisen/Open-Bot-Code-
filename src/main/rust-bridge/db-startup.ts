@@ -5,6 +5,7 @@
 import { anyRustDbArea, type RustDbArea, rustDbAreaEnabled, rustDbAreaEnv } from "./db";
 import { useRustMemoryBackend } from "./db-memory";
 import { useRustRosterBackend } from "./db-roster";
+import { useRustRoutinesBackend } from "./db-routines";
 import { createSyncRustDb, resolveMainDbBinary, type SyncRustDb } from "./db-sync";
 import { useRustThreadsBackend } from "./db-threads";
 import { useRustUsageBackend } from "./db-usage";
@@ -43,11 +44,14 @@ export function startRustMainDb(options: {
     return null;
   }
   const started = db;
-  const areas = (["memory", "roster", "usage", "threads"] as const).filter((area) => rustDbAreaEnabled(area, env));
+  const areas = (["memory", "roster", "usage", "threads", "routines"] as const).filter((area) =>
+    rustDbAreaEnabled(area, env),
+  );
   if (areas.includes("memory")) useRustMemoryBackend(started);
   if (areas.includes("roster")) useRustRosterBackend(started);
   if (areas.includes("usage")) useRustUsageBackend(started);
   if (areas.includes("threads")) useRustThreadsBackend(started);
+  if (areas.includes("routines")) useRustRoutinesBackend(started);
   options.logger?.info(`Rust database areas on: ${areas.join(", ")}.`);
   return { db: started, areas, close: () => started.close() };
 }

@@ -73,13 +73,13 @@ export function spawnRustAgentDatabaseHost(binary = resolveRustDatabaseHostBinar
   };
 }
 
-export type RustDbArea = "memory" | "roster" | "usage" | "threads";
+export type RustDbArea = "memory" | "roster" | "usage" | "threads" | "routines";
 
-export const RUST_DB_AREAS: readonly RustDbArea[] = ["memory", "roster", "usage", "threads"];
+export const RUST_DB_AREAS: readonly RustDbArea[] = ["memory", "roster", "usage", "threads", "routines"];
 
 /**
  * Per-area switches for the Rust-owned parts of `codebot.db` (docs/rust-migration/main-db-plan.md). All off by
- * default: `CODEBOT_RUST_DB_MEMORY`, `CODEBOT_RUST_DB_ROSTER`, `CODEBOT_RUST_DB_USAGE`, `CODEBOT_RUST_DB_THREADS`.
+ * default: `CODEBOT_RUST_DB_MEMORY`, `CODEBOT_RUST_DB_ROSTER`, `CODEBOT_RUST_DB_USAGE`, `CODEBOT_RUST_DB_THREADS`, `CODEBOT_RUST_DB_ROUTINES`.
  * One area on never breaks the others: TS keeps its own connection for every area that is still off.
  */
 export function rustDbAreaEnabled(area: RustDbArea, env: NodeJS.ProcessEnv = process.env): boolean {

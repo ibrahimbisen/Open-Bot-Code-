@@ -40,6 +40,7 @@ import {
   requiredNumberColumn,
   requiredStringColumn,
 } from "./database/database-rows";
+import { routinesGoToRust } from "./database/routines-route";
 import { cachedStatement } from "./database/statement-cache";
 import { hasWebhookReceipt, insertWebhookReceipt, revokeRoutineWebhooks } from "./webhook-route-store";
 import { parseEventFilters, validateWebhookTrigger, webhookMismatch, webhookRunInstruction } from "./webhook-trigger";
@@ -170,6 +171,11 @@ export class RoutineStore {
     protected readonly tables: RoutineTables,
   ) {}
 
+  /** Rust call arguments for this owner kind (`CODEBOT_RUST_DB_ROUTINES`, see database/routines-route.ts). */
+  #on<Params extends object>(params: Params): { kind: RoutineTables["ownerKind"] } & Params {
+    return { kind: this.tables.ownerKind, ...params };
+  }
+
   protected get routineColumns(): string {
     const { routineTable, eventPrefix, ownerColumn, runInColumn } = this.tables;
     return `routine_id, ${ownerColumn}, name, instruction, active, timezone, limit_policy, missed_policy,
@@ -186,6 +192,8 @@ export class RoutineStore {
   }
 
   protected listRoutines(ownerId: string): OwnedRoutine[] {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.list", this.#on({ ownerId }));
     return databaseRows(
       this.database.connection
         .prepare(
@@ -198,6 +206,8 @@ export class RoutineStore {
   }
 
   listRecords(ownerId: string): OwnedRoutineRecord[] {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.listRecords", this.#on({ ownerId }));
     return databaseRows(
       this.database.connection
         .prepare(
@@ -210,6 +220,8 @@ export class RoutineStore {
   }
 
   getRecord(ownerId: string, routineId: string): OwnedRoutineRecord | null {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.getRecord", this.#on({ ownerId, routineId }));
     const row = this.database.connection
       .prepare(
         `SELECT ${this.routineColumns}
@@ -230,6 +242,8 @@ export class RoutineStore {
   }
 
   protected getRoutine(ownerId: string, routineId: string): OwnedRoutine | null {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.get", this.#on({ ownerId, routineId }));
     const row = this.database.connection
       .prepare(
         `SELECT ${this.routineColumns}
@@ -247,6 +261,27 @@ export class RoutineStore {
     const createdAt = now.toISOString();
     const schedule = normalizeRoutineSchedule(input.schedule, now);
     if (input.active) assertOnceAhead(schedule, input.timezone, now);
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      return rust.call(
+        "db:routines.create",
+        this.#on({
+          ownerId,
+          routineId,
+          triggerId: randomUUID(),
+          now: createdAt,
+          name: input.name,
+          instruction: input.instruction,
+          active: input.active,
+          timezone: input.timezone,
+          schedule,
+          limitPolicy: limitPolicyFor(schedule, input.limitPolicy),
+          missedPolicy: input.missedPolicy ?? defaultMissedPolicy(schedule),
+          runIn: input.runIn ?? "chat",
+          payload: { ...input, ownerId },
+        }),
+      );
+    }
     const { commandPrefix, eventPrefix, routineAggregate, routineTable, ownerColumn } = this.tables;
     return this.database.dispatch(
       `${commandPrefix}:create:${routineId}`,
@@ -298,6 +333,28 @@ export class RoutineStore {
     const reactivating = !current.active && active;
     if (active && (input.schedule || reactivating)) assertOnceAhead(schedule, current.timezone, now);
     const updatedAt = now.toISOString();
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      return rust.call(
+        "db:routines.update",
+        this.#on({
+          ownerId,
+          routineId: input.routineId,
+          now: updatedAt,
+          commandSuffix: randomUUID(),
+          triggerId: randomUUID(),
+          name,
+          instruction,
+          active,
+          limitPolicy,
+          missedPolicy,
+          ...(input.runIn ? { runIn: input.runIn } : {}),
+          ...(input.schedule ? { schedule } : {}),
+          ...(reactivating && !input.schedule ? { reactivating: true } : {}),
+          payload: { ...input, ownerId },
+        }),
+      );
+    }
     const { commandPrefix, eventPrefix, routineAggregate, routineTable, triggerTable, ownerColumn } = this.tables;
     return this.database.dispatch(
       `${commandPrefix}:update:${input.routineId}:${randomUUID()}`,
@@ -543,6 +600,14 @@ export class RoutineStore {
 
   delete(ownerId: string, routineId: string): void {
     if (!this.getRecord(ownerId, routineId)) throw new RoutineInputError(sourceText("error.backend.routineGone"));
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      rust.call(
+        "db:routines.delete",
+        this.#on({ ownerId, routineId, commandSuffix: randomUUID(), now: new Date().toISOString() }),
+      );
+      return;
+    }
     const { commandPrefix, eventPrefix, routineAggregate, routineTable, ownerColumn } = this.tables;
     this.database.dispatch(
       `${commandPrefix}:delete:${routineId}:${randomUUID()}`,
@@ -564,6 +629,8 @@ export class RoutineStore {
 
   protected listRunRows(ownerId: string, routineId: string, limit = 50, withSkipped = false): OwnedRoutineRun[] {
     const safeLimit = Math.max(1, Math.min(INPUT_LIMITS.routineRunsPage, limit));
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.listRuns", this.#on({ ownerId, routineId, limit: safeLimit, withSkipped }));
     return databaseRows(
       this.database.connection
         .prepare(
@@ -577,6 +644,8 @@ export class RoutineStore {
   }
 
   protected skippedRowsBefore(ownerId: string, routineId: string, runId: string, createdAt: string): SkippedRunRows {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.skippedBefore", this.#on({ ownerId, routineId, runId, createdAt }));
     const rows = databaseRows(
       this.database.connection
         .prepare(
@@ -598,6 +667,8 @@ export class RoutineStore {
   }
 
   protected pendingRunRows(): OwnedRoutineRun[] {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.pendingRuns", this.#on({}));
     return this.#queuedRunRows(`AND ${this.tables.handleColumn} IS NULL`);
   }
 
@@ -619,6 +690,8 @@ export class RoutineStore {
   }
 
   protected activeRunRows(ownerId: string, routineId: string): OwnedRoutineRun[] {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.activeRuns", this.#on({ ownerId, routineId }));
     return databaseRows(
       this.database.connection
         .prepare(
@@ -673,6 +746,10 @@ export class RoutineStore {
   }
 
   protected dueRoutines(now = new Date(), excludedOwnerIds: ReadonlySet<string> = new Set()): DueRoutine[] {
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      return rust.call("db:routines.due", this.#on({ now: now.toISOString(), excluded: [...excludedOwnerIds] }));
+    }
     const { triggerTable, routineTable, ownerColumn } = this.tables;
     return databaseRows(
       this.database.connection
@@ -698,6 +775,8 @@ export class RoutineStore {
   }
 
   nextDueAt(excludedOwnerIds: ReadonlySet<string> = new Set()): string | null {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.nextDueAt", this.#on({ excluded: [...excludedOwnerIds] }));
     const { triggerTable, routineTable, ownerColumn } = this.tables;
     const row = databaseRows(
       this.database.connection
@@ -714,6 +793,14 @@ export class RoutineStore {
   }
 
   advanceTrigger(routineId: string, triggerId: string, nextRunAt: string): void {
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      rust.call(
+        "db:routines.advanceTrigger",
+        this.#on({ routineId, triggerId, nextRunAt, now: new Date().toISOString() }),
+      );
+      return;
+    }
     const { commandPrefix, eventPrefix, routineAggregate, triggerTable } = this.tables;
     const current = databaseRow(
       this.database.connection
@@ -787,6 +874,14 @@ export class RoutineStore {
   }
 
   markPausedByRun(routineId: string, pausedByRun: RoutinePausedByRun): void {
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      rust.call(
+        "db:routines.markPausedByRun",
+        this.#on({ routineId, scheduledFor: pausedByRun.scheduledFor, commandSuffix: randomUUID() }),
+      );
+      return;
+    }
     const { commandPrefix, eventPrefix, routineAggregate, routineTable } = this.tables;
     this.database.dispatch(
       `${commandPrefix}:paused-by-run:${routineId}:${randomUUID()}`,
@@ -809,6 +904,11 @@ export class RoutineStore {
   }
 
   completeTrigger(routineId: string, triggerId: string, now = new Date()): void {
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      rust.call("db:routines.completeTrigger", this.#on({ routineId, triggerId, now: now.toISOString() }));
+      return;
+    }
     const { commandPrefix, eventPrefix, routineAggregate, routineTable } = this.tables;
     this.database.dispatch(
       `${commandPrefix}-trigger:complete:${triggerId}`,
@@ -846,6 +946,22 @@ export class RoutineStore {
     nextRunAt: Date,
     reason: string,
   ): void {
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      rust.call(
+        "db:routines.skipOccurrences",
+        this.#on({
+          routine,
+          due: due.toISOString(),
+          scheduledFor: scheduledFor.toISOString(),
+          nextRunAt: nextRunAt.toISOString(),
+          reason,
+          runId: randomUUID(),
+          now: new Date().toISOString(),
+        }),
+      );
+      return;
+    }
     const { runTable, ownerColumn } = this.tables;
     const { schedule } = routine.trigger;
     const { count } = missedOccurrences(schedule, routine.timezone, due, scheduledFor);
@@ -1041,6 +1157,21 @@ export class RoutineStore {
     start: RoutineRunStart,
     scheduledFor: string,
   ): OwnedRoutineRun {
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      return rust.call(
+        "db:routines.createRun",
+        this.#on({
+          routine,
+          triggerId,
+          start,
+          scheduledFor,
+          runId: randomUUID(),
+          commandSuffix: randomUUID(),
+          now: new Date().toISOString(),
+        }),
+      );
+    }
     const { commandPrefix, eventPrefix, runAggregate } = this.tables;
     const commandId = triggerId
       ? `${commandPrefix}-run:scheduled:${triggerId}:${scheduledFor}`
@@ -1097,6 +1228,13 @@ export class RoutineStore {
   }
 
   protected attachHandleRow(runId: string, handleId: string): OwnedRoutineRun {
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      return rust.call(
+        "db:routines.attachHandle",
+        this.#on({ runId, handleId, commandSuffix: randomUUID(), now: new Date().toISOString() }),
+      );
+    }
     const { runTable, handleColumn } = this.tables;
     return this.#mutateRun(runId, `${this.tables.eventPrefix}.run-queued`, (db, sequence, now) => {
       db.prepare(
@@ -1107,6 +1245,13 @@ export class RoutineStore {
   }
 
   protected updateRunRow(runId: string, status: RoutineRunStatus, error: string | null = null): OwnedRoutineRun {
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      return rust.call(
+        "db:routines.updateRunStatus",
+        this.#on({ runId, status, error, commandSuffix: randomUUID(), now: new Date().toISOString() }),
+      );
+    }
     const current = this.#requireRun(runId);
     if (current.status === status && current.error === error) return current;
     return this.#mutateRun(runId, `${this.tables.eventPrefix}.run-${status}`, (db, sequence, now) => {
@@ -1118,6 +1263,8 @@ export class RoutineStore {
   }
 
   protected runForHandleRow(handleId: string): OwnedRoutineRun | null {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.runForHandle", this.#on({ handleId }));
     const row = cachedStatement(
       this.database.connection,
       `SELECT ${this.runColumns} FROM ${this.tables.runTable} WHERE ${this.tables.handleColumn} = ?`,
@@ -1272,6 +1419,8 @@ export class RoutineStore {
   }
 
   protected runRow(runId: string): OwnedRoutineRun | null {
+    const rust = routinesGoToRust(this.database);
+    if (rust) return rust.call("db:routines.run", this.#on({ runId }));
     const row = cachedStatement(
       this.database.connection,
       `SELECT ${this.runColumns} FROM ${this.tables.runTable} WHERE run_id = ?`,

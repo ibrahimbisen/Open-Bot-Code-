@@ -13,5 +13,13 @@ use in-memory fakes recorded from the real TS on real SQLite. Please do not chan
    triggers of non-excluded owners, ISO UTC `YYYY-MM-DDTHH:MM:SS.mmmZ`), `process_due` calls `routine_scheduler::process_due`.
 3. Routine storage and timers should move to Rust together (as `p4-workflows.md` says): the timer re-reads
    `next_due_at` after every fire, so a storage that is still in TS cannot be read from the Rust timer.
+   **Storage slot filled (p4-db, commit 363ec01b5c and the routing commit after it):** `codebot_db::routines::RoutineStore`
+   (`RoutineStore::new(&CodeBotDb, "agent" | "channel")`) has `due(now_iso, excluded)`, `next_due_at(excluded)`, `get`,
+   `get_record`, `active_runs`, `list_runs`, `pending_runs`, `run_by_id`, `run_for_handle`, `create_run`, `complete_trigger`,
+   `advance_trigger`, `skip_occurrences`, `update_run_status`, `attach_handle`, `mark_paused_by_run`, `record_missed`,
+   `create`, `update`, `delete`. Signatures and the owner-neutral JSON shapes (`ownerId`, `handleId`; map to `agentId` /
+   `deliveryId` for the timer's `Routine` JSON) are in `p4-db.md`, section "Routine storage API". Clock and ids are
+   arguments (`now`, `run_id`, `command_suffix`), as in every `crates/db` API. Not covered yet: `collapse_missed` (use
+   `codebot_workflows::schedule::collapse_missed`), `receiveWebhook`, `saveRecord`, `importRuns`, `skipMissed`.
 
 p4-workflows already has the delay arithmetic (`routines.rs`); the runtime timer is the whole state machine and agrees with it.

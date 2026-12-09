@@ -1,0 +1,208 @@
+// @vitest-environment node
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: replies are plain JSON.
+// biome-ignore-all lint/plugin: results cross the bridge as generic JSON.
+// CODEBOT_RUST_DB_ROUTINES: the routine store calls the Rust helper only when the switch is on AND the TS connection is
+// not inside a transaction (same rule as threads). (a) on, outside a transaction: calls reach Rust and the results and
+// tables equal a TS-only copy; (b) on, inside a TS transaction: TS runs, no Rust call, no hang, a rollback undoes the
+// write; (c) off: nothing reaches Rust. Skipped when the helper is not built.
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Effect } from "effect";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { AgentRoutineStore } from "../../backend/agent-routine-store";
+import { CodeBotDatabase } from "../../backend/codebot-database";
+import { setRoutinesRust } from "../../backend/database/routines-route";
+import { withTransaction } from "../../backend/database/sqlite-transaction";
+import { createSyncRustDb, resolveMainDbBinary, type SyncRustDb } from "./db-sync";
+
+// Ids made with `randomUUID` are counters; the two databases get different ones, so results are compared after
+// renaming each id by order of first appearance.
+vi.mock("node:crypto", async (importOriginal) => {
+  const original = await importOriginal<typeof import("node:crypto")>();
+  let counter = 0;
+  return { ...original, randomUUID: () => `uuid-${String(++counter).padStart(6, "0")}` };
+});
+
+const binary = resolveMainDbBinary();
+const AT = "2026-10-01T08:00:00.000Z";
+
+function normalize(value: unknown): unknown {
+  const ids = new Map<string, string>();
+  const text = JSON.stringify(value ?? null).replace(/uuid-\d{6}/g, (id) => {
+    if (!ids.has(id)) ids.set(id, `id${ids.size + 1}`);
+    return ids.get(id) ?? id;
+  });
+  return JSON.parse(text);
+}
+
+async function openDatabase(dir: string, helper: SyncRustDb | null): Promise<CodeBotDatabase> {
+  helper?.call("db:init", { userData: dir, appVersion: "test" });
+  const database = new CodeBotDatabase(dir);
+  await Effect.runPromise(database.initialize());
+  const agent = { id: "a1", name: "Alpha", model: "gpt-5", threadId: "th1", updatedAt: AT, provider: "codex" };
+  database.replaceAgents("roster:1", [agent] as never, "agents.synced");
+  return database;
+}
+
+function tables(database: CodeBotDatabase): unknown {
+  const all = (sql: string) => database.connection.prepare(sql).all();
+  return normalize({
+    routines: all("SELECT * FROM projection_agent_routines ORDER BY name"),
+    triggers: all("SELECT * FROM projection_routine_triggers ORDER BY created_at, schedule_json"),
+    runs: all("SELECT * FROM projection_routine_runs ORDER BY created_at, scheduled_for"),
+    events: all(
+      "SELECT sequence, aggregate_type, event_type, payload_json FROM orchestration_events WHERE aggregate_type LIKE '%routine%' ORDER BY sequence",
+    ),
+  });
+}
+
+describe.skipIf(!existsSync(binary))("routine store routing rule (CODEBOT_RUST_DB_ROUTINES)", () => {
+  const dirs: string[] = [];
+  let helper: SyncRustDb;
+  let calls: string[] = [];
+  const rust = {
+    call: <T>(method: string, params?: unknown): T => {
+      calls.push(method);
+      return helper.call<T>(method, params);
+    },
+  };
+
+  const newDir = () => {
+    const dir = mkdtempSync(join(tmpdir(), "codebot-routines-route-"));
+    dirs.push(dir);
+    return dir;
+  };
+
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(AT));
+  });
+
+  afterEach(() => {
+    setRoutinesRust(null);
+    calls = [];
+  });
+
+  afterAll(() => {
+    vi.useRealTimers();
+    helper?.close();
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+  });
+
+  function startHelper(dir: string): void {
+    helper?.close();
+    helper = createSyncRustDb({ binary, env: { CODEBOT_USER_DATA: dir, CODEBOT_RUST_DB_ROUTINES: "1" } });
+  }
+
+  const input = {
+    agentId: "a1",
+    name: "Morning",
+    instruction: "Say hi",
+    active: true,
+    timezone: "UTC",
+    schedule: { kind: "daily", time: "09:00" },
+  } as const;
+
+  function work(database: CodeBotDatabase): unknown[] {
+    const store = new AgentRoutineStore(database);
+    const routine = store.create(input as never, new Date(AT));
+    vi.setSystemTime(new Date("2026-10-01T09:05:00.000Z"));
+    const now = new Date();
+    const due = store.due(now);
+    const first = due[0];
+    if (!first) throw new Error("expected a due routine");
+    const run = store.createRun(routine, first.triggerId, "scheduled", first.nextRunAt);
+    const attached = store.attachDelivery(run.id, "d1");
+    const running = store.updateRunStatus(run.id, "running");
+    store.advanceTrigger(routine.id, first.triggerId, "2026-10-02T09:00:00.000Z");
+    vi.setSystemTime(new Date(AT));
+    return [
+      routine,
+      due,
+      run,
+      attached,
+      running,
+      store.activeRuns("a1", routine.id),
+      store.listRuns("a1", routine.id),
+      store.runForDelivery("d1"),
+      store.nextDueAt(),
+      store.get("a1", routine.id),
+      store.list("a1"),
+    ];
+  }
+
+  it("(a) switch on, outside a transaction: calls go to Rust and match a TS-only copy", async () => {
+    const tsDatabase = await openDatabase(newDir(), null);
+    const rsDir = newDir();
+    startHelper(rsDir);
+    const rsDatabase = await openDatabase(rsDir, helper);
+    try {
+      setRoutinesRust(null);
+      const expected = work(tsDatabase);
+      vi.setSystemTime(new Date(AT));
+      setRoutinesRust(rust);
+      const actual = work(rsDatabase);
+      for (const method of [
+        "create",
+        "due",
+        "createRun",
+        "attachHandle",
+        "updateRunStatus",
+        "advanceTrigger",
+        "nextDueAt",
+        "get",
+        "list",
+      ])
+        expect(calls).toContain(`db:routines.${method}`);
+      expect(normalize(actual)).toEqual(normalize(expected));
+      expect(tables(rsDatabase)).toEqual(tables(tsDatabase));
+    } finally {
+      tsDatabase.close();
+      rsDatabase.close();
+    }
+  });
+
+  it("(b) switch on, inside a TS transaction: falls back to TS, no hang, rollback undoes the write", async () => {
+    const dir = newDir();
+    startHelper(dir);
+    const database = await openDatabase(dir, helper);
+    try {
+      const store = new AgentRoutineStore(database);
+      setRoutinesRust(rust);
+      const started = Date.now();
+      const rollback = new Error("undo");
+      expect(() =>
+        withTransaction(database.connection, () => {
+          store.create(input as never, new Date(AT));
+          expect(store.list("a1")).toHaveLength(1);
+          throw rollback;
+        }),
+      ).toThrow(rollback);
+      expect(calls).toEqual([]);
+      expect(Date.now() - started).toBeLessThan(2_000);
+      expect(store.list("a1")).toEqual([]);
+      expect(calls).toEqual(["db:routines.list"]);
+      withTransaction(database.connection, () => {
+        store.create(input as never, new Date(AT));
+      });
+      expect(calls).toEqual(["db:routines.list"]);
+      expect(store.list("a1")).toHaveLength(1);
+    } finally {
+      database.close();
+    }
+  });
+
+  it("(c) switch off: every call stays in TS", async () => {
+    const dir = newDir();
+    startHelper(dir);
+    const database = await openDatabase(dir, helper);
+    try {
+      setRoutinesRust(null);
+      work(database);
+      expect(calls).toEqual([]);
+    } finally {
+      database.close();
+    }
+  });
+});
