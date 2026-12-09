@@ -133,18 +133,23 @@ fn truthy(s: Option<&str>) -> Option<&str> {
     s.filter(|s| !s.is_empty())
 }
 
-/// `bridgedToolName(item) === "codebot.web_search"`'s query.
-fn web_search_query(item: &Value) -> Option<String> {
+/// `bridgedToolName(item)`: the qualified name of the tool behind a `tool_call` bridge item.
+pub fn bridged_tool_name(item: &Value) -> Option<String> {
     let tool = str_of(item, "tool").or_else(|| str_of(item, "name"))?;
     if tool != "tool_call" && tool != "mcp__codebot__tool_call" {
         return None;
     }
     let args = item.get("arguments").filter(|a| is_record(a))?;
     let name = str_of(args, "name").or_else(|| str_of(args, "tool"))?;
-    if qualified_tool_name(name) != "codebot.web_search" {
+    Some(qualified_tool_name(name))
+}
+
+/// The query of a bridged `codebot.web_search` call.
+fn web_search_query(item: &Value) -> Option<String> {
+    if bridged_tool_name(item)? != "codebot.web_search" {
         return None;
     }
-    let inner = args.get("arguments").filter(|a| is_record(a))?;
+    let inner = item.get("arguments")?.get("arguments").filter(|a| is_record(a))?;
     str_of(inner, "query").map(str::to_string)
 }
 

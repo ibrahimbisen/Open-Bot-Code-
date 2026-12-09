@@ -122,4 +122,15 @@ describe("RustRuntime requests", () => {
       { method: "runtime:tasks.publicHold", params: { reason: "machine" } },
     ]);
   });
+  it("sends the quiet-run calls", async () => {
+    const { rpc, calls } = fake(null);
+    const runtime = new RustRuntime(rpc);
+    await runtime.quietRuns.settleRoutineTurn({ messages: [] }, "u1", true, "codex");
+    expect(calls).toEqual([
+      {
+        method: "runtime:quietRuns.settleQuietRoutineTurn",
+        params: { snapshot: { messages: [] }, turnId: "u1", noUpdateCalled: true, provider: "codex" },
+      },
+    ]);
+  });
 });

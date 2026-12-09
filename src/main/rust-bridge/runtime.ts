@@ -340,6 +340,18 @@ export class RustRuntime {
       ),
   };
 
+  /** Quiet-run rules of routine-quiet-runs.ts (crates/runtime/src/quiet_runs.rs). `name` is the TS function name. */
+  readonly quietRuns = {
+    call: <R = unknown>(name: string, params: Record<string, unknown>) => this.#call<R>(`quietRuns.${name}`, params),
+    settleRoutineTurn: <S>(snapshot: S, turnId: string, noUpdateCalled: boolean, provider?: string) =>
+      this.#call<{ result: boolean; snapshot: S }>("quietRuns.settleQuietRoutineTurn", {
+        snapshot,
+        turnId,
+        noUpdateCalled,
+        ...(provider === undefined ? {} : { provider }),
+      }),
+  };
+
   readonly usage = {
     estimateCost: (args: {
       provider: string;
