@@ -13,7 +13,7 @@ const KEYS = ["error.backend.routineRunStarting", "error.backend.routineRunNoSes
 export function buildSchedulerData() {
   return {
     texts: {
-      ...Object.fromEntries(KEYS.map((k) => [k, sourceText(k as never)])),
+      ...Object.fromEntries(KEYS.map((k) => [k, (sourceText as unknown as (key: string) => string)(k)])),
       "error.agent.unknown": sourceText("error.agent.unknown" as never, { id: "{id}" } as never),
     },
   };
