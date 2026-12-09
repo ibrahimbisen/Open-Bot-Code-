@@ -22,3 +22,4 @@
 - In zsh quote grep --include globs; if grep shows nothing on a file, use /usr/bin/grep.
 - Before you finish: leave your code compiling, write/refresh `docs/rust-migration/status/<your-id>.md`
   (done, next steps in order, open problems, how to run tests), and give a final report of max 200 words in plain words.
+- Shared staging area: all agents share one git index. Commit ONLY your own paths with `git commit -m "..." -- <your paths>` (pathspec form, so other agents' staged files stay out). Never `git add -A`/`git add .`/`git commit -a`.
