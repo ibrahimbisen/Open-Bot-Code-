@@ -6,6 +6,7 @@
 
 pub mod context_budget;
 pub mod delivery;
+pub mod delta_buffer;
 pub mod developer;
 pub mod js_text;
 pub mod plan_continuation;
