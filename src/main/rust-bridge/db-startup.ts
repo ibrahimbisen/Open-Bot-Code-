@@ -3,14 +3,16 @@
 // opens the same file and finds nothing to migrate. Returns null when every switch is off or the helper cannot start
 // (then TS owns everything, as without the switches).
 import { anyRustDbArea, type RustDbArea, rustDbAreaEnabled, rustDbAreaEnv } from "./db";
-import { useRustProjectsBackend } from "./db-projects";
-import { useRustMessagingBackend } from "./db-messaging";
 import { useRustAgentStateBackend } from "./db-agentstate";
 import { useRustBrowserBackend } from "./db-browser";
 import { useRustChannelsBackend } from "./db-channels";
+import { useRustMailboxBackend } from "./db-mailbox";
 import { useRustMcpBackend } from "./db-mcp";
 import { useRustMemoryBackend } from "./db-memory";
+import { useRustMessagingBackend } from "./db-messaging";
+import { useRustProjectsBackend } from "./db-projects";
 import { useRustRosterBackend } from "./db-roster";
+import { useRustRoutineExtrasBackend } from "./db-routineextras";
 import { useRustRoutinesBackend } from "./db-routines";
 import { createSyncRustDb, resolveMainDbBinary, type SyncRustDb } from "./db-sync";
 import { useRustThreadsBackend } from "./db-threads";
@@ -51,9 +53,24 @@ export function startRustMainDb(options: {
     return null;
   }
   const started = db;
-  const areas = (["memory", "roster", "usage", "threads", "routines", "mcp", "workflows", "channels", "agentstate", "browser", "messaging", "projects"] as const).filter(
-    (area) => rustDbAreaEnabled(area, env),
-  );
+  const areas = (
+    [
+      "memory",
+      "roster",
+      "usage",
+      "threads",
+      "routines",
+      "mcp",
+      "workflows",
+      "channels",
+      "agentstate",
+      "browser",
+      "messaging",
+      "projects",
+      "routineextras",
+      "mailbox",
+    ] as const
+  ).filter((area) => rustDbAreaEnabled(area, env));
   if (areas.includes("memory")) useRustMemoryBackend(started);
   if (areas.includes("roster")) useRustRosterBackend(started);
   if (areas.includes("usage")) useRustUsageBackend(started);
@@ -66,6 +83,8 @@ export function startRustMainDb(options: {
   if (areas.includes("browser")) useRustBrowserBackend(started);
   if (areas.includes("messaging")) useRustMessagingBackend(started);
   if (areas.includes("projects")) useRustProjectsBackend(started);
+  if (areas.includes("routineextras")) useRustRoutineExtrasBackend(started);
+  if (areas.includes("mailbox")) useRustMailboxBackend(started);
   options.logger?.info(`Rust database areas on: ${areas.join(", ")}.`);
   return { db: started, areas, close: () => started.close() };
 }

@@ -8,11 +8,12 @@ import { databaseRow, databaseRows } from "./database-rows";
 
 export type Bound = string | number | null;
 
+/** `rustArgs` are the arguments of the catalogue entry when they differ from the TS statement's (a list in `json_each`). */
 export interface AreaStatements {
-  all(op: string, sql: string, args: readonly Bound[]): DynamicRecord[];
-  get(op: string, sql: string, args: readonly Bound[]): DynamicRecord | null;
+  all(op: string, sql: string, args: readonly Bound[], rustArgs?: readonly Bound[]): DynamicRecord[];
+  get(op: string, sql: string, args: readonly Bound[], rustArgs?: readonly Bound[]): DynamicRecord | null;
   /** The number of changed rows. */
-  exec(op: string, sql: string, args: readonly Bound[]): number;
+  exec(op: string, sql: string, args: readonly Bound[], rustArgs?: readonly Bound[]): number;
 }
 
 export function areaStatements(
@@ -21,18 +22,22 @@ export function areaStatements(
   method: string,
 ): AreaStatements {
   return {
-    all: (op, sql, args) => {
+    all: (op, sql, args, rustArgs = args) => {
       const rust = goesToRust(database);
-      return databaseRows(rust ? rust.call(method, { op, args }) : database.connection.prepare(sql).all(...args));
+      return databaseRows(
+        rust ? rust.call(method, { op, args: rustArgs }) : database.connection.prepare(sql).all(...args),
+      );
     },
-    get: (op, sql, args) => {
+    get: (op, sql, args, rustArgs = args) => {
       const rust = goesToRust(database);
-      return databaseRow(rust ? rust.call(method, { op, args }) : database.connection.prepare(sql).get(...args));
+      return databaseRow(
+        rust ? rust.call(method, { op, args: rustArgs }) : database.connection.prepare(sql).get(...args),
+      );
     },
-    exec: (op, sql, args) => {
+    exec: (op, sql, args, rustArgs = args) => {
       const rust = goesToRust(database);
       return rust
-        ? rust.call<number>(method, { op, args })
+        ? rust.call<number>(method, { op, args: rustArgs })
         : Number(database.connection.prepare(sql).run(...args).changes);
     },
   };

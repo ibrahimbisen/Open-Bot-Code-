@@ -9,10 +9,12 @@ import {
   type RoutineRun,
   type RoutineRunStatus,
 } from "@codebot/contracts/ipc";
-import { type DynamicRecord, isOneOf } from "@codebot/contracts/runtime-values";
+import { type DynamicRecord, isDynamicRecord, isOneOf } from "@codebot/contracts/runtime-values";
 import { sourceText } from "@codebot/i18n/source";
 import type { CodeBotDatabase } from "../codebot-database";
-import { databaseRow, databaseRows, placeholders } from "../database/database-rows";
+import { type AreaStatements, areaStatements } from "../database/area-statements";
+import { placeholders } from "../database/database-rows";
+import { routineExtrasGoToRust } from "../database/routine-extras-route";
 import { withTransaction } from "../database/sqlite-transaction";
 import { routineFlowConnectProblem, routineFlowDepths } from "./routine-flow-graph";
 
@@ -52,60 +54,64 @@ const RUN_STATUSES = [
   ...TERMINAL_RUN_STATUSES,
 ] as const satisfies readonly RoutineRunStatus[];
 
+/** Tries of a flow write on Rust when another writer changes the links between the read and the write. */
+const LINK_WRITE_ATTEMPTS = 5;
+
 export class RoutineFlowStore {
   readonly #database: CodeBotDatabase;
   readonly #createId: () => string;
+  /** One catalogue statement on Rust (`db:routineextras.q`) or the same SQL on the TS connection. */
+  readonly #sql: AreaStatements;
 
   constructor(options: RoutineFlowStoreOptions) {
     this.#database = options.database;
     this.#createId = options.createId ?? (() => crypto.randomUUID());
+    this.#sql = areaStatements(options.database, routineExtrasGoToRust, "db:routineextras.q");
   }
 
   linksForRoutines(routineIds: readonly string[]): RoutineFlowLink[] {
     if (routineIds.length === 0) return [];
-    return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT * FROM routine_flow_links WHERE routine_id IN (${placeholders(routineIds)})
+    return this.#sql
+      .all(
+        "fLinksForRoutines",
+        `SELECT * FROM routine_flow_links WHERE routine_id IN (${placeholders(routineIds)})
            ORDER BY created_at, link_id`,
-        )
-        .all(...routineIds),
-    ).map(toLink);
+        routineIds,
+        [JSON.stringify(routineIds)],
+      )
+      .map(toLink);
   }
 
   link(linkId: string): RoutineFlowLink | null {
-    const row = databaseRow(
-      this.#database.connection.prepare("SELECT * FROM routine_flow_links WHERE link_id = ?").get(linkId),
-    );
+    const row = this.#sql.get("fLink", "SELECT * FROM routine_flow_links WHERE link_id = ?", [linkId]);
     return row ? toLink(row) : null;
   }
 
   updateLinkInstruction(linkId: string, instruction: string): RoutineFlowLink {
-    this.#database.connection
-      .prepare("UPDATE routine_flow_links SET instruction = ? WHERE link_id = ?")
-      .run(instruction.trim(), linkId);
+    this.#sql.exec("fUpdateLinkInstruction", "UPDATE routine_flow_links SET instruction = ? WHERE link_id = ?", [
+      instruction.trim(),
+      linkId,
+    ]);
     const link = this.link(linkId);
     if (!link) throw new RoutineFlowError(sourceText("error.backend.routineFlowLinkGone"));
     return link;
   }
 
   routineOwner(routineId: string): string | null {
-    const row = databaseRow(
-      this.#database.connection
-        .prepare("SELECT agent_id FROM projection_agent_routines WHERE routine_id = ?")
-        .get(routineId),
-    );
+    const row = this.#sql.get("routineOwner", "SELECT agent_id FROM projection_agent_routines WHERE routine_id = ?", [
+      routineId,
+    ]);
     return row ? String(row.agent_id) : null;
   }
 
   routineIdsTouching(agentId: string): string[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(
-          "SELECT DISTINCT routine_id FROM routine_flow_links WHERE from_agent_id = ? OR to_agent_id = ? ORDER BY routine_id",
-        )
-        .all(agentId, agentId),
-    ).map((row) => String(row.routine_id));
+    return this.#sql
+      .all(
+        "fRoutineIdsTouching",
+        "SELECT DISTINCT routine_id FROM routine_flow_links WHERE from_agent_id = ? OR to_agent_id = ? ORDER BY routine_id",
+        [agentId, agentId],
+      )
+      .map((row) => String(row.routine_id));
   }
 
   createLink(
@@ -113,22 +119,23 @@ export class RoutineFlowStore {
     input: { routineId: string; fromAgentId: string; toAgentId: string; instruction?: string },
     now = new Date().toISOString(),
   ): RoutineFlowLink {
+    const rust = routineExtrasGoToRust(this.#database);
+    if (rust) {
+      for (let attempt = 0; attempt < LINK_WRITE_ATTEMPTS; attempt++) {
+        const links = this.linksForRoutines([input.routineId]);
+        const link = this.#newLink(ownerAgentId, links, input, now);
+        const reply = rust.call<unknown>("db:routineextras.createLink", {
+          routineId: input.routineId,
+          expectedLinkIds: links.map((existing) => existing.id),
+          link,
+        });
+        if (!isDynamicRecord(reply) || reply.conflict !== true) return link;
+      }
+      throw new RoutineFlowError(sourceText("error.backend.routineFlowLinkGone"));
+    }
     return this.#transaction(() => {
       const links = this.linksForRoutines([input.routineId]);
-      if (links.length >= INPUT_LIMITS.routineFlowLinks)
-        throw new RoutineFlowError(
-          sourceText("error.backend.routineFlowLinkLimit", { limit: INPUT_LIMITS.routineFlowLinks }),
-        );
-      const problem = routineFlowConnectProblem(ownerAgentId, links, input.fromAgentId, input.toAgentId);
-      if (problem) throw new RoutineFlowError(sourceText(PROBLEM_TEXT[problem]));
-      const link: RoutineFlowLink = {
-        id: this.#createId(),
-        routineId: input.routineId,
-        fromAgentId: input.fromAgentId,
-        toAgentId: input.toAgentId,
-        instruction: input.instruction?.trim() ?? "",
-        createdAt: now,
-      };
+      const link = this.#newLink(ownerAgentId, links, input, now);
       this.#database.connection
         .prepare(
           `INSERT INTO routine_flow_links (link_id, routine_id, from_agent_id, to_agent_id, instruction, created_at)
@@ -139,24 +146,67 @@ export class RoutineFlowStore {
     });
   }
 
-  deleteLink(linkId: string, ownerAgentId: (routineId: string) => string | null): RoutineFlowLink[] {
-    return this.#transaction(() => {
-      const row = databaseRow(
-        this.#database.connection.prepare("SELECT * FROM routine_flow_links WHERE link_id = ?").get(linkId),
+  /** The checks of a new link; throws the user-facing error when the link is not allowed. */
+  #newLink(
+    ownerAgentId: string,
+    links: readonly RoutineFlowLink[],
+    input: { routineId: string; fromAgentId: string; toAgentId: string; instruction?: string },
+    now: string,
+  ): RoutineFlowLink {
+    if (links.length >= INPUT_LIMITS.routineFlowLinks)
+      throw new RoutineFlowError(
+        sourceText("error.backend.routineFlowLinkLimit", { limit: INPUT_LIMITS.routineFlowLinks }),
       );
-      if (!row) throw new RoutineFlowError(sourceText("error.backend.routineFlowLinkGone"));
-      const link = toLink(row);
-      const owner = ownerAgentId(link.routineId);
-      let remaining = this.linksForRoutines([link.routineId]).filter((candidate) => candidate.id !== link.id);
-      const removed = [link];
-      for (
-        let stranded = strandedLinks(owner, remaining);
-        stranded.length > 0;
-        stranded = strandedLinks(owner, remaining)
-      ) {
-        removed.push(...stranded);
-        remaining = remaining.filter((candidate) => !stranded.includes(candidate));
+    const problem = routineFlowConnectProblem(ownerAgentId, links, input.fromAgentId, input.toAgentId);
+    if (problem) throw new RoutineFlowError(sourceText(PROBLEM_TEXT[problem]));
+    return {
+      id: this.#createId(),
+      routineId: input.routineId,
+      fromAgentId: input.fromAgentId,
+      toAgentId: input.toAgentId,
+      instruction: input.instruction?.trim() ?? "",
+      createdAt: now,
+    };
+  }
+
+  /** The links one removal takes away: the link and every link it leaves out of reach of the routine's owner. */
+  #removal(
+    linkId: string,
+    ownerAgentId: (routineId: string) => string | null,
+  ): { link: RoutineFlowLink; all: RoutineFlowLink[]; removed: RoutineFlowLink[] } {
+    const link = this.link(linkId);
+    if (!link) throw new RoutineFlowError(sourceText("error.backend.routineFlowLinkGone"));
+    const owner = ownerAgentId(link.routineId);
+    const all = this.linksForRoutines([link.routineId]);
+    let remaining = all.filter((candidate) => candidate.id !== link.id);
+    const removed = [link];
+    for (
+      let stranded = strandedLinks(owner, remaining);
+      stranded.length > 0;
+      stranded = strandedLinks(owner, remaining)
+    ) {
+      removed.push(...stranded);
+      remaining = remaining.filter((candidate) => !stranded.includes(candidate));
+    }
+    return { link, all, removed };
+  }
+
+  deleteLink(linkId: string, ownerAgentId: (routineId: string) => string | null): RoutineFlowLink[] {
+    const rust = routineExtrasGoToRust(this.#database);
+    if (rust) {
+      for (let attempt = 0; attempt < LINK_WRITE_ATTEMPTS; attempt++) {
+        const { link, all, removed } = this.#removal(linkId, ownerAgentId);
+        const reply = rust.call<unknown>("db:routineextras.deleteLinks", {
+          routineId: link.routineId,
+          expectedLinkIds: all.map((existing) => existing.id),
+          removeIds: removed.map((gone) => gone.id),
+        });
+        if (!isDynamicRecord(reply) || reply.conflict !== true) return removed;
       }
+      throw new RoutineFlowError(sourceText("error.backend.routineFlowLinkGone"));
+    }
+    return this.#transaction(() => {
+      const { removed } = this.#removal(linkId, ownerAgentId);
       const remove = this.#database.connection.prepare("DELETE FROM routine_flow_links WHERE link_id = ?");
       for (const gone of removed) remove.run(gone.id);
       return removed;
@@ -164,50 +214,53 @@ export class RoutineFlowStore {
   }
 
   positions(canvasAgentId: string): RoutineFlowPosition[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare("SELECT node_key, x, y FROM routine_flow_positions WHERE canvas_agent_id = ? ORDER BY node_key")
-        .all(canvasAgentId),
-    ).map((row) => ({ nodeKey: String(row.node_key), x: Number(row.x), y: Number(row.y) }));
+    return this.#sql
+      .all(
+        "fPositions",
+        "SELECT node_key, x, y FROM routine_flow_positions WHERE canvas_agent_id = ? ORDER BY node_key",
+        [canvasAgentId],
+      )
+      .map((row) => ({ nodeKey: String(row.node_key), x: Number(row.x), y: Number(row.y) }));
   }
 
   savePosition(canvasAgentId: string, nodeKey: string, x: number, y: number, now = new Date().toISOString()): void {
-    this.#database.connection
-      .prepare(
-        `INSERT INTO routine_flow_positions (canvas_agent_id, node_key, x, y, updated_at) VALUES (?, ?, ?, ?, ?)
+    this.#sql.exec(
+      "fSavePosition",
+      `INSERT INTO routine_flow_positions (canvas_agent_id, node_key, x, y, updated_at) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(canvas_agent_id, node_key) DO UPDATE SET x = excluded.x, y = excluded.y,
            updated_at = excluded.updated_at`,
-      )
-      .run(canvasAgentId, nodeKey, x, y, now);
+      [canvasAgentId, nodeKey, x, y, now],
+    );
   }
 
   removePosition(canvasAgentId: string, nodeKey: string): void {
-    this.#database.connection
-      .prepare("DELETE FROM routine_flow_positions WHERE canvas_agent_id = ? AND node_key = ?")
-      .run(canvasAgentId, nodeKey);
+    this.#sql.exec("fRemovePosition", "DELETE FROM routine_flow_positions WHERE canvas_agent_id = ? AND node_key = ?", [
+      canvasAgentId,
+      nodeKey,
+    ]);
   }
 
   steps(runId: string): RoutineFlowStep[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare("SELECT * FROM routine_flow_steps WHERE run_id = ? ORDER BY created_at, step_id")
-        .all(runId),
-    ).map(toStep);
+    return this.#sql
+      .all("fSteps", "SELECT * FROM routine_flow_steps WHERE run_id = ? ORDER BY created_at, step_id", [runId])
+      .map(toStep);
   }
 
   stepForDelivery(deliveryId: string): RoutineFlowStep | null {
-    const row = databaseRow(
-      this.#database.connection.prepare("SELECT * FROM routine_flow_steps WHERE delivery_id = ?").get(deliveryId),
-    );
+    const row = this.#sql.get("fStepForDelivery", "SELECT * FROM routine_flow_steps WHERE delivery_id = ?", [
+      deliveryId,
+    ]);
     return row ? toStep(row) : null;
   }
 
   runningSteps(): RoutineFlowStep[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare("SELECT * FROM routine_flow_steps WHERE status = 'running' ORDER BY created_at, step_id")
-        .all(),
-    ).map(toStep);
+    return this.#sql
+      .all(
+        "fRunningSteps",
+        "SELECT * FROM routine_flow_steps WHERE status = 'running' ORDER BY created_at, step_id",
+        [],
+      )
+      .map(toStep);
   }
 
   addStep(
@@ -222,31 +275,23 @@ export class RoutineFlowStore {
     now = new Date().toISOString(),
   ): RoutineFlowStep | null {
     const id = this.#createId();
-    const result = this.#database.connection
-      .prepare(
-        `INSERT OR IGNORE INTO routine_flow_steps
+    const changes = this.#sql.exec(
+      "fAddStep",
+      `INSERT OR IGNORE INTO routine_flow_steps
            (step_id, run_id, agent_id, delivery_id, input, output, status, error, created_at, updated_at)
          VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        id,
-        input.runId,
-        input.agentId,
-        input.input,
-        input.output ?? null,
-        input.status,
-        input.error ?? null,
-        now,
-        now,
-      );
-    if (Number(result.changes) === 0) return null;
+      [id, input.runId, input.agentId, input.input, input.output ?? null, input.status, input.error ?? null, now, now],
+    );
+    if (changes === 0) return null;
     return this.steps(input.runId).find((step) => step.id === id) ?? null;
   }
 
   attachDelivery(stepId: string, deliveryId: string, now = new Date().toISOString()): void {
-    this.#database.connection
-      .prepare("UPDATE routine_flow_steps SET delivery_id = ?, updated_at = ? WHERE step_id = ?")
-      .run(deliveryId, now, stepId);
+    this.#sql.exec(
+      "fAttachDelivery",
+      "UPDATE routine_flow_steps SET delivery_id = ?, updated_at = ? WHERE step_id = ?",
+      [deliveryId, now, stepId],
+    );
   }
 
   settleStep(
@@ -256,20 +301,21 @@ export class RoutineFlowStore {
     error: string | null,
     now = new Date().toISOString(),
   ): boolean {
-    const result = this.#database.connection
-      .prepare(
+    return (
+      this.#sql.exec(
+        "fSettleStep",
         `UPDATE routine_flow_steps SET status = ?, output = ?, error = ?, updated_at = ?
          WHERE step_id = ? AND status = 'running'`,
-      )
-      .run(status, output, error, now, stepId);
-    return Number(result.changes) > 0;
+        [status, output, error, now, stepId],
+      ) > 0
+    );
   }
 
   runIdsWithPendingHandoff(since: string): string[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT DISTINCT run.run_id FROM routine_flow_steps AS source
+    return this.#sql
+      .all(
+        "fPendingHandoff",
+        `SELECT DISTINCT run.run_id FROM routine_flow_steps AS source
            CROSS JOIN projection_routine_runs AS run ON run.run_id = source.run_id
            JOIN routine_flow_links AS link ON link.routine_id = run.routine_id
              AND link.from_agent_id = source.agent_id AND link.created_at <= run.created_at
@@ -280,30 +326,29 @@ export class RoutineFlowStore {
                WHERE target.run_id = run.run_id AND target.agent_id = link.to_agent_id
              )
            ORDER BY run.run_id`,
-        )
-        .all(since),
-    ).map((row) => String(row.run_id));
+        [since],
+      )
+      .map((row) => String(row.run_id));
   }
 
   endedRunsWithoutOwnerStep(since: string): RoutineFlowRun[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT * FROM projection_routine_runs AS run
+    return this.#sql
+      .all(
+        "fEndedRuns",
+        `SELECT * FROM projection_routine_runs AS run
            WHERE run.status IN (${placeholders(TERMINAL_RUN_STATUSES)}) AND run.updated_at >= ?
              AND NOT EXISTS (
                SELECT 1 FROM routine_flow_steps AS step WHERE step.run_id = run.run_id AND step.agent_id = run.agent_id
              )
            ORDER BY run.updated_at, run.run_id`,
-        )
-        .all(...TERMINAL_RUN_STATUSES, since),
-    ).map(toRun);
+        [...TERMINAL_RUN_STATUSES, since],
+        [since],
+      )
+      .map(toRun);
   }
 
   run(runId: string): RoutineFlowRun | null {
-    const row = databaseRow(
-      this.#database.connection.prepare("SELECT * FROM projection_routine_runs WHERE run_id = ?").get(runId),
-    );
+    const row = this.#sql.get("fRun", "SELECT * FROM projection_routine_runs WHERE run_id = ?", [runId]);
     return row ? toRun(row) : null;
   }
 
