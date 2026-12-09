@@ -183,3 +183,28 @@ describe("rustRuntimeForApp", () => {
     expect(await rustRuntimeForApp({ env, createClient: () => fake })).toBe(runtime);
   });
 });
+
+describe("stopRustBridge", () => {
+  it("is safe when nothing was started, and twice", async () => {
+    await stopRustBridge();
+    await stopRustBridge();
+  });
+
+  it("stops the sidecar and does not wait long for a helper that hangs", async () => {
+    const { stopWithin } = await import("./index");
+    const started = Date.now();
+    await stopWithin(() => new Promise(() => {}), 50);
+    expect(Date.now() - started).toBeLessThan(1000);
+    await stopWithin(() => Promise.reject(new Error("boom")), 50);
+    await stopWithin(() => undefined, 50);
+  });
+
+  it("stops a started sidecar", async () => {
+    const stop = vi.fn(async () => {});
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: test double for the client
+    const fake = { status: "ready", start: async () => {}, stop, request: async () => null } as unknown as RustBridgeClient;
+    await startRustBridge({ env: { CODEBOT_RUST_CORE: "1", CODEBOT_RUST_CORE_BIN: "/x" }, createClient: () => fake });
+    await stopRustBridge();
+    expect(stop).toHaveBeenCalledOnce();
+  });
+});

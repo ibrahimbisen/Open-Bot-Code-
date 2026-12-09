@@ -9,11 +9,13 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-/** Binaries the app starts through src/main/rust-bridge (flags CODEBOT_RUST_CORE, _CLAUDE, _PROVIDERS). */
+/** Binaries the app starts through src/main/rust-bridge (flags CODEBOT_RUST_CORE, _CLAUDE, _PROVIDERS, _REMOTE, _SERVICES). */
 export const RUST_SIDECARS = [
   { crate: "codebot-core", bin: "codebot-core" },
   { crate: "codebot-claude", bin: "claude-host" },
   { crate: "codebot-providers", bin: "provider-host" },
+  { crate: "codebot-remote", bin: "codebot-remote-host" },
+  { crate: "codebot-services", bin: "services-probe" },
 ] as const;
 
 export function binaryFileName(bin: string, platform: NodeJS.Platform = process.platform): string {

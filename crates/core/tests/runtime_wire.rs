@@ -39,6 +39,17 @@ async fn runtime_methods_answer_over_the_sidecar_protocol() {
     assert_eq!(reply["id"], 3);
     assert_ne!(reply["error"]["code"], -32601, "runtime:text.steerNote is not registered: {reply}");
 
+    // Services skills: the lock-file install state answers over the same protocol (CODEBOT_RUST_SERVICES on the TS side).
+    let params = json!({
+        "provider": "claude", "reads": [".claude/skills"], "cliName": "Claude Code",
+        "allFolders": [".agents/skills", ".claude/skills"],
+        "files": { "ws/keep.txt": "x" }, "links": {}, "ops": [{ "op": "list" }]
+    });
+    write.write_all(call(4, "services:skills.installState", params).await.as_bytes()).await.unwrap();
+    let reply = recv_from(&mut lines).await;
+    assert_eq!(reply["id"], 4);
+    assert_eq!(reply["result"]["results"][0], json!({"ok": []}), "{reply}");
+
     write.write_all(call(9, "shutdown", Value::Null).await.as_bytes()).await.unwrap();
     assert_eq!(recv_from(&mut lines).await["result"]["ok"], true);
     assert_eq!(server.await.unwrap(), codebot_bridge::server::ExitReason::Requested);

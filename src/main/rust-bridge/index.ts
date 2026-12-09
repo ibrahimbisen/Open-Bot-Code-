@@ -21,6 +21,7 @@ import { RustBridgeClient, type RustBridgeLogger, RustBridgeRpcError, RustBridge
 import { resolveClaudeHostBinary, type RustClaudeQueryParams, rustClaudeEnabled, rustClaudeQueryFactory } from "./claude";
 import { type RustBridgeFlags, readRustBridgeFlags } from "./flags";
 import { shutdownSharedProviderHost } from "./providers";
+import { closeSharedRemoteHost } from "./remote";
 import { createRustRuntime, type RustRuntime, rustRuntimeEnabled } from "./runtime";
 import { withRustExplorer } from "./workspace";
 
@@ -92,6 +93,29 @@ export async function startRustBridge(options: StartOptions = {}): Promise<RustB
   return client;
 }
 
+/** How long app exit waits for the Rust helpers. A helper that does not stop in time is left to die with the app's pipes. */
+export const RUST_STOP_TIMEOUT_MS = 3_000;
+
+/** Wait for `work`, but at most `ms`. Never rejects; a late failure is ignored. */
+export async function stopWithin(work: () => Promise<unknown> | undefined, ms: number = RUST_STOP_TIMEOUT_MS): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<void>((done) => {
+    timer = setTimeout(done, ms);
+    timer.unref?.();
+  });
+  try {
+    await Promise.race([Promise.resolve().then(work).catch(() => undefined), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Stops every Rust helper the app may have started: the sidecar, the Claude host, the shared provider host
+ * (`shutdownSharedProviderHost`, so the helper and its CLIs exit and scripts using it can end) and the shared remote host.
+ * Safe when nothing was started or the flags are off. Each stop is bounded by `RUST_STOP_TIMEOUT_MS`, so quit is never
+ * held up for long. Called from `prepareForShutdown` in src/main/index.ts.
+ */
 export async function stopRustBridge(): Promise<void> {
   const client = active;
   active = undefined;
@@ -100,8 +124,12 @@ export async function stopRustBridge(): Promise<void> {
   const claude = claudeHost;
   claudeHost = undefined;
   claudeFactory = undefined;
-  // The provider host and the Claude host only exist when their flags were on; stopping them is harmless otherwise.
-  await Promise.allSettled([client?.stop(), claude?.stop(), shutdownSharedProviderHost()]);
+  await Promise.all([
+    stopWithin(() => client?.stop()),
+    stopWithin(() => claude?.stop()),
+    stopWithin(() => shutdownSharedProviderHost()),
+    stopWithin(async () => closeSharedRemoteHost()),
+  ]);
 }
 
 let runtimeDecision: Promise<RustRuntime | null> | undefined;
