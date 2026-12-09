@@ -5,6 +5,7 @@
 //! (`tools/record-fixtures.ts` writes `tests/fixtures/*.json`).
 
 pub mod agent_client;
+pub mod cache_expiry;
 pub mod context_budget;
 pub mod conversation_order;
 pub mod conversation_runtime;

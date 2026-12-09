@@ -324,7 +324,7 @@ Done so far (steps 1 to 4 of the plan, and the scheduler): plan continuation, co
 | # | Piece | TS files (lines) | Rust size | Depends on | Blocked? |
 | --- | --- | --- | --- | --- | --- |
 | 2 | Text left from delivery-content: `displayMessageReferences`, `routineLocalTime`, `memoryContext`, `instructionsFileUpdate` | turn-context 136, delivery-content 825 (part), memory-changes-message | S (about 400) | redaction (done), a time zone library, memory store port | No |
-| 6a | Context compaction runner (timers, refusal holds, cache expiry) | context-compaction 789, cache-expiry-compaction 62 | M (about 900) | provider request trait, fake clock, thread lifecycle seam | No for the logic; the real provider call needs the providers/claude client API |
+| 6a | Context compaction runner (timers, refusal holds). DONE: cache expiry timer | context-compaction 789 | M (about 900) | provider request trait, fake clock, thread lifecycle seam | No for the logic; the real provider call needs the providers/claude client API |
 | 6b | Drain scheduler, turn slots, mailbox sync, queue controls rest | drain-scheduler 1,618, turn-slots 91, mailbox-sync 265, queue-controls 402 | L (about 2,000) | p4-db mailbox ports, turn lifecycle, plan continuation (done) | Partly: needs the p4-db mailbox port names |
 | 7a | Turn lifecycle (the main turn loop). DONE: decision core, finish check, traces. Left: notification handlers, start and finish path, event translation | turn-lifecycle 4,021 (about 3,900 left) | L (about 4,000) | provider client trait (`agent-client.ts` 206), conversation runtime (done), compaction, attention, memories, p4-db ports, providers and claude crates | Partly: needs the provider event stream API of the providers and claude crates |
 | 7b | Thread lifecycle (provider sessions, rotate, load) | thread-lifecycle 1,782, handoff-history 253, provider-status 173 | L (about 2,000) | turn lifecycle, compaction, mcp-tools, providers and claude crates | Same as 7a |
@@ -357,3 +357,7 @@ Provider API need (for the providers and claude owners): Rust has no common even
 ## Thirtieth pass: turn traces (7a, third slice)
 
 Finish check committed as 9b8c0f37a7. `turn_traces.rs`: `TurnTraces` (begin, observe, step inputs, detail bytes, tool outcomes, take, drop, clear) and `trace_message`; the clock is a parameter (`now`). Recorder `tools/record-turn-traces.ts` (fake Date, 120 random op sequences over two turns, 150 `traceMessage` cases; 0.76 MB), replay `tests/turn_traces.rs`. `js_text::utf16_head` added. Tests: `cargo test -p codebot-runtime --features rpc --offline` 76 passed, 0 failed; vitest runtime set 25 passed.
+
+## Thirty-first pass: cache expiry timer (6a, first slice)
+
+Traces committed as b0fac4f8d0. `cache_expiry.rs`: `CacheExpiryCompaction` as a state machine (injected clock; `next_due`, `fire_due`; ports `used_tokens`, `start`, `enabled`). Recorder `tools/record-cache-expiry.ts` (fake setTimeout and Date, 150 scenarios with stepwise advance and late jumps; 0.14 MB), replay `tests/cache_expiry.rs`. Left of 6a: the runner itself (`context-compaction.ts` 789 lines: holds, refusal holds, usage display, deadlines, retry, rotate and load session through the `AgentClient` trait and the existing `context_budget.rs` as the `BudgetPort`).
