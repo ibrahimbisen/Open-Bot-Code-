@@ -21,7 +21,8 @@ workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "io-std", "sync", "time", "net", "fs"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# preserve_order: JS objects keep insertion order; float_roundtrip: JSON.parse rounds numbers exactly (both already used by `team`).
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 thiserror = "2"
 sha2 = "0.10"
 rand = "0.9"

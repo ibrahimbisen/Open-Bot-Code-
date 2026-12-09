@@ -23,13 +23,15 @@ struct FakeDriver {
     script: String,
     bind: bool,
     fail: bool,
+    /// One answer line for every request line the driver gets (none: requests are swallowed).
+    reply: Option<String>,
     specs: Mutex<Vec<SpawnSpec>>,
     listeners: Mutex<Vec<JoinHandle<()>>>,
 }
 
 impl FakeDriver {
     fn new(script: &str) -> Arc<Self> {
-        Arc::new(Self { script: script.into(), bind: true, fail: false, specs: Mutex::default(), listeners: Mutex::default() })
+        Arc::new(Self { script: script.into(), bind: true, fail: false, reply: None, specs: Mutex::default(), listeners: Mutex::default() })
     }
     fn stop_listening(&self) {
         for l in self.listeners.lock().unwrap().drain(..) {
@@ -46,10 +48,23 @@ impl Spawner for FakeDriver {
         }
         if self.bind {
             let listener = UnixListener::bind(&spec.args[2])?;
+            let reply = self.reply.clone();
             self.listeners.lock().unwrap().push(tokio::spawn(async move {
                 while let Ok((mut c, _)) = listener.accept().await {
-                    let mut sink = Vec::new();
-                    let _ = c.read_to_end(&mut sink).await;
+                    let reply = reply.clone();
+                    tokio::spawn(async move {
+                        let mut buffer = [0u8; 4096];
+                        while let Ok(n) = c.read(&mut buffer).await {
+                            if n == 0 {
+                                break;
+                            }
+                            if let Some(reply) = &reply {
+                                for _ in buffer[..n].iter().filter(|b| **b == b'\n') {
+                                    let _ = tokio::io::AsyncWriteExt::write_all(&mut c, format!("{reply}\n").as_bytes()).await;
+                                }
+                            }
+                        }
+                    });
                 }
             }));
         }
@@ -150,7 +165,8 @@ async fn starts_driver_reads_permissions_and_announces_mcp_server() {
     let events = drain(&mut r.rx);
     let mcp = events.iter().find_map(|e| if let Event::McpServer(Some(c)) = e { Some(c.clone()) } else { None }).expect("mcp announced");
     assert_eq!(mcp.id, "codebot-computer-use");
-    assert_eq!(mcp.args, vec!["mcp", "--socket", &socket]);
+    let tap = r.dir.path().join("d/tap.sock").to_string_lossy().into_owned();
+    assert_eq!(mcp.args, vec!["mcp", "--socket", &tap], "providers connect to the tap");
     assert_eq!(mcp.command, r.dir.path().join("driver-bin").to_string_lossy());
     assert_eq!(r.sup.mcp_server_for_providers().unwrap(), mcp);
     // a second check changes nothing and publishes nothing new
@@ -186,6 +202,33 @@ async fn accessibility_refusal_makes_restart_required() {
     assert!(r.sup.mcp_server_for_providers().is_none(), "providers lose the server until restart");
     assert_eq!(r.sup.state().await.status, ComputerUseStatus::RestartRequired);
     r.sup.shutdown().await;
+}
+
+#[tokio::test]
+async fn the_tap_in_front_of_the_driver_reports_refusals_and_actions() {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    let mut fake = FakeDriver::new("cat >/dev/null");
+    Arc::get_mut(&mut fake).unwrap().reply = Some(r#"{"ok":false,"error":"AXError -25211 refused"}"#.into());
+    let mut r = rig(fake, Script::always(granted(true, true)), |_| {});
+    assert_eq!(r.sup.state().await.status, ComputerUseStatus::Ready);
+    let tap = r.dir.path().join("d/tap.sock");
+    assert_eq!(r.sup.tap_address(), tap.to_string_lossy());
+    let env = r.fake.specs.lock().unwrap()[0].env.clone();
+    assert_eq!(env["CUA_DRIVER_KEEP_DISPLAY_AWAKE"], "0", "the daemon is told the tap listens");
+    let stream = tokio::net::UnixStream::connect(&tap).await.unwrap();
+    let (read, mut write) = stream.into_split();
+    write.write_all(b"{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":3,\"window_id\":8,\"x\":1,\"y\":1}}\n").await.unwrap();
+    let mut line = String::new();
+    BufReader::new(read).read_line(&mut line).await.unwrap();
+    assert!(line.contains("tool_invocation_failed"), "{line}");
+    let mut seen = vec![];
+    until(&mut r.rx, &mut seen, |e| is_status(e, ComputerUseStatus::RestartRequired)).await;
+    assert!(seen.iter().any(|e| matches!(e, Event::ToolCall)));
+    assert!(seen.iter().any(|e| matches!(e, Event::Action(Some(a)) if a.pid == Some(3.0) && a.window_id == Some(8.0))));
+    assert_eq!(r.sup.last_action(10_000.0).map(|a| a.tool), Some("click".to_string()));
+    r.sup.shutdown().await;
+    assert!(!tap.exists(), "stopping the driver closes the tap");
+    assert!(r.sup.last_action(10_000.0).is_none());
 }
 
 #[tokio::test]
@@ -303,7 +346,7 @@ async fn recheck_gives_up_after_the_delay_list_and_quit_stops_it() {
     // 1 from warm_up + 2 rechecks, then it gives up
     assert_eq!(r.fake.specs.lock().unwrap().len(), 3);
     // after shutdown nothing runs again
-    let r2 = rig(Arc::new(FakeDriver { script: String::new(), bind: true, fail: true, specs: Mutex::default(), listeners: Mutex::default() }), Script::always(granted(true, true)), |o| o.recheck_delays = vec![Duration::from_millis(100)]);
+    let r2 = rig(Arc::new(FakeDriver { script: String::new(), bind: true, fail: true, reply: None, specs: Mutex::default(), listeners: Mutex::default() }), Script::always(granted(true, true)), |o| o.recheck_delays = vec![Duration::from_millis(100)]);
     r2.sup.warm_up().await;
     r2.sup.shutdown().await;
     tokio::time::sleep(Duration::from_millis(300)).await;
@@ -369,10 +412,10 @@ async fn states_and_mcp_config_match_the_recorded_ts_runtime() {
         match (&mine, &case["mcpServerForProviders"]) {
             (None, serde_json::Value::Null) => {}
             (Some(mine), want) => {
-                // The TS runtime points providers at its tap socket; this port has no tap, so it points at the driver socket.
+                // Both point providers at the tap socket.
                 let (mut mine, mut want) = (mine.clone(), want.clone());
                 assert_eq!(want["args"][2], "<DIR>/tap.sock");
-                assert!(mine["args"][2].as_str().unwrap().ends_with("/d/driver.sock"));
+                assert!(mine["args"][2].as_str().unwrap().ends_with("/d/tap.sock"));
                 mine["args"][2] = "-".into();
                 want["args"][2] = "-".into();
                 assert_eq!(mine, want, "{name}");

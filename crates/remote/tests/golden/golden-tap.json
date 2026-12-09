@@ -1,0 +1,2038 @@
+{
+ "scenarios": [
+  {
+   "name": "click-and-structured-copy",
+   "foreground": false,
+   "compact": false,
+   "steps": [
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":4,\"window_id\":9,\"x\":5,\"y\":6}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"get_window_state\",\"args\":{\"window_id\":9}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"a\":1,\"b\":[1,2]}}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"tree\"}],\"structuredContent\":{\"window_id\":9,\"screenshot_width\":800,\"elements\":[]}}}\n"
+    },
+    {
+     "t": "now",
+     "at": 1100
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":4,\"window_id\":9,\"x\":5,\"y\":6}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"clicked\":true}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"move_cursor\",\"args\":{\"x\":1.5,\"y\":2}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"moved\":true}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"scroll\",\"args\":{\"app\":\"Safari\",\"x\":1,\"y\":2}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":3,\"x\":1,\"y\":2}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"n\":1}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"window_id\":9,\"from_zoom\":true,\"x\":1,\"y\":2}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"n\":2}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"target\":{\"window_id\":9,\"kind\":\"window\"},\"x\":3,\"y\":4}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"n\":3}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"scope\":\"desktop\",\"pid\":1,\"x\":3,\"y\":4}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"n\":4}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"window_id\":77,\"x\":3,\"y\":4}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"n\":5}}}\n"
+    }
+   ],
+   "after": [
+    {
+     "action": {
+      "tool": "click",
+      "pid": 4,
+      "windowId": 9,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "get_window_state",
+      "pid": null,
+      "windowId": 9,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "get_window_state",
+      "pid": null,
+      "windowId": 9,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "get_window_state",
+      "pid": null,
+      "windowId": 9,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "get_window_state",
+      "pid": null,
+      "windowId": 9,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 4,
+      "windowId": 9,
+      "at": 1100
+     },
+     "pointer": {
+      "tool": "click",
+      "windowId": 9,
+      "screenshotWidth": 800,
+      "x": 5,
+      "y": 6,
+      "at": 1100
+     }
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 4,
+      "windowId": 9,
+      "at": 1100
+     },
+     "pointer": {
+      "tool": "click",
+      "windowId": 9,
+      "screenshotWidth": 800,
+      "x": 5,
+      "y": 6,
+      "at": 1100
+     }
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 4,
+      "windowId": 9,
+      "at": 1100
+     },
+     "pointer": {
+      "tool": "move_cursor",
+      "windowId": null,
+      "screenshotWidth": null,
+      "x": 1.5,
+      "y": 2,
+      "at": 1100
+     }
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 4,
+      "windowId": 9,
+      "at": 1100
+     },
+     "pointer": {
+      "tool": "move_cursor",
+      "windowId": null,
+      "screenshotWidth": null,
+      "x": 1.5,
+      "y": 2,
+      "at": 1100
+     }
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 4,
+      "windowId": 9,
+      "at": 1100
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 4,
+      "windowId": 9,
+      "at": 1100
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 3,
+      "windowId": null,
+      "at": 1100
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 3,
+      "windowId": null,
+      "at": 1100
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": null,
+      "windowId": 9,
+      "at": 1100
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": null,
+      "windowId": 9,
+      "at": 1100
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": null,
+      "windowId": 9,
+      "at": 1100
+     },
+     "pointer": {
+      "tool": "click",
+      "windowId": 9,
+      "screenshotWidth": 800,
+      "x": 3,
+      "y": 4,
+      "at": 1100
+     }
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": null,
+      "windowId": 9,
+      "at": 1100
+     },
+     "pointer": {
+      "tool": "click",
+      "windowId": 9,
+      "screenshotWidth": 800,
+      "x": 3,
+      "y": 4,
+      "at": 1100
+     }
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 1,
+      "windowId": null,
+      "at": 1100
+     },
+     "pointer": {
+      "tool": "click",
+      "windowId": null,
+      "screenshotWidth": null,
+      "x": 3,
+      "y": 4,
+      "at": 1100
+     }
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 1,
+      "windowId": null,
+      "at": 1100
+     },
+     "pointer": {
+      "tool": "click",
+      "windowId": null,
+      "screenshotWidth": null,
+      "x": 3,
+      "y": 4,
+      "at": 1100
+     }
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": null,
+      "windowId": 77,
+      "at": 1100
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": null,
+      "windowId": 77,
+      "at": 1100
+     },
+     "pointer": null
+    }
+   ],
+   "toolCalls": 10,
+   "refused": 0,
+   "upstream": {
+    "text": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":4,\"window_id\":9,\"x\":5,\"y\":6}}\n{\"method\":\"call\",\"name\":\"get_window_state\",\"args\":{\"window_id\":9}}\n{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":4,\"window_id\":9,\"x\":5,\"y\":6}}\n{\"method\":\"call\",\"name\":\"move_cursor\",\"args\":{\"x\":1.5,\"y\":2}}\n{\"method\":\"call\",\"name\":\"scroll\",\"args\":{\"app\":\"Safari\",\"x\":1,\"y\":2}}\n{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":3,\"x\":1,\"y\":2}}\n{\"method\":\"call\",\"name\":\"click\",\"args\":{\"window_id\":9,\"from_zoom\":true,\"x\":1,\"y\":2}}\n{\"method\":\"call\",\"name\":\"click\",\"args\":{\"target\":{\"window_id\":9,\"kind\":\"window\"},\"x\":3,\"y\":4}}\n{\"method\":\"call\",\"name\":\"click\",\"args\":{\"scope\":\"desktop\",\"pid\":1,\"x\":3,\"y\":4}}\n{\"method\":\"call\",\"name\":\"click\",\"args\":{\"window_id\":77,\"x\":3,\"y\":4}}\n"
+   },
+   "client": {
+    "text": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"a\\\":1,\\\"b\\\":[1,2]}\"}],\"structuredContent\":{\"a\":1,\"b\":[1,2]}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"tree\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"window_id\\\":9,\\\"screenshot_width\\\":800}\"}],\"structuredContent\":{\"window_id\":9,\"screenshot_width\":800,\"elements\":[]}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"clicked\\\":true}\"}],\"structuredContent\":{\"clicked\":true}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"moved\\\":true}\"}],\"structuredContent\":{\"moved\":true}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"n\\\":1}\"}],\"structuredContent\":{\"n\":1}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"n\\\":2}\"}],\"structuredContent\":{\"n\":2}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"n\\\":3}\"}],\"structuredContent\":{\"n\":3}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"n\\\":4}\"}],\"structuredContent\":{\"n\":4}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"n\\\":5}\"}],\"structuredContent\":{\"n\":5}}}\n"
+   }
+  },
+  {
+   "name": "run-steps",
+   "foreground": false,
+   "compact": false,
+   "steps": [
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"run_steps\",\"args\":{\"pid\":12,\"window_id\":3,\"steps\":[{\"tool\":\"get_window_state\",\"args\":{\"window_id\":3}},{\"click\":{\"x\":4,\"y\":5}},{\"tool\":\"scroll\",\"x\":1,\"y\":2,\"wait_for\":\"x\"},{\"tool\":\"click\",\"args\":{\"pid\":99,\"x\":7,\"y\":8}},\"junk\",{\"a\":{},\"b\":{}},{\"type_text\":{\"text\":\"hi\"}}]}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"steps\"}],\"structuredContent\":{\"observation\":{\"state\":{\"window_id\":3,\"screenshot_width\":640}},\"ok\":true}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"window_id\":3,\"x\":2,\"y\":2}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"done\":1}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"run_steps\",\"args\":{\"steps\":[{\"click\":{\"window_id\":3,\"x\":9,\"y\":9}}]}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"done\":2}}}\n"
+    }
+   ],
+   "after": [
+    {
+     "action": {
+      "tool": "type_text",
+      "pid": 99,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "type_text",
+      "pid": 99,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": null,
+      "windowId": 3,
+      "at": 1000
+     },
+     "pointer": {
+      "tool": "click",
+      "windowId": 3,
+      "screenshotWidth": 640,
+      "x": 2,
+      "y": 2,
+      "at": 1000
+     }
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": null,
+      "windowId": 3,
+      "at": 1000
+     },
+     "pointer": {
+      "tool": "click",
+      "windowId": 3,
+      "screenshotWidth": 640,
+      "x": 2,
+      "y": 2,
+      "at": 1000
+     }
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": null,
+      "windowId": 3,
+      "at": 1000
+     },
+     "pointer": {
+      "tool": "click",
+      "windowId": 3,
+      "screenshotWidth": 640,
+      "x": 9,
+      "y": 9,
+      "at": 1000
+     }
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": null,
+      "windowId": 3,
+      "at": 1000
+     },
+     "pointer": {
+      "tool": "click",
+      "windowId": 3,
+      "screenshotWidth": 640,
+      "x": 9,
+      "y": 9,
+      "at": 1000
+     }
+    }
+   ],
+   "toolCalls": 3,
+   "refused": 0,
+   "upstream": {
+    "text": "{\"method\":\"call\",\"name\":\"run_steps\",\"args\":{\"pid\":12,\"window_id\":3,\"steps\":[{\"tool\":\"get_window_state\",\"args\":{\"window_id\":3}},{\"click\":{\"x\":4,\"y\":5}},{\"tool\":\"scroll\",\"x\":1,\"y\":2,\"wait_for\":\"x\"},{\"tool\":\"click\",\"args\":{\"pid\":99,\"x\":7,\"y\":8}},\"junk\",{\"a\":{},\"b\":{}},{\"type_text\":{\"text\":\"hi\"}}]}}\n{\"method\":\"call\",\"name\":\"click\",\"args\":{\"window_id\":3,\"x\":2,\"y\":2}}\n{\"method\":\"call\",\"name\":\"run_steps\",\"args\":{\"steps\":[{\"click\":{\"window_id\":3,\"x\":9,\"y\":9}}]}}\n"
+   },
+   "client": {
+    "text": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"steps\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"observation\\\":{\\\"state\\\":{\\\"window_id\\\":3,\\\"screenshot_width\\\":640}},\\\"ok\\\":true}\"}],\"structuredContent\":{\"observation\":{\"state\":{\"window_id\":3,\"screenshot_width\":640}},\"ok\":true}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"done\\\":1}\"}],\"structuredContent\":{\"done\":1}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"done\\\":2}\"}],\"structuredContent\":{\"done\":2}}}\n"
+   }
+  },
+  {
+   "name": "tool-list-hides-cursor-tools",
+   "foreground": false,
+   "compact": false,
+   "steps": [
+    {
+     "t": "client",
+     "data": "{\"method\":\"list\"}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"tools\":[{\"name\":\"click\",\"input_schema\":{\"properties\":{\"delivery_mode\":{}}}},{\"name\":\"set_agent_cursor_enabled\",\"input_schema\":{}},{\"name\":\"get_agent_cursor_state\"},{\"name\":\"parallel_mouse_drag\",\"input_schema\":{\"properties\":{\"delivery_mode\":{}}}},{\"name\":\"type_text\",\"input_schema\":{\"properties\":{}}}]}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":1,\"x\":1,\"y\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"x\":1}}}\n"
+    }
+   ],
+   "after": [
+    {
+     "action": null,
+     "pointer": null
+    },
+    {
+     "action": null,
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    }
+   ],
+   "toolCalls": 1,
+   "refused": 0,
+   "upstream": {
+    "text": "{\"method\":\"list\"}\n{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":1,\"x\":1,\"y\":1}}\n"
+   },
+   "client": {
+    "text": "{\"ok\":true,\"result\":{\"tools\":[{\"name\":\"click\",\"input_schema\":{\"properties\":{\"delivery_mode\":{}}}},{\"name\":\"parallel_mouse_drag\",\"input_schema\":{\"properties\":{\"delivery_mode\":{}}}},{\"name\":\"type_text\",\"input_schema\":{\"properties\":{}}}]}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"x\\\":1}\"}],\"structuredContent\":{\"x\":1}}}\n"
+   }
+  },
+  {
+   "name": "foreground-delivery-mode",
+   "foreground": true,
+   "compact": false,
+   "steps": [
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":1,\"x\":1,\"y\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"before_list\":1}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"list\"}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"tools\":[{\"name\":\"click\",\"input_schema\":{\"properties\":{\"delivery_mode\":{}}}},{\"name\":\"run_steps\",\"input_schema\":{\"properties\":{\"delivery_mode\":{}}}},{\"name\":\"set_agent_cursor_motion\",\"input_schema\":{}},{\"name\":\"parallel_mouse_drag\",\"input_schema\":{\"properties\":{\"delivery_mode\":{}}}},{\"name\":\"type_text\",\"input_schema\":{\"properties\":{}}}]}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":1,\"x\":1,\"y\":1,\"delivery_mode\":\"background\"}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"a\":1}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"type_text\",\"args\":{\"pid\":1,\"text\":\"x\"}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"a\":2}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"run_steps\",\"args\":{\"steps\":[{\"click\":{\"x\":1,\"delivery_mode\":\"background\"}},{\"tool\":\"click\",\"delivery_mode\":\"x\",\"args\":{}},\"text\",{\"type_text\":{\"text\":\"a\"}}]}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"a\":3}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"sessions_list\"}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"sessions\":[]}}\n"
+    }
+   ],
+   "after": [
+    {
+     "action": {
+      "tool": "click",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "type_text",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "type_text",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "type_text",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "type_text",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "type_text",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "type_text",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    }
+   ],
+   "toolCalls": 4,
+   "refused": 0,
+   "upstream": {
+    "text": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":1,\"x\":1,\"y\":1}}\n{\"method\":\"list\"}\n{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":1,\"x\":1,\"y\":1,\"delivery_mode\":\"foreground\"}}\n{\"method\":\"call\",\"name\":\"type_text\",\"args\":{\"pid\":1,\"text\":\"x\"}}\n{\"method\":\"call\",\"name\":\"run_steps\",\"args\":{\"steps\":[{\"click\":{\"x\":1,\"delivery_mode\":\"foreground\"}},{\"tool\":\"click\",\"delivery_mode\":\"foreground\",\"args\":{}},\"text\",{\"type_text\":{\"text\":\"a\"}}],\"delivery_mode\":\"foreground\"}}\n{\"method\":\"sessions_list\"}\n"
+   },
+   "client": {
+    "text": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"before_list\\\":1}\"}],\"structuredContent\":{\"before_list\":1}}}\n{\"ok\":true,\"result\":{\"tools\":[{\"name\":\"click\",\"input_schema\":{\"properties\":{\"delivery_mode\":{}}}},{\"name\":\"run_steps\",\"input_schema\":{\"properties\":{\"delivery_mode\":{}}}},{\"name\":\"type_text\",\"input_schema\":{\"properties\":{}}}]}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"a\\\":1}\"}],\"structuredContent\":{\"a\":1}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"a\\\":2}\"}],\"structuredContent\":{\"a\":2}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"a\\\":3}\"}],\"structuredContent\":{\"a\":3}}}\n{\"ok\":true,\"result\":{\"sessions\":[]}}\n"
+   }
+  },
+  {
+   "name": "answer-rewrites",
+   "foreground": false,
+   "compact": false,
+   "steps": [
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":false,\"error\":\"driver said no\",\"exit_code\":3}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":false,\"error\":\"\",\"exit_code\":3}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":false,\"error\":\"no code\"}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"the real reason\"},{\"type\":\"text\",\"text\":\"more\"}],\"isError\":true}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"because\"}],\"isError\":true,\"structuredContent\":{\"status\":\"bad\",\"other\":1}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"because\"}],\"isError\":true,\"structuredContent\":{\"message\":\"already\"}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"fail text\"}],\"isError\":true,\"structuredContent\":{\"detail\":5}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"x\"}],\"isError\":true,\"structuredContent\":null}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"plain\"}]}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{}\"}],\"structuredContent\":{\"already\":1}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":5,\"result\":{\"content\":[],\"structuredContent\":{\"z\":1}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "not json at all structuredContent\n"
+    }
+   ],
+   "after": [
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    }
+   ],
+   "toolCalls": 13,
+   "refused": 0,
+   "upstream": {
+    "text": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+   },
+   "client": {
+    "text": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"driver said no\"}],\"isError\":true,\"structuredContent\":{\"exit_code\":3,\"code\":\"tool_invocation_failed\",\"message\":\"driver said no\"}}}\n{\"ok\":false,\"error\":\"\",\"exit_code\":3}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"no code\"}],\"isError\":true,\"structuredContent\":{\"exit_code\":1,\"code\":\"tool_invocation_failed\",\"message\":\"no code\"}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"the real reason\"},{\"type\":\"text\",\"text\":\"more\"}],\"isError\":true,\"structuredContent\":{\"code\":\"tool_invocation_failed\",\"message\":\"the real reason\\nmore\"}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"because\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"status\\\":\\\"bad\\\",\\\"other\\\":1}\"}],\"isError\":true,\"structuredContent\":{\"status\":\"bad\",\"other\":1,\"message\":\"because\"}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"because\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"message\\\":\\\"already\\\"}\"}],\"isError\":true,\"structuredContent\":{\"message\":\"already\"}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"fail text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"detail\\\":5}\"}],\"isError\":true,\"structuredContent\":{\"detail\":5,\"code\":\"tool_invocation_failed\",\"message\":\"fail text\"}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"x\"}],\"isError\":true,\"structuredContent\":{\"code\":\"tool_invocation_failed\",\"message\":\"x\"}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"plain\"}]}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{}\"}],\"structuredContent\":{\"already\":1}}}\n{\"ok\":true}\n{\"ok\":5,\"result\":{\"content\":[],\"structuredContent\":{\"z\":1}}}\nnot json at all structuredContent\n"
+   }
+  },
+  {
+   "name": "element-addresses",
+   "foreground": false,
+   "compact": false,
+   "steps": [
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"get_window_state\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"snapshot_id\":\"s1\",\"window_id\":2,\"_note\":\"n\",\"elements\":[{\"element_index\":1},{\"element_index\":2}],\"extra\":true}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"get_window_state\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"window_id\":2,\"_note\":\"n\",\"elements\":[{\"element_index\":10,\"element_token\":\"t10\"},{\"element_index\":2,\"element_token\":\"t2\"},{\"element_index\":1.5,\"element_token\":\"t15\"},{\"element_index\":3},{\"element_token\":\"x\"},7]}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"get_window_state\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"elements\":[],\"keep\":\"k\",\"_note\":\"gone\"}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"get_window_state\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"1\":\"one\",\"5\":\"five\",\"elements\":[{\"element_index\":1,\"element_token\":\"t\"}],\"z\":1,\"01\":2}}}\n"
+    }
+   ],
+   "after": [
+    {
+     "action": {
+      "tool": "get_window_state",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "get_window_state",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "get_window_state",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "get_window_state",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "get_window_state",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "get_window_state",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "get_window_state",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "get_window_state",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    }
+   ],
+   "toolCalls": 4,
+   "refused": 0,
+   "upstream": {
+    "text": "{\"method\":\"call\",\"name\":\"get_window_state\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"get_window_state\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"get_window_state\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"get_window_state\",\"args\":{\"pid\":1}}\n"
+   },
+   "client": {
+    "text": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"snapshot_id\\\":\\\"s1\\\",\\\"window_id\\\":2,\\\"extra\\\":true,\\\"element_address\\\":\\\"To act on an element, send this pid, window_id and snapshot_id with the element_index that the tree in the result text shows.\\\"}\"}],\"structuredContent\":{\"snapshot_id\":\"s1\",\"window_id\":2,\"_note\":\"n\",\"elements\":[{\"element_index\":1},{\"element_index\":2}],\"extra\":true}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"window_id\\\":2,\\\"element_tokens\\\":{\\\"2\\\":\\\"t2\\\",\\\"10\\\":\\\"t10\\\",\\\"1.5\\\":\\\"t15\\\"}}\"}],\"structuredContent\":{\"window_id\":2,\"_note\":\"n\",\"elements\":[{\"element_index\":10,\"element_token\":\"t10\"},{\"element_index\":2,\"element_token\":\"t2\"},{\"element_index\":1.5,\"element_token\":\"t15\"},{\"element_index\":3},{\"element_token\":\"x\"},7]}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"keep\\\":\\\"k\\\"}\"}],\"structuredContent\":{\"elements\":[],\"keep\":\"k\",\"_note\":\"gone\"}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"1\\\":\\\"one\\\",\\\"5\\\":\\\"five\\\",\\\"z\\\":1,\\\"01\\\":2,\\\"element_tokens\\\":{\\\"1\\\":\\\"t\\\"}}\"}],\"structuredContent\":{\"1\":\"one\",\"5\":\"five\",\"elements\":[{\"element_index\":1,\"element_token\":\"t\"}],\"z\":1,\"01\":2}}}\n"
+   }
+  },
+  {
+   "name": "repeated-and-binary-text",
+   "foreground": false,
+   "compact": false,
+   "steps": [
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"tree {{rep:bGluZSBvZiB0aGUgdHJlZSA=:30}}\"}],\"structuredContent\":{\"tree\":\"{{rep:bGluZSBvZiB0aGUgdHJlZSA=:30}}\",\"short\":\"line\",\"pic\":\"{{rep:UVVKRA==:300}}==\",\"data_url\":\"data:image/png;base64,{{rep:QQ==:2000}}\",\"near\":\"{{rep:QQ==:1023}}\",\"crlf\":\"{{rep:UVVKRA==:300}}\\r\\nQUJDQUJDQUJDQUJDQUJD\"}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"emoji\":\"{{rep:8J+YgA==:40000}}\",\"n\":1}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"pad\":\"{{rep:eA==:65493}}\",\"tail\":\"😀😀\"}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"pad\":\"{{rep:eA==:65494}}\",\"tail\":\"😀😀\"}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"pad\":\"{{rep:w6k=:65535}}\",\"tail\":\"ab\"}}}\n"
+    }
+   ],
+   "after": [
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    }
+   ],
+   "toolCalls": 5,
+   "refused": 0,
+   "upstream": {
+    "text": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+   },
+   "client": {
+    "length": 693472,
+    "sha256": "8c4c528b0d9e3fe7c9f6b2bbc7651bc063ade408b8ba77c7cda22ac3d64c45bf",
+    "head": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"tree line of the tree line of the tree line of the tree line of the tree line of the tree line of the tree line of the tree line of the tree line",
+    "tail": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"tail\":\"ab\"}}}\n"
+   }
+  },
+  {
+   "name": "numbers-and-order",
+   "foreground": false,
+   "compact": false,
+   "steps": [
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[],\"structuredContent\":{\"f\":2.0,\"g\":1e2,\"i\":0.1,\"j\":-0,\"k\":1.5e-7,\"n\":1e-6,\"o\":123456.789e3,\"p\":4.35,\"m\":[1e0,2.50]}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[],\"structuredContent\":{\"h\":1E21}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[],\"structuredContent\":{\"big\":9007199254740993}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[],\"structuredContent\":{\"big\":9007199254740991,\"neg\":-9007199254740991}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[],\"structuredContent\":{\"b\":1,\"a\":2,\"b\":3,\"10\":\"x\",\"9\":\"y\",\"s\":\"\\u00e9\\u0001\\\"\\\\/\\u2028\"}}}\n"
+    }
+   ],
+   "after": [
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "a",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    }
+   ],
+   "toolCalls": 5,
+   "refused": 0,
+   "upstream": {
+    "text": "{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"a\",\"args\":{\"pid\":1}}\n"
+   },
+   "client": {
+    "text": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"f\\\":2,\\\"g\\\":100,\\\"i\\\":0.1,\\\"j\\\":0,\\\"k\\\":1.5e-7,\\\"n\\\":0.000001,\\\"o\\\":123456789,\\\"p\\\":4.35,\\\"m\\\":[1,2.5]}\"}],\"structuredContent\":{\"f\":2,\"g\":100,\"i\":0.1,\"j\":0,\"k\":1.5e-7,\"n\":0.000001,\"o\":123456789,\"p\":4.35,\"m\":[1,2.5]}}}\n{\"ok\":true,\"result\":{\"content\":[],\"structuredContent\":{\"h\":1E21}}}\n{\"ok\":true,\"result\":{\"content\":[],\"structuredContent\":{\"big\":9007199254740993}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"big\\\":9007199254740991,\\\"neg\\\":-9007199254740991}\"}],\"structuredContent\":{\"big\":9007199254740991,\"neg\":-9007199254740991}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"9\\\":\\\"y\\\",\\\"10\\\":\\\"x\\\",\\\"b\\\":3,\\\"a\\\":2,\\\"s\\\":\\\"é\\\\u0001\\\\\\\"\\\\\\\\/ \\\"}\"}],\"structuredContent\":{\"9\":\"y\",\"10\":\"x\",\"b\":3,\"a\":2,\"s\":\"é\\u0001\\\"\\\\/ \"}}}\n"
+   }
+  },
+  {
+   "name": "chunked-streams",
+   "foreground": false,
+   "compact": false,
+   "steps": [
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"click\","
+    },
+    {
+     "t": "client",
+     "data": "\"args\":{\"pid\":8,\"x\":1,\"y\":2}}\n{\"method\":\"call\",\"name\":\"scroll\",\"args\":{\"pid\":9,\"x\":3,"
+    },
+    {
+     "t": "client",
+     "data": "\"y\":4}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"a\"}],"
+    },
+    {
+     "t": "daemon",
+     "data": "\"structuredContent\":{\"q\":1}}}\n{\"ok\":true,\"result\":{\"content\":[],"
+    },
+    {
+     "t": "daemon",
+     "data": "\"structuredContent\":{\"r\":2}}}\n"
+    },
+    {
+     "t": "client",
+     "b64": "eyJtZXRob2QiOiJjYWxsIiwibmFtZSI6ImNsaWNrIiwiYXJncyI6eyJwaWQiOjUsImFwcCI6IsM="
+    },
+    {
+     "t": "client",
+     "b64": "qSIsIngiOjEsInkiOjF9fQo="
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"split\":true}}}\n"
+    },
+    {
+     "t": "client",
+     "data": "\n"
+    },
+    {
+     "t": "client",
+     "data": "not json\n"
+    },
+    {
+     "t": "client",
+     "data": "[1,2]\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":5}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"other\"}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"a\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"b\":2}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"c\":3}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"d\":4}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "extra line nobody asked for\n"
+    }
+   ],
+   "after": [
+    {
+     "action": null,
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 8,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "scroll",
+      "pid": 9,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "scroll",
+      "pid": 9,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "scroll",
+      "pid": 9,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "scroll",
+      "pid": 9,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "scroll",
+      "pid": 9,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 5,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 5,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 5,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 5,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 5,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 5,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 5,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 5,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 5,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 5,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 5,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 5,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    }
+   ],
+   "toolCalls": 3,
+   "refused": 0,
+   "upstream": {
+    "text": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":8,\"x\":1,\"y\":2}}\n{\"method\":\"call\",\"name\":\"scroll\",\"args\":{\"pid\":9,\"x\":3,\"y\":4}}\n{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":5,\"app\":\"é\",\"x\":1,\"y\":1}}\n\nnot json\n[1,2]\n{\"method\":\"call\",\"name\":5}\n{\"method\":\"other\"}\n"
+   },
+   "client": {
+    "text": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"a\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"q\\\":1}\"}],\"structuredContent\":{\"q\":1}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"r\\\":2}\"}],\"structuredContent\":{\"r\":2}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"split\\\":true}\"}],\"structuredContent\":{\"split\":true}}}\n{\"ok\":true,\"result\":{\"a\":1}}\n{\"ok\":true,\"result\":{\"b\":2}}\n{\"ok\":true,\"result\":{\"c\":3}}\n{\"ok\":true,\"result\":{\"d\":4}}\nextra line nobody asked for\n"
+   }
+  },
+  {
+   "name": "oversized-request-is-skipped",
+   "foreground": false,
+   "compact": false,
+   "steps": [
+    {
+     "t": "client",
+     "gen": "big"
+    },
+    {
+     "t": "client",
+     "data": "tail\"}}\n{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":7,\"x\":1,\"y\":2}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"skipped\":1}}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"real\":2}}}\n"
+    }
+   ],
+   "after": [
+    {
+     "action": null,
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 7,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 7,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 7,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    }
+   ],
+   "toolCalls": 1,
+   "refused": 0,
+   "upstream": {
+    "length": 1100117,
+    "sha256": "6c337d684cc69cc7be3e600009329943a29ef1d8681d80a43170b236ec858322",
+    "head": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "tail": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxtail\"}}\n{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":7,\"x\":1,\"y\":2}}\n"
+   },
+   "client": {
+    "text": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"skipped\":1}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"real\\\":2}\"}],\"structuredContent\":{\"real\":2}}}\n"
+   }
+  },
+  {
+   "name": "oversized-request-foreground",
+   "foreground": true,
+   "compact": false,
+   "steps": [
+    {
+     "t": "client",
+     "gen": "big"
+    },
+    {
+     "t": "client",
+     "data": "tail\"}}\n{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":7,\"x\":1,\"y\":2}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"skipped\":1}}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"real\":2}}}\n"
+    }
+   ],
+   "after": [
+    {
+     "action": null,
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 7,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 7,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 7,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    }
+   ],
+   "toolCalls": 1,
+   "refused": 0,
+   "upstream": {
+    "length": 1100117,
+    "sha256": "6c337d684cc69cc7be3e600009329943a29ef1d8681d80a43170b236ec858322",
+    "head": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "tail": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxtail\"}}\n{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":7,\"x\":1,\"y\":2}}\n"
+   },
+   "client": {
+    "text": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"skipped\":1}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"real\\\":2}\"}],\"structuredContent\":{\"real\":2}}}\n"
+   }
+  },
+  {
+   "name": "accessibility-refusal",
+   "foreground": false,
+   "compact": false,
+   "steps": [
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":1,\"x\":1,\"y\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":false,\"error\":\"AXError -25211 on the window\"}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":1,\"x\":1,\"y\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"kAXErrorAPIDisabled\"}],\"isError\":true}}\n"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":1,\"x\":1,\"y\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"}],\"structuredContent\":{\"note\":\"AXError -25211\"}}}\n"
+    }
+   ],
+   "after": [
+    {
+     "action": {
+      "tool": "click",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "click",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    }
+   ],
+   "toolCalls": 3,
+   "refused": 2,
+   "upstream": {
+    "text": "{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":1,\"x\":1,\"y\":1}}\n{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":1,\"x\":1,\"y\":1}}\n{\"method\":\"call\",\"name\":\"click\",\"args\":{\"pid\":1,\"x\":1,\"y\":1}}\n"
+   },
+   "client": {
+    "text": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"AXError -25211 on the window\"}],\"isError\":true,\"structuredContent\":{\"exit_code\":1,\"code\":\"tool_invocation_failed\",\"message\":\"AXError -25211 on the window\"}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"kAXErrorAPIDisabled\"}],\"isError\":true,\"structuredContent\":{\"code\":\"tool_invocation_failed\",\"message\":\"kAXErrorAPIDisabled\"}}}\n{\"ok\":true,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"answer text\"},{\"type\":\"text\",\"text\":\"structuredContent as JSON, copied by CodeBot for clients that show only text:\\n{\\\"note\\\":\\\"AXError -25211\\\"}\"}],\"structuredContent\":{\"note\":\"AXError -25211\"}}}\n"
+   }
+  },
+  {
+   "name": "png-compaction",
+   "foreground": false,
+   "compact": true,
+   "steps": [
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"screenshot\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "gen": "png-answer"
+    },
+    {
+     "t": "client",
+     "data": "{\"method\":\"call\",\"name\":\"screenshot\",\"args\":{\"pid\":1}}\n"
+    },
+    {
+     "t": "daemon",
+     "data": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"image\",\"mimeType\":\"image/png\",\"data\":\"QUJD\"},{\"type\":\"image\",\"mimeType\":\"image/jpeg\",\"data\":\"{{rep:eA==:300000}}\"},{\"type\":\"text\",\"text\":\"t\"}]}}\n"
+    }
+   ],
+   "after": [
+    {
+     "action": {
+      "tool": "screenshot",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "screenshot",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "screenshot",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    },
+    {
+     "action": {
+      "tool": "screenshot",
+      "pid": 1,
+      "windowId": null,
+      "at": 1000
+     },
+     "pointer": null
+    }
+   ],
+   "toolCalls": 2,
+   "refused": 0,
+   "upstream": {
+    "text": "{\"method\":\"call\",\"name\":\"screenshot\",\"args\":{\"pid\":1}}\n{\"method\":\"call\",\"name\":\"screenshot\",\"args\":{\"pid\":1}}\n"
+   },
+   "client": {
+    "length": 300495,
+    "sha256": "5c259b4863f9d80a69dae6e8091ac3d838adfacc905d5f8877755d481e7a3570",
+    "head": "{\"ok\":true,\"result\":{\"content\":[{\"type\":\"image\",\"mimeType\":\"image/jpeg\",\"data\":\"SlBFRzE5NjYxMQ==\"},{\"type\":\"image\",\"mimeType\":\"image/png\",\"data\":\"QUJD\"},{\"type\":\"text\",\"text\":\"shot\"},{\"type\":\"text\",\"t",
+    "tail": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"},{\"type\":\"text\",\"text\":\"t\"}]}}\n"
+   }
+  }
+ ]
+}

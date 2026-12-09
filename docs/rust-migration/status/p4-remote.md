@@ -22,9 +22,18 @@
 - Shared host: `sharedRemoteHost()` (one `codebot-remote-host` for both, replaced if it died).
 - Tests: `src/main/rust-bridge/remote-callers.test.ts` (fake hosts for both runtimes, flag-off checks), `remote.test.ts` (short path with the real binary); Rust: `restart_sunshine`, software encoder, short path unit tests.
 
+## Done in the third pass, step 2: action tap ported (`tap.rs`, `jsjson.rs`, `structured_text.rs`)
+- `tap.rs` = `cua-driver-action-tap.ts` (proxy in front of the driver socket; last action and pointer; hides the driver cursor tools; foreground delivery mode; screenshot widths; accessibility refusal -> `Supervisor::require_restart`; optional PNG to JPEG through the `Compactor` trait). `structured_text.rs` = `cua-driver-structured-text.ts`. `jsjson.rs` makes serde_json behave like JS for this (index-like keys first, JS number text such as `1` and `1e+21`, unsafe integers make a line pass unchanged; UTF-16 lengths for the 65,536-character cut).
+- `Connection` is a synchronous state machine (chunks in, chunks out); `ActionTap` is the socket glue (Unix socket 0600, removed on close; Windows named pipe server is cfg-gated, see step 3).
+- Conformance: `crates/remote/tests/golden/record-tap.mjs` runs the REAL TS tap behind a fake driver socket for 13 scripted scenarios (chunk splits, a split multi-byte character, run_steps shapes, tool list, foreground, answer rewrites, element tokens with integer key order, repeated / base64 text, emoji cut at 65,536, number formatting, unsafe integers, oversize request skip, refusal, PNG compaction with a fake compactor). `tests/tap.rs` replays the same steps through `Connection` and compares the bytes to the driver, the bytes to the client, last action / pointer after every step, tool-call and refusal counts (long outputs by length + SHA-256). Plus two socket tests with a fake driver. `tests/supervisor.rs` has a new test with a fake driver that refuses Accessibility through the tap.
+- Supervisor: starts the tap before the driver (`tap_listening` now real: sets `CUA_DRIVER_KEEP_DISPLAY_AWAKE=0` on macOS), providers get `mcp --socket <tap>`; a tap that cannot listen is a diagnostic, not an error. New events `cuaToolCall`, `cuaAction`, `cuaPointer`; host methods `cua.lastAction`, `cua.lastPointer`; `cua.supervise` takes `foregroundInput`.
+- Not ported: the `compactScreenshot` JPEG step (Electron `nativeImage`). The crate has the `Compactor` hook and a tested call path, but ships no encoder; screenshots over 262,144 base64 characters are therefore passed as PNG in Rust mode. See decisions.
+- Known differences from JS parsing: a lone surrogate escape (`"\ud800"`) or nesting deeper than 128 makes serde_json fail where JS parses; the line is then passed on unchanged.
+- New crate features (no new crates): `serde_json` with `preserve_order` and `float_roundtrip` (already used by `team`).
+
 ## Next (ordered)
 1. (done, see above) Wire the adapter into the TS callers.
-2. Action tap (`cua-driver-action-tap.ts`, 573 lines: proxy in front of the driver socket, answer rewriting via `cua-driver-structured-text.ts`, last action/pointer tracking). Not ported; the Rust supervisor starts the driver without it, so providers talk to the driver socket directly and `lastAction`/`lastPointer`/`onToolCall` do not exist on the Rust side. When ported, call `Supervisor::require_restart` on its accessibility refusal.
+2. (done, see above) Action tap.
 3. Windows: named-pipe client and `windows-short-path.ts` are cfg-gated / untested here.
 4. TODO new TS features (not copied, see below).
 

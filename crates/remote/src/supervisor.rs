@@ -1,12 +1,13 @@
 //! Computer Use driver supervision: the Rust side of `CuaDriverRuntime` in cua-driver-runtime.ts. Starts `serve --socket`,
 //! waits for the socket, publishes `ComputerUseState` after each permission read, restarts the check with backoff after the
-//! driver dies (keep-alive loop), stops orphans left by a previous run. The action tap proxy (`cua-driver-action-tap.ts`) is not
-//! ported: the daemon is started without it, so `tapListening` is always false.
+//! driver dies (keep-alive loop), stops orphans left by a previous run. Providers connect to the action tap (`tap.rs`, the port of
+//! `cua-driver-action-tap.ts`) in front of the driver socket; when the tap cannot listen they use the driver socket directly.
 
 use crate::cua::{self, Endpoint};
 use crate::mcp::{PermissionRead, PermissionReader};
 use crate::permissions::{ComputerUseState, ComputerUseStatus, MacPermissionId, error_state, initial_state, required_permissions};
 use crate::process::{ProcEvent, SpawnSpec, Spawner, Supervised};
+use crate::tap::{ActionTap, Compactor, ObservedAction, ObservedPointer, TapEvent, TapShared};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -37,6 +38,10 @@ pub struct Options {
     pub recheck_delays: Vec<Duration>,
     pub recheck_stable: Duration,
     pub stop_grace: Duration,
+    /// Force `delivery_mode: foreground` in the tap (Linux without a separate agent display).
+    pub foreground_input: bool,
+    /// PNG to JPEG for big screenshots; none by default.
+    pub compactor: Option<Arc<dyn Compactor>>,
 }
 
 impl Options {
@@ -55,6 +60,8 @@ impl Options {
             recheck_delays: cua::RECHECK_DELAYS_MS.iter().map(|m| Duration::from_millis(*m)).collect(),
             recheck_stable: Duration::from_millis(cua::RECHECK_STABLE_MS),
             stop_grace: Duration::from_millis(3_000),
+            foreground_input: false,
+            compactor: None,
         }
     }
 }
@@ -90,6 +97,10 @@ pub enum Event {
     Diagnostic(String),
     /// The driver process started (`true`) or ended (`false`), with the MCP server config while it runs.
     Running { running: bool, config: Option<McpServer> },
+    /// A tool call passed the tap.
+    ToolCall,
+    Action(Option<ObservedAction>),
+    Pointer(Option<ObservedPointer>),
 }
 
 struct Running {
@@ -122,6 +133,7 @@ struct Inner {
     checks: Mutex<()>,
     lifecycle: Mutex<()>,
     quitting: Arc<AtomicBool>,
+    tap: ActionTap,
 }
 
 #[derive(Clone)]
@@ -148,7 +160,44 @@ impl Supervisor {
             announced: String::new(),
             quiet: false,
         };
-        Self { inner: Arc::new(Inner { opts, reader, spawner, events, data: StdMutex::new(data), checks: Mutex::new(()), lifecycle: Mutex::new(()), quitting }) }
+        let shared = TapShared::new(opts.foreground_input, opts.compactor.clone(), Arc::new(crate::tap::system_now));
+        let (tap_tx, mut tap_rx) = mpsc::unbounded_channel::<TapEvent>();
+        shared.set_events(Some(tap_tx));
+        let inner = Arc::new(Inner { opts, reader, spawner, events, data: StdMutex::new(data), checks: Mutex::new(()), lifecycle: Mutex::new(()), quitting, tap: ActionTap::new(shared) });
+        // Tap observations become supervisor events; the task ends when the supervisor is gone.
+        let weak = Arc::downgrade(&inner);
+        tokio::spawn(async move {
+            while let Some(event) = tap_rx.recv().await {
+                let Some(inner) = weak.upgrade() else { break };
+                let this = Supervisor { inner };
+                match event {
+                    TapEvent::ToolCall => {
+                        let _ = this.inner.events.send(Event::ToolCall).await;
+                    }
+                    TapEvent::Action(action) => {
+                        let _ = this.inner.events.send(Event::Action(action)).await;
+                    }
+                    TapEvent::Pointer(pointer) => {
+                        let _ = this.inner.events.send(Event::Pointer(pointer)).await;
+                    }
+                    TapEvent::AccessibilityRefused => this.require_restart().await,
+                }
+            }
+        });
+        Self { inner }
+    }
+
+    /// Where providers connect: the tap while it listens, else the driver socket.
+    pub fn tap_address(&self) -> String {
+        self.inner.tap.address().unwrap_or_else(|| self.socket_path())
+    }
+
+    pub fn last_action(&self, max_age_ms: f64) -> Option<ObservedAction> {
+        self.inner.tap.last_action(max_age_ms)
+    }
+
+    pub fn last_pointer(&self, max_age_ms: f64) -> Option<ObservedPointer> {
+        self.inner.tap.last_pointer(max_age_ms)
     }
 
     fn data(&self) -> std::sync::MutexGuard<'_, Data> {
@@ -196,7 +245,7 @@ impl Supervisor {
             transport: "stdio".into(),
             enabled: true,
             command: command.to_string_lossy().into_owned(),
-            args: cua::mcp_args(&self.socket_path()),
+            args: cua::mcp_args(&self.tap_address()),
             env,
             env_passthrough: passthrough.iter().map(|s| (*s).to_string()).collect(),
             working_directory: String::new(),
@@ -268,6 +317,7 @@ impl Supervisor {
     }
 
     async fn do_stop(&self) {
+        self.inner.tap.close().await;
         let child = self.data().child.take();
         if let Some(running) = child {
             running.sup.stop(self.inner.opts.stop_grace).await;
@@ -296,11 +346,12 @@ impl Supervisor {
         self.remove_socket().await;
         let command = self.link_alias(&executable).await;
         self.data().command = Some(command);
+        let tap_listening = self.start_tap(&socket).await;
 
         let mut env = self.inner.opts.extra_env.clone();
         let wayland_env_set = std::env::var_os("CUA_DRIVER_RS_ENABLE_WAYLAND").is_some();
         let wayland_session = std::env::var("XDG_SESSION_TYPE").is_ok_and(|v| v == "wayland");
-        env.extend(cua::daemon_env(&self.inner.opts.platform, &self.inner.opts.host_bundle_id, false, wayland_session, wayland_env_set));
+        env.extend(cua::daemon_env(&self.inner.opts.platform, &self.inner.opts.host_bundle_id, tap_listening, wayland_session, wayland_env_set));
         let spec = SpawnSpec { program: executable.clone(), args: cua::serve_args(&socket), cwd: executable.parent().map(Path::to_path_buf), env, pipe_stdin: true };
         let (tx, mut rx) = mpsc::channel::<ProcEvent>(256);
         let generation = {
@@ -335,6 +386,22 @@ impl Supervisor {
             return Err(reason);
         }
         Ok(())
+    }
+
+    /// `startTap`: listen in front of the driver socket. A tap that cannot listen is not fatal; providers then use the driver.
+    async fn start_tap(&self, socket: &str) -> bool {
+        let address = self.inner.opts.endpoint.tap_path();
+        self.inner.tap.close().await;
+        if matches!(self.inner.opts.endpoint, Endpoint::UnixSocket { .. }) {
+            let _ = tokio::fs::remove_file(&address).await;
+        }
+        match self.inner.tap.listen(socket, &address).await {
+            Ok(()) => true,
+            Err(reason) => {
+                self.diag(format!("CodeBot: the Computer Use tap could not listen. {reason}\n")).await;
+                false
+            }
+        }
     }
 
     async fn on_exit(&self, generation: u64, code: Option<i32>) {
@@ -547,6 +614,7 @@ impl Supervisor {
             "mcpConfig": self.mcp_server_config(),
             "missingPermissions": self.missing_permissions(),
             "waylandInputRefused": self.wayland_input_refused(),
+            "tapAddress": self.inner.tap.address(),
         })
     }
 }

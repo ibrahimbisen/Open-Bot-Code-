@@ -137,6 +137,8 @@ struct SuperviseParams {
     platform: String,
     #[serde(default)]
     env: HashMap<String, String>,
+    #[serde(default)]
+    foreground_input: bool,
 }
 
 fn yes() -> bool {
@@ -310,6 +312,7 @@ impl Host {
                 let mut options = supervisor::Options::new(p.executable, p.endpoint, &p.platform, p.supported, &p.host_bundle_id);
                 options.command_alias = p.command_alias;
                 options.extra_env = p.env;
+                options.foreground_input = p.foreground_input;
                 let (tx, mut rx) = mpsc::channel::<supervisor::Event>(256);
                 let out = self.events.clone();
                 tokio::spawn(async move {
@@ -318,6 +321,9 @@ impl Host {
                             supervisor::Event::State(state) => json!({ "kind": "cuaState", "state": state }),
                             supervisor::Event::McpServer(server) => json!({ "kind": "cuaMcpServer", "server": server }),
                             supervisor::Event::Diagnostic(line) => json!({ "kind": "cuaDiagnostic", "line": line }),
+                            supervisor::Event::ToolCall => json!({ "kind": "cuaToolCall" }),
+                            supervisor::Event::Action(action) => json!({ "kind": "cuaAction", "action": action.map(|a| a.to_json()) }),
+                            supervisor::Event::Pointer(pointer) => json!({ "kind": "cuaPointer", "pointer": pointer.map(|p| p.to_json()) }),
                             supervisor::Event::Running { running, config } => json!({ "kind": "cuaRunning", "running": running, "mcpConfig": config }),
                         };
                         if out.send(json!({ "event": "remote", "payload": payload })).await.is_err() {
@@ -350,6 +356,14 @@ impl Host {
                 Ok(Value::Null)
             }
             "cua.snapshot" => Ok(self.supervisor().await?.snapshot()),
+            "cua.lastAction" => {
+                let max = params.get("maxAgeMs").and_then(Value::as_f64).ok_or_else(|| bad("maxAgeMs"))?;
+                Ok(self.supervisor().await?.last_action(max).map_or(Value::Null, |a| a.to_json()))
+            }
+            "cua.lastPointer" => {
+                let max = params.get("maxAgeMs").and_then(Value::as_f64).ok_or_else(|| bad("maxAgeMs"))?;
+                Ok(self.supervisor().await?.last_pointer(max).map_or(Value::Null, |p| p.to_json()))
+            }
 
             "remote.passwordHash" => Ok(json!({ "hash": sunshine::password_hash(text("password").ok_or_else(|| bad("password"))?, text("salt").ok_or_else(|| bad("salt"))?) })),
             "remote.resolveRuntime" => {
