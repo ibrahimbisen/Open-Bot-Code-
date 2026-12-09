@@ -14,6 +14,7 @@ import { sourceText } from "@codebot/i18n/source";
 import { createCodeBotLogger, type Logger } from "@codebot/logging";
 import type { CodeBotDatabase } from "./codebot-database";
 import { databaseRow, databaseRows, requiredNumberColumn, requiredStringColumn } from "./database/database-rows";
+import { mcpGoToRust } from "./database/mcp-route";
 import { withTransaction } from "./database/sqlite-transaction";
 import { registerMcpSecretValues } from "./mcp-redaction";
 
@@ -49,9 +50,15 @@ export class McpServerStore {
   ) {}
 
   list(): McpServerConfig[] {
-    return databaseRows(
-      this.database.connection.prepare("SELECT * FROM projection_mcp_servers ORDER BY position, mcp_server_id").all(),
-    ).flatMap((row) => readServer(row, this.report)?.config ?? []);
+    const rust = mcpGoToRust(this.database);
+    const rows = rust
+      ? databaseRows(rust.call<unknown[]>("db:mcp.rows", {}))
+      : databaseRows(
+          this.database.connection
+            .prepare("SELECT * FROM projection_mcp_servers ORDER BY position, mcp_server_id")
+            .all(),
+        );
+    return rows.flatMap((row) => readServer(row, this.report)?.config ?? []);
   }
 
   listEnabled(): McpServerConfig[] {
@@ -69,6 +76,34 @@ export class McpServerStore {
     if (firstError) throw new McpServerError(firstError);
     if (!isMcpServerConfig(normalized)) throw new McpServerError(sourceText("error.backend.mcpServerInvalid"));
 
+    const rust = mcpGoToRust(this.database);
+    if (rust) {
+      const existing = normalized.id ? this.get(normalized.id) : null;
+      if (normalized.id && !existing) throw new McpServerError(sourceText("error.backend.mcpServerGone"));
+      const stored: McpServerConfig = { ...normalized, id: existing?.id || createMcpServerId() };
+      const { status } = rust.call<{ status: "ok" | "limit" | "nameTaken" }>("db:mcp.save", {
+        id: stored.id,
+        existing: existing !== null,
+        limit: INPUT_LIMITS.mcpServers,
+        reserved: isReservedMcpServerName(stored.name),
+        name: stored.name,
+        transport: stored.transport,
+        enabled: stored.enabled,
+        command: stored.command,
+        argsJson: JSON.stringify(stored.args),
+        envJson: JSON.stringify(stored.env),
+        envPassthroughJson: JSON.stringify(stored.envPassthrough),
+        workingDirectory: stored.workingDirectory,
+        url: stored.url,
+        headersJson: JSON.stringify(stored.headers),
+        now,
+      });
+      if (status === "limit")
+        throw new McpServerError(sourceText("error.backend.mcpServerLimit", { limit: INPUT_LIMITS.mcpServers }));
+      if (status === "nameTaken")
+        throw new McpServerError(sourceText("error.backend.mcpServerNameTaken", { name: normalized.name }));
+      return stored;
+    }
     const db = this.database.connection;
     return withTransaction(db, () => {
       const existing = normalized.id ? this.get(normalized.id) : null;
@@ -117,6 +152,11 @@ export class McpServerStore {
   }
 
   remove(mcpServerId: string): void {
+    const rust = mcpGoToRust(this.database);
+    if (rust) {
+      rust.call("db:mcp.remove", { id: mcpServerId });
+      return;
+    }
     this.database.connection.prepare("DELETE FROM projection_mcp_servers WHERE mcp_server_id = ?").run(mcpServerId);
   }
 
@@ -125,6 +165,11 @@ export class McpServerStore {
     if (!stored) throw new McpServerError(sourceText("error.backend.mcpServerGone"));
     const current = stored.config;
     if (enabled && stored.unreadable.length > 0) return this.save({ ...current, enabled }, now);
+    const rust = mcpGoToRust(this.database);
+    if (rust) {
+      rust.call("db:mcp.setEnabled", { id: mcpServerId, enabled, now });
+      return { ...current, enabled };
+    }
     this.database.connection
       .prepare("UPDATE projection_mcp_servers SET enabled = ?, updated_at = ? WHERE mcp_server_id = ?")
       .run(enabled ? 1 : 0, now, mcpServerId);
@@ -132,6 +177,14 @@ export class McpServerStore {
   }
 
   migrateCatalogRows(now = new Date().toISOString()): number {
+    const rust = mcpGoToRust(this.database);
+    if (rust) {
+      return rust.call("db:mcp.migrateCatalog", {
+        now,
+        pins: CATALOG_PIN_MOVES.map((pin) => ({ name: pin.name, earlier: pin.earlier, current: pin.current })),
+        bridges: MCP_REMOTE_BRIDGES,
+      });
+    }
     const db = this.database.connection;
     let converted = 0;
     return withTransaction(db, () => {
@@ -167,8 +220,13 @@ export class McpServerStore {
   }
 
   private read(mcpServerId: string): StoredServer | null {
+    const rust = mcpGoToRust(this.database);
     const row = databaseRow(
-      this.database.connection.prepare("SELECT * FROM projection_mcp_servers WHERE mcp_server_id = ?").get(mcpServerId),
+      rust
+        ? rust.call<unknown>("db:mcp.row", { id: mcpServerId })
+        : this.database.connection
+            .prepare("SELECT * FROM projection_mcp_servers WHERE mcp_server_id = ?")
+            .get(mcpServerId),
     );
     return row ? readServer(row, this.report) : null;
   }

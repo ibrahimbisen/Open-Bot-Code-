@@ -16,6 +16,7 @@ pub mod hosted_site;
 pub mod routines;
 pub mod host;
 pub mod mailbox_projection;
+pub mod mcp;
 pub mod memory;
 pub mod migrations;
 pub mod pricing;

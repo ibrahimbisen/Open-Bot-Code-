@@ -22,6 +22,7 @@ import { CONVERSATION_UPDATED } from "../../backend/database/conversation-writer
 import { recordDeletedThreadHistory, recordDeletedThreadMessage } from "../../backend/database/deleted-thread-messages";
 import { storagePlacementPage, storageThreadSize, storageThreads } from "../../backend/database/storage-usage-queries";
 import { refreshThreadOrder } from "../../backend/database/thread-message-order";
+import { CATALOG_PIN_MOVES, McpServerStore } from "../../backend/mcp-server-store";
 import { WebhookRouteStore } from "../../backend/webhook-route-store";
 import { usageRecordParams } from "./db-usage";
 
@@ -4173,6 +4174,175 @@ async function routineExtrasScenario(): Promise<Scenario> {
   }
 }
 
+async function mcpScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  try {
+    const recorder = new Recorder(database);
+    const store = new McpServerStore(database, { warn: () => {} });
+    const dump = () =>
+      recorder.dump({
+        projection_mcp_servers:
+          "SELECT mcp_server_id, name, transport, enabled, command, args_json, env_json, env_passthrough_json, working_directory, url, headers_json, position, created_at, updated_at FROM projection_mcp_servers ORDER BY mcp_server_id",
+      });
+    const config = (name: string, extra: Record<string, unknown> = {}) => ({
+      id: "",
+      name,
+      transport: "stdio" as const,
+      enabled: true,
+      command: "npx",
+      args: ["-y", "pkg"],
+      env: [{ key: "TOKEN", value: "sé€ret" }],
+      envPassthrough: ["PATH"],
+      workingDirectory: "/tmp",
+      url: "",
+      headers: [],
+      ...extra,
+    });
+    let minute = 0;
+    const nowText = () => `2026-10-01T08:${String(minute++).padStart(2, "0")}:00.000Z`;
+    const rustSave = (saved: ReturnType<McpServerStore["save"]>, existing: boolean, now: string, status: string) =>
+      recorder.steps.push({
+        kind: "call",
+        method: "db:mcp.save",
+        params: {
+          id: saved.id,
+          existing,
+          limit: 100,
+          reserved: false,
+          name: saved.name,
+          transport: saved.transport,
+          enabled: saved.enabled,
+          command: saved.command,
+          argsJson: JSON.stringify(saved.args),
+          envJson: JSON.stringify(saved.env),
+          envPassthroughJson: JSON.stringify(saved.envPassthrough),
+          workingDirectory: saved.workingDirectory,
+          url: saved.url,
+          headersJson: JSON.stringify(saved.headers),
+          now,
+        },
+        result: { status },
+      });
+    const save = (input: ReturnType<typeof config>, expected = "ok") => {
+      const now = nowText();
+      const known = input.id ? store.get(input.id) !== null : false;
+      try {
+        const saved = store.save(input as never, now);
+        rustSave(saved, known, now, "ok");
+        return saved;
+      } catch (caught) {
+        const message = (caught as Error).message;
+        const status = /limit|at most|up to/i.test(message) ? "limit" : "nameTaken";
+        if (expected === "ok" || message.length === 0) throw caught;
+        if (expected === "gone") return null;
+        rustSave({ ...input, id: input.id || "unused" } as never, known, now, status);
+        return null;
+      }
+    };
+    const a = save(config("alpha"));
+    const b = save(
+      config("bravo", {
+        transport: "http",
+        command: "",
+        args: [],
+        env: [],
+        url: "https://mcp.example/b",
+        headers: [{ key: "Authorization", value: "Bearer x" }],
+      }),
+    );
+    save(config("charlie", { enabled: false }));
+    dump();
+    if (!a || !b) throw new Error("expected saves");
+    save({ ...config("alpha-2"), id: a.id, args: ["-y", "pkg2"] });
+    save({ ...config("bravo"), id: a.id }, "nameTaken");
+    save({ ...config("alpha"), id: "unknown-id" }, "gone");
+    dump();
+    // Fill the table to its limit; a new server is refused, an existing one still saves.
+    for (let index = 0; index < 97; index++) {
+      const created = "2026-10-01T09:00:00.000Z";
+      recorder.sql(
+        "INSERT INTO projection_mcp_servers (mcp_server_id, name, transport, enabled, command, args_json, env_json, env_passthrough_json, working_directory, url, headers_json, position, created_at, updated_at) VALUES (?, ?, 'stdio', 1, 'x', '[]', '[]', '[]', '', '', '[]', ?, ?, ?)",
+        `fill-${String(index).padStart(3, "0")}`,
+        `fill-${index}`,
+        100 + index,
+        created,
+        created,
+      );
+    }
+    save(config("one-too-many"), "limit");
+    save({ ...config("alpha-3"), id: a.id });
+    dump();
+    recorder.call("db:mcp.rows", {}, () =>
+      database.connection.prepare("SELECT * FROM projection_mcp_servers ORDER BY position, mcp_server_id").all(),
+    );
+    recorder.call("db:mcp.row", { id: a.id }, () =>
+      database.connection.prepare("SELECT * FROM projection_mcp_servers WHERE mcp_server_id = ?").get(a.id),
+    );
+    recorder.call("db:mcp.row", { id: "missing" }, () => null);
+    // Enable, disable, remove.
+    let now = nowText();
+    store.setEnabled(b.id, false, now);
+    recorder.steps.push({
+      kind: "call",
+      method: "db:mcp.setEnabled",
+      params: { id: b.id, enabled: false, now },
+      result: "<ignore>",
+    });
+    now = nowText();
+    store.setEnabled(b.id, true, now);
+    recorder.steps.push({
+      kind: "call",
+      method: "db:mcp.setEnabled",
+      params: { id: b.id, enabled: true, now },
+      result: "<ignore>",
+    });
+    store.remove("fill-001");
+    recorder.steps.push({ kind: "call", method: "db:mcp.remove", params: { id: "fill-001" }, result: "<ignore>" });
+    dump();
+    // Catalog migration: a pinned npx row and a remote bridge row convert, others stay.
+    const seed = (id: string, name: string, transport: string, command: string, args: string[]) =>
+      recorder.sql(
+        "INSERT INTO projection_mcp_servers (mcp_server_id, name, transport, enabled, command, args_json, env_json, env_passthrough_json, working_directory, url, headers_json, position, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, '[]', '[]', '', '', '[]', ?, ?, ?)",
+        id,
+        name,
+        transport,
+        command,
+        JSON.stringify(args),
+        500 + recorder.steps.length,
+        "2026-10-01T09:00:00.000Z",
+        "2026-10-01T09:00:00.000Z",
+      );
+    seed("cat-1", "apple-apps", "stdio", "npx", ["-y", "mcp-icloud@2.1.3"]);
+    seed("cat-2", "linear", "stdio", "npx", ["-y", "mcp-remote@latest", "https://mcp.linear.app/sse"]);
+    seed("cat-3", "notion", "stdio", "npx", ["-y", "mcp-remote@latest", "https://elsewhere.example"]);
+    seed("cat-4", "stripe", "http", "npx", ["-y", "mcp-remote@latest", "https://mcp.stripe.com"]);
+    seed("cat-5", "figma", "stdio", "npx", ["-y", "mcp-remote@latest", "https://mcp.figma.com/mcp"]);
+    now = nowText();
+    const converted = store.migrateCatalogRows(now);
+    recorder.steps.push({
+      kind: "call",
+      method: "db:mcp.migrateCatalog",
+      params: {
+        now,
+        pins: CATALOG_PIN_MOVES.map((pin) => ({ name: pin.name, earlier: pin.earlier, current: pin.current })),
+        bridges: [
+          { name: "canva", remoteUrl: "https://mcp.canva.com/mcp", url: "https://mcp.canva.com/mcp" },
+          { name: "linear", remoteUrl: "https://mcp.linear.app/sse", url: "https://mcp.linear.app/mcp" },
+          { name: "notion", remoteUrl: "https://mcp.notion.com/mcp", url: "https://mcp.notion.com/mcp" },
+          { name: "figma", remoteUrl: "https://mcp.figma.com/mcp", url: "https://mcp.figma.com/mcp" },
+          { name: "sentry", remoteUrl: "https://mcp.sentry.dev/mcp", url: "https://mcp.sentry.dev/mcp" },
+          { name: "stripe", remoteUrl: "https://mcp.stripe.com", url: "https://mcp.stripe.com" },
+        ],
+      },
+      result: converted,
+    });
+    dump();
+    return { name: "mcp", steps: recorder.steps };
+  } finally {
+    close();
+  }
+}
+
 async function validatorsScenario(): Promise<Scenario> {
   const { database, close } = await open();
   try {
@@ -5320,6 +5490,7 @@ async function build(): Promise<Scenario[]> {
     await routineWebhooksScenario(),
     await routineStartupScenario(),
     await routineExtrasScenario(),
+    await mcpScenario(),
   ];
 }
 

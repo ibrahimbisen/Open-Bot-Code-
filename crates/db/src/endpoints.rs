@@ -86,6 +86,12 @@ pub const METHODS: &[&str] = &[
     "db:routines.routePendingRevocations",
     "db:routines.routeClearRevocation",
     "db:routines.routeListReceipts",
+    "db:mcp.rows",
+    "db:mcp.row",
+    "db:mcp.save",
+    "db:mcp.remove",
+    "db:mcp.setEnabled",
+    "db:mcp.migrateCatalog",
     "db:threads.saveSummary",
     "db:threads.latestSummary",
     "db:threads.pinnedMessages",
@@ -187,6 +193,7 @@ pub struct Areas {
     pub usage: bool,
     pub threads: bool,
     pub routines: bool,
+    pub mcp: bool,
 }
 
 fn flag_on(value: Option<String>) -> bool {
@@ -194,7 +201,7 @@ fn flag_on(value: Option<String>) -> bool {
 }
 
 impl Areas {
-    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true, routines: true };
+    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true, routines: true, mcp: true };
 
     pub fn from_env() -> Self {
         let read = |name: &str| flag_on(std::env::var(name).ok());
@@ -204,11 +211,12 @@ impl Areas {
             usage: read("CODEBOT_RUST_DB_USAGE"),
             threads: read("CODEBOT_RUST_DB_THREADS"),
             routines: read("CODEBOT_RUST_DB_ROUTINES"),
+            mcp: read("CODEBOT_RUST_DB_MCP"),
         }
     }
 
     pub fn any(&self) -> bool {
-        self.memory || self.roster || self.usage || self.threads || self.routines
+        self.memory || self.roster || self.usage || self.threads || self.routines || self.mcp
     }
 
     pub fn allows(&self, method: &str) -> bool {
@@ -218,6 +226,7 @@ impl Areas {
             Some("usage") => self.usage,
             Some("threads") => self.threads,
             Some("routines") => self.routines,
+            Some("mcp") => self.mcp,
             _ => method == "db:init",
         }
     }
@@ -363,6 +372,7 @@ impl MainDb {
             Some(("usage", op)) => usage_call(db, op, input),
             Some(("threads", op)) => threads_call(db, op, input),
             Some(("routines", op)) => crate::routines::call(db, op, input).map_err(EndpointError::from),
+            Some(("mcp", op)) => crate::mcp::call(db, op, input).map_err(EndpointError::from),
             _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method {method}"), reason: None }),
         }
     }

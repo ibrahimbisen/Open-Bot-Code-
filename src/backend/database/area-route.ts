@@ -1,3 +1,4 @@
+// biome-ignore-all lint/plugin: the proxy delegates property reads and calls to one of two backends of the same type.
 // Shared by the memory, roster and usage switches (CODEBOT_RUST_DB_MEMORY|ROSTER|USAGE), the same rule as threads:
 // "go to Rust only outside TS save steps" (database/threads-route.ts, status/p4-db.md).
 //
@@ -25,4 +26,14 @@ export function routedBackend<Backend extends object>(ts: Backend, rust: Backend
       return value;
     },
   });
+}
+
+/** The Rust calls of an area that has no typed wrapper of its own. */
+export interface AreaRust {
+  call<T = never>(method: string, params?: unknown): T;
+}
+
+/** `rust` when it is set AND `core` has no open TS transaction; else `null` (the TS code runs). */
+export function areaGoesToRust(rust: AreaRust | null, core: Pick<DatabaseCore, "connection">): AreaRust | null {
+  return rust !== null && outsideTsTransaction(core) ? rust : null;
 }

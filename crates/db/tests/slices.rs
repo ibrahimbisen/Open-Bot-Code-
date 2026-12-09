@@ -81,6 +81,7 @@ fn dump(db: &codebot_db::store::CodeBotDb, tables: &Map<String, Value>) -> Value
             | "projection_channel_routine_webhooks" => "routine_id".into(),
             "projection_routine_triggers" | "projection_channel_routine_triggers" => "trigger_id".into(),
             "projection_routine_runs" | "projection_channel_routine_runs" => "run_id".into(),
+            "projection_mcp_servers" => "mcp_server_id".into(),
             "projection_channels" => "channel_id".into(),
             "projection_channel_memories" => "memory_id".into(),
             "projection_channel_contexts" => "channel_id, agent_id".into(),
@@ -239,6 +240,11 @@ fn routine_startup_and_import_match_typescript() {
 #[test]
 fn routine_extras_and_channel_delete_match_typescript() {
     run("routine-extras");
+}
+
+#[test]
+fn mcp_servers_match_typescript() {
+    run("mcp");
 }
 
 #[test]
