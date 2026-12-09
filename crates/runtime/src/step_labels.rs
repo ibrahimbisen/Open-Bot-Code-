@@ -31,11 +31,11 @@ fn re(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
     cell.get_or_init(|| js_regex(pattern, true, false))
 }
 
-fn str_of<'v>(record: &'v Value, key: &str) -> Option<&'v str> {
+pub(crate) fn str_of<'v>(record: &'v Value, key: &str) -> Option<&'v str> {
     record.get(key).and_then(Value::as_str)
 }
 
-fn is_record(v: &Value) -> bool {
+pub(crate) fn is_record(v: &Value) -> bool {
     v.is_object()
 }
 
@@ -149,7 +149,7 @@ fn web_search_query(item: &Value) -> Option<String> {
     str_of(inner, "query").map(str::to_string)
 }
 
-fn qualified_tool_name(name: &str) -> String {
+pub(crate) fn qualified_tool_name(name: &str) -> String {
     static RE: OnceLock<Regex> = OnceLock::new();
     let trimmed = js_trim(name);
     match re(&RE, r"^(?:mcp__)?([A-Za-z0-9_-]+?)__([A-Za-z0-9_-]+)$").captures(trimmed).ok().flatten() {

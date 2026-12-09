@@ -361,6 +361,15 @@ export class RustRuntime {
       this.#call("schemas.nullStructuredItemPaths", { args, schema }),
   };
 
+  /** Item analysis of thread-items.ts and trace-step-facts.ts (crates/runtime/src/thread_items.rs). Not wired in TS. */
+  readonly threadItems = {
+    call: <R = unknown>(name: string, params: Record<string, unknown>) => this.#call<R>(`threadItems.${name}`, params),
+    toolProgressText: (item: unknown, completed: boolean, home: string): Promise<string | null> =>
+      this.#call("threadItems.toolProgressText", { item, completed, home }),
+    traceStepFacts: <R = unknown>(item: unknown, filePaths: readonly unknown[] = []): Promise<R> =>
+      this.#call("threadItems.traceStepFacts", { item, filePaths }),
+  } as const;
+
   /** Pure helpers of routine-scheduler.ts (crates/runtime/src/routine_scheduler.rs). Not wired in TS. */
   readonly scheduler = {
     queuedRunReason: (hold: string): Promise<string> => this.#call("scheduler.queuedRunReason", { hold }),

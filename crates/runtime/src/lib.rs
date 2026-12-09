@@ -23,6 +23,7 @@ pub mod service;
 pub mod start_retry;
 pub mod static_text;
 pub mod step_labels;
+pub mod thread_items;
 pub mod tasks;
 pub mod usage_collection;
 pub mod usage_limit_gate;

@@ -139,6 +139,14 @@ describe("RustRuntime requests", () => {
     await runtime.scheduler.waitWakeKey("d1", null);
     expect(calls).toEqual([{ method: "runtime:scheduler.waitWakeKey", params: { runDeliveryId: "d1", taskId: null } }]);
   });
+  it("sends the thread item calls", async () => {
+    const { rpc, calls } = fake(null);
+    const runtime = new RustRuntime(rpc);
+    await runtime.threadItems.traceStepFacts({ type: "webSearch" });
+    expect(calls).toEqual([
+      { method: "runtime:threadItems.traceStepFacts", params: { item: { type: "webSearch" }, filePaths: [] } },
+    ]);
+  });
   it("sends the memory review calls", async () => {
     const { rpc, calls } = fake(null);
     const runtime = new RustRuntime(rpc);
