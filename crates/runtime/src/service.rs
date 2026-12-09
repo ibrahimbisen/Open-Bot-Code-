@@ -111,6 +111,14 @@ pub const METHODS: &[&str] = &[
     "runtime:tasks.isStartedTask",
     "runtime:tasks.runPages",
     "runtime:tasks.branchFiles",
+    "runtime:startRetry.schedule",
+    "runtime:startRetry.waiting",
+    "runtime:startRetry.agentWaits",
+    "runtime:startRetry.providerResumed",
+    "runtime:startRetry.forget",
+    "runtime:startRetry.forgetAgent",
+    "runtime:startRetry.dispose",
+    "runtime:startRetry.advance",
     "runtime:usageLimitGate.failed",
     "runtime:usageLimitGate.notOffered",
     "runtime:usageLimitGate.reached",
@@ -146,6 +154,7 @@ struct State {
     plan: PlanContinuation,
     budget: ContextBudget,
     gate: crate::usage_limit_gate::UsageLimitGate,
+    start_retry: crate::start_retry::RoutineStartRetry,
 }
 
 impl Default for RuntimeService {
@@ -230,7 +239,7 @@ fn phase_name(phase: Phase) -> &'static str {
 
 impl RuntimeService {
     pub fn new() -> Self {
-        Self { state: Mutex::new(State { plan: PlanContinuation::new(AGENT_SERVICE_CONTINUATION_LIMIT), budget: ContextBudget::new(), gate: crate::usage_limit_gate::UsageLimitGate::new() }) }
+        Self { state: Mutex::new(State { plan: PlanContinuation::new(AGENT_SERVICE_CONTINUATION_LIMIT), budget: ContextBudget::new(), gate: crate::usage_limit_gate::UsageLimitGate::new(), start_retry: crate::start_retry::RoutineStartRetry::new() }) }
     }
 
     /// Run one `runtime:*` request. `method` may include the `runtime:` prefix.
@@ -244,6 +253,7 @@ impl RuntimeService {
             "planContinuation" => plan_call(&mut state.plan, name, params),
             "contextBudget" => budget_call(&mut state.budget, name, params),
             "usage" => usage_call(name, params),
+            "startRetry" => crate::start_retry::call(&mut state.start_retry, name, params),
             "usageLimitGate" => crate::usage_limit_gate::call(&mut state.gate, name, params),
             "queues" => crate::queues::call(name, params),
             "waits" => crate::waits::call(name, params),

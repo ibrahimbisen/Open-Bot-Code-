@@ -305,6 +305,15 @@ export class RustRuntime {
       this.#call<{ effects: UsageGateEffect[]; result: R }>(`usageLimitGate.${name}`, params),
   };
 
+  /** `RoutineStartRetry` with an injected clock (crates/runtime/src/start_retry.rs): answers `{ retries, result }`. */
+  readonly startRetry = {
+    call: <R = unknown>(name: string, params: Record<string, unknown>) =>
+      this.#call<{ retries: { deliveryId: string; agentId: string; provider: string }[]; result: R }>(
+        `startRetry.${name}`,
+        params,
+      ),
+  };
+
   readonly usage = {
     estimateCost: (args: {
       provider: string;
