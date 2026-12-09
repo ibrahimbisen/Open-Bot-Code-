@@ -149,25 +149,36 @@ export function rustBudget(rust: RustRuntime): BudgetPort {
   const shadow = new ContextBudgetState();
   const mirror = typeScriptBudget(shadow);
   let inFlight = 0;
+  // Restart handling: `epoch` changes at every restart of the sidecar, `down` is true while it is away.
+  let epoch = 0;
+  let down = false;
   // One call at a time, in the order of the Effects: the sidecar may run requests side by side.
   let tail: Promise<unknown> = Promise.resolve();
 
   // `expected` applies the write to the shadow at send time (when the Effect runs, before the request is queued).
+  // A write made before a restart is never sent to the new sidecar (it would be applied to state that was reset after
+  // the shadow took it) and never sent twice: it answers with what the shadow computed, which is what Rust would say.
   const send = <Result>(
-    expected: Effect.Effect<BudgetResult<unknown>>,
+    expected: Effect.Effect<BudgetResult<Result>>,
     call: () => Promise<BudgetReply<Result>>,
   ): Effect.Effect<BudgetResult<Result>> =>
     Effect.promise(() => {
       inFlight += 1;
-      Effect.runSync(expected);
+      const sentIn = epoch;
+      const fallback = Effect.runSync(expected);
       const next = tail.then(async () => {
         try {
+          if (sentIn !== epoch) return fallback;
           const reply = await call();
+          if (sentIn !== epoch) return fallback;
           for (const [threadId, view] of Object.entries(reply.views ?? {})) {
             if (view === null) views.delete(threadId);
             else views.set(threadId, view);
           }
           return { result: reply.result, errors: reply.errors };
+        } catch (error) {
+          if (sentIn !== epoch || down) return fallback;
+          throw error;
         } finally {
           inFlight -= 1;
         }
@@ -175,6 +186,18 @@ export function rustBudget(rust: RustRuntime): BudgetPort {
       tail = next.catch(() => undefined);
       return next;
     });
+  rust.onConnection((event) => {
+    if (event === "lost") {
+      down = true;
+      return;
+    }
+    // restarted: reset BOTH sides to the same fresh state. The reset is queued first in the new epoch.
+    epoch += 1;
+    down = false;
+    Effect.runSync(mirror.reset());
+    views.clear();
+    tail = tail.then(() => rust.budget.reset()).then(undefined, () => undefined);
+  });
   const view = (threadId: string) => views.get(threadId);
   const pending = () => inFlight > 0;
   const dropHolds = (threadIds: readonly string[]) => {

@@ -114,11 +114,34 @@ export interface TaskToolResponse {
   contentItems: { type: "inputText"; text: string }[];
 }
 
+export type ConnectionEvent = "lost" | "restarted";
+
 export class RustRuntime {
   readonly #rpc: RuntimeRpc;
+  readonly #connectionListeners = new Set<(event: ConnectionEvent) => void>();
+  #planLimit: number | null = null;
 
   constructor(rpc: RuntimeRpc) {
     this.#rpc = rpc;
+  }
+
+  /**
+   * The sidecar went away (`lost`) or came back after a restart (`restarted`). The state Rust owned is gone: the ports that
+   * keep a copy (`rustBudget`) reset it and their shadow to the same fresh state. `restarted` also re-runs `plan.init`
+   * with the last limit, so the plan chains start empty again, like a restart of the TypeScript process.
+   */
+  onConnection(listener: (event: ConnectionEvent) => void): () => void {
+    this.#connectionListeners.add(listener);
+    return () => this.#connectionListeners.delete(listener);
+  }
+
+  connectionLost(): void {
+    for (const listener of [...this.#connectionListeners]) listener("lost");
+  }
+
+  async restarted(): Promise<void> {
+    for (const listener of [...this.#connectionListeners]) listener("restarted");
+    if (this.#planLimit !== null) await this.plan.init(this.#planLimit);
   }
 
   async #call<Result>(method: string, params: Record<string, unknown> = {}): Promise<Result> {
@@ -127,7 +150,10 @@ export class RustRuntime {
 
   readonly plan = {
     /** Resets the chains. `limit` is the automatic continuation limit (agent-service uses 5). */
-    init: (limit: number): Promise<null> => this.#call("planContinuation.init", { limit }),
+    init: (limit: number): Promise<null> => {
+      this.#planLimit = limit;
+      return this.#call("planContinuation.init", { limit });
+    },
     consider: (input: ConsiderParams): Promise<Considered> => this.#call("planContinuation.consider", { ...input }),
     afterFinishCheck: (agentId: string, taskId: string | null, gap: string): Promise<AfterFinishCheck> =>
       this.#call("planContinuation.afterFinishCheck", { agentId, taskId, gap }),
@@ -423,9 +449,25 @@ export class RustRuntime {
  * Call once at start; keep the answer for the whole session (see the note at the top).
  */
 export function createRustRuntime(
-  client: (RuntimeRpc & { readonly status: string }) | null | undefined,
+  client:
+    | (RuntimeRpc & { readonly status: string; onStatus?: (listener: (status: string) => void) => unknown })
+    | null
+    | undefined,
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): RustRuntime | null {
   if (!rustRuntimeEnabled(env) || !client || client.status !== "ready") return null;
-  return new RustRuntime(client);
+  const runtime = new RustRuntime(client);
+  // After the first `ready`: any other status is a lost sidecar, the next `ready` is a restart (state is empty again).
+  let lost = false;
+  client.onStatus?.((status) => {
+    if (status === "ready") {
+      if (!lost) return;
+      lost = false;
+      void runtime.restarted().catch(() => undefined);
+    } else if (!lost) {
+      lost = true;
+      runtime.connectionLost();
+    }
+  });
+  return runtime;
 }

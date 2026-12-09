@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { type BudgetView, RustRuntime } from "../../main/rust-bridge/runtime";
+import { type BudgetView, createRustRuntime, RustRuntime } from "../../main/rust-bridge/runtime";
 import { ContextBudgetState } from "./context-budget";
 import { rustBudget, typeScriptBudget } from "./context-budget-port";
 import { ContextCompaction } from "./context-compaction";
@@ -284,5 +284,143 @@ describe("rustBudget", () => {
       expect(port.phase("t1")).toBe("idle");
       expect(port.generation("t1")).toBe(7);
     });
+  });
+});
+
+describe("sidecar restart", () => {
+  type Listener = (status: string) => void;
+  /** A fake sidecar that keeps the held threads in its own memory, like the real budget, and loses them when it dies. */
+  function restartable() {
+    const calls: string[] = [];
+    const listeners = new Set<Listener>();
+    const held = new Map<string, string>();
+    let alive = true;
+    let hold: { release(): void; reject(error: Error): void } | null = null;
+    let holdNext = false;
+    const viewOf = (threadId: string): BudgetView | null => {
+      const agent = held.get(threadId);
+      return agent === undefined
+        ? null
+        : {
+            phase: "requested",
+            turnId: null,
+            heldBy: agent,
+            usedPercent: 70,
+            usedTokens: 700,
+            inputCharacters: 2000,
+            generation: 1,
+          };
+    };
+    const client = {
+      status: "ready",
+      onStatus(listener: Listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      async request(method: string, params: { agentId?: string; threadId?: string }) {
+        if (!alive) throw new Error("sidecar is not ready");
+        calls.push(method);
+        if (method === "runtime:contextBudget.reserve") {
+          if (holdNext) {
+            holdNext = false;
+            await new Promise<void>((release, reject) => {
+              hold = { release, reject };
+            });
+          }
+          held.set(params.threadId ?? "", params.agentId ?? "");
+          return { result: true, errors: [], views: { [params.threadId ?? ""]: viewOf(params.threadId ?? "") } };
+        }
+        if (method === "runtime:contextBudget.reset") {
+          held.clear();
+          return { result: null, errors: [], views: {} };
+        }
+        return { result: null, errors: [], views: {} };
+      },
+    };
+    const status = (next: string) => {
+      for (const listener of listeners) listener(next);
+    };
+    return {
+      client,
+      calls,
+      held,
+      holdNextReserve: () => {
+        holdNext = true;
+      },
+      die: () => {
+        alive = false;
+        held.clear();
+        hold?.reject(new Error("sidecar exited"));
+        status("restarting");
+      },
+      revive: () => {
+        alive = true;
+        status("ready");
+      },
+    };
+  }
+  const reserve = (agentId: string, threadId: string) => ({
+    agentId,
+    threadId,
+    manual: true,
+    turnId: null,
+    hasReason: false,
+    client: { mode: "request", compactsOnDemand: false } as const,
+    rotatesSession: false,
+  });
+  const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 5));
+
+  it("resets Rust and the shadow to the same fresh state, re-runs plan.init, and keeps reads correct", async () => {
+    const fake = restartable();
+    const runtime = createRustRuntime(fake.client as never, { CODEBOT_RUST_RUNTIME: "1" });
+    if (!runtime) throw new Error("runtime expected");
+    const port = rustBudget(runtime);
+    await runtime.plan.init(5);
+    await Effect.runPromise(port.updateBudget("t1", 700, 1000));
+    await Effect.runPromise(port.reserve(reserve("a1", "t1")));
+    expect(port.heldThreads("a1")).toEqual(["t1"]);
+    expect(fake.held.get("t1")).toBe("a1");
+
+    fake.die();
+    await tick();
+    fake.revive();
+    await tick();
+
+    // both sides are fresh and agree
+    expect(fake.held.size).toBe(0);
+    expect(port.heldThreads("a1")).toEqual([]);
+    expect(port.requested("t1")).toBe(false);
+    expect(port.phase("t1")).toBeNull();
+    expect(fake.calls.filter((call) => call === "runtime:contextBudget.reset")).toHaveLength(1);
+    expect(fake.calls.filter((call) => call === "runtime:planContinuation.init")).toHaveLength(2);
+    // and they keep agreeing on the next writes
+    await Effect.runPromise(port.updateBudget("t1", 700, 1000));
+    await Effect.runPromise(port.reserve(reserve("a1", "t1")));
+    expect(port.heldThreads("a1")).toEqual(["t1"]);
+    expect(fake.held.get("t1")).toBe("a1");
+  });
+
+  it("answers a write that was in flight at the restart from the shadow, and sends it once", async () => {
+    const fake = restartable();
+    const runtime = createRustRuntime(fake.client as never, { CODEBOT_RUST_RUNTIME: "1" });
+    if (!runtime) throw new Error("runtime expected");
+    const port = rustBudget(runtime);
+    await Effect.runPromise(port.updateBudget("t1", 700, 1000));
+    fake.holdNextReserve();
+    const answers: boolean[] = [];
+    Effect.runFork(
+      Effect.tap(port.reserve(reserve("a1", "t1")), ({ result }) => Effect.sync(() => answers.push(result))),
+    );
+    expect(port.heldThreads("a1")).toEqual(["t1"]);
+    await Promise.resolve();
+    await Promise.resolve();
+    fake.die();
+    await tick();
+    fake.revive();
+    await tick();
+    expect(answers).toEqual([true]);
+    expect(fake.calls.filter((call) => call === "runtime:contextBudget.reserve")).toHaveLength(1);
+    expect(fake.held.size).toBe(0);
+    expect(port.heldThreads("a1")).toEqual([]);
   });
 });
