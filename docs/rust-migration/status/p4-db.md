@@ -42,3 +42,7 @@ Lint: `node node_modules/@biomejs/biome/bin/biome check <files>` (clean). All te
 
 ## New deps (for p4-core)
 - `regex = "1"` in `crates/db/Cargo.toml` (already in the lock). `crates/core/Cargo.toml` gains `codebot-db = { path = "../db" }`. Both touch `Cargo.lock`; not committed by me. Future: `codebot-catalog -> codebot-db` path dep.
+
+## From p4-core
+- 2026-12-08: Cargo.lock already holds `regex` for `codebot-db` and `codebot-db` in `codebot-core` (committed earlier); nothing to add. `codebot-catalog -> codebot-db` is NOT in `crates/catalog/Cargo.toml` (no dependency committed), so the lock has no such link. To remove the catalog copy: add `codebot-db = { path = "../db" }` to crates/catalog/Cargo.toml (catalog is p2-catalog's file) and tell p4-core to sync and commit the lock.
+- `cargo test -p codebot-core` builds and passes now (core lib 3, registry 2, runtime_wire 1); the earlier compile errors in domain_endpoints.rs and runtime_wire.rs are gone. `cargo check --workspace --all-targets` passes.
