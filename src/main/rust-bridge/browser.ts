@@ -47,6 +47,9 @@ export interface BrowserLaunchParams {
   proxyLoopback?: boolean;
   /** Where finished recordings go (default: the download folder). */
   recordingsDir?: string;
+  /** Close agent tabs that no agent used for this long (TS `AGENT_TAB_IDLE_CLOSE_MS` = 60000); the host sweeps every `sweepMs` (default 60000). Off when unset. */
+  idleCloseMs?: number;
+  sweepMs?: number;
   chromeRoot?: string;
   /** Download Chrome for Testing when it is not installed (pinned SHA-256). */
   download?: boolean;
@@ -133,6 +136,49 @@ export interface BrowserRecordingArtifact {
   stoppedReason: "requested" | "duration-limit" | "size-limit" | "tab-closed" | "error";
 }
 
+/** What `BrowserChallenge` in contracts carries (`status`, `target`, `next`). */
+export interface RustBrowserChallenge {
+  vendor: string;
+  status: "cleared" | "checking" | "click-once" | "needs-user" | "blocked";
+  waitedMs: number;
+  target?: { kind: "point"; x: number; y: number };
+  next: string;
+}
+
+export interface RustDetectedChallenge {
+  vendor: string;
+  kind: "non-interactive" | "interactive" | "block";
+  signal: string;
+  puzzle: boolean;
+  checkbox: { x: number; y: number } | null;
+}
+
+export interface BrowserChallengeParams {
+  /** Run the TS wait loop (polls a non-interactive check for up to 15 s) and describe the result. */
+  wait?: boolean;
+  /** Document counter of the tab (TS `tab.documents`): a new document resets the wait memory. */
+  document?: number;
+  /** Time left until the caller's deadline; polling stops when less than poll + reserve remains. */
+  remainingMs?: number;
+  reserveMs?: number;
+  /** TS `tab.secret`: no challenge is described. */
+  secret?: boolean;
+  /** TS `tab.httpSignIn`: report the HTTP sign-in challenge when no other one applies. */
+  httpSignIn?: boolean;
+}
+
+/** Tab owner and limits (TS `ownerThreadId`, `ownerAgentId`, `browserTabLimit`). All optional: no owner means "not an agent tab". */
+export interface BrowserOpenTabOptions {
+  ownerThreadId?: string;
+  ownerAgentId?: string;
+  userOpened?: boolean;
+  privateSession?: boolean;
+  /** Agent tab limit (`browserTabLimitStore.get().limit`, default 25). */
+  agentTabLimit?: number;
+  /** Tabs per owner (`INPUT_LIMITS.browserTabs`, default 25). */
+  tabLimit?: number;
+}
+
 export interface TargetCandidateText {
   tag: string;
   text: string;
@@ -214,8 +260,8 @@ export class RustBrowserHost {
   tabs(): Promise<{ tabId: string; url: string; title: string; openerId: string | null }[]> {
     return this.call("tabs");
   }
-  openTab(url = "about:blank"): Promise<{ tabId: string }> {
-    return this.call("openTab", { url });
+  openTab(url = "about:blank", options: BrowserOpenTabOptions = {}): Promise<{ tabId: string }> {
+    return this.call("openTab", { url, ...options });
   }
   closeTab(tabId: string): Promise<{ ok: true }> {
     return this.call("closeTab", { tabId });
@@ -292,6 +338,48 @@ export class RustBrowserHost {
   }
   recordingActive(tabId: string): Promise<{ recording: boolean }> {
     return this.call("recordingActive", { tabId });
+  }
+  /** Challenge (CAPTCHA, bot check, block page) on the page now; with `wait` also the TS wait loop and the model-facing text. */
+  challenge(
+    tabId: string,
+    params: BrowserChallengeParams = {},
+  ): Promise<{ detected: RustDetectedChallenge | null; challenge: RustBrowserChallenge | null }> {
+    return this.call("challenge", { tabId, ...params });
+  }
+  /** The user took over this tab: a check that is still there afterwards is reported as a block. */
+  challengeTakeover(tabId: string): Promise<{ ok: true }> {
+    return this.call("challengeTakeover", { tabId });
+  }
+  /** Caller state for the limits: running control sessions (`tabId: null` = the owner's tabs) and running thread ids. */
+  tabsControl(
+    sessions: { tabId: string | null; threadId: string }[],
+    runningThreadIds: string[],
+  ): Promise<{ ok: true }> {
+    return this.call("tabsControl", { sessions, runningThreadIds });
+  }
+  /** `held` = shown to the user, busy, signing in, take-over sign-in or teach recording: such a tab is never closed. */
+  tabsHold(tabId: string, held: boolean): Promise<{ ok: true }> {
+    return this.call("tabsHold", { tabId, held });
+  }
+  /** A tool used the tab (TS `tab.lastUsedAt = now`). */
+  tabsTouch(tabId: string): Promise<{ ok: true }> {
+    return this.call("tabsTouch", { tabId });
+  }
+  tabsShare(tabId: string, threadId: string): Promise<{ ok: true }> {
+    return this.call("tabsShare", { tabId, threadId });
+  }
+  tabsSweep(idleCloseMs?: number): Promise<{ closed: string[] }> {
+    return this.call("tabsSweep", idleCloseMs === undefined ? {} : { idleCloseMs });
+  }
+  /** The user changed the agent tab limit (TS `applyAgentTabLimit`). */
+  tabsApplyLimit(agentTabLimit: number): Promise<{ closed: string[] }> {
+    return this.call("tabsApplyLimit", { agentTabLimit });
+  }
+  /** Why a tab is gone: the exact TS message, or `message: null` when the host does not know the tab. */
+  tabsClosedNote(
+    tabId: string,
+  ): Promise<{ message: string | null; ownerThreadId: string | null; ownerAgentId: string | null }> {
+    return this.call("tabsClosedNote", { tabId });
   }
   relayFailure(): Promise<{ failure: "unreachable" | "signIn" | "address" | null }> {
     return this.call("relayFailure");

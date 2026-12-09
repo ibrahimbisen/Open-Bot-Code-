@@ -47,4 +47,32 @@ describe("rust browser host adapter", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it.skipIf(!built || !hasChrome)("limits agent tabs, closes the least used and explains why", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "cb-browser-ts-"));
+    const host = new RustBrowserHost(binary);
+    try {
+      await host.launch({ profile: join(dir, "profile"), chromeRoot });
+      const owner = { ownerThreadId: "t1", ownerAgentId: "a1", agentTabLimit: 2 };
+      const first = await host.openTab("about:blank", owner);
+      const second = await host.openTab("about:blank", owner);
+      await host.openTab("about:blank", owner);
+      const ids = (await host.tabs()).map((tab) => tab.tabId);
+      expect(ids).not.toContain(first.tabId);
+      expect(ids).toContain(second.tabId);
+      const note = await host.tabsClosedNote(first.tabId);
+      expect(note.message).toContain(
+        `Browser tab ${first.tabId} is closed: the browser tab limit for agents was reached`,
+      );
+      await expect(host.openTab("about:blank", { ...owner, tabLimit: 2 })).rejects.toThrow(
+        "The browser can have up to 2 open tabs.",
+      );
+      const none = await host.challenge(second.tabId);
+      expect(none.challenge).toBeNull();
+      await host.closeBrowser();
+    } finally {
+      host.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

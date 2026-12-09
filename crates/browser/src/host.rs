@@ -10,6 +10,8 @@ use crate::{
     relay::{self, Relay},
     screencast::{Frame, Screencast, ScreencastOpts},
     snapshot::{self, SemanticTarget},
+    challenge::{self, TabChallenge},
+    tablimits::{self, ControlSession, TabLimits, TabMeta},
     tab::{
         ActionOutcome, Browser, BrowserEvent, BrowserOpts, DialogPolicy, ImageFormat, Tab,
         WaitUntil,
@@ -26,6 +28,7 @@ use std::{
     },
     time::Duration,
 };
+use std::sync::Mutex as StdMutex;
 use tokio::sync::{Mutex, broadcast, mpsc};
 
 /// One running screencast of a tab, shared by the pane (events) and the recorder (frames).
@@ -43,6 +46,26 @@ pub struct Host {
     out: mpsc::Sender<Value>,
     forwarder: Mutex<Option<tokio::task::JoinHandle<()>>>,
     relay: Mutex<Option<Relay>>,
+    /// Tab bookkeeping for the per-agent limits and the idle close (std mutex: never held across an await).
+    limits: Arc<StdMutex<TabLimits>>,
+    /// Running control sessions and running threads, pushed by the caller with `tabsControl`.
+    control: Arc<StdMutex<Control>>,
+    challenges: Mutex<HashMap<String, TabChallenge>>,
+    sweeper: Mutex<Option<tokio::task::JoinHandle<()>>>,
+}
+
+#[derive(Default)]
+struct Control {
+    sessions: Vec<ControlSession>,
+    running: std::collections::HashSet<String>,
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+fn opt(p: &Value, k: &str) -> Option<String> {
+    p[k].as_str().filter(|v| !v.is_empty()).map(String::from)
 }
 
 /// Event line: `{"event":"browser","payload":{"kind":"tab.created",...}}` (same shape as the remote host).
@@ -70,6 +93,11 @@ fn outcome(o: ActionOutcome) -> Value {
     }
 }
 
+fn detected_json(d: &challenge::Detected) -> Value {
+    json!({"vendor": d.vendor, "kind": d.kind.as_str(), "signal": d.signal, "puzzle": d.puzzle,
+           "checkbox": d.checkbox.map(|c| json!({"x": challenge::num(c.x), "y": challenge::num(c.y)}))})
+}
+
 fn button(p: &Value) -> Button {
     match p["button"].as_str() {
         Some("right") => Button::Right,
@@ -88,6 +116,10 @@ impl Host {
             out,
             forwarder: Mutex::new(None),
             relay: Mutex::new(None),
+            limits: Arc::default(),
+            control: Arc::default(),
+            challenges: Mutex::default(),
+            sweeper: Mutex::new(None),
         })
     }
 
@@ -106,6 +138,46 @@ impl Host {
         let t = self.browser().await?.attach(id).await?;
         self.tabs.lock().await.insert(id.into(), t.clone());
         Ok(t)
+    }
+
+    /// Close one tab and drop everything the host keeps for it. A tab that is already gone is fine.
+    async fn close_by_id(&self, id: &str) -> Res<()> {
+        let t = self.tab(&json!({"tabId": id})).await?;
+        let id = t.target_id().to_string();
+        if let Some(r) = self.recorder.lock().await.clone() {
+            r.discard(&id).await;
+        }
+        if let Some(f) = self.feeds.lock().await.remove(&id) {
+            f.cast.stop().await;
+        }
+        self.tabs.lock().await.remove(&id);
+        self.challenges.lock().await.remove(&id);
+        self.limits.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+        t.close().await?;
+        Ok(())
+    }
+
+    /// Close tabs the limits chose; one that fails to close is logged and skipped (TS: `Effect.ignore`).
+    async fn close_chosen(&self, ids: &[String]) {
+        for id in ids {
+            if let Err(e) = self.close_by_id(id).await {
+                eprintln!("browser: unable to close a free tab: {e}");
+            }
+        }
+    }
+
+    fn sessions(&self) -> (Vec<ControlSession>, std::collections::HashSet<String>) {
+        let c = self.control.lock().unwrap_or_else(|e| e.into_inner());
+        (c.sessions.clone(), c.running.clone())
+    }
+
+    /// One idle sweep (`#closeIdleAgentTabs`): returns the closed family heads.
+    async fn sweep_idle(&self, idle_ms: Option<u64>, now: u64) -> Vec<String> {
+        let (sessions, _) = self.sessions();
+        let mut chosen = vec![];
+        let heads = self.limits.lock().unwrap_or_else(|e| e.into_inner()).close_idle(idle_ms, &sessions, now, &mut |id| chosen.push(id.to_string()));
+        self.close_chosen(&chosen).await;
+        heads
     }
 
     async fn recorder(&self) -> Res<Recorder> {
@@ -222,9 +294,39 @@ impl Host {
                     _ => DialogPolicy::Manual,
                 };
                 let b = Browser::launch(BrowserOpts { exe, profile, launch, download_dir: p["downloadDir"].as_str().map(Into::into), dialog_policy: policy, proxy_sign_in }).await?;
-                let (mut rx, out) = (b.events(), self.out.clone());
+                let (mut rx, out, limits) = (b.events(), self.out.clone(), self.limits.clone());
                 let fwd = tokio::spawn(async move {
                     while let Ok(e) = rx.recv().await {
+                        // Tab bookkeeping: a popup joins the family (and the owner) of the tab that opened it;
+                        // a tab that closes on its own (`window.close()`) is remembered with its reason.
+                        match &e {
+                            BrowserEvent::TabCreated(t) => {
+                                if let Some(opener) = t.opener_id.as_deref() {
+                                    let mut l = limits.lock().unwrap_or_else(|e| e.into_inner());
+                                    let known = l.get_mut(&t.target_id).is_some();
+                                    let parent = l.get_mut(opener).map(|m| m.clone());
+                                    if let (false, Some(parent)) = (known, parent) {
+                                        l.insert(TabMeta {
+                                            id: t.target_id.clone(),
+                                            popup_parent: Some(opener.to_string()),
+                                            opener: Some(opener.to_string()),
+                                            last_used_at: now_ms(),
+                                            held: false,
+                                            closing: false,
+                                            ..parent
+                                        });
+                                    }
+                                }
+                            }
+                            BrowserEvent::TabClosed { target_id } | BrowserEvent::TabCrashed { target_id } => {
+                                let mut l = limits.lock().unwrap_or_else(|e| e.into_inner());
+                                if matches!(e, BrowserEvent::TabClosed { .. }) {
+                                    l.note_page_closed(target_id);
+                                }
+                                l.remove(target_id);
+                            }
+                            _ => {}
+                        }
                         let ev = match e {
                             BrowserEvent::TabCreated(t) => ("tab.created", json!({"tabId": t.target_id, "url": t.url, "title": t.title, "openerId": t.opener_id})),
                             BrowserEvent::TabUpdated(t) => ("tab.updated", json!({"tabId": t.target_id, "url": t.url, "title": t.title})),
@@ -241,6 +343,18 @@ impl Host {
                     }
                 });
                 *self.forwarder.lock().await = Some(fwd);
+                // Idle close of agent tabs (TS: a 60 s sweep, tabs unused for `idleCloseMs`; off unless asked for).
+                if let Some(idle) = p["idleCloseMs"].as_u64() {
+                    let host = Arc::downgrade(self);
+                    let every = Duration::from_millis(p["sweepMs"].as_u64().unwrap_or(60_000).max(10));
+                    *self.sweeper.lock().await = Some(tokio::spawn(async move {
+                        loop {
+                            tokio::time::sleep(every).await;
+                            let Some(h) = host.upgrade() else { break };
+                            h.sweep_idle(Some(idle), now_ms()).await;
+                        }
+                    }));
+                }
                 let v = b.version().await.unwrap_or_default();
                 let recordings = p["recordingsDir"].as_str().map(PathBuf::from).or_else(|| p["downloadDir"].as_str().map(PathBuf::from)).unwrap_or_else(|| std::env::temp_dir().join("codebot-recordings"));
                 let out2 = self.out.clone();
@@ -252,22 +366,141 @@ impl Host {
             }
             "tabs" => Ok(json!(self.browser().await?.tabs().iter().map(|t| json!({"tabId": t.target_id, "url": t.url, "title": t.title, "openerId": t.opener_id})).collect::<Vec<_>>())),
             "openTab" => {
+                // Agent tabs (an owner is named) stay inside the limits: the least recently used free tab makes room,
+                // or the call fails with the TS message. Tabs of the user or a private session are not counted.
+                let owner_thread = opt(&p, "ownerThreadId");
+                let owner_agent = opt(&p, "ownerAgentId");
+                let user_opened = p["userOpened"] == json!(true);
+                let private_session = p["privateSession"] == json!(true);
+                let agent_owned = !private_session && !user_opened && (owner_thread.is_some() || owner_agent.is_some());
+                let tab_limit = p["tabLimit"].as_u64().map(|v| v as usize).unwrap_or(tablimits::DEFAULT_TAB_LIMIT);
+                let agent_limit = p["agentTabLimit"].as_u64().map(|v| v as usize).unwrap_or(tablimits::DEFAULT_TAB_LIMIT);
+                if agent_owned {
+                    let (sessions, running) = self.sessions();
+                    let mut chosen = vec![];
+                    let room = self.limits.lock().unwrap_or_else(|e| e.into_inner()).make_room(
+                        owner_thread.as_deref(),
+                        owner_agent.as_deref(),
+                        agent_limit,
+                        &sessions,
+                        p["nowMs"].as_u64().unwrap_or_else(now_ms),
+                        &|t| running.contains(t),
+                        &mut |id| chosen.push(id.to_string()),
+                    );
+                    self.close_chosen(&chosen).await;
+                    room.map_err(|e| e.message())?;
+                }
+                if !self.limits.lock().unwrap_or_else(|e| e.into_inner()).has_tab_capacity(owner_thread.as_deref(), owner_agent.as_deref(), tab_limit) {
+                    return err(tablimits::tab_limit_message(tab_limit));
+                }
                 let t = self.browser().await?.open_tab(p["url"].as_str().unwrap_or("about:blank")).await?;
                 let id = t.target_id().to_string();
                 self.tabs.lock().await.insert(id.clone(), t);
+                let mut l = self.limits.lock().unwrap_or_else(|e| e.into_inner());
+                let mut meta = l.get_mut(&id).map(|m| m.clone()).unwrap_or_default();
+                meta.id = id.clone();
+                meta.owner_thread = owner_thread;
+                meta.owner_agent = owner_agent;
+                meta.user_opened = user_opened;
+                meta.private_session = private_session;
+                meta.last_used_at = p["nowMs"].as_u64().unwrap_or_else(now_ms);
+                l.insert(meta);
                 Ok(json!({"tabId": id}))
             }
             "closeTab" => {
+                let id = need(&p, "tabId")?.to_string();
+                self.close_by_id(&id).await?;
+                Ok(json!({"ok": true}))
+            }
+            // Caller state the limits need: running control sessions `[{tabId|null, threadId}]` and running thread ids.
+            "tabsControl" => {
+                let mut c = self.control.lock().unwrap_or_else(|e| e.into_inner());
+                c.sessions = p["sessions"].as_array().map(|a| a.iter().filter_map(|v| Some(ControlSession { tab_id: opt(v, "tabId"), thread_id: opt(v, "threadId")? })).collect()).unwrap_or_default();
+                c.running = p["runningThreadIds"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
+                Ok(json!({"ok": true}))
+            }
+            // `held`: shown to the user, busy, signing in, take-over sign-in or teach recording (never closed while true).
+            "tabsHold" => {
+                let mut l = self.limits.lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(t) = l.get_mut(need(&p, "tabId")?) {
+                    t.held = p["held"] == json!(true);
+                }
+                Ok(json!({"ok": true}))
+            }
+            "tabsTouch" => {
+                self.limits.lock().unwrap_or_else(|e| e.into_inner()).touch(need(&p, "tabId")?, p["nowMs"].as_u64().unwrap_or_else(now_ms));
+                Ok(json!({"ok": true}))
+            }
+            "tabsShare" => {
+                let mut l = self.limits.lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(t) = l.get_mut(need(&p, "tabId")?) {
+                    t.shared_threads.insert(need(&p, "threadId")?.to_string());
+                }
+                Ok(json!({"ok": true}))
+            }
+            "tabsSweep" => {
+                let idle = p["idleCloseMs"].as_u64().or(Some(tablimits::AGENT_TAB_IDLE_CLOSE_MS));
+                let closed = self.sweep_idle(idle, p["nowMs"].as_u64().unwrap_or_else(now_ms)).await;
+                Ok(json!({"closed": closed}))
+            }
+            "tabsApplyLimit" => {
+                let (sessions, running) = self.sessions();
+                let mut chosen = vec![];
+                let closed = self.limits.lock().unwrap_or_else(|e| e.into_inner()).apply_limit(
+                    p["agentTabLimit"].as_u64().map(|v| v as usize).unwrap_or(tablimits::DEFAULT_TAB_LIMIT),
+                    &sessions,
+                    p["nowMs"].as_u64().unwrap_or_else(now_ms),
+                    &|t| running.contains(t),
+                    &mut |id| chosen.push(id.to_string()),
+                );
+                self.close_chosen(&chosen).await;
+                Ok(json!({"closed": closed}))
+            }
+            // Why a tab is gone (`#requireToolTab`): `{message}` or `{message:null}`.
+            "tabsClosedNote" => {
+                let id = need(&p, "tabId")?;
+                let l = self.limits.lock().unwrap_or_else(|e| e.into_inner());
+                Ok(json!({"message": l.closed_note(id).map(|n| tablimits::closed_tab_error(n.reason, id)), "ownerThreadId": l.closed_note(id).and_then(|n| n.owner_thread.clone()), "ownerAgentId": l.closed_note(id).and_then(|n| n.owner_agent.clone())}))
+            }
+            "tabsList" => {
+                let l = self.limits.lock().unwrap_or_else(|e| e.into_inner());
+                Ok(json!({"agentTabs": l.agent_tab_count(), "tabs": l.len()}))
+            }
+            // Challenge detection: the check on the page now, and (`wait:true`) the TS wait loop that polls non-interactive checks.
+            "challenge" => {
                 let t = self.tab(&p).await?;
                 let id = t.target_id().to_string();
-                if let Some(r) = self.recorder.lock().await.clone() {
-                    r.discard(&id).await;
+                let frames: Vec<String> = vec![];
+                let first = challenge::detect(&t, &frames).await;
+                if p["wait"] != json!(true) {
+                    return Ok(json!({"detected": first.as_ref().map(detected_json), "challenge": challenge::describe(first.as_ref(), None, 0, false, None, false)}));
                 }
-                if let Some(f) = self.feeds.lock().await.remove(&id) {
-                    f.cast.stop().await;
-                }
-                self.tabs.lock().await.remove(&id);
-                t.close().await?;
+                let url = t.url().await.unwrap_or_default();
+                let mut st = self.challenges.lock().await.remove(&id).unwrap_or_default();
+                let stop = || false;
+                let ctx = challenge::WaitCtx {
+                    document: p["document"].as_u64().unwrap_or(0),
+                    remaining: p["remainingMs"].as_u64().map(Duration::from_millis),
+                    reserve: Duration::from_millis(p["reserveMs"].as_u64().unwrap_or(500)),
+                    stop: &stop,
+                    secret: p["secret"] == json!(true),
+                    http_sign_in: p["httpSignIn"] == json!(true),
+                    url: &url,
+                };
+                let (out, last) = challenge::wait_and_describe(&mut st, ctx, (first.clone(), first), || {
+                    let (t, frames) = (t.clone(), frames.clone());
+                    async move {
+                        let d = challenge::detect(&t, &frames).await;
+                        Ok((d.clone(), d))
+                    }
+                })
+                .await;
+                self.challenges.lock().await.insert(id, st);
+                Ok(json!({"detected": last.as_ref().map(detected_json), "challenge": out}))
+            }
+            // The user took over a tab that shows a check: if it is still there afterwards, it is a block.
+            "challengeTakeover" => {
+                self.challenges.lock().await.entry(need(&p, "tabId")?.to_string()).or_default().note_takeover();
                 Ok(json!({"ok": true}))
             }
             "activateTab" => {
@@ -441,6 +674,9 @@ impl Host {
 
     /// Stop screencasts, the event forwarder, then the browser (process tree included).
     pub async fn shutdown(&self) {
+        if let Some(h) = self.sweeper.lock().await.take() {
+            h.abort();
+        }
         if let Some(r) = self.recorder.lock().await.take() {
             r.destroy().await;
         }

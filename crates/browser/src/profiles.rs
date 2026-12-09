@@ -93,7 +93,7 @@ impl ProxyScheme {
             Self::Https => 443,
         }
     }
-    fn parse(s: &str) -> Option<Self> {
+    pub fn parse(s: &str) -> Option<Self> {
         match s {
             "socks5" => Some(Self::Socks5),
             "http" => Some(Self::Http),

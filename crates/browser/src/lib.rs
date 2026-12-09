@@ -7,6 +7,7 @@
 
 pub mod actions;
 pub mod cdp;
+pub mod challenge;
 pub mod download;
 pub mod host;
 pub mod input;
@@ -21,6 +22,8 @@ pub mod screencast;
 pub mod scrub;
 pub mod settle;
 pub mod snapshot;
+pub mod stores;
+pub mod tablimits;
 pub mod tab;
 pub mod text;
 
