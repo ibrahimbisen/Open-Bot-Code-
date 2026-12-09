@@ -169,3 +169,27 @@ fn transaction_commit_and_rollback() {
     assert_eq!(rt.store.tx_log, ["begin", "commit", "begin", "rollback"]);
     assert!(rt.take_events().is_empty());
 }
+
+#[test]
+fn nested_transaction_commit_effects_wait_for_the_outer_one() {
+    let mut rt = runtime();
+    let outer = rt.begin_transaction("ag", None).unwrap();
+    let inner = rt.begin_transaction("ag", None).unwrap();
+    rt.end_transaction(inner, true).unwrap();
+    assert!(rt.take_events().is_empty(), "nothing is published before the outer commit");
+    assert_eq!(rt.store.tx_log, ["begin"]);
+    rt.end_transaction(outer, true).unwrap();
+    assert_eq!(rt.store.tx_log, ["begin", "commit"]);
+    assert_eq!(rt.take_events().len(), 2, "the queued inner publish, then the outer one");
+}
+
+#[test]
+fn nested_commit_is_dropped_when_the_outer_transaction_rolls_back() {
+    let mut rt = runtime();
+    let outer = rt.begin_transaction("ag", None).unwrap();
+    let inner = rt.begin_transaction("ag", None).unwrap();
+    rt.end_transaction(inner, true).unwrap();
+    rt.end_transaction(outer, false).unwrap();
+    assert_eq!(rt.store.tx_log, ["begin", "rollback"]);
+    assert!(rt.take_events().is_empty());
+}

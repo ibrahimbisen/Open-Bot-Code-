@@ -8,8 +8,8 @@
 //! Differences from the TS, by design: snapshots are values owned by the runtime, so a caller changes the live one through
 //! [`ConversationRuntime::edit_snapshot`] and then emits it by [`Target`]; a snapshot built elsewhere is emitted with
 //! [`ConversationRuntime::emit_detached`] (the TS identity check `cached.snapshot === snapshot` is false for it). An evicted
-//! snapshot is reloaded from storage (no `WeakRef`). Nested transactions run their commit effects at once instead of
-//! queueing them on the outer transaction. The "sent again with no stored change" warning counter is not kept (it only logs).
+//! snapshot is reloaded from storage (no `WeakRef`). Nested transactions queue their commit and rollback effects on the
+//! outer transaction, as the TS `withDatabaseTransaction` does. The "sent again with no stored change" warning counter is not kept (it only logs).
 
 use crate::conversation_order::sort_conversation_messages;
 use crate::snapshot_cache::{Cached, DEFAULT_LIMITS, Limits, SnapshotCache, active_turn_id, content_signature, message_signature, messages_of};
@@ -61,10 +61,28 @@ pub struct Transaction {
     pub snapshot: Value,
 }
 
+/// What a transaction does after the database commit or rollback (`onCommit` / `onRollback` of `withDatabaseTransaction`).
+enum Effect {
+    Publish { agent_id: String, side: bool, snapshot: Value },
+    Restore { agent_id: String, previous_agent: Option<AgentThreadInfo>, previous_snapshot: Option<Value> },
+}
+
+/// The effects the outermost transaction owns (`TransactionScope`); nested transactions queue theirs here.
+#[derive(Default)]
+struct Scope {
+    rollback: Vec<Effect>,
+    commit: Vec<Effect>,
+}
+
 struct Pending {
     agent_id: String,
     side_thread: Option<String>,
+    /// The database was already in a transaction when this one began.
     nested: bool,
+    /// An outer transaction of this runtime owns the scope.
+    owned: bool,
+    rollback_mark: usize,
+    commit_mark: usize,
     previous_agent: Option<AgentThreadInfo>,
     previous_snapshot: Option<Value>,
 }
@@ -81,6 +99,7 @@ pub struct ConversationRuntime<S: ConversationStore> {
     publishes: u64,
     events: Vec<Value>,
     pending: Vec<Pending>,
+    scope: Option<Scope>,
 }
 
 fn s_of<'a>(v: &'a Value, k: &str) -> Option<&'a str> {
@@ -115,6 +134,7 @@ impl<S: ConversationStore> ConversationRuntime<S> {
             publishes: 0,
             events: Vec::new(),
             pending: Vec::new(),
+            scope: None,
         }
     }
 
@@ -627,8 +647,11 @@ impl<S: ConversationStore> ConversationRuntime<S> {
             None => None,
         };
         let nested = self.store.in_transaction();
+        let owned = nested && self.scope.is_some();
+        let (rollback_mark, commit_mark) = self.scope.as_ref().map_or((0, 0), |sc| (sc.rollback.len(), sc.commit.len()));
         if !nested {
             self.store.begin_transaction()?;
+            self.scope = Some(Scope::default());
         }
         let opened = (|| -> Res<Transaction> {
             match side_thread {
@@ -643,53 +666,100 @@ impl<S: ConversationStore> ConversationRuntime<S> {
         })();
         match opened {
             Ok(tx) => {
-                self.pending.push(Pending { agent_id: agent_id.to_string(), side_thread: side_thread.map(str::to_string), nested, previous_agent, previous_snapshot });
+                self.pending.push(Pending { agent_id: agent_id.to_string(), side_thread: side_thread.map(str::to_string), nested, owned, rollback_mark, commit_mark, previous_agent, previous_snapshot });
                 Ok(tx)
             }
             Err(e) => {
-                if !nested {
-                    self.store.rollback_transaction();
-                }
+                self.pending.push(Pending { agent_id: agent_id.to_string(), side_thread: side_thread.map(str::to_string), nested, owned, rollback_mark, commit_mark, previous_agent, previous_snapshot });
+                self.fail(None);
                 Err(e)
             }
         }
     }
 
-    /// Commits (`ok`: the snapshot is stored and published) or rolls back (the earlier state is restored).
-    pub fn end_transaction(&mut self, tx: Transaction, ok: bool) -> Res<()> {
-        let Some(p) = self.pending.pop() else { return Err("no open transaction".into()) };
-        if ok {
-            if !p.nested {
-                self.store.commit_transaction()?;
+    fn run_effect(&mut self, effect: Effect) -> Res<()> {
+        match effect {
+            Effect::Publish { agent_id, side, mut snapshot } => {
+                if side {
+                    self.set_snapshot(&agent_id, &snapshot);
+                } else {
+                    self.cache.keep_agent(&agent_id, &snapshot, None);
+                }
+                let signature = content_signature(&snapshot);
+                self.publish_inner(&mut snapshot, Some(&signature)).map(|_| ())
             }
-            let mut published = tx.snapshot;
-            if p.side_thread.is_none() {
-                self.cache.keep_agent(&p.agent_id, &published, None);
-            } else {
-                self.set_snapshot_internal(&p.agent_id, &published);
-            }
-            let signature = content_signature(&published);
-            self.publish_inner(&mut published, Some(&signature)).map(|_| ())
-        } else {
-            if !p.nested {
-                self.store.rollback_transaction();
-            }
-            if p.side_thread.is_none() {
-                if let Some(prev) = &p.previous_agent
+            Effect::Restore { agent_id, previous_agent, previous_snapshot } => {
+                if let Some(prev) = &previous_agent
                     && prev.thread_id.is_none()
                 {
-                    self.store.restore_thread_identity(&p.agent_id, None, &prev.updated_at)?;
+                    self.store.restore_thread_identity(&agent_id, None, &prev.updated_at)?;
                 }
-                match &p.previous_snapshot {
-                    Some(prev) => self.cache.keep_agent(&p.agent_id, prev, None),
-                    None => self.cache.remove_agent(&p.agent_id),
+                match &previous_snapshot {
+                    Some(prev) => self.cache.keep_agent(&agent_id, prev, None),
+                    None => self.cache.remove_agent(&agent_id),
                 }
+                Ok(())
             }
-            Ok(())
         }
     }
 
-    fn set_snapshot_internal(&mut self, agent_id: &str, snapshot: &Value) {
-        self.set_snapshot(agent_id, snapshot);
+    /// The failure path: undo this transaction's queued effects, roll the database back when it is the outermost, then
+    /// restore the earlier state.
+    fn fail(&mut self, _tx: Option<Transaction>) {
+        let Some(p) = self.pending.pop() else { return };
+        if !p.nested {
+            self.store.rollback_transaction();
+            self.scope = None;
+        }
+        if let Some(sc) = self.scope.as_mut() {
+            sc.commit.truncate(p.commit_mark);
+        }
+        let restores: Vec<Effect> = self.scope.as_mut().map(|sc| sc.rollback.drain(p.rollback_mark.min(sc.rollback.len())..).rev().collect()).unwrap_or_default();
+        for e in restores {
+            let _ = self.run_effect(e);
+        }
+        if p.side_thread.is_none() {
+            let _ = self.run_effect(Effect::Restore { agent_id: p.agent_id, previous_agent: p.previous_agent, previous_snapshot: p.previous_snapshot });
+        }
+    }
+
+    /// Ends the innermost open transaction: `ok` commits (the snapshot is stored and published, at once for the outermost
+    /// or a nested one without an owner, queued on the outer transaction otherwise); not `ok` rolls back.
+    pub fn end_transaction(&mut self, tx: Transaction, ok: bool) -> Res<()> {
+        if !ok {
+            if self.pending.is_empty() {
+                return Err("no open transaction".into());
+            }
+            self.fail(Some(tx));
+            return Ok(());
+        }
+        let Some(p) = self.pending.pop() else { return Err("no open transaction".into()) };
+        let side = p.side_thread.is_some();
+        let publish = Effect::Publish { agent_id: p.agent_id.clone(), side, snapshot: tx.snapshot };
+        let restore = (!side).then(|| Effect::Restore { agent_id: p.agent_id.clone(), previous_agent: p.previous_agent.clone(), previous_snapshot: p.previous_snapshot.clone() });
+        if p.owned {
+            let sc = self.scope.as_mut().expect("owned scope");
+            if let Some(r) = restore {
+                sc.rollback.push(r);
+            }
+            sc.commit.push(publish);
+            return Ok(());
+        }
+        if p.nested {
+            return self.run_effect(publish);
+        }
+        self.store.commit_transaction()?;
+        let scope = self.scope.take().unwrap_or_default();
+        let mut failures: Vec<String> = Vec::new();
+        for effect in scope.commit.into_iter().chain(std::iter::once(publish)) {
+            if let Err(e) = self.run_effect(effect) {
+                failures.push(e);
+            }
+        }
+        match failures.len() {
+            0 => Ok(()),
+            1 => Err(failures.remove(0)),
+            _ => Err(format!("Commit effects failed: {}", failures.join("; "))),
+        }
     }
 }
