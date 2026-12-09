@@ -8,10 +8,15 @@
 pub mod actions;
 pub mod cdp;
 pub mod challenge;
+pub mod computer;
+pub mod consent;
 pub mod download;
 pub mod host;
+mod host_ext;
+pub mod identity;
 pub mod input;
 pub mod launch;
+pub mod location;
 pub mod pacing;
 pub mod pane;
 pub mod policy;

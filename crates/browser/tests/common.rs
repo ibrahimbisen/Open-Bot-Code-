@@ -189,3 +189,31 @@ pub async fn target_server() -> u16 {
     });
     port
 }
+
+/// A host in this process with a quiet event sink; the profile and downloads live in a temp folder.
+pub async fn host(tag: &str, extra: serde_json::Value) -> (std::sync::Arc<codebot_browser::host::Host>, PathBuf, tokio::sync::mpsc::Receiver<serde_json::Value>) {
+    let root = temp_dir(tag);
+    let (tx, rx) = tokio::sync::mpsc::channel(512);
+    let host = codebot_browser::host::Host::new(tx);
+    let mut p = serde_json::json!({"profile": root.join("profile"), "chromeRoot": chrome_root(), "downloadDir": root.join("dl")});
+    for (k, v) in extra.as_object().cloned().unwrap_or_default() {
+        p[k] = v;
+    }
+    host.handle("launch", p).await.unwrap();
+    (host, root, rx)
+}
+
+/// Poll `expression` in the tab until it is `true` (or the time is up).
+pub async fn wait_true(host: &std::sync::Arc<codebot_browser::host::Host>, tab: &str, expression: &str, ms: u64) -> bool {
+    let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+    loop {
+        let v = host.handle("eval", serde_json::json!({"tabId": tab, "expression": expression})).await;
+        if matches!(&v, Ok(v) if v["value"] == serde_json::json!(true)) {
+            return true;
+        }
+        if std::time::Instant::now() > end {
+            return false;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    }
+}

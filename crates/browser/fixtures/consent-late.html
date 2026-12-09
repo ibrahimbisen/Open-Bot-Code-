@@ -1,0 +1,18 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>consent</title></head>
+<body>
+<p>Article text.</p>
+<script>
+const label = decodeURIComponent(location.search.slice(1));
+setTimeout(() => {
+  const d = document.createElement("div");
+  d.setAttribute("role", "dialog");
+  d.textContent = "This site uses cookies. ";
+  const b = document.createElement("button");
+  b.textContent = label;
+  b.onclick = () => { window.clicked = true; document.title = "clicked"; };
+  d.appendChild(b);
+  document.body.appendChild(d);
+}, 800);
+</script>
+</body></html>

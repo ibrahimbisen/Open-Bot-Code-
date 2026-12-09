@@ -1,0 +1,194 @@
+[
+ {
+  "host": "example.com",
+  "ok": true
+ },
+ {
+  "host": "a",
+  "ok": true
+ },
+ {
+  "host": "a-b.c_d.e",
+  "ok": true
+ },
+ {
+  "host": "example.com.",
+  "ok": true
+ },
+ {
+  "host": "10.0.0.1",
+  "ok": true
+ },
+ {
+  "host": "::1",
+  "ok": true
+ },
+ {
+  "host": "fe80::1",
+  "ok": true
+ },
+ {
+  "host": "_x",
+  "ok": true
+ },
+ {
+  "host": "1.2.3",
+  "ok": true
+ },
+ {
+  "host": ".",
+  "ok": true
+ },
+ {
+  "host": "A.B",
+  "ok": true
+ },
+ {
+  "host": "",
+  "ok": false
+ },
+ {
+  "host": "-a.com",
+  "ok": false
+ },
+ {
+  "host": "a..b",
+  "ok": true
+ },
+ {
+  "host": ".a",
+  "ok": true
+ },
+ {
+  "host": "a b",
+  "ok": false
+ },
+ {
+  "host": "a/b",
+  "ok": false
+ },
+ {
+  "host": "ünï.com",
+  "ok": false
+ },
+ {
+  "host": "example.com..",
+  "ok": false
+ },
+ {
+  "host": "a.com:80",
+  "ok": false
+ },
+ {
+  "host": "[::1]",
+  "ok": false
+ },
+ {
+  "host": "g.com!",
+  "ok": false
+ },
+ {
+  "host": "abc.def",
+  "ok": true
+ },
+ {
+  "host": "deadbeef",
+  "ok": true
+ },
+ {
+  "host": "dead:beef::1",
+  "ok": true
+ },
+ {
+  "host": "xyz-.com",
+  "ok": true
+ },
+ {
+  "host": "a-.b",
+  "ok": true
+ },
+ {
+  "host": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ok": true
+ },
+ {
+  "host": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ok": true
+ },
+ {
+  "host": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ok": true
+ },
+ {
+  "host": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ok": false
+ },
+ {
+  "host": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "ok": true
+ },
+ {
+  "host": "1.2.3.4.5",
+  "ok": true
+ },
+ {
+  "host": "0x7f.1",
+  "ok": true
+ },
+ {
+  "host": "localhost",
+  "ok": true
+ },
+ {
+  "host": "LOCALHOST",
+  "ok": true
+ },
+ {
+  "host": "a_b",
+  "ok": true
+ },
+ {
+  "host": "-",
+  "ok": false
+ },
+ {
+  "host": "_",
+  "ok": true
+ },
+ {
+  "host": "a.-b",
+  "ok": false
+ },
+ {
+  "host": "a.b-",
+  "ok": true
+ },
+ {
+  "host": "1e3.com",
+  "ok": true
+ },
+ {
+  "host": "::ffff:1.2.3.4",
+  "ok": true
+ },
+ {
+  "host": "g::1",
+  "ok": false
+ },
+ {
+  "host": "12:34",
+  "ok": true
+ },
+ {
+  "host": "..",
+  "ok": true
+ },
+ {
+  "host": "a.",
+  "ok": true
+ },
+ {
+  "host": "a.b.",
+  "ok": true
+ }
+]

@@ -1,0 +1,6 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>consent</title></head>
+<body>
+<div style="position:fixed;bottom:0">We use cookies. <a id="l" href="https://example.invalid/reject">Reject all</a></div>
+<script>document.getElementById("l").onclick = (e) => { e.preventDefault(); window.clicked = true; document.title = "clicked"; };</script>
+</body></html>

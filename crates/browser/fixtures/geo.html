@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>geo</title></head>
+<body>
+<p>Where am I?</p>
+<script>
+window.results = [];
+window.start = () => {
+  navigator.geolocation.getCurrentPosition(
+    (p) => window.results.push({ ok: true, lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }),
+    (e) => window.results.push({ ok: false, code: e.code }),
+  );
+};
+</script>
+</body></html>

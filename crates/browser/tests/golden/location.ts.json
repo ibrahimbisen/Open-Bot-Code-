@@ -1,0 +1,4783 @@
+{
+ "ops": [
+  {
+   "op": "allowed",
+   "tab": "t1",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "navigated",
+   "tab": "t1",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "navigated",
+   "tab": "t4",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "allowed",
+   "tab": "t3",
+   "owner": "thread:c",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "forget",
+   "tab": "t3"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": false,
+   "always": "agent:a",
+   "bad": false
+  },
+  {
+   "op": "navigated",
+   "tab": "t1",
+   "origin": null
+  },
+  {
+   "op": "allowed",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "forget",
+   "tab": "t4"
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "agent:b",
+   "origin": "https://y.test",
+   "name": "q0"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "thread:c",
+   "origin": "https://y.test",
+   "name": "q1"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": "thread:c",
+   "bad": true
+  },
+  {
+   "op": "allowed",
+   "tab": "t4",
+   "owner": "agent:a",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "navigated",
+   "tab": "t2",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": false,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "https://x.test",
+   "name": "q2"
+  },
+  {
+   "op": "forget",
+   "tab": "t1"
+  },
+  {
+   "op": "forget",
+   "tab": "t1"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "thread:c",
+   "origin": "http://z.test:8080",
+   "name": "q3"
+  },
+  {
+   "op": "navigated",
+   "tab": "t1",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "thread:c",
+   "origin": "https://y.test",
+   "name": "q4"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "request",
+   "tab": "t4"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "http://z.test:8080",
+   "name": "q5"
+  },
+  {
+   "op": "navigated",
+   "tab": "t4",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "navigated",
+   "tab": "t4",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "forget",
+   "tab": "t2"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "request",
+   "tab": "t4"
+  },
+  {
+   "op": "request",
+   "tab": "t3"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:a",
+   "origin": "http://z.test:8080",
+   "name": "q6"
+  },
+  {
+   "op": "navigated",
+   "tab": "t3",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "allowed",
+   "tab": "t1",
+   "owner": "agent:b",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "thread:c",
+   "origin": "https://y.test",
+   "name": "q7"
+  },
+  {
+   "op": "forget",
+   "tab": "t2"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "thread:c",
+   "origin": "https://x.test",
+   "name": "q8"
+  },
+  {
+   "op": "forget",
+   "tab": "t2"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": false,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080",
+   "name": "q9"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:b",
+   "origin": "https://y.test",
+   "name": "q10"
+  },
+  {
+   "op": "forget",
+   "tab": "t1"
+  },
+  {
+   "op": "allowed",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": false,
+   "always": "agent:a",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "forget",
+   "tab": "t1"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": false,
+   "always": "agent:b",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": false,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:a",
+   "origin": "http://z.test:8080",
+   "name": "q11"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": false,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": true,
+   "always": "agent:b",
+   "bad": false
+  },
+  {
+   "op": "forget",
+   "tab": "t3"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "thread:c",
+   "origin": "http://z.test:8080",
+   "name": "q12"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:b",
+   "origin": "https://y.test",
+   "name": "q13"
+  },
+  {
+   "op": "allowed",
+   "tab": "t2",
+   "owner": "agent:b",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "request",
+   "tab": "t2"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:b",
+   "origin": "https://x.test",
+   "name": "q14"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": "agent:b",
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "thread:c",
+   "origin": "https://y.test",
+   "name": "q15"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": false,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": null,
+   "bad": true
+  },
+  {
+   "op": "request",
+   "tab": "t4"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "thread:c",
+   "origin": "https://x.test",
+   "name": "q16"
+  },
+  {
+   "op": "request",
+   "tab": "t2"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080",
+   "name": "q17"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": false,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "request",
+   "tab": "t3"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": "agent:b",
+   "bad": true
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": false,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "forget",
+   "tab": "t3"
+  },
+  {
+   "op": "allowed",
+   "tab": "t4",
+   "owner": "thread:c",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "request",
+   "tab": "t1"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": false,
+   "always": "agent:b",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": null,
+   "bad": true
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q18"
+  },
+  {
+   "op": "forget",
+   "tab": "t3"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "allowed",
+   "tab": "t3",
+   "owner": "agent:b",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "forget",
+   "tab": "t3"
+  },
+  {
+   "op": "forget",
+   "tab": "t2"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "thread:c",
+   "origin": "http://z.test:8080",
+   "name": "q19"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "thread:c",
+   "origin": "https://x.test",
+   "name": "q20"
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "thread:c",
+   "origin": "https://x.test",
+   "name": "q21"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "thread:c",
+   "origin": "https://x.test",
+   "name": "q22"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "forget",
+   "tab": "t2"
+  },
+  {
+   "op": "allowed",
+   "tab": "t4",
+   "owner": "agent:a",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "forget",
+   "tab": "t2"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "thread:c",
+   "origin": "http://z.test:8080",
+   "name": "q23"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "request",
+   "tab": "t1"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": false,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "forget",
+   "tab": "t3"
+  },
+  {
+   "op": "navigated",
+   "tab": "t2",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:b",
+   "origin": "https://x.test",
+   "name": "q24"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "navigated",
+   "tab": "t2",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q25"
+  },
+  {
+   "op": "forget",
+   "tab": "t2"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080",
+   "name": "q26"
+  },
+  {
+   "op": "navigated",
+   "tab": "t2",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "allowed",
+   "tab": "t1",
+   "owner": "agent:a",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": false,
+   "always": "thread:c",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": false,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "thread:c",
+   "origin": "https://y.test",
+   "name": "q27"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "thread:c",
+   "origin": "https://x.test",
+   "name": "q28"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q29"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "navigated",
+   "tab": "t3",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "allowed",
+   "tab": "t4",
+   "owner": "agent:b",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "thread:c",
+   "origin": "https://x.test",
+   "name": "q30"
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080",
+   "name": "q31"
+  },
+  {
+   "op": "navigated",
+   "tab": "t2",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "navigated",
+   "tab": "t2",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": false,
+   "always": "agent:b",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": false,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": true,
+   "always": "agent:a",
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "thread:c",
+   "origin": "http://z.test:8080",
+   "name": "q32"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": "*",
+   "bad": true
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "thread:c",
+   "origin": "https://y.test",
+   "name": "q33"
+  },
+  {
+   "op": "allowed",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "https://x.test",
+   "name": "q34"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "thread:c",
+   "origin": "https://x.test",
+   "name": "q35"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:b",
+   "origin": "https://y.test",
+   "name": "q36"
+  },
+  {
+   "op": "navigated",
+   "tab": "t3",
+   "origin": null
+  },
+  {
+   "op": "allowed",
+   "tab": "t1",
+   "owner": "thread:c",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q37"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "https://x.test",
+   "name": "q38"
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "agent:a",
+   "origin": "https://x.test",
+   "name": "q39"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080",
+   "name": "q40"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": false,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "request",
+   "tab": "t2"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:b",
+   "origin": "https://x.test",
+   "name": "q41"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": "thread:c",
+   "bad": false
+  },
+  {
+   "op": "forget",
+   "tab": "t4"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": false,
+   "always": "thread:c",
+   "bad": true
+  },
+  {
+   "op": "request",
+   "tab": "t3"
+  },
+  {
+   "op": "allowed",
+   "tab": "t2",
+   "owner": "agent:b",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": false,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "forget",
+   "tab": "t4"
+  },
+  {
+   "op": "navigated",
+   "tab": "t2",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": false,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "forget",
+   "tab": "t4"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": false,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "thread:c",
+   "origin": "https://y.test",
+   "name": "q42"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": "agent:b",
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:b",
+   "origin": "https://x.test",
+   "name": "q43"
+  },
+  {
+   "op": "forget",
+   "tab": "t4"
+  },
+  {
+   "op": "request",
+   "tab": "t1"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "forget",
+   "tab": "t3"
+  },
+  {
+   "op": "allowed",
+   "tab": "t4",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "navigated",
+   "tab": "t3",
+   "origin": null
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q44"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "thread:c",
+   "origin": "https://y.test",
+   "name": "q45"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q46"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q47"
+  },
+  {
+   "op": "request",
+   "tab": "t1"
+  },
+  {
+   "op": "navigated",
+   "tab": "t4",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:a",
+   "origin": "http://z.test:8080",
+   "name": "q48"
+  },
+  {
+   "op": "navigated",
+   "tab": "t3",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": true,
+   "always": "agent:a",
+   "bad": false
+  },
+  {
+   "op": "allowed",
+   "tab": "t2",
+   "owner": "thread:c",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "agent:b",
+   "origin": "https://x.test",
+   "name": "q49"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:a",
+   "origin": "http://z.test:8080",
+   "name": "q50"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "thread:c",
+   "origin": "https://x.test",
+   "name": "q51"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": "agent:a",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": false,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:b",
+   "origin": "https://y.test",
+   "name": "q52"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "agent:b",
+   "origin": "https://y.test",
+   "name": "q53"
+  },
+  {
+   "op": "forget",
+   "tab": "t2"
+  },
+  {
+   "op": "allowed",
+   "tab": "t4",
+   "owner": "thread:c",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": null,
+   "bad": true
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q54"
+  },
+  {
+   "op": "forget",
+   "tab": "t3"
+  },
+  {
+   "op": "forget",
+   "tab": "t1"
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "agent:a",
+   "origin": "https://x.test",
+   "name": "q55"
+  },
+  {
+   "op": "request",
+   "tab": "t2"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": false,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "request",
+   "tab": "t1"
+  },
+  {
+   "op": "navigated",
+   "tab": "t1",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "https://x.test",
+   "name": "q56"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": true,
+   "always": null,
+   "bad": true
+  },
+  {
+   "op": "navigated",
+   "tab": "t4",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080",
+   "name": "q57"
+  },
+  {
+   "op": "navigated",
+   "tab": "t2",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "thread:c",
+   "origin": "https://x.test",
+   "name": "q58"
+  },
+  {
+   "op": "forget",
+   "tab": "t4"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "forget",
+   "tab": "t4"
+  },
+  {
+   "op": "request",
+   "tab": "t4"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q59"
+  },
+  {
+   "op": "request",
+   "tab": "t3"
+  },
+  {
+   "op": "forget",
+   "tab": "t4"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:b",
+   "origin": "https://y.test",
+   "name": "q60"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "agent:a",
+   "origin": "http://z.test:8080",
+   "name": "q61"
+  },
+  {
+   "op": "allowed",
+   "tab": "t3",
+   "owner": "thread:c",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "forget",
+   "tab": "t4"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": true,
+   "always": "agent:a",
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:a",
+   "origin": "https://x.test",
+   "name": "q62"
+  },
+  {
+   "op": "navigated",
+   "tab": "t1",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "allowed",
+   "tab": "t4",
+   "owner": "thread:c",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q63"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:a",
+   "origin": "http://z.test:8080",
+   "name": "q64"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "thread:c",
+   "origin": "https://x.test",
+   "name": "q65"
+  },
+  {
+   "op": "allowed",
+   "tab": "t2",
+   "owner": "thread:c",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "allowed",
+   "tab": "t4",
+   "owner": "agent:a",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": null,
+   "bad": true
+  },
+  {
+   "op": "allowed",
+   "tab": "t4",
+   "owner": "agent:a",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:a",
+   "origin": "https://x.test",
+   "name": "q66"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080",
+   "name": "q67"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": false,
+   "always": "*",
+   "bad": true
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080",
+   "name": "q68"
+  },
+  {
+   "op": "navigated",
+   "tab": "t2",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q69"
+  },
+  {
+   "op": "allowed",
+   "tab": "t1",
+   "owner": "agent:b",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": true,
+   "always": "thread:c",
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "thread:c",
+   "origin": "http://z.test:8080",
+   "name": "q70"
+  },
+  {
+   "op": "request",
+   "tab": "t1"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "thread:c",
+   "origin": "https://x.test",
+   "name": "q71"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": false,
+   "always": "agent:a",
+   "bad": false
+  },
+  {
+   "op": "request",
+   "tab": "t4"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:b",
+   "origin": "https://x.test",
+   "name": "q72"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "https://x.test",
+   "name": "q73"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": false,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "navigated",
+   "tab": "t1",
+   "origin": null
+  },
+  {
+   "op": "allowed",
+   "tab": "t1",
+   "owner": "agent:b",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:b",
+   "origin": "https://y.test",
+   "name": "q74"
+  },
+  {
+   "op": "request",
+   "tab": "t2"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080",
+   "name": "q75"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080",
+   "name": "q76"
+  },
+  {
+   "op": "forget",
+   "tab": "t2"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "https://x.test",
+   "name": "q77"
+  },
+  {
+   "op": "forget",
+   "tab": "t1"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": false,
+   "always": "agent:a",
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:a",
+   "origin": "http://z.test:8080",
+   "name": "q78"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": false,
+   "always": "agent:b",
+   "bad": true
+  },
+  {
+   "op": "navigated",
+   "tab": "t1",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:b",
+   "origin": "https://x.test",
+   "name": "q79"
+  },
+  {
+   "op": "allowed",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "request",
+   "tab": "t2"
+  },
+  {
+   "op": "forget",
+   "tab": "t4"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": false,
+   "always": "thread:c",
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "thread:c",
+   "origin": "http://z.test:8080",
+   "name": "q80"
+  },
+  {
+   "op": "request",
+   "tab": "t2"
+  },
+  {
+   "op": "navigated",
+   "tab": "t3",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "forget",
+   "tab": "t4"
+  },
+  {
+   "op": "request",
+   "tab": "t3"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "thread:c",
+   "origin": "https://x.test",
+   "name": "q81"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:b",
+   "origin": "https://y.test",
+   "name": "q82"
+  },
+  {
+   "op": "forget",
+   "tab": "t1"
+  },
+  {
+   "op": "forget",
+   "tab": "t3"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": false,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080",
+   "name": "q83"
+  },
+  {
+   "op": "allowed",
+   "tab": "t4",
+   "owner": "agent:a",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": false,
+   "always": "agent:b",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": false,
+   "always": "agent:a",
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:b",
+   "origin": "https://y.test",
+   "name": "q84"
+  },
+  {
+   "op": "request",
+   "tab": "t2"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:b",
+   "origin": "https://y.test",
+   "name": "q85"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": false,
+   "always": "*",
+   "bad": true
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": false,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:b",
+   "origin": "https://y.test",
+   "name": "q86"
+  },
+  {
+   "op": "navigated",
+   "tab": "t2",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "forget",
+   "tab": "t4"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "forget",
+   "tab": "t1"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:b",
+   "origin": "https://x.test",
+   "name": "q87"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": false,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "allowed",
+   "tab": "t4",
+   "owner": "agent:b",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "https://x.test",
+   "name": "q88"
+  },
+  {
+   "op": "navigated",
+   "tab": "t2",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": false,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "navigated",
+   "tab": "t3",
+   "origin": null
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:b",
+   "origin": "https://x.test",
+   "name": "q89"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "allowed",
+   "tab": "t3",
+   "owner": "agent:a",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "request",
+   "tab": "t3"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "allowed",
+   "tab": "t4",
+   "owner": "agent:a",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "https://x.test",
+   "name": "q90"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "thread:c",
+   "origin": "https://y.test",
+   "name": "q91"
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "thread:c",
+   "origin": "http://z.test:8080",
+   "name": "q92"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "thread:c",
+   "origin": "http://z.test:8080",
+   "name": "q93"
+  },
+  {
+   "op": "navigated",
+   "tab": "t1",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": false,
+   "always": "*",
+   "bad": true
+  },
+  {
+   "op": "navigated",
+   "tab": "t4",
+   "origin": null
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080",
+   "name": "q94"
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080",
+   "name": "q95"
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q96"
+  },
+  {
+   "op": "forget",
+   "tab": "t1"
+  },
+  {
+   "op": "forget",
+   "tab": "t2"
+  },
+  {
+   "op": "request",
+   "tab": "t1"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:b",
+   "origin": "https://y.test",
+   "name": "q97"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080",
+   "name": "q98"
+  },
+  {
+   "op": "navigated",
+   "tab": "t2",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": "agent:a",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": false,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "forget",
+   "tab": "t1"
+  },
+  {
+   "op": "forget",
+   "tab": "t4"
+  },
+  {
+   "op": "navigated",
+   "tab": "t1",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "navigated",
+   "tab": "t1",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "agent:b",
+   "origin": "https://x.test",
+   "name": "q99"
+  },
+  {
+   "op": "navigated",
+   "tab": "t4",
+   "origin": null
+  },
+  {
+   "op": "forget",
+   "tab": "t4"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "thread:c",
+   "origin": "https://y.test",
+   "name": "q100"
+  },
+  {
+   "op": "navigated",
+   "tab": "t4",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "navigated",
+   "tab": "t1",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "navigated",
+   "tab": "t3",
+   "origin": null
+  },
+  {
+   "op": "allowed",
+   "tab": "t4",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "request",
+   "tab": "t1"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "allowed",
+   "tab": "t3",
+   "owner": "agent:a",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "allowed",
+   "tab": "t2",
+   "owner": "agent:b",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "request",
+   "tab": "t3"
+  },
+  {
+   "op": "forget",
+   "tab": "t2"
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q101"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": false,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "navigated",
+   "tab": "t2",
+   "origin": null
+  },
+  {
+   "op": "navigated",
+   "tab": "t3",
+   "origin": null
+  },
+  {
+   "op": "decide",
+   "tab": "t3",
+   "allow": false,
+   "always": "*",
+   "bad": true
+  },
+  {
+   "op": "navigated",
+   "tab": "t3",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": true,
+   "always": "*",
+   "bad": true
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:b",
+   "origin": "https://y.test",
+   "name": "q102"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "thread:c",
+   "origin": "https://y.test",
+   "name": "q103"
+  },
+  {
+   "op": "request",
+   "tab": "t2"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q104"
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "agent:a",
+   "origin": "http://z.test:8080",
+   "name": "q105"
+  },
+  {
+   "op": "navigated",
+   "tab": "t2",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": false,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "request",
+   "tab": "t3"
+  },
+  {
+   "op": "ask",
+   "tab": "t2",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q106"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": false,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "request",
+   "tab": "t1"
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "agent:b",
+   "origin": "https://x.test",
+   "name": "q107"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q108"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "forget",
+   "tab": "t3"
+  },
+  {
+   "op": "ask",
+   "tab": "t3",
+   "owner": "thread:c",
+   "origin": "https://y.test",
+   "name": "q109"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": "thread:c",
+   "bad": true
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": false,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "allowed",
+   "tab": "t3",
+   "owner": "agent:b",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "forget",
+   "tab": "t3"
+  },
+  {
+   "op": "allowed",
+   "tab": "t1",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:b",
+   "origin": "https://x.test",
+   "name": "q110"
+  },
+  {
+   "op": "navigated",
+   "tab": "t3",
+   "origin": "http://z.test:8080"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "navigated",
+   "tab": "t4",
+   "origin": null
+  },
+  {
+   "op": "forget",
+   "tab": "t2"
+  },
+  {
+   "op": "forget",
+   "tab": "t1"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:b",
+   "origin": "http://z.test:8080",
+   "name": "q111"
+  },
+  {
+   "op": "navigated",
+   "tab": "t4",
+   "origin": "https://x.test"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": null,
+   "bad": false
+  },
+  {
+   "op": "clear"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": null,
+   "bad": true
+  },
+  {
+   "op": "forget",
+   "tab": "t2"
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "agent:b",
+   "origin": "https://y.test",
+   "name": "q112"
+  },
+  {
+   "op": "request",
+   "tab": "t1"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:a",
+   "origin": "https://y.test",
+   "name": "q113"
+  },
+  {
+   "op": "request",
+   "tab": "t2"
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "agent:b",
+   "origin": "https://y.test",
+   "name": "q114"
+  },
+  {
+   "op": "navigated",
+   "tab": "t1",
+   "origin": "https://y.test"
+  },
+  {
+   "op": "request",
+   "tab": "t1"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "forget",
+   "tab": "t1"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": "thread:c",
+   "bad": false
+  },
+  {
+   "op": "forget",
+   "tab": "t3"
+  },
+  {
+   "op": "decide",
+   "tab": "t2",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t4",
+   "owner": "thread:c",
+   "origin": "https://x.test",
+   "name": "q115"
+  },
+  {
+   "op": "decide",
+   "tab": "t1",
+   "allow": true,
+   "always": "*",
+   "bad": false
+  },
+  {
+   "op": "ask",
+   "tab": "t1",
+   "owner": "thread:c",
+   "origin": "https://y.test",
+   "name": "q116"
+  },
+  {
+   "op": "decide",
+   "tab": "t4",
+   "allow": true,
+   "always": null,
+   "bad": false
+  }
+ ],
+ "trace": [
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t4"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t1"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [
+    "q0=false",
+    "changed t4"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t2"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "q1=false",
+    "changed t1"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q2=false",
+    "changed t2"
+   ],
+   "request": "http://z.test:8080"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t1"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": true,
+   "log": [
+    "q3=true",
+    "changed t2"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q5=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [
+    "q4=true",
+    "changed t1"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q6=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t3"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q7=false",
+    "changed t3"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q9=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q8=false",
+    "changed t3"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q11=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q10=false",
+    "changed t3"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q12=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t2"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": "https://y.test",
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t1"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": true,
+   "log": [
+    "q14=false",
+    "changed t1"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t3"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": "https://y.test",
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "q17=true"
+   ],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [
+    "q13=true",
+    "q15=true",
+    "changed t2"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": "https://x.test",
+   "log": [],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q16=false",
+    "changed t3"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q18=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q19=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t1"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t4"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": "https://x.test"
+  },
+  {
+   "result": true,
+   "log": [
+    "q20=true",
+    "q22=true",
+    "changed t1"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q23=true"
+   ],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [
+    "q21=true",
+    "changed t4"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t2"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [
+    "q24=false",
+    "changed t2"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t3"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q25=false",
+    "changed t3",
+    "q26=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t3"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q27=false",
+    "changed t3"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "q28=false",
+    "changed t3"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q30=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q31=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q32=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t2"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "q35=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [
+    "q29=false",
+    "q33=false",
+    "q36=false",
+    "changed t3"
+   ],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q34=false",
+    "changed t2"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "q37=false",
+    "changed t2"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t4"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q40=true"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": true,
+   "log": [
+    "q39=false",
+    "changed t4"
+   ],
+   "request": null
+  },
+  {
+   "result": "https://x.test",
+   "log": [],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t3"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": "https://x.test",
+   "log": [],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [
+    "q38=false",
+    "changed t2"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t4"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t2"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "q42=false",
+    "changed t4"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [
+    "q41=true",
+    "changed t3"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t3"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t1"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "q43=false",
+    "changed t2"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": "https://y.test",
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q45=false",
+    "changed t1",
+    "q48=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [
+    "q44=false",
+    "q47=false",
+    "changed t3"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t4"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "q50=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q51=true"
+   ],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [
+    "q46=true",
+    "changed t2"
+   ],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [
+    "q49=false",
+    "changed t4"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t3"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": true,
+   "log": [
+    "q52=true",
+    "changed t3"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t4"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q55=false"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t2"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [
+    "q53=false",
+    "q54=false",
+    "changed t4"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q56=false",
+    "changed t2",
+    "q57=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q58=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q59=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q60=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q61=true"
+   ],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t1"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [
+    "q62=false",
+    "changed t1"
+   ],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q63=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q64=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q65=true"
+   ],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t3"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "q67=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "q68=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q69=true"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q70=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t2"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q73=false",
+    "changed t2"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": "https://y.test",
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "q75=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q66=false",
+    "q71=false",
+    "q72=false",
+    "changed t3",
+    "q76=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q74=false",
+    "changed t2"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t2"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [
+    "q77=false",
+    "changed t2"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q78=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t1"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q80=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t2"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "q79=false",
+    "q81=false",
+    "changed t1"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q83=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t1"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": "https://y.test",
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t3"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [
+    "q84=true",
+    "changed t1"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [
+    "q85=true",
+    "q86=true",
+    "changed t3"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q82=false",
+    "changed t2"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": "https://x.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t3"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "q92=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q93=true"
+   ],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [
+    "q91=true",
+    "changed t3"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": "https://x.test"
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q87=false",
+    "q88=false",
+    "q89=false",
+    "q90=false",
+    "changed t2",
+    "q94=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q95=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q96=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t2"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "q97=false",
+    "changed t2",
+    "q98=true"
+   ],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t3"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t1"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": true,
+   "log": [
+    "q99=false",
+    "changed t3"
+   ],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": "https://y.test",
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t2"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": true,
+   "log": [
+    "q100=true",
+    "q101=true",
+    "changed t1"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t4"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": "https://y.test",
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": true,
+   "log": [
+    "q103=true",
+    "changed t4"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q104=true"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q105=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t4"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": true,
+   "log": [
+    "q107=true",
+    "changed t4"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q108=true"
+   ],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [
+    "q102=true",
+    "q106=true",
+    "changed t2"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t3"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [
+    "q109=false",
+    "changed t3"
+   ],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q110=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q111=true"
+   ],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t4"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t1"
+   ],
+   "request": "https://y.test"
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": "https://y.test",
+   "log": [],
+   "request": "https://y.test"
+  },
+  {
+   "result": true,
+   "log": [
+    "q112=true",
+    "changed t4",
+    "q113=true",
+    "q114=true",
+    "changed t1"
+   ],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "changed t4"
+   ],
+   "request": "https://x.test"
+  },
+  {
+   "result": false,
+   "log": [],
+   "request": null
+  },
+  {
+   "result": null,
+   "log": [
+    "q116=true"
+   ],
+   "request": null
+  },
+  {
+   "result": true,
+   "log": [
+    "q115=true",
+    "changed t4"
+   ],
+   "request": null
+  }
+ ],
+ "helpers": {
+  "key": "agent:a\nhttps://x.test",
+  "origins": [
+   "https://a.test:8443",
+   null,
+   null,
+   "http://h.test",
+   null
+  ],
+  "owners": [
+   "agent:a",
+   "thread:t",
+   null
+  ]
+ }
+}

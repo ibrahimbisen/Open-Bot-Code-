@@ -1,0 +1,269 @@
+{
+ "world": 1019,
+ "sent": [
+  {
+   "world": 1019,
+   "code": "(() => {\n  if (globalThis.__codebotConsent) return;\n  globalThis.__codebotConsent = true;\n  const selectors = [\"#onetrust-reject-all-handler\",\"#CybotCookiebotDialogBodyButtonDecline\",\"#didomi-notice-disagree-button\",\".cky-btn-reject\",\".cmplz-btn.cmplz-deny\",\".osano-cm-denyAll\",\".iubenda-cs-reject-btn\",\"[data-testid='uc-deny-all-button']\"];\n  const rejectLabel = new RegExp(\"^(?:(?:reject|decline|deny|refuse|disagree)(?: all)?(?: (?:optional |non essential |additional )?cookies)?|(?:i )?do not (?:accept|agree)|(?:use |allow |accept )?(?:strictly )?(?:necessary|essential|required) (?:cookies )?only|(?:use |allow |accept )?only (?:strictly )?(?:necessary|essential|required)(?: cookies)?|continue without (?:accepting|agreeing|consent)|(?:alle )?(?:cookies )?ablehnen|nur (?:notwendige|essenzielle|erforderliche)(?: cookies)?(?: (?:akzeptieren|zulassen|erlauben|verwenden))?|(?:tout )?refuser(?: tout)?|continuer sans accepter|rechazar(?: todo| todas)?(?: las cookies)?|rifiuta(?: tutto| tutti)?|odrzuć(?: wszystkie)?|(?:alles )?weigeren|rejeitar(?: tudo| todos)?)$\", \"u\");\n  const cookieText = new RegExp(\"cookie|ciasteczk\", \"iu\");\n  const consentName = new RegExp(\"cookie|consent|gdpr|cmp\", \"iu\");\n  const candidates = \"button, [role=button], input[type=button], input[type=submit], a\";\n  let done = false;\n  let timer = 0;\n  const watched = new WeakSet();\n\n  const roots = () => {\n    const found = [document];\n    for (let index = 0; index < found.length && index < 50; index++) {\n      for (const element of found[index].querySelectorAll(\"*\")) if (element.shadowRoot) found.push(element.shadowRoot);\n    }\n    return found;\n  };\n  const visible = (element) => {\n    if (element.getClientRects().length === 0 || element.disabled) return false;\n    const style = getComputedStyle(element);\n    return style.visibility !== \"hidden\" && style.display !== \"none\";\n  };\n  const label = (element) =>\n    (element.getAttribute(\"aria-label\") || element.innerText || element.value || \"\")\n      .toLowerCase()\n      .replace(/[^\\p{L}\\p{N}]+/gu, \" \")\n      .trim();\n  const safeLink = (element) => {\n    if (element.tagName !== \"A\") return true;\n    const href = element.getAttribute(\"href\");\n    return !href || href.startsWith(\"#\") || href.startsWith(\"javascript:\");\n  };\n  const deepText = (node, depth) => {\n    let content = node.nodeType === Node.ELEMENT_NODE ? node.innerText || \"\" : \"\";\n    if (node.nodeType !== Node.ELEMENT_NODE)\n      for (const child of node.children) if (child.tagName !== \"STYLE\" && child.tagName !== \"SCRIPT\") content += \" \" + (child.innerText || \"\");\n    if (depth >= 5) return content;\n    if (node.shadowRoot) content += \" \" + deepText(node.shadowRoot, depth + 1);\n    for (const element of node.querySelectorAll(\"*\")) {\n      if (content.length >= 5000) break;\n      if (element.shadowRoot) content += \" \" + deepText(element.shadowRoot, depth + 1);\n    }\n    return content;\n  };\n  const inBanner = (element) => {\n    let text = false;\n    let container = false;\n    let node = element;\n    for (let depth = 0; node && node !== document.body && node !== document.documentElement && depth < 15; depth++) {\n      if (node.nodeType === Node.ELEMENT_NODE) {\n        const content = text ? \"\" : deepText(node, 0);\n        if (!text && content.length < 5000 && cookieText.test(content)) text = true;\n        const role = node.getAttribute(\"role\");\n        const position = getComputedStyle(node).position;\n        if (\n          node.tagName === \"DIALOG\" ||\n          role === \"dialog\" ||\n          role === \"alertdialog\" ||\n          node.getAttribute(\"aria-modal\") === \"true\" ||\n          position === \"fixed\" ||\n          position === \"sticky\" ||\n          consentName.test(node.id) ||\n          consentName.test(node.getAttribute(\"class\") || \"\")\n        )\n          container = true;\n        if (text && container) return true;\n      }\n      node = node.parentElement || node.getRootNode().host;\n    }\n    return false;\n  };\n  const find = (all) => {\n    for (const root of all) {\n      for (const selector of selectors) {\n        const element = root.querySelector(selector);\n        if (element && visible(element)) return element;\n      }\n    }\n    for (const root of all) {\n      for (const element of root.querySelectorAll(candidates)) {\n        const text = label(element);\n        if (text.length > 0 && text.length <= 60 && rejectLabel.test(text) && safeLink(element) && visible(element) && inBanner(element))\n          return element;\n      }\n    }\n    return null;\n  };\n  const observer = new MutationObserver(() => {\n    if (!done && !timer) timer = setTimeout(scan, 250);\n  });\n  const options = {\n    childList: true,\n    subtree: true,\n    attributes: true,\n    attributeFilter: [\"class\", \"style\", \"hidden\", \"aria-hidden\", \"open\"],\n  };\n  const watch = (all) => {\n    for (const root of all) {\n      if (watched.has(root)) continue;\n      watched.add(root);\n      observer.observe(root === document ? document.documentElement : root, options);\n    }\n  };\n  const stop = () => {\n    done = true;\n    globalThis.__codebotConsent = \"stopped\";\n    clearTimeout(timer);\n    observer.disconnect();\n  };\n  globalThis.__codebotConsentStop = stop;\n  function scan() {\n    timer = 0;\n    if (done) return;\n    const all = roots();\n    watch(all);\n    const target = find(all);\n    if (!target) return;\n    stop();\n    target.click();\n  }\n  setTimeout(stop, 15000);\n  scan();\n})();"
+  },
+  {
+   "world": 1019,
+   "code": "(() => {\n  if (globalThis.__codebotConsent) return;\n  globalThis.__codebotConsent = true;\n  const selectors = [\"#onetrust-reject-all-handler\",\"#CybotCookiebotDialogBodyButtonDecline\",\"#didomi-notice-disagree-button\",\".cky-btn-reject\",\".cmplz-btn.cmplz-deny\",\".osano-cm-denyAll\",\".iubenda-cs-reject-btn\",\"[data-testid='uc-deny-all-button']\"];\n  const rejectLabel = new RegExp(\"^(?:(?:reject|decline|deny|refuse|disagree)(?: all)?(?: (?:optional |non essential |additional )?cookies)?|(?:i )?do not (?:accept|agree)|(?:use |allow |accept )?(?:strictly )?(?:necessary|essential|required) (?:cookies )?only|(?:use |allow |accept )?only (?:strictly )?(?:necessary|essential|required)(?: cookies)?|continue without (?:accepting|agreeing|consent)|(?:alle )?(?:cookies )?ablehnen|nur (?:notwendige|essenzielle|erforderliche)(?: cookies)?(?: (?:akzeptieren|zulassen|erlauben|verwenden))?|(?:tout )?refuser(?: tout)?|continuer sans accepter|rechazar(?: todo| todas)?(?: las cookies)?|rifiuta(?: tutto| tutti)?|odrzuć(?: wszystkie)?|(?:alles )?weigeren|rejeitar(?: tudo| todos)?)$\", \"u\");\n  const cookieText = new RegExp(\"cookie|ciasteczk\", \"iu\");\n  const consentName = new RegExp(\"cookie|consent|gdpr|cmp\", \"iu\");\n  const candidates = \"button, [role=button], input[type=button], input[type=submit], a\";\n  let done = false;\n  let timer = 0;\n  const watched = new WeakSet();\n\n  const roots = () => {\n    const found = [document];\n    for (let index = 0; index < found.length && index < 50; index++) {\n      for (const element of found[index].querySelectorAll(\"*\")) if (element.shadowRoot) found.push(element.shadowRoot);\n    }\n    return found;\n  };\n  const visible = (element) => {\n    if (element.getClientRects().length === 0 || element.disabled) return false;\n    const style = getComputedStyle(element);\n    return style.visibility !== \"hidden\" && style.display !== \"none\";\n  };\n  const label = (element) =>\n    (element.getAttribute(\"aria-label\") || element.innerText || element.value || \"\")\n      .toLowerCase()\n      .replace(/[^\\p{L}\\p{N}]+/gu, \" \")\n      .trim();\n  const safeLink = (element) => {\n    if (element.tagName !== \"A\") return true;\n    const href = element.getAttribute(\"href\");\n    return !href || href.startsWith(\"#\") || href.startsWith(\"javascript:\");\n  };\n  const deepText = (node, depth) => {\n    let content = node.nodeType === Node.ELEMENT_NODE ? node.innerText || \"\" : \"\";\n    if (node.nodeType !== Node.ELEMENT_NODE)\n      for (const child of node.children) if (child.tagName !== \"STYLE\" && child.tagName !== \"SCRIPT\") content += \" \" + (child.innerText || \"\");\n    if (depth >= 5) return content;\n    if (node.shadowRoot) content += \" \" + deepText(node.shadowRoot, depth + 1);\n    for (const element of node.querySelectorAll(\"*\")) {\n      if (content.length >= 5000) break;\n      if (element.shadowRoot) content += \" \" + deepText(element.shadowRoot, depth + 1);\n    }\n    return content;\n  };\n  const inBanner = (element) => {\n    let text = false;\n    let container = false;\n    let node = element;\n    for (let depth = 0; node && node !== document.body && node !== document.documentElement && depth < 15; depth++) {\n      if (node.nodeType === Node.ELEMENT_NODE) {\n        const content = text ? \"\" : deepText(node, 0);\n        if (!text && content.length < 5000 && cookieText.test(content)) text = true;\n        const role = node.getAttribute(\"role\");\n        const position = getComputedStyle(node).position;\n        if (\n          node.tagName === \"DIALOG\" ||\n          role === \"dialog\" ||\n          role === \"alertdialog\" ||\n          node.getAttribute(\"aria-modal\") === \"true\" ||\n          position === \"fixed\" ||\n          position === \"sticky\" ||\n          consentName.test(node.id) ||\n          consentName.test(node.getAttribute(\"class\") || \"\")\n        )\n          container = true;\n        if (text && container) return true;\n      }\n      node = node.parentElement || node.getRootNode().host;\n    }\n    return false;\n  };\n  const find = (all) => {\n    for (const root of all) {\n      for (const selector of selectors) {\n        const element = root.querySelector(selector);\n        if (element && visible(element)) return element;\n      }\n    }\n    for (const root of all) {\n      for (const element of root.querySelectorAll(candidates)) {\n        const text = label(element);\n        if (text.length > 0 && text.length <= 60 && rejectLabel.test(text) && safeLink(element) && visible(element) && inBanner(element))\n          return element;\n      }\n    }\n    return null;\n  };\n  const observer = new MutationObserver(() => {\n    if (!done && !timer) timer = setTimeout(scan, 250);\n  });\n  const options = {\n    childList: true,\n    subtree: true,\n    attributes: true,\n    attributeFilter: [\"class\", \"style\", \"hidden\", \"aria-hidden\", \"open\"],\n  };\n  const watch = (all) => {\n    for (const root of all) {\n      if (watched.has(root)) continue;\n      watched.add(root);\n      observer.observe(root === document ? document.documentElement : root, options);\n    }\n  };\n  const stop = () => {\n    done = true;\n    globalThis.__codebotConsent = \"stopped\";\n    clearTimeout(timer);\n    observer.disconnect();\n  };\n  globalThis.__codebotConsentStop = stop;\n  function scan() {\n    timer = 0;\n    if (done) return;\n    const all = roots();\n    watch(all);\n    const target = find(all);\n    if (!target) return;\n    stop();\n    target.click();\n  }\n  setTimeout(stop, 15000);\n  scan();\n})();"
+  },
+  {
+   "world": 1019,
+   "code": "globalThis.__codebotConsentStop?.()"
+  }
+ ],
+ "matches": [
+  {
+   "text": "Reject all",
+   "normalised": "reject all",
+   "match": true
+  },
+  {
+   "text": "Reject All Cookies",
+   "normalised": "reject all cookies",
+   "match": true
+  },
+  {
+   "text": "Decline",
+   "normalised": "decline",
+   "match": true
+  },
+  {
+   "text": "decline optional cookies",
+   "normalised": "decline optional cookies",
+   "match": true
+  },
+  {
+   "text": "Deny",
+   "normalised": "deny",
+   "match": true
+  },
+  {
+   "text": "Refuse all",
+   "normalised": "refuse all",
+   "match": true
+  },
+  {
+   "text": "disagree",
+   "normalised": "disagree",
+   "match": true
+  },
+  {
+   "text": "I do not accept",
+   "normalised": "i do not accept",
+   "match": true
+  },
+  {
+   "text": "Do not agree",
+   "normalised": "do not agree",
+   "match": true
+  },
+  {
+   "text": "Necessary cookies only",
+   "normalised": "necessary cookies only",
+   "match": true
+  },
+  {
+   "text": "Use only necessary cookies",
+   "normalised": "use only necessary cookies",
+   "match": true
+  },
+  {
+   "text": "Only essential",
+   "normalised": "only essential",
+   "match": true
+  },
+  {
+   "text": "Allow only required cookies",
+   "normalised": "allow only required cookies",
+   "match": true
+  },
+  {
+   "text": "Continue without accepting",
+   "normalised": "continue without accepting",
+   "match": true
+  },
+  {
+   "text": "Continue without consent",
+   "normalised": "continue without consent",
+   "match": true
+  },
+  {
+   "text": "Alle ablehnen",
+   "normalised": "alle ablehnen",
+   "match": true
+  },
+  {
+   "text": "Cookies ablehnen",
+   "normalised": "cookies ablehnen",
+   "match": true
+  },
+  {
+   "text": "Nur notwendige Cookies akzeptieren",
+   "normalised": "nur notwendige cookies akzeptieren",
+   "match": true
+  },
+  {
+   "text": "Nur essenzielle",
+   "normalised": "nur essenzielle",
+   "match": true
+  },
+  {
+   "text": "Tout refuser",
+   "normalised": "tout refuser",
+   "match": true
+  },
+  {
+   "text": "Refuser",
+   "normalised": "refuser",
+   "match": true
+  },
+  {
+   "text": "Continuer sans accepter",
+   "normalised": "continuer sans accepter",
+   "match": true
+  },
+  {
+   "text": "Rechazar todas las cookies",
+   "normalised": "rechazar todas las cookies",
+   "match": true
+  },
+  {
+   "text": "Rechazar todo",
+   "normalised": "rechazar todo",
+   "match": true
+  },
+  {
+   "text": "Rifiuta tutti",
+   "normalised": "rifiuta tutti",
+   "match": true
+  },
+  {
+   "text": "Odrzuć wszystkie",
+   "normalised": "odrzuć wszystkie",
+   "match": true
+  },
+  {
+   "text": "Alles weigeren",
+   "normalised": "alles weigeren",
+   "match": true
+  },
+  {
+   "text": "Weigeren",
+   "normalised": "weigeren",
+   "match": true
+  },
+  {
+   "text": "Rejeitar todos",
+   "normalised": "rejeitar todos",
+   "match": true
+  },
+  {
+   "text": "Accept all",
+   "normalised": "accept all",
+   "match": false
+  },
+  {
+   "text": "Accept",
+   "normalised": "accept",
+   "match": false
+  },
+  {
+   "text": "I agree",
+   "normalised": "i agree",
+   "match": false
+  },
+  {
+   "text": "Manage preferences",
+   "normalised": "manage preferences",
+   "match": false
+  },
+  {
+   "text": "Reject",
+   "normalised": "reject",
+   "match": true
+  },
+  {
+   "text": "Reject cookies please",
+   "normalised": "reject cookies please",
+   "match": false
+  },
+  {
+   "text": "",
+   "normalised": "",
+   "match": false
+  },
+  {
+   "text": "Rejected",
+   "normalised": "rejected",
+   "match": false
+  },
+  {
+   "text": "Odrzuć",
+   "normalised": "odrzuć",
+   "match": true
+  },
+  {
+   "text": "Rechazar las cookies",
+   "normalised": "rechazar las cookies",
+   "match": true
+  },
+  {
+   "text": "Nur notwendige",
+   "normalised": "nur notwendige",
+   "match": true
+  },
+  {
+   "text": "Allow necessary only",
+   "normalised": "allow necessary only",
+   "match": true
+  },
+  {
+   "text": "Accept only necessary cookies",
+   "normalised": "accept only necessary cookies",
+   "match": true
+  },
+  {
+   "text": "Use strictly necessary cookies only",
+   "normalised": "use strictly necessary cookies only",
+   "match": true
+  },
+  {
+   "text": "REJECT ALL!",
+   "normalised": "reject all",
+   "match": true
+  },
+  {
+   "text": "Reject-all",
+   "normalised": "reject all",
+   "match": true
+  },
+  {
+   "text": "Refuse   all",
+   "normalised": "refuse all",
+   "match": true
+  },
+  {
+   "text": "Tout  Refuser!",
+   "normalised": "tout refuser",
+   "match": true
+  },
+  {
+   "text": "Ablehnen",
+   "normalised": "ablehnen",
+   "match": true
+  },
+  {
+   "text": "Nein, ablehnen",
+   "normalised": "nein ablehnen",
+   "match": false
+  },
+  {
+   "text": "Rifiuta",
+   "normalised": "rifiuta",
+   "match": true
+  }
+ ]
+}

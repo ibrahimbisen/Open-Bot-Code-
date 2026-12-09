@@ -35,6 +35,43 @@ interface BrowserCallParams {
 
 export type BrowserTabSession = { kind: "agent"; key: string } | { kind: "profile"; profileId: string };
 
+export interface BrowserPermissionRequest {
+  id: string;
+  origin: string;
+  permission: "geolocation";
+}
+
+export interface BrowserGeoLocation {
+  latitude: number;
+  longitude: number;
+  accuracyMeters: number | null;
+}
+
+export interface BrowserUserAgentMetadata {
+  brands: { brand: string; version: string }[];
+  fullVersionList: { brand: string; version: string }[];
+  fullVersion: string;
+  platform: string;
+  platformVersion: string;
+  architecture?: string;
+  model: string;
+  mobile: boolean;
+  bitness: string;
+  wow64: boolean;
+  formFactors: string[];
+}
+
+export type BrowserEgressRefusal = "address" | "lookup" | "connect" | "streams" | "closed";
+
+export interface BrowserTabFlags {
+  held?: boolean;
+  sharedContext?: boolean;
+  uploads?: boolean;
+  secret?: boolean;
+  takeover?: boolean;
+  userControl?: boolean;
+}
+
 export interface BrowserLaunchParams {
   /** Profile directory (never the app's real profile unless the caller means it). Use `session` + `profilesRoot` instead for per-agent or named profiles. */
   profile?: string;
@@ -50,6 +87,16 @@ export interface BrowserLaunchParams {
   /** Close agent tabs that no agent used for this long (TS `AGENT_TAB_IDLE_CLOSE_MS` = 60000); the host sweeps every `sweepMs` (default 60000). Off when unset. */
   idleCloseMs?: number;
   sweepMs?: number;
+  /** Idle sleep and freeze of tabs (TS `tabSleep`): off unless given. Times in ms; defaults 15 min / 2 min / 2 min. The sweep timer is `sweepMs`. */
+  sleep?: { idleMs?: number; awakeGraceMs?: number; freezeMs?: number; maxAwake?: number };
+  /** Identity: language list (default: the system languages) and macOS version for the client hints (default: `sw_vers`). `identity: false` keeps Chrome's own. */
+  languages?: string[];
+  systemVersion?: string;
+  identity?: boolean;
+  /** Click "reject" on cookie banners in tabs an agent runs (default on, as in TS). */
+  cookieBanners?: boolean;
+  /** Team "computer" proxy: send all traffic through this member's computer (see `egress.open` events and `egressRefuse`). */
+  proxyComputerMemberId?: string;
   chromeRoot?: string;
   /** Download Chrome for Testing when it is not installed (pinned SHA-256). */
   download?: boolean;
@@ -109,6 +156,18 @@ export type BrowserHostEvent =
     }
   | { kind: "screencast.frame"; tabId: string; sequence: number; width: number; height: number; data: string }
   | { kind: "recording.state"; tabId: string; recording: boolean }
+  | { kind: "tab.sleep"; tabId: string; sleeping: boolean; title?: string }
+  | { kind: "permission.request"; tabId: string; request: BrowserPermissionRequest | null }
+  | {
+      /** The team side must open a stream to `host:port` on the member's computer, then connect a TCP socket to `bridge` and send `<token> <requestId>\n`, or call `egressRefuse`. */
+      kind: "egress.open";
+      requestId: string;
+      memberId: string;
+      host: string;
+      port: number;
+      bridge: string;
+      token: string;
+    }
   | { kind: "exited" };
 
 export type BrowserPaneInput =
@@ -380,6 +439,84 @@ export class RustBrowserHost {
     tabId: string,
   ): Promise<{ message: string | null; ownerThreadId: string | null; ownerAgentId: string | null }> {
     return this.call("tabsClosedNote", { tabId });
+  }
+  /**
+   * Flags the host cannot see. `held` is the in-use signal (see status file, For p4-core 1). `sharedContext` and `uploads`
+   * keep a tab awake; `secret`, `takeover` and `userControl` stop cookie banner clicks (a take-over also stops a running one).
+   */
+  tabsFlags(tabId: string, flags: BrowserTabFlags): Promise<{ ok: true }> {
+    return this.call("tabsFlags", { tabId, ...flags });
+  }
+  /** Memory is low: tabs sleep after 5 minutes instead of 15 (TS `memoryLow`). */
+  tabsMemory(low: boolean): Promise<{ ok: true }> {
+    return this.call("tabsMemory", { low });
+  }
+  /** One sleep sweep (TS `#sleepIdleTabs` with the freeze step); the host also does it on its own timer when `launch({sleep})` is set. */
+  tabsSleepSweep(): Promise<{ frozen: string[]; slept: string[] }> {
+    return this.call("tabsSleepSweep");
+  }
+  /** TS `releaseIdleTabs`: sleep tabs of owners whose threads are not running. */
+  tabsRelease(runningThreadIds: string[]): Promise<{ slept: string[] }> {
+    return this.call("tabsRelease", { runningThreadIds });
+  }
+  tabSleep(tabId: string): Promise<{ slept: boolean }> {
+    return this.call("tabSleep", { tabId });
+  }
+  tabWake(tabId: string): Promise<{ woke: boolean }> {
+    return this.call("tabWake", { tabId });
+  }
+  tabSleepState(tabId: string): Promise<{ sleeping: boolean; frozen: boolean; title: string | null }> {
+    return this.call("tabSleepState", { tabId });
+  }
+  /** The preview saved when the tab fell asleep (base64 JPEG). */
+  tabPreview(tabId: string): Promise<{ data: string; format: "jpeg" }> {
+    return this.call("tabPreview", { tabId });
+  }
+  consentEnable(enabled: boolean): Promise<{ ok: true }> {
+    return this.call("consentEnable", { enabled });
+  }
+  /** Run the cookie banner watcher now / stop it (TS `refuseCookieBanners` / `stopCookieBanners`). */
+  consentRefuse(tabId: string): Promise<{ started: boolean }> {
+    return this.call("consentRefuse", { tabId });
+  }
+  consentStop(tabId: string): Promise<{ ok: true }> {
+    return this.call("consentStop", { tabId });
+  }
+  /** The user agent override the host applies to every tab (null when `identity: false`). */
+  identity(): Promise<{
+    userAgent: string;
+    acceptLanguage: string;
+    userAgentMetadata: BrowserUserAgentMetadata;
+  } | null> {
+    return this.call("identity");
+  }
+  /** The open geolocation question of a tab, if any. */
+  locationRequest(tabId: string): Promise<{ request: BrowserPermissionRequest | null }> {
+    return this.call("locationRequest", { tabId });
+  }
+  /** TS `answerPermission`. */
+  locationAnswer(answer: {
+    tabId: string;
+    requestId: string;
+    allow: boolean;
+    always?: boolean;
+    location?: BrowserGeoLocation;
+  }): Promise<{ ok: true }> {
+    return this.call("locationAnswer", answer);
+  }
+  locationForget(tabId: string): Promise<{ ok: true }> {
+    return this.call("locationForget", { tabId });
+  }
+  locationClear(): Promise<{ ok: true }> {
+    return this.call("locationClear");
+  }
+  /** Set (or with no argument clear) the position of one tab without a question. */
+  locationSet(tabId: string, location?: BrowserGeoLocation): Promise<{ ok: true }> {
+    return this.call("locationSet", { tabId, ...(location ?? {}) });
+  }
+  /** The team side could not open the stream for an `egress.open` event. */
+  egressRefuse(requestId: string, reason: BrowserEgressRefusal): Promise<{ refused: boolean }> {
+    return this.call("egressRefuse", { requestId, reason });
   }
   relayFailure(): Promise<{ failure: "unreachable" | "signIn" | "address" | null }> {
     return this.call("relayFailure");

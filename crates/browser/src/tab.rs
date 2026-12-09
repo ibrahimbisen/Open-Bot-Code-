@@ -152,6 +152,8 @@ struct Inner {
     proxy_sign_in: Option<(String, String)>,
     /// Sign-in answers per request id (a proxy that keeps refusing gets `PROXY_SIGN_IN_ANSWERS` tries).
     auth_answers: Mutex<HashMap<String, u32>>,
+    /// Commands sent to every tab right after it is attached (user agent override, location shim): `(method, params)`.
+    attach_commands: Mutex<Vec<(String, Value)>>,
 }
 
 /// URL fragment that marks a tab as internal (see `open_hidden_tab`).
@@ -214,6 +216,7 @@ impl Browser {
             ws_url: ws_url.clone(),
             proxy_sign_in: o.proxy_sign_in.clone(),
             auth_answers: Mutex::default(),
+            attach_commands: Mutex::default(),
         });
         let rx = cdp.subscribe();
         let b = Browser { inner };
@@ -231,6 +234,17 @@ impl Browser {
             .await?;
         }
         Ok(b)
+    }
+
+    /// Run `method(params)` on every tab attached from now on (and `attach` waits for it). Failures are ignored: a page
+    /// type that refuses a command must still be usable.
+    pub fn add_attach_command(&self, method: &str, params: Value) {
+        self.inner.attach_commands.lock().unwrap().push((method.to_string(), params));
+    }
+
+    /// The target id of an attached tab session.
+    pub fn target_of_session(&self, session: &str) -> Option<String> {
+        self.inner.by_session.lock().unwrap().get(session).map(|s| s.target_id.clone())
     }
 
     /// Browser-level DevTools WebSocket URL (a second client, e.g. the TS reference tool, may connect to it).
@@ -384,6 +398,12 @@ impl Browser {
             s,
         )
         .await?;
+        let extra = self.inner.attach_commands.lock().unwrap().clone();
+        for (method, params) in extra {
+            if let Err(e) = c.send(&method, params, s).await {
+                eprintln!("browser: {method} failed on a new tab: {e}");
+            }
+        }
         if self.inner.proxy_sign_in.is_some() {
             c.send(
                 "Fetch.enable",

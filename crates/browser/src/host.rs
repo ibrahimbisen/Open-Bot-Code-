@@ -39,19 +39,20 @@ struct Feed {
 }
 
 pub struct Host {
-    browser: Mutex<Option<Browser>>,
-    tabs: Mutex<HashMap<String, Tab>>,
+    pub(crate) browser: Mutex<Option<Browser>>,
+    pub(crate) tabs: Mutex<HashMap<String, Tab>>,
     feeds: Mutex<HashMap<String, Feed>>,
     recorder: Mutex<Option<Recorder>>,
-    out: mpsc::Sender<Value>,
+    pub(crate) out: mpsc::Sender<Value>,
     forwarder: Mutex<Option<tokio::task::JoinHandle<()>>>,
-    relay: Mutex<Option<Relay>>,
+    pub(crate) relay: Mutex<Option<Relay>>,
     /// Tab bookkeeping for the per-agent limits and the idle close (std mutex: never held across an await).
-    limits: Arc<StdMutex<TabLimits>>,
+    pub(crate) limits: Arc<StdMutex<TabLimits>>,
     /// Running control sessions and running threads, pushed by the caller with `tabsControl`.
     control: Arc<StdMutex<Control>>,
     challenges: Mutex<HashMap<String, TabChallenge>>,
-    sweeper: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    pub(crate) sweeper: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    pub(crate) ext: crate::host_ext::Ext,
 }
 
 #[derive(Default)]
@@ -60,8 +61,25 @@ struct Control {
     running: std::collections::HashSet<String>,
 }
 
-fn now_ms() -> u64 {
+pub fn now_ms() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+/// Run `tick(now_ms)` every `every` until it returns false. `now_ms` is `start_ms` plus the time elapsed on the tokio clock,
+/// so a paused test clock drives it.
+pub async fn sweep_loop<F, Fut>(every: Duration, start_ms: u64, mut tick: F)
+where
+    F: FnMut(u64) -> Fut,
+    Fut: std::future::Future<Output = bool>,
+{
+    let t0 = tokio::time::Instant::now();
+    loop {
+        tokio::time::sleep(every).await;
+        let now = start_ms + t0.elapsed().as_millis() as u64;
+        if !tick(now).await {
+            break;
+        }
+    }
 }
 
 fn opt(p: &Value, k: &str) -> Option<String> {
@@ -77,7 +95,7 @@ pub fn event(kind: &str, mut params: Value) -> Value {
 fn s(p: &Value, k: &str) -> String {
     p[k].as_str().unwrap_or("").to_string()
 }
-fn need<'a>(p: &'a Value, k: &str) -> Res<&'a str> {
+pub(crate) fn need<'a>(p: &'a Value, k: &str) -> Res<&'a str> {
     match p[k].as_str() {
         Some(v) if !v.is_empty() => Ok(v),
         _ => err(format!("missing parameter: {k}")),
@@ -120,18 +138,19 @@ impl Host {
             control: Arc::default(),
             challenges: Mutex::default(),
             sweeper: Mutex::new(None),
+            ext: crate::host_ext::Ext::new(),
         })
     }
 
-    async fn browser(&self) -> Res<Browser> {
+    pub(crate) async fn browser(&self) -> Res<Browser> {
         match self.browser.lock().await.clone() {
             Some(b) => Ok(b),
             None => err("The browser is not launched."),
         }
     }
 
-    async fn tab(&self, p: &Value) -> Res<Tab> {
-        let id = need(p, "tabId")?;
+    /// The tab handle without waking, thawing or counting a use (internal bookkeeping).
+    pub(crate) async fn tab_raw(&self, id: &str) -> Res<Tab> {
         if let Some(t) = self.tabs.lock().await.get(id) {
             return Ok(t.clone());
         }
@@ -140,10 +159,20 @@ impl Host {
         Ok(t)
     }
 
+    /// The tab for an operation: counts as a use (`lastUsedAt`), wakes a sleeping tab and thaws a frozen one.
+    async fn tab(&self, p: &Value) -> Res<Tab> {
+        let id = need(p, "tabId")?;
+        let t = self.tab_raw(id).await?;
+        self.resume(t.target_id(), Self::now_of(p)).await?;
+        Ok(t)
+    }
+
     /// Close one tab and drop everything the host keeps for it. A tab that is already gone is fine.
     async fn close_by_id(&self, id: &str) -> Res<()> {
-        let t = self.tab(&json!({"tabId": id})).await?;
+        let t = self.tab_raw(id).await?;
         let id = t.target_id().to_string();
+        self.forget_location(&id);
+        self.ext.sleeping.lock().await.remove(&id);
         if let Some(r) = self.recorder.lock().await.clone() {
             r.discard(&id).await;
         }
@@ -281,6 +310,11 @@ impl Host {
                         }
                     }
                 }
+                // Team computer exit: `proxyComputerMemberId` (see `computer.rs`; the team side answers `egress.open`).
+                if let Some(member) = p["proxyComputerMemberId"].as_str().filter(|m| !m.is_empty()) {
+                    let (rules, sign_in) = self.open_computer_relay(member).await?;
+                    (proxy, proxy_sign_in) = (Some(rules), Some(sign_in));
+                }
                 let launch = LaunchOpts {
                     proxy,
                     proxy_loopback: p["proxyLoopback"] == json!(true),
@@ -313,6 +347,11 @@ impl Host {
                                             last_used_at: now_ms(),
                                             held: false,
                                             closing: false,
+                                            sleeping: false,
+                                            frozen: false,
+                                            uploads: false,
+                                            shared_context: false,
+                                            requested_url: None,
                                             ..parent
                                         });
                                     }
@@ -343,17 +382,29 @@ impl Host {
                     }
                 });
                 *self.forwarder.lock().await = Some(fwd);
-                // Idle close of agent tabs (TS: a 60 s sweep, tabs unused for `idleCloseMs`; off unless asked for).
-                if let Some(idle) = p["idleCloseMs"].as_u64() {
+                // Idle close of agent tabs (TS: a 60 s sweep, tabs unused for `idleCloseMs`) and idle sleep/freeze
+                // (`sleep: {idleMs, awakeGraceMs, freezeMs}`); both off unless asked for.
+                let sleep_on = p["sleep"].is_object();
+                if sleep_on {
+                    self.handle_ext("tabsSleepConfig", p["sleep"].clone()).await;
+                }
+                let idle_close = p["idleCloseMs"].as_u64();
+                if idle_close.is_some() || sleep_on {
                     let host = Arc::downgrade(self);
                     let every = Duration::from_millis(p["sweepMs"].as_u64().unwrap_or(60_000).max(10));
-                    *self.sweeper.lock().await = Some(tokio::spawn(async move {
-                        loop {
-                            tokio::time::sleep(every).await;
-                            let Some(h) = host.upgrade() else { break };
-                            h.sweep_idle(Some(idle), now_ms()).await;
+                    *self.sweeper.lock().await = Some(tokio::spawn(sweep_loop(every, now_ms(), move |now| {
+                        let host = host.clone();
+                        async move {
+                            let Some(h) = host.upgrade() else { return false };
+                            if idle_close.is_some() {
+                                h.sweep_idle(idle_close, now).await;
+                            }
+                            if sleep_on {
+                                h.sleep_sweep(now).await;
+                            }
+                            true
                         }
-                    }));
+                    })));
                 }
                 let v = b.version().await.unwrap_or_default();
                 let recordings = p["recordingsDir"].as_str().map(PathBuf::from).or_else(|| p["downloadDir"].as_str().map(PathBuf::from)).unwrap_or_else(|| std::env::temp_dir().join("codebot-recordings"));
@@ -362,6 +413,15 @@ impl Host {
                     let _ = out2.try_send(event("recording.state", json!({"tabId": tab, "recording": on})));
                 }));
                 *self.browser.lock().await = Some(b);
+                // Identity (user agent, hints, languages), location shim and the event watcher (cookie banners, location).
+                if p["identity"] != json!(false)
+                    && let Err(e) = self.setup_identity(&p).await
+                {
+                    eprintln!("browser: identity not applied: {e}");
+                }
+                self.ext.consent.store(p["cookieBanners"] != json!(false), Ordering::Relaxed);
+                self.setup_location().await?;
+                self.start_watcher().await?;
                 Ok(json!({"product": v["product"], "protocolVersion": v["protocolVersion"]}))
             }
             "tabs" => Ok(json!(self.browser().await?.tabs().iter().map(|t| json!({"tabId": t.target_id, "url": t.url, "title": t.title, "openerId": t.opener_id})).collect::<Vec<_>>())),
@@ -393,18 +453,28 @@ impl Host {
                 if !self.limits.lock().unwrap_or_else(|e| e.into_inner()).has_tab_capacity(owner_thread.as_deref(), owner_agent.as_deref(), tab_limit) {
                     return err(tablimits::tab_limit_message(tab_limit));
                 }
-                let t = self.browser().await?.open_tab(p["url"].as_str().unwrap_or("about:blank")).await?;
+                // The tab is registered before the page loads, so the cookie banner watcher and the location questions
+                // already know the owner when the first document is ready.
+                let url = p["url"].as_str().unwrap_or("about:blank");
+                let t = self.browser().await?.open_tab("about:blank").await?;
                 let id = t.target_id().to_string();
-                self.tabs.lock().await.insert(id.clone(), t);
-                let mut l = self.limits.lock().unwrap_or_else(|e| e.into_inner());
-                let mut meta = l.get_mut(&id).map(|m| m.clone()).unwrap_or_default();
-                meta.id = id.clone();
-                meta.owner_thread = owner_thread;
-                meta.owner_agent = owner_agent;
-                meta.user_opened = user_opened;
-                meta.private_session = private_session;
-                meta.last_used_at = p["nowMs"].as_u64().unwrap_or_else(now_ms);
-                l.insert(meta);
+                self.tabs.lock().await.insert(id.clone(), t.clone());
+                {
+                    let mut l = self.limits.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut meta = l.get_mut(&id).map(|m| m.clone()).unwrap_or_default();
+                    meta.id = id.clone();
+                    meta.owner_thread = owner_thread;
+                    meta.owner_agent = owner_agent;
+                    meta.user_opened = user_opened;
+                    meta.private_session = private_session;
+                    meta.last_used_at = p["nowMs"].as_u64().unwrap_or_else(now_ms);
+                    meta.requested_url = p["url"].as_str().filter(|u| !u.is_empty()).map(String::from);
+                    l.insert(meta);
+                }
+                if url != "about:blank" && !url.is_empty() && let Err(e) = t.navigate(url, WaitUntil::Load, Duration::from_secs(30)).await {
+                    let _ = self.close_by_id(&id).await;
+                    return Err(e);
+                }
                 Ok(json!({"tabId": id}))
             }
             "closeTab" => {
@@ -508,6 +578,13 @@ impl Host {
                 Ok(json!({"ok": true}))
             }
             "navigate" => {
+                {
+                    let (id, url) = (need(&p, "tabId")?.to_string(), need(&p, "url")?.to_string());
+                    let mut l = self.limits.lock().unwrap_or_else(|e| e.into_inner());
+                    if let Some(m) = l.get_mut(&id) {
+                        m.requested_url = Some(url);
+                    }
+                }
                 let r = self.tab(&p).await?.navigate(need(&p, "url")?, wait(&p), timeout(&p)).await?;
                 Ok(json!({"url": r.url, "sameDocument": r.same_document, "aborted": r.aborted, "elapsedMs": r.elapsed_ms as u64}))
             }
@@ -668,7 +745,10 @@ impl Host {
                 self.shutdown().await;
                 Ok(json!({"ok": true}))
             }
-            other => err(format!("unknown method: {other}")),
+            other => match self.handle_ext(other, p).await {
+                Some(r) => r,
+                None => err(format!("unknown method: {other}")),
+            },
         }
     }
 
@@ -677,6 +757,13 @@ impl Host {
         if let Some(h) = self.sweeper.lock().await.take() {
             h.abort();
         }
+        if let Some(h) = self.ext.watcher.lock().await.take() {
+            h.abort();
+        }
+        if let Some(b) = self.ext.bridge.lock().await.take() {
+            b.close();
+        }
+        lock_clear(&self.ext);
         if let Some(r) = self.recorder.lock().await.take() {
             r.destroy().await;
         }
@@ -696,4 +783,8 @@ impl Host {
             f.abort();
         }
     }
+}
+
+fn lock_clear(ext: &crate::host_ext::Ext) {
+    ext.locations.lock().unwrap_or_else(|e| e.into_inner()).clear();
 }

@@ -18,7 +18,12 @@ The TS browser runs inside Electron (`WebContentsView` + `webContents.debugger`)
 | `backend/browser-settle.ts`, `browser-navigation.ts`, `browser-location.ts` | 96/211/159 | wait for page quiet, nav helpers, geolocation | `settle.rs` (done); location not ported |
 | `backend/browser-host.ts` + `browser-host-tab.ts` | 5472+155 | tab registry, popups, per-agent tabs, user control, sites, secrets | `tab.rs` registry now; agent/user policy stays TS or moves with p4-core (step 7) |
 | `backend/browser-tab-operations.ts`, `browser-tool-actions.ts`, `browser-tool-input.ts`, `browser-tools.ts`, `browser-script.ts` | 757/155/164/574/549 | tool schemas, per-tab queue, script runner | stays TS in v1 (tool layer calls the host methods); script runner step 7 |
-| `backend/browser-state.ts`, `browser-control*.ts`, `browser-consent.ts`, `browser-challenge.ts`, `browser-policy.ts`, `browser-identity.ts`, `browser-diagnostics.ts` | ~1100 | stored tabs, control sessions, cookie banner, challenge detection, URL rules, UA | TS in v1; policy and challenge detection ported later (step 7) |
+| `backend/browser-state.ts`, `browser-control*.ts`, `browser-challenge.ts`, `browser-policy.ts`, `browser-diagnostics.ts` | ~900 | stored tabs, control sessions, challenge detection, URL rules | TS in v1; policy and challenge detection ported (step 7) |
+| `backend/browser-consent.ts` | 184 | cookie banner refusal (page script) | `consent.rs` (script byte identical, step 9) |
+| `backend/browser-identity.ts`, language part of `browser-policy.ts` | 87 | user agent, client hints, languages | `identity.rs` (CDP user agent override, step 9) |
+| `backend/browser-location.ts`, geolocation parts of `browser-host.ts`/`browser-cdp.ts` | 159 | location questions, always allow, override | `location.rs` + `host_ext.rs` (page shim + `Browser.setPermission`, step 9) |
+| idle sleep/freeze of `browser-host.ts` (`#sleepIdleTabs`, `#throttleHiddenTabs`, `releaseIdleTabs`) | ~250 | memory driven tab sleep | `tablimits.rs` `plan_sleep` + `host_ext.rs` (step 9) |
+| `main/browser-egress-host.ts` (browser side) | 143 | team "computer" proxy exit | `computer.rs` (the team mux is p4-team) |
 | `backend/browser-card-*.ts`, `browser-fill-fields.ts` | 163/91 | card fill and scrub | step 7, needs secrets path from p4-core |
 | `backend/browser-recorder*.ts` | 513 | screen recording of the view | `recorder.rs` (done) |
 | `backend/browser-profiles/*`, `main/browser-profile-service.ts`, `browser-egress-*.ts` | ~1500 | profile store, proxy store, SOCKS relay, egress host/mux | `profiles.rs` (rules, folders, proxy parser), `relay.rs` (SOCKS5 exit), `Fetch.authRequired` sign-in in `tab.rs` (done); SQL stores belong to the db crate |
@@ -34,6 +39,8 @@ The TS browser runs inside Electron (`WebContentsView` + `webContents.debugger`)
 6. DONE: pane input (pointer/key/paste/cut/IME/selection) and resize (`viewport`). The pane UI itself is UI work.
 7. DONE (rules, relay, sign-in): URL policy, profile/proxy rules, session profile folders, SOCKS5 relay, proxy sign-in; challenge detection (`challenge.rs`, TS script + goldens), per-agent tab limits and idle close (`tablimits.rs`), profile/proxy store traits + db adapter (`stores.rs`). NEXT: db `browser` area (p4-db), team "computer" exit, consent banner.
 8. DONE (user decision: keep, no ffmpeg; the recorded tab must stay visible and the first frame sets the video size): recorder from screencast frames (hidden helper tab + MediaRecorder VP8 WebM). NEXT: Windows/Linux hashes (`fetch --record`), Job Object kill tree.
+
+9. DONE (fourth pass, see `status/p4-browser.md`): cookie banners, idle sleep/freeze, identity, location, computer proxy exit. NEXT: p4-core wiring (the in-use tab signal first), team side of the computer exit.
 
 ## Snapshot parity (the iframe duplicate)
 

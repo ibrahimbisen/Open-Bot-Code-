@@ -58,6 +58,19 @@ pub struct TabMeta {
     /// Shown to the user, busy, signing in over HTTP, take-over sign-in or teach recording
     /// (everything in TS `#tabHeld` except the control sessions, which are passed per call).
     pub held: bool,
+    /// Pushed by the caller (see `tabsFlags`): the tab shares its browsing context with another tab, or keeps upload
+    /// documents (`hasSharedBrowsingContext`, `hasUploadDocuments`): such a tab never sleeps.
+    pub shared_context: bool,
+    pub uploads: bool,
+    /// A card or password is being filled (`secret`), a take-over or user control is running: no cookie banner clicks.
+    pub secret: bool,
+    pub takeover: bool,
+    pub user_control: bool,
+    /// Last requested address (TS `requestedUrl`): what a sleeping tab loads again.
+    pub requested_url: Option<String>,
+    /// Sleeping (page unloaded) and frozen (`Page.setWebLifecycleState`) tabs.
+    pub sleeping: bool,
+    pub frozen: bool,
 }
 
 /// An agent's running control session (`BrowserControlSession`): `tab_id` None means "the owner's tabs".
@@ -114,6 +127,9 @@ impl TabLimits {
     pub fn remove(&mut self, id: &str) {
         self.tabs.retain(|t| t.id != id);
     }
+    pub fn get(&self, id: &str) -> Option<&TabMeta> {
+        self.tabs.iter().find(|t| t.id == id)
+    }
     pub fn get_mut(&mut self, id: &str) -> Option<&mut TabMeta> {
         self.tabs.iter_mut().find(|t| t.id == id)
     }
@@ -121,6 +137,9 @@ impl TabLimits {
         if let Some(t) = self.get_mut(id) {
             t.last_used_at = now_ms;
         }
+    }
+    pub fn ids(&self) -> Vec<String> {
+        self.tabs.iter().map(|t| t.id.clone()).collect()
     }
     pub fn len(&self) -> usize {
         self.tabs.len()
@@ -398,6 +417,131 @@ impl TabLimits {
     }
 }
 
+/// Idle sleep and freeze timings (TS `IDLE_TAB_SLEEP_MS`, `LOW_MEMORY_TAB_SLEEP_MS`, `AWAKE_TAB_GRACE_MS`,
+/// `IDLE_TAB_FREEZE_MS`, `MAX_IDLE_AWAKE_TABS`).
+pub const IDLE_TAB_SLEEP_MS: u64 = 15 * 60_000;
+pub const LOW_MEMORY_TAB_SLEEP_MS: u64 = 5 * 60_000;
+pub const AWAKE_TAB_GRACE_MS: u64 = 2 * 60_000;
+pub const IDLE_TAB_FREEZE_MS: u64 = 2 * 60_000;
+pub const MAX_IDLE_AWAKE_TABS: usize = 3;
+
+#[derive(Clone, Copy, Debug)]
+pub struct SleepRules {
+    pub idle_ms: u64,
+    pub awake_grace_ms: u64,
+    pub freeze_ms: u64,
+    pub max_awake: usize,
+}
+
+impl Default for SleepRules {
+    fn default() -> Self {
+        SleepRules { idle_ms: IDLE_TAB_SLEEP_MS, awake_grace_ms: AWAKE_TAB_GRACE_MS, freeze_ms: IDLE_TAB_FREEZE_MS, max_awake: MAX_IDLE_AWAKE_TABS }
+    }
+}
+
+impl SleepRules {
+    /// `idleMs = memoryLow ? LOW_MEMORY_TAB_SLEEP_MS : IDLE_TAB_SLEEP_MS`.
+    pub fn with_memory(mut self, low: bool) -> Self {
+        if low {
+            self.idle_ms = self.idle_ms.min(LOW_MEMORY_TAB_SLEEP_MS);
+        }
+        self
+    }
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct SleepPlan {
+    pub freeze: Vec<String>,
+    pub sleep: Vec<String>,
+}
+
+impl TabLimits {
+    /// `#maySleep`: an owner, no popup, no shared browsing context, no tab it opened, no upload documents.
+    fn may_sleep(&self, t: &TabMeta) -> bool {
+        (t.owner_thread.is_some() || t.owner_agent.is_some())
+            && !t.closing
+            && t.popup_parent.is_none()
+            && !t.shared_context
+            && !self.tabs.iter().any(|c| c.opener.as_deref() == Some(t.id.as_str()))
+            && !t.uploads
+    }
+
+    pub fn is_sleeping(&self, id: &str) -> bool {
+        self.by_id(id).is_some_and(|t| t.sleeping)
+    }
+
+    pub fn set_sleeping(&mut self, id: &str, sleeping: bool) {
+        if let Some(t) = self.get_mut(id) {
+            t.sleeping = sleeping;
+            if sleeping {
+                t.frozen = false;
+            }
+        }
+    }
+
+    pub fn set_frozen(&mut self, id: &str, frozen: bool) {
+        if let Some(t) = self.get_mut(id) {
+            t.frozen = frozen;
+        }
+    }
+
+    /// `#throttleHiddenTabs` (the freeze part) then `#sleepIdleTabs`. A tab that is in use (shown, busy, held) is touched
+    /// instead of slept; the rest sleep after `idle_ms`, and tabs beyond the `max_awake` most recent ones after
+    /// `awake_grace_ms`. `dialog_open` tabs are never frozen. The caller does the real freeze and sleep and calls
+    /// `set_frozen` / `set_sleeping` for what worked.
+    pub fn plan_sleep(&mut self, now: u64, rules: SleepRules, dialog_open: &dyn Fn(&str) -> bool) -> SleepPlan {
+        let mut plan = SleepPlan::default();
+        for i in 0..self.tabs.len() {
+            let t = &self.tabs[i];
+            if t.closing || t.held || t.sleeping || t.frozen {
+                continue;
+            }
+            if self.may_sleep(t) && !dialog_open(&t.id) && now.saturating_sub(t.last_used_at) >= rules.freeze_ms {
+                plan.freeze.push(t.id.clone());
+            }
+        }
+        let mut awake: Vec<(String, u64)> = vec![];
+        for i in 0..self.tabs.len() {
+            let t = &self.tabs[i];
+            if t.sleeping || !self.may_sleep(t) {
+                continue;
+            }
+            if t.held {
+                let id = t.id.clone();
+                self.touch(&id, now);
+            } else if now.saturating_sub(t.last_used_at) >= rules.idle_ms {
+                plan.sleep.push(t.id.clone());
+            } else {
+                awake.push((t.id.clone(), t.last_used_at));
+            }
+        }
+        awake.sort_by_key(|a| std::cmp::Reverse(a.1));
+        for (id, last) in awake.into_iter().skip(rules.max_awake) {
+            if now.saturating_sub(last) >= rules.awake_grace_ms {
+                plan.sleep.push(id);
+            }
+        }
+        // A tab that sleeps is not frozen first.
+        plan.freeze.retain(|f| !plan.sleep.contains(f));
+        plan
+    }
+
+    /// `releaseIdleTabs`: tabs of owners whose threads are not running (free memory when work ends).
+    pub fn plan_release(&self, running: &dyn Fn(&str) -> bool) -> Vec<String> {
+        self.tabs
+            .iter()
+            .filter(|t| !t.sleeping && t.owner_thread.is_some() && self.may_sleep(t) && !t.held)
+            .filter(|t| !t.owner_thread.iter().chain(t.shared_threads.iter()).any(|id| running(id)))
+            .map(|t| t.id.clone())
+            .collect()
+    }
+
+    /// `#agentRunsTab`: an owner, and not a secret fill, a take-over or user control.
+    pub fn agent_runs(&self, id: &str) -> bool {
+        self.by_id(id).is_some_and(|t| (t.owner_thread.is_some() || t.owner_agent.is_some()) && !t.secret && !t.takeover && !t.user_control)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -591,5 +735,66 @@ mod tests {
         l.insert(TabMeta { id: "free".into(), ..Default::default() });
         l.note_page_closed("free");
         assert!(l.closed_note("free").is_none());
+    }
+
+    #[test]
+    fn sleep_plan_rules() {
+        let none = |_: &str| false;
+        let r = SleepRules::default();
+        let mut l = TabLimits::new();
+        for (i, id) in ["a", "b", "c", "d", "e"].iter().enumerate() {
+            l.insert(agent(id, "t", 1_000 * i as u64));
+        }
+        // Nothing idle long enough: tabs beyond the 3 newest sleep only after the grace period.
+        let p = l.plan_sleep(100_000, r, &none);
+        assert_eq!(p, SleepPlan::default());
+        let p = l.plan_sleep(2 * 60_000 + 1_500, r, &none);
+        assert_eq!(p.sleep, vec!["b".to_string(), "a".to_string()]);
+        // 15 minutes idle: everything sleeps.
+        let mut l2 = TabLimits::new();
+        l2.insert(agent("a", "t", 0));
+        assert_eq!(l2.plan_sleep(IDLE_TAB_SLEEP_MS - 1, r, &none).sleep, Vec::<String>::new());
+        assert_eq!(l2.plan_sleep(IDLE_TAB_SLEEP_MS, r, &none).sleep, vec!["a".to_string()]);
+        // Low memory: 5 minutes.
+        assert_eq!(l2.plan_sleep(LOW_MEMORY_TAB_SLEEP_MS, r.with_memory(true), &none).sleep, vec!["a".to_string()]);
+        // Held: touched, never slept, never frozen.
+        l2.get_mut("a").unwrap().held = true;
+        let p = l2.plan_sleep(IDLE_TAB_SLEEP_MS * 3, r, &none);
+        assert_eq!(p, SleepPlan::default());
+        assert_eq!(l2.get_mut("a").unwrap().last_used_at, IDLE_TAB_SLEEP_MS * 3);
+        // Freeze after 2 minutes unless a dialog is open; a tab that opened another, a popup or one with uploads never sleeps.
+        l2.get_mut("a").unwrap().held = false;
+        assert_eq!(l2.plan_sleep(IDLE_TAB_SLEEP_MS * 3 + 2 * 60_000, r, &|_| true).freeze, Vec::<String>::new());
+        assert_eq!(l2.plan_sleep(IDLE_TAB_SLEEP_MS * 3 + 2 * 60_000, r, &none).freeze, vec!["a".to_string()]);
+        let mut l3 = TabLimits::new();
+        l3.insert(agent("p", "t", 0));
+        let mut child = agent("c", "t", 0);
+        child.opener = Some("p".into());
+        l3.insert(child);
+        let mut up = agent("u", "t", 0);
+        up.uploads = true;
+        l3.insert(up);
+        let mut pop = agent("o", "t", 0);
+        pop.popup_parent = Some("p".into());
+        l3.insert(pop);
+        assert_eq!(l3.plan_sleep(IDLE_TAB_SLEEP_MS, r, &none).sleep, vec!["c".to_string()]);
+        // An unowned tab never sleeps.
+        let mut l4 = TabLimits::new();
+        l4.insert(TabMeta { id: "x".into(), ..Default::default() });
+        assert!(l4.plan_sleep(IDLE_TAB_SLEEP_MS * 9, r, &none).sleep.is_empty());
+    }
+
+    #[test]
+    fn release_idle_skips_running_threads() {
+        let mut l = TabLimits::new();
+        l.insert(agent("a", "t1", 0));
+        l.insert(agent("b", "t2", 0));
+        let mut s = agent("c", "t3", 0);
+        s.shared_threads.insert("t1".into());
+        l.insert(s);
+        l.get_mut("b").unwrap().held = true;
+        let running = |t: &str| t == "t1";
+        assert_eq!(l.plan_release(&running), Vec::<String>::new());
+        assert_eq!(l.plan_release(&|_| false), vec!["a".to_string(), "c".to_string()]);
     }
 }
