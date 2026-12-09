@@ -214,6 +214,11 @@ fn hosted_site_events_match_typescript() {
 }
 
 #[test]
+fn read_side_validators_match_typescript() {
+    run("validators");
+}
+
+#[test]
 fn memory_search_and_paging_match_typescript() {
     run("memory");
 }

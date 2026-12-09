@@ -398,8 +398,7 @@ pub fn read_agent_history(conn: &Connection, agent_id: &str, thread_id: &str, se
     Ok(json!({ "resetMessageId": reset, "messages": messages }))
 }
 
-/// `AgentHistoryQueries.turnTrace`. GAP: the trace is returned when it is an object with `startedAt` (string) and
-/// a `steps` array; TypeScript also checks every step field and bound.
+/// `AgentHistoryQueries.turnTrace`: the stored trace when it passes `isConversationTurnTrace`.
 pub fn turn_trace(conn: &Connection, thread_id: &str, turn_id: &str) -> Result<Option<Value>> {
     let text: Option<Option<String>> = conn
         .query_row(
@@ -411,6 +410,5 @@ pub fn turn_trace(conn: &Connection, thread_id: &str, turn_id: &str) -> Result<O
         .optional()?;
     let Some(Some(text)) = text else { return Ok(None) };
     let trace: Value = serde_json::from_str(&text).map_err(|e| msg(e.to_string()))?;
-    let valid = trace.get("startedAt").is_some_and(Value::is_string) && trace.get("steps").is_some_and(Value::is_array);
-    Ok(valid.then_some(trace))
+    Ok(crate::validators::is_conversation_turn_trace(Some(&trace)).then_some(trace))
 }

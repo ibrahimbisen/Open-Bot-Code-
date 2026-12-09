@@ -10,6 +10,7 @@ pub mod authorizer;
 pub mod backup;
 pub mod conversation_queries;
 pub mod conversation_writer;
+pub mod emoji_pattern;
 pub mod endpoints;
 pub mod hosted_site;
 pub mod host;
@@ -28,6 +29,7 @@ pub mod thread_misc;
 pub mod thread_replay;
 pub mod threads;
 pub mod usage;
+pub mod validators;
 
 pub use host::Host;
 pub use protocol::{READY_LINE, handle_line};

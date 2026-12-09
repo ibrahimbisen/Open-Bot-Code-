@@ -2626,6 +2626,366 @@ async function hostedSiteScenario(): Promise<Scenario> {
   }
 }
 
+/** Set (or with `undefined` delete) a nested path of a deep copy. */
+function withPath<T>(base: T, path: (string | number)[], value: unknown): T {
+  const copy = structuredClone(base) as Record<string | number, unknown>;
+  let target = copy;
+  for (const key of path.slice(0, -1)) target = target[key] as Record<string | number, unknown>;
+  const last = path[path.length - 1] as string | number;
+  if (value === undefined) delete target[last];
+  else target[last] = value;
+  return copy as T;
+}
+
+async function validatorsScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  try {
+    const recorder = new Recorder(database);
+    const base = { id: "m1", text: "needle", createdAt: "2026-07-01T10:00:00.000Z", author: "user", status: "completed" };
+    const cases: Record<string, unknown>[] = [];
+    const add = (extra: Record<string, unknown>) => cases.push({ ...base, ...extra });
+    const addAll = (field: string, values: unknown[]) => {
+      for (const value of values) add({ [field]: value });
+    };
+    const text = (length: number) => "x".repeat(length);
+    const mutate = (field: string, good: unknown, edits: [(string | number)[], unknown][]) => {
+      add({ [field]: good });
+      for (const [path, value] of edits) add({ [field]: withPath(good, path, value) });
+    };
+
+    // Top-level fields.
+    add({});
+    add({ turnId: "t", source: "routine", senderAgentId: "a1", replyToMessageId: null, steered: true, itemType: "x" });
+    addAll("turnId", ["", text(128), text(129), 5]);
+    addAll("itemType", [text(128), text(129), 5, ""]);
+    addAll("source", ["bot", "routine", "system", null]);
+    addAll("senderAgentId", ["", text(129), null]);
+    addAll("senderMember", [{ id: "u1", name: "Una" }, { id: "u1", name: "" }, { id: "", name: "Una" }, { id: "u1", name: text(121) }, { id: "u1" }, [], "x", null]);
+    addAll("replyToMessageId", [null, "", "m0", text(129), 3]);
+    addAll("steered", [true, false, 1, null]);
+    addAll("createdAt", [text(160), text(161), 5]);
+    addAll("author", ["bot", "agent", "system", null]);
+    addAll("status", ["done", "streaming", "failed", "interrupted"]);
+    add({ text: 5 });
+    add({ id: "" });
+    add({ id: text(129) });
+    // Length is UTF-16: 64 astral characters are 128 units, 65 are 130.
+    addAll("id", ["😀".repeat(64), "😀".repeat(65)]);
+
+    // Attachments.
+    const attachment = { id: "f1", name: "a.txt", size: 12, kind: "file", mimeType: "text/plain", previewKind: "text", previewUrl: null };
+    addAll("attachments", [[attachment], [], Array.from({ length: 10 }, () => attachment), Array.from({ length: 11 }, () => attachment), {}, null, [null], ["x"]]);
+    const attachmentEdits: [string, unknown][] = [["id", ""], ["id", undefined], ["name", text(255)], ["name", text(256)], ["size", -1], ["size", 0], ["size", "1"], ["size", 1.5], ["kind", "video"], ["mimeType", text(256)], ["mimeType", text(255)], ["previewKind", "video"], ["previewKind", "none"], ["previewUrl", undefined], ["previewUrl", text(2048)], ["previewUrl", text(2049)], ["previewUrl", 1]];
+    for (const [key, value] of attachmentEdits) add({ attachments: [withPath(attachment, [key], value)] });
+    addAll("voiceRecording", [attachment, { ...attachment, size: -2 }, null, []]);
+
+    // Delivery and exchange.
+    mutate("delivery", { id: "d1", status: "queued", position: 1 }, [[["position"], null], [["position"], 0], [["position"], 1.5], [["position"], "1"], [["position"], undefined], [["status"], "waiting"], [["status"], "cancelled"], [["id"], ""], [["extra"], 1]]);
+    addAll("delivery", [null, [], "x"]);
+    const exchange = {
+      direction: "outgoing",
+      messageId: "x1",
+      senderAgentId: "a1",
+      recipientAgentIds: ["a2", "a3"],
+      replyToMessageId: null,
+      deliveries: [{ id: "d1", recipientAgentId: "a2", status: "running", position: null, error: null }],
+      expectsReply: true,
+      senderTaskId: "task1",
+    };
+    mutate("exchange", exchange, [
+      [["direction"], "sideways"], [["direction"], "incoming"], [["messageId"], ""], [["messageId"], undefined], [["senderAgentId"], text(129)],
+      [["recipientAgentIds"], "a2"], [["recipientAgentIds"], Array.from({ length: 32 }, (_, i) => `r${i}`)], [["recipientAgentIds"], Array.from({ length: 33 }, (_, i) => `r${i}`)], [["recipientAgentIds"], ["a2", ""]],
+      [["replyToMessageId"], "m0"], [["replyToMessageId"], ""], [["replyToMessageId"], undefined],
+      [["deliveries"], undefined], [["deliveries"], []], [["deliveries"], Array.from({ length: 33 }, () => exchange.deliveries[0])], [["deliveries"], [null]],
+      [["deliveries", 0, "id"], ""], [["deliveries", 0, "recipientAgentId"], 1], [["deliveries", 0, "status"], "weird"], [["deliveries", 0, "position"], 2], [["deliveries", 0, "position"], 0], [["deliveries", 0, "position"], undefined], [["deliveries", 0, "error"], "boom"], [["deliveries", 0, "error"], undefined], [["deliveries", 0, "error"], 5],
+      [["expectsReply"], "yes"], [["expectsReply"], false], [["expectsReply"], undefined], [["senderTaskId"], ""], [["senderTaskId"], undefined], [["senderTaskId"], 4],
+    ]);
+    addAll("exchange", [null, [], "x"]);
+
+    // Reactions: every case is `reaction`, the interesting ones are repeated inside `reactions`.
+    const emojis = [
+      "👍", "👎", "❤️", "❤", "😂", "🎉", "😮", "🔥", "✅", "🚀", "💯", "👨‍👩‍👧‍👦", "👩🏽‍💻", "🧑‍🤝‍🧑", "🇯🇵", "🇯", "🇺🇸🇯🇵", "🇦🇦", "🏳️‍🌈", "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "1️⃣", "1⃣", "1", "#️⃣", "#", "*️⃣", "9️⃣", "👍🏽", "👍🏿", "👋🏻", "🏻", "☺", "☺️", "©", "©️", "®️", "™", "™️", "↔", "↔️", "🅰", "🅰️", "〰️", "⭐", "⏩", "⌚", "⌚️", "✌", "✌🏽", "✌️", "☝🏽", "🫶", "🫶🏽", "🫱🏻‍🫲🏿", "🧔‍♂️", "⛹🏽‍♀️", "⛹️‍♂️", "❤️‍🔥", "❤️‍🩹", "😮‍💨", "🐻‍❄️", "🐦‍⬛", "🫩", "🫆", "🧑‍🧑‍🧒‍🧒", "👁️‍🗨️",
+      "", " ", "a", "ab", "👍👎", "👍👍", "👍 ", " 👍", "👍a", "a👍", "👍️", "👍‍", "‍👍", "️", "⃣", "👨‍💻x", "👍🏽🏽", "1️⃣1️⃣", "❤️❤️", "🇯🇵🇯", "😀\n", "\u{E0067}", "I ❤️ U", "👍\u{1F3FB}\u{1F3FB}",
+    ];
+    for (const emoji of emojis) add({ reaction: emoji });
+    addAll("reaction", [null, 5, ["👍"]]);
+    for (const emoji of emojis.slice(0, 20)) add({ reactions: [{ emoji, actor: { kind: "user" } }] });
+    mutate("reactions", [{ emoji: "👍", actor: { kind: "agent", agentId: "a1" } }, { emoji: "🔥", actor: { kind: "user" } }], [
+      [[0, "actor", "agentId"], ""], [[0, "actor", "agentId"], undefined], [[0, "actor", "agentId"], 1], [[0, "actor", "kind"], "bot"], [[0, "actor", "kind"], "user"], [[0, "actor"], "user"], [[0, "actor"], undefined],
+      [[0, "emoji"], 5], [[0, "emoji"], undefined], [[1, "emoji"], "👍👎"], [[1], null],
+    ]);
+    addAll("reactions", [[], Array.from({ length: 100 }, () => ({ emoji: "👍", actor: { kind: "user" } })), Array.from({ length: 101 }, () => ({ emoji: "👍", actor: { kind: "user" } })), "x", {}]);
+
+    // Routine, image and video generation.
+    const routine = { routineId: "r1", runId: "run1", name: "Daily", scheduledFor: "2026-07-01T00:00:00.000Z" };
+    mutate("routine", routine, [[["routineId"], ""], [["runId"], undefined], [["name"], text(80)], [["name"], text(81)], [["name"], ""], [["scheduledFor"], text(161)], [["scheduledFor"], text(160)]]);
+    addAll("routine", [null, []]);
+    const image = { prompt: "p", resolution: "1024x1024", aspectRatio: "square", error: "e" };
+    mutate("imageGeneration", image, [[["prompt"], undefined], [["prompt"], 1], [["resolution"], undefined], [["resolution"], 1], [["aspectRatio"], "wide"], [["aspectRatio"], undefined], [["error"], undefined], [["error"], 1]]);
+    addAll("imageGeneration", [null, []]);
+    const video = { prompt: "p", aspectRatio: "landscape", durationSeconds: 5, resolution: "720p", error: "e" };
+    mutate("videoGeneration", video, [[["prompt"], 1], [["aspectRatio"], "wide"], [["durationSeconds"], 0], [["durationSeconds"], -1], [["durationSeconds"], 0.5], [["durationSeconds"], "5"], [["durationSeconds"], undefined], [["resolution"], text(40)], [["resolution"], text(41)], [["resolution"], 1], [["error"], 2]]);
+
+    // Question prompts.
+    const question = { id: "q1", header: "H", question: "Q?", detail: "d", isSecret: false, multiSelect: true, options: [{ label: "A", description: "a" }, { label: "B", description: "" }] };
+    const prompt = { requestId: "req1", questions: [question], resolution: null };
+    mutate("questionPrompt", prompt, [
+      [["requestId"], 7], [["requestId"], 7.5], [["requestId"], ""], [["requestId"], null], [["requestId"], undefined], [["requestId"], text(129)],
+      [["questions"], []], [["questions"], Array.from({ length: 32 }, () => question)], [["questions"], Array.from({ length: 33 }, () => question)], [["questions"], [null]], [["questions"], "x"],
+      [["questions", 0, "id"], ""], [["questions", 0, "id"], text(129)], [["questions", 0, "header"], text(120)], [["questions", 0, "header"], text(121)], [["questions", 0, "question"], text(2001)], [["questions", 0, "detail"], text(2001)], [["questions", 0, "detail"], undefined], [["questions", 0, "detail"], 1],
+      [["questions", 0, "isSecret"], undefined], [["questions", 0, "isSecret"], "no"], [["questions", 0, "multiSelect"], "x"], [["questions", 0, "multiSelect"], undefined],
+      [["questions", 0, "options"], null], [["questions", 0, "options"], undefined], [["questions", 0, "options"], []], [["questions", 0, "options"], "x"],
+      [["questions", 0, "options"], Array.from({ length: 5 }, () => ({ label: "A", description: "" }))], [["questions", 0, "options"], Array.from({ length: 6 }, () => ({ label: "A", description: "" }))],
+      [["questions", 0, "options", 0, "label"], text(121)], [["questions", 0, "options", 0, "description"], text(2001)], [["questions", 0, "options", 0, "description"], undefined], [["questions", 0, "options", 1], null],
+      [["resolution"], undefined], [["resolution"], { status: "cancelled" }], [["resolution"], { status: "expired" }], [["resolution"], { status: "other" }], [["resolution"], "x"],
+      [["resolution"], { status: "answered", responses: {} }], [["resolution"], { status: "answered" }], [["resolution"], { status: "answered", responses: [] }],
+      [["resolution"], { status: "answered", responses: { q1: { status: "skipped" } } }], [["resolution"], { status: "answered", responses: { q1: { status: "answered" } } }],
+      [["resolution"], { status: "answered", responses: { q1: { status: "answered", answers: ["a", "b"] } } }], [["resolution"], { status: "answered", responses: { q1: { status: "answered", answers: ["a", 1] } } }],
+      [["resolution"], { status: "answered", responses: { q1: { status: "answered", answers: "a" } } }], [["resolution"], { status: "answered", responses: { q1: { status: "done" } } }], [["resolution"], { status: "answered", responses: { q1: null } }],
+    ]);
+    addAll("questionPrompt", [null, []]);
+
+    // Plan.
+    const plan = { explanation: "why", steps: [{ id: "s1", text: "do", activeText: "doing", status: "inProgress" }] };
+    mutate("plan", plan, [
+      [["explanation"], null], [["explanation"], undefined], [["explanation"], text(2000)], [["explanation"], text(2001)], [["explanation"], 1],
+      [["steps"], []], [["steps"], undefined], [["steps"], Array.from({ length: 100 }, () => plan.steps[0])], [["steps"], Array.from({ length: 101 }, () => plan.steps[0])], [["steps"], [null]],
+      [["steps", 0, "id"], ""], [["steps", 0, "text"], text(2001)], [["steps", 0, "activeText"], undefined], [["steps", 0, "activeText"], text(2001)], [["steps", 0, "status"], "done"], [["steps", 0, "status"], "pending"], [["steps", 0, "status"], undefined],
+    ]);
+    addAll("plan", [null, []]);
+
+    // Subagents.
+    const subagent = { id: "sa1", title: "T", agentType: "explore", prompt: "p", status: "running", startedAt: "2026-07-01T00:00:00.000Z", endedAt: null, steps: [{ id: "st1", kind: "read", text: "t" }], error: null, background: true, taskId: "task1" };
+    mutate("subagents", [subagent], [
+      [[0, "id"], ""], [[0, "title"], text(300)], [[0, "title"], text(301)], [[0, "agentType"], null], [[0, "agentType"], text(81)], [[0, "agentType"], undefined], [[0, "prompt"], text(2001)], [[0, "prompt"], undefined],
+      [[0, "status"], "paused"], [[0, "status"], "stopped"], [[0, "startedAt"], text(161)], [[0, "endedAt"], "x"], [[0, "endedAt"], text(161)], [[0, "endedAt"], undefined],
+      [[0, "steps"], Array.from({ length: 40 }, () => subagent.steps[0])], [[0, "steps"], Array.from({ length: 41 }, () => subagent.steps[0])], [[0, "steps"], undefined],
+      [[0, "steps", 0, "id"], ""], [[0, "steps", 0, "kind"], "dance"], [[0, "steps", 0, "kind"], "web"], [[0, "steps", 0, "text"], text(500)], [[0, "steps", 0, "text"], text(501)],
+      [[0, "error"], "e"], [[0, "error"], text(501)], [[0, "error"], undefined], [[0, "background"], false], [[0, "background"], undefined], [[0, "taskId"], ""], [[0, "taskId"], undefined], [[0], null],
+    ]);
+    addAll("subagents", [[], Array.from({ length: 24 }, () => subagent), Array.from({ length: 25 }, () => subagent), {}, null]);
+
+    // Memory changes, instruction changes, skill suggestions.
+    const memory = { memoryId: "mem1", action: "updated", text: "t", previousText: "p" };
+    mutate("memoryChanges", [memory], [[[0, "memoryId"], ""], [[0, "action"], "deleted"], [[0, "action"], "notChanged"], [[0, "text"], text(500)], [[0, "text"], text(501)], [[0, "previousText"], text(501)], [[0, "previousText"], undefined], [[0], null]]);
+    addAll("memoryChanges", [[], Array.from({ length: 50 }, () => memory), Array.from({ length: 51 }, () => memory), {}, null]);
+    mutate("instructionsChange", { before: "a", after: "b" }, [[["before"], text(32000)], [["before"], text(32001)], [["after"], text(32001)], [["after"], undefined], [["before"], 1]]);
+    addAll("instructionsChange", [null, []]);
+    addAll("skillSuggestion", [{ name: "S" }, { name: "" }, { name: "  \t" }, { name: " ﻿" }, { name: "\u0085" }, { name: text(200) }, { name: text(201) }, { name: 1 }, {}, null]);
+
+    // Trace.
+    const traceStep = { id: "ts1", kind: "tool", text: "t", command: "c", recipientAgentIds: ["a1"], startedAt: "2026-07-01T00:00:00.000Z", endedAt: null, failed: true, error: "e", activity: "editing", targets: ["a.ts"] };
+    const trace = { startedAt: "2026-07-01T00:00:00.000Z", endedAt: "2026-07-01T00:01:00.000Z", steps: [traceStep], tokens: 10, cachedInput: 5, costUsd: 0.25 };
+    const traceEdits: [(string | number)[], unknown][] = [
+      [["startedAt"], text(161)], [["startedAt"], undefined], [["endedAt"], null], [["endedAt"], undefined], [["endedAt"], text(161)], [["steps"], []], [["steps"], undefined], [["steps"], Array.from({ length: 500 }, () => traceStep)], [["steps"], Array.from({ length: 501 }, () => traceStep)], [["steps"], [null]],
+      [["tokens"], undefined], [["tokens"], 0], [["tokens"], -1], [["tokens"], 1.5], [["tokens"], "1"], [["tokens"], 9007199254740991], [["tokens"], 9007199254740992], [["cachedInput"], -1], [["cachedInput"], 2.5],
+      [["costUsd"], null], [["costUsd"], undefined], [["costUsd"], 0], [["costUsd"], -0.01], [["costUsd"], "1"], [["costUsd"], 1e300],
+      [["steps", 0, "id"], ""], [["steps", 0, "kind"], "message"], [["steps", 0, "kind"], "dance"], [["steps", 0, "text"], text(500)], [["steps", 0, "text"], text(501)], [["steps", 0, "command"], text(501)], [["steps", 0, "error"], text(501)],
+      [["steps", 0, "recipientAgentIds"], undefined], [["steps", 0, "recipientAgentIds"], Array.from({ length: 32 }, (_, i) => `r${i}`)], [["steps", 0, "recipientAgentIds"], Array.from({ length: 33 }, (_, i) => `r${i}`)], [["steps", 0, "recipientAgentIds"], [""]], [["steps", 0, "recipientAgentIds"], "a"],
+      [["steps", 0, "startedAt"], undefined], [["steps", 0, "startedAt"], text(161)], [["steps", 0, "endedAt"], undefined], [["steps", 0, "endedAt"], "x"], [["steps", 0, "failed"], false], [["steps", 0, "failed"], undefined],
+      [["steps", 0, "activity"], text(32)], [["steps", 0, "activity"], text(33)], [["steps", 0, "activity"], "flying"], [["steps", 0, "activity"], 1],
+      [["steps", 0, "targets"], Array.from({ length: 16 }, () => "t")], [["steps", 0, "targets"], Array.from({ length: 17 }, () => "t")], [["steps", 0, "targets"], [text(501)]], [["steps", 0, "targets"], [1]], [["steps", 0, "targets"], "t"],
+    ];
+    add({ trace });
+    for (const [path, value] of traceEdits) add({ trace: withPath(trace, path, value) });
+    addAll("trace", [null, [], "x", {}]);
+
+    // UI blocks.
+    const confirm = {
+      type: "confirm", title: "Deploy?", danger: true, confirmHold: 500, preview: "p",
+      actions: [{ id: "yes", label: "Yes", style: "primary", confirm: true }, { id: "no", label: "No" }],
+      fields: [{ label: "Env", select: "env", options: ["prod", "stage"] }, { label: "Note", value: "hi" }],
+    };
+    const quick = { type: "quick_replies", title: "Pick", options: [{ id: "a", label: "A" }, { id: "b", label: "B" }], allowText: true };
+    const choice = { type: "choice", title: "Choose", multiple: false, submit: "Go", options: [{ id: "a", label: "A", meta: "m", selected: true }, { id: "b", label: "B" }] };
+    const form = {
+      type: "form", title: "Form", submit: "Send",
+      fields: [
+        { id: "name", kind: "text", label: "Name", required: true, placeholder: "n", value: "v" },
+        { id: "pw", kind: "text", label: "PW", secret: true, required: true },
+        { id: "bio", kind: "textarea", label: "Bio" },
+        { id: "color", kind: "select", label: "Color", options: ["Red", "Blue"], value: "Red" },
+        { id: "when", kind: "date", label: "When", value: "2024-02-29" },
+        { id: "size", kind: "segmented", options: ["S", "M"] },
+      ],
+    };
+    const pending = { status: "pending" };
+    const ui = (spec: unknown, state: unknown = pending, extra: Record<string, unknown> = {}) => ({ version: 1, blockId: "b1", spec, state, ...extra });
+    const specCase = (block: Record<string, unknown>, path: (string | number)[], value: unknown) => add({ uiBlock: withPath(block, ["spec", ...path], value) });
+    const stateCase = (block: Record<string, unknown>, path: (string | number)[], value: unknown) => add({ uiBlock: withPath(block, ["state", ...path], value) });
+    for (const spec of [confirm, quick, choice, form]) add({ uiBlock: ui(spec) });
+    // Top level of the block.
+    for (const [key, value] of [["version", 2], ["version", 1.0], ["version", "1"], ["version", undefined], ["blockId", ""], ["blockId", "_x"], ["blockId", "botId"], ["blockId", "senderBotId"], ["blockId", "a b"], ["blockId", "é"], ["blockId", text(64)], ["blockId", text(65)], ["blockId", "a.b:c-d_e"], ["state", undefined], ["state", null], ["spec", undefined], ["spec", null], ["spec", { type: "carousel" }], ["spec", []], ["apiKey", true], ["location", true]] as const)
+      add({ uiBlock: withPath(ui(form), [key], value) });
+    // Confirm spec.
+    const confirmEdits: [(string | number)[], unknown][] = [
+      [["title"], ""], [["title"], "  "], [["title"], text(200)], [["title"], text(201)], [["title"], 1],
+      [["actions"], []], [["actions"], undefined], [["actions"], Array.from({ length: 5 }, (_, i) => ({ id: `a${i}`, label: `L${i}` }))], [["actions"], Array.from({ length: 4 }, (_, i) => ({ id: `a${i}`, label: `L${i}` }))],
+      [["actions", 1, "id"], "yes"], [["actions", 1, "label"], " YES "], [["actions", 1, "label"], "Ja"], [["actions", 0, "id"], "_hidden"], [["actions", 0, "id"], "a b"], [["actions", 0, "label"], " "], [["actions", 0, "label"], text(121)],
+      [["actions", 0, "style"], "bold"], [["actions", 0, "style"], "ghost"], [["actions", 0, "style"], undefined], [["actions", 0, "style"], null], [["actions", 0, "confirm"], "yes"], [["actions", 0, "confirm"], undefined], [["actions", 1], null],
+      [["danger"], "yes"], [["danger"], undefined], [["danger"], null],
+      [["confirmHold"], 399], [["confirmHold"], 400], [["confirmHold"], 3000], [["confirmHold"], 3001], [["confirmHold"], 500.5], [["confirmHold"], "500"], [["confirmHold"], null], [["confirmHold"], undefined],
+      [["fields"], []], [["fields"], null], [["fields"], undefined], [["fields"], Array.from({ length: 8 }, (_, i) => ({ label: "L", value: `v${i}` }))], [["fields"], Array.from({ length: 9 }, (_, i) => ({ label: "L", value: `v${i}` }))],
+      [["fields", 0, "select"], "action"], [["fields", 0, "select"], "_x"], [["fields", 0, "select"], null], [["fields", 0, "label"], ""], [["fields", 0, "options"], []], [["fields", 0, "options"], ["a", " A "]], [["fields", 0, "options"], ["a", "b"]], [["fields", 0, "options"], [" "]], [["fields", 0, "options"], Array.from({ length: 50 }, (_, i) => `o${i}`)], [["fields", 0, "options"], Array.from({ length: 51 }, (_, i) => `o${i}`)], [["fields", 0, "options"], undefined], [["fields", 0, "options"], [text(121)],],
+      [["fields", 1, "value"], ""], [["fields", 1, "value"], text(2000)], [["fields", 1, "value"], text(2001)], [["fields", 1, "value"], 1], [["fields", 1, "value"], undefined], [["fields", 1], "x"],
+      [["fields"], [{ label: "A", select: "s", options: ["x"] }, { label: "B", select: "s", options: ["y"] }]],
+      [["preview"], ""], [["preview"], "  "], [["preview"], text(8000)], [["preview"], text(8001)], [["preview"], 1], [["preview"], undefined], [["preview"], null],
+    ];
+    for (const [path, value] of confirmEdits) specCase(ui(confirm), path, value);
+    // Quick replies.
+    const quickEdits: [(string | number)[], unknown][] = [
+      [["options"], []], [["options"], undefined], [["options"], Array.from({ length: 8 }, (_, i) => ({ id: `a${i}`, label: `L${i}` }))], [["options"], Array.from({ length: 9 }, (_, i) => ({ id: `a${i}`, label: `L${i}` }))],
+      [["options", 1, "id"], "a"], [["options", 1, "label"], " a "], [["options", 0, "label"], ""], [["options", 0, "id"], "_t"], [["options", 0], null],
+      [["title"], undefined], [["title"], ""], [["title"], text(201)], [["title"], null], [["allowText"], 1], [["allowText"], undefined],
+    ];
+    for (const [path, value] of quickEdits) specCase(ui(quick), path, value);
+    // Choice.
+    const choiceEdits: [(string | number)[], unknown][] = [
+      [["title"], ""], [["multiple"], true], [["multiple"], undefined], [["multiple"], 1], [["options", 1, "selected"], true], [["options", 1, "selected"], false], [["multiple"], undefined],
+      [["options", 0, "meta"], text(60)], [["options", 0, "meta"], text(61)], [["options", 0, "meta"], ""], [["options", 0, "selected"], "yes"], [["options"], []], [["options"], Array.from({ length: 20 }, (_, i) => ({ id: `a${i}`, label: `L${i}` }))], [["options"], Array.from({ length: 21 }, (_, i) => ({ id: `a${i}`, label: `L${i}` }))],
+      [["options", 1, "id"], "a"], [["options", 1, "label"], "a"], [["submit"], ""], [["submit"], text(120)], [["submit"], text(121)], [["submit"], undefined],
+    ];
+    for (const [path, value] of choiceEdits) specCase(ui(choice), path, value);
+    specCase(ui({ ...choice, multiple: true }), ["options", 1, "selected"], true);
+    // Form fields.
+    const formEdits: [(string | number)[], unknown][] = [
+      [["fields"], []], [["fields"], undefined], [["fields"], Array.from({ length: 20 }, (_, i) => ({ id: `f${i}`, kind: "text", label: "L" }))], [["fields"], Array.from({ length: 21 }, (_, i) => ({ id: `f${i}`, kind: "text", label: "L" }))],
+      [["fields", 1, "id"], "name"], [["fields", 0, "id"], "_p"], [["fields", 0, "kind"], "number"], [["fields", 0, "kind"], undefined], [["fields", 0, "label"], ""], [["fields", 0, "label"], undefined],
+      [["fields", 0, "required"], "y"], [["fields", 0, "required"], false], [["fields", 0, "placeholder"], ""], [["fields", 0, "placeholder"], text(121)], [["fields", 0, "value"], ""], [["fields", 0, "value"], text(8000)], [["fields", 0, "value"], text(8001)], [["fields", 0, "value"], 1],
+      [["fields", 0, "secret"], true], [["fields", 0, "secret"], false], [["fields", 0, "secret"], "x"], [["fields", 1, "secret"], false], [["fields", 1, "value"], "pw"], [["fields", 2, "secret"], true], [["fields", 2, "secret"], false],
+      [["fields", 3, "options"], []], [["fields", 3, "options"], ["Red", "red"]], [["fields", 3, "options"], Array.from({ length: 50 }, (_, i) => `o${i}`)], [["fields", 3, "options"], Array.from({ length: 51 }, (_, i) => `o${i}`)], [["fields", 3, "value"], "Green"], [["fields", 3, "value"], "red"], [["fields", 3, "value"], 1], [["fields", 3, "value"], undefined], [["fields", 3, "label"], undefined], [["fields", 3, "label"], ""],
+      [["fields", 5, "options"], ["a", "b", "c", "d", "e", "f"]], [["fields", 5, "options"], ["a", "b", "c", "d", "e", "f", "g"]], [["fields", 5, "value"], "S"], [["fields", 5, "value"], "L"],
+      [["fields", 4, "value"], "2023-02-29"], [["fields", 4, "value"], "2024-02-30"], [["fields", 4, "value"], "2024-2-9"], [["fields", 4, "value"], "2024-13-01"], [["fields", 4, "value"], "2024-00-10"], [["fields", 4, "value"], "2024-04-31"], [["fields", 4, "value"], "2024-04-30"], [["fields", 4, "value"], "0000-02-29"], [["fields", 4, "value"], "1900-02-29"], [["fields", 4, "value"], "2000-02-29"], [["fields", 4, "value"], "２０２４-01-01"], [["fields", 4, "value"], "2024-01-01 "], [["fields", 4, "value"], "2024-01-01T00:00:00Z"], [["fields", 4, "value"], 20240101], [["fields", 4, "value"], undefined], [["fields", 4, "label"], undefined],
+      [["title"], undefined], [["submit"], text(121)], [["submit"], ""],
+    ];
+    for (const [path, value] of formEdits) specCase(ui(form), path, value);
+    // Spec size cap: 64000 JSON characters.
+    const bigField = (i: number) => ({ id: `f${i}`, kind: "select", label: "L", options: Array.from({ length: 50 }, (_, j) => `${i}-${j}-${"o".repeat(70)}`) });
+    add({ uiBlock: ui({ ...form, fields: Array.from({ length: 20 }, (_, i) => bigField(i)) }) });
+    add({ uiBlock: ui({ ...form, fields: Array.from({ length: 10 }, (_, i) => bigField(i)) }) });
+    // State.
+    const states: [string, unknown, unknown][] = [
+      ["confirm", confirm, { status: "answered", response: { actionId: "yes", values: { env: "prod" } }, respondedBy: { id: "u1", name: "Una" }, respondedAt: "2026-07-01T00:00:00.000Z", outcome: "Yes" }],
+      ["confirm", confirm, { status: "answered", response: { actionId: "yes" } }],
+      ["confirm", confirm, { status: "answered", response: { actionId: "maybe" } }],
+      ["confirm", confirm, { status: "answered", response: { actionId: "yes", values: { env: "dev" } } }],
+      ["confirm", confirm, { status: "answered", response: { actionId: "yes", values: { other: "prod" } } }],
+      ["confirm", confirm, { status: "answered", response: { actionId: "yes", values: { env: "prod", extra: "x" } } }],
+      ["confirm", confirm, { status: "answered", response: { actionId: "yes", values: [] } }],
+      ["confirm", confirm, { status: "answered", response: { actionId: "yes", values: { env: ["prod"] } } }],
+      ["confirm", confirm, { status: "answered", response: { actionId: "yes", text: "x" } }],
+      ["confirm", confirm, { status: "answered", response: { actionId: "_text", text: "free" } }],
+      ["confirm", confirm, { status: "answered", response: { actionId: "_text", text: "  " } }],
+      ["confirm", confirm, { status: "answered", response: { actionId: "_text" } }],
+      ["confirm", confirm, { status: "answered", response: { actionId: "_text", text: "t", values: {} } }],
+      ["confirm", confirm, { status: "answered", response: { actionId: "_text", text: text(8000) } }],
+      ["confirm", confirm, { status: "answered", response: { actionId: "_text", text: text(8001) } }],
+      ["confirm", confirm, { status: "answered", response: { actionId: 1 } }],
+      ["confirm", confirm, { status: "answered", response: null }],
+      ["confirm", confirm, { status: "answered" }],
+      ["confirm", confirm, { status: "pending", response: { actionId: "no" } }],
+      ["confirm", confirm, { status: "expired" }],
+      ["confirm", confirm, { status: "closed", outcome: "done" }],
+      ["confirm", confirm, { status: "open" }],
+      ["confirm", confirm, { status: "pending", respondedBy: { id: "", name: "n" } }],
+      ["confirm", confirm, { status: "pending", respondedBy: { id: "u", name: text(121) } }],
+      ["confirm", confirm, { status: "pending", respondedBy: { id: "u", name: "" } }],
+      ["confirm", confirm, { status: "pending", respondedBy: null }],
+      ["confirm", confirm, { status: "pending", respondedAt: "" }],
+      ["confirm", confirm, { status: "pending", respondedAt: " " }],
+      ["confirm", confirm, { status: "pending", respondedAt: text(160) }],
+      ["confirm", confirm, { status: "pending", respondedAt: text(161) }],
+      ["confirm", confirm, { status: "pending", outcome: text(300) }],
+      ["confirm", confirm, { status: "pending", outcome: text(301) }],
+      ["confirm", confirm, { status: "pending", outcome: "" }],
+      ["confirm", confirm, { status: "pending", autoAnswer: { actionId: "yes", at: "2026-07-01T00:00:00.000Z", done: true } }],
+      ["confirm", confirm, { status: "pending", autoAnswer: { actionId: "zzz", at: "2026-07-01T00:00:00.000Z" } }],
+      ["confirm", confirm, { status: "pending", autoAnswer: { actionId: "yes", at: "2026-07-01T00:00:00.000Z", done: "y" } }],
+      ["confirm", confirm, { status: "pending", autoAnswer: { actionId: "yes" } }],
+      ["confirm", confirm, { status: "pending", autoAnswer: null }],
+      ["quick", quick, { status: "answered", response: { actionId: "a" } }],
+      ["quick", quick, { status: "answered", response: { actionId: "z" } }],
+      ["quick", quick, { status: "answered", response: { actionId: "a", values: {} } }],
+      ["quick", quick, { status: "answered", response: { actionId: "_text", text: "other" } }],
+      ["quick", quick, { status: "pending", autoAnswer: { actionId: "a", at: "2026-07-01T00:00:00.000Z" } }],
+      ["choice", choice, { status: "answered", response: { actionId: "submit", values: { selected: ["a"] } } }],
+      ["choice", choice, { status: "answered", response: { actionId: "submit", values: { selected: ["a", "b"] } } }],
+      ["choice", choice, { status: "answered", response: { actionId: "submit", values: { selected: [] } } }],
+      ["choice", choice, { status: "answered", response: { actionId: "submit", values: { selected: ["z"] } } }],
+      ["choice", choice, { status: "answered", response: { actionId: "submit", values: { selected: "a" } } }],
+      ["choice", choice, { status: "answered", response: { actionId: "submit", values: { other: ["a"] } } }],
+      ["choice", choice, { status: "answered", response: { actionId: "submit", values: { selected: ["a"], extra: ["b"] } } }],
+      ["choice", choice, { status: "answered", response: { actionId: "submit" } }],
+      ["choice", choice, { status: "answered", response: { actionId: "a", values: { selected: ["a"] } } }],
+      ["choice", { ...choice, multiple: true }, { status: "answered", response: { actionId: "submit", values: { selected: ["a", "b"] } } }],
+      ["choice", { ...choice, multiple: true }, { status: "answered", response: { actionId: "submit", values: { selected: ["a", "a"] } } }],
+      ["choice", { ...choice, multiple: true }, { status: "answered", response: { actionId: "submit", values: { selected: ["a", "b", "a"] } } }],
+      ["form", form, { status: "answered", response: { actionId: "submit", values: { name: "Una", color: "Blue", when: "2024-02-29", size: "M", bio: "b" } } }],
+      ["form", form, { status: "answered", response: { actionId: "submit", values: { name: "Una", pw: "secret" } } }],
+      ["form", form, { status: "answered", response: { actionId: "submit", values: { name: "Una", pw: "" } } }],
+      ["form", form, { status: "answered", response: { actionId: "submit", values: { name: "Una", pw: 5 } } }],
+      ["form", form, { status: "answered", response: { actionId: "submit", values: {} } }],
+      ["form", form, { status: "answered", response: { actionId: "submit" } }],
+      ["form", form, { status: "answered", response: { actionId: "submit", values: { name: "" } } }],
+      ["form", form, { status: "answered", response: { actionId: "submit", values: { name: null } } }],
+      ["form", form, { status: "answered", response: { actionId: "submit", values: { name: "Una", color: "Green" } } }],
+      ["form", form, { status: "answered", response: { actionId: "submit", values: { name: "Una", color: "" } } }],
+      ["form", form, { status: "answered", response: { actionId: "submit", values: { name: "Una", when: "2023-02-29" } } }],
+      ["form", form, { status: "answered", response: { actionId: "submit", values: { name: "Una", when: "" } } }],
+      ["form", form, { status: "answered", response: { actionId: "submit", values: { name: "Una", size: "L" } } }],
+      ["form", form, { status: "answered", response: { actionId: "submit", values: { name: "Una", nope: "x" } } }],
+      ["form", form, { status: "answered", response: { actionId: "submit", values: { name: text(8000) } } }],
+      ["form", form, { status: "answered", response: { actionId: "submit", values: { name: text(8001) } } }],
+      ["form", form, { status: "answered", response: { actionId: "submit", values: { name: "Una", bio: ["a"] } } }],
+      ["form", form, { status: "answered", response: { actionId: "other", values: { name: "Una" } } }],
+      ["form", form, { status: "answered", response: { actionId: "_text", text: "free" } }],
+      ["form", { ...form, fields: [{ id: "a", kind: "text", label: "A" }, { id: "b", kind: "text", label: "B" }, { id: "c", kind: "text", label: "C" }] }, { status: "answered", response: { actionId: "submit", values: { a: text(8000), b: text(8000), c: text(8000) } } }],
+      ["form", { ...form, fields: [{ id: "a", kind: "text", label: "A" }, { id: "b", kind: "text", label: "B" }] }, { status: "answered", response: { actionId: "submit", values: { a: text(8000), b: text(7900) } } }],
+    ];
+    for (const [, spec, state] of states) add({ uiBlock: ui(spec, state) });
+    // autoAnswer dates (Date.parse finiteness).
+    for (const at of ["2026-07-01T00:00:00.000Z", "2026-07-01", "2026", "2026-07", "2026-07-01T10:00", "2026-07-01T10:00:00", "2026-07-01T10:00Z", "2026-07-01T10:00:00+02:00", "2026-07-01T10:00:00+0200", "2026-07-01T10:00:00.5Z", "2026-07-01T10:00:00.123456Z", "2026-07-01T24:00:00Z", "2026-07-01T24:00:01Z", "2026-07-01T25:00:00Z", "2026-07-01T10:60:00Z", "2026-07-01T10:00:60Z", "2026-07-01T10:00:00+24:00", "2026-02-30", "2026-02-31T00:00:00Z", "2026-02-32", "2026-04-31", "2026-13-01", "2026-00-01", "2026-01-00", "+002026-07-01T00:00:00Z", "-000001-01-01T00:00:00Z", "-000000-01-01T00:00:00Z", "+275760-09-13T00:00:00.000Z", "+275760-09-13T00:00:00.001Z", "-271821-04-20T00:00:00.000Z", "-271821-04-19T23:59:59.999Z", "0000-01-01T00:00:00Z", "2026-07-01t10:00:00z", "2026-07-01 10:00", "2026-07-01T10", "2026-07-01T", "20260701", "garbage", "tomorrow", "x2026"])
+      stateCase(ui(confirm), ["autoAnswer"], { actionId: "yes", at });
+    // Vault requests.
+    const vaultBase = ui(form);
+    for (const vault of [{ kind: "login" }, { kind: "card", saved: { id: "s1", name: "Visa", brand: "visa", last4: "4242" } }, { kind: "contact", saved: { id: "s1", name: "" } }, { kind: "other" }, { kind: "login", saved: { id: "", name: "x" } }, { kind: "login", saved: { id: "s1", name: text(512) } }, { kind: "login", saved: { id: "s1", name: text(513) } }, { kind: "card", saved: { id: "s1", name: "n", brand: "diners" } }, { kind: "card", saved: { id: "s1", name: "n", last4: "123" } }, { kind: "card", saved: { id: "s1", name: "n", last4: "12345" } }, { kind: "card", saved: { id: "s1", name: "n", last4: "12a4" } }, { kind: "card", saved: { id: "s1", name: "n", last4: 1234 } }, { kind: "card", saved: null }, { kind: "card", saved: [] }, null, []])
+      add({ uiBlock: withPath(vaultBase, ["vault"], vault) });
+    for (const spec of [confirm, quick, choice]) add({ uiBlock: ui(spec, pending, { vault: { kind: "login" } }) });
+
+    cases.forEach((value, index) => {
+      const threadId = `v${String(index).padStart(3, "0")}`;
+      recorder.sql(
+        "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, 'ag', 'T', NULL, ?, ?, 0)",
+        threadId,
+        "2026-07-01T00:00:00.000Z",
+        "2026-07-01T00:00:00.000Z",
+      );
+      recorder.sql(
+        `INSERT INTO projection_thread_messages
+          (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)
+         VALUES (?, 'm1', 't', 'user', 'completed', NULL, ?, 0, ?, 0)`,
+        threadId,
+        String(value.createdAt).slice(0, 200),
+        JSON.stringify(value),
+      );
+      recorder.call("db:threads.messagesContaining", { threadId, quote: "needle", limit: 5 }, () =>
+        database.threadMessagesContaining(threadId, "needle", 5),
+      );
+      if (value.trace !== undefined)
+        recorder.call("db:threads.history.turnTrace", { threadId, turnId: "t" }, () =>
+          database.readTurnTrace(threadId, "t"),
+        );
+    });
+    // A message the writer-side reads (`history.read`) decode too.
+    recorder.call("db:threads.history.read", { agentId: "ag", threadId: "v000", selection: { limit: 10 } }, () =>
+      database.readAgentHistory("ag", "v000", { limit: 10 } as never),
+    );
+    return { name: "validators", steps: recorder.steps };
+  } finally {
+    close();
+  }
+}
+
 async function build(): Promise<Scenario[]> {
   return [
     await memoryScenario(),
@@ -2640,6 +3000,7 @@ async function build(): Promise<Scenario[]> {
     await mailboxScenario(),
     await providerHistoryScenario(),
     await hostedSiteScenario(),
+    await validatorsScenario(),
   ];
 }
 

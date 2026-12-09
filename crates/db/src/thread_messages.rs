@@ -156,20 +156,9 @@ pub fn is_conversation_attachment(value: &Value) -> bool {
         && map.get("previewUrl").is_some_and(|v| v.is_null() || v.as_str().is_some_and(|s| js_len(s) <= 2048))
 }
 
-/// The top-level checks of `isConversationMessage`. DELIBERATE GAP: the nested optional fields (attachments,
-/// exchange, plan, subagents, memoryChanges, uiBlock, trace, ...) are not validated; rows are written by the
-/// validated writer, so only corrupted rows differ (TypeScript throws, Rust returns the row).
+/// `isConversationMessage`, fully ported in `validators.rs`.
 fn is_conversation_message(value: &Value) -> bool {
-    let Some(map) = value.as_object() else { return false };
-    let author = map.get("author").and_then(Value::as_str);
-    let status = map.get("status").and_then(Value::as_str);
-    is_identifier(map.get("id"))
-        && map.get("text").is_some_and(Value::is_string)
-        && map.get("createdAt").and_then(Value::as_str).is_some_and(|s| js_len(s) <= 160)
-        && matches!(author, Some("user" | "assistant" | "agent" | "system"))
-        && matches!(status, Some("streaming" | "completed" | "failed" | "interrupted"))
-        && map.get("turnId").is_none_or(|v| is_identifier(Some(v)))
-        && map.get("itemType").is_none_or(|v| v.as_str().is_some_and(|s| js_len(s) <= 128))
+    crate::validators::is_conversation_message(value)
 }
 
 fn legacy_key(key: &str) -> &str {
@@ -232,6 +221,9 @@ pub fn current_conversation_message(value: &Value) -> Option<Value> {
             && let Some(name) = routine.get("name").and_then(Value::as_str).map(routine_name_in_limit)
         {
             routine.insert("name".into(), Value::String(name));
+        }
+        if map.get("trace").is_some_and(|trace| !crate::validators::is_conversation_turn_trace(Some(trace))) {
+            map.shift_remove("trace");
         }
     }
     is_conversation_message(&current).then_some(current)
