@@ -1,13 +1,13 @@
 import { Effect } from "effect";
 import type { BudgetReply, BudgetView, RustRuntime } from "../../main/rust-bridge/runtime";
-import type {
-  BudgetPhase,
-  BudgetUsage,
-  ClientCaps,
-  CompactionStatus,
+import {
+  type BudgetPhase,
+  type BudgetUsage,
+  type ClientCaps,
+  type CompactionStatus,
   ContextBudgetState,
-  DeadlineAction,
-  TokenComparison,
+  type DeadlineAction,
+  type TokenComparison,
 } from "./context-budget";
 
 // The context budget as Effects, so that `ContextCompaction` is written once for both owners of the state:
@@ -18,8 +18,11 @@ import type {
 // (`context_compaction_ineffective`, `_stopped`, `_failed`, `_timeout`), and the caller emits them in order.
 // Reads that code consults synchronously (`isCompactionTurn` in the streaming path, `heldThreads` in the drain checks)
 // stay synchronous: the Rust port answers them from a copy that every reply refreshes (`views`).
-// Known limit of that copy: a read made while a write is still in flight sees the state before the write. The calls are
-// sent in order, one at a time, so two writes never overtake each other.
+// Read-your-writes: the Rust port keeps a TypeScript shadow `ContextBudgetState` next to the copy. Every write is applied to
+// the shadow synchronously at the moment it is sent. While at least one write is in flight, the synchronous reads answer
+// from the shadow, so they never see state older than a write that was already sent. When no write is in flight, the reads
+// answer from the copy that the replies refreshed, so the reply of Rust always wins over what the shadow expected.
+// The calls are sent in order, one at a time, so two writes never overtake each other.
 
 export interface BudgetResult<Result> {
   result: Result;
@@ -143,23 +146,37 @@ export function typeScriptBudget(state: ContextBudgetState): BudgetPort {
 
 export function rustBudget(rust: RustRuntime): BudgetPort {
   const views = new Map<string, BudgetView>();
+  const shadow = new ContextBudgetState();
+  const mirror = typeScriptBudget(shadow);
+  let inFlight = 0;
   // One call at a time, in the order of the Effects: the sidecar may run requests side by side.
   let tail: Promise<unknown> = Promise.resolve();
 
-  const send = <Result>(call: () => Promise<BudgetReply<Result>>): Effect.Effect<BudgetResult<Result>> =>
+  // `expected` applies the write to the shadow at send time (when the Effect runs, before the request is queued).
+  const send = <Result>(
+    expected: Effect.Effect<BudgetResult<unknown>>,
+    call: () => Promise<BudgetReply<Result>>,
+  ): Effect.Effect<BudgetResult<Result>> =>
     Effect.promise(() => {
+      inFlight += 1;
+      Effect.runSync(expected);
       const next = tail.then(async () => {
-        const reply = await call();
-        for (const [threadId, view] of Object.entries(reply.views ?? {})) {
-          if (view === null) views.delete(threadId);
-          else views.set(threadId, view);
+        try {
+          const reply = await call();
+          for (const [threadId, view] of Object.entries(reply.views ?? {})) {
+            if (view === null) views.delete(threadId);
+            else views.set(threadId, view);
+          }
+          return { result: reply.result, errors: reply.errors };
+        } finally {
+          inFlight -= 1;
         }
-        return { result: reply.result, errors: reply.errors };
       });
       tail = next.catch(() => undefined);
       return next;
     });
   const view = (threadId: string) => views.get(threadId);
+  const pending = () => inFlight > 0;
   const dropHolds = (threadIds: readonly string[]) => {
     for (const threadId of threadIds) {
       const held = views.get(threadId);
@@ -168,18 +185,25 @@ export function rustBudget(rust: RustRuntime): BudgetPort {
   };
 
   return {
-    phase: (threadId) => view(threadId)?.phase ?? null,
-    generation: (threadId) => view(threadId)?.generation ?? 0,
-    requested: (threadId) => view(threadId)?.heldBy != null,
-    isCompactionTurn: (threadId, turnId) => view(threadId)?.turnId === turnId,
-    heldThreads: (agentId) => [...views].filter(([, held]) => held.heldBy === agentId).map(([threadId]) => threadId),
-    usedPercent: (threadId) => view(threadId)?.usedPercent ?? null,
-    usedTokens: (threadId) => view(threadId)?.usedTokens ?? null,
-    contextInputCharacters: (threadId) => view(threadId)?.inputCharacters ?? 120_000,
+    phase: (threadId) => (pending() ? mirror.phase(threadId) : (view(threadId)?.phase ?? null)),
+    generation: (threadId) => (pending() ? mirror.generation(threadId) : (view(threadId)?.generation ?? 0)),
+    requested: (threadId) => (pending() ? mirror.requested(threadId) : view(threadId)?.heldBy != null),
+    isCompactionTurn: (threadId, turnId) =>
+      pending() ? mirror.isCompactionTurn(threadId, turnId) : view(threadId)?.turnId === turnId,
+    heldThreads: (agentId) =>
+      pending()
+        ? mirror.heldThreads(agentId)
+        : [...views].filter(([, held]) => held.heldBy === agentId).map(([threadId]) => threadId),
+    usedPercent: (threadId) => (pending() ? mirror.usedPercent(threadId) : (view(threadId)?.usedPercent ?? null)),
+    usedTokens: (threadId) => (pending() ? mirror.usedTokens(threadId) : (view(threadId)?.usedTokens ?? null)),
+    contextInputCharacters: (threadId) =>
+      pending() ? mirror.contextInputCharacters(threadId) : (view(threadId)?.inputCharacters ?? 120_000),
     updateBudget: (threadId, usedTokens, contextWindow) =>
-      send(() => rust.budget.updateBudget(threadId, usedTokens, contextWindow)),
+      send(mirror.updateBudget(threadId, usedTokens, contextWindow), () =>
+        rust.budget.updateBudget(threadId, usedTokens, contextWindow),
+      ),
     observeUsage: (threadId, usage) =>
-      send(() =>
+      send(mirror.observeUsage(threadId, usage), () =>
         rust.budget.observeUsage(threadId, {
           usedTokens: usage.usedTokens,
           windowTokens: usage.windowTokens,
@@ -189,14 +213,19 @@ export function rustBudget(rust: RustRuntime): BudgetPort {
         }),
       ),
     observeCompaction: (threadId, status, comparison) =>
-      send(() => rust.budget.observeCompaction(threadId, status, comparison)),
-    abandonCompaction: (threadId) => send(() => rust.budget.abandonCompaction(threadId)),
-    beginTurn: (threadId) => send(() => rust.budget.beginTurn(threadId)),
-    retrying: (threadId) => send(() => rust.budget.retrying(threadId)),
-    expectInput: (threadId, characters) => send(() => rust.budget.expectInput(threadId, characters)),
-    repeatsCompaction: (threadId) => send(() => rust.budget.repeatsCompaction(threadId)),
+      send(mirror.observeCompaction(threadId, status, comparison), () =>
+        rust.budget.observeCompaction(threadId, status, comparison),
+      ),
+    abandonCompaction: (threadId) =>
+      send(mirror.abandonCompaction(threadId), () => rust.budget.abandonCompaction(threadId)),
+    beginTurn: (threadId) => send(mirror.beginTurn(threadId), () => rust.budget.beginTurn(threadId)),
+    retrying: (threadId) => send(mirror.retrying(threadId), () => rust.budget.retrying(threadId)),
+    expectInput: (threadId, characters) =>
+      send(mirror.expectInput(threadId, characters), () => rust.budget.expectInput(threadId, characters)),
+    repeatsCompaction: (threadId) =>
+      send(mirror.repeatsCompaction(threadId), () => rust.budget.repeatsCompaction(threadId)),
     reserve: (args) =>
-      send(() =>
+      send(mirror.reserve(args), () =>
         rust.budget.reserve({
           agentId: args.agentId,
           threadId: args.threadId,
@@ -215,24 +244,35 @@ export function rustBudget(rust: RustRuntime): BudgetPort {
           rotatesSession: args.rotatesSession,
         }),
       ),
-    dropReservation: (agentId, threadId, turnId) => send(() => rust.budget.dropReservation(agentId, threadId, turnId)),
-    clearHoldTurn: (threadId) => send(() => rust.budget.clearHoldTurn(threadId)),
-    claimTurn: (agentId, threadId, turnId) => send(() => rust.budget.claimTurn(agentId, threadId, turnId)),
-    markCompacted: (threadId) => send(() => rust.budget.markCompacted(threadId)),
-    rememberUsed: (threadId) => send(() => rust.budget.rememberUsed(threadId)),
-    countFailure: (threadId) => send(() => rust.budget.countFailure(threadId)),
-    finish: (agentId, threadId, completed) => send(() => rust.budget.finish(agentId, threadId, completed)),
-    deadlineExpired: (agentId, threadId) => send(() => rust.budget.deadlineExpired(agentId, threadId)),
-    abandon: (agentId, threadId) => send(() => rust.budget.abandon(agentId, threadId)),
-    release: (agentId, threadId) => send(() => rust.budget.release(agentId, threadId)),
-    replayUsageWhileCompacting: (threadId) => send(() => rust.budget.replayUsageWhileCompacting(threadId)),
-    rotated: (threadId, next, compactedTokens) => send(() => rust.budget.rotated(threadId, next, compactedTokens)),
-    forgetThread: (threadId) => send(() => rust.budget.forgetThread(threadId)),
-    endThread: (threadId) => send(() => rust.budget.endThread(threadId)),
+    dropReservation: (agentId, threadId, turnId) =>
+      send(mirror.dropReservation(agentId, threadId, turnId), () =>
+        rust.budget.dropReservation(agentId, threadId, turnId),
+      ),
+    clearHoldTurn: (threadId) => send(mirror.clearHoldTurn(threadId), () => rust.budget.clearHoldTurn(threadId)),
+    claimTurn: (agentId, threadId, turnId) =>
+      send(mirror.claimTurn(agentId, threadId, turnId), () => rust.budget.claimTurn(agentId, threadId, turnId)),
+    markCompacted: (threadId) => send(mirror.markCompacted(threadId), () => rust.budget.markCompacted(threadId)),
+    rememberUsed: (threadId) => send(mirror.rememberUsed(threadId), () => rust.budget.rememberUsed(threadId)),
+    countFailure: (threadId) => send(mirror.countFailure(threadId), () => rust.budget.countFailure(threadId)),
+    finish: (agentId, threadId, completed) =>
+      send(mirror.finish(agentId, threadId, completed), () => rust.budget.finish(agentId, threadId, completed)),
+    deadlineExpired: (agentId, threadId) =>
+      send(mirror.deadlineExpired(agentId, threadId), () => rust.budget.deadlineExpired(agentId, threadId)),
+    abandon: (agentId, threadId) =>
+      send(mirror.abandon(agentId, threadId), () => rust.budget.abandon(agentId, threadId)),
+    release: (agentId, threadId) =>
+      send(mirror.release(agentId, threadId), () => rust.budget.release(agentId, threadId)),
+    replayUsageWhileCompacting: (threadId) =>
+      send(mirror.replayUsageWhileCompacting(threadId), () => rust.budget.replayUsageWhileCompacting(threadId)),
+    rotated: (threadId, next, compactedTokens) =>
+      send(mirror.rotated(threadId, next, compactedTokens), () => rust.budget.rotated(threadId, next, compactedTokens)),
+    forgetThread: (threadId) => send(mirror.forgetThread(threadId), () => rust.budget.forgetThread(threadId)),
+    endThread: (threadId) => send(mirror.endThread(threadId), () => rust.budget.endThread(threadId)),
     forgetAgent: (agentId) =>
-      send(() => rust.budget.forgetAgent(agentId)).pipe(
+      send(mirror.forgetAgent(agentId), () => rust.budget.forgetAgent(agentId)).pipe(
         Effect.tap(({ result }) => Effect.sync(() => dropHolds(result))),
       ),
-    reset: () => send(() => rust.budget.reset()).pipe(Effect.tap(() => Effect.sync(() => views.clear()))),
+    reset: () =>
+      send(mirror.reset(), () => rust.budget.reset()).pipe(Effect.tap(() => Effect.sync(() => views.clear()))),
   };
 }

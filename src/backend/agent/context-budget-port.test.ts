@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { RustRuntime } from "../../main/rust-bridge/runtime";
+import { type BudgetView, RustRuntime } from "../../main/rust-bridge/runtime";
 import { ContextBudgetState } from "./context-budget";
 import { rustBudget, typeScriptBudget } from "./context-budget-port";
 import { ContextCompaction } from "./context-compaction";
@@ -208,5 +208,81 @@ describe("rustBudget", () => {
       { code: "context_compaction_stopped", agentId: "a1" },
     ]);
     expect(cc.usedPercent("t1")).toBe(67);
+  });
+
+  describe("read-your-writes", () => {
+    const heldView = {
+      phase: "requested" as const,
+      turnId: null,
+      heldBy: "a1",
+      usedPercent: 70,
+      usedTokens: 700,
+      inputCharacters: 2000,
+      generation: 1,
+    };
+    const reserveArgs = {
+      agentId: "a1",
+      threadId: "t1",
+      manual: true,
+      turnId: null,
+      hasReason: false,
+      client: { mode: "request", compactsOnDemand: false } as const,
+      rotatesSession: false,
+    };
+
+    /** `Effect.runFork` starts the Effect synchronously (as the generators of the agent code do); the promise settles with its value. */
+    function startNow<A>(effect: Effect.Effect<A>): Promise<A> {
+      return new Promise((resolve) => {
+        Effect.runFork(Effect.tap(effect, (value) => Effect.sync(() => resolve(value))));
+      });
+    }
+
+    /** A sidecar whose `reserve` reply is held back until `release()` is called. */
+    function heldSidecar(replyViews: Record<string, BudgetView>) {
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const rpc = {
+        async request(method: string) {
+          if (method === "runtime:contextBudget.reserve") {
+            await gate;
+            return { result: true, errors: [], views: replyViews };
+          }
+          return { result: null, errors: [], views: {} };
+        },
+      } as never;
+      return { port: rustBudget(new RustRuntime(rpc)), release };
+    }
+
+    it("a read right after sending reserve sees the reservation before the reply arrives", async () => {
+      const { port, release } = heldSidecar({ t1: heldView });
+      expect(port.heldThreads("a1")).toEqual([]);
+      await Effect.runPromise(port.updateBudget("t1", 700, 1000));
+      const running = startNow(port.reserve(reserveArgs));
+      // the request is sent and its reply is held back: the write is in flight
+      expect(port.requested("t1")).toBe(true);
+      expect(port.heldThreads("a1")).toEqual(["t1"]);
+      expect(port.phase("t1")).toBe("requested");
+      release();
+      expect((await running).result).toBe(true);
+      expect(port.heldThreads("a1")).toEqual(["t1"]);
+    });
+
+    it("the reply wins when it differs from what the overlay expected", async () => {
+      // Rust answers that nothing is held (for example it refused): the settled copy must follow the reply.
+      const { port, release } = heldSidecar({
+        t1: { ...heldView, phase: "idle" as const, heldBy: null, generation: 7 },
+      });
+      await Effect.runPromise(port.updateBudget("t1", 700, 1000));
+      const running = startNow(port.reserve(reserveArgs));
+      expect(port.heldThreads("a1")).toEqual(["t1"]);
+      release();
+      await running;
+      expect(port.heldThreads("a1")).toEqual([]);
+      expect(port.requested("t1")).toBe(false);
+      expect(port.phase("t1")).toBe("idle");
+      expect(port.generation("t1")).toBe(7);
+    });
   });
 });
