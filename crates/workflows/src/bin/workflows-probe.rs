@@ -16,7 +16,9 @@ fn main() {
             Ok(result) => json!({"id": id, "result": result}),
             Err(e) => json!({"id": id, "error": {"code": e.code, "message": e.message}}),
         };
-        if writeln!(out, "{reply}").and_then(|()| out.flush()).is_err() {
+        // U+2028 and U+2029 are valid raw in JSON, but line readers such as node:readline end a line at them.
+        let text = reply.to_string().replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029");
+        if writeln!(out, "{text}").and_then(|()| out.flush()).is_err() {
             break;
         }
     }

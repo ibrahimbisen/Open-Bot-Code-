@@ -3,7 +3,7 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
+import { StringDecoder } from "node:string_decoder";
 import type {
   ProjectFolderRefusal,
   ProjectRuntime,
@@ -65,7 +65,20 @@ export class RustWorkflowsClient {
     this.#child = spawn(binary, [], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     this.#child.stdin.on("error", () => {});
     this.#child.stderr.resume();
-    createInterface({ input: this.#child.stdout }).on("line", (line) => this.#onLine(line));
+    // Lines end at "\n" only: node:readline would also end one at U+2028 and U+2029, which serde_json writes raw
+    // inside strings, and the two halves would not parse (the request would never settle).
+    const decoder = new StringDecoder("utf8");
+    let buffer = "";
+    this.#child.stdout.on("data", (chunk: Buffer) => {
+      buffer += decoder.write(chunk);
+      let newline = buffer.indexOf("\n");
+      while (newline >= 0) {
+        const line = buffer.slice(0, newline);
+        buffer = buffer.slice(newline + 1);
+        if (line.trim()) this.#onLine(line);
+        newline = buffer.indexOf("\n");
+      }
+    });
     const fail = () => {
       this.#closed = true;
       for (const [, pending] of this.#pending) pending.reject(new Error("The workflows helper stopped."));
