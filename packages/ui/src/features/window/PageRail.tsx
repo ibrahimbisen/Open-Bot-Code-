@@ -22,6 +22,7 @@ import {
   PinOff,
   Plug,
   Settings,
+  Shapes,
   Sparkles,
   Store,
   toast,
@@ -423,6 +424,7 @@ export type PageRailPage =
   | "livePages"
   | "browsers"
   | "computers"
+  | "velm"
   | "providers"
   | "crm"
   | "marketplace"
@@ -437,6 +439,7 @@ export const PAGE_RAIL_PINNABLE_PAGES = [
   "livePages",
   "browsers",
   "computers",
+  "velm",
   "providers",
   "crm",
 ] as const satisfies readonly PageRailPage[];
@@ -469,6 +472,8 @@ export interface PageRailProps {
   browserTabCount?: number | undefined;
   onComputers?: ((button: HTMLElement) => void) | undefined;
   onPreloadComputers?: (() => void) | undefined;
+  onVelm?: ((button: HTMLElement) => void) | undefined;
+  onPreloadVelm?: (() => void) | undefined;
   onProviders?: ((button: HTMLElement) => void) | undefined;
   onCrm?: ((button: HTMLElement) => void) | undefined;
   onCrmConnectors?: ((button: HTMLElement) => void) | undefined;
@@ -755,6 +760,17 @@ export function PageRail(props: PageRailProps) {
         icon: Monitor,
         open: onComputers,
         preload: props.onPreloadComputers,
+      });
+    }
+    const onVelm = props.onVelm;
+    if (onVelm) {
+      list.push({
+        id: "velm",
+        label: t("app.rail.velm"),
+        hint: t("app.rail.hint.velm"),
+        icon: Shapes,
+        open: onVelm,
+        preload: props.onPreloadVelm,
       });
     }
     const onProviders = props.onProviders;

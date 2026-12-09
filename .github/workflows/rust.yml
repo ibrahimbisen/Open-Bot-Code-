@@ -1,0 +1,210 @@
+name: Rust
+
+# Checks the Rust helpers (crates/) on macOS, Windows and Linux, stages them the way the app packaging does and keeps them
+# as artifacts. It never publishes anything and it is not the release workflow: release.yml is the only one that
+# makes a release. Pushing main still starts release.yml; this file starts on pull requests, on pushes to
+# the `rust-rewrite` branch and by hand.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "scripts/stage-rust-binaries.ts"
+      - "scripts/sign-rust-binaries.ts"
+      - ".github/workflows/rust.yml"
+  push:
+    branches: [rust-rewrite]
+    paths:
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "scripts/stage-rust-binaries.ts"
+      - "scripts/sign-rust-binaries.ts"
+      - ".github/workflows/rust.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  test:
+    name: Test (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    # Windows and Linux have never run this code before the first run of this job. Their failures are shown, but they do
+    # not block a change until someone has made them pass once (remove `experimental` for a platform then).
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: macos-latest, experimental: false }
+          - { name: Windows, os: windows-latest, experimental: true }
+          - { name: Linux, os: ubuntu-latest, experimental: true }
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install the Linux libraries
+        if: runner.os == 'Linux'
+        # x11 (user-idle), dbus (user-idle, notify-rust), WebKitGTK and the tray (the Tauri shell).
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libx11-dev libxss-dev libdbus-1-dev libssl-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libsoup-3.0-dev
+
+      - name: Install the Rust toolchain
+        # rustup is on every runner image; the version comes from rust-toolchain.toml.
+        shell: bash
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Restore the cargo cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: rust-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: rust-${{ runner.os }}-
+
+      - name: Make the placeholder for the Tauri shell page
+        # tauri-build wants the frontendDist folder to exist. The real page is built by the packaging workflow.
+        shell: bash
+        run: |
+          mkdir -p crates/tauri-shell/web/dist
+          [ -f crates/tauri-shell/web/dist/index.html ] || echo '<!doctype html><title>placeholder</title>' > crates/tauri-shell/web/dist/index.html
+
+      - name: Test the helpers that run on every platform
+        shell: bash
+        run: |
+          cargo test --locked \
+            -p codebot-bridge -p codebot-core -p codebot-os -p codebot-workspace -p codebot-catalog \
+            -p codebot-services -p codebot-workflows -p codebot-team -p codebot-runtime -p codebot-db \
+            -p codebot-tauri-shell -p codebot-velm-host -p codebot-velm-tools
+
+  # Compile checks of pure-Rust crates for the other two targets from one runner. The real build and test runs are in
+  # `test`; this one is only a fast signal that platform code (cfg(windows), cfg(linux)) still type-checks.
+  cross-check:
+    name: Cross check (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [x86_64-pc-windows-msvc]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install the Rust toolchain and the target
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add ${{ matrix.target }}
+
+      - name: Check the OS services crate
+        run: cargo check --locked --target ${{ matrix.target }} -p codebot-os --all-targets
+
+  # The Linux Secret Service code against a real D-Bus session and an unlocked gnome-keyring.
+  linux-secret-service:
+    name: Linux Secret Service
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install the libraries and the keyring
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libx11-dev libxss-dev libdbus-1-dev gnome-keyring dbus-x11
+
+      - name: Install the Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Test the secret store
+        env:
+          CODEBOT_OS_KEYRING_TESTS: "1"
+        run: |
+          dbus-run-session -- bash -c '
+            printf "%s" "codebot-ci" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            cargo test --locked -p codebot-os secret
+          '
+
+  # The helpers as the app packaging stages them (build/rust-bin), per platform. Kept as artifacts for 3 days.
+  stage:
+    name: Stage the helpers (${{ matrix.name }})
+    needs: test
+    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'stage-rust') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: macos-latest, experimental: false }
+          - { name: Windows, os: windows-latest, experimental: true }
+          - { name: Linux, os: ubuntu-latest, experimental: true }
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install the Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libx11-dev libxss-dev libdbus-1-dev libssl-dev
+
+      - name: Install the Rust toolchain
+        shell: bash
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+        with:
+          install: none
+
+      - name: Build and copy the helpers
+        # --require: a missing helper fails the job. The script never reads node_modules, so no install is needed.
+        run: bun scripts/stage-rust-binaries.ts --build --require
+
+      - name: Sign ad hoc and check the signature (macOS)
+        if: runner.os == 'macOS'
+        # No secret is used. This proves that the helpers can take the hardened runtime. The real identity is applied by
+        # electron-builder in release.yml; see docs/rust-migration/status/core-shell.md.
+        run: |
+          bun scripts/sign-rust-binaries.ts --adhoc
+          bun scripts/sign-rust-binaries.ts --verify
+
+      - name: Keep the helpers
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: rust-bin-${{ matrix.name }}
+          path: build/rust-bin/*
+          if-no-files-found: error
+          retention-days: 3

@@ -2,25 +2,11 @@
 // Usage: bun scripts/gen-rust-contracts.ts [--check] [--groups a,b,c]
 // --check exits 1 when the checked-in file differs from the generated text (drift check for CI).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-// Types come from the 6.x package (TypeScript 7 ships no JavaScript API types); `tsApi` is the runtime object.
-import type * as ts from "@typescript/typescript6";
+import ts from "@typescript/typescript6";
 
-// TypeScript 7 (native) has no JavaScript compiler API. The 6.x package that ships next to it still has one.
-const nodeRequire = createRequire(import.meta.url);
-function loadCompilerApi(): typeof ts {
-  for (const name of ["@typescript/typescript6", "@typescript/old", "typescript"]) {
-    try {
-      const api = nodeRequire(name);
-      const candidate = api.default ?? api;
-      if (candidate.createProgram && candidate.sys) return candidate;
-    } catch {}
-  }
-  throw new Error("No TypeScript compiler API found (need typescript 6.x, for example @typescript/typescript6).");
-}
-const tsApi = loadCompilerApi();
+const tsApi = ts;
 // `TypeFlags.Primitive` is internal (not in the declarations); this is its definition (equal to it in TypeScript 6.0).
 const PRIMITIVE_FLAGS: number =
   tsApi.TypeFlags.StringLike |
@@ -399,6 +385,29 @@ const rows: EndpointRow[] = [];
 function symbolProp(type: ts.Type, label: string): ts.Symbol | undefined {
   return type.getProperties().find((p) => p.name.startsWith("__@") && p.name.includes(label));
 }
+function isTypeReference(type: ts.Type): type is ts.TypeReference {
+  return (
+    (type.flags & tsApi.TypeFlags.Object) !== 0 &&
+    "objectFlags" in type &&
+    typeof type.objectFlags === "number" &&
+    (type.objectFlags & tsApi.ObjectFlags.Reference) !== 0
+  );
+}
+function propertyType(type: ts.Type, label: string): ts.Type | undefined {
+  const symbol = symbolProp(type, label);
+  return symbol ? unwrapOptional(checker.getTypeOfSymbol(symbol)) : undefined;
+}
+function endpointTypes(type: ts.Type, path: string): { payload: ts.Type | undefined; result: ts.Type | undefined } {
+  if (isTypeReference(type)) {
+    const target = type.target.getSymbol()?.name;
+    const args = checker.getTypeArguments(type);
+    if (target === "RequestEndpoint") return { payload: args[1], result: args[2] };
+    if (target === "EventEndpoint") return { payload: args[1], result: undefined };
+    if (target === "ScopedRequestEndpoint") return { payload: propertyType(type, "payloadType"), result: args[2] };
+  }
+  note(path, "endpoint type is not a RequestEndpoint, ScopedRequestEndpoint or EventEndpoint reference");
+  return { payload: propertyType(type, "payloadType"), result: propertyType(type, "resultType") };
+}
 function stringProp(type: ts.Type, name: string): string | undefined {
   const p = type.getProperty(name);
   if (!p) return undefined;
@@ -430,10 +439,7 @@ for (const group of groups) {
       continue;
     }
     const path = `${group}.${endpoint.name}`;
-    const payloadSym = symbolProp(type, "payloadType");
-    const resultSym = symbolProp(type, "resultType");
-    const payloadType = payloadSym ? unwrapOptional(checker.getTypeOfSymbol(payloadSym)) : undefined;
-    const resultType = resultSym ? unwrapOptional(checker.getTypeOfSymbol(resultSym)) : undefined;
+    const { payload: payloadType, result: resultType } = endpointTypes(type, path);
     const hintBase = pascal(`${group} ${endpoint.name}`);
     rows.push({
       group,

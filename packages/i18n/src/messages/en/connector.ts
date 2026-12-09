@@ -321,6 +321,63 @@ export const messages = defineMessages("connector", {
     "This is the last chat, so the Telegram Orchestrator and its conversations are deleted from OpenBot Code.",
   "connector.telegram.keep": "Keep connected",
   "connector.telegram.close": "Close",
+  "connector.direct.useOwnBot": "Use my own bot",
+  "connector.direct.back": "Back",
+  "connector.direct.slackTitle": "Connect your own Slack app",
+  "connector.direct.discordTitle": "Connect your own Discord bot",
+  "connector.direct.telegramTitle": "Connect your own Telegram bot",
+  "connector.direct.slackDescription":
+    "Your app connects with Socket Mode, so no message goes through the OpenBot Code service. The tokens stay in the secret store of this computer.",
+  "connector.direct.discordDescription":
+    "OpenBot Code connects to Discord with the token of your bot, without the OpenBot Code service. The token stays in the secret store of this computer.",
+  "connector.direct.telegramDescription":
+    "OpenBot Code gets the messages of your bot from Telegram directly, without the OpenBot Code service. The token stays in the secret store of this computer.",
+  "connector.direct.botToken": "Bot token",
+  "connector.direct.appToken": "App-level token",
+  "connector.direct.slackBotTokenHelp": "It starts with xoxb-. Copy it from OAuth & Permissions of your Slack app.",
+  "connector.direct.slackAppTokenHelp":
+    "It starts with xapp-. Make it in Basic Information with the connections:write scope, and turn on Socket Mode.",
+  "connector.direct.discordBotTokenHelp":
+    "Copy it from the Bot page of your Discord application. Turn on the Message Content intent on that page.",
+  "connector.direct.telegramBotTokenHelp": "Ask @BotFather in Telegram for a new bot, then copy its token.",
+  "connector.direct.check": "Check",
+  "connector.direct.checkAgain": "Check again",
+  "connector.direct.connect": "Connect",
+  "connector.direct.botFound": "The token works. The bot is {bot}.",
+  "connector.direct.slackWorkspace": "OpenBot Code connects to the workspace {workspace}.",
+  "connector.direct.missingScopes":
+    "The app does not have these scopes: {scopes}. Add them in OAuth & Permissions, then install the app again.",
+  "connector.direct.server": "Server",
+  "connector.direct.chat": "Chat",
+  "connector.direct.choosePlace": "Choose",
+  "connector.direct.noServers": "The bot is in no server. Invite it to your server, then check again.",
+  "connector.direct.noChats":
+    "The bot has no chat yet. Write to the bot, or add it to a group and write there. Then check again.",
+  "connector.direct.connected": "Connected. OpenBot Code is loading the connection.",
+  "connector.direct.rowNote": "Your own bot. No message goes through the OpenBot Code service.",
+  "connector.direct.helpInvalidToken":
+    "The platform does not accept the token of your bot now. Select Reconnect and type a new token.",
+  "connector.direct.helpSecretStorage":
+    "OpenBot Code cannot read the token of your bot from the secret store of this computer. Select Reconnect and type the token again.",
+  "connector.direct.helpError": "OpenBot Code cannot reach the platform with your bot now. It tries again by itself.",
+  "connector.direct.helpRemoved": "Your bot is not in this place now. Add the bot again, then select Reconnect.",
+  "connector.direct.error.invalid_format": "This is not a token of this platform. Copy the full token again.",
+  "connector.direct.error.missing_app_token": "Slack also needs the app-level token (xapp-) for Socket Mode.",
+  "connector.direct.error.invalid_token": "The platform did not accept the token. Copy it again, or make a new token.",
+  "connector.direct.error.socket_mode_unavailable":
+    "Socket Mode is off for this Slack app, or the app-level token does not have the connections:write scope.",
+  "connector.direct.error.not_in_place":
+    "The bot is not in this place, or cannot read it. Add the bot, then check again.",
+  "connector.direct.error.rate_limited": "The platform asked OpenBot Code to wait. Try again in a few minutes.",
+  "connector.direct.error.unreachable":
+    "OpenBot Code cannot reach the platform. Check the internet connection, then try again.",
+  "connector.direct.error.platform_error": "The platform sent an unexpected answer. Try again later.",
+  "connector.direct.error.unsupported": "OpenBot Code cannot connect your own bot on this platform.",
+  "connector.direct.error.secret_storage_unavailable":
+    "OpenBot Code cannot save the token in the secret store of this computer.",
+  "connector.direct.error.place_required": "Choose the server or chat of the bot first.",
+  "connector.direct.error.unavailable": "Your own bots are not available on this computer.",
+  "connector.direct.error.failed": "OpenBot Code could not connect the bot.",
   "connector.whatsapp.title": "WhatsApp",
   "connector.whatsapp.description":
     "Link a WhatsApp number to this computer. The WhatsApp Orchestrator asks the right agent and answers.",

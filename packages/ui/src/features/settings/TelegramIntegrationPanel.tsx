@@ -2,9 +2,19 @@ import type { ConnectTelegramChatInput, MessagingConnection } from "@codebot/con
 import { TELEGRAM_ORCHESTRATOR_AVATAR } from "@codebot/contracts/telegram-app";
 import type { AppTextKey } from "@codebot/i18n";
 import { Button, ExternalLink, ItemGroup, SettingsSection } from "@codebot/ui";
-import { createEffect, createSignal, For, Match, Switch } from "solid-js";
+import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
 import { useText } from "../../text";
 import { TelegramTile } from "./brand-marks";
+import {
+  createDirectConnect,
+  DirectConnectActions,
+  type DirectConnectControl,
+  DirectConnectFields,
+  directConnectDescription,
+  directConnectTitle,
+  directNeedsToken,
+  directRowNote,
+} from "./DirectConnectForm";
 import {
   type ChannelAgent,
   ChannelConnectChecklist,
@@ -42,6 +52,8 @@ export interface TelegramIntegrationPanelProps extends IntegrationPageSlots {
   hostName?: string | undefined;
   loadError?: string | null | undefined;
   onRetry?: (() => void) | undefined;
+  /** Direct mode (the user's own Telegram bot). Absent when it is off or for a remote server. */
+  direct?: DirectConnectControl | undefined;
 }
 
 const TELEGRAM_TEXT = {
@@ -125,6 +137,7 @@ export function TelegramIntegrationPanel(props: TelegramIntegrationPanelProps) {
   const { t, format } = useText();
   const [dialogOpen, setDialogOpen] = createSignal(false);
   const [dialogStart, setDialogStart] = createSignal<DialogStart>("chat");
+  const [tokenChat, setTokenChat] = createSignal<string | undefined>(undefined);
   const [disconnecting, setDisconnecting] = createSignal<MessagingConnection | null>(null);
   const orchestrator = () => telegramOrchestrator(props.connections, props.agents);
   const disconnectAllSummary = () =>
@@ -140,6 +153,7 @@ export function TelegramIntegrationPanel(props: TelegramIntegrationPanelProps) {
       });
     if (connection.state === "relay_unavailable" && props.hostName)
       return t("connector.telegram.helpRelayUnavailableHost", { host: props.hostName });
+    if (connection.mode === "direct") return t(directRowNote(connection));
     const help = STATE_HELP[connection.state];
     if (help) return t(help);
     return isGroupChat(connection)
@@ -147,9 +161,14 @@ export function TelegramIntegrationPanel(props: TelegramIntegrationPanelProps) {
       : t("connector.telegram.directDescription");
   };
   const disconnectingName = () => disconnecting()?.workspaceName ?? "";
-  const openDialog = (start: DialogStart) => {
+  const openDialog = (start: DialogStart, chat?: string) => {
     setDialogStart(start);
+    setTokenChat(chat);
     setDialogOpen(true);
+  };
+  const reconnect = (connection: MessagingConnection) => {
+    if (props.direct && directNeedsToken(connection)) openDialog("chat", connection.workspaceId);
+    else props.onReconnect(connection.workspaceId);
   };
 
   return (
@@ -194,7 +213,7 @@ export function TelegramIntegrationPanel(props: TelegramIntegrationPanelProps) {
                     note={note(connection)}
                     busy={props.busy}
                     canReconnect={connection.state !== "removed"}
-                    onReconnect={() => props.onReconnect(connection.workspaceId)}
+                    onReconnect={() => reconnect(connection)}
                     onSetEnabled={(enabled) => props.onSetEnabled(connection.workspaceId, enabled)}
                     onDisconnect={() => setDisconnecting(connection)}
                   />
@@ -222,6 +241,8 @@ export function TelegramIntegrationPanel(props: TelegramIntegrationPanelProps) {
         models={props.models}
         onConnectChat={props.onConnectChat}
         onAddOrchestrator={props.onAddOrchestrator}
+        direct={props.direct}
+        directChat={tokenChat()}
         onClose={() => setDialogOpen(false)}
       />
       <ChannelDisconnectDialog
@@ -257,12 +278,24 @@ export function TelegramConnectDialog(props: {
   models?: TelegramOrchestratorModels | undefined;
   onConnectChat: (place: TelegramChatPlace) => Promise<boolean>;
   onAddOrchestrator: (choice: TelegramOrchestratorChoice | null) => void;
+  /** Direct mode: the first step can connect the user's own bot instead. */
+  direct?: DirectConnectControl | undefined;
+  /** Open on the direct form for this chat: its direct connection needs the token typed again. */
+  directChat?: string | undefined;
   onClose: () => void;
 }) {
   const { t } = useText();
   const [waiting, setWaiting] = createSignal(false);
   const [choice, setChoice] = createSignal<TelegramOrchestratorChoice | null>(null);
   const [before, setBefore] = createSignal<ReadonlySet<string>>(new Set());
+  const [directChosen, setDirectChosen] = createSignal(false);
+  const [directLinked, setDirectLinked] = createSignal<string | null>(null);
+  const direct = createDirectConnect({
+    platform: () => "telegram",
+    control: () => props.direct,
+    initialPlace: () => props.directChat,
+    onConnected: setDirectLinked,
+  });
   createEffect(
     () => props.open,
     (open) => {
@@ -270,20 +303,29 @@ export function TelegramConnectDialog(props: {
       setWaiting(false);
       setChoice(props.models?.initial ?? null);
       setBefore(new Set(props.connections.map((connection) => connection.workspaceId)));
+      setDirectChosen(props.directChat !== undefined);
+      setDirectLinked(null);
+      direct.reset();
     },
   );
-  const linked = () => props.connections.find((connection) => !before().has(connection.workspaceId)) ?? null;
+  const linked = () =>
+    props.connections.find((connection) => !before().has(connection.workspaceId)) ??
+    props.connections.find((connection) => connection.workspaceId === directLinked()) ??
+    null;
   const current = () => linked() ?? (props.start === "agent" ? (props.connections[0] ?? null) : null);
   const step = (): ConnectStep => {
     if (!current()) return 0;
     return telegramOrchestrator(props.connections, props.agents) ? 2 : 1;
   };
+  const directForm = () => step() === 0 && directChosen() && props.direct !== undefined;
   const dialogLink = (): WizardLink => (step() === 2 ? "connected" : "connecting");
   const chat = () => current()?.workspaceName ?? "";
   const copy = () => {
     switch (step()) {
       case 0:
-        return { title: t("connector.telegram.connectTitle"), description: t("connector.telegram.connectDescription") };
+        return directForm()
+          ? { title: t(directConnectTitle("telegram")), description: t(directConnectDescription("telegram")) }
+          : { title: t("connector.telegram.connectTitle"), description: t("connector.telegram.connectDescription") };
       case 1:
         return {
           title: t("connector.telegram.agentStepTitle"),
@@ -313,9 +355,27 @@ export function TelegramConnectDialog(props: {
       title={copy().title}
       description={copy().description}
       stepper={<Stepper steps={steps()} current={step()} label={t("connector.telegram.connect")} />}
+      onSubmit={directForm() ? () => direct.submit() : undefined}
       footer={
         <Switch>
+          <Match when={directForm()}>
+            <DirectConnectActions platform="telegram" model={direct} onBack={() => setDirectChosen(false)} />
+          </Match>
           <Match when={step() === 0}>
+            <Show when={props.direct}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={props.busy}
+                onClick={() => {
+                  direct.reset();
+                  setDirectChosen(true);
+                }}
+              >
+                {t("connector.direct.useOwnBot")}
+              </Button>
+            </Show>
             <Button type="button" size="sm" variant="outline" loading={props.busy} onClick={() => connect("direct")}>
               <ExternalLink size={14} aria-hidden="true" />
               {t("connector.telegram.openDirectChat")}
@@ -339,6 +399,9 @@ export function TelegramConnectDialog(props: {
       }
     >
       <Switch>
+        <Match when={directForm()}>
+          <DirectConnectFields platform="telegram" model={direct} />
+        </Match>
         <Match when={step() === 0}>
           <ChannelConnectChecklist text={TELEGRAM_TEXT} waiting={waiting()} />
         </Match>

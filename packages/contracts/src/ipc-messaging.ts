@@ -52,6 +52,86 @@ export interface MessagingConnection {
   retryAt: string | null;
   credentials: MessagingCredentialState;
   orchestratorAgentId: string | null;
+  /** `direct`: the user's own bot, its tokens in this computer's secret store (no relay). Absent: the relay. */
+  mode?: MessagingConnectionMode;
+}
+
+export const MESSAGING_CONNECTION_MODES = ["relay", "direct"] as const;
+export type MessagingConnectionMode = (typeof MESSAGING_CONNECTION_MODES)[number];
+
+/** The platforms of direct mode: the user's own Slack app, Discord bot or Telegram bot. */
+export type MessagingDirectPlatform = ConnectorMessagingPlatform;
+
+/**
+ * Why direct mode refused tokens. The first ten come from the Rust core (`codebot_messaging::direct`);
+ * `place_required` means no Discord server or Telegram chat was picked, `unavailable` that direct mode is off on
+ * this computer (the Rust core is not running), `failed` any other failure.
+ */
+export const MESSAGING_DIRECT_ERROR_CODES = [
+  "invalid_format",
+  "missing_app_token",
+  "invalid_token",
+  "socket_mode_unavailable",
+  "not_in_place",
+  "rate_limited",
+  "unreachable",
+  "platform_error",
+  "unsupported",
+  "secret_storage_unavailable",
+  "place_required",
+  "unavailable",
+  "failed",
+] as const;
+export type MessagingDirectErrorCode = (typeof MESSAGING_DIRECT_ERROR_CODES)[number];
+
+export const MESSAGING_DIRECT_LIMITS = {
+  token: 512,
+  placeId: 64,
+  places: 200,
+  message: 1_000,
+} as const;
+
+export interface MessagingDirectInput {
+  platform: MessagingDirectPlatform;
+  botToken: string;
+  /** Slack only: the app-level token (`xapp-`) for Socket Mode. */
+  appToken?: string;
+  /** The Discord server id or Telegram chat id. Slack: absent (the workspace of the token). */
+  place?: string;
+}
+
+export interface MessagingDirectPlace {
+  id: string;
+  name: string;
+  kind: string;
+}
+
+export interface MessagingDirectProbe {
+  botUserId: string;
+  botName: string;
+  /** Discord: the servers of the bot. Telegram: the chats that wrote to the bot. Slack: the workspace. */
+  places: MessagingDirectPlace[];
+  /** The place that a connection would use: the asked place, or Slack's workspace. */
+  place: MessagingDirectPlace | null;
+  missingScopes: string[];
+}
+
+export interface MessagingDirectFailure {
+  ok: false;
+  code: MessagingDirectErrorCode;
+  /** English detail from the platform or the core. */
+  message: string;
+}
+
+export type MessagingDirectProbeResult = { ok: true; probe: MessagingDirectProbe } | MessagingDirectFailure;
+
+export type MessagingDirectConnectResult =
+  | { ok: true; workspaceId: string; workspaceName: string; missingScopes: string[] }
+  | MessagingDirectFailure;
+
+export interface MessagingDirectMode {
+  /** False when direct mode is off on this computer (it needs CODEBOT_RUST_MESSAGING and the Rust core). */
+  available: boolean;
 }
 
 export interface MessagingOverview {
@@ -197,8 +277,59 @@ export function isMessagingConnection(value: unknown): value is MessagingConnect
     isScopeList(value.missingScopes) &&
     isNullableBoundedString(value.retryAt, 64) &&
     isOneOf(MESSAGING_CREDENTIAL_STATES, value.credentials) &&
-    (value.orchestratorAgentId === null || isIdentifier(value.orchestratorAgentId))
+    (value.orchestratorAgentId === null || isIdentifier(value.orchestratorAgentId)) &&
+    (value.mode === undefined || isOneOf(MESSAGING_CONNECTION_MODES, value.mode))
   );
+}
+
+function isDirectPlace(value: unknown): value is MessagingDirectPlace {
+  return (
+    isDynamicRecord(value) &&
+    isBoundedString(value.id, MESSAGING_DIRECT_LIMITS.placeId) &&
+    value.id.length > 0 &&
+    isBoundedString(value.name, MESSAGING_LIMITS.name) &&
+    isBoundedString(value.kind, MESSAGING_LIMITS.scope)
+  );
+}
+
+function isDirectFailure(value: Record<string, unknown>): boolean {
+  return (
+    value.ok === false &&
+    isOneOf(MESSAGING_DIRECT_ERROR_CODES, value.code) &&
+    isBoundedString(value.message, MESSAGING_DIRECT_LIMITS.message)
+  );
+}
+
+export function isMessagingDirectProbe(value: unknown): value is MessagingDirectProbe {
+  return (
+    isDynamicRecord(value) &&
+    isBoundedString(value.botUserId, MESSAGING_LIMITS.name) &&
+    isBoundedString(value.botName, MESSAGING_LIMITS.name) &&
+    Array.isArray(value.places) &&
+    value.places.length <= MESSAGING_DIRECT_LIMITS.places &&
+    value.places.every(isDirectPlace) &&
+    (value.place === null || isDirectPlace(value.place)) &&
+    isScopeList(value.missingScopes)
+  );
+}
+
+export function isMessagingDirectProbeResult(value: unknown): value is MessagingDirectProbeResult {
+  if (!isDynamicRecord(value)) return false;
+  return value.ok === true ? isMessagingDirectProbe(value.probe) : isDirectFailure(value);
+}
+
+export function isMessagingDirectConnectResult(value: unknown): value is MessagingDirectConnectResult {
+  if (!isDynamicRecord(value)) return false;
+  if (value.ok !== true) return isDirectFailure(value);
+  return (
+    isIdentifier(value.workspaceId) &&
+    isBoundedString(value.workspaceName, MESSAGING_LIMITS.name) &&
+    isScopeList(value.missingScopes)
+  );
+}
+
+export function isMessagingDirectMode(value: unknown): value is MessagingDirectMode {
+  return isDynamicRecord(value) && isBoolean(value.available);
 }
 
 export function isMessagingOverview(value: unknown): value is MessagingOverview {

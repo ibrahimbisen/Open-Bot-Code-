@@ -1,0 +1,281 @@
+#!/usr/bin/env node
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+
+if (process.argv.includes("--version")) {
+  process.stdout.write("codex-cli 0.160.1\n");
+  process.exit(0);
+}
+
+const LOG = process.env.CODEBOT_E2E_CODEX_LOG;
+const MODEL = "gpt-5.5";
+const prefix = `p${process.pid}-`;
+const log = (entry) => {
+  if (!LOG) return;
+  fs.appendFileSync(LOG, `${JSON.stringify({ ...entry, pid: process.pid, at: Date.now() })}\n`);
+};
+const write = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
+process.stdout.on("error", (error) => {
+  if (error.code === "EPIPE") process.exit(0);
+  throw error;
+});
+
+let threads = 0;
+let turns = 0;
+let serverRequests = 0;
+let sideProcess = false;
+const threadFolders = new Map();
+const running = new Map();
+const pendingRequests = new Map();
+const config = {
+  config: { mcp_servers: {} },
+  layers: [
+    {
+      name: { type: "user", file: "/fake/.codex/config.toml", profile: null },
+      version: "1",
+      config: { mcp_servers: {} },
+    },
+  ],
+};
+
+function directive(prompt, name) {
+  const match = new RegExp(`\\[${name}((?:\\s+[a-z]+=[^\\s\\]]+)*)\\]`, "u").exec(prompt);
+  if (!match) return null;
+  const options = {};
+  for (const pair of match[1].trim().split(/\s+/u).filter(Boolean)) {
+    const at = pair.indexOf("=");
+    options[pair.slice(0, at)] = pair.slice(at + 1);
+  }
+  return options;
+}
+
+function ask(threadId, turnId, namespace, tool, args) {
+  const id = `e2e-tool-${++serverRequests}`;
+  const callId = `call-${serverRequests}`;
+  log({ toolCall: `${namespace}.${tool}`, turnId, id });
+  write({ id, method: "item/tool/call", params: { threadId, turnId, callId, namespace, tool, arguments: args } });
+  return new Promise((resolve) => pendingRequests.set(id, resolve));
+}
+
+function toolText(reply) {
+  const result = reply?.result;
+  const items = (result && Array.isArray(result.contentItems) && result.contentItems) || [];
+  return items
+    .filter((item) => item && item.type === "inputText")
+    .map((item) => item.text)
+    .join("\n");
+}
+
+async function runTools(threadId, turnId, options) {
+  const marker = options.marker || "e2e-marker";
+  const steps = [
+    ["remember", "codebot", "remember", { text: `E2E memory ${marker}` }],
+    [
+      "createTable",
+      "codebot",
+      "tool_call",
+      {
+        name: "codebot.execute_data",
+        arguments: { sql: "CREATE TABLE IF NOT EXISTS e2e_items (id INTEGER PRIMARY KEY, label TEXT NOT NULL UNIQUE)" },
+      },
+    ],
+    [
+      "insertRow",
+      "codebot",
+      "tool_call",
+      {
+        name: "codebot.execute_data",
+        arguments: { sql: "INSERT INTO e2e_items (label) VALUES (?) ON CONFLICT(label) DO NOTHING", params: [marker] },
+      },
+    ],
+    [
+      "queryRow",
+      "codebot",
+      "tool_call",
+      {
+        name: "codebot.query_data",
+        arguments: { sql: "SELECT label FROM e2e_items WHERE label = ?", params: [marker] },
+      },
+    ],
+  ];
+  if (options.url) steps.push(["browserOpen", "codebot_browser", "open", { url: options.url }]);
+  const summary = {};
+  for (const [label, namespace, tool, args] of steps) {
+    const reply = await ask(threadId, turnId, namespace, tool, args);
+    const text = toolText(reply);
+    const success = Boolean(reply?.result?.success);
+    summary[label] = {
+      success,
+      error: reply?.error ? String(reply.error.message || "error") : null,
+      sawMarker: text.includes(marker) || (options.page ? text.includes(options.page) : false),
+      text: text.slice(0, 400),
+    };
+    log({ toolResult: label, turnId, success, chars: text.length });
+  }
+  return summary;
+}
+
+function finish(turnId, status, text) {
+  const turn = running.get(turnId);
+  if (!turn) return;
+  running.delete(turnId);
+  if (turn.timer) clearInterval(turn.timer);
+  const item = { type: "agentMessage", id: turn.itemId, text, phase: "final_answer" };
+  write({ method: "item/completed", params: { threadId: turn.threadId, turnId, item } });
+  write({ method: "turn/completed", params: { threadId: turn.threadId, turn: { id: turnId, status } } });
+  log({ turnEnded: turnId, threadId: turn.threadId, status, chars: text.length });
+}
+
+function emitText(turn, turnId, delta) {
+  turn.text += delta;
+  write({ method: "item/agentMessage/delta", params: { threadId: turn.threadId, turnId, itemId: turn.itemId, delta } });
+}
+
+function startTurn(threadId, turnId, prompt) {
+  const itemId = `message-${turnId}`;
+  const turn = { threadId, itemId, text: "", timer: undefined };
+  running.set(turnId, turn);
+  log({ turnStarted: turnId, threadId, prompt: prompt.slice(0, 300) });
+  const tools = directive(prompt, "tools");
+  const slow = directive(prompt, "slow");
+  const startMessage = () =>
+    write({
+      method: "item/started",
+      params: { threadId, turnId, item: { type: "agentMessage", id: itemId, text: "", phase: "final_answer" } },
+    });
+  if (tools) {
+    runTools(threadId, turnId, tools)
+      .then((summary) => {
+        if (!running.has(turnId)) return;
+        startMessage();
+        emitText(turn, turnId, `E2E tools ${JSON.stringify(summary)}`);
+        finish(turnId, "completed", turn.text);
+      })
+      .catch((error) => {
+        log({ toolsFailed: String(error) });
+        finish(turnId, "failed", turn.text);
+      });
+    return;
+  }
+  startMessage();
+  const total = slow ? Number(slow.deltas || "600") : 6;
+  const gap = slow ? Number(slow.ms || "100") : 30;
+  let sent = 0;
+  turn.timer = setInterval(() => {
+    if (sent >= total) {
+      emitText(turn, turnId, ` [done ${turnId}]`);
+      finish(turnId, "completed", turn.text);
+      return;
+    }
+    sent += 1;
+    emitText(turn, turnId, sent === 1 ? "E2E reply:" : ` w${sent}`);
+  }, gap);
+}
+
+function answerSideTurn(threadId, turnId) {
+  const item = { type: "agentMessage", id: `message-${turnId}`, text: "A short summary.", phase: "final_answer" };
+  write({ method: "item/started", params: { threadId, turnId, item: { ...item, text: "" } } });
+  write({ method: "item/agentMessage/delta", params: { threadId, turnId, itemId: item.id, delta: item.text } });
+  write({ method: "item/completed", params: { threadId, turnId, item } });
+  write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
+  log({ sideTurnEnded: turnId });
+}
+
+function answer(message) {
+  const params = message.params || {};
+  switch (message.method) {
+    case "initialize":
+      sideProcess = params.clientInfo?.name === "codebot-profile";
+      return write({ id: message.id, result: {} });
+    case "account/read":
+      return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
+    case "account/rateLimits/read":
+      return write({
+        id: message.id,
+        result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null },
+      });
+    case "model/list":
+      return write({
+        id: message.id,
+        result: {
+          data: [
+            {
+              model: MODEL,
+              displayName: "GPT-5.5",
+              supportedReasoningEfforts: [{ reasoningEffort: "low" }],
+              defaultReasoningEffort: "low",
+            },
+          ],
+        },
+      });
+    case "plugin/list":
+      return write({ id: message.id, result: { marketplaces: [] } });
+    case "config/read":
+      return write({ id: message.id, result: config });
+    case "config/batchWrite":
+      return write({ id: message.id, result: {} });
+    case "thread/start": {
+      const id = `${prefix}thread-${++threads}`;
+      if (params.cwd) threadFolders.set(id, params.cwd);
+      const tools = Array.isArray(params.dynamicTools) ? params.dynamicTools.map((namespace) => namespace.name) : [];
+      log({ threadStarted: id, dynamicTools: tools });
+      return write({ id: message.id, result: { thread: { id, turns: [] } } });
+    }
+    case "thread/resume":
+      if (params.cwd) threadFolders.set(params.threadId, params.cwd);
+      log({ threadResumed: params.threadId });
+      return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
+    case "thread/unsubscribe":
+      return write({ id: message.id, result: { status: "Unsubscribed" } });
+    case "thread/name/set":
+    case "thread/archive":
+    case "thread/unarchive":
+      return write({ id: message.id, result: {} });
+    case "thread/backgroundTerminals/list":
+    case "thread/turns/list":
+    case "thread/items/list":
+      return write({ id: message.id, result: { data: [], nextCursor: null } });
+    case "thread/read":
+      return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
+    case "turn/start": {
+      const turnId = `${prefix}turn-${++turns}`;
+      write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
+      write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
+      if (sideProcess) return answerSideTurn(params.threadId, turnId);
+      const prompt = (params.input || []).map((item) => item.text || "").join("\n");
+      return startTurn(params.threadId, turnId, prompt);
+    }
+    case "turn/interrupt": {
+      if (!running.has(params.turnId))
+        return write({ id: message.id, error: { code: -32600, message: "No active turn." } });
+      write({ id: message.id, result: {} });
+      const turn = running.get(params.turnId);
+      return finish(params.turnId, "interrupted", turn ? turn.text : "");
+    }
+    default:
+      log({ unknownMethod: message.method });
+      return write({ id: message.id, error: { code: -32601, message: `Method not found: ${message.method}` } });
+  }
+}
+
+let buffer = "";
+process.stdin.on("data", (chunk) => {
+  buffer += chunk.toString("utf8");
+  for (;;) {
+    const newline = buffer.indexOf("\n");
+    if (newline < 0) break;
+    const line = buffer.slice(0, newline).trim();
+    buffer = buffer.slice(newline + 1);
+    if (!line) continue;
+    const message = JSON.parse(line);
+    if (message.method && message.id !== undefined) answer(message);
+    else if (!message.method && message.id !== undefined && pendingRequests.has(message.id)) {
+      const resolve = pendingRequests.get(message.id);
+      pendingRequests.delete(message.id);
+      resolve(message);
+    }
+  }
+});
+process.stdin.on("end", () => process.exit(0));
+log({ started: path.basename(process.argv[1] || "codex"), args: process.argv.slice(2) });

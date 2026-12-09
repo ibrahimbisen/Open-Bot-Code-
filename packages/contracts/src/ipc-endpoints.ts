@@ -498,6 +498,10 @@ import type {
   HostMessagingWorkspaceInput,
   HostSetDiscordAccessInput,
   HostSetMessagingEnabledInput,
+  MessagingDirectConnectResult,
+  MessagingDirectInput,
+  MessagingDirectMode,
+  MessagingDirectProbeResult,
   MessagingOverview,
   MessagingWorkspaceInput,
   RemoveWhatsAppSenderInput,
@@ -710,6 +714,18 @@ import type {
   UpdateTeamMemberInput,
 } from "./ipc-team-host";
 import type { VaultImportResult, VaultSaveInput, VaultSecretRequest, VaultState, VaultTwoStepCodes } from "./ipc-vault";
+import type {
+  VelmBoardRef,
+  VelmBoardSummary,
+  VelmConnectInfo,
+  VelmFlushAccepted,
+  VelmFlushDoneInput,
+  VelmFlushRequest,
+  VelmNewBoardInput,
+  VelmOpenedBoard,
+  VelmPendingOpen,
+  VelmStatus,
+} from "./ipc-velm";
 import type {
   HostVoiceModel,
   HostVoiceModelChange,
@@ -1259,6 +1275,9 @@ export const IPC_ENDPOINTS = {
     addTelegramOrchestrator: request<AddTelegramOrchestratorInput, AddMessagingOrchestratorResult>()(
       "messaging:add-telegram-orchestrator",
     ),
+    getDirectMode: request<undefined, MessagingDirectMode>()("messaging:get-direct-mode"),
+    probeDirect: request<MessagingDirectInput, MessagingDirectProbeResult>()("messaging:probe-direct"),
+    connectDirect: request<MessagingDirectInput, MessagingDirectConnectResult>()("messaging:connect-direct"),
     getWhatsAppOverview: request<undefined, WhatsAppOverview>()("messaging:get-whatsapp-overview"),
     startWhatsAppLink: request<StartWhatsAppLinkInput, WhatsAppLinkState>()("messaging:start-whatsapp-link"),
     getWhatsAppLinkState: request<undefined, WhatsAppLinkState>()("messaging:get-whatsapp-link-state"),
@@ -2234,6 +2253,19 @@ export const IPC_ENDPOINTS = {
     setWorkingStyle: scopedRequest<WorkingStyleSettings, WorkingStyleSettings>()("replies:set-working-style"),
     readTurnSteps: scopedRequest<TurnStepDetailsInput, TurnStepDetails>()("replies:read-turn-steps"),
   },
+  velm: {
+    status: request<undefined, VelmStatus>()("velm:status"),
+    connectInfo: request<undefined, VelmConnectInfo>()("velm:connect-info"),
+    restart: request<undefined, VelmStatus>()("velm:restart"),
+    listBoards: request<undefined, VelmBoardSummary[]>()("velm:list-boards"),
+    openBoard: request<VelmBoardRef, VelmOpenedBoard>()("velm:open-board"),
+    newBoard: request<VelmNewBoardInput | undefined, VelmOpenedBoard>()("velm:new-board"),
+    takePendingOpen: request<undefined, VelmPendingOpen | null>()("velm:take-pending-open"),
+    flushDone: request<VelmFlushDoneInput, VelmFlushAccepted>()("velm:flush-done"),
+    changed: event<VelmStatus>()("velm:changed"),
+    openRequested: event<VelmPendingOpen>()("velm:open-requested"),
+    flushRequested: event<VelmFlushRequest>()("velm:flush-requested"),
+  },
   hostBorrow: {
     getStatus: scopedQuery<HostBorrowStatus, "required">()("host-borrow:get-status"),
     setPool: scopedRequest<PersonPoolInput, HostBorrowStatus, "required">()("host-borrow:set-pool"),
@@ -2316,6 +2348,7 @@ export const IPC_GROUP_PATHS = {
   remoteDesktop: "remoteDesktop",
   explorer: "explorer",
   replies: "replies",
+  velm: "velm",
   hostBorrow: "hostBorrow",
 } as const satisfies { readonly [Group in keyof IpcEndpoints]: string | null };
 

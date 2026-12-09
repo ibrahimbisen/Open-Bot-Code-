@@ -1,0 +1,136 @@
+name: Rust shell package
+
+# Builds the Tauri shell (crates/tauri-shell) as an installer per platform and keeps it as an artifact. By hand only.
+# It publishes nothing and does not touch the release: release.yml is the only workflow that makes a release.
+#
+# Not run by its author: GitHub Actions never ran this file when it was written. Expect to fix small things on the first run
+# (the Linux library names, the tauri-cli install time, the Windows installer target). The shell is a preview: its
+# window shows the renderer on the preview mock unless SPIKE_MODE says otherwise (docs/rust-migration/status/core-shell.md).
+#
+# Signing uses the same secrets as release.yml (CSC_LINK_BASE64, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD,
+# APPLE_TEAM_ID) when the `signed` input is on and they exist. Without them the macOS app is built unsigned. Windows signing
+# has no certificate secret in this repository yet, so Windows is always unsigned here.
+
+on:
+  workflow_dispatch:
+    inputs:
+      signed:
+        description: Sign (and notarize) the macOS app with the release secrets.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-shell-package-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Package (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: macos-latest, bundles: "app,dmg" }
+          - { name: Windows, os: windows-latest, bundles: "nsis" }
+          - { name: Linux, os: ubuntu-latest, bundles: "appimage,deb" }
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install the Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libx11-dev libxss-dev libdbus-1-dev libssl-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libsoup-3.0-dev
+
+      - name: Install the Rust toolchain
+        shell: bash
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Set up Bun and install dependencies
+        uses: ./.github/actions/setup-bun
+        with:
+          install: ignore-scripts
+
+      - name: Build the page of the shell
+        shell: bash
+        run: bun x vite build --config crates/tauri-shell/web/vite.config.ts
+
+      - name: Restore the Tauri command line tool
+        id: tauri-cli
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cargo/bin/cargo-tauri*
+          key: tauri-cli-${{ runner.os }}-2
+
+      - name: Install the Tauri command line tool
+        if: steps.tauri-cli.outputs.cache-hit != 'true'
+        shell: bash
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Import the signing certificate (macOS)
+        id: signing
+        if: runner.os == 'macOS' && inputs.signed
+        env:
+          CSC_LINK_BASE64: ${{ secrets.CSC_LINK_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          if [ -z "$CSC_LINK_BASE64" ] || [ -z "$CSC_KEY_PASSWORD" ]; then
+            echo "::warning::The macOS signing secrets are not set. The app is built unsigned."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/codebot-shell.keychain-db"
+          certificate="$RUNNER_TEMP/codebot-shell.p12"
+          printf '%s' "$CSC_LINK_BASE64" | base64 --decode > "$certificate"
+          security create-keychain -p "$CSC_KEY_PASSWORD" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$CSC_KEY_PASSWORD" "$keychain"
+          security import "$certificate" -k "$keychain" -P "$CSC_KEY_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$CSC_KEY_PASSWORD" "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          identity=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application:.*\)"/\1/p' | head -n 1)
+          if [ -z "$identity" ]; then
+            echo "::warning::No Developer ID Application certificate in the p12 file. The app is built unsigned."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "APPLE_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build the installer
+        working-directory: crates/tauri-shell
+        shell: bash
+        env:
+          # Tauri notarizes when these are set and the app is signed. Names are Tauri's; the values are release.yml's secrets.
+          APPLE_ID: ${{ steps.signing.outputs.signed == 'true' && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ steps.signing.outputs.signed == 'true' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ steps.signing.outputs.signed == 'true' && secrets.APPLE_TEAM_ID || '' }}
+        run: cargo tauri build --config tauri.release.conf.json --bundles ${{ matrix.bundles }}
+
+      - name: Check the signature of the helpers inside the app (macOS)
+        if: runner.os == 'macOS' && steps.signing.outputs.signed == 'true'
+        run: |
+          codesign --verify --deep --strict --verbose=2 target/release/bundle/macos/*.app
+          spctl --assess --type execute --verbose=2 target/release/bundle/macos/*.app || true
+
+      - name: Keep the installers
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: rust-shell-${{ matrix.name }}
+          path: |
+            target/release/bundle/dmg/*.dmg
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/appimage/*.AppImage
+            target/release/bundle/deb/*.deb
+          if-no-files-found: error
+          retention-days: 3

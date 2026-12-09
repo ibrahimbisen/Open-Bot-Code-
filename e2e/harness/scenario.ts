@@ -1,0 +1,93 @@
+import type { Page } from "playwright-core";
+import type { EgressProxy } from "../mocks/egress-proxy";
+import type { TelegramMock } from "../mocks/telegram";
+import type { WebMock } from "../mocks/web";
+import type { RunningApp } from "./electron-app";
+import type { FlagProfile } from "./flags";
+
+export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+export type Evidence = { [key: string]: Json };
+
+export function toJson<T>(value: T): Json {
+  return JSON.parse(JSON.stringify(value) ?? "null");
+}
+
+export type ScenarioStatus = "pass" | "fail" | "skip" | "blocked";
+export type ScenarioPhase = "first" | "restart" | "crash";
+export type Outcome = Record<string, string | number | boolean | null | string[]>;
+
+export interface ScenarioResult {
+  id: string;
+  phase: ScenarioPhase;
+  status: ScenarioStatus;
+  ms: number;
+  outcome: Outcome;
+  expected?: Outcome;
+  detail?: string;
+  evidence?: Evidence;
+}
+
+export interface ScenarioContext {
+  app: RunningApp;
+  page: Page;
+  profile: FlagProfile;
+  env: NodeJS.ProcessEnv;
+  mocks: { web: WebMock; telegram: TelegramMock; egress: EgressProxy };
+  codexLog: string;
+  workspace: string;
+  state: Map<string, string>;
+  note(message: string): void;
+}
+
+export interface ScenarioReturn {
+  outcome: Outcome;
+  expected?: Outcome;
+  evidence?: Evidence;
+}
+
+export interface Scenario {
+  id: string;
+  phase: ScenarioPhase;
+  title: string;
+  run(context: ScenarioContext): Promise<ScenarioReturn>;
+}
+
+export class Blocked extends Error {
+  constructor(
+    message: string,
+    readonly evidence: Evidence = {},
+  ) {
+    super(message);
+  }
+}
+
+export class Skipped extends Error {}
+
+export async function until<T>(
+  label: string,
+  read: () => Promise<T>,
+  ready: (value: T) => boolean,
+  timeoutMs = 60_000,
+  intervalMs = 250,
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  let lastText = "nothing yet";
+  for (;;) {
+    let attempt: { ok: true; value: T } | { ok: false; error: unknown };
+    try {
+      attempt = { ok: true, value: await read() };
+    } catch (error) {
+      attempt = { ok: false, error };
+    }
+    if (attempt.ok) {
+      if (ready(attempt.value)) return attempt.value;
+      lastText = JSON.stringify(attempt.value)?.slice(0, 600) ?? "undefined";
+    } else lastText = errorText(attempt.error);
+    if (Date.now() > deadline) throw new Error(`Timed out after ${timeoutMs} ms: ${label}. Last: ${lastText}`);
+    await new Promise((done) => setTimeout(done, intervalMs));
+  }
+}
+
+export function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

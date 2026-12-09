@@ -1,0 +1,100 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { ensureElectron } from "./harness/electron-dist";
+import { PROFILES, profileByName } from "./harness/flags";
+import { HEAVY_LOCK, NODE_BIN, REPO, runFolder, TSX_CLI } from "./harness/paths";
+import { manifestPath, planPath, type RunPlan } from "./harness/prepare";
+import { profileNamesIn, writeSummary } from "./harness/summary";
+
+const DEFAULT_PROFILES = PROFILES.filter((profile) => profile.name !== "remote").map((profile) => profile.name);
+
+const { values } = parseArgs({
+  options: {
+    profiles: { type: "string" },
+    only: { type: "string" },
+    "build-rust": { type: "boolean", default: true },
+    "no-build-rust": { type: "boolean", default: false },
+    "no-build-app": { type: "boolean", default: false },
+    keep: { type: "boolean", default: false },
+    "run-id": { type: "string" },
+    "session-timeout-min": { type: "string", default: "25" },
+    batch: { type: "string", default: "0" },
+    summarize: { type: "boolean", default: false },
+    "no-baseline": { type: "boolean", default: false },
+  },
+});
+
+function builtAtOf(runDir: string): string | null {
+  if (!existsSync(manifestPath(runDir))) return null;
+  const manifest: { appBuild?: { builtAt?: string } } = JSON.parse(readFileSync(manifestPath(runDir), "utf8"));
+  return manifest.appBuild?.builtAt ?? null;
+}
+
+if (values.summarize) {
+  const id = values["run-id"];
+  if (!id) throw new Error("--summarize needs --run-id <id> of an earlier run.");
+  const dir = runFolder(id);
+  const summary = writeSummary(dir, id, profileNamesIn(dir), builtAtOf(dir));
+  process.stdout.write(`[e2e] summary: ${join(dir, "summary.md")}\n`);
+  process.exit(summary.profiles.every((profile) => profile.verdict !== "fails") ? 0 : 1);
+}
+
+const names = values.profiles ? values.profiles.split(",").map((name) => name.trim()) : DEFAULT_PROFILES;
+const baselineKept =
+  values["no-baseline"] &&
+  values["run-id"] !== undefined &&
+  existsSync(join(runFolder(values["run-id"]), "profiles", "off", "result.json"));
+if (!names.includes("off") && !baselineKept) names.unshift("off");
+for (const name of names) profileByName(name);
+const runId = values["run-id"] ?? new Date().toISOString().replace(/[:.]/gu, "-");
+const runDir = runFolder(runId);
+mkdirSync(runDir, { recursive: true });
+const say = (message: string) => process.stdout.write(`[e2e] ${message}\n`);
+
+say(`run ${runId} -> ${runDir}`);
+say(`profiles: ${names.join(", ")}`);
+const electron = await ensureElectron();
+say(`electron ${electron}`);
+
+const plan: RunPlan = {
+  runId,
+  electron,
+  profiles: names,
+  buildRust: values["build-rust"] && !values["no-build-rust"],
+  buildApp: !values["no-build-app"],
+};
+writeFileSync(planPath(runDir), `${JSON.stringify(plan, null, 2)}\n`);
+
+const batchSize = Number(values.batch) > 0 ? Number(values.batch) : names.length;
+const batches: string[][] = [];
+for (let index = 0; index < names.length; index += batchSize) batches.push(names.slice(index, index + batchSize));
+for (const [index, batch] of batches.entries()) {
+  const first = index === 0;
+  say(`${first ? "build, then " : ""}sessions ${batch.join(", ")} (one heavy-lock call; waits for the lock) ...`);
+  const args = [
+    NODE_BIN,
+    TSX_CLI,
+    join(REPO, "e2e", "harness", "batch.ts"),
+    "--run-dir",
+    runDir,
+    "--profiles",
+    batch.join(","),
+    "--session-timeout-min",
+    values["session-timeout-min"],
+  ];
+  if (first) args.push("--prepare");
+  if (values.only) args.push("--only", values.only);
+  if (values.keep) args.push("--keep");
+  const call = spawnSync(HEAVY_LOCK, args, { cwd: REPO, stdio: "inherit" });
+  if (first && call.status === 3) {
+    say("the run could not be prepared; no session ran");
+    break;
+  }
+}
+
+const summaryNames = [...new Set(["off", ...names, ...profileNamesIn(runDir)])];
+const summary = writeSummary(runDir, runId, summaryNames, builtAtOf(runDir));
+say(`summary: ${join(runDir, "summary.md")}`);
+process.exit(summary.profiles.every((profile) => profile.verdict !== "fails") ? 0 : 1);

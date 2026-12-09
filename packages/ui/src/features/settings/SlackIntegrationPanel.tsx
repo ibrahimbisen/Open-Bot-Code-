@@ -22,6 +22,16 @@ import { createEffect, createSignal, createStore, createUniqueId, For, Match, Sh
 import { useText } from "../../text";
 import { DiscordTile, SlackTile } from "./brand-marks";
 import {
+  createDirectConnect,
+  DirectConnectActions,
+  type DirectConnectControl,
+  DirectConnectFields,
+  directConnectDescription,
+  directConnectTitle,
+  directNeedsToken,
+  directRowNote,
+} from "./DirectConnectForm";
+import {
   type ChannelAgent,
   type ChannelAvatar,
   ChannelConnectChecklist,
@@ -76,6 +86,8 @@ export interface SlackIntegrationPanelProps extends IntegrationPageSlots {
   loadError?: string | null | undefined;
   onRetry?: (() => void) | undefined;
   access?: DiscordAccessControl | undefined;
+  /** Direct mode (the user's own Slack app or Discord bot). Absent when it is off or for a remote server. */
+  direct?: DirectConnectControl | undefined;
 }
 
 export type WorkspacePlatform = Exclude<MessagingPlatform, "telegram" | "whatsapp">;
@@ -264,7 +276,11 @@ export function slackIntegrationState(
   return pausedChannelState(connections) ?? { status: "connected", label: text.statusConnected, attention };
 }
 
-type DialogTarget = { kind: "new"; before: ReadonlySet<string> } | { kind: "existing"; workspaceId: string };
+type DialogTarget =
+  | { kind: "new"; before: ReadonlySet<string> }
+  | { kind: "existing"; workspaceId: string }
+  /** A direct connection whose token must be typed again. */
+  | { kind: "token"; workspaceId: string };
 
 export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
   const { t, format } = useText();
@@ -285,12 +301,20 @@ export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
   };
   const dialogConnection = () => {
     const current = target();
-    if (!current) return null;
+    if (!current || current.kind === "token") return null;
     const found =
       current.kind === "existing"
         ? props.connections.find((connection) => connection.workspaceId === current.workspaceId)
         : props.connections.find((connection) => !current.before.has(connection.workspaceId));
     return found ?? null;
+  };
+  const tokenTarget = () => {
+    const current = target();
+    return current?.kind === "token" ? current.workspaceId : undefined;
+  };
+  const reconnect = (connection: MessagingConnection) => {
+    if (props.direct && directNeedsToken(connection)) setTarget({ kind: "token", workspaceId: connection.workspaceId });
+    else props.onReconnect(connection.workspaceId);
   };
   const orchestrators = () => [
     ...new Map(
@@ -319,6 +343,7 @@ export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
       return t(text().retryAt, {
         time: format.date(new Date(connection.retryAt), { hour: "numeric", minute: "2-digit" }),
       });
+    if (connection.mode === "direct") return t(directRowNote(connection));
     const help = STATE_HELP[props.platform ?? "slack"][connection.state];
     return help ? t(help) : t(text().workspaceDescription);
   };
@@ -370,7 +395,7 @@ export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
                     connection={connection}
                     note={note(connection)}
                     busy={props.busy}
-                    onReconnect={() => props.onReconnect(connection.workspaceId)}
+                    onReconnect={() => reconnect(connection)}
                     onSetEnabled={(enabled) => props.onSetEnabled(connection.workspaceId, enabled)}
                     onDisconnect={() => setDisconnecting(connection)}
                   />
@@ -426,6 +451,10 @@ export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
         models={props.models}
         onConnectWorkspace={props.onConnectWorkspace}
         onAddOrchestrator={props.onAddOrchestrator}
+        direct={props.direct}
+        directFirst={tokenTarget() !== undefined}
+        directPlace={tokenTarget()}
+        onDirectConnected={(workspaceId) => setTarget({ kind: "existing", workspaceId })}
         onClose={() => setTarget(null)}
       />
       <Show when={access()}>
@@ -682,18 +711,35 @@ export function SlackConnectDialog(props: {
   models?: SlackOrchestratorModels | undefined;
   onConnectWorkspace: () => void;
   onAddOrchestrator: (workspaceId: string, choice: SlackOrchestratorChoice | null) => void;
+  /** Direct mode: the first step can connect the user's own app or bot instead. */
+  direct?: DirectConnectControl | undefined;
+  /** Open on the direct form: a direct connection needs its token typed again. */
+  directFirst?: boolean | undefined;
+  /** The workspace or server that the direct form checks first. */
+  directPlace?: string | undefined;
+  onDirectConnected?: ((workspaceId: string) => void) | undefined;
   onClose: () => void;
 }) {
   const { t } = useText();
   const text = () => messagingPlatformText(props.platform);
+  const platform = () => props.platform ?? "slack";
   const [waiting, setWaiting] = createSignal(false);
   const [choice, setChoice] = createSignal<SlackOrchestratorChoice | null>(null);
+  const [directChosen, setDirectChosen] = createSignal(false);
+  const direct = createDirectConnect({
+    platform,
+    control: () => props.direct,
+    initialPlace: () => props.directPlace,
+    onConnected: (workspaceId) => props.onDirectConnected?.(workspaceId),
+  });
   createEffect(
     () => props.open,
     (open) => {
       if (!open) return;
       setWaiting(false);
       setChoice(props.models?.initial ?? null);
+      setDirectChosen(Boolean(props.directFirst));
+      direct.reset();
     },
   );
   const step = (): ConnectStep => {
@@ -701,12 +747,15 @@ export function SlackConnectDialog(props: {
     if (!connection) return 0;
     return slackOrchestrator(connection, props.agents) ? 2 : 1;
   };
+  const directForm = () => step() === 0 && directChosen() && props.direct !== undefined;
   const link = (): WizardLink => (step() === 2 ? "connected" : "connecting");
   const workspace = () => props.connection?.workspaceName ?? "";
   const copy = () => {
     switch (step()) {
       case 0:
-        return { title: t(text().connectTitle), description: t(text().connectDescription) };
+        return directForm()
+          ? { title: t(directConnectTitle(platform())), description: t(directConnectDescription(platform())) }
+          : { title: t(text().connectTitle), description: t(text().connectDescription) };
       case 1:
         return {
           title: t(text().agentStepTitle),
@@ -730,9 +779,27 @@ export function SlackConnectDialog(props: {
       title={copy().title}
       description={copy().description}
       stepper={<Stepper steps={steps()} current={step()} label={t(text().connect)} />}
+      onSubmit={directForm() ? () => direct.submit() : undefined}
       footer={
         <Switch>
+          <Match when={directForm()}>
+            <DirectConnectActions platform={platform()} model={direct} onBack={() => setDirectChosen(false)} />
+          </Match>
           <Match when={step() === 0}>
+            <Show when={props.direct}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={props.busy}
+                onClick={() => {
+                  direct.reset();
+                  setDirectChosen(true);
+                }}
+              >
+                {t("connector.direct.useOwnBot")}
+              </Button>
+            </Show>
             <Button
               type="button"
               size="sm"
@@ -767,6 +834,9 @@ export function SlackConnectDialog(props: {
       }
     >
       <Switch>
+        <Match when={directForm()}>
+          <DirectConnectFields platform={platform()} model={direct} />
+        </Match>
         <Match when={step() === 0}>
           <ChannelConnectChecklist text={text()} waiting={waiting()} />
         </Match>

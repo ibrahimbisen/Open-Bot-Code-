@@ -1,0 +1,236 @@
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { profileByName } from "./flags";
+import type { Outcome, ScenarioResult, ScenarioStatus } from "./scenario";
+import type { SessionResult } from "./session";
+
+export type Comparison = "baseline" | "same" | "differs" | "regression" | "both-fail" | "blocked" | "skipped" | "fixed";
+
+export interface Cell {
+  status: ScenarioStatus | "missing";
+  comparison: Comparison;
+  diff?: string[];
+  detail?: string;
+}
+
+export interface ProfileSummary {
+  name: string;
+  owner: string;
+  flags: Record<string, string>;
+  verdict: "baseline" | "safe" | "partial" | "fails";
+  cells: Record<string, Cell>;
+  failures: Array<{ scenario: string; comparison: Comparison; detail: string }>;
+  sidecarsSeen: string[];
+  minutes: number;
+}
+
+export interface RunSummary {
+  scenarios: string[];
+  profiles: ProfileSummary[];
+}
+
+const ORDER = [
+  "boot",
+  "agent",
+  "explorer",
+  "skills",
+  "turn",
+  "tools",
+  "routines",
+  "workflows",
+  "browser",
+  "messaging",
+  "team",
+  "shutdown",
+  "restart",
+  "crash-orphans",
+  "crash",
+  "shutdown-after-crash",
+  "rust-live",
+  "relaunch",
+  "session",
+];
+
+const PROFILE_SPECIFIC = new Set(["rust-live", "crash-orphans"]);
+
+function sameValue(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function outcomeDiff(baseline: Outcome, current: Outcome): string[] {
+  const keys = new Set([...Object.keys(baseline), ...Object.keys(current)]);
+  const diff: string[] = [];
+  for (const key of keys) {
+    if (!sameValue(baseline[key], current[key]))
+      diff.push(`${key}: off=${JSON.stringify(baseline[key])} here=${JSON.stringify(current[key])}`);
+  }
+  return diff;
+}
+
+function compareCell(
+  current: ScenarioResult | undefined,
+  baseline: ScenarioResult | undefined,
+  isBaseline: boolean,
+): Cell {
+  if (!current) return { status: "missing", comparison: "skipped" };
+  const detail = current.detail?.slice(0, 600);
+  const base: Cell = { status: current.status, comparison: "same", ...(detail ? { detail } : {}) };
+  if (isBaseline) return { ...base, comparison: "baseline" };
+  if (current.status === "skip") return { ...base, comparison: "skipped" };
+  if (current.status === "blocked") return { ...base, comparison: "blocked" };
+  if (PROFILE_SPECIFIC.has(current.id))
+    return { ...base, comparison: current.status === "pass" ? "same" : "regression" };
+  const baselinePassed = baseline?.status === "pass";
+  if (current.status === "fail") return { ...base, comparison: baselinePassed ? "regression" : "both-fail" };
+  if (!baselinePassed) return { ...base, comparison: "fixed" };
+  const diff = outcomeDiff(baseline?.outcome ?? {}, current.outcome);
+  return diff.length === 0 ? base : { ...base, comparison: "differs", diff };
+}
+
+export function compareRun(results: Map<string, SessionResult>): RunSummary {
+  const off = results.get("off");
+  const seenIds = new Set<string>();
+  for (const result of results.values()) for (const scenario of result.scenarios) seenIds.add(scenario.id);
+  const scenarios = [...ORDER.filter((id) => seenIds.has(id)), ...[...seenIds].filter((id) => !ORDER.includes(id))];
+  const profiles: ProfileSummary[] = [];
+  for (const [name, result] of results) {
+    const isBaseline = name === "off";
+    const cells: Record<string, Cell> = {};
+    const failures: ProfileSummary["failures"] = [];
+    for (const id of scenarios) {
+      const current = result.scenarios.find((scenario) => scenario.id === id);
+      const baseline = off?.scenarios.find((scenario) => scenario.id === id);
+      const cell = compareCell(current, baseline, isBaseline);
+      cells[id] = cell;
+      const failing = isBaseline
+        ? cell.status === "fail"
+        : cell.comparison === "regression" || cell.comparison === "differs";
+      if (failing || (!isBaseline && cell.comparison === "blocked"))
+        failures.push({
+          scenario: id,
+          comparison: cell.comparison,
+          detail: [cell.detail, ...(cell.diff ?? [])].filter(Boolean).join(" | ").slice(0, 900),
+        });
+    }
+    const failed = failures.some((failure) => failure.comparison === "regression" || failure.comparison === "differs");
+    const blocked = failures.some((failure) => failure.comparison === "blocked");
+    profiles.push({
+      name,
+      owner: result.profile.owner,
+      flags: result.profile.flags,
+      verdict: isBaseline ? "baseline" : failed ? "fails" : blocked ? "partial" : "safe",
+      cells,
+      failures,
+      sidecarsSeen: result.sidecarsSeen,
+      minutes: Math.round((result.ms / 60_000) * 10) / 10,
+    });
+  }
+  return { scenarios, profiles };
+}
+
+const SYMBOL: Record<Comparison, string> = {
+  baseline: "",
+  same: "ok",
+  differs: "DIFF",
+  regression: "FAIL",
+  "both-fail": "fail(off too)",
+  blocked: "blocked",
+  skipped: "skip",
+  fixed: "ok(off fails)",
+};
+
+function cellText(cell: Cell | undefined): string {
+  if (!cell) return "-";
+  if (cell.comparison === "baseline") return cell.status === "pass" ? "ok" : cell.status;
+  return SYMBOL[cell.comparison];
+}
+
+export function summaryMarkdown(runId: string, builtAt: string | null, summary: RunSummary): string {
+  const lines: string[] = [];
+  lines.push(`# E2E run ${runId}`, "");
+  lines.push(
+    `Electron dev build of this tree (main and preload built at ${builtAt ?? "unknown"}), temp profile per flag set, fake Codex, local mocks, egress contained.`,
+    "",
+  );
+  lines.push(`| flag set | owner | verdict | ${summary.scenarios.join(" | ")} |`);
+  lines.push(`|---|---|---|${summary.scenarios.map(() => "---").join("|")}|`);
+  for (const profile of summary.profiles) {
+    lines.push(
+      `| ${profile.name} | ${profile.owner} | ${profile.verdict} | ${summary.scenarios.map((id) => cellText(profile.cells[id])).join(" | ")} |`,
+    );
+  }
+  lines.push(
+    "",
+    "ok = passes and matches the flags-off outcome; DIFF = passes with a different outcome; FAIL = fails while flags-off passes; blocked = cannot be tested without a product change. Verdict: safe = no FAIL or DIFF; partial = safe where tested, some scenario blocked; fails = at least one FAIL or DIFF.",
+    "",
+  );
+  lines.push("## Failures and blocks", "");
+  for (const profile of summary.profiles) {
+    for (const failure of profile.failures) {
+      lines.push(
+        `- **${profile.name}** (${profile.owner}) / ${failure.scenario}: ${failure.comparison}. ${failure.detail}`,
+      );
+    }
+  }
+  lines.push("", "## Rust processes seen per flag set", "");
+  for (const profile of summary.profiles) {
+    lines.push(`- ${profile.name}: ${profile.sidecarsSeen.join(", ") || "none"} (${profile.minutes} min)`);
+  }
+  lines.push("");
+  return lines.join("\n");
+}
+
+export function profileFolder(runDir: string, name: string): string {
+  return join(runDir, "profiles", name.replace(/[^a-z0-9-]+/giu, "_"));
+}
+
+export function profileNamesIn(runDir: string): string[] {
+  const root = join(runDir, "profiles");
+  if (!existsSync(root)) return [];
+  const names: string[] = [];
+  for (const folder of readdirSync(root)) {
+    const path = join(root, folder, "result.json");
+    if (!existsSync(path)) continue;
+    const result: SessionResult = JSON.parse(readFileSync(path, "utf8"));
+    names.push(result.profile.name);
+  }
+  return [...names.filter((name) => name === "off"), ...names.filter((name) => name !== "off")];
+}
+
+function missingResult(name: string): SessionResult {
+  const failed: ScenarioResult = {
+    id: "session",
+    phase: "first",
+    status: "fail",
+    ms: 0,
+    outcome: {},
+    detail: "The session wrote no result.",
+  };
+  return {
+    profile: profileByName(name),
+    startedAt: new Date().toISOString(),
+    ms: 0,
+    scenarios: [failed],
+    launches: [],
+    sidecarsSeen: [],
+    sidecarsMissing: [],
+    crashOrphans: [],
+    egressBlocked: [],
+    codexEvents: {},
+    error: failed.detail ?? null,
+  };
+}
+
+export function writeSummary(runDir: string, runId: string, names: string[], builtAt: string | null): RunSummary {
+  const results = new Map<string, SessionResult>();
+  for (const name of names) {
+    const path = join(profileFolder(runDir, name), "result.json");
+    results.set(name, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : missingResult(name));
+  }
+  const summary = compareRun(results);
+  writeFileSync(join(runDir, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
+  const markdown = summaryMarkdown(runId, builtAt, summary);
+  writeFileSync(join(runDir, "summary.md"), markdown);
+  process.stdout.write(`\n${markdown}\n`);
+  return summary;
+}

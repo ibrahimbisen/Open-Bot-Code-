@@ -43,6 +43,20 @@
   justify-content: center;
 }
 
+.channel-direct-form {
+  display: grid;
+  gap: var(--codebot-space-3);
+}
+
+.channel-direct-result,
+.channel-direct-error {
+  display: grid;
+  gap: var(--codebot-space-2);
+  padding: var(--codebot-space-3) var(--codebot-space-4);
+  border-radius: var(--codebot-radius-lg);
+  background: var(--codebot-bg-surface);
+}
+
 .channel-orchestrator-card {
   display: flex;
   gap: var(--codebot-space-3);
