@@ -43,6 +43,16 @@ pub const METHODS: &[&str] = &[
     "workflows:events.localTime",
     "workflows:events.scheduleOutput",
     "workflows:events.scheduleRecord",
+    "workflows:github.facts",
+    "workflows:github.objectKey",
+    "workflows:github.filterRefuses",
+    "workflows:github.triggerMatches",
+    "workflows:github.payload",
+    "workflows:github.withoutStale",
+    "workflows:github.triggerRepositories",
+    "workflows:github.deliveryStatus",
+    "workflows:github.relayScenario",
+    "workflows:github.publicUrl",
     "workflows:routine.skipMissed",
     "workflows:routine.missedOccurrences",
     "workflows:routine.timerDelay",
@@ -241,6 +251,7 @@ pub fn call(method: &str, params: &Value) -> Result<Value, WorkflowError> {
         "workflows:runstore.scenario" => Ok(crate::runstore::run_scenario(params)),
         "workflows:routes.scenario" => Ok(crate::routes::run_scenario(params)),
         m if m.starts_with("workflows:events.") => events(&m["workflows:events.".len()..], params),
+        m if m.starts_with("workflows:github.") => github(&m["workflows:github.".len()..], params),
         "workflows:routine.skipMissed" => sched(crate::routines::run_scenario(params)),
         "workflows:routine.missedOccurrences" => {
             let p: ScheduleParams = decode(params)?;
@@ -450,4 +461,95 @@ fn events(name: &str, p: &Value) -> Result<Value, WorkflowError> {
         "scheduleRecord" => e::workflow_schedule_record(str_of(p, "output")),
         other => return Err(WorkflowError::new(METHOD_NOT_FOUND, format!("No such method: workflows:events.{other}"))),
     })
+}
+
+#[derive(Clone, Default)]
+struct SharedIngress(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
+impl crate::github::Ingress for SharedIngress {
+    fn acquire_github(&mut self) {
+        self.0.borrow_mut().push("acquireGitHub".into());
+    }
+    fn acquire_webhooks(&mut self) {
+        self.0.borrow_mut().push("acquireWebhooks".into());
+    }
+    fn reconnect(&mut self) {
+        self.0.borrow_mut().push("reconnect".into());
+    }
+    fn release(&mut self, which: &str) {
+        self.0.borrow_mut().push(format!("release:{which}"));
+    }
+}
+
+fn facts_of(p: &Value) -> Option<crate::github::Facts> {
+    crate::github::event_facts(str_of(p, "name"), &p["body"], p["bot"].as_str())
+}
+
+/// `workflows:github.*`: trigger matching and the relay logic (mock GitHub only).
+fn github(name: &str, p: &Value) -> Result<Value, WorkflowError> {
+    use crate::github as g;
+    Ok(match name {
+        "facts" => facts_of(p).map_or(Value::Null, |f| f.to_value()),
+        "objectKey" => json!(g::object_key(&p["change"])),
+        "filterRefuses" => match facts_of(p) {
+            Some(f) => json!(g::filter_refuses(p["fields"].as_object().unwrap_or(&Map::new()), &f)),
+            None => return Err(WorkflowError::invalid("No facts.")),
+        },
+        "triggerMatches" => match facts_of(p) {
+            Some(f) => json!(g::trigger_matches(&p["node"], &f)),
+            None => return Err(WorkflowError::invalid("No facts.")),
+        },
+        "payload" => match facts_of(p) {
+            Some(f) => json!(g::workflow_payload(str_of(p, "nodeId"), str_of(p, "deliveryId"), str_of(p, "event"), &f, str_of(p, "receivedAt"))),
+            None => return Err(WorkflowError::invalid("No facts.")),
+        },
+        "withoutStale" => g::without_stale_repositories(&p["graph"]),
+        "triggerRepositories" => json!(g::trigger_repositories(&p["node"])),
+        "deliveryStatus" => {
+            let bytes = body(str_of(p, "bodyBase64"))?;
+            let saved = p["saved"].as_bool().unwrap_or(false);
+            json!(g::delivery_status(&bytes, |_| saved))
+        }
+        "publicUrl" => match g::public_webhook_url(str_of(p, "signalUrl"), "/v1/webhooks", str_of(p, "routeId")) {
+            Some(url) => json!(url),
+            None => return Err(WorkflowError::failed("Invalid URL")),
+        },
+        "relayScenario" => relay_scenario(p),
+        other => return Err(WorkflowError::new(METHOD_NOT_FOUND, format!("No such method: workflows:github.{other}"))),
+    })
+}
+
+fn relay_scenario(p: &Value) -> Value {
+    use crate::github as g;
+    let log = SharedIngress::default();
+    let mut gh = g::GitHubRelay::new(log.clone());
+    let mut wh = g::WebhookRelay::new(log.clone());
+    let mut results = Vec::new();
+    for op in p["ops"].as_array().into_iter().flatten() {
+        let before = log.0.borrow().len();
+        let mut result = Value::Null;
+        match str_of(op, "op") {
+            "gh.setRepositories" => gh.set_repositories(&strings(&op["names"])),
+            "gh.stop" => gh.stop(),
+            "gh.routed" => result = gh.routed(str_of(op, "name")).cloned().unwrap_or(Value::Null),
+            "gh.issueRoute" => {
+                let issued = &op["issued"];
+                let account = match issued.get("error").and_then(Value::as_str) {
+                    Some(e) => Err(e),
+                    None => Ok(issued),
+                };
+                result = match gh.issue_route(op["token"].as_str(), account) {
+                    Ok((ticket, repositories)) => json!({"ticket": ticket, "repositories": repositories}),
+                    Err(e) => json!({"error": e}),
+                };
+            }
+            "wh.setEnabled" => wh.set_enabled(op["enabled"].as_bool().unwrap_or(false)),
+            "wh.setAccountActive" => wh.set_account_active(op["active"].as_bool().unwrap_or(false)),
+            "wh.refresh" => wh.refresh(),
+            "wh.stop" => wh.stop(),
+            _ => {}
+        }
+        let calls: Vec<String> = log.0.borrow()[before..].to_vec();
+        results.push(json!({"result": result, "calls": calls}));
+    }
+    Value::Array(results)
 }

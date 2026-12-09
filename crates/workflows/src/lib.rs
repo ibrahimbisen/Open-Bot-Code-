@@ -8,6 +8,7 @@
 //! - `dispatch`: the `workflows:*` request methods, used by `workflows-probe` and the conformance fixtures.
 pub mod dispatch;
 pub mod events;
+pub mod github;
 pub mod graph;
 pub mod nodes;
 pub mod project;
