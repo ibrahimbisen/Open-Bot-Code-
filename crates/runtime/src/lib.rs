@@ -23,6 +23,7 @@ pub mod routine_scheduler;
 pub mod routine_timer;
 pub mod schemas;
 pub mod service;
+pub mod snapshot_cache;
 pub mod start_retry;
 pub mod static_text;
 pub mod step_details;
