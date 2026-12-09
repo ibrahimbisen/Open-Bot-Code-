@@ -6,8 +6,9 @@ use crate::{
     input::{Button, Point},
     launch::LaunchOpts,
     profiles::{self, ProxyConnection, ProxyPlan, TabSession},
+    recorder::{self, Recorder, StopReason},
     relay::{self, Relay},
-    screencast::{Screencast, ScreencastOpts},
+    screencast::{Frame, Screencast, ScreencastOpts},
     snapshot::{self, SemanticTarget},
     tab::{
         ActionOutcome, Browser, BrowserEvent, BrowserOpts, DialogPolicy, ImageFormat, Tab,
@@ -16,13 +17,29 @@ use crate::{
 };
 use base64::Engine;
 use serde_json::{Value, json};
-use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Duration};
-use tokio::sync::{Mutex, mpsc};
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+use tokio::sync::{Mutex, broadcast, mpsc};
+
+/// One running screencast of a tab, shared by the pane (events) and the recorder (frames).
+struct Feed {
+    tx: broadcast::Sender<Arc<Frame>>,
+    cast: Screencast,
+    pane: Arc<AtomicBool>,
+}
 
 pub struct Host {
     browser: Mutex<Option<Browser>>,
     tabs: Mutex<HashMap<String, Tab>>,
-    casts: Mutex<HashMap<String, Screencast>>,
+    feeds: Mutex<HashMap<String, Feed>>,
+    recorder: Mutex<Option<Recorder>>,
     out: mpsc::Sender<Value>,
     forwarder: Mutex<Option<tokio::task::JoinHandle<()>>>,
     relay: Mutex<Option<Relay>>,
@@ -66,7 +83,8 @@ impl Host {
         Arc::new(Host {
             browser: Mutex::new(None),
             tabs: Mutex::default(),
-            casts: Mutex::default(),
+            feeds: Mutex::default(),
+            recorder: Mutex::new(None),
             out,
             forwarder: Mutex::new(None),
             relay: Mutex::new(None),
@@ -88,6 +106,60 @@ impl Host {
         let t = self.browser().await?.attach(id).await?;
         self.tabs.lock().await.insert(id.into(), t.clone());
         Ok(t)
+    }
+
+    async fn recorder(&self) -> Res<Recorder> {
+        match self.recorder.lock().await.clone() {
+            Some(r) => Ok(r),
+            None => err("The browser is not launched."),
+        }
+    }
+
+    /// Start the tab's screencast once; the pane and the recorder both read from it.
+    async fn ensure_feed(&self, t: &Tab, p: &Value) -> Res<()> {
+        let id = t.target_id().to_string();
+        if self.feeds.lock().await.contains_key(&id) {
+            return Ok(());
+        }
+        let (tx, _) = broadcast::channel(8);
+        let pane = Arc::new(AtomicBool::new(false));
+        let (out, tid, tx2, pane2) = (self.out.clone(), id.clone(), tx.clone(), pane.clone());
+        let o = ScreencastOpts {
+            quality: p["quality"].as_u64().unwrap_or(60).clamp(1, 100) as u8,
+            max_width: p["maxWidth"].as_u64().unwrap_or(1280) as u32,
+            max_height: p["maxHeight"].as_u64().unwrap_or(800) as u32,
+            ..Default::default()
+        };
+        let cast = Screencast::start(t, o, move |f| {
+            if pane2.load(Ordering::Relaxed) {
+                // Never block the CDP reader: a full queue drops the frame (newer ones follow).
+                let _ = out.try_send(event("screencast.frame", json!({"tabId": tid, "sequence": f.sequence, "width": f.width, "height": f.height,
+                    "data": base64::engine::general_purpose::STANDARD.encode(&f.jpeg)})));
+            }
+            let _ = tx2.send(Arc::new(f));
+        })
+        .await?;
+        self.feeds.lock().await.insert(id, Feed { tx, cast, pane });
+        Ok(())
+    }
+
+    /// The pane (`recording == false`) or the recorder (`true`) no longer needs frames; stop the cast when neither does.
+    async fn release_feed(&self, id: &str, recording: bool) {
+        let idle = {
+            let feeds = self.feeds.lock().await;
+            let Some(f) = feeds.get(id) else { return };
+            if !recording {
+                f.pane.store(false, Ordering::Relaxed);
+            }
+            let rec_on = match self.recorder.lock().await.as_ref() {
+                Some(r) => r.is_recording(id),
+                None => false,
+            };
+            !f.pane.load(Ordering::Relaxed) && !rec_on
+        };
+        if idle && let Some(f) = self.feeds.lock().await.remove(id) {
+            f.cast.stop().await;
+        }
     }
 
     pub async fn handle(self: &Arc<Self>, method: &str, p: Value) -> Res<Value> {
@@ -170,6 +242,11 @@ impl Host {
                 });
                 *self.forwarder.lock().await = Some(fwd);
                 let v = b.version().await.unwrap_or_default();
+                let recordings = p["recordingsDir"].as_str().map(PathBuf::from).or_else(|| p["downloadDir"].as_str().map(PathBuf::from)).unwrap_or_else(|| std::env::temp_dir().join("codebot-recordings"));
+                let out2 = self.out.clone();
+                *self.recorder.lock().await = Some(Recorder::new(recordings, recorder::Limits::default(), move |tab, on| {
+                    let _ = out2.try_send(event("recording.state", json!({"tabId": tab, "recording": on})));
+                }));
                 *self.browser.lock().await = Some(b);
                 Ok(json!({"product": v["product"], "protocolVersion": v["protocolVersion"]}))
             }
@@ -183,8 +260,11 @@ impl Host {
             "closeTab" => {
                 let t = self.tab(&p).await?;
                 let id = t.target_id().to_string();
-                if let Some(c) = self.casts.lock().await.remove(&id) {
-                    c.stop().await;
+                if let Some(r) = self.recorder.lock().await.clone() {
+                    r.discard(&id).await;
+                }
+                if let Some(f) = self.feeds.lock().await.remove(&id) {
+                    f.cast.stop().await;
                 }
                 self.tabs.lock().await.remove(&id);
                 t.close().await?;
@@ -306,27 +386,45 @@ impl Host {
             "screencastStart" => {
                 let t = self.tab(&p).await?;
                 let id = t.target_id().to_string();
-                if self.casts.lock().await.contains_key(&id) {
+                if self.feeds.lock().await.get(&id).is_some_and(|f| f.pane.load(Ordering::Relaxed)) {
                     return err("A screencast is already running for this tab.");
                 }
-                let (out, tid) = (self.out.clone(), id.clone());
-                let o = ScreencastOpts { quality: p["quality"].as_u64().unwrap_or(60).clamp(1, 100) as u8, max_width: p["maxWidth"].as_u64().unwrap_or(1280) as u32, max_height: p["maxHeight"].as_u64().unwrap_or(800) as u32, ..Default::default() };
-                let c = Screencast::start(&t, o, move |f| {
-                    // Never block the CDP reader: a full queue drops the frame (newer ones follow).
-                    let _ = out.try_send(event("screencast.frame", json!({"tabId": tid, "sequence": f.sequence, "width": f.width, "height": f.height,
-                        "data": base64::engine::general_purpose::STANDARD.encode(&f.jpeg)})));
-                })
-                .await?;
-                self.casts.lock().await.insert(id, c);
+                self.ensure_feed(&t, &p).await?;
+                if let Some(f) = self.feeds.lock().await.get(&id) {
+                    f.pane.store(true, Ordering::Relaxed);
+                }
                 Ok(json!({"ok": true}))
             }
             "screencastStop" => {
                 let id = s(&p, "tabId");
-                if let Some(c) = self.casts.lock().await.remove(&id) {
-                    c.stop().await;
-                }
+                self.release_feed(&id, false).await;
                 Ok(json!({"ok": true}))
             }
+            "recordingStart" => {
+                let t = self.tab(&p).await?;
+                let id = t.target_id().to_string();
+                let rec = self.recorder().await?;
+                if rec.is_recording(&id) {
+                    return err("This browser tab already has a recording.");
+                }
+                let frame_size = recorder::recording_frame_size(p["viewportMode"].as_str().unwrap_or("fill"), p["width"].as_f64().unwrap_or(0.0), p["height"].as_f64().unwrap_or(0.0), p["scale"].as_f64().unwrap_or(1.0));
+                self.ensure_feed(&t, &p).await?;
+                let frames = self.feeds.lock().await.get(&id).map(|f| f.tx.subscribe()).ok_or("The tab has no frames.")?;
+                let started = rec.start(&self.browser().await?, &id, frames, frame_size).await;
+                if started.is_err() {
+                    self.release_feed(&id, true).await;
+                }
+                started?;
+                Ok(json!({"ok": true}))
+            }
+            "recordingStop" => {
+                let id = need(&p, "tabId")?.to_string();
+                let reason = p["reason"].as_str().and_then(StopReason::parse).unwrap_or(StopReason::Requested);
+                let r = self.recorder().await?.stop(&id, reason).await;
+                self.release_feed(&id, true).await;
+                Ok(r?.to_json())
+            }
+            "recordingActive" => Ok(json!({"recording": self.recorder().await?.is_recording(need(&p, "tabId")?)})),
             "downloads" => Ok(json!(self.browser().await?.downloads().iter().map(|d| json!({"guid": d.guid, "url": d.url, "filename": d.suggested_filename, "state": d.state, "path": d.path})).collect::<Vec<_>>())),
             "relayFailure" => Ok(json!({"failure": self.relay.lock().await.as_ref().and_then(|r| r.exit_failure()).map(|f| match f {
                 relay::RelayExitFailure::Unreachable => "unreachable",
@@ -343,9 +441,12 @@ impl Host {
 
     /// Stop screencasts, the event forwarder, then the browser (process tree included).
     pub async fn shutdown(&self) {
-        let casts: Vec<_> = self.casts.lock().await.drain().map(|x| x.1).collect();
-        for c in casts {
-            c.stop().await;
+        if let Some(r) = self.recorder.lock().await.take() {
+            r.destroy().await;
+        }
+        let feeds: Vec<_> = self.feeds.lock().await.drain().map(|x| x.1).collect();
+        for f in feeds {
+            f.cast.stop().await;
         }
         self.tabs.lock().await.clear();
         if let Some(r) = self.relay.lock().await.take() {

@@ -154,6 +154,9 @@ struct Inner {
     auth_answers: Mutex<HashMap<String, u32>>,
 }
 
+/// URL fragment that marks a tab as internal (see `open_hidden_tab`).
+pub const HIDDEN_TAB_MARK: &str = "#codebot-internal";
+
 /// Same cap as `PROXY_SIGN_IN_ANSWERS` in browser-host.ts.
 const PROXY_SIGN_IN_ANSWERS: u32 = 8;
 
@@ -291,12 +294,30 @@ impl Browser {
         }
     }
 
+    /// A tab for the app's own use (the recorder's encoder page): not listed, no tab events.
+    pub async fn open_hidden_tab(&self) -> Res<Tab> {
+        let t = self
+            .inner
+            .cdp
+            .send(
+                "Target.createTarget",
+                json!({"url": format!("about:blank{HIDDEN_TAB_MARK}"), "newWindow": true, "background": true}),
+                None,
+            )
+            .await?;
+        self.attach(t["targetId"].as_str().unwrap_or("")).await
+    }
+
     /// Open a new tab and wait for the page to load (about:blank returns at once).
     pub async fn open_tab(&self, url: &str) -> Res<Tab> {
         let t = self
             .inner
             .cdp
-            .send("Target.createTarget", json!({"url": "about:blank"}), None)
+            .send(
+                "Target.createTarget",
+                json!({"url": "about:blank", "newWindow": true}),
+                None,
+            )
             .await?;
         let id = t["targetId"].as_str().unwrap_or("").to_string();
         let tab = self.attach(&id).await?;
@@ -426,7 +447,11 @@ async fn pump(
         let p = &ev.params;
         match ev.method.as_str() {
             "Target.targetCreated" | "Target.targetInfoChanged"
-                if p["targetInfo"]["type"] == "page" =>
+                if p["targetInfo"]["type"] == "page"
+                    && !p["targetInfo"]["url"]
+                        .as_str()
+                        .unwrap_or("")
+                        .contains(HIDDEN_TAB_MARK) =>
             {
                 let info = tab_info(&p["targetInfo"]);
                 let created = inner

@@ -9,19 +9,19 @@ The TS browser runs inside Electron (`WebContentsView` + `webContents.debugger`)
 
 | TS | Lines | What it does | Rust |
 | --- | --- | --- | --- |
-| `backend/browser-cdp.ts` | 4245 | `BrowserTab` over Electron debugger: leases, send, waits, click/type/drag, screenshots, screencast, dialogs, downloads, file chooser | `cdp.rs` (client), `tab.rs` (Tab ops, waits, dialogs, downloads), `input.rs`, `screencast.rs`. Drag, file chooser, user-view input mapping, paste/cut: NOT yet (step 6) |
-| `backend/browser-cdp-snapshot.ts` | 1060 | bounded AX snapshot, frames, drawn-only pass, focus, text wait, css/semantic lookup, card scrub | `snapshot.rs` (all except `describeTargetCandidates`, `visibleTextObjectMatches`, `CardValueScrub`: step 5) |
+| `backend/browser-cdp.ts` | 4245 | `BrowserTab` over Electron debugger: leases, send, waits, click/type/drag, screenshots, screencast, dialogs, downloads, file chooser | `cdp.rs` (client), `tab.rs` (Tab ops, waits, dialogs, downloads), `input.rs`, `screencast.rs`. `actions.rs` (drag, upload, press guard), `pane.rs` (user-view input) |
+| `backend/browser-cdp-snapshot.ts` | 1060 | bounded AX snapshot, frames, drawn-only pass, focus, text wait, css/semantic lookup, card scrub | `snapshot.rs` + `scrub.rs` (`CardValueScrub`) |
 | `backend/browser-cdp-values.ts` | 115 | helpers (axValue, context ids, frame gone) | `snapshot.rs` helpers |
 | `backend/browser-cdp-input.ts` | 425 | pointer path, key tables, shortcuts, typing | `input.rs` (complete except `dispatchTextKey` checks callbacks `keyArrived/saveText/beforeNext`) |
 | `backend/browser-screencast-pacing.ts` | 42 | frame pacer 33 ms | `pacing.rs` |
-| `backend/browser-press-guard.ts` | 91 | guard that a press hits the target element | step 5 (`input.rs`) |
-| `backend/browser-settle.ts`, `browser-navigation.ts`, `browser-location.ts` | 96/211/159 | wait for page quiet, nav helpers, geolocation | step 5 (`settle.rs`) |
+| `backend/browser-press-guard.ts` | 91 | guard that a press hits the target element | `actions.rs` (done) |
+| `backend/browser-settle.ts`, `browser-navigation.ts`, `browser-location.ts` | 96/211/159 | wait for page quiet, nav helpers, geolocation | `settle.rs` (done); location not ported |
 | `backend/browser-host.ts` + `browser-host-tab.ts` | 5472+155 | tab registry, popups, per-agent tabs, user control, sites, secrets | `tab.rs` registry now; agent/user policy stays TS or moves with p4-core (step 7) |
 | `backend/browser-tab-operations.ts`, `browser-tool-actions.ts`, `browser-tool-input.ts`, `browser-tools.ts`, `browser-script.ts` | 757/155/164/574/549 | tool schemas, per-tab queue, script runner | stays TS in v1 (tool layer calls the host methods); script runner step 7 |
 | `backend/browser-state.ts`, `browser-control*.ts`, `browser-consent.ts`, `browser-challenge.ts`, `browser-policy.ts`, `browser-identity.ts`, `browser-diagnostics.ts` | ~1100 | stored tabs, control sessions, cookie banner, challenge detection, URL rules, UA | TS in v1; policy and challenge detection ported later (step 7) |
 | `backend/browser-card-*.ts`, `browser-fill-fields.ts` | 163/91 | card fill and scrub | step 7, needs secrets path from p4-core |
-| `backend/browser-recorder*.ts` | 513 | screen recording of the view | step 8 (use screencast frames) |
-| `backend/browser-profiles/*`, `main/browser-profile-service.ts`, `browser-egress-*.ts` | ~1500 | profile store, proxy store, SOCKS relay, egress host/mux | `launch.rs` gives profile dir + `--proxy-server`; relay and stores: step 7 (auth proxy: `Fetch.authRequired`, proven in spike) |
+| `backend/browser-recorder*.ts` | 513 | screen recording of the view | `recorder.rs` (done) |
+| `backend/browser-profiles/*`, `main/browser-profile-service.ts`, `browser-egress-*.ts` | ~1500 | profile store, proxy store, SOCKS relay, egress host/mux | `profiles.rs` (rules, folders, proxy parser), `relay.rs` (SOCKS5 exit), `Fetch.authRequired` sign-in in `tab.rs` (done); SQL stores belong to the db crate |
 | `main/browser-view-gateway.ts`, `browser-view-client.ts`, `browser-dock-overlay.ts`, `browser-picture-in-picture*.ts` | ~1300 | Electron view embedding | replaced by the screencast pane (UI work, not Rust) |
 
 ## Port order
@@ -30,10 +30,10 @@ The TS browser runs inside Electron (`WebContentsView` + `webContents.debugger`)
 2. DONE: tab lifecycle (create, attach, popups via target events, close, crash), navigation with lifecycle waits (commit, DOMContentLoaded, load, networkIdle; same-document returns at once), history, reload.
 3. DONE: snapshot (strict + drawn-only passes, frame worlds, refs `revision:main:backendNodeId`, 128 KiB bound), focus, text wait, css and semantic lookup.
 4. DONE: click (pointer path, hold, multi click, button), type (keys for short plain text, insertText otherwise), press/shortcut, scroll, select, screenshot (png/jpeg/full page), screencast with 33 ms pacer, dialogs (manual/accept/dismiss, action returns early when a dialog opens), downloads (events, wait).
-5. NEXT: press guard, settle, `describeTargetCandidates`/`visibleTextObjectMatches` (ambiguity text for the model), card scrub, drag and file chooser, geolocation, user-agent/identity.
-6. NEXT: UI pane input mapping (mouse/key/wheel/paste/cut from the pane to `Input.*`), resize via `Emulation.setDeviceMetricsOverride`, IME.
-7. NEXT: profile store, proxy store and relay in Rust; policy (allowed URLs, permissions), challenge detection, consent, per-agent tab limits, idle close.
-8. NEXT: recorder from screencast frames. Windows/Linux: record hashes (`fetch --record`), Job Object kill tree.
+5. DONE: press guard + hit-tested click retries, settle, `describeTargetCandidates`/`visibleTextObjectMatches` (TS golden), card scrub, drag, file chooser upload. Not done: geolocation, user-agent/identity (Electron specific), upload assignment ids.
+6. DONE: pane input (pointer/key/paste/cut/IME/selection) and resize (`viewport`). The pane UI itself is UI work.
+7. DONE (rules, relay, sign-in): URL policy, profile/proxy rules, session profile folders, SOCKS5 relay, proxy sign-in. NEXT: SQL stores (db crate), team "computer" exit, challenge detection, consent, per-agent tab limits, idle close.
+8. DONE: recorder from screencast frames (hidden helper tab + MediaRecorder VP8 WebM). NEXT: Windows/Linux hashes (`fetch --record`), Job Object kill tree.
 
 ## Snapshot parity (the iframe duplicate)
 
@@ -59,7 +59,11 @@ The TS tool layer reaches the browser through `BrowserHost` (`src/backend/browse
 | `dispatchShortcut` users (browser-cdp-input.ts) | `press` |
 | scroll/wheel (~1510, 2752) | `scroll` |
 | select handling | `select` |
-| `BrowserTab.screenshot`, recorder | `screenshot`, `screencastStart/Stop` |
+| `BrowserTab.screenshot`, recorder | `screenshot`, `screencastStart/Stop`, `recordingStart/Stop/Active` (event `recording.state`) |
+| `BrowserTab.drag`, `uploadFiles` (browser-cdp.ts ~1792, ~1960) | `drag`, `uploadFiles` |
+| `dispatchViewportInput`, `viewportSelectionText` | `paneInput`, `selectionText` |
+| `describeTargetCandidates` users (~3496) | `describeTargets` |
+| `cardScrub` calls | `cardFilled`, `documentSecret`, `endDocument`, `scrubText`; `snapshot` scrubs by itself |
 | `#dialogOpened/#dialogClosed` (~1004, 2249) | event `dialog.opened/closed`, `handleDialog` |
 | `waitFor` text/url (~3048 `pageContainsText`) | `pageContains` |
 | `BrowserHost` tab registry, popups | `tabs`, `openTab`, `closeTab`, `activateTab`, events `tab.*` |

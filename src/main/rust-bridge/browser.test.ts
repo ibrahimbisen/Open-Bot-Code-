@@ -36,6 +36,11 @@ describe("rust browser host adapter", () => {
       expect(snapshot.elements.map((element) => element.name)).toEqual(["Hi"]);
       expect(snapshot.elements[0]?.ref).toMatch(/^\d+:main:\d+$/);
       expect(snapshot.text).toContain("hello");
+      await host.cardFilled(tabId, "4242424242424242", "737");
+      expect((await host.scrubText(tabId, "pay 4242 4242 4242 4242 cvc 737")).text).toBe("pay •••• 4242 cvc •••");
+      expect(await host.describeTargets(tabId, [snapshot.elements[0]?.ref ?? ""])).toEqual([
+        { tag: "button", text: "Hi", item: "Hi hello" },
+      ]);
       await host.closeBrowser();
     } finally {
       host.close();

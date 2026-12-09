@@ -12,7 +12,8 @@ export function rustBrowserEnabled(env: NodeJS.ProcessEnv = process.env): boolea
 export function resolveBrowserHostBinary(env: NodeJS.ProcessEnv = process.env): string {
   if (env.CODEBOT_BROWSER_HOST_BIN) return env.CODEBOT_BROWSER_HOST_BIN;
   const name = process.platform === "win32" ? "codebot-browser-host.exe" : "codebot-browser-host";
-  const resources = (process as { resourcesPath?: string }).resourcesPath;
+  const resources =
+    "resourcesPath" in process && typeof process.resourcesPath === "string" ? process.resourcesPath : undefined;
   const candidates = [
     ...(resources ? [join(resources, "bin", name)] : []),
     ...(env.CARGO_TARGET_DIR
@@ -26,9 +27,26 @@ export function resolveBrowserHostBinary(env: NodeJS.ProcessEnv = process.env): 
 
 export type BrowserWaitUntil = "commit" | "domcontentloaded" | "load" | "networkidle";
 
+type BrowserParamValue = string | number | boolean | null | undefined | BrowserParamValue[] | BrowserCallParams;
+
+interface BrowserCallParams {
+  readonly [key: string]: BrowserParamValue;
+}
+
+export type BrowserTabSession = { kind: "agent"; key: string } | { kind: "profile"; profileId: string };
+
 export interface BrowserLaunchParams {
-  /** Profile directory (never the app's real profile unless the caller means it). */
-  profile: string;
+  /** Profile directory (never the app's real profile unless the caller means it). Use `session` + `profilesRoot` instead for per-agent or named profiles. */
+  profile?: string;
+  /** One folder per session under `profilesRoot` (`codebot-browser-agent-<key>` / `codebot-browser-profile-<id>`). */
+  session?: BrowserTabSession;
+  profilesRoot?: string;
+  /** Stored proxy address text (`socks5://user:pass@host:1080`); SOCKS5 with a user name runs through a local relay. */
+  proxyAddress?: string;
+  /** Tests only: also send loopback addresses through the proxy. */
+  proxyLoopback?: boolean;
+  /** Where finished recordings go (default: the download folder). */
+  recordingsDir?: string;
   chromeRoot?: string;
   /** Download Chrome for Testing when it is not installed (pinned SHA-256). */
   download?: boolean;
@@ -87,7 +105,39 @@ export type BrowserHostEvent =
       path: string | null;
     }
   | { kind: "screencast.frame"; tabId: string; sequence: number; width: number; height: number; data: string }
+  | { kind: "recording.state"; tabId: string; recording: boolean }
   | { kind: "exited" };
+
+export type BrowserPaneInput =
+  | {
+      type: "pointer";
+      action: "move" | "down" | "up" | "wheel";
+      x: number;
+      y: number;
+      button: "left" | "middle" | "right";
+      clickCount: number;
+      deltaX: number;
+      deltaY: number;
+      modifiers: number;
+    }
+  | { type: "key"; action: "down" | "up" | "char"; key: string; code: string; text: string; modifiers: number }
+  | { type: "paste"; text: string }
+  | { type: "cut"; text: string }
+  | { type: "ime"; text: string; selectionStart?: number; selectionEnd?: number; commit?: boolean };
+
+export interface BrowserRecordingArtifact {
+  path: string;
+  mimeType: "video/webm";
+  bytes: number;
+  durationMs: number;
+  stoppedReason: "requested" | "duration-limit" | "size-limit" | "tab-closed" | "error";
+}
+
+export interface TargetCandidateText {
+  tag: string;
+  text: string;
+  item: string;
+}
 
 export class BrowserHostError extends Error {
   constructor(
@@ -140,9 +190,10 @@ export class RustBrowserHost {
     });
   }
 
-  call<T = unknown>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  call<T = unknown>(method: string, params: BrowserCallParams = {}): Promise<T> {
     const id = this.#next++;
     return new Promise<T>((resolve, reject) => {
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: the result type is the caller's contract with the host method
       this.#pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
       this.#child.stdin.write(`${JSON.stringify({ id, method, params })}\n`);
     });
@@ -158,7 +209,7 @@ export class RustBrowserHost {
   }
 
   launch(params: BrowserLaunchParams): Promise<{ product: string; protocolVersion: string }> {
-    return this.call("launch", params as unknown as Record<string, unknown>);
+    return this.call("launch", { ...params });
   }
   tabs(): Promise<{ tabId: string; url: string; title: string; openerId: string | null }[]> {
     return this.call("tabs");
@@ -195,8 +246,55 @@ export class RustBrowserHost {
   evaluate(tabId: string, expression: string): Promise<{ value: unknown }> {
     return this.call("eval", { tabId, expression });
   }
-  snapshot(tabId: string, includeText = true): Promise<RustBrowserSnapshot> {
-    return this.call("snapshot", { tabId, includeText });
+  /** `settle` waits for skeletons and young empty pages like the TS tab (up to `timeoutMs`). Card values and typed secrets registered with `cardFilled`/`documentSecret` are hidden. */
+  snapshot(
+    tabId: string,
+    includeText = true,
+    options: { settle?: boolean; timeoutMs?: number } = {},
+  ): Promise<RustBrowserSnapshot> {
+    return this.call("snapshot", { tabId, includeText, ...options });
+  }
+  cardFilled(tabId: string, number: string, securityCode: string): Promise<{ ok: true }> {
+    return this.call("cardFilled", { tabId, number, securityCode });
+  }
+  documentSecret(tabId: string, secret: string, shown = false): Promise<{ ok: true }> {
+    return this.call("documentSecret", { tabId, secret, shown });
+  }
+  endDocument(tabId: string): Promise<{ ok: true }> {
+    return this.call("endDocument", { tabId });
+  }
+  scrubText(tabId: string, text: string): Promise<{ text: string }> {
+    return this.call("scrubText", { tabId, text });
+  }
+  drag(tabId: string, from: string, to: string): Promise<ActionResult> {
+    return this.call("drag", { tabId, from, to });
+  }
+  uploadFiles(tabId: string, ref: string, paths: string[]): Promise<{ ok: true }> {
+    return this.call("uploadFiles", { tabId, ref, paths });
+  }
+  describeTargets(tabId: string, refs: string[]): Promise<(TargetCandidateText | null)[]> {
+    return this.call("describeTargets", { tabId, refs });
+  }
+  paneInput(tabId: string, input: BrowserPaneInput): Promise<{ ok: true }> {
+    return this.call("paneInput", { tabId, input });
+  }
+  selectionText(tabId: string, max = 10_000): Promise<{ text: string | null }> {
+    return this.call("selectionText", { tabId, max });
+  }
+  recordingStart(
+    tabId: string,
+    frame: { viewportMode?: "fill" | "custom"; width?: number; height?: number; scale?: number } = {},
+  ): Promise<{ ok: true }> {
+    return this.call("recordingStart", { tabId, ...frame });
+  }
+  recordingStop(tabId: string, reason?: BrowserRecordingArtifact["stoppedReason"]): Promise<BrowserRecordingArtifact> {
+    return this.call("recordingStop", { tabId, ...(reason === undefined ? {} : { reason }) });
+  }
+  recordingActive(tabId: string): Promise<{ recording: boolean }> {
+    return this.call("recordingActive", { tabId });
+  }
+  relayFailure(): Promise<{ failure: "unreachable" | "signIn" | "address" | null }> {
+    return this.call("relayFailure");
   }
   click(
     tabId: string,

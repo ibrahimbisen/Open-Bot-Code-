@@ -15,6 +15,7 @@ pub mod pacing;
 pub mod pane;
 pub mod policy;
 pub mod profiles;
+pub mod recorder;
 pub mod relay;
 pub mod screencast;
 pub mod scrub;

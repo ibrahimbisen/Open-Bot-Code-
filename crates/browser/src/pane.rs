@@ -245,6 +245,7 @@ pub fn key_event_params(
     Value::Object(m)
 }
 
+#[allow(clippy::too_many_arguments)]
 /// Mouse params of a pane pointer event; `held` is the button that is down (for moves).
 pub fn mouse_event_params(
     action: PointerAction,
