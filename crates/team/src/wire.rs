@@ -486,6 +486,23 @@ impl RouteCodec {
     }
 }
 
+/// The codec of a route entry (`{ request, response }` trees), for codecs derived from a ported one.
+pub fn route_codec_from_json(entry: &Value) -> std::result::Result<RouteCodec, String> {
+    let build = |key: &str| parse(entry.get(key).unwrap_or(&Value::Null));
+    Ok(RouteCodec { request: build("request")?, response: build("response")? })
+}
+
+/// The decoder tree of one JSON description.
+pub fn schema_from_json(value: &Value) -> std::result::Result<Schema, String> {
+    parse(value)
+}
+
+/// The recorded `{ request, response }` description of a ported route.
+pub fn route_json(path: &str) -> Option<&'static Value> {
+    static JSON: OnceLock<Value> = OnceLock::new();
+    JSON.get_or_init(|| serde_json::from_str(include_str!("../data/wire-schemas.json")).expect("wire-schemas.json")).get(path)
+}
+
 static TABLE: OnceLock<HashMap<String, RouteCodec>> = OnceLock::new();
 
 fn table() -> &'static HashMap<String, RouteCodec> {

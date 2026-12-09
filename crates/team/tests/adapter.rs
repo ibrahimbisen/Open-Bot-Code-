@@ -222,3 +222,56 @@ fn webrtc_adapters_and_http_codecs() {
     });
     assert!(count > 20_000, "{count}");
 }
+
+#[test]
+fn side_routes() {
+    use codebot_team::side::{team_side_route_codec, SideOptions};
+    let all = SideOptions {
+        history_extent: true,
+        channel_attention: true,
+        agent_task_ui_blocks: true,
+        channel_isolation: true,
+        channel_picture: true,
+        channel_browser: true,
+        channel_seen_subtasks: true,
+        channel_task_waits: true,
+        mcp_many_servers: true,
+        provider_many_accounts: true,
+        routine_results_whatsapp: true,
+        storage_workflow_files: true,
+    };
+    let only = |flag: &str| {
+        let mut options = SideOptions::default();
+        match flag {
+            "historyExtent" => options.history_extent = true,
+            "channelAttention" => options.channel_attention = true,
+            "agentTaskUiBlocks" => options.agent_task_ui_blocks = true,
+            "channelIsolation" => options.channel_isolation = true,
+            "channelPicture" => options.channel_picture = true,
+            "channelBrowser" => options.channel_browser = true,
+            "channelSeenSubtasks" => options.channel_seen_subtasks = true,
+            "channelTaskWaits" => options.channel_task_waits = true,
+            "mcpManyServers" => options.mcp_many_servers = true,
+            "providerManyAccounts" => options.provider_many_accounts = true,
+            "routineResultsWhatsApp" => options.routine_results_whatsapp = true,
+            "storageWorkflowFiles" => options.storage_workflow_files = true,
+            other => panic!("unknown flag {other}"),
+        }
+        options
+    };
+    let count = replay_adapter("adapter-side.json", |name, s: &AdapterSample, input: &Value| {
+        let codec = team_side_route_codec(&s.path).unwrap_or_else(|| panic!("no side codec for {}", s.path));
+        let parts: Vec<&str> = name.split('.').collect();
+        let options = match parts[1] {
+            "n" | "u" => SideOptions::default(),
+            "a" => all,
+            flag => only(flag),
+        };
+        if parts[2] == "req" {
+            text(codec.request(&s.path, input, &options))
+        } else {
+            text(codec.response(&s.path, s.status, input, &options))
+        }
+    });
+    assert!(count > 15_000, "{count}");
+}
