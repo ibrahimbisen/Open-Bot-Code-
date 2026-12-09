@@ -44,6 +44,9 @@ export default defineConfig({
   plugins: [solidPlugin({ performanceTracks: false }), tailwindcss({ optimize: false })],
   root: here,
   base: "./",
+  // The renderer's public folder (as in the Electron build): `/velm/` holds the Velm web bundle when
+  // `scripts/stage-velm-web.ts` staged it (CODEBOT_VELM), so the Velm iframe is same-origin with the app.
+  publicDir: resolve(repo, "src/renderer/public"),
   define: { __CODEBOT_PERF_PROBES__: "false" },
   optimizeDeps: { exclude: ["@norbert_bodziony/bloub", "@norbert_bodziony/bloub/plush"] },
   resolve: {

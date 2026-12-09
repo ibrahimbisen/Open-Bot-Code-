@@ -1,19 +1,25 @@
 //! `db:*` -> codebot-db (the Rust-owned `codebot.db`). Owned by p4-db; core only registers the names.
 //! The database opens on the first `db:*` call (or `db:init`), from `CODEBOT_USER_DATA` unless the call names a
-//! folder. Each area (memory, roster, usage, threads) registers only when its `CODEBOT_RUST_DB_<AREA>` switch is on.
+//! folder. Each area (memory, roster, usage, threads, routines, ...; `codebot_db::endpoints::Areas`) registers only
+//! when its `CODEBOT_RUST_DB_<AREA>` switch is on.
 use codebot_bridge::protocol::{RpcError, code};
 use codebot_bridge::server::Registry;
 use codebot_db::endpoints::{Areas, MainDb};
 use std::sync::Arc;
 
-/// Registers only the methods of areas whose switch is on (`CODEBOT_RUST_DB_MEMORY|ROSTER|USAGE|THREADS`, all off
-/// by default): the Tauri shell exposes every registered method to the renderer, and the `db:*` endpoints are
-/// main-process only (they write the database).
-pub fn register_db(registry: &mut Registry) {
+/// Registers only the methods of areas whose switch is on (`CODEBOT_RUST_DB_<AREA>`, all off by default). The `db:*`
+/// endpoints are main-process only (they write the database): the Tauri shell never passes them from the renderer
+/// (`domain_endpoints::renderer_may_call`).
+///
+/// Returns the one `MainDb` of the process. It opens lazily, so it costs nothing while nothing calls it; the routine
+/// scheduler (`routine_scheduler.rs`) shares it, so both see the same connection.
+pub fn register_db(registry: &mut Registry) -> Arc<MainDb> {
     let areas = Areas::from_env();
+    let db = Arc::new(MainDb::from_env());
     if areas.any() {
-        register_db_with(registry, Arc::new(MainDb::from_env()), areas);
+        register_db_with(registry, Arc::clone(&db), areas);
     }
+    db
 }
 
 pub fn register_db_with(registry: &mut Registry, db: Arc<MainDb>, areas: Areas) {

@@ -2,11 +2,13 @@
 //! deep links (`codebot://`, the scheme the Electron app registers) and single instance.
 //! Sizes and options mirror `src/main/main-window.ts` (main 1200x820 min 960x640; chat 560x760 min 380x480; macOS
 //! hidden title bar with the traffic lights inset 12,13 from `window-buttons.ts`).
-use std::sync::Mutex;
+use std::path::PathBuf;
+use std::sync::{Mutex, OnceLock};
 
 use serde_json::{Value, json};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 pub const DEEP_LINK_SCHEME: &str = "codebot";
@@ -24,6 +26,54 @@ impl DeepLinks {
     }
 }
 
+/// The switch of the shell's test mode.
+pub const TEST_MODE_ENV: &str = "CODEBOT_SHELL_TEST";
+
+/// Test mode of the end-to-end harness (`CODEBOT_SHELL_TEST=1`, off by default). The shell can then run on a Mac that
+/// is in use and not take the focus: every window is made hidden and unfocused, [`present`] does not show or focus a
+/// window, no tray icon is made, the app has no Dock icon on macOS (`ActivationPolicy::Accessory`, in `main.rs`), and
+/// the `SPIKE_EVAL_FILE` script runs once, when the main page has finished loading (not after a fixed 8 s). The
+/// script must wait for the app state that it needs itself.
+pub fn test_mode() -> bool {
+    static MODE: OnceLock<bool> = OnceLock::new();
+    *MODE.get_or_init(|| test_mode_from(std::env::var(TEST_MODE_ENV).ok().as_deref()))
+}
+
+/// The values that turn the test mode on: the true values of the app's other switches (`1`, `true`, `on`, `yes`).
+pub fn test_mode_from(value: Option<&str>) -> bool {
+    value.is_some_and(|value| ["1", "true", "on", "yes"].contains(&value.trim().to_ascii_lowercase().as_str()))
+}
+
+/// The `SPIKE_EVAL_FILE` script of the test mode: given out once, for the first finished load of an app page (not
+/// `about:`).
+pub struct EvalOnLoad(Mutex<Option<PathBuf>>);
+
+impl EvalOnLoad {
+    pub fn new(path: Option<PathBuf>) -> Self {
+        Self(Mutex::new(path))
+    }
+
+    /// The script to run now, if any.
+    pub fn take_for(&self, event: PageLoadEvent, url: &tauri::Url) -> Option<PathBuf> {
+        if !matches!(event, PageLoadEvent::Finished) || url.scheme() == "about" {
+            return None;
+        }
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).take()
+    }
+}
+
+/// Runs the script file in `window` (test hook for measurements, screenshots and the end-to-end harness).
+pub fn run_eval_file(window: &WebviewWindow, path: &std::path::Path) {
+    match std::fs::read_to_string(path) {
+        Ok(code) => {
+            if let Err(error) = window.eval(&code) {
+                tracing::warn!(%error, "SPIKE_EVAL_FILE did not run");
+            }
+        }
+        Err(error) => tracing::warn!(%error, ?path, "SPIKE_EVAL_FILE cannot be read"),
+    }
+}
+
 /// The renderer entry mode (`SPIKE_MODE`): chat windows load the same mode as the main window.
 pub fn render_mode() -> String {
     std::env::var("SPIKE_MODE").unwrap_or_else(|_| "mock".into())
@@ -32,6 +82,8 @@ pub fn render_mode() -> String {
 fn builder<'a>(app: &'a AppHandle, label: &str, query: &str) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
     let url = WebviewUrl::App(format!("index.html?mode={}{query}", render_mode()).into());
     let builder = WebviewWindowBuilder::new(app, label, url);
+    // Test mode: never shown and never focused.
+    let builder = if test_mode() { builder.visible(false).focused(false) } else { builder };
     #[cfg(target_os = "macos")]
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
@@ -45,10 +97,28 @@ pub fn open_main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         present(&window);
         return Ok(window);
     }
-    builder(app, MAIN_LABEL, "").title("OpenBot Code").inner_size(1200.0, 820.0).min_inner_size(960.0, 640.0).build()
+    let builder = builder(app, MAIN_LABEL, "").title("OpenBot Code").inner_size(1200.0, 820.0).min_inner_size(960.0, 640.0);
+    // Test mode: the `SPIKE_EVAL_FILE` script runs when the main page has finished loading.
+    let script = std::env::var_os("SPIKE_EVAL_FILE").filter(|_| test_mode()).map(PathBuf::from);
+    let builder = match script {
+        Some(path) => {
+            let pending = EvalOnLoad::new(Some(path));
+            builder.on_page_load(move |window, payload| {
+                if let Some(path) = pending.take_for(payload.event(), payload.url()) {
+                    run_eval_file(&window, &path);
+                }
+            })
+        }
+        None => builder,
+    };
+    builder.build()
 }
 
+/// Shows and focuses a window, except in the test mode.
 fn present(window: &WebviewWindow) {
+    if test_mode() {
+        return;
+    }
     let _ = window.unminimize();
     let _ = window.show();
     let _ = window.set_focus();
@@ -146,4 +216,33 @@ pub fn accept_deep_links(app: &AppHandle, urls: impl IntoIterator<Item = String>
         }
     }
     let _ = open_main_window(app);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_test_mode_is_off_unless_switched_on() {
+        assert!(!test_mode_from(None));
+        for off in ["", "0", "false", "no", "off", "2"] {
+            assert!(!test_mode_from(Some(off)), "{off:?}");
+        }
+        for on in ["1", "true", "TRUE", " yes ", "on"] {
+            assert!(test_mode_from(Some(on)), "{on:?}");
+        }
+    }
+
+    #[test]
+    fn the_test_script_runs_once_when_the_app_page_has_loaded() {
+        let page = tauri::Url::parse("tauri://localhost/index.html?mode=mock").unwrap();
+        let blank = tauri::Url::parse("about:blank").unwrap();
+        let script = PathBuf::from("/tmp/eval.js");
+        let hook = EvalOnLoad::new(Some(script.clone()));
+        assert_eq!(hook.take_for(PageLoadEvent::Started, &page), None);
+        assert_eq!(hook.take_for(PageLoadEvent::Finished, &blank), None);
+        assert_eq!(hook.take_for(PageLoadEvent::Finished, &page), Some(script));
+        assert_eq!(hook.take_for(PageLoadEvent::Finished, &page), None, "a reload does not run it again");
+        assert_eq!(EvalOnLoad::new(None).take_for(PageLoadEvent::Finished, &page), None);
+    }
 }

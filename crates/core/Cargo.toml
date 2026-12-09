@@ -4,7 +4,7 @@ edition.workspace = true
 version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "The codebot-core sidecar binary: the bridge server plus the workspace, catalog and os services"
+description = "The codebot-core sidecar binary: the bridge server plus the workspace, catalog, os, db, runtime, workflows, services, team, messaging and velm methods"
 
 [lints]
 workspace = true
@@ -19,10 +19,18 @@ codebot-runtime = { path = "../runtime", features = ["rpc"] }
 codebot-workflows = { path = "../workflows" }
 codebot-services = { path = "../services" }
 codebot-team = { path = "../team" }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+codebot-messaging = { path = "../messaging", features = ["db", "keyring"] }
+codebot-velm-host = { path = "../velm-host" }
+# The agents' Velm tools: `velm:tools.*` (main process and tool routers only) and the locator that finds velmd through
+# velm-host for the whole process (also for the runtime's tool router).
+codebot-velm-tools = { path = "../velm-tools", features = ["host"] }
+uuid = { version = "1", features = ["v4"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net"] }
 serde_json = "1"
 rusqlite = { version = "0.43", features = ["bundled"] }
 tracing = "0.1"
+# Data frames of the egress links travel as base64 in the line protocol (`team:egress.*`).
+base64 = "0.22"
 
 [lib]
 name = "codebot_core"
@@ -33,5 +41,6 @@ name = "codebot-core"
 path = "src/main.rs"
 
 [dev-dependencies]
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time", "net"] }
 tokio-util = { version = "0.7", features = ["rt"] }
+tempfile = "3"

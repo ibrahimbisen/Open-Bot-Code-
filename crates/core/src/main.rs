@@ -20,7 +20,5 @@ async fn main() {
         }
     }
     let services = codebot_core::Services::register();
-    let registry = services.registry;
-    let workspace = services.workspace;
-    sidecar::run(registry, async move { workspace.close().await }).await
+    sidecar::run(services.registry, services.background.shutdown()).await
 }

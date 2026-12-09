@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Merged into the macOS bundle's Info.plist by the Tauri bundler. The usage texts are the ones of electron-builder.yml
+  (mac.extendInfo), so the permission prompts read the same in both shells.
+-->
+<plist version="1.0">
+  <dict>
+    <key>CFBundleDisplayName</key>
+    <string>OpenBot Code</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>OpenBot Code uses the microphone to transcribe voice prompts locally on this Mac.</string>
+    <key>NSLocationUsageDescription</key>
+    <string>OpenBot Code shares the location of this Mac with a page in the OpenBot Code browser only when you allow it.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>OpenBot Code shares the location of this Mac with a page in the OpenBot Code browser only when you allow it.</string>
+    <key>NSScreenCaptureUsageDescription</key>
+    <string>OpenBot Code captures the screen so an agent can see the app windows you ask it to control.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>OpenBot Code sends the sound of this computer to the people that you let use remote desktop.</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>OpenBot Code sends Automation events so an agent can control the apps you ask it to control.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>OpenBot Code lets the commands that an agent runs read and change your calendar events.</string>
+    <key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+    <string>OpenBot Code lets the commands that an agent runs add events to your calendars.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>OpenBot Code lets the commands that an agent runs use your calendars.</string>
+    <key>NSRemindersFullAccessUsageDescription</key>
+    <string>OpenBot Code lets the commands that an agent runs read and change your reminders.</string>
+    <key>NSRemindersUsageDescription</key>
+    <string>OpenBot Code lets the commands that an agent runs use your reminders.</string>
+  </dict>
+</plist>

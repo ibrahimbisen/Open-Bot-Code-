@@ -29,6 +29,10 @@
           "codebot"
         ]
       }
+    },
+    "updater": {
+      "pubkey": "",
+      "endpoints": []
     }
   }
 }
