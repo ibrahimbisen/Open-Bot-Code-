@@ -44,6 +44,7 @@ function browserWindowModel(source: BrowserWindowSource): BrowserWindowModel {
   const tabs = source.tabs();
   const activeTabId = source.activeTabId() ?? null;
   const remoteView = server?.kind === "remote" && serverSupportsCapability(server, "browser-view");
+  const hostedView = server?.kind === "local" && tabs.find((tab) => tab.id === activeTabId)?.hosted === true;
   return {
     tabs,
     activeTabId,
@@ -51,8 +52,8 @@ function browserWindowModel(source: BrowserWindowSource): BrowserWindowModel {
     history: browserSessionHistory(source.serverId()).filter(fitsWindowModel),
     canReopen: canReopenBrowserTab(source.serverId()),
     canCloseTabs: true,
-    liveViewTabId: remoteView ? activeTabId : null,
-    liveViewClipboard: serverSupportsCapability(server, "browser-view-clipboard"),
+    liveViewTabId: remoteView || hostedView ? activeTabId : null,
+    liveViewClipboard: hostedView || serverSupportsCapability(server, "browser-view-clipboard"),
     shortcuts: source.macShortcuts() ? "mac" : "pc",
   };
 }

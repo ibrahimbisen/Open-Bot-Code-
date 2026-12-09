@@ -77,6 +77,11 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
   if (adapter.pane) onCleanup(() => releaseBrowserPaneSurface(paneSurface));
   else onCleanup(localSignIn.cancel);
   const full = () => adapter.pane === undefined;
+  // A tab whose page lives in the Rust browser (CODEBOT_RUST_BROWSER_PAGES) is shown in the live view, not the native view.
+  const hostedTabId = () => {
+    const tab = activeBrowserTab();
+    return props.server?.kind === "local" && tab?.hosted === true ? tab.id : null;
+  };
 
   return (
     <BrowserFullView
@@ -109,10 +114,10 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
       liveViewTabId={
         props.server?.kind === "remote" && serverSupportsCapability(props.server, "browser-view")
           ? (activeBrowserTab()?.id ?? null)
-          : null
+          : hostedTabId()
       }
       liveViewRuntime={props.browserRuntime ?? conversationPort().browser}
-      liveViewClipboard={serverSupportsCapability(props.server, "browser-view-clipboard")}
+      liveViewClipboard={hostedTabId() !== null || serverSupportsCapability(props.server, "browser-view-clipboard")}
       onBack={() => setActiveRightPanel("browser")}
       onOpenFullView={full() ? undefined : () => setActiveRightPanel("browser-expanded")}
       onEnterPip={props.runtime ? () => undefined : showBrowserPip}

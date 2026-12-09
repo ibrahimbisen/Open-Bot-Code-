@@ -481,6 +481,7 @@ import { StatementTimings } from "./resource-summary";
 import { RoutineFeedServer } from "./routine-feed-server";
 import { clearRoutineHold, ROUTINE_HOLD_FILE, takeRoutineHold, writeRoutineHold } from "./routine-hold-file";
 import { rustClaudeQuery, rustRuntimeForApp } from "./rust-bridge";
+import { BrowserViewRouter, RustHostedView } from "./rust-bridge/browser-pane";
 import { rustBrowserHost, startRustBrowserSignals } from "./rust-bridge/browser-signals";
 import { startRustMainDb } from "./rust-bridge/db-startup";
 import { ScreenCapturer } from "./screen-capture";
@@ -759,7 +760,7 @@ export interface ApplicationServices {
   detachedBrowserWindow: DetachedBrowserWindow;
   localSignIn: LocalSignInWindows;
   browserDock: BrowserDockOverlay;
-  browserView: BrowserViewClient;
+  browserView: Pick<BrowserViewClient, "start" | "stop" | "sendInput">;
   updater: UpdateService;
   updateFeed: UpdateFeedService;
   describeRestartReadiness: () => RestartReadiness;
@@ -1469,13 +1470,36 @@ export async function createApplicationServices({
     onError: (what, error) => logger.warn("Rust browser host call failed", { what, error: toLogValue(error) }),
   });
   const rustPagesHost = rustBrowserSignals && rustBrowserPagesEnabled() ? rustBrowserHost() : undefined;
+  // Live pane of hosted tabs (same flag): frames, input and size of the panel go through the existing live view.
+  const hostedPane =
+    rustBrowserSignals && rustPagesHost
+      ? new RustHostedView({
+          host: rustPagesHost,
+          hostTabId: (tabId) => rustBrowserSignals.hostTabId(tabId),
+          emit: (event, owner) => {
+            const contents = webContents.fromId(owner);
+            sendToRenderer(
+              contents && BrowserWindow.fromWebContents(contents),
+              IPC_ENDPOINTS.browser.liveViewEvent,
+              event,
+            );
+          },
+          onError: (what, error) => logger.warn("Rust browser pane failed", { what, error: toLogValue(error) }),
+        })
+      : undefined;
   const browser = new BrowserHost(mainWindow, store.downloadsRoot, join(app.getPath("userData"), BROWSER_STATE_FILE), {
     ...(rustBrowserSignals
       ? { rustSignals: rustBrowserSignals, runningThreadIds: () => store.database.readRunningTurnIds().keys() }
       : {}),
     // CODEBOT_RUST_BROWSER_PAGES (off by default, needs CODEBOT_RUST_BROWSER): agent page operations go to the Rust host.
     ...(rustPagesHost
-      ? { rustPages: { host: rustPagesHost, createImage: (png) => nativeImage.createFromBuffer(png) } }
+      ? {
+          rustPages: {
+            host: rustPagesHost,
+            createImage: (png) => nativeImage.createFromBuffer(png),
+            ...(hostedPane ? { pane: hostedPane } : {}),
+          },
+        }
       : {}),
     enabled: () => browserSwitchStore.get().enabled,
     agentTabLimit: () => browserTabLimitStore.get().limit,
@@ -4100,7 +4124,22 @@ export async function createApplicationServices({
       return { width: width * scaleFactor, height: height * scaleFactor };
     },
   });
-  teardown.push(TEARDOWN_ORDER.browserView, "the live browser view", () => runCauseEffect(browserView.stop()));
+  if (hostedPane && rustPagesHost) {
+    rustPagesHost.onEvent((event) => {
+      hostedPane.handleHostEvent(event);
+      browser.rustHostEvent(event);
+    });
+  }
+  // CODEBOT_RUST_BROWSER_PAGES: a hosted tab streams from the Rust host; everything else is the remote view client.
+  const liveBrowserView: Pick<BrowserViewClient, "start" | "stop" | "sendInput"> = hostedPane
+    ? new BrowserViewRouter(
+        browserView,
+        hostedPane,
+        () => !remoteServers.activeServerId || remoteServers.activeServerId === LOCAL_SERVER_ID,
+        (cause) => new RemoteWorkflowError({ cause }),
+      )
+    : browserView;
+  teardown.push(TEARDOWN_ORDER.browserView, "the live browser view", () => runCauseEffect(liveBrowserView.stop()));
   const remoteDesktop = new RemoteDesktopManager({
     createRemoteDesktopSession: (serverId) =>
       serverId === "local"
@@ -4514,7 +4553,7 @@ export async function createApplicationServices({
     detachedBrowserWindow,
     localSignIn,
     browserDock,
-    browserView,
+    browserView: liveBrowserView,
     updater,
     updateFeed,
     setupFile,

@@ -69,6 +69,12 @@ export class RustTabSignals {
     return this.#hostIds.get(tabId);
   }
 
+  /** The TypeScript tab that owns a host tab (events of the host carry host ids). */
+  tabIdOf(hostTabId: string): string | undefined {
+    for (const [tabId, hostId] of this.#hostIds) if (hostId === hostTabId) return tabId;
+    return undefined;
+  }
+
   attached(tabId: string): boolean {
     return this.#hostIds.has(tabId);
   }

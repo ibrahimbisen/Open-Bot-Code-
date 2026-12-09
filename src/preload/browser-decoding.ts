@@ -283,6 +283,7 @@ function browserTab(tab: DynamicRecord): BrowserTab {
     shown,
     sleeping,
     userOpened,
+    hosted,
   } = tab;
   if (lastUsedAt !== undefined && !isNumber(lastUsedAt)) throw new Error("Invalid lastUsedAt.");
   if (recording !== undefined && !isBoolean(recording)) throw new Error("Invalid recording.");
@@ -313,6 +314,7 @@ function browserTab(tab: DynamicRecord): BrowserTab {
     ...(shown === true ? { shown } : {}),
     ...(sleeping === true ? { sleeping } : {}),
     ...(userOpened === true ? { userOpened } : {}),
+    ...(hosted === true ? { hosted } : {}),
   };
 }
 

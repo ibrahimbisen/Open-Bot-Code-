@@ -50,9 +50,21 @@ export type RustPageHostPort = Pick<
   | "consentStop"
 >;
 
+/** The panel's live pane for hosted tabs (src/main/rust-bridge/browser-pane.ts implements it). */
+export interface RustPaneControl {
+  /** The hosted tab shown in the panel with this size (CSS pixels, display scale); `null` = none. `protectedReason`: stop the pane with this text (secret or card on the page). */
+  show(
+    tabId: string | null,
+    geometry?: { width: number; height: number; scale: number },
+    protectedReason?: string,
+  ): void;
+}
+
 export interface RustPagesOptions {
   host: RustPageHostPort;
   createImage(png: Buffer): NativeImage;
+  /** Present: a hosted tab is shown in the panel's live pane instead of the Electron view (`CODEBOT_RUST_BROWSER_PAGES`). */
+  pane?: RustPaneControl;
 }
 
 export interface RustPageRoute {

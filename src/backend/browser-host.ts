@@ -63,6 +63,8 @@ import {
   type WebContentsWillFrameNavigateEventParams,
   webContents,
 } from "electron";
+import type { BrowserHostEvent } from "../main/rust-bridge/browser";
+import { type DownloadReporter, type HostDownloadEvent, HostedDownloads } from "../main/rust-bridge/browser-downloads";
 import { writeJsonFileAtomically } from "./atomic-json-file";
 import type { BrowserCardFillResult } from "./browser-card-fill";
 import {
@@ -271,6 +273,8 @@ const MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024 * 1024;
 const DOWNLOAD_TOO_LARGE =
   "Download stopped: the file is larger than 2 GiB, the download limit of this browser. No file was saved. The user can download it in their own web browser.";
 const MAX_DOWNLOAD_NOTES = 20;
+/** Address bar, back/forward and reload of a tab that the Rust browser holds. */
+const HOSTED_USER_NAVIGATION_MS = 30_000;
 
 interface BrowserDownloadNote {
   tab: Pick<BrowserHostTab, "id" | "ownerThreadId" | "ownerAgentId" | "sharedThreadIds">;
@@ -615,6 +619,11 @@ export class BrowserHost {
   /** Set with `CODEBOT_RUST_BROWSER`: pushes the in-use signal to the Rust browser host. Null (the default) means no host call. */
   readonly #rustSignals: RustTabSignals | null;
   readonly #rustPages: RustPagesOptions | null;
+  /** The hosted tab (TS id) whose page the panel's live pane shows instead of the Electron view. */
+  #hostedShownTabId: string | null = null;
+  /** Address and title of hosted tabs, from the host's `tab.created`/`tab.updated` events (the Electron view stays blank). */
+  readonly #hostedInfo = new Map<string, { url: string; title: string }>();
+  readonly #hostedDownloads: HostedDownloads;
   readonly #runningThreadIds: () => Iterable<string>;
   readonly #userControlWaiters = new Map<string, Set<Deferred.Deferred<void>>>();
   readonly #cacheTaintedOrigins = new WeakMap<Session, Set<string>>();
@@ -699,6 +708,10 @@ export class BrowserHost {
     this.#threadRunning = options.threadRunning ?? (() => true);
     this.#rustSignals = options.rustSignals ?? null;
     this.#rustPages = this.#rustSignals ? (options.rustPages ?? null) : null;
+    this.#hostedDownloads = new HostedDownloads({
+      reporter: (event) => this.#hostedDownloadReporter(event),
+      directory: downloadsRoot,
+    });
     this.#runningThreadIds = options.runningThreadIds ?? (() => []);
     this.#awakeTabGraceMs = options.tabSleep?.awakeGraceMs ?? AWAKE_TAB_GRACE_MS;
     this.#idleTabFreezeMs = options.tabSleep?.freezeMs ?? IDLE_TAB_FREEZE_MS;
@@ -1214,6 +1227,16 @@ export class BrowserHost {
     return Boolean(this.#tabs.get(tabId)?.privateSession);
   }
 
+  /** A hosted tab shows the host's address and title and tells the panel to use the live pane. */
+  #hostedPublic(tab: BrowserHostTab): Partial<BrowserTab> {
+    if (!this.#hostedPane(tab) || tab.secret) return {};
+    const info = this.#hostedInfo.get(tab.id);
+    return {
+      hosted: true,
+      ...(info ? { url: info.url, title: info.title || "New tab" } : {}),
+    };
+  }
+
   privateTab(tabId: string): string | null {
     const privateSession = this.#tabs.get(tabId)?.privateSession;
     if (!privateSession) return null;
@@ -1227,6 +1250,7 @@ export class BrowserHost {
       .filter((tab) => !tab.closing && !tab.contents.isDestroyed())
       .map((tab) => ({
         ...toPublicTab(tab),
+        ...this.#hostedPublic(tab),
         lastUsedAt: tab.lastUsedAt,
         ...(this.#viewShown(tab.view) ? { shown: true as const } : {}),
         ...(tab.pendingRestore ? { sleeping: true as const } : {}),
@@ -1513,6 +1537,14 @@ export class BrowserHost {
     yield* this.#leaveSilentPage(tabId, direction);
     yield* this.#enqueue(tabId, (tab) =>
       Effect.gen({ self: this }, function* () {
+        const hosted = this.#hostedTab(tab);
+        if (hosted) {
+          yield* browserCall(() =>
+            hostNavigation(hosted.host, hosted.hostTabId, { direction }, HOSTED_USER_NAVIGATION_MS),
+          );
+          tab.documents += 1;
+          return;
+        }
         yield* untilStopped(
           tab,
           navigateAndWait(tab.contents, () => navigateHistory(tab.contents, direction)),
@@ -1533,6 +1565,15 @@ export class BrowserHost {
       (tab) =>
         Effect.gen({ self: this }, function* () {
           tab.loadGeneration += 1;
+          const hosted = this.#hostedTab(tab);
+          if (hosted) {
+            tab.requestedUrl = normalizedUrl;
+            yield* browserCall(() =>
+              hostNavigation(hosted.host, hosted.hostTabId, { url: normalizedUrl }, HOSTED_USER_NAVIGATION_MS),
+            );
+            tab.documents += 1;
+            return;
+          }
           tab.focusOnCommit = true;
           yield* untilStopped(
             tab,
@@ -1568,6 +1609,14 @@ export class BrowserHost {
       tabId,
       (tab) =>
         Effect.gen({ self: this }, function* () {
+          const hosted = this.#hostedTab(tab);
+          if (hosted) {
+            yield* browserCall(() =>
+              hostNavigation(hosted.host, hosted.hostTabId, { direction: "reload" }, HOSTED_USER_NAVIGATION_MS),
+            );
+            tab.documents += 1;
+            return;
+          }
           return yield* untilStopped(
             tab,
             navigateAndWait(tab.contents, () => {
@@ -1744,6 +1793,8 @@ export class BrowserHost {
 
   #forgetLocation(tabId: string): void {
     this.#rustSignals?.close(tabId);
+    this.#hostedInfo.delete(tabId);
+    if (this.#hostedShownTabId === tabId) this.#hostedShownTabId = null;
     this.#locations.forget(tabId);
     this.#sharedLocations.delete(tabId);
   }
@@ -3342,7 +3393,14 @@ export class BrowserHost {
     );
     const now = Date.now();
     const allTabs = this.listTabs().map(
-      ({ lastUsedAt: _lastUsedAt, shown: _shown, sleeping: _sleeping, userOpened: _userOpened, ...tab }) => tab,
+      ({
+        lastUsedAt: _lastUsedAt,
+        shown: _shown,
+        sleeping: _sleeping,
+        userOpened: _userOpened,
+        hosted: _hosted,
+        ...tab
+      }) => tab,
     );
     const tabs = allTabs
       .filter((tab) => this.#canUseToolTab(params, tab, chatOf))
@@ -4256,29 +4314,7 @@ export class BrowserHost {
         event.preventDefault();
         return;
       }
-      let note: BrowserDownloadNote | undefined;
-      const noteDownload = (text: string) => {
-        if (!tab || tab.secret) return;
-        const scrubbed = redactText(tab.engine.scrubText(`Browser download in tab ${tab.id}: ${text}`));
-        if (note && this.#downloadNotes.includes(note)) {
-          note.text = scrubbed;
-          return;
-        }
-        const { id, ownerThreadId, ownerAgentId, sharedThreadIds } = tab;
-        const added: BrowserDownloadNote = {
-          tab: { id, ownerThreadId, ownerAgentId, ...(sharedThreadIds ? { sharedThreadIds } : {}) },
-          threadId: tab.lastToolChat?.threadId ?? ownerThreadId,
-          text: scrubbed,
-        };
-        note = added;
-        this.#downloadNotes = [...this.#downloadNotes, added].slice(-MAX_DOWNLOAD_NOTES);
-      };
-      const stopped = (message: string) => {
-        if (!tab || tab.secret) return;
-        tab.diagnostics.add({ kind: "network", level: "error", message, ...diagnosticUrlField(item.getURL()) });
-        noteDownload(message);
-        this.#emitChanged();
-      };
+      const { noteDownload, stopped } = this.#downloadReporting(tab, item.getURL());
       if (this.#activeDownloads >= MAX_ACTIVE_DOWNLOADS) {
         event.preventDefault();
         stopped(
@@ -4318,6 +4354,37 @@ export class BrowserHost {
         noteDownload(`${message}.`);
       });
     });
+  }
+
+  /** The note and the diagnostics entry of one download of `tab` (shared by Electron downloads and hosted ones). */
+  #downloadReporting(
+    tab: BrowserHostTab | undefined,
+    url: string,
+  ): { noteDownload: (text: string) => void; stopped: (message: string) => void } {
+    let note: BrowserDownloadNote | undefined;
+    const noteDownload = (text: string) => {
+      if (!tab || tab.secret) return;
+      const scrubbed = redactText(tab.engine.scrubText(`Browser download in tab ${tab.id}: ${text}`));
+      if (note && this.#downloadNotes.includes(note)) {
+        note.text = scrubbed;
+        return;
+      }
+      const { id, ownerThreadId, ownerAgentId, sharedThreadIds } = tab;
+      const added: BrowserDownloadNote = {
+        tab: { id, ownerThreadId, ownerAgentId, ...(sharedThreadIds ? { sharedThreadIds } : {}) },
+        threadId: tab.lastToolChat?.threadId ?? ownerThreadId,
+        text: scrubbed,
+      };
+      note = added;
+      this.#downloadNotes = [...this.#downloadNotes, added].slice(-MAX_DOWNLOAD_NOTES);
+    };
+    const stopped = (message: string) => {
+      if (!tab || tab.secret) return;
+      tab.diagnostics.add({ kind: "network", level: "error", message, ...diagnosticUrlField(url) });
+      noteDownload(message);
+      this.#emitChanged();
+    };
+    return { noteDownload, stopped };
   }
 
   #agentRunsTab(tab: BrowserHostTab): boolean {
@@ -4832,11 +4899,35 @@ export class BrowserHost {
       !targetWindow ||
       targetWindow.isDestroyed()
     ) {
+      this.#hostedShownTabId = null;
+      this.#rustPages?.pane?.show(null);
       this.#hideAttachedView();
       this.#mainPageListener?.(null);
       this.#blockMainPinchZoom(false);
       return;
     }
+
+    if (this.#hostedPane(tab)) {
+      // The page lives in the Rust browser: the panel's live pane shows it, the Electron view stays hidden.
+      this.#hostedShownTabId = tab.id;
+      const zoomFactor = targetWindow.webContents.getZoomFactor();
+      const protectedPage = tab.secret?.submitted || tab.filledCard || tab.secretShown;
+      this.#rustPages?.pane?.show(
+        tab.id,
+        {
+          width: this.#bounds.width * zoomFactor,
+          height: this.#bounds.height * zoomFactor,
+          scale: electronScreen.getDisplayMatching(targetWindow.getBounds()).scaleFactor,
+        },
+        protectedPage ? sourceText("error.backend.browserViewProtected") : undefined,
+      );
+      this.#hideAttachedView();
+      this.#mainPageListener?.(null);
+      this.#blockMainPinchZoom(false);
+      return;
+    }
+    this.#hostedShownTabId = null;
+    this.#rustPages?.pane?.show(null);
 
     if (this.#attachedView !== tab.view) {
       this.#hideAttachedView();
@@ -4867,6 +4958,55 @@ export class BrowserHost {
     }
   }
 
+  /** True when the page of this tab lives in the Rust browser and the panel shows it in the live pane. */
+  #hostedPane(tab: BrowserHostTab): boolean {
+    return this.#rustPages?.pane !== undefined && this.#rustSignals?.hostTabId(tab.id) !== undefined;
+  }
+
+  #hostedTab(tab: BrowserHostTab): { host: RustPageHostPort; hostTabId: string } | undefined {
+    return this.#hostedPane(tab) ? this.#pageHostTab(tab) : undefined;
+  }
+
+  /**
+   * Events of the Rust browser host for hosted tabs: address and title of the tab (the Electron view stays blank) and
+   * downloads (same notes, diagnostics and counters as Electron downloads).
+   */
+  rustHostEvent(event: BrowserHostEvent): void {
+    if (!this.#rustPages?.pane) return;
+    if (event.kind === "tab.created" || event.kind === "tab.updated") {
+      const tabId = this.#rustSignals?.tabIdOf(event.tabId);
+      if (tabId === undefined || !this.#tabs.has(tabId)) return;
+      const known = this.#hostedInfo.get(tabId);
+      if (known?.url === event.url && known.title === event.title) return;
+      this.#hostedInfo.set(tabId, { url: event.url, title: event.title });
+      this.#emitChanged();
+    } else if (event.kind === "download") {
+      this.#hostedDownloads.handle(event);
+    }
+  }
+
+  /** Host download events carry no tab id: the shown hosted tab owns the download, else the most recently used hosted tab. */
+  #hostedDownloadReporter(event: HostDownloadEvent): DownloadReporter | undefined {
+    const candidates = [...this.#tabs.values()].filter((tab) => !tab.closing && this.#hostedPane(tab));
+    const tab =
+      candidates.find((candidate) => candidate.id === this.#hostedShownTabId) ??
+      candidates.sort((left, right) => right.lastUsedAt - left.lastUsedAt)[0];
+    if (!tab || tab.secret) return undefined;
+    const { noteDownload, stopped } = this.#downloadReporting(tab, event.url);
+    return {
+      note: noteDownload,
+      stopped,
+      completed: (path, bytes) => {
+        const message = `Download complete: saved at ${path} (${bytes} bytes)`;
+        tab.diagnostics.add({ kind: "load", level: "info", message, ...diagnosticUrlField(event.url) });
+        noteDownload(`${message}.`);
+      },
+      active: (delta) => {
+        this.#activeDownloads = Math.max(0, this.#activeDownloads + delta);
+      },
+    };
+  }
+
   #hideAttachedView(): void {
     this.#attachedViewShown = false;
     if (this.#attachedView) this.#hideView(this.#attachedView);
@@ -4879,6 +5019,7 @@ export class BrowserHost {
   }
 
   #viewShown(view: WebContentsView): boolean {
+    if (this.#hostedShownTabId !== null && this.#tabs.get(this.#hostedShownTabId)?.view === view) return true;
     return SHOWS_VIEWS_IN_BACKGROUND ? view === this.#attachedView && this.#attachedViewShown : view.getVisible();
   }
 
@@ -4899,6 +5040,7 @@ export class BrowserHost {
     ) {
       return;
     }
+    if (this.#hostedShownTabId === tab.id) return;
     if (this.#inBackgroundWindow(tab.view)) {
       tab.focusOnVisible = true;
       return;

@@ -22,6 +22,8 @@ export interface BrowserTab {
   shown?: true;
   sleeping?: true;
   userOpened?: true;
+  /** The page lives in the Rust browser: the panel shows it in the live view instead of the native view (`CODEBOT_RUST_BROWSER_PAGES`). */
+  hosted?: true;
 }
 
 export interface BrowserPermissionRequest {

@@ -47,6 +47,7 @@ const fullTab = {
   canGoBack: true,
   canGoForward: false,
   httpSignIn: { origin: "https://files.example.com", refused: true },
+  hosted: true,
 } satisfies BrowserTab;
 
 const bounds = { x: 10, y: 20, width: 480, height: 270 } satisfies BrowserBounds;
