@@ -66,6 +66,14 @@ fn dump(db: &codebot_db::store::CodeBotDb, tables: &Map<String, Value>) -> Value
             "projection_thread_activities" => "activity_id".into(),
             "projection_provider_sessions" => "id".into(),
             "thread_event_compaction" => "thread_id".into(),
+            "projection_mailbox_messages" => "message_id".into(),
+            "projection_deliveries" => "delivery_id".into(),
+            "projection_reactions" => "agent_id, message_id, actor_kind, actor_agent_id".into(),
+            "projection_queue_state" => "agent_id".into(),
+            "file_deletion_outbox" => "id".into(),
+            "provider_history_imports" => "session_id".into(),
+            "provider_history_turns" => "session_id, turn_id".into(),
+            "provider_history_staging" => "session_id, turn_id, item_key".into(),
             "projection_turns" => "turn_id".into(),
             "projection_attachments" => "attachment_id".into(),
             "projection_agent_memories" | "agent_memory_selections" => "memory_id".into(),
@@ -188,6 +196,16 @@ fn conversation_writer_matches_typescript() {
 #[test]
 fn conversation_queries_match_typescript() {
     run("queries");
+}
+
+#[test]
+fn mailbox_projection_matches_typescript() {
+    run("mailbox");
+}
+
+#[test]
+fn provider_history_matches_typescript() {
+    run("provider-history");
 }
 
 #[test]

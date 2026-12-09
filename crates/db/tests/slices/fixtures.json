@@ -24219,5 +24219,4015 @@
     }
    }
   ]
+ },
+ {
+  "name": "mailbox",
+  "steps": [
+   {
+    "kind": "call",
+    "method": "db:threads.mailbox.readState",
+    "params": {},
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.mailbox.replace",
+    "params": {
+     "commandId": "mb:1",
+     "state": {
+      "messages": [
+       {
+        "id": "m1",
+        "sender": {
+         "kind": "agent",
+         "agentId": "a1"
+        },
+        "text": "text m1",
+        "replyToMessageId": null,
+        "createdAt": "2026-09-03T08:00:00.000Z",
+        "attachments": [
+         {
+          "id": "x1",
+          "name": "x1.txt",
+          "path": "/files/x1.txt"
+         },
+         {
+          "id": "x2",
+          "name": "x2.txt",
+          "path": "/files/x2.txt"
+         }
+        ]
+       },
+       {
+        "id": "m2",
+        "sender": {
+         "kind": "user"
+        },
+        "text": "text m2",
+        "replyToMessageId": null,
+        "createdAt": "2026-09-03T08:00:00.000Z",
+        "attachments": []
+       }
+      ],
+      "deliveries": [
+       {
+        "id": "d1",
+        "messageId": "m1",
+        "recipientAgentId": "a2",
+        "status": "queued",
+        "turnId": null,
+        "error": null,
+        "createdAt": "2026-09-03T08:00:01.000Z"
+       },
+       {
+        "id": "d2",
+        "messageId": "m2",
+        "recipientAgentId": "a2",
+        "status": "failed",
+        "turnId": "t1",
+        "error": "boom",
+        "createdAt": "2026-09-03T08:00:01.000Z"
+       }
+      ],
+      "drafts": [
+       {
+        "id": "dr1",
+        "name": "dr1.txt",
+        "path": "/files/dr1.txt",
+        "createdAt": "2026-09-03T08:00:02.000Z"
+       }
+      ],
+      "generatedAttachments": [
+       {
+        "id": "g1",
+        "name": "g1.txt",
+        "path": "/files/g1.txt",
+        "size": 4,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null,
+        "sha256": "abc"
+       }
+      ],
+      "pausedAgentIds": [
+       "a2"
+      ],
+      "idempotency": {
+       "k1": "v1"
+      },
+      "reactions": [
+       {
+        "agentId": "a1",
+        "messageId": "m1",
+        "emoji": "x",
+        "actor": {
+         "kind": "user"
+        },
+        "updatedAt": "2026-09-03T08:00:03.000Z"
+       },
+       {
+        "agentId": "a1",
+        "messageId": "m1",
+        "emoji": "y",
+        "actor": {
+         "kind": "agent",
+         "agentId": "a2"
+        },
+        "updatedAt": "2026-09-03T08:00:03.000Z"
+       }
+      ]
+     },
+     "eventType": "mailbox.updated",
+     "fileDeletions": [
+      "/files/old.txt"
+     ],
+     "now": "2026-09-03T08:01:00.000Z",
+     "outboxIds": [
+      "uuid-000161"
+     ]
+    },
+    "result": true
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_mailbox_messages": [
+      {
+       "message_id": "m1",
+       "sender_kind": "agent",
+       "sender_agent_id": "a1",
+       "text": "text m1",
+       "reply_to_message_id": null,
+       "created_at": "2026-09-03T08:00:00.000Z",
+       "message_json": "{\"id\":\"m1\",\"sender\":{\"kind\":\"agent\",\"agentId\":\"a1\"},\"text\":\"text m1\",\"replyToMessageId\":null,\"createdAt\":\"2026-09-03T08:00:00.000Z\",\"attachments\":[{\"id\":\"x1\",\"name\":\"x1.txt\",\"path\":\"/files/x1.txt\"},{\"id\":\"x2\",\"name\":\"x2.txt\",\"path\":\"/files/x2.txt\"}]}",
+       "last_event_sequence": 1
+      },
+      {
+       "message_id": "m2",
+       "sender_kind": "user",
+       "sender_agent_id": null,
+       "text": "text m2",
+       "reply_to_message_id": null,
+       "created_at": "2026-09-03T08:00:00.000Z",
+       "message_json": "{\"id\":\"m2\",\"sender\":{\"kind\":\"user\"},\"text\":\"text m2\",\"replyToMessageId\":null,\"createdAt\":\"2026-09-03T08:00:00.000Z\",\"attachments\":[]}",
+       "last_event_sequence": 1
+      }
+     ],
+     "projection_deliveries": [
+      {
+       "delivery_id": "d1",
+       "message_id": "m1",
+       "recipient_agent_id": "a2",
+       "status": "queued",
+       "turn_id": null,
+       "error": null,
+       "created_at": "2026-09-03T08:00:01.000Z",
+       "delivery_json": "{\"id\":\"d1\",\"messageId\":\"m1\",\"recipientAgentId\":\"a2\",\"status\":\"queued\",\"turnId\":null,\"error\":null,\"createdAt\":\"2026-09-03T08:00:01.000Z\"}",
+       "last_event_sequence": 1
+      },
+      {
+       "delivery_id": "d2",
+       "message_id": "m2",
+       "recipient_agent_id": "a2",
+       "status": "failed",
+       "turn_id": "t1",
+       "error": "boom",
+       "created_at": "2026-09-03T08:00:01.000Z",
+       "delivery_json": "{\"id\":\"d2\",\"messageId\":\"m2\",\"recipientAgentId\":\"a2\",\"status\":\"failed\",\"turnId\":\"t1\",\"error\":\"boom\",\"createdAt\":\"2026-09-03T08:00:01.000Z\"}",
+       "last_event_sequence": 1
+      }
+     ],
+     "projection_reactions": [
+      {
+       "agent_id": "a1",
+       "message_id": "m1",
+       "actor_kind": "agent",
+       "actor_agent_id": "a2",
+       "emoji": "y",
+       "updated_at": "2026-09-03T08:00:03.000Z",
+       "last_event_sequence": 1
+      },
+      {
+       "agent_id": "a1",
+       "message_id": "m1",
+       "actor_kind": "user",
+       "actor_agent_id": "",
+       "emoji": "x",
+       "updated_at": "2026-09-03T08:00:03.000Z",
+       "last_event_sequence": 1
+      }
+     ],
+     "projection_queue_state": [
+      {
+       "agent_id": "__mailbox__",
+       "paused": 0,
+       "metadata_json": "{\"idempotency\":{\"k1\":\"v1\"}}",
+       "last_event_sequence": 1
+      },
+      {
+       "agent_id": "a2",
+       "paused": 1,
+       "metadata_json": "{}",
+       "last_event_sequence": 1
+      }
+     ],
+     "projection_attachments": [
+      {
+       "attachment_id": "dr1",
+       "owner_kind": "draft",
+       "owner_id": "dr1",
+       "name": "dr1.txt",
+       "path": "/files/dr1.txt",
+       "metadata_json": "{\"id\":\"dr1\",\"name\":\"dr1.txt\",\"path\":\"/files/dr1.txt\",\"createdAt\":\"2026-09-03T08:00:02.000Z\"}",
+       "created_at": "2026-09-03T08:00:02.000Z",
+       "last_event_sequence": 1
+      },
+      {
+       "attachment_id": "g1",
+       "owner_kind": "generated",
+       "owner_id": "g1",
+       "name": "g1.txt",
+       "path": "/files/g1.txt",
+       "metadata_json": "{\"id\":\"g1\",\"name\":\"g1.txt\",\"path\":\"/files/g1.txt\",\"size\":4,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null,\"sha256\":\"abc\"}",
+       "created_at": "2026-09-03T08:01:00.000Z",
+       "last_event_sequence": 1
+      },
+      {
+       "attachment_id": "x1",
+       "owner_kind": "mailbox-message",
+       "owner_id": "m1",
+       "name": "x1.txt",
+       "path": "/files/x1.txt",
+       "metadata_json": "{\"id\":\"x1\",\"name\":\"x1.txt\",\"path\":\"/files/x1.txt\"}",
+       "created_at": "2026-09-03T08:00:00.000Z",
+       "last_event_sequence": 1
+      },
+      {
+       "attachment_id": "x2",
+       "owner_kind": "mailbox-message",
+       "owner_id": "m1",
+       "name": "x2.txt",
+       "path": "/files/x2.txt",
+       "metadata_json": "{\"id\":\"x2\",\"name\":\"x2.txt\",\"path\":\"/files/x2.txt\"}",
+       "created_at": "2026-09-03T08:00:00.000Z",
+       "last_event_sequence": 1
+      }
+     ],
+     "file_deletion_outbox": [
+      {
+       "id": "uuid-000161",
+       "path": "/files/old.txt",
+       "reason": "mailbox.updated",
+       "created_at": "2026-09-03T08:01:00.000Z",
+       "attempts": 0,
+       "last_error": null
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "mb:1",
+       "aggregate_type": "mailbox",
+       "aggregate_id": "mailbox",
+       "event_type": "mailbox.updated",
+       "payload_json": "{\"messages\":2,\"deliveries\":2}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "mb:1",
+       "first_sequence": 1,
+       "last_sequence": 1,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.mailbox.readState",
+    "params": {},
+    "result": {
+     "version": 3,
+     "messages": [
+      {
+       "id": "m1",
+       "sender": {
+        "kind": "agent",
+        "agentId": "a1"
+       },
+       "text": "text m1",
+       "replyToMessageId": null,
+       "createdAt": "2026-09-03T08:00:00.000Z",
+       "attachments": [
+        {
+         "id": "x1",
+         "name": "x1.txt",
+         "path": "/files/x1.txt"
+        },
+        {
+         "id": "x2",
+         "name": "x2.txt",
+         "path": "/files/x2.txt"
+        }
+       ]
+      },
+      {
+       "id": "m2",
+       "sender": {
+        "kind": "user"
+       },
+       "text": "text m2",
+       "replyToMessageId": null,
+       "createdAt": "2026-09-03T08:00:00.000Z",
+       "attachments": []
+      }
+     ],
+     "deliveries": [
+      {
+       "id": "d1",
+       "messageId": "m1",
+       "recipientAgentId": "a2",
+       "status": "queued",
+       "turnId": null,
+       "error": null,
+       "createdAt": "2026-09-03T08:00:01.000Z"
+      },
+      {
+       "id": "d2",
+       "messageId": "m2",
+       "recipientAgentId": "a2",
+       "status": "failed",
+       "turnId": "t1",
+       "error": "boom",
+       "createdAt": "2026-09-03T08:00:01.000Z"
+      }
+     ],
+     "drafts": [
+      {
+       "id": "dr1",
+       "name": "dr1.txt",
+       "path": "/files/dr1.txt",
+       "createdAt": "2026-09-03T08:00:02.000Z"
+      }
+     ],
+     "generatedAttachments": [
+      {
+       "id": "g1",
+       "name": "g1.txt",
+       "path": "/files/g1.txt",
+       "size": 4,
+       "kind": "file",
+       "mimeType": "text/plain",
+       "previewKind": "text",
+       "previewUrl": null,
+       "sha256": "abc"
+      }
+     ],
+     "pausedAgentIds": [
+      "a2"
+     ],
+     "idempotency": {
+      "k1": "v1"
+     },
+     "reactions": [
+      {
+       "agentId": "a1",
+       "messageId": "m1",
+       "emoji": "x",
+       "actor": {
+        "kind": "user"
+       },
+       "updatedAt": "2026-09-03T08:00:03.000Z"
+      },
+      {
+       "agentId": "a1",
+       "messageId": "m1",
+       "emoji": "y",
+       "actor": {
+        "kind": "agent",
+        "agentId": "a2"
+       },
+       "updatedAt": "2026-09-03T08:00:03.000Z"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.mailbox.replace",
+    "params": {
+     "commandId": "mb:1",
+     "state": {
+      "messages": [
+       {
+        "id": "m1",
+        "sender": {
+         "kind": "agent",
+         "agentId": "a1"
+        },
+        "text": "text m1",
+        "replyToMessageId": null,
+        "createdAt": "2026-09-03T08:00:00.000Z",
+        "attachments": [
+         {
+          "id": "x1",
+          "name": "x1.txt",
+          "path": "/files/x1.txt"
+         },
+         {
+          "id": "x2",
+          "name": "x2.txt",
+          "path": "/files/x2.txt"
+         }
+        ]
+       },
+       {
+        "id": "m2",
+        "sender": {
+         "kind": "user"
+        },
+        "text": "text m2",
+        "replyToMessageId": null,
+        "createdAt": "2026-09-03T08:00:00.000Z",
+        "attachments": []
+       }
+      ],
+      "deliveries": [
+       {
+        "id": "d1",
+        "messageId": "m1",
+        "recipientAgentId": "a2",
+        "status": "queued",
+        "turnId": null,
+        "error": null,
+        "createdAt": "2026-09-03T08:00:01.000Z"
+       },
+       {
+        "id": "d2",
+        "messageId": "m2",
+        "recipientAgentId": "a2",
+        "status": "failed",
+        "turnId": "t1",
+        "error": "boom",
+        "createdAt": "2026-09-03T08:00:01.000Z"
+       }
+      ],
+      "drafts": [
+       {
+        "id": "dr1",
+        "name": "dr1.txt",
+        "path": "/files/dr1.txt",
+        "createdAt": "2026-09-03T08:00:02.000Z"
+       }
+      ],
+      "generatedAttachments": [
+       {
+        "id": "g1",
+        "name": "g1.txt",
+        "path": "/files/g1.txt",
+        "size": 4,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null,
+        "sha256": "abc"
+       }
+      ],
+      "pausedAgentIds": [
+       "a2"
+      ],
+      "idempotency": {
+       "k1": "v1"
+      },
+      "reactions": [
+       {
+        "agentId": "a1",
+        "messageId": "m1",
+        "emoji": "x",
+        "actor": {
+         "kind": "user"
+        },
+        "updatedAt": "2026-09-03T08:00:03.000Z"
+       },
+       {
+        "agentId": "a1",
+        "messageId": "m1",
+        "emoji": "y",
+        "actor": {
+         "kind": "agent",
+         "agentId": "a2"
+        },
+        "updatedAt": "2026-09-03T08:00:03.000Z"
+       }
+      ]
+     },
+     "eventType": "mailbox.updated",
+     "fileDeletions": [],
+     "now": "2026-09-03T08:01:30.000Z",
+     "outboxIds": []
+    },
+    "result": false
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.mailbox.apply",
+    "params": {
+     "commandId": "mb:2",
+     "state": {
+      "messages": [
+       {
+        "id": "m1",
+        "sender": {
+         "kind": "agent",
+         "agentId": "a1"
+        },
+        "text": "changed",
+        "replyToMessageId": null,
+        "createdAt": "2026-09-03T08:00:00.000Z",
+        "attachments": [
+         {
+          "id": "x2",
+          "name": "x2.txt",
+          "path": "/files/x2.txt"
+         }
+        ]
+       },
+       {
+        "id": "m3",
+        "sender": {
+         "kind": "agent",
+         "agentId": "a1"
+        },
+        "text": "text m3",
+        "replyToMessageId": "m1",
+        "createdAt": "2026-09-03T08:00:00.000Z",
+        "attachments": [
+         {
+          "id": "x3",
+          "name": "x3.txt",
+          "path": "/files/x3.txt"
+         }
+        ]
+       }
+      ],
+      "deliveries": [
+       {
+        "id": "d1",
+        "messageId": "m1",
+        "recipientAgentId": "a2",
+        "status": "delivered",
+        "turnId": "t2",
+        "error": null,
+        "createdAt": "2026-09-03T08:00:01.000Z"
+       }
+      ],
+      "drafts": [],
+      "generatedAttachments": [
+       {
+        "id": "g1",
+        "name": "g1.txt",
+        "path": "/files/g1.txt",
+        "size": 4,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null,
+        "sha256": "abc"
+       },
+       {
+        "id": "g2",
+        "name": "g2.txt",
+        "path": "/files/g2.txt",
+        "size": 4,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null,
+        "sha256": "abc"
+       }
+      ],
+      "pausedAgentIds": [],
+      "idempotency": {
+       "k1": "v1",
+       "k2": "v2"
+      },
+      "reactions": [
+       {
+        "agentId": "a1",
+        "messageId": "m1",
+        "emoji": "z",
+        "actor": {
+         "kind": "user"
+        },
+        "updatedAt": "2026-09-03T08:00:03.000Z"
+       }
+      ]
+     },
+     "changes": {
+      "messageIds": [
+       "m1",
+       "m2",
+       "m3"
+      ],
+      "deliveryIds": [
+       "d1",
+       "d2"
+      ],
+      "draftIds": [
+       "dr1"
+      ],
+      "generatedAttachmentIds": [
+       "g2"
+      ],
+      "reactionKeys": [
+       "[\"a1\",\"m1\",\"user\",\"\"]",
+       "[\"a1\",\"m1\",\"agent\",\"a2\"]"
+      ]
+     },
+     "eventType": "mailbox.updated",
+     "fileDeletions": [
+      "/files/x2.txt",
+      "/files/x3.txt"
+     ],
+     "writeIdempotency": true,
+     "now": "2026-09-03T08:02:00.000Z",
+     "outboxIds": [
+      "uuid-000163",
+      "uuid-000164"
+     ]
+    },
+    "result": true
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_mailbox_messages": [
+      {
+       "message_id": "m1",
+       "sender_kind": "agent",
+       "sender_agent_id": "a1",
+       "text": "changed",
+       "reply_to_message_id": null,
+       "created_at": "2026-09-03T08:00:00.000Z",
+       "message_json": "{\"id\":\"m1\",\"sender\":{\"kind\":\"agent\",\"agentId\":\"a1\"},\"text\":\"changed\",\"replyToMessageId\":null,\"createdAt\":\"2026-09-03T08:00:00.000Z\",\"attachments\":[{\"id\":\"x2\",\"name\":\"x2.txt\",\"path\":\"/files/x2.txt\"}]}",
+       "last_event_sequence": 2
+      },
+      {
+       "message_id": "m3",
+       "sender_kind": "agent",
+       "sender_agent_id": "a1",
+       "text": "text m3",
+       "reply_to_message_id": "m1",
+       "created_at": "2026-09-03T08:00:00.000Z",
+       "message_json": "{\"id\":\"m3\",\"sender\":{\"kind\":\"agent\",\"agentId\":\"a1\"},\"text\":\"text m3\",\"replyToMessageId\":\"m1\",\"createdAt\":\"2026-09-03T08:00:00.000Z\",\"attachments\":[{\"id\":\"x3\",\"name\":\"x3.txt\",\"path\":\"/files/x3.txt\"}]}",
+       "last_event_sequence": 2
+      }
+     ],
+     "projection_deliveries": [
+      {
+       "delivery_id": "d1",
+       "message_id": "m1",
+       "recipient_agent_id": "a2",
+       "status": "delivered",
+       "turn_id": "t2",
+       "error": null,
+       "created_at": "2026-09-03T08:00:01.000Z",
+       "delivery_json": "{\"id\":\"d1\",\"messageId\":\"m1\",\"recipientAgentId\":\"a2\",\"status\":\"delivered\",\"turnId\":\"t2\",\"error\":null,\"createdAt\":\"2026-09-03T08:00:01.000Z\"}",
+       "last_event_sequence": 2
+      }
+     ],
+     "projection_reactions": [
+      {
+       "agent_id": "a1",
+       "message_id": "m1",
+       "actor_kind": "user",
+       "actor_agent_id": "",
+       "emoji": "z",
+       "updated_at": "2026-09-03T08:00:03.000Z",
+       "last_event_sequence": 2
+      }
+     ],
+     "projection_queue_state": [
+      {
+       "agent_id": "__mailbox__",
+       "paused": 0,
+       "metadata_json": "{\"idempotency\":{\"k1\":\"v1\",\"k2\":\"v2\"}}",
+       "last_event_sequence": 2
+      }
+     ],
+     "projection_attachments": [
+      {
+       "attachment_id": "g1",
+       "owner_kind": "generated",
+       "owner_id": "g1",
+       "name": "g1.txt",
+       "path": "/files/g1.txt",
+       "metadata_json": "{\"id\":\"g1\",\"name\":\"g1.txt\",\"path\":\"/files/g1.txt\",\"size\":4,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null,\"sha256\":\"abc\"}",
+       "created_at": "2026-09-03T08:01:00.000Z",
+       "last_event_sequence": 1
+      },
+      {
+       "attachment_id": "g2",
+       "owner_kind": "generated",
+       "owner_id": "g2",
+       "name": "g2.txt",
+       "path": "/files/g2.txt",
+       "metadata_json": "{\"id\":\"g2\",\"name\":\"g2.txt\",\"path\":\"/files/g2.txt\",\"size\":4,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null,\"sha256\":\"abc\"}",
+       "created_at": "2026-09-03T08:02:00.000Z",
+       "last_event_sequence": 2
+      },
+      {
+       "attachment_id": "x2",
+       "owner_kind": "mailbox-message",
+       "owner_id": "m1",
+       "name": "x2.txt",
+       "path": "/files/x2.txt",
+       "metadata_json": "{\"id\":\"x2\",\"name\":\"x2.txt\",\"path\":\"/files/x2.txt\"}",
+       "created_at": "2026-09-03T08:00:00.000Z",
+       "last_event_sequence": 1
+      },
+      {
+       "attachment_id": "x3",
+       "owner_kind": "mailbox-message",
+       "owner_id": "m3",
+       "name": "x3.txt",
+       "path": "/files/x3.txt",
+       "metadata_json": "{\"id\":\"x3\",\"name\":\"x3.txt\",\"path\":\"/files/x3.txt\"}",
+       "created_at": "2026-09-03T08:00:00.000Z",
+       "last_event_sequence": 2
+      }
+     ],
+     "file_deletion_outbox": [
+      {
+       "id": "uuid-000161",
+       "path": "/files/old.txt",
+       "reason": "mailbox.updated",
+       "created_at": "2026-09-03T08:01:00.000Z",
+       "attempts": 0,
+       "last_error": null
+      },
+      {
+       "id": "uuid-000163",
+       "path": "/files/x2.txt",
+       "reason": "mailbox.updated",
+       "created_at": "2026-09-03T08:02:00.000Z",
+       "attempts": 0,
+       "last_error": null
+      },
+      {
+       "id": "uuid-000164",
+       "path": "/files/x3.txt",
+       "reason": "mailbox.updated",
+       "created_at": "2026-09-03T08:02:00.000Z",
+       "attempts": 0,
+       "last_error": null
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 2,
+       "command_id": "mb:2",
+       "aggregate_type": "mailbox",
+       "aggregate_id": "mailbox",
+       "event_type": "mailbox.updated",
+       "payload_json": "{\"messages\":2,\"deliveries\":1}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "mb:2",
+       "first_sequence": 2,
+       "last_sequence": 2,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.mailbox.apply",
+    "params": {
+     "commandId": "mb:3",
+     "state": {
+      "messages": [
+       {
+        "id": "m1",
+        "sender": {
+         "kind": "agent",
+         "agentId": "a1"
+        },
+        "text": "changed",
+        "replyToMessageId": null,
+        "createdAt": "2026-09-03T08:00:00.000Z",
+        "attachments": [
+         {
+          "id": "x2",
+          "name": "x2.txt",
+          "path": "/files/x2.txt"
+         }
+        ]
+       },
+       {
+        "id": "m3",
+        "sender": {
+         "kind": "agent",
+         "agentId": "a1"
+        },
+        "text": "text m3",
+        "replyToMessageId": "m1",
+        "createdAt": "2026-09-03T08:00:00.000Z",
+        "attachments": [
+         {
+          "id": "x3",
+          "name": "x3.txt",
+          "path": "/files/x3.txt"
+         }
+        ]
+       }
+      ],
+      "deliveries": [
+       {
+        "id": "d1",
+        "messageId": "m1",
+        "recipientAgentId": "a2",
+        "status": "delivered",
+        "turnId": "t2",
+        "error": null,
+        "createdAt": "2026-09-03T08:00:01.000Z"
+       }
+      ],
+      "drafts": [],
+      "generatedAttachments": [
+       {
+        "id": "g1",
+        "name": "g1.txt",
+        "path": "/files/g1.txt",
+        "size": 4,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null,
+        "sha256": "abc"
+       },
+       {
+        "id": "g2",
+        "name": "g2.txt",
+        "path": "/files/g2.txt",
+        "size": 4,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null,
+        "sha256": "abc"
+       }
+      ],
+      "pausedAgentIds": [],
+      "idempotency": {
+       "k1": "v1",
+       "k2": "v2"
+      },
+      "reactions": [
+       {
+        "agentId": "a1",
+        "messageId": "m1",
+        "emoji": "z",
+        "actor": {
+         "kind": "user"
+        },
+        "updatedAt": "2026-09-03T08:00:03.000Z"
+       }
+      ]
+     },
+     "changes": {
+      "messageIds": [
+       "m3"
+      ],
+      "deliveryIds": [],
+      "draftIds": [],
+      "generatedAttachmentIds": [],
+      "reactionKeys": []
+     },
+     "eventType": "mailbox.updated",
+     "fileDeletions": [],
+     "writeIdempotency": false,
+     "now": "2026-09-03T08:03:00.000Z",
+     "outboxIds": []
+    },
+    "result": true
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.mailbox.apply",
+    "params": {
+     "commandId": "mb:3",
+     "state": {
+      "messages": [
+       {
+        "id": "m1",
+        "sender": {
+         "kind": "agent",
+         "agentId": "a1"
+        },
+        "text": "changed",
+        "replyToMessageId": null,
+        "createdAt": "2026-09-03T08:00:00.000Z",
+        "attachments": [
+         {
+          "id": "x2",
+          "name": "x2.txt",
+          "path": "/files/x2.txt"
+         }
+        ]
+       },
+       {
+        "id": "m3",
+        "sender": {
+         "kind": "agent",
+         "agentId": "a1"
+        },
+        "text": "text m3",
+        "replyToMessageId": "m1",
+        "createdAt": "2026-09-03T08:00:00.000Z",
+        "attachments": [
+         {
+          "id": "x3",
+          "name": "x3.txt",
+          "path": "/files/x3.txt"
+         }
+        ]
+       }
+      ],
+      "deliveries": [
+       {
+        "id": "d1",
+        "messageId": "m1",
+        "recipientAgentId": "a2",
+        "status": "delivered",
+        "turnId": "t2",
+        "error": null,
+        "createdAt": "2026-09-03T08:00:01.000Z"
+       }
+      ],
+      "drafts": [],
+      "generatedAttachments": [
+       {
+        "id": "g1",
+        "name": "g1.txt",
+        "path": "/files/g1.txt",
+        "size": 4,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null,
+        "sha256": "abc"
+       },
+       {
+        "id": "g2",
+        "name": "g2.txt",
+        "path": "/files/g2.txt",
+        "size": 4,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null,
+        "sha256": "abc"
+       }
+      ],
+      "pausedAgentIds": [],
+      "idempotency": {
+       "k1": "v1",
+       "k2": "v2"
+      },
+      "reactions": [
+       {
+        "agentId": "a1",
+        "messageId": "m1",
+        "emoji": "z",
+        "actor": {
+         "kind": "user"
+        },
+        "updatedAt": "2026-09-03T08:00:03.000Z"
+       }
+      ]
+     },
+     "changes": {
+      "messageIds": [
+       "m3"
+      ],
+      "deliveryIds": [],
+      "draftIds": [],
+      "generatedAttachmentIds": [],
+      "reactionKeys": []
+     },
+     "eventType": "mailbox.updated",
+     "fileDeletions": [],
+     "writeIdempotency": true,
+     "now": "2026-09-03T08:03:30.000Z",
+     "outboxIds": []
+    },
+    "result": false
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.mailbox.apply",
+    "params": {
+     "commandId": "mb:4",
+     "state": {
+      "messages": [
+       {
+        "id": "m1",
+        "sender": {
+         "kind": "agent",
+         "agentId": "a1"
+        },
+        "text": "changed",
+        "replyToMessageId": null,
+        "createdAt": "2026-09-03T08:00:00.000Z",
+        "attachments": [
+         {
+          "id": "x2",
+          "name": "x2.txt",
+          "path": "/files/x2.txt"
+         }
+        ]
+       },
+       {
+        "id": "m3",
+        "sender": {
+         "kind": "agent",
+         "agentId": "a1"
+        },
+        "text": "text m3",
+        "replyToMessageId": "m1",
+        "createdAt": "2026-09-03T08:00:00.000Z",
+        "attachments": [
+         {
+          "id": "x3",
+          "name": "x3.txt",
+          "path": "/files/x3.txt"
+         }
+        ]
+       }
+      ],
+      "deliveries": [
+       {
+        "id": "d1",
+        "messageId": "m1",
+        "recipientAgentId": "a2",
+        "status": "delivered",
+        "turnId": "t2",
+        "error": null,
+        "createdAt": "2026-09-03T08:00:01.000Z"
+       }
+      ],
+      "drafts": [],
+      "generatedAttachments": [
+       {
+        "id": "g1",
+        "name": "g1.txt",
+        "path": "/files/g1.txt",
+        "size": 4,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null,
+        "sha256": "abc"
+       },
+       {
+        "id": "g2",
+        "name": "g2.txt",
+        "path": "/files/g2.txt",
+        "size": 4,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "text",
+        "previewUrl": null,
+        "sha256": "abc"
+       }
+      ],
+      "pausedAgentIds": [],
+      "idempotency": {
+       "k1": "v1",
+       "k2": "v2"
+      },
+      "reactions": [
+       {
+        "agentId": "a1",
+        "messageId": "m1",
+        "emoji": "z",
+        "actor": {
+         "kind": "user"
+        },
+        "updatedAt": "2026-09-03T08:00:03.000Z"
+       }
+      ]
+     },
+     "changes": {
+      "messageIds": [],
+      "deliveryIds": [],
+      "draftIds": [],
+      "generatedAttachmentIds": [],
+      "reactionKeys": [
+       "[1]"
+      ]
+     },
+     "eventType": "mailbox.updated",
+     "fileDeletions": [],
+     "writeIdempotency": true,
+     "now": "2026-09-03T08:04:00.000Z",
+     "outboxIds": []
+    },
+    "result": {
+     "error": "Invalid mailbox reaction key."
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_mailbox_messages": [
+      {
+       "message_id": "m1",
+       "sender_kind": "agent",
+       "sender_agent_id": "a1",
+       "text": "changed",
+       "reply_to_message_id": null,
+       "created_at": "2026-09-03T08:00:00.000Z",
+       "message_json": "{\"id\":\"m1\",\"sender\":{\"kind\":\"agent\",\"agentId\":\"a1\"},\"text\":\"changed\",\"replyToMessageId\":null,\"createdAt\":\"2026-09-03T08:00:00.000Z\",\"attachments\":[{\"id\":\"x2\",\"name\":\"x2.txt\",\"path\":\"/files/x2.txt\"}]}",
+       "last_event_sequence": 2
+      },
+      {
+       "message_id": "m3",
+       "sender_kind": "agent",
+       "sender_agent_id": "a1",
+       "text": "text m3",
+       "reply_to_message_id": "m1",
+       "created_at": "2026-09-03T08:00:00.000Z",
+       "message_json": "{\"id\":\"m3\",\"sender\":{\"kind\":\"agent\",\"agentId\":\"a1\"},\"text\":\"text m3\",\"replyToMessageId\":\"m1\",\"createdAt\":\"2026-09-03T08:00:00.000Z\",\"attachments\":[{\"id\":\"x3\",\"name\":\"x3.txt\",\"path\":\"/files/x3.txt\"}]}",
+       "last_event_sequence": 2
+      }
+     ],
+     "projection_deliveries": [
+      {
+       "delivery_id": "d1",
+       "message_id": "m1",
+       "recipient_agent_id": "a2",
+       "status": "delivered",
+       "turn_id": "t2",
+       "error": null,
+       "created_at": "2026-09-03T08:00:01.000Z",
+       "delivery_json": "{\"id\":\"d1\",\"messageId\":\"m1\",\"recipientAgentId\":\"a2\",\"status\":\"delivered\",\"turnId\":\"t2\",\"error\":null,\"createdAt\":\"2026-09-03T08:00:01.000Z\"}",
+       "last_event_sequence": 2
+      }
+     ],
+     "projection_reactions": [
+      {
+       "agent_id": "a1",
+       "message_id": "m1",
+       "actor_kind": "user",
+       "actor_agent_id": "",
+       "emoji": "z",
+       "updated_at": "2026-09-03T08:00:03.000Z",
+       "last_event_sequence": 2
+      }
+     ],
+     "projection_queue_state": [
+      {
+       "agent_id": "__mailbox__",
+       "paused": 0,
+       "metadata_json": "{\"idempotency\":{\"k1\":\"v1\",\"k2\":\"v2\"}}",
+       "last_event_sequence": 2
+      }
+     ],
+     "projection_attachments": [
+      {
+       "attachment_id": "g1",
+       "owner_kind": "generated",
+       "owner_id": "g1",
+       "name": "g1.txt",
+       "path": "/files/g1.txt",
+       "metadata_json": "{\"id\":\"g1\",\"name\":\"g1.txt\",\"path\":\"/files/g1.txt\",\"size\":4,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null,\"sha256\":\"abc\"}",
+       "created_at": "2026-09-03T08:01:00.000Z",
+       "last_event_sequence": 1
+      },
+      {
+       "attachment_id": "g2",
+       "owner_kind": "generated",
+       "owner_id": "g2",
+       "name": "g2.txt",
+       "path": "/files/g2.txt",
+       "metadata_json": "{\"id\":\"g2\",\"name\":\"g2.txt\",\"path\":\"/files/g2.txt\",\"size\":4,\"kind\":\"file\",\"mimeType\":\"text/plain\",\"previewKind\":\"text\",\"previewUrl\":null,\"sha256\":\"abc\"}",
+       "created_at": "2026-09-03T08:02:00.000Z",
+       "last_event_sequence": 2
+      },
+      {
+       "attachment_id": "x2",
+       "owner_kind": "mailbox-message",
+       "owner_id": "m1",
+       "name": "x2.txt",
+       "path": "/files/x2.txt",
+       "metadata_json": "{\"id\":\"x2\",\"name\":\"x2.txt\",\"path\":\"/files/x2.txt\"}",
+       "created_at": "2026-09-03T08:00:00.000Z",
+       "last_event_sequence": 1
+      },
+      {
+       "attachment_id": "x3",
+       "owner_kind": "mailbox-message",
+       "owner_id": "m3",
+       "name": "x3.txt",
+       "path": "/files/x3.txt",
+       "metadata_json": "{\"id\":\"x3\",\"name\":\"x3.txt\",\"path\":\"/files/x3.txt\"}",
+       "created_at": "2026-09-03T08:00:00.000Z",
+       "last_event_sequence": 2
+      }
+     ],
+     "file_deletion_outbox": [
+      {
+       "id": "uuid-000161",
+       "path": "/files/old.txt",
+       "reason": "mailbox.updated",
+       "created_at": "2026-09-03T08:01:00.000Z",
+       "attempts": 0,
+       "last_error": null
+      },
+      {
+       "id": "uuid-000163",
+       "path": "/files/x2.txt",
+       "reason": "mailbox.updated",
+       "created_at": "2026-09-03T08:02:00.000Z",
+       "attempts": 0,
+       "last_error": null
+      },
+      {
+       "id": "uuid-000164",
+       "path": "/files/x3.txt",
+       "reason": "mailbox.updated",
+       "created_at": "2026-09-03T08:02:00.000Z",
+       "attempts": 0,
+       "last_error": null
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 3,
+       "command_id": "mb:3",
+       "aggregate_type": "mailbox",
+       "aggregate_id": "mailbox",
+       "event_type": "mailbox.updated",
+       "payload_json": "{\"messages\":2,\"deliveries\":1}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "mb:3",
+       "first_sequence": 3,
+       "last_sequence": 3,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.mailbox.replace",
+    "params": {
+     "commandId": "mb:5",
+     "state": {
+      "messages": [],
+      "deliveries": [],
+      "drafts": [],
+      "generatedAttachments": [],
+      "pausedAgentIds": [],
+      "idempotency": {
+       "k1": "v1",
+       "k2": "v2"
+      },
+      "reactions": []
+     },
+     "eventType": "mailbox.updated",
+     "fileDeletions": [],
+     "now": "2026-09-03T08:05:00.000Z",
+     "outboxIds": []
+    },
+    "result": true
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_mailbox_messages": [],
+     "projection_deliveries": [],
+     "projection_reactions": [],
+     "projection_queue_state": [
+      {
+       "agent_id": "__mailbox__",
+       "paused": 0,
+       "metadata_json": "{\"idempotency\":{\"k1\":\"v1\",\"k2\":\"v2\"}}",
+       "last_event_sequence": 2
+      }
+     ],
+     "projection_attachments": [],
+     "file_deletion_outbox": [
+      {
+       "id": "uuid-000161",
+       "path": "/files/old.txt",
+       "reason": "mailbox.updated",
+       "created_at": "2026-09-03T08:01:00.000Z",
+       "attempts": 0,
+       "last_error": null
+      },
+      {
+       "id": "uuid-000163",
+       "path": "/files/x2.txt",
+       "reason": "mailbox.updated",
+       "created_at": "2026-09-03T08:02:00.000Z",
+       "attempts": 0,
+       "last_error": null
+      },
+      {
+       "id": "uuid-000164",
+       "path": "/files/x3.txt",
+       "reason": "mailbox.updated",
+       "created_at": "2026-09-03T08:02:00.000Z",
+       "attempts": 0,
+       "last_error": null
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 4,
+       "command_id": "mb:5",
+       "aggregate_type": "mailbox",
+       "aggregate_id": "mailbox",
+       "event_type": "mailbox.updated",
+       "payload_json": "{\"messages\":0,\"deliveries\":0}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "mb:5",
+       "first_sequence": 4,
+       "last_sequence": 4,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.mailbox.readState",
+    "params": {},
+    "result": {
+     "version": 3,
+     "messages": [],
+     "deliveries": [],
+     "drafts": [],
+     "generatedAttachments": [],
+     "pausedAgentIds": [],
+     "idempotency": {
+      "k1": "v1",
+      "k2": "v2"
+     },
+     "reactions": []
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.mailbox.pendingFileDeletions",
+    "params": {},
+    "result": [
+     {
+      "id": "uuid-000161",
+      "path": "/files/old.txt"
+     },
+     {
+      "id": "uuid-000163",
+      "path": "/files/x2.txt"
+     },
+     {
+      "id": "uuid-000164",
+      "path": "/files/x3.txt"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.mailbox.failFileDeletion",
+    "params": {
+     "id": "uuid-000161",
+     "error": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.mailbox.completeFileDeletion",
+    "params": {
+     "id": "uuid-000163"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_mailbox_messages": [],
+     "projection_deliveries": [],
+     "projection_reactions": [],
+     "projection_queue_state": [
+      {
+       "agent_id": "__mailbox__",
+       "paused": 0,
+       "metadata_json": "{\"idempotency\":{\"k1\":\"v1\",\"k2\":\"v2\"}}",
+       "last_event_sequence": 2
+      }
+     ],
+     "projection_attachments": [],
+     "file_deletion_outbox": [
+      {
+       "id": "uuid-000161",
+       "path": "/files/old.txt",
+       "reason": "mailbox.updated",
+       "created_at": "2026-09-03T08:01:00.000Z",
+       "attempts": 1,
+       "last_error": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      },
+      {
+       "id": "uuid-000164",
+       "path": "/files/x3.txt",
+       "reason": "mailbox.updated",
+       "created_at": "2026-09-03T08:02:00.000Z",
+       "attempts": 0,
+       "last_error": null
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 4,
+       "command_id": "mb:5",
+       "aggregate_type": "mailbox",
+       "aggregate_id": "mailbox",
+       "event_type": "mailbox.updated",
+       "payload_json": "{\"messages\":0,\"deliveries\":0}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "mb:5",
+       "first_sequence": 4,
+       "last_sequence": 4,
+       "result_json": "null"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "provider-history",
+  "steps": [
+   {
+    "kind": "call",
+    "method": "db:roster.replace",
+    "params": {
+     "commandId": "roster:1",
+     "agentsJson": [
+      "{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"}"
+     ],
+     "eventType": "agents.synced",
+     "payloadJson": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"}]}"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.ensureImport",
+    "params": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-1",
+     "now": "2026-09-04T07:00:00.000Z"
+    },
+    "result": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-1",
+     "cursor": null,
+     "state": "pending",
+     "createdAt": "2026-09-04T07:00:00.000Z",
+     "updatedAt": "2026-09-04T07:00:00.000Z"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.ensureImport",
+    "params": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-1",
+     "now": "2026-09-04T07:00:01.000Z"
+    },
+    "result": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-1",
+     "cursor": null,
+     "state": "pending",
+     "createdAt": "2026-09-04T07:00:00.000Z",
+     "updatedAt": "2026-09-04T07:00:00.000Z"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.ensureImport",
+    "params": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-2",
+     "now": "2026-09-04T07:00:02.000Z"
+    },
+    "result": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-2",
+     "cursor": null,
+     "state": "pending",
+     "createdAt": "2026-09-04T07:00:00.000Z",
+     "updatedAt": "2026-09-04T07:00:02.000Z"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.ensureImport",
+    "params": {
+     "sessionId": "s2",
+     "threadId": "th1",
+     "provider": "grok",
+     "externalSessionId": "ext-1",
+     "now": "2026-09-04T07:00:03.000Z"
+    },
+    "result": {
+     "sessionId": "s2",
+     "threadId": "th1",
+     "provider": "grok",
+     "externalSessionId": "ext-1",
+     "cursor": null,
+     "state": "pending",
+     "createdAt": "2026-09-04T07:00:03.000Z",
+     "updatedAt": "2026-09-04T07:00:03.000Z"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.stageFragment",
+    "params": {
+     "sessionId": "s1",
+     "fragment": {
+      "turnId": "t1",
+      "status": "running",
+      "startedAt": 1000,
+      "complete": false,
+      "items": [
+       {
+        "type": "userMessage",
+        "id": "i1",
+        "text": "hi",
+        "content": [
+         {
+          "type": "text",
+          "text": "hi"
+         }
+        ],
+        "extra": {
+         "a": 1
+        }
+       },
+       {
+        "type": "agentMessage",
+        "text": "hel"
+       },
+       {
+        "type": "reasoning",
+        "id": "r1",
+        "summary": [
+         "a",
+         "b"
+        ],
+        "content": [
+         "c"
+        ]
+       }
+      ]
+     },
+     "now": "2026-09-04T07:01:00.000Z",
+     "cursorGiven": true,
+     "cursor": {
+      "page": 1
+     }
+    },
+    "result": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-2",
+     "cursor": {
+      "page": 1
+     },
+     "state": "active",
+     "createdAt": "2026-09-04T07:00:00.000Z",
+     "updatedAt": "2026-09-04T07:01:00.000Z",
+     "turnImported": false,
+     "rewroteItems": false,
+     "compactedItems": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.stageFragment",
+    "params": {
+     "sessionId": "s1",
+     "fragment": {
+      "turnId": "t1",
+      "complete": false,
+      "items": [
+       {
+        "type": "userMessage",
+        "id": "i1",
+        "text": "hi",
+        "content": [
+         {
+          "type": "text",
+          "text": "hi"
+         }
+        ],
+        "extra": {
+         "a": 1
+        }
+       },
+       {
+        "type": "agentMessage",
+        "text": "hel"
+       },
+       {
+        "type": "reasoning",
+        "id": "r1",
+        "summary": [
+         "a",
+         "b"
+        ],
+        "content": [
+         "c"
+        ]
+       }
+      ]
+     },
+     "now": "2026-09-04T07:01:01.000Z",
+     "cursorGiven": false
+    },
+    "result": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-2",
+     "cursor": {
+      "page": 1
+     },
+     "state": "active",
+     "createdAt": "2026-09-04T07:00:00.000Z",
+     "updatedAt": "2026-09-04T07:01:01.000Z",
+     "turnImported": false,
+     "rewroteItems": false,
+     "compactedItems": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.stageFragment",
+    "params": {
+     "sessionId": "s1",
+     "fragment": {
+      "turnId": "t1",
+      "complete": false,
+      "items": [
+       {
+        "type": "agentMessage",
+        "id": "i2",
+        "text": "hel"
+       },
+       {
+        "type": "agentMessage",
+        "id": "i2",
+        "text": "hello"
+       },
+       {
+        "type": "agentMessage",
+        "id": "i2",
+        "text": "lo"
+       },
+       {
+        "type": "agentMessage",
+        "id": "i2",
+        "text": "xyz"
+       }
+      ]
+     },
+     "now": "2026-09-04T07:01:02.000Z",
+     "cursorGiven": true,
+     "cursor": null
+    },
+    "result": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-2",
+     "cursor": null,
+     "state": "active",
+     "createdAt": "2026-09-04T07:00:00.000Z",
+     "updatedAt": "2026-09-04T07:01:02.000Z",
+     "turnImported": false,
+     "rewroteItems": false,
+     "compactedItems": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.stageFragment",
+    "params": {
+     "sessionId": "s1",
+     "fragment": {
+      "turnId": "t1",
+      "itemOffset": 10,
+      "complete": true,
+      "status": "completed",
+      "items": [
+       {
+        "type": "tool",
+        "id": "i3",
+        "name": "bash",
+        "arguments": {
+         "cmd": "ls"
+        },
+        "result": null,
+        "clientId": null,
+        "toolKind": "shell",
+        "status": "ok",
+        "phase": "final_answer"
+       }
+      ]
+     },
+     "now": "2026-09-04T07:01:03.000Z",
+     "cursorGiven": false
+    },
+    "result": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-2",
+     "cursor": null,
+     "state": "active",
+     "createdAt": "2026-09-04T07:00:00.000Z",
+     "updatedAt": "2026-09-04T07:01:03.000Z",
+     "turnImported": false,
+     "rewroteItems": false,
+     "compactedItems": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.stageFragment",
+    "params": {
+     "sessionId": "s1",
+     "fragment": {
+      "turnId": "t1",
+      "complete": true,
+      "items": [
+       {
+        "type": "bad",
+        "id": null,
+        "status": 7
+       }
+      ]
+     },
+     "now": "2026-09-04T07:01:04.000Z",
+     "cursorGiven": false
+    },
+    "result": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-2",
+     "cursor": null,
+     "state": "active",
+     "createdAt": "2026-09-04T07:00:00.000Z",
+     "updatedAt": "2026-09-04T07:01:04.000Z",
+     "turnImported": false,
+     "rewroteItems": false,
+     "compactedItems": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.stageFragment",
+    "params": {
+     "sessionId": "s1",
+     "fragment": {
+      "turnId": "t1",
+      "complete": true,
+      "items": [
+       {
+        "id": "nt"
+       }
+      ]
+     },
+     "now": "2026-09-04T07:01:05.000Z",
+     "cursorGiven": false
+    },
+    "result": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-2",
+     "cursor": null,
+     "state": "active",
+     "createdAt": "2026-09-04T07:00:00.000Z",
+     "updatedAt": "2026-09-04T07:01:05.000Z",
+     "turnImported": false,
+     "rewroteItems": false,
+     "compactedItems": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.stageFragment",
+    "params": {
+     "sessionId": "s1",
+     "fragment": {
+      "turnId": "t2",
+      "complete": false,
+      "items": [
+       {
+        "type": "agentMessage",
+        "id": "j1",
+        "text": "later",
+        "content": "oops"
+       }
+      ]
+     },
+     "now": "2026-09-04T07:01:06.000Z",
+     "cursorGiven": false
+    },
+    "result": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-2",
+     "cursor": null,
+     "state": "active",
+     "createdAt": "2026-09-04T07:00:00.000Z",
+     "updatedAt": "2026-09-04T07:01:06.000Z",
+     "turnImported": false,
+     "rewroteItems": false,
+     "compactedItems": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.stageFragment",
+    "params": {
+     "sessionId": "s1",
+     "fragment": {
+      "turnId": "t3",
+      "startedAt": 1000,
+      "complete": true,
+      "items": [
+       {
+        "type": "agentMessage",
+        "text": "third"
+       }
+      ]
+     },
+     "now": "2026-09-04T07:01:07.000Z",
+     "cursorGiven": true,
+     "cursor": {
+      "page": 2
+     }
+    },
+    "result": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-2",
+     "cursor": {
+      "page": 2
+     },
+     "state": "active",
+     "createdAt": "2026-09-04T07:00:00.000Z",
+     "updatedAt": "2026-09-04T07:01:07.000Z",
+     "turnImported": false,
+     "rewroteItems": false,
+     "compactedItems": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.stageFragment",
+    "params": {
+     "sessionId": "s1",
+     "fragment": {
+      "turnId": "t4",
+      "startedAt": 2500.5,
+      "complete": true,
+      "items": []
+     },
+     "now": "2026-09-04T07:01:08.000Z",
+     "cursorGiven": false
+    },
+    "result": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-2",
+     "cursor": {
+      "page": 2
+     },
+     "state": "active",
+     "createdAt": "2026-09-04T07:00:00.000Z",
+     "updatedAt": "2026-09-04T07:01:08.000Z",
+     "turnImported": false,
+     "rewroteItems": false,
+     "compactedItems": false
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.stageFragment",
+    "params": {
+     "sessionId": "ghost",
+     "fragment": {
+      "turnId": "t1",
+      "items": []
+     },
+     "now": "2026-09-04T07:01:09.000Z",
+     "cursorGiven": false
+    },
+    "result": {
+     "error": "Unknown provider history session: ghost"
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "provider_history_imports": [
+      {
+       "session_id": "s1",
+       "thread_id": "th1",
+       "provider": "claude",
+       "external_session_id": "ext-2",
+       "cursor_json": "{\"page\":2}",
+       "state": "active",
+       "created_at": "2026-09-04T07:00:00.000Z",
+       "updated_at": "2026-09-04T07:01:08.000Z"
+      },
+      {
+       "session_id": "s2",
+       "thread_id": "th1",
+       "provider": "grok",
+       "external_session_id": "ext-1",
+       "cursor_json": null,
+       "state": "pending",
+       "created_at": "2026-09-04T07:00:03.000Z",
+       "updated_at": "2026-09-04T07:00:03.000Z"
+      }
+     ],
+     "provider_history_turns": [
+      {
+       "session_id": "s1",
+       "turn_id": "t1",
+       "turn_status": "completed",
+       "turn_started_at": 1000,
+       "complete": 1,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:05.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t2",
+       "turn_status": null,
+       "turn_started_at": null,
+       "complete": 0,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:06.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t3",
+       "turn_status": null,
+       "turn_started_at": 1000,
+       "complete": 1,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:07.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t4",
+       "turn_status": null,
+       "turn_started_at": 2500.5,
+       "complete": 1,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:08.000Z"
+      }
+     ],
+     "provider_history_staging": [
+      {
+       "rowid": 2,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "agentMessage:1",
+       "item_index": 1,
+       "item_json": "{\"type\":\"agentMessage\",\"text\":\"hel\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:00.000Z"
+      },
+      {
+       "rowid": 4,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "agentMessage:4",
+       "item_index": 4,
+       "item_json": "{\"type\":\"agentMessage\",\"text\":\"hel\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:01.000Z"
+      },
+      {
+       "rowid": 7,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "bad:11",
+       "item_index": 11,
+       "item_json": "{\"type\":\"bad\",\"id\":null,\"status\":7}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:04.000Z"
+      },
+      {
+       "rowid": 1,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i1",
+       "item_index": 0,
+       "item_json": "{\"type\":\"userMessage\",\"id\":\"i1\",\"text\":\"hi\",\"content\":[{\"type\":\"text\",\"text\":\"hi\"}],\"extra\":{\"a\":1}}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:00.000Z"
+      },
+      {
+       "rowid": 5,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i2",
+       "item_index": 5,
+       "item_json": "{\"type\":\"agentMessage\",\"id\":\"i2\",\"text\":\"helloxyz\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:02.000Z"
+      },
+      {
+       "rowid": 6,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i3",
+       "item_index": 10,
+       "item_json": "{\"type\":\"tool\",\"id\":\"i3\",\"name\":\"bash\",\"arguments\":{\"cmd\":\"ls\"},\"result\":null,\"clientId\":null,\"toolKind\":\"shell\",\"status\":\"ok\",\"phase\":\"final_answer\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:03.000Z"
+      },
+      {
+       "rowid": 8,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "nt",
+       "item_index": 12,
+       "item_json": "{\"id\":\"nt\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:05.000Z"
+      },
+      {
+       "rowid": 3,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "r1",
+       "item_index": 2,
+       "item_json": "{\"type\":\"reasoning\",\"id\":\"r1\",\"summary\":[\"a\",\"b\"],\"content\":[\"c\"],\"phase\":\"commentary\",\"text\":\"a\\n\\nb\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:01.000Z"
+      },
+      {
+       "rowid": 9,
+       "session_id": "s1",
+       "turn_id": "t2",
+       "item_key": "j1",
+       "item_index": 0,
+       "item_json": "{\"type\":\"agentMessage\",\"id\":\"j1\",\"text\":\"later\",\"content\":\"oops\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:06.000Z"
+      },
+      {
+       "rowid": 10,
+       "session_id": "s1",
+       "turn_id": "t3",
+       "item_key": "agentMessage:0",
+       "item_index": 0,
+       "item_json": "{\"type\":\"agentMessage\",\"text\":\"third\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:07.000Z"
+      }
+     ],
+     "projection_thread_messages": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"}]}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.readStagedTurnPage",
+    "params": {
+     "sessionId": "s1"
+    },
+    "result": {
+     "turns": [
+      {
+       "sessionId": "s1",
+       "turnId": "t4",
+       "status": null,
+       "startedAt": 2500.5,
+       "complete": true,
+       "imported": false,
+       "updatedAt": "2026-09-04T07:01:08.000Z"
+      },
+      {
+       "sessionId": "s1",
+       "turnId": "t3",
+       "status": null,
+       "startedAt": 1000,
+       "complete": true,
+       "imported": false,
+       "updatedAt": "2026-09-04T07:01:07.000Z"
+      },
+      {
+       "sessionId": "s1",
+       "turnId": "t1",
+       "status": "completed",
+       "startedAt": 1000,
+       "complete": true,
+       "imported": false,
+       "updatedAt": "2026-09-04T07:01:05.000Z"
+      },
+      {
+       "sessionId": "s1",
+       "turnId": "t2",
+       "status": null,
+       "startedAt": null,
+       "complete": false,
+       "imported": false,
+       "updatedAt": "2026-09-04T07:01:06.000Z"
+      }
+     ],
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.readStagedTurnPage",
+    "params": {
+     "sessionId": "s1",
+     "limit": 2
+    },
+    "result": {
+     "turns": [
+      {
+       "sessionId": "s1",
+       "turnId": "t4",
+       "status": null,
+       "startedAt": 2500.5,
+       "complete": true,
+       "imported": false,
+       "updatedAt": "2026-09-04T07:01:08.000Z"
+      },
+      {
+       "sessionId": "s1",
+       "turnId": "t3",
+       "status": null,
+       "startedAt": 1000,
+       "complete": true,
+       "imported": false,
+       "updatedAt": "2026-09-04T07:01:07.000Z"
+      }
+     ],
+     "nextCursor": {
+      "startedAt": 1000,
+      "turnId": "t3"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.readStagedTurnPage",
+    "params": {
+     "sessionId": "s1",
+     "limit": 1
+    },
+    "result": {
+     "turns": [
+      {
+       "sessionId": "s1",
+       "turnId": "t4",
+       "status": null,
+       "startedAt": 2500.5,
+       "complete": true,
+       "imported": false,
+       "updatedAt": "2026-09-04T07:01:08.000Z"
+      }
+     ],
+     "nextCursor": {
+      "startedAt": 2500.5,
+      "turnId": "t4"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.readStagedTurnPage",
+    "params": {
+     "sessionId": "s1",
+     "limit": 0
+    },
+    "result": {
+     "turns": [
+      {
+       "sessionId": "s1",
+       "turnId": "t4",
+       "status": null,
+       "startedAt": 2500.5,
+       "complete": true,
+       "imported": false,
+       "updatedAt": "2026-09-04T07:01:08.000Z"
+      }
+     ],
+     "nextCursor": {
+      "startedAt": 2500.5,
+      "turnId": "t4"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.readStagedTurnPage",
+    "params": {
+     "sessionId": "s1",
+     "limit": 1000
+    },
+    "result": {
+     "turns": [
+      {
+       "sessionId": "s1",
+       "turnId": "t4",
+       "status": null,
+       "startedAt": 2500.5,
+       "complete": true,
+       "imported": false,
+       "updatedAt": "2026-09-04T07:01:08.000Z"
+      },
+      {
+       "sessionId": "s1",
+       "turnId": "t3",
+       "status": null,
+       "startedAt": 1000,
+       "complete": true,
+       "imported": false,
+       "updatedAt": "2026-09-04T07:01:07.000Z"
+      },
+      {
+       "sessionId": "s1",
+       "turnId": "t1",
+       "status": "completed",
+       "startedAt": 1000,
+       "complete": true,
+       "imported": false,
+       "updatedAt": "2026-09-04T07:01:05.000Z"
+      },
+      {
+       "sessionId": "s1",
+       "turnId": "t2",
+       "status": null,
+       "startedAt": null,
+       "complete": false,
+       "imported": false,
+       "updatedAt": "2026-09-04T07:01:06.000Z"
+      }
+     ],
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.readStagedTurnPage",
+    "params": {
+     "sessionId": "s1",
+     "limit": 1,
+     "after": {
+      "startedAt": 1000,
+      "turnId": "t3"
+     }
+    },
+    "result": {
+     "turns": [
+      {
+       "sessionId": "s1",
+       "turnId": "t1",
+       "status": "completed",
+       "startedAt": 1000,
+       "complete": true,
+       "imported": false,
+       "updatedAt": "2026-09-04T07:01:05.000Z"
+      }
+     ],
+     "nextCursor": {
+      "startedAt": 1000,
+      "turnId": "t1"
+     }
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.readStagedTurnPage",
+    "params": {
+     "sessionId": "s1",
+     "after": {
+      "startedAt": null,
+      "turnId": "t9"
+     }
+    },
+    "result": {
+     "turns": [
+      {
+       "sessionId": "s1",
+       "turnId": "t2",
+       "status": null,
+       "startedAt": null,
+       "complete": false,
+       "imported": false,
+       "updatedAt": "2026-09-04T07:01:06.000Z"
+      }
+     ],
+     "nextCursor": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.readStagedItems",
+    "params": {
+     "sessionId": "s1",
+     "turnId": "t1"
+    },
+    "result": {
+     "error": "Invalid status."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.readStagedItems",
+    "params": {
+     "sessionId": "s1",
+     "turnId": "t1",
+     "afterIndex": 1,
+     "limit": 2
+    },
+    "result": [
+     {
+      "sessionId": "s1",
+      "turnId": "t1",
+      "itemKey": "r1",
+      "itemIndex": 2,
+      "item": {
+       "type": "agentMessage",
+       "id": "r1",
+       "summary": [
+        "a",
+        "b"
+       ],
+       "content": [
+        "c"
+       ],
+       "phase": "commentary",
+       "text": "a\n\nb"
+      },
+      "imported": false,
+      "updatedAt": "2026-09-04T07:01:01.000Z"
+     },
+     {
+      "sessionId": "s1",
+      "turnId": "t1",
+      "itemKey": "agentMessage:4",
+      "itemIndex": 4,
+      "item": {
+       "type": "agentMessage",
+       "text": "hel"
+      },
+      "imported": false,
+      "updatedAt": "2026-09-04T07:01:01.000Z"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.readStagedItems",
+    "params": {
+     "sessionId": "s1",
+     "turnId": "t1",
+     "pendingOnly": true
+    },
+    "result": {
+     "error": "Invalid status."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.readStagedItems",
+    "params": {
+     "sessionId": "s1",
+     "turnId": "t2"
+    },
+    "result": {
+     "error": "Invalid thread item content."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.readImport",
+    "params": {
+     "sessionId": "s1"
+    },
+    "result": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-2",
+     "cursor": {
+      "page": 2
+     },
+     "state": "active",
+     "createdAt": "2026-09-04T07:00:00.000Z",
+     "updatedAt": "2026-09-04T07:01:08.000Z"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.readImport",
+    "params": {
+     "sessionId": "none"
+    },
+    "result": null
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "provider_history_imports": [
+      {
+       "session_id": "s1",
+       "thread_id": "th1",
+       "provider": "claude",
+       "external_session_id": "ext-2",
+       "cursor_json": "{\"page\":2}",
+       "state": "active",
+       "created_at": "2026-09-04T07:00:00.000Z",
+       "updated_at": "2026-09-04T07:01:08.000Z"
+      },
+      {
+       "session_id": "s2",
+       "thread_id": "th1",
+       "provider": "grok",
+       "external_session_id": "ext-1",
+       "cursor_json": null,
+       "state": "pending",
+       "created_at": "2026-09-04T07:00:03.000Z",
+       "updated_at": "2026-09-04T07:00:03.000Z"
+      }
+     ],
+     "provider_history_turns": [
+      {
+       "session_id": "s1",
+       "turn_id": "t1",
+       "turn_status": "completed",
+       "turn_started_at": 1000,
+       "complete": 1,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:05.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t2",
+       "turn_status": null,
+       "turn_started_at": null,
+       "complete": 0,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:06.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t3",
+       "turn_status": null,
+       "turn_started_at": 1000,
+       "complete": 1,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:07.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t4",
+       "turn_status": null,
+       "turn_started_at": 2500.5,
+       "complete": 1,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:08.000Z"
+      }
+     ],
+     "provider_history_staging": [
+      {
+       "rowid": 2,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "agentMessage:1",
+       "item_index": 1,
+       "item_json": "{\"type\":\"agentMessage\",\"text\":\"hel\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:00.000Z"
+      },
+      {
+       "rowid": 4,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "agentMessage:4",
+       "item_index": 4,
+       "item_json": "{\"type\":\"agentMessage\",\"text\":\"hel\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:01.000Z"
+      },
+      {
+       "rowid": 7,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "bad:11",
+       "item_index": 11,
+       "item_json": "{\"type\":\"bad\",\"id\":null,\"status\":7}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:04.000Z"
+      },
+      {
+       "rowid": 1,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i1",
+       "item_index": 0,
+       "item_json": "{\"type\":\"userMessage\",\"id\":\"i1\",\"text\":\"hi\",\"content\":[{\"type\":\"text\",\"text\":\"hi\"}],\"extra\":{\"a\":1}}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:00.000Z"
+      },
+      {
+       "rowid": 5,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i2",
+       "item_index": 5,
+       "item_json": "{\"type\":\"agentMessage\",\"id\":\"i2\",\"text\":\"helloxyz\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:02.000Z"
+      },
+      {
+       "rowid": 6,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i3",
+       "item_index": 10,
+       "item_json": "{\"type\":\"tool\",\"id\":\"i3\",\"name\":\"bash\",\"arguments\":{\"cmd\":\"ls\"},\"result\":null,\"clientId\":null,\"toolKind\":\"shell\",\"status\":\"ok\",\"phase\":\"final_answer\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:03.000Z"
+      },
+      {
+       "rowid": 8,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "nt",
+       "item_index": 12,
+       "item_json": "{\"id\":\"nt\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:05.000Z"
+      },
+      {
+       "rowid": 3,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "r1",
+       "item_index": 2,
+       "item_json": "{\"type\":\"reasoning\",\"id\":\"r1\",\"summary\":[\"a\",\"b\"],\"content\":[\"c\"],\"phase\":\"commentary\",\"text\":\"a\\n\\nb\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:01.000Z"
+      },
+      {
+       "rowid": 9,
+       "session_id": "s1",
+       "turn_id": "t2",
+       "item_key": "j1",
+       "item_index": 0,
+       "item_json": "{\"type\":\"agentMessage\",\"id\":\"j1\",\"text\":\"later\",\"content\":\"oops\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:06.000Z"
+      },
+      {
+       "rowid": 10,
+       "session_id": "s1",
+       "turn_id": "t3",
+       "item_key": "agentMessage:0",
+       "item_index": 0,
+       "item_json": "{\"type\":\"agentMessage\",\"text\":\"third\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:07.000Z"
+      }
+     ],
+     "projection_thread_messages": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"}]}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.markTurnImported",
+    "params": {
+     "sessionId": "s1",
+     "turnId": "t3",
+     "now": "2026-09-04T07:02:01.000Z"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.importMessages",
+    "params": {
+     "sessionId": "s1",
+     "turnId": "t1",
+     "throughItemIndex": 1,
+     "complete": true,
+     "compact": true,
+     "now": "2026-09-04T07:02:30.000Z",
+     "upserts": [
+      {
+       "agentId": "a1",
+       "threadId": "th1",
+       "message": {
+        "id": "h0",
+        "text": "imported h0",
+        "createdAt": "2026-09-04T07:05:00.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       "eventType": "provider-history.message-imported",
+       "detail": {
+        "why": "import"
+       },
+       "commandId": "conversation:provider-history.message-imported:uuid-000169",
+       "activityId": "uuid-000171",
+       "now": "2026-09-04T07:02:30.000Z"
+      }
+     ]
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.importMessages",
+    "params": {
+     "sessionId": "s1",
+     "turnId": "t3",
+     "complete": true,
+     "compact": true,
+     "now": "2026-09-04T07:02:31.000Z",
+     "upserts": []
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.importMessages",
+    "params": {
+     "sessionId": "s1",
+     "turnId": "t1",
+     "throughItemIndex": -1,
+     "complete": false,
+     "now": "2026-09-04T07:02:32.000Z",
+     "upserts": [
+      {
+       "agentId": "a1",
+       "threadId": "th1",
+       "message": {
+        "id": "hx",
+        "text": "imported hx",
+        "createdAt": "2026-09-04T07:05:00.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       "eventType": "provider-history.message-imported",
+       "detail": {
+        "why": "import"
+       },
+       "commandId": "missing:0",
+       "activityId": "missing:0",
+       "now": "2026-09-04T07:02:32.000Z"
+      }
+     ]
+    },
+    "result": {
+     "error": "Invalid provider history item progress."
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "provider_history_imports": [
+      {
+       "session_id": "s1",
+       "thread_id": "th1",
+       "provider": "claude",
+       "external_session_id": "ext-2",
+       "cursor_json": "{\"page\":2}",
+       "state": "active",
+       "created_at": "2026-09-04T07:00:00.000Z",
+       "updated_at": "2026-09-04T07:01:08.000Z"
+      },
+      {
+       "session_id": "s2",
+       "thread_id": "th1",
+       "provider": "grok",
+       "external_session_id": "ext-1",
+       "cursor_json": null,
+       "state": "pending",
+       "created_at": "2026-09-04T07:00:03.000Z",
+       "updated_at": "2026-09-04T07:00:03.000Z"
+      }
+     ],
+     "provider_history_turns": [
+      {
+       "session_id": "s1",
+       "turn_id": "t1",
+       "turn_status": "completed",
+       "turn_started_at": 1000,
+       "complete": 1,
+       "imported": 1,
+       "updated_at": "2026-09-04T07:02:30.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t2",
+       "turn_status": null,
+       "turn_started_at": null,
+       "complete": 0,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:06.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t3",
+       "turn_status": null,
+       "turn_started_at": 1000,
+       "complete": 1,
+       "imported": 1,
+       "updated_at": "2026-09-04T07:02:31.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t4",
+       "turn_status": null,
+       "turn_started_at": 2500.5,
+       "complete": 1,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:08.000Z"
+      }
+     ],
+     "provider_history_staging": [
+      {
+       "rowid": 2,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "agentMessage:1",
+       "item_index": 1,
+       "item_json": "\"sha256:189cc1fb82488dbfe8b3347797816c9c1495216ba834867473b0650bb709f281\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:00.000Z"
+      },
+      {
+       "rowid": 4,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "agentMessage:4",
+       "item_index": 4,
+       "item_json": "\"sha256:189cc1fb82488dbfe8b3347797816c9c1495216ba834867473b0650bb709f281\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:01.000Z"
+      },
+      {
+       "rowid": 7,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "bad:11",
+       "item_index": 11,
+       "item_json": "\"sha256:6c5e64a101b91232d6c11213422d8229facfeb2f12ecdccd0a7a0b85fa121b79\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:04.000Z"
+      },
+      {
+       "rowid": 1,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i1",
+       "item_index": 0,
+       "item_json": "\"sha256:0288d7a2ff38c75a0c215d617db7e68413fea15d1b0554a61b832c05e7e78359\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:00.000Z"
+      },
+      {
+       "rowid": 5,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i2",
+       "item_index": 5,
+       "item_json": "\"sha256:1406713a3965cf924adfa295bb08066543323f8f10d62ddb62ab24e3f21e5004\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:02.000Z"
+      },
+      {
+       "rowid": 6,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i3",
+       "item_index": 10,
+       "item_json": "\"sha256:2eefa5b902b465334704f7649b80928d90156947b9571022c55629912edee22e\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:03.000Z"
+      },
+      {
+       "rowid": 8,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "nt",
+       "item_index": 12,
+       "item_json": "\"sha256:1a5a16fc949b36928ba0379a43dbc42b79fa7e08b39091aca73df0f8aa078917\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:05.000Z"
+      },
+      {
+       "rowid": 3,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "r1",
+       "item_index": 2,
+       "item_json": "\"sha256:eef0b6f23f98f126cfc69a77914fd5ec383020fa5baf7cc9250cdee8c34ec2e9\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:01.000Z"
+      },
+      {
+       "rowid": 9,
+       "session_id": "s1",
+       "turn_id": "t2",
+       "item_key": "j1",
+       "item_index": 0,
+       "item_json": "{\"type\":\"agentMessage\",\"id\":\"j1\",\"text\":\"later\",\"content\":\"oops\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:06.000Z"
+      },
+      {
+       "rowid": 10,
+       "session_id": "s1",
+       "turn_id": "t3",
+       "item_key": "agentMessage:0",
+       "item_index": 0,
+       "item_json": "\"sha256:fa813842f053a1444d530b63dda2d8c72fcd708a932dd205b9e0a69e2e947a74\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:07.000Z"
+      }
+     ],
+     "projection_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "h0",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-04T07:05:00.000Z",
+       "ordinal": 0,
+       "message_json": "{\"id\":\"h0\",\"text\":\"imported h0\",\"createdAt\":\"2026-09-04T07:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 2,
+       "group_start": "2026-09-04T07:05:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "conversation:provider-history.message-imported:uuid-000169",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-04T07:05:00.000Z",
+       "payload_json": "{\"detail\":{\"why\":\"import\"},\"importedMessage\":{\"id\":\"h0\",\"text\":\"imported h0\",\"createdAt\":\"2026-09-04T07:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.readStagedItems",
+    "params": {
+     "sessionId": "s1",
+     "turnId": "t1"
+    },
+    "result": {
+     "error": "A compacted provider history item has no content."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.stageFragment",
+    "params": {
+     "sessionId": "s1",
+     "fragment": {
+      "turnId": "t1",
+      "itemOffset": 10,
+      "complete": true,
+      "status": "completed",
+      "items": [
+       {
+        "type": "tool",
+        "id": "i3",
+        "name": "bash",
+        "arguments": {
+         "cmd": "ls"
+        },
+        "result": null,
+        "clientId": null,
+        "toolKind": "shell",
+        "status": "ok",
+        "phase": "final_answer"
+       }
+      ]
+     },
+     "now": "2026-09-04T07:03:00.000Z",
+     "cursorGiven": false
+    },
+    "result": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-2",
+     "cursor": {
+      "page": 2
+     },
+     "state": "active",
+     "createdAt": "2026-09-04T07:00:00.000Z",
+     "updatedAt": "2026-09-04T07:03:00.000Z",
+     "turnImported": true,
+     "rewroteItems": false,
+     "compactedItems": true
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.stageFragment",
+    "params": {
+     "sessionId": "s1",
+     "fragment": {
+      "turnId": "t1",
+      "complete": true,
+      "items": [
+       {
+        "type": "agentMessage",
+        "id": "i2",
+        "text": "xyz changed"
+       }
+      ]
+     },
+     "now": "2026-09-04T07:03:01.000Z",
+     "cursorGiven": false
+    },
+    "result": {
+     "sessionId": "s1",
+     "threadId": "th1",
+     "provider": "claude",
+     "externalSessionId": "ext-2",
+     "cursor": {
+      "page": 2
+     },
+     "state": "active",
+     "createdAt": "2026-09-04T07:00:00.000Z",
+     "updatedAt": "2026-09-04T07:03:01.000Z",
+     "turnImported": false,
+     "rewroteItems": true,
+     "compactedItems": true
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "provider_history_imports": [
+      {
+       "session_id": "s1",
+       "thread_id": "th1",
+       "provider": "claude",
+       "external_session_id": "ext-2",
+       "cursor_json": "{\"page\":2}",
+       "state": "active",
+       "created_at": "2026-09-04T07:00:00.000Z",
+       "updated_at": "2026-09-04T07:03:01.000Z"
+      },
+      {
+       "session_id": "s2",
+       "thread_id": "th1",
+       "provider": "grok",
+       "external_session_id": "ext-1",
+       "cursor_json": null,
+       "state": "pending",
+       "created_at": "2026-09-04T07:00:03.000Z",
+       "updated_at": "2026-09-04T07:00:03.000Z"
+      }
+     ],
+     "provider_history_turns": [
+      {
+       "session_id": "s1",
+       "turn_id": "t1",
+       "turn_status": "completed",
+       "turn_started_at": 1000,
+       "complete": 1,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:03:01.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t2",
+       "turn_status": null,
+       "turn_started_at": null,
+       "complete": 0,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:06.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t3",
+       "turn_status": null,
+       "turn_started_at": 1000,
+       "complete": 1,
+       "imported": 1,
+       "updated_at": "2026-09-04T07:02:31.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t4",
+       "turn_status": null,
+       "turn_started_at": 2500.5,
+       "complete": 1,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:08.000Z"
+      }
+     ],
+     "provider_history_staging": [
+      {
+       "rowid": 2,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "agentMessage:1",
+       "item_index": 1,
+       "item_json": "\"sha256:189cc1fb82488dbfe8b3347797816c9c1495216ba834867473b0650bb709f281\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:00.000Z"
+      },
+      {
+       "rowid": 4,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "agentMessage:4",
+       "item_index": 4,
+       "item_json": "\"sha256:189cc1fb82488dbfe8b3347797816c9c1495216ba834867473b0650bb709f281\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:01.000Z"
+      },
+      {
+       "rowid": 7,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "bad:11",
+       "item_index": 11,
+       "item_json": "\"sha256:6c5e64a101b91232d6c11213422d8229facfeb2f12ecdccd0a7a0b85fa121b79\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:04.000Z"
+      },
+      {
+       "rowid": 1,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i1",
+       "item_index": 0,
+       "item_json": "\"sha256:0288d7a2ff38c75a0c215d617db7e68413fea15d1b0554a61b832c05e7e78359\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:00.000Z"
+      },
+      {
+       "rowid": 5,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i2",
+       "item_index": 5,
+       "item_json": "{\"type\":\"agentMessage\",\"id\":\"i2\",\"text\":\"xyz changed\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:03:01.000Z"
+      },
+      {
+       "rowid": 6,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i3",
+       "item_index": 10,
+       "item_json": "\"sha256:2eefa5b902b465334704f7649b80928d90156947b9571022c55629912edee22e\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:03.000Z"
+      },
+      {
+       "rowid": 8,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "nt",
+       "item_index": 12,
+       "item_json": "\"sha256:1a5a16fc949b36928ba0379a43dbc42b79fa7e08b39091aca73df0f8aa078917\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:05.000Z"
+      },
+      {
+       "rowid": 3,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "r1",
+       "item_index": 2,
+       "item_json": "\"sha256:eef0b6f23f98f126cfc69a77914fd5ec383020fa5baf7cc9250cdee8c34ec2e9\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:01.000Z"
+      },
+      {
+       "rowid": 9,
+       "session_id": "s1",
+       "turn_id": "t2",
+       "item_key": "j1",
+       "item_index": 0,
+       "item_json": "{\"type\":\"agentMessage\",\"id\":\"j1\",\"text\":\"later\",\"content\":\"oops\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:06.000Z"
+      },
+      {
+       "rowid": 10,
+       "session_id": "s1",
+       "turn_id": "t3",
+       "item_key": "agentMessage:0",
+       "item_index": 0,
+       "item_json": "\"sha256:fa813842f053a1444d530b63dda2d8c72fcd708a932dd205b9e0a69e2e947a74\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:07.000Z"
+      }
+     ],
+     "projection_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "h0",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-04T07:05:00.000Z",
+       "ordinal": 0,
+       "message_json": "{\"id\":\"h0\",\"text\":\"imported h0\",\"createdAt\":\"2026-09-04T07:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 2,
+       "group_start": "2026-09-04T07:05:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "conversation:provider-history.message-imported:uuid-000169",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-04T07:05:00.000Z",
+       "payload_json": "{\"detail\":{\"why\":\"import\"},\"importedMessage\":{\"id\":\"h0\",\"text\":\"imported h0\",\"createdAt\":\"2026-09-04T07:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.compactImportedItems",
+    "params": {
+     "afterRowId": 0
+    },
+    "result": {
+     "lastRowId": null,
+     "rows": 0,
+     "bytes": 0
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "provider_history_imports": [
+      {
+       "session_id": "s1",
+       "thread_id": "th1",
+       "provider": "claude",
+       "external_session_id": "ext-2",
+       "cursor_json": "{\"page\":2}",
+       "state": "active",
+       "created_at": "2026-09-04T07:00:00.000Z",
+       "updated_at": "2026-09-04T07:03:01.000Z"
+      },
+      {
+       "session_id": "s2",
+       "thread_id": "th1",
+       "provider": "grok",
+       "external_session_id": "ext-1",
+       "cursor_json": null,
+       "state": "pending",
+       "created_at": "2026-09-04T07:00:03.000Z",
+       "updated_at": "2026-09-04T07:00:03.000Z"
+      }
+     ],
+     "provider_history_turns": [
+      {
+       "session_id": "s1",
+       "turn_id": "t1",
+       "turn_status": "completed",
+       "turn_started_at": 1000,
+       "complete": 1,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:03:01.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t2",
+       "turn_status": null,
+       "turn_started_at": null,
+       "complete": 0,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:06.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t3",
+       "turn_status": null,
+       "turn_started_at": 1000,
+       "complete": 1,
+       "imported": 1,
+       "updated_at": "2026-09-04T07:02:31.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t4",
+       "turn_status": null,
+       "turn_started_at": 2500.5,
+       "complete": 1,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:08.000Z"
+      }
+     ],
+     "provider_history_staging": [
+      {
+       "rowid": 2,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "agentMessage:1",
+       "item_index": 1,
+       "item_json": "\"sha256:189cc1fb82488dbfe8b3347797816c9c1495216ba834867473b0650bb709f281\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:00.000Z"
+      },
+      {
+       "rowid": 4,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "agentMessage:4",
+       "item_index": 4,
+       "item_json": "\"sha256:189cc1fb82488dbfe8b3347797816c9c1495216ba834867473b0650bb709f281\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:01.000Z"
+      },
+      {
+       "rowid": 7,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "bad:11",
+       "item_index": 11,
+       "item_json": "\"sha256:6c5e64a101b91232d6c11213422d8229facfeb2f12ecdccd0a7a0b85fa121b79\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:04.000Z"
+      },
+      {
+       "rowid": 1,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i1",
+       "item_index": 0,
+       "item_json": "\"sha256:0288d7a2ff38c75a0c215d617db7e68413fea15d1b0554a61b832c05e7e78359\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:00.000Z"
+      },
+      {
+       "rowid": 5,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i2",
+       "item_index": 5,
+       "item_json": "{\"type\":\"agentMessage\",\"id\":\"i2\",\"text\":\"xyz changed\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:03:01.000Z"
+      },
+      {
+       "rowid": 6,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i3",
+       "item_index": 10,
+       "item_json": "\"sha256:2eefa5b902b465334704f7649b80928d90156947b9571022c55629912edee22e\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:03.000Z"
+      },
+      {
+       "rowid": 8,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "nt",
+       "item_index": 12,
+       "item_json": "\"sha256:1a5a16fc949b36928ba0379a43dbc42b79fa7e08b39091aca73df0f8aa078917\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:05.000Z"
+      },
+      {
+       "rowid": 3,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "r1",
+       "item_index": 2,
+       "item_json": "\"sha256:eef0b6f23f98f126cfc69a77914fd5ec383020fa5baf7cc9250cdee8c34ec2e9\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:01.000Z"
+      },
+      {
+       "rowid": 9,
+       "session_id": "s1",
+       "turn_id": "t2",
+       "item_key": "j1",
+       "item_index": 0,
+       "item_json": "{\"type\":\"agentMessage\",\"id\":\"j1\",\"text\":\"later\",\"content\":\"oops\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:06.000Z"
+      },
+      {
+       "rowid": 10,
+       "session_id": "s1",
+       "turn_id": "t3",
+       "item_key": "agentMessage:0",
+       "item_index": 0,
+       "item_json": "\"sha256:fa813842f053a1444d530b63dda2d8c72fcd708a932dd205b9e0a69e2e947a74\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:07.000Z"
+      }
+     ],
+     "projection_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "h0",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-04T07:05:00.000Z",
+       "ordinal": 0,
+       "message_json": "{\"id\":\"h0\",\"text\":\"imported h0\",\"createdAt\":\"2026-09-04T07:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 2,
+       "group_start": "2026-09-04T07:05:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "conversation:provider-history.message-imported:uuid-000169",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-04T07:05:00.000Z",
+       "payload_json": "{\"detail\":{\"why\":\"import\"},\"importedMessage\":{\"id\":\"h0\",\"text\":\"imported h0\",\"createdAt\":\"2026-09-04T07:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.dropCompactedItems",
+    "params": {
+     "sessionId": "s1",
+     "turnId": "t3"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.markImportState",
+    "params": {
+     "sessionId": "s1",
+     "state": "complete",
+     "now": "2026-09-04T07:04:00.000Z"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.markImportState",
+    "params": {
+     "sessionId": "s1",
+     "state": "failed",
+     "cursorGiven": true,
+     "cursor": {
+      "x": [
+       1,
+       2
+      ]
+     },
+     "now": "2026-09-04T07:04:01.000Z"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.markImportState",
+    "params": {
+     "sessionId": "ghost",
+     "state": "failed",
+     "now": "2026-09-04T07:04:02.000Z"
+    },
+    "result": {
+     "error": "Unknown provider history session: ghost"
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "provider_history_imports": [
+      {
+       "session_id": "s1",
+       "thread_id": "th1",
+       "provider": "claude",
+       "external_session_id": "ext-2",
+       "cursor_json": "{\"x\":[1,2]}",
+       "state": "failed",
+       "created_at": "2026-09-04T07:00:00.000Z",
+       "updated_at": "2026-09-04T07:04:01.000Z"
+      },
+      {
+       "session_id": "s2",
+       "thread_id": "th1",
+       "provider": "grok",
+       "external_session_id": "ext-1",
+       "cursor_json": null,
+       "state": "pending",
+       "created_at": "2026-09-04T07:00:03.000Z",
+       "updated_at": "2026-09-04T07:00:03.000Z"
+      }
+     ],
+     "provider_history_turns": [
+      {
+       "session_id": "s1",
+       "turn_id": "t1",
+       "turn_status": "completed",
+       "turn_started_at": 1000,
+       "complete": 1,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:03:01.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t2",
+       "turn_status": null,
+       "turn_started_at": null,
+       "complete": 0,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:06.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t3",
+       "turn_status": null,
+       "turn_started_at": 1000,
+       "complete": 1,
+       "imported": 1,
+       "updated_at": "2026-09-04T07:02:31.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t4",
+       "turn_status": null,
+       "turn_started_at": 2500.5,
+       "complete": 1,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:08.000Z"
+      }
+     ],
+     "provider_history_staging": [
+      {
+       "rowid": 2,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "agentMessage:1",
+       "item_index": 1,
+       "item_json": "\"sha256:189cc1fb82488dbfe8b3347797816c9c1495216ba834867473b0650bb709f281\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:00.000Z"
+      },
+      {
+       "rowid": 4,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "agentMessage:4",
+       "item_index": 4,
+       "item_json": "\"sha256:189cc1fb82488dbfe8b3347797816c9c1495216ba834867473b0650bb709f281\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:01.000Z"
+      },
+      {
+       "rowid": 7,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "bad:11",
+       "item_index": 11,
+       "item_json": "\"sha256:6c5e64a101b91232d6c11213422d8229facfeb2f12ecdccd0a7a0b85fa121b79\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:04.000Z"
+      },
+      {
+       "rowid": 1,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i1",
+       "item_index": 0,
+       "item_json": "\"sha256:0288d7a2ff38c75a0c215d617db7e68413fea15d1b0554a61b832c05e7e78359\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:00.000Z"
+      },
+      {
+       "rowid": 5,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i2",
+       "item_index": 5,
+       "item_json": "{\"type\":\"agentMessage\",\"id\":\"i2\",\"text\":\"xyz changed\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:03:01.000Z"
+      },
+      {
+       "rowid": 6,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i3",
+       "item_index": 10,
+       "item_json": "\"sha256:2eefa5b902b465334704f7649b80928d90156947b9571022c55629912edee22e\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:03.000Z"
+      },
+      {
+       "rowid": 8,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "nt",
+       "item_index": 12,
+       "item_json": "\"sha256:1a5a16fc949b36928ba0379a43dbc42b79fa7e08b39091aca73df0f8aa078917\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:05.000Z"
+      },
+      {
+       "rowid": 3,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "r1",
+       "item_index": 2,
+       "item_json": "\"sha256:eef0b6f23f98f126cfc69a77914fd5ec383020fa5baf7cc9250cdee8c34ec2e9\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:01.000Z"
+      },
+      {
+       "rowid": 9,
+       "session_id": "s1",
+       "turn_id": "t2",
+       "item_key": "j1",
+       "item_index": 0,
+       "item_json": "{\"type\":\"agentMessage\",\"id\":\"j1\",\"text\":\"later\",\"content\":\"oops\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:06.000Z"
+      }
+     ],
+     "projection_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "h0",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-04T07:05:00.000Z",
+       "ordinal": 0,
+       "message_json": "{\"id\":\"h0\",\"text\":\"imported h0\",\"createdAt\":\"2026-09-04T07:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 2,
+       "group_start": "2026-09-04T07:05:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "conversation:provider-history.message-imported:uuid-000169",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-04T07:05:00.000Z",
+       "payload_json": "{\"detail\":{\"why\":\"import\"},\"importedMessage\":{\"id\":\"h0\",\"text\":\"imported h0\",\"createdAt\":\"2026-09-04T07:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.providerHistory.importMessages",
+    "params": {
+     "sessionId": "s1",
+     "turnId": "t2",
+     "throughItemIndex": 0,
+     "complete": true,
+     "now": "2026-09-04T07:05:00.000Z",
+     "upserts": [
+      {
+       "agentId": "a1",
+       "threadId": "th1",
+       "message": {
+        "id": "h1",
+        "text": "imported h1",
+        "createdAt": "2026-09-04T07:05:00.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       "eventType": "provider-history.message-imported",
+       "detail": {
+        "why": "import"
+       },
+       "commandId": "conversation:provider-history.message-imported:uuid-000175",
+       "activityId": "uuid-000177",
+       "now": "2026-09-04T07:05:00.000Z"
+      },
+      {
+       "agentId": "a1",
+       "threadId": "th1",
+       "message": {
+        "id": "h2",
+        "text": "two",
+        "createdAt": "2026-09-04T07:05:00.000Z",
+        "author": "assistant",
+        "status": "completed",
+        "turnId": "t2"
+       },
+       "eventType": "provider-history.message-imported",
+       "detail": {
+        "why": "import"
+       },
+       "commandId": "conversation:provider-history.message-imported:uuid-000178",
+       "activityId": "uuid-000180",
+       "now": "2026-09-04T07:05:00.000Z"
+      }
+     ]
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "provider_history_imports": [
+      {
+       "session_id": "s1",
+       "thread_id": "th1",
+       "provider": "claude",
+       "external_session_id": "ext-2",
+       "cursor_json": "{\"x\":[1,2]}",
+       "state": "failed",
+       "created_at": "2026-09-04T07:00:00.000Z",
+       "updated_at": "2026-09-04T07:04:01.000Z"
+      },
+      {
+       "session_id": "s2",
+       "thread_id": "th1",
+       "provider": "grok",
+       "external_session_id": "ext-1",
+       "cursor_json": null,
+       "state": "pending",
+       "created_at": "2026-09-04T07:00:03.000Z",
+       "updated_at": "2026-09-04T07:00:03.000Z"
+      }
+     ],
+     "provider_history_turns": [
+      {
+       "session_id": "s1",
+       "turn_id": "t1",
+       "turn_status": "completed",
+       "turn_started_at": 1000,
+       "complete": 1,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:03:01.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t2",
+       "turn_status": null,
+       "turn_started_at": null,
+       "complete": 0,
+       "imported": 1,
+       "updated_at": "2026-09-04T07:05:00.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t3",
+       "turn_status": null,
+       "turn_started_at": 1000,
+       "complete": 1,
+       "imported": 1,
+       "updated_at": "2026-09-04T07:02:31.000Z"
+      },
+      {
+       "session_id": "s1",
+       "turn_id": "t4",
+       "turn_status": null,
+       "turn_started_at": 2500.5,
+       "complete": 1,
+       "imported": 0,
+       "updated_at": "2026-09-04T07:01:08.000Z"
+      }
+     ],
+     "provider_history_staging": [
+      {
+       "rowid": 2,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "agentMessage:1",
+       "item_index": 1,
+       "item_json": "\"sha256:189cc1fb82488dbfe8b3347797816c9c1495216ba834867473b0650bb709f281\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:00.000Z"
+      },
+      {
+       "rowid": 4,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "agentMessage:4",
+       "item_index": 4,
+       "item_json": "\"sha256:189cc1fb82488dbfe8b3347797816c9c1495216ba834867473b0650bb709f281\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:01.000Z"
+      },
+      {
+       "rowid": 7,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "bad:11",
+       "item_index": 11,
+       "item_json": "\"sha256:6c5e64a101b91232d6c11213422d8229facfeb2f12ecdccd0a7a0b85fa121b79\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:04.000Z"
+      },
+      {
+       "rowid": 1,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i1",
+       "item_index": 0,
+       "item_json": "\"sha256:0288d7a2ff38c75a0c215d617db7e68413fea15d1b0554a61b832c05e7e78359\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:00.000Z"
+      },
+      {
+       "rowid": 5,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i2",
+       "item_index": 5,
+       "item_json": "{\"type\":\"agentMessage\",\"id\":\"i2\",\"text\":\"xyz changed\"}",
+       "imported": 0,
+       "updated_at": "2026-09-04T07:03:01.000Z"
+      },
+      {
+       "rowid": 6,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "i3",
+       "item_index": 10,
+       "item_json": "\"sha256:2eefa5b902b465334704f7649b80928d90156947b9571022c55629912edee22e\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:03.000Z"
+      },
+      {
+       "rowid": 8,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "nt",
+       "item_index": 12,
+       "item_json": "\"sha256:1a5a16fc949b36928ba0379a43dbc42b79fa7e08b39091aca73df0f8aa078917\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:05.000Z"
+      },
+      {
+       "rowid": 3,
+       "session_id": "s1",
+       "turn_id": "t1",
+       "item_key": "r1",
+       "item_index": 2,
+       "item_json": "\"sha256:eef0b6f23f98f126cfc69a77914fd5ec383020fa5baf7cc9250cdee8c34ec2e9\"",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:01.000Z"
+      },
+      {
+       "rowid": 9,
+       "session_id": "s1",
+       "turn_id": "t2",
+       "item_key": "j1",
+       "item_index": 0,
+       "item_json": "{\"type\":\"agentMessage\",\"id\":\"j1\",\"text\":\"later\",\"content\":\"oops\"}",
+       "imported": 1,
+       "updated_at": "2026-09-04T07:01:06.000Z"
+      }
+     ],
+     "projection_thread_messages": [
+      {
+       "thread_id": "th1",
+       "message_id": "h0",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-04T07:05:00.000Z",
+       "ordinal": 0,
+       "message_json": "{\"id\":\"h0\",\"text\":\"imported h0\",\"createdAt\":\"2026-09-04T07:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 2,
+       "group_start": "2026-09-04T07:05:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "h1",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-04T07:05:00.000Z",
+       "ordinal": 1,
+       "message_json": "{\"id\":\"h1\",\"text\":\"imported h1\",\"createdAt\":\"2026-09-04T07:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 3,
+       "group_start": "2026-09-04T07:05:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      },
+      {
+       "thread_id": "th1",
+       "message_id": "h2",
+       "turn_id": "t2",
+       "author": "assistant",
+       "status": "completed",
+       "item_type": null,
+       "created_at": "2026-09-04T07:05:00.000Z",
+       "ordinal": 2,
+       "message_json": "{\"id\":\"h2\",\"text\":\"two\",\"createdAt\":\"2026-09-04T07:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}",
+       "last_event_sequence": 4,
+       "group_start": "2026-09-04T07:05:00.000Z",
+       "group_first": 0,
+       "group_id": "turn:t2",
+       "turn_rank": 3
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"claude-sonnet-5-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"claude\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "conversation:provider-history.message-imported:uuid-000169",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-04T07:05:00.000Z",
+       "payload_json": "{\"detail\":{\"why\":\"import\"},\"importedMessage\":{\"id\":\"h0\",\"text\":\"imported h0\",\"createdAt\":\"2026-09-04T07:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "conversation:provider-history.message-imported:uuid-000175",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-04T07:05:00.000Z",
+       "payload_json": "{\"detail\":{\"why\":\"import\"},\"importedMessage\":{\"id\":\"h1\",\"text\":\"imported h1\",\"createdAt\":\"2026-09-04T07:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "conversation:provider-history.message-imported:uuid-000178",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "provider-history.message-imported",
+       "occurred_at": "2026-09-04T07:05:00.000Z",
+       "payload_json": "{\"detail\":{\"why\":\"import\"},\"importedMessage\":{\"id\":\"h2\",\"text\":\"two\",\"createdAt\":\"2026-09-04T07:05:00.000Z\",\"author\":\"assistant\",\"status\":\"completed\",\"turnId\":\"t2\"}}"
+      }
+     ]
+    }
+   }
+  ]
  }
 ]

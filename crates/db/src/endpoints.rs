@@ -77,7 +77,25 @@ pub const METHODS: &[&str] = &[
     "db:threads.writer.persistChanges",
     "db:threads.writer.deleteHistory",
     "db:threads.writer.upsertProviderHistory",
+    "db:threads.providerHistory.ensureImport",
+    "db:threads.providerHistory.stageFragment",
+    "db:threads.providerHistory.markImportState",
+    "db:threads.providerHistory.readImport",
+    "db:threads.providerHistory.readStagedTurnPage",
+    "db:threads.providerHistory.readStagedItems",
+    "db:threads.providerHistory.markItemsImportedThrough",
+    "db:threads.providerHistory.markTurnImported",
+    "db:threads.providerHistory.compactImportedTurn",
+    "db:threads.providerHistory.compactImportedItems",
+    "db:threads.providerHistory.dropCompactedItems",
+    "db:threads.providerHistory.importMessages",
     "db:threads.replay.rebuild",
+    "db:threads.mailbox.replace",
+    "db:threads.mailbox.apply",
+    "db:threads.mailbox.pendingFileDeletions",
+    "db:threads.mailbox.completeFileDeletion",
+    "db:threads.mailbox.failFileDeletion",
+    "db:threads.mailbox.readState",
     "db:threads.replay.compactNext",
     "db:threads.queries.read",
     "db:threads.queries.readTurn",
@@ -759,6 +777,19 @@ fn threads_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             let p: P = params(input)?;
             to_json(&summaries.latest(&p.thread_id)?)
         }
+        other if other.starts_with("providerHistory.") => provider_history_call(db, other, input),
+        "mailbox.replace" => to_json(&crate::mailbox_projection::replace_mailbox_state(db, input)?),
+        "mailbox.apply" => to_json(&crate::mailbox_projection::apply_mailbox_changes(db, input)?),
+        "mailbox.pendingFileDeletions" => Ok(crate::mailbox_projection::pending_file_deletions(db.connection())?),
+        "mailbox.completeFileDeletion" => {
+            crate::mailbox_projection::complete_file_deletion(db.connection(), input.get("id").and_then(Value::as_str).unwrap_or(""))?;
+            Ok(Value::Null)
+        }
+        "mailbox.failFileDeletion" => {
+            crate::mailbox_projection::fail_file_deletion(db.connection(), input.get("id").and_then(Value::as_str).unwrap_or(""), input.get("error").and_then(Value::as_str).unwrap_or(""))?;
+            Ok(Value::Null)
+        }
+        "mailbox.readState" => Ok(crate::mailbox_projection::read_mailbox_state(db.connection())?),
         "replay.rebuild" => Ok(crate::thread_replay::rebuild_thread_projection(db, input)?),
         "replay.compactNext" => Ok(crate::thread_replay::compact_next(db, input)?),
         other if other.starts_with("queries.") => conversation_queries_call(db, other, input),
@@ -919,5 +950,30 @@ fn conversation_queries_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
         )?),
         "searchFiles" => Ok(q::search_conversation_files(conn, text("query").unwrap_or(""), text("cursor"), int("limit", 0))?),
         _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.queries.{op}"), reason: None }),
+    }
+}
+
+/// Thread piece 8 (WIP, not routed from TypeScript yet): provider history staging.
+fn provider_history_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
+    use crate::provider_history as ph;
+    let op = op.strip_prefix("providerHistory.").unwrap_or(op);
+    let unit = |result: crate::schema::Result<()>| -> Reply {
+        result?;
+        Ok(Value::Null)
+    };
+    match op {
+        "ensureImport" => Ok(ph::ensure_import(db, input)?),
+        "stageFragment" => Ok(ph::stage_fragment(db, input)?),
+        "markImportState" => unit(ph::mark_import_state(db, input)),
+        "readImport" => Ok(ph::read_import_value(db.connection(), input.get("sessionId").and_then(Value::as_str).unwrap_or(""))?),
+        "readStagedTurnPage" => Ok(ph::read_staged_turn_page(db.connection(), input)?),
+        "readStagedItems" => Ok(ph::read_staged_items(db.connection(), input)?),
+        "markItemsImportedThrough" => unit(ph::mark_items_imported_through(db, input)),
+        "markTurnImported" => unit(ph::mark_turn_imported(db, input)),
+        "compactImportedTurn" => unit(ph::compact_imported_turn(db, input)),
+        "compactImportedItems" => Ok(ph::compact_imported_items(db, input)?),
+        "dropCompactedItems" => unit(ph::drop_compacted_items(db, input)),
+        "importMessages" => unit(ph::import_messages(db, input)),
+        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.providerHistory.{op}"), reason: None }),
     }
 }

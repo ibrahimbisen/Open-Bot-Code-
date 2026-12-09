@@ -2035,6 +2035,423 @@ async function queriesScenario(): Promise<Scenario> {
   }
 }
 
+const MAILBOX_TABLES = {
+  projection_mailbox_messages:
+    "SELECT message_id, sender_kind, sender_agent_id, text, reply_to_message_id, created_at, message_json, last_event_sequence FROM projection_mailbox_messages ORDER BY message_id",
+  projection_deliveries:
+    "SELECT delivery_id, message_id, recipient_agent_id, status, turn_id, error, created_at, delivery_json, last_event_sequence FROM projection_deliveries ORDER BY delivery_id",
+  projection_reactions:
+    "SELECT agent_id, message_id, actor_kind, actor_agent_id, emoji, updated_at, last_event_sequence FROM projection_reactions ORDER BY agent_id, message_id, actor_kind, actor_agent_id",
+  projection_queue_state:
+    "SELECT agent_id, paused, metadata_json, last_event_sequence FROM projection_queue_state ORDER BY agent_id",
+  projection_attachments:
+    "SELECT attachment_id, owner_kind, owner_id, name, path, metadata_json, created_at, last_event_sequence FROM projection_attachments ORDER BY attachment_id",
+  file_deletion_outbox:
+    "SELECT id, path, reason, created_at, attempts, last_error FROM file_deletion_outbox ORDER BY id",
+  orchestration_events:
+    "SELECT sequence, command_id, aggregate_type, aggregate_id, event_type, payload_json FROM orchestration_events ORDER BY sequence",
+  orchestration_command_receipts:
+    "SELECT command_id, first_sequence, last_sequence, result_json FROM orchestration_command_receipts ORDER BY command_id",
+};
+
+async function mailboxScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const recorder = new Recorder(database);
+    const at = (time: string) => `2026-09-03T${time}.000Z`;
+    const tick = (time: string) => {
+      vi.setSystemTime(new Date(at(time)));
+      return at(time);
+    };
+    const attachment = (id: string) => ({ id, name: `${id}.txt`, path: `/files/${id}.txt` });
+    const message = (id: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      sender: { kind: "agent", agentId: "a1" },
+      text: `text ${id}`,
+      replyToMessageId: null,
+      createdAt: at("08:00:00"),
+      attachments: [] as unknown[],
+      ...extra,
+    });
+    const delivery = (id: string, messageId: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      messageId,
+      recipientAgentId: "a2",
+      status: "queued",
+      turnId: null,
+      error: null,
+      createdAt: at("08:00:01"),
+      ...extra,
+    });
+    const draft = (id: string) => ({ ...attachment(id), createdAt: at("08:00:02") });
+    const generated = (id: string) => ({
+      ...attachment(id),
+      size: 4,
+      kind: "file",
+      mimeType: "text/plain",
+      previewKind: "text",
+      previewUrl: null,
+      sha256: "abc",
+    });
+    const reaction = (agentId: string, messageId: string, emoji: string, actor: unknown) => ({
+      agentId,
+      messageId,
+      emoji,
+      actor,
+      updatedAt: at("08:00:03"),
+    });
+    const base = {
+      messages: [message("m1", { attachments: [attachment("x1"), attachment("x2")] }), message("m2", { sender: { kind: "user" } })],
+      deliveries: [delivery("d1", "m1"), delivery("d2", "m2", { status: "failed", error: "boom", turnId: "t1" })],
+      drafts: [draft("dr1")],
+      generatedAttachments: [generated("g1")],
+      pausedAgentIds: ["a2"],
+      idempotency: { k1: "v1" },
+      reactions: [reaction("a1", "m1", "x", { kind: "user" }), reaction("a1", "m1", "y", { kind: "agent", agentId: "a2" })],
+    };
+    const empty = {
+      messageIds: [] as string[],
+      deliveryIds: [] as string[],
+      draftIds: [] as string[],
+      generatedAttachmentIds: [] as string[],
+      reactionKeys: [] as string[],
+    };
+    const outboxRows = () =>
+      (database.connection.prepare("SELECT id FROM file_deletion_outbox ORDER BY rowid").all() as { id: string }[]).map(
+        (row) => row.id,
+      );
+    /** Runs the TS call, then records the Rust call with the outbox ids TS made. */
+    const recordMailbox = (method: string, params: Record<string, unknown>, run: () => unknown) => {
+      const before = new Set(outboxRows());
+      let result: unknown;
+      try {
+        result = json(run());
+      } catch (error) {
+        result = { error: error instanceof Error ? error.message : String(error) };
+      }
+      const outboxIds = outboxRows().filter((id) => !before.has(id));
+      recorder.steps.push({ kind: "call", method, params: { ...params, outboxIds }, result });
+      return result;
+    };
+    const replace = (time: string, commandId: string, state: unknown, deletions: string[] = []) => {
+      const now = tick(time);
+      return recordMailbox(
+        "db:threads.mailbox.replace",
+        { commandId, state, eventType: "mailbox.updated", fileDeletions: deletions, now },
+        () => database.replaceMailboxState(commandId, state as never, "mailbox.updated", deletions),
+      );
+    };
+    const apply = (
+      time: string,
+      commandId: string,
+      state: unknown,
+      changes: Record<string, string[]>,
+      deletions: string[] = [],
+      writeIdempotency = true,
+    ) => {
+      const now = tick(time);
+      const wire = { ...empty, ...changes };
+      return recordMailbox(
+        "db:threads.mailbox.apply",
+        { commandId, state, changes: wire, eventType: "mailbox.updated", fileDeletions: deletions, writeIdempotency, now },
+        () =>
+          database.applyMailboxChanges(
+            commandId,
+            state as never,
+            {
+              messageIds: new Set(wire.messageIds),
+              deliveryIds: new Set(wire.deliveryIds),
+              draftIds: new Set(wire.draftIds),
+              generatedAttachmentIds: new Set(wire.generatedAttachmentIds),
+              reactionKeys: new Set(wire.reactionKeys),
+            },
+            "mailbox.updated",
+            deletions,
+            writeIdempotency,
+          ),
+      );
+    };
+    const dump = () => recorder.dump(MAILBOX_TABLES);
+    recorder.call("db:threads.mailbox.readState", {}, () => database.readMailboxState());
+    replace("08:01:00", "mb:1", base, ["/files/old.txt"]);
+    dump();
+    recorder.call("db:threads.mailbox.readState", {}, () => database.readMailboxState());
+    replace("08:01:30", "mb:1", base);
+    const reactionKey = (agentId: string, messageId: string, kind: string, actor: string) =>
+      JSON.stringify([agentId, messageId, kind, actor]);
+    const next = {
+      ...base,
+      messages: [
+        message("m1", { text: "changed", attachments: [attachment("x2")] }),
+        message("m3", { replyToMessageId: "m1", attachments: [attachment("x3")] }),
+      ],
+      deliveries: [delivery("d1", "m1", { status: "delivered", turnId: "t2" })],
+      drafts: [],
+      generatedAttachments: [generated("g1"), generated("g2")],
+      pausedAgentIds: [],
+      idempotency: { k1: "v1", k2: "v2" },
+      reactions: [reaction("a1", "m1", "z", { kind: "user" })],
+    };
+    apply(
+      "08:02:00",
+      "mb:2",
+      next,
+      {
+        messageIds: ["m1", "m2", "m3"],
+        deliveryIds: ["d1", "d2"],
+        draftIds: ["dr1"],
+        generatedAttachmentIds: ["g2"],
+        reactionKeys: [reactionKey("a1", "m1", "user", ""), reactionKey("a1", "m1", "agent", "a2")],
+      },
+      ["/files/x2.txt", "/files/x3.txt"],
+    );
+    dump();
+    apply("08:03:00", "mb:3", next, { messageIds: ["m3"] }, [], false);
+    apply("08:03:30", "mb:3", next, { messageIds: ["m3"] });
+    apply("08:04:00", "mb:4", next, { reactionKeys: ["[1]"] });
+    dump();
+    replace("08:05:00", "mb:5", { ...next, messages: [], deliveries: [], reactions: [], generatedAttachments: [] });
+    dump();
+    recorder.call("db:threads.mailbox.readState", {}, () => database.readMailboxState());
+    recorder.call("db:threads.mailbox.pendingFileDeletions", {}, () => database.pendingFileDeletions());
+    const pending = database.pendingFileDeletions();
+    recorder.callEffect("db:threads.mailbox.failFileDeletion", { id: pending[0]?.id, error: "e".repeat(2100) }, () =>
+      database.failFileDeletion(pending[0]?.id ?? "", "e".repeat(2100)),
+    );
+    recorder.callEffect("db:threads.mailbox.completeFileDeletion", { id: pending[1]?.id }, () =>
+      database.completeFileDeletion(pending[1]?.id ?? ""),
+    );
+    dump();
+    return { name: "mailbox", steps: recorder.steps };
+  } finally {
+    vi.useRealTimers();
+    close();
+  }
+}
+
+const HISTORY_TABLES = {
+  provider_history_imports:
+    "SELECT session_id, thread_id, provider, external_session_id, cursor_json, state, created_at, updated_at FROM provider_history_imports ORDER BY session_id",
+  provider_history_turns:
+    "SELECT session_id, turn_id, turn_status, turn_started_at, complete, imported, updated_at FROM provider_history_turns ORDER BY session_id, turn_id",
+  provider_history_staging:
+    "SELECT rowid, session_id, turn_id, item_key, item_index, item_json, imported, updated_at FROM provider_history_staging ORDER BY session_id, turn_id, item_key",
+  projection_thread_messages: WRITER_TABLES.projection_thread_messages,
+  orchestration_events:
+    "SELECT sequence, command_id, aggregate_type, aggregate_id, event_type, CASE WHEN aggregate_type = 'thread' THEN occurred_at END AS occurred_at, payload_json FROM orchestration_events ORDER BY sequence",
+};
+
+async function providerHistoryScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const recorder = new Recorder(database);
+    const at = (time: string) => `2026-09-04T${time}.000Z`;
+    const tick = (time: string) => {
+      vi.setSystemTime(new Date(at(time)));
+      return at(time);
+    };
+    const a1 = agent("a1", "Alpha", { provider: "claude", model: "claude-sonnet-5-5", threadId: "th1" });
+    recorder.callEffect(
+      "db:roster.replace",
+      {
+        commandId: "roster:1",
+        agentsJson: [JSON.stringify(a1)],
+        eventType: "agents.synced",
+        payloadJson: JSON.stringify({ agents: [a1] }),
+      },
+      () => database.replaceAgents("roster:1", [a1] as never, "agents.synced"),
+    );
+    const dump = () => recorder.dump(HISTORY_TABLES);
+    let now = tick("07:00:00");
+    const ph = (op: string, params: Record<string, unknown>, run: () => unknown) =>
+      recorder.call(`db:threads.providerHistory.${op}`, params, run);
+    const step = (time: string) => {
+      now = tick(time);
+      return now;
+    };
+    const session = { sessionId: "s1", threadId: "th1", provider: "claude", externalSessionId: "ext-1" };
+    ph("ensureImport", { ...session, now }, () => database.ensureProviderHistoryImport(session));
+    ph("ensureImport", { ...session, now: step("07:00:01") }, () => database.ensureProviderHistoryImport(session));
+    ph("ensureImport", { ...session, externalSessionId: "ext-2", now: step("07:00:02") }, () =>
+      database.ensureProviderHistoryImport({ ...session, externalSessionId: "ext-2" }),
+    );
+    ph("ensureImport", { ...session, sessionId: "s2", provider: "grok", now: step("07:00:03") }, () =>
+      database.ensureProviderHistoryImport({ ...session, sessionId: "s2", provider: "grok" }),
+    );
+    const stage = (time: string, fragment: Record<string, unknown>, cursor?: unknown, sessionId = "s1") => {
+      const now = step(time);
+      const params: Record<string, unknown> = { sessionId, fragment, now, cursorGiven: cursor !== undefined };
+      if (cursor !== undefined) params.cursor = cursor;
+      return ph("stageFragment", params, () =>
+        database.stageProviderHistoryFragment({ sessionId, fragment: fragment as never, cursor }),
+      );
+    };
+    stage("07:01:00", { turnId: "t1", status: "running", startedAt: 1000, complete: false, items: [
+      { type: "userMessage", id: "i1", text: "hi", content: [{ type: "text", text: "hi" }], extra: { a: 1 } },
+      { type: "agentMessage", text: "hel" },
+      { type: "reasoning", id: "r1", summary: ["a", "b"], content: ["c"] },
+    ] }, { page: 1 });
+    stage("07:01:01", { turnId: "t1", complete: false, items: [
+      { type: "userMessage", id: "i1", text: "hi", content: [{ type: "text", text: "hi" }], extra: { a: 1 } },
+      { type: "agentMessage", text: "hel" },
+      { type: "reasoning", id: "r1", summary: ["a", "b"], content: ["c"] },
+    ] });
+    stage("07:01:02", { turnId: "t1", complete: false, items: [
+      { type: "agentMessage", id: "i2", text: "hel" },
+      { type: "agentMessage", id: "i2", text: "hello" },
+      { type: "agentMessage", id: "i2", text: "lo" },
+      { type: "agentMessage", id: "i2", text: "xyz" },
+    ] }, null);
+    stage("07:01:03", { turnId: "t1", itemOffset: 10, complete: true, status: "completed", items: [
+      { type: "tool", id: "i3", name: "bash", arguments: { cmd: "ls" }, result: null, clientId: null, toolKind: "shell", status: "ok", phase: "final_answer" },
+    ] });
+    stage("07:01:04", { turnId: "t1", complete: true, items: [{ type: "bad", id: null, status: 7 }] });
+    stage("07:01:05", { turnId: "t1", complete: true, items: [{ id: "nt" }] });
+    stage("07:01:06", { turnId: "t2", complete: false, items: [{ type: "agentMessage", id: "j1", text: "later", content: "oops" }] });
+    stage("07:01:07", { turnId: "t3", startedAt: 1000, complete: true, items: [{ type: "agentMessage", text: "third" }] }, { page: 2 });
+    stage("07:01:08", { turnId: "t4", startedAt: 2500.5, complete: true, items: [] });
+    stage("07:01:09", { turnId: "t1", items: [] }, undefined, "ghost");
+    dump();
+    for (const input of [{}, { limit: 2 }, { limit: 1 }, { limit: 0 }, { limit: 1000 }])
+      ph("readStagedTurnPage", { sessionId: "s1", ...input }, () => database.stagedProviderHistoryTurnPage("s1", input));
+    ph("readStagedTurnPage", { sessionId: "s1", limit: 1, after: { startedAt: 1000, turnId: "t3" } }, () =>
+      database.stagedProviderHistoryTurnPage("s1", { limit: 1, after: { startedAt: 1000, turnId: "t3" } }),
+    );
+    ph("readStagedTurnPage", { sessionId: "s1", after: { startedAt: null, turnId: "t9" } }, () =>
+      database.stagedProviderHistoryTurnPage("s1", { after: { startedAt: null, turnId: "t9" } }),
+    );
+    for (const input of [
+      { sessionId: "s1", turnId: "t1" },
+      { sessionId: "s1", turnId: "t1", afterIndex: 1, limit: 2 },
+      { sessionId: "s1", turnId: "t1", pendingOnly: true },
+      { sessionId: "s1", turnId: "t2" },
+    ])
+      ph("readStagedItems", input, () => database.stagedProviderHistoryItems(input));
+    ph("readImport", { sessionId: "s1" }, () => database.providerHistoryImport("s1"));
+    ph("readImport", { sessionId: "none" }, () => database.providerHistoryImport("none"));
+    dump();
+    ph("markTurnImported", { sessionId: "s1", turnId: "t3", now: step("07:02:01") }, () =>
+      database.markProviderHistoryTurnImported("s1", "t3"),
+    );
+    // importProviderHistoryMessages: one transaction of writer upserts and progress marks.
+    const importMessages = (
+      time: string,
+      turnId: string,
+      messages: Record<string, unknown>[],
+      progress: Record<string, unknown>,
+    ) => {
+      const now = step(time);
+      const eventsBefore = (
+        database.connection.prepare("SELECT COALESCE(MAX(sequence), 0) AS n FROM orchestration_events").get() as {
+          n: number;
+        }
+      ).n;
+      const activitiesBefore = (
+        database.connection.prepare("SELECT COALESCE(MAX(rowid), 0) AS n FROM projection_thread_activities").get() as {
+          n: number;
+        }
+      ).n;
+      let result: unknown = "<ignore>";
+      try {
+        database.importProviderHistoryMessages({
+          sessionId: "s1",
+          turnId,
+          agentId: "a1",
+          threadId: "th1",
+          messages: messages as never,
+          detail: { why: "import" },
+          ...(progress as { complete: boolean }),
+        });
+      } catch (error) {
+        result = { error: (error as Error).message };
+      }
+      const commands = (
+        database.connection
+          .prepare("SELECT command_id FROM orchestration_events WHERE sequence > ? ORDER BY sequence")
+          .all(eventsBefore) as { command_id: string }[]
+      ).map((row) => row.command_id);
+      const activities = (
+        database.connection
+          .prepare("SELECT activity_id FROM projection_thread_activities WHERE rowid > ? ORDER BY rowid")
+          .all(activitiesBefore) as { activity_id: string }[]
+      ).map((row) => row.activity_id);
+      recorder.steps.push({
+        kind: "call",
+        method: "db:threads.providerHistory.importMessages",
+        params: {
+          sessionId: "s1",
+          turnId,
+          ...progress,
+          now,
+          upserts: messages.map((message, index) => ({
+            agentId: "a1",
+            threadId: "th1",
+            message,
+            eventType: "provider-history.message-imported",
+            detail: { why: "import" },
+            commandId: commands[index] ?? `missing:${index}`,
+            activityId: activities[index] ?? `missing:${index}`,
+            now,
+          })),
+        },
+        result,
+      });
+    };
+    const imported = (id: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      text: `imported ${id}`,
+      createdAt: at("07:05:00"),
+      author: "assistant",
+      status: "completed",
+      turnId: "t2",
+      ...extra,
+    });
+    importMessages("07:02:30", "t1", [imported("h0")], { throughItemIndex: 1, complete: true, compact: true });
+    importMessages("07:02:31", "t3", [], { complete: true, compact: true });
+    importMessages("07:02:32", "t1", [imported("hx")], { throughItemIndex: -1, complete: false });
+    dump();
+    ph("readStagedItems", { sessionId: "s1", turnId: "t1" }, () => database.stagedProviderHistoryItems({ sessionId: "s1", turnId: "t1" }));
+    stage("07:03:00", { turnId: "t1", itemOffset: 10, complete: true, status: "completed", items: [
+      { type: "tool", id: "i3", name: "bash", arguments: { cmd: "ls" }, result: null, clientId: null, toolKind: "shell", status: "ok", phase: "final_answer" },
+    ] });
+    stage("07:03:01", { turnId: "t1", complete: true, items: [{ type: "agentMessage", id: "i2", text: "xyz changed" }] });
+    dump();
+    let after = 0;
+    for (let round = 0; round < 4; round += 1) {
+      const batch = database.compactImportedProviderHistory(after);
+      recorder.steps.push({
+        kind: "call",
+        method: "db:threads.providerHistory.compactImportedItems",
+        params: { afterRowId: after },
+        result: json(batch),
+      });
+      if (batch.lastRowId === null) break;
+      after = batch.lastRowId;
+    }
+    dump();
+    ph("dropCompactedItems", { sessionId: "s1", turnId: "t3" }, () => database.dropCompactedProviderHistoryItems("s1", "t3"));
+    ph("markImportState", { sessionId: "s1", state: "complete", now: step("07:04:00") }, () =>
+      database.markProviderHistoryImportState("s1", "complete"),
+    );
+    ph("markImportState", { sessionId: "s1", state: "failed", cursorGiven: true, cursor: { x: [1, 2] }, now: step("07:04:01") }, () =>
+      database.markProviderHistoryImportState("s1", "failed", { x: [1, 2] }),
+    );
+    ph("markImportState", { sessionId: "ghost", state: "failed", now: step("07:04:02") }, () =>
+      database.markProviderHistoryImportState("ghost", "failed"),
+    );
+    dump();
+
+    importMessages("07:05:00", "t2", [imported("h1"), imported("h2", { text: "two" })], { throughItemIndex: 0, complete: true });
+    dump();
+    return { name: "provider-history", steps: recorder.steps };
+  } finally {
+    vi.useRealTimers();
+    close();
+  }
+}
+
 async function build(): Promise<Scenario[]> {
   return [
     await memoryScenario(),
@@ -2046,6 +2463,8 @@ async function build(): Promise<Scenario[]> {
     await threadMiscScenario(),
     await writerScenario(),
     await queriesScenario(),
+    await mailboxScenario(),
+    await providerHistoryScenario(),
   ];
 }
 
