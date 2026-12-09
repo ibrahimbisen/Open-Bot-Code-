@@ -252,6 +252,38 @@ pub const METHODS: &[&str] = &[
     "db:agentstate.waits.forRoutineRun",
     "db:agentstate.waits.markWoken",
     "db:agentstate.waits.wokenBy",
+    "db:agentstate.threads.task",
+    "db:agentstate.threads.threadForRoutine",
+    "db:agentstate.threads.taskForThread",
+    "db:agentstate.threads.list",
+    "db:agentstate.threads.archivedPage",
+    "db:agentstate.threads.recent",
+    "db:agentstate.threads.executionThreads",
+    "db:agentstate.threads.openExecutionThreads",
+    "db:agentstate.threads.openTaskIds",
+    "db:agentstate.threads.taskIdsForAgent",
+    "db:agentstate.threads.threadIdsForAgent",
+    "db:agentstate.threads.titles",
+    "db:agentstate.threads.branchFor",
+    "db:agentstate.threads.branchSource",
+    "db:agentstate.threads.branch",
+    "db:agentstate.threads.create",
+    "db:agentstate.threads.rename",
+    "db:agentstate.threads.setOutcome",
+    "db:agentstate.threads.setError",
+    "db:agentstate.threads.touch",
+    "db:agentstate.threads.close",
+    "db:agentstate.threads.park",
+    "db:agentstate.threads.reopen",
+    "db:agentstate.threads.delete",
+    "db:agentstate.threads.deleteForAgent",
+    "db:messaging.q",
+    "db:messaging.replaceAllowedRoles",
+    "db:messaging.savePings",
+    "db:messaging.ensureLink",
+    "db:messaging.deleteForAgent",
+    "db:messaging.historyRecent",
+    "db:messaging.historyTrimFiles",
 ];
 
 /// The areas of `codebot.db` that can move to Rust one at a time. Each has its own switch
@@ -268,6 +300,7 @@ pub struct Areas {
     pub channels: bool,
     pub agentstate: bool,
     pub browser: bool,
+    pub messaging: bool,
 }
 
 fn flag_on(value: Option<String>) -> bool {
@@ -275,7 +308,7 @@ fn flag_on(value: Option<String>) -> bool {
 }
 
 impl Areas {
-    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true, routines: true, mcp: true, workflows: true, channels: true, agentstate: true, browser: true };
+    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true, routines: true, mcp: true, workflows: true, channels: true, agentstate: true, browser: true, messaging: true };
 
     pub fn from_env() -> Self {
         let read = |name: &str| flag_on(std::env::var(name).ok());
@@ -290,11 +323,12 @@ impl Areas {
             channels: read("CODEBOT_RUST_DB_CHANNELS"),
             agentstate: read("CODEBOT_RUST_DB_AGENTSTATE"),
             browser: read("CODEBOT_RUST_DB_BROWSER"),
+            messaging: read("CODEBOT_RUST_DB_MESSAGING"),
         }
     }
 
     pub fn any(&self) -> bool {
-        self.memory || self.roster || self.usage || self.threads || self.routines || self.mcp || self.workflows || self.channels || self.agentstate || self.browser
+        self.memory || self.roster || self.usage || self.threads || self.routines || self.mcp || self.workflows || self.channels || self.agentstate || self.browser || self.messaging
     }
 
     pub fn allows(&self, method: &str) -> bool {
@@ -309,6 +343,7 @@ impl Areas {
             Some("channels") => self.channels,
             Some("agentstate") => self.agentstate,
             Some("browser") => self.browser,
+            Some("messaging") => self.messaging,
             _ => method == "db:init",
         }
     }
@@ -459,6 +494,7 @@ impl MainDb {
             Some(("agentstate", op)) => crate::agent_state::call(db, op, input).map_err(EndpointError::from),
             Some(("mcp", op)) => crate::mcp::call(db, op, input).map_err(EndpointError::from),
             Some(("browser", op)) => crate::browser::call(db, op, input).map_err(EndpointError::from),
+            Some(("messaging", op)) => crate::messaging::call(db, op, input).map_err(EndpointError::from),
             _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method {method}"), reason: None }),
         }
     }
