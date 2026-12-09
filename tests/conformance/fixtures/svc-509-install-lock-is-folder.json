@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "name": "install-lock-is-folder",
+  "method": "services:skills.installState",
+  "params": {
+    "provider": "claude",
+    "reads": [".claude/skills"],
+    "cliName": "Claude Code",
+    "allFolders": [
+      ".agents/skills",
+      ".claude/skills",
+      ".opencode/skills",
+      ".gemini/skills",
+      ".cursor/skills",
+      ".cline/skills",
+      ".clinerules/skills",
+      ".kimi/skills",
+      ".codex/skills",
+      ".devin/skills",
+      ".github/skills",
+      ".vibe/skills"
+    ],
+    "files": { "ws/.codebot/skills-lock.json/x": "1" },
+    "links": {},
+    "ops": [{ "op": "list" }]
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [{ "error": "EISDIR: illegal operation on a directory, read" }],
+      "tree": {
+        "ws/": "",
+        "ws/.codebot/": "",
+        "ws/.codebot/skills-lock.json/": "",
+        "ws/.codebot/skills-lock.json/x": "1"
+      }
+    }
+  },
+  "events": []
+}

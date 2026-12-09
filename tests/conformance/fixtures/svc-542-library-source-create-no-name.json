@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "name": "library-source-create-no-name",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": { "ws/skills/bad/SKILL.md": "---\ndescription: Only this.\n---\nBody\n" },
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills/bad" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [{ "error": "SKILL.md needs a valid name and description." }],
+      "tree": {
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/bad/": "",
+        "ws/skills/bad/SKILL.md": "---\ndescription: Only this.\n---\nBody\n"
+      }
+    }
+  },
+  "events": []
+}

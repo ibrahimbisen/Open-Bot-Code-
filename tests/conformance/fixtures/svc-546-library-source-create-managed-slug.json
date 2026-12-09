@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "name": "library-source-create-managed-slug",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": { "ws/skills/m/SKILL.md": "---\nname: codebot-data\ndescription: No.\n---\n\n# Body\nDo it.\n" },
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills/m" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        { "error": "OpenBot Code gives every agent its own codebot-data skill. Give this skill a different name." }
+      ],
+      "tree": {
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/m/": "",
+        "ws/skills/m/SKILL.md": "---\nname: codebot-data\ndescription: No.\n---\n\n# Body\nDo it.\n"
+      }
+    }
+  },
+  "events": []
+}

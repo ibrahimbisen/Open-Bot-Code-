@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "name": "library-source-create-valid-yaml-untouched",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": { "ws/skills/q/SKILL.md": "---\nname: Plain Skill\ndescription: \"Has: colon\"\n---\nBody\n" },
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills/q" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": {
+            "name": "Plain Skill",
+            "description": "Has: colon",
+            "slug": "plain-skill",
+            "files": ["SKILL.md"],
+            "id": "local-skill-76822f91-bd10-45eb-9928-efc9efded26b",
+            "version": 1,
+            "versionId": "1",
+            "category": "other",
+            "creatorName": "Local",
+            "installs": 0,
+            "featured": false,
+            "iconUrl": null,
+            "updatedAt": "<time>",
+            "bundleSha256": "<sha>",
+            "instructions": "Body"
+          }
+        }
+      ],
+      "tree": {
+        "library/": "",
+        "library/local-skill-76822f91-bd10-45eb-9928-efc9efded26b/": "",
+        "library/local-skill-76822f91-bd10-45eb-9928-efc9efded26b/1/": "",
+        "library/local-skill-76822f91-bd10-45eb-9928-efc9efded26b/1/bundle.zip": "zip:a638ff2f667f87c786c8380e8144a5a1b4f16838410fd3ad58c5117b248319c5",
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/q/": "",
+        "ws/skills/q/SKILL.md": "---\nname: Plain Skill\ndescription: \"Has: colon\"\n---\nBody\n"
+      }
+    }
+  },
+  "events": []
+}

@@ -1,0 +1,82 @@
+{
+  "format": 1,
+  "name": "library-source-revise-quotes-colon",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": {
+        "b64": "UEsDBBQAAAAIAHwAiV11p/wjRAAAAEQAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSCCzNL0lNUQjOzszJ4UpJLU4uyiwoyczPs1IIyEnMzFMozy9KKdbjAmngUlZwyk+p5HLJV8gs0eMCAFBLAQIUABQAAAAIAHwAiV11p/wjRAAAAEQAAAAIAAAAAAAAAAAAAAAAAAAAAABTS0lMTC5tZFBLBQYAAAAAAQABADYAAABqAAAAAAA="
+      },
+      "ws/skills/q/SKILL.md": "---\nname: Quoted Skill\ndescription: Use this when: asked\n---\nBody\n"
+    },
+    "links": {},
+    "ops": [
+      {
+        "op": "reviseSource",
+        "id": "local-skill-00000000-0000-4000-8000-000000000001",
+        "expected": 1,
+        "source": "skills/q"
+      },
+      { "op": "get", "id": "local-skill-00000000-0000-4000-8000-000000000001" }
+    ],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": {
+            "name": "Quoted Skill",
+            "description": "Use this when: asked",
+            "slug": "quoted-skill",
+            "files": ["SKILL.md"],
+            "id": "local-skill-00000000-0000-4000-8000-000000000001",
+            "version": 2,
+            "versionId": "2",
+            "category": "other",
+            "creatorName": "Local",
+            "installs": 0,
+            "featured": false,
+            "iconUrl": null,
+            "updatedAt": "<time>",
+            "bundleSha256": "<sha>",
+            "instructions": "Body"
+          }
+        },
+        {
+          "ok": {
+            "name": "Quoted Skill",
+            "description": "Use this when: asked",
+            "slug": "quoted-skill",
+            "files": ["SKILL.md"],
+            "id": "local-skill-00000000-0000-4000-8000-000000000001",
+            "version": 2,
+            "versionId": "2",
+            "category": "other",
+            "creatorName": "Local",
+            "installs": 0,
+            "featured": false,
+            "iconUrl": null,
+            "updatedAt": "<time>",
+            "bundleSha256": "<sha>",
+            "instructions": "Body"
+          }
+        }
+      ],
+      "tree": {
+        "library/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": "zip:b17f3074e66c614eb36a4e3523a43d27b96dac0385b645d9611872658084c3bd",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/2/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/2/bundle.zip": "zip:88dee6df39ad80700fa683b19016d9aa0cff21e0b059b161ce33a4266568d633",
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/q/": "",
+        "ws/skills/q/SKILL.md": "---\nname: Quoted Skill\ndescription: Use this when: asked\n---\nBody\n"
+      }
+    }
+  },
+  "events": []
+}

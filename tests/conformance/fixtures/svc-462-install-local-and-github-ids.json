@@ -1,0 +1,85 @@
+{
+  "format": 1,
+  "name": "install-local-and-github-ids",
+  "method": "services:skills.installState",
+  "params": {
+    "provider": "claude",
+    "reads": [".claude/skills"],
+    "cliName": "Claude Code",
+    "allFolders": [
+      ".agents/skills",
+      ".claude/skills",
+      ".opencode/skills",
+      ".gemini/skills",
+      ".cursor/skills",
+      ".cline/skills",
+      ".clinerules/skills",
+      ".kimi/skills",
+      ".codex/skills",
+      ".devin/skills",
+      ".github/skills",
+      ".vibe/skills"
+    ],
+    "files": {
+      "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"local-skill-00000000-0000-4000-8000-000000000001\": {\n      \"skillId\": \"local-skill-00000000-0000-4000-8000-000000000001\",\n      \"slug\": \"local-one\",\n      \"name\": \"local one\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-local-one\",\n      \"files\": {\n        \"SKILL.md\": \"d2824aff1988be3c07af30c12d7b2eda8215af630fc8a8a22f9785396ab4c311\"\n      }\n    },\n    \"github:owner/repo@abc:skills/remote-one\": {\n      \"skillId\": \"github:owner/repo@abc:skills/remote-one\",\n      \"slug\": \"remote-one\",\n      \"name\": \"remote one\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-remote-one\",\n      \"files\": {\n        \"SKILL.md\": \"d2824aff1988be3c07af30c12d7b2eda8215af630fc8a8a22f9785396ab4c311\"\n      }\n    }\n  }\n}",
+      "ws/.agents/skills/local-one/SKILL.md": "---\nname: Local One\ndescription: Local.\n---\n\n# Body\nDo it.\n",
+      "ws/.claude/skills/local-one/SKILL.md": "---\nname: Local One\ndescription: Local.\n---\n\n# Body\nDo it.\n",
+      "ws/.agents/skills/remote-one/SKILL.md": "---\nname: Local One\ndescription: Local.\n---\n\n# Body\nDo it.\n",
+      "ws/.claude/skills/remote-one/SKILL.md": "---\nname: Local One\ndescription: Local.\n---\n\n# Body\nDo it.\n"
+    },
+    "links": {},
+    "ops": [{ "op": "list" }],
+    "available": { "local-skill-00000000-0000-4000-8000-000000000001": 5, "github:owner/repo@abc:skills/remote-one": 5 }
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": [
+            {
+              "skillId": "local-skill-00000000-0000-4000-8000-000000000001",
+              "slug": "local-one",
+              "name": "local one",
+              "installedVersion": 1,
+              "availableVersion": 1,
+              "state": "installed",
+              "enabled": true,
+              "origin": "local",
+              "description": "Local."
+            },
+            {
+              "skillId": "github:owner/repo@abc:skills/remote-one",
+              "slug": "remote-one",
+              "name": "remote one",
+              "installedVersion": 1,
+              "availableVersion": 1,
+              "state": "installed",
+              "enabled": true,
+              "origin": "marketplace",
+              "description": "Local."
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "ws/": "",
+        "ws/.agents/": "",
+        "ws/.agents/skills/": "",
+        "ws/.agents/skills/local-one/": "",
+        "ws/.agents/skills/local-one/SKILL.md": "---\nname: Local One\ndescription: Local.\n---\n\n# Body\nDo it.\n",
+        "ws/.agents/skills/remote-one/": "",
+        "ws/.agents/skills/remote-one/SKILL.md": "---\nname: Local One\ndescription: Local.\n---\n\n# Body\nDo it.\n",
+        "ws/.claude/": "",
+        "ws/.claude/skills/": "",
+        "ws/.claude/skills/local-one/": "",
+        "ws/.claude/skills/local-one/SKILL.md": "---\nname: Local One\ndescription: Local.\n---\n\n# Body\nDo it.\n",
+        "ws/.claude/skills/remote-one/": "",
+        "ws/.claude/skills/remote-one/SKILL.md": "---\nname: Local One\ndescription: Local.\n---\n\n# Body\nDo it.\n",
+        "ws/.codebot/": "",
+        "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"local-skill-00000000-0000-4000-8000-000000000001\": {\n      \"skillId\": \"local-skill-00000000-0000-4000-8000-000000000001\",\n      \"slug\": \"local-one\",\n      \"name\": \"local one\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-local-one\",\n      \"files\": {\n        \"SKILL.md\": \"d2824aff1988be3c07af30c12d7b2eda8215af630fc8a8a22f9785396ab4c311\"\n      }\n    },\n    \"github:owner/repo@abc:skills/remote-one\": {\n      \"skillId\": \"github:owner/repo@abc:skills/remote-one\",\n      \"slug\": \"remote-one\",\n      \"name\": \"remote one\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-remote-one\",\n      \"files\": {\n        \"SKILL.md\": \"d2824aff1988be3c07af30c12d7b2eda8215af630fc8a8a22f9785396ab4c311\"\n      }\n    }\n  }\n}"
+      }
+    }
+  },
+  "events": []
+}

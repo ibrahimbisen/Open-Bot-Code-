@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "name": "models-parsers-lmstudio-ok",
+  "method": "services:models.parsers",
+  "params": {
+    "which": "lmStudio",
+    "body": "{\"data\":[{\"id\":\"a\",\"state\":\"loaded\"},{\"id\":\"b\",\"state\":\"not-loaded\"}]}"
+  },
+  "source": "sample",
+  "events": [],
+  "outcome": {
+    "result": { "available": 2, "loaded": [{ "name": "a", "sizeBytes": null, "vramBytes": null, "expiresAt": null }] }
+  }
+}

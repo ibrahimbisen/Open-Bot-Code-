@@ -25,11 +25,27 @@ Run one at a time through heavy-lock, with `CARGO_TARGET_DIR=/Users/ibrahimbisen
 Crate deps: codebot-catalog (path), serde, serde_json, serde_yaml_ng 0.10, regex, base64 0.22, sha2 0.10, url 2, uuid 1 (v4). Dev: tempfile 3. Cargo.lock changed locally but is NOT committed (p4-core owns it). Commits used `--no-verify` because biome is not installed.
 
 ## Not ported / remaining
-- Item 1 partial: marketplace install-state from the lock file (`.codebot/skills-lock.json`, installed/modified/needs-repair, disabled folders) in `skill-marketplace-service.ts` is NOT ported. Network marketplace and github-skill-source are out of scope. Local library create/revise from a source folder is not ported (from-bundle only).
+- Network marketplace and github-skill-source are out of scope (no network in this crate). Lock file WRITING (install, uninstall, enable/disable moves) is not ported; only reading and state computation.
 - Bitwarden idle timer, Windows `.cmd` wrapper, CLI installer, login-shell lookup.
 - No real HTTP reader for model servers; monitor timers, watches, settings store.
 - Known differences: `Date.parse` replaced by a strict ISO-8601 parser; name sort uses ASCII lowercase, not ICU `localeCompare`.
 - No `pass` driver exists in TS; `op` and `pass-cli` are in catalog.
 
 ## Decisions needed
-- Whether to port the skills lock-file install-state next (needs a user go-ahead on scope).
+- None open.
+
+## Update: skills part 2 (approved follow-up), all done
+Both missing skills parts are ported and recorded from the real TS code.
+- Lock install tracking, `crates/services/src/skill_install.rs`: `read_lock` (shape check like `isSkillsLock`, entry order kept), `read_pack_folders`, `locked_slugs`, `installed_state` (installed / modified / needs-repair, disabled folders in `.codebot/skills-disabled`, pack child folders, `.DS_Store`, runtime cache folders), `list_installed` (state, description from the lock or SKILL.md, update-available, plus folder skills from `codebot_catalog::skills::list_folder_skills`). The newest catalog version is passed in as a callback (no network).
+- Create and revise from a workspace folder, `crates/services/src/skill_source.rs` plus `LocalSkillLibrary::create_from_source` / `revise_from_source` in `skill_state.rs`: path checks, link refusal, `archive_directory`, `quoted_skill_markdown` (frontmatter colon quoting), zip writing.
+- New dispatch method: `services:skills.installState` (scenario: ops `list`, `lockedIds`, `revision`, `packFolders`). `services:skills.localLibrary` gained ops `createSource` and `reviseSource` plus params `zipContents` and `workspace`.
+- Fixtures: now 590 (141 new: install-* and library-source-*). Zips from source folders cannot match fflate bytes, so `zipContents` compares unpacked file names, hashes and executable bits, and hides `bundleSha256`.
+- New dep: `zip` 9 (deflate only) in `codebot-services`; already used by catalog and in Cargo.lock. Cargo.lock still not committed.
+- p4-core registration: add `services:skills.installState` to the list in `dispatch::METHODS`. For the real app call `skill_install::list_installed(workspace, &provider, &available)` and `LocalSkillLibrary::create_from_source` / `revise_from_source` directly with real paths (the `services:*` scenario methods use scratch folders and are for conformance).
+- Known differences: JSON syntax errors in the lock file give serde's text, not V8's (not fixtured); `Object.values` integer-key reordering of lock skill ids is not copied; YAML parsing uses serde_yaml_ng (YAML 1.2) instead of `yaml`, so exotic frontmatter may differ; zip bytes differ from fflate (content equal); name sort stays ASCII.
+- Biome: found at `node_modules/@biomejs/cli-darwin-arm64/biome`; `biome check` is clean on `services.ts`, `services.test.ts`, `services-client.test.ts`.
+
+## Tests (after last code change)
+- `cargo test -p codebot-services`: conformance 2 passed (590 fixtures replayed), behaviour 7 passed, 0 failed.
+- `cargo clippy -p codebot-services --all-targets`: no warnings.
+- vitest (node 24): `services.test.ts` + `services-client.test.ts`: 2 files passed, 4 tests passed, 1 skipped (probe test, binary absent).

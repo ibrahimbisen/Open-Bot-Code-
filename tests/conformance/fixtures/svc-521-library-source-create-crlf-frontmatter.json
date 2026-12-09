@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "name": "library-source-create-crlf-frontmatter",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": { "ws/skills/q/SKILL.md": "---\r\nname: Crlf Skill\r\ndescription: Windows: words\r\n---\r\nBody\r\n" },
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills/q" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": {
+            "name": "Crlf Skill",
+            "description": "Windows: words",
+            "slug": "crlf-skill",
+            "files": ["SKILL.md"],
+            "id": "local-skill-3309108b-a361-454a-9e9f-670513a5b15e",
+            "version": 1,
+            "versionId": "1",
+            "category": "other",
+            "creatorName": "Local",
+            "installs": 0,
+            "featured": false,
+            "iconUrl": null,
+            "updatedAt": "<time>",
+            "bundleSha256": "<sha>",
+            "instructions": "Body"
+          }
+        }
+      ],
+      "tree": {
+        "library/": "",
+        "library/local-skill-3309108b-a361-454a-9e9f-670513a5b15e/": "",
+        "library/local-skill-3309108b-a361-454a-9e9f-670513a5b15e/1/": "",
+        "library/local-skill-3309108b-a361-454a-9e9f-670513a5b15e/1/bundle.zip": "zip:87d3757b2f4104bc6802226fd2b9366acb6f2c63a227c645c8bf94fb707c1914",
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/q/": "",
+        "ws/skills/q/SKILL.md": "---\r\nname: Crlf Skill\r\ndescription: Windows: words\r\n---\r\nBody\r\n"
+      }
+    }
+  },
+  "events": []
+}

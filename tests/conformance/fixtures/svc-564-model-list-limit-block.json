@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "name": "model-list-limit-block",
+  "method": "services:models.parseModelList",
+  "params": { "entries": [{ "id": "a", "limit": { "context": 200000, "output": 8000 } }] },
+  "source": "recorded",
+  "outcome": { "result": [{ "id": "a", "contextWindow": 200000, "maxOutput": 8000 }] },
+  "events": []
+}

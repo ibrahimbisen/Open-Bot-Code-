@@ -1,0 +1,79 @@
+{
+  "format": 1,
+  "name": "install-local-skill-newer-revision-in-library",
+  "method": "services:skills.installState",
+  "params": {
+    "provider": "claude",
+    "reads": [".claude/skills"],
+    "cliName": "Claude Code",
+    "allFolders": [
+      ".agents/skills",
+      ".claude/skills",
+      ".opencode/skills",
+      ".gemini/skills",
+      ".cursor/skills",
+      ".cline/skills",
+      ".clinerules/skills",
+      ".kimi/skills",
+      ".codex/skills",
+      ".devin/skills",
+      ".github/skills",
+      ".vibe/skills"
+    ],
+    "files": {
+      "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"local-skill-00000000-0000-4000-8000-000000000001\": {\n      \"skillId\": \"local-skill-00000000-0000-4000-8000-000000000001\",\n      \"slug\": \"weekly-report\",\n      \"name\": \"weekly report\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-weekly-report\",\n      \"files\": {\n        \"SKILL.md\": \"e9821c91bd2044b789ee449674058c607fc6787da1cd1dd0ffd6aefa6287e6fb\"\n      }\n    }\n  }\n}",
+      "ws/.agents/skills/weekly-report/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+      "ws/.claude/skills/weekly-report/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+      "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": {
+        "b64": "UEsDBBQAAAAIAHwAiV295V6fSAAAAFIAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSCE9Nzc6pVAhKLcgvKuFKSS1OLsosKMnMzwNKFWWWpBYrlGSkKpRDVBWBVelxgbRzKSs45adUcrnkK2QChQBQSwECFAAUAAAACAB8AIldveVen0gAAABSAAAACAAAAAAAAAAAAAAAAAAAAAAAU0tJTEwubWRQSwUGAAAAAAEAAQA2AAAAbgAAAAAA"
+      },
+      "library/local-skill-00000000-0000-4000-8000-000000000001/3/bundle.zip": {
+        "b64": "UEsDBBQAAAAIAHwAiV22LKNeUQAAAFkAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSCE9Nzc6pVAhKLcgvKuFKSS1OLsosKMnMzwNKFWWWpBYrlGSkKpRDVBWBVSkkpZaUpBbpcYFM4VJWcMpPqeRyyVfILNHjAgBQSwECFAAUAAAACAB8AIldtiyjXlEAAABZAAAACAAAAAAAAAAAAAAAAAAAAAAAU0tJTEwubWRQSwUGAAAAAAEAAQA2AAAAdwAAAAAA"
+      }
+    },
+    "links": {},
+    "ops": [{ "op": "list" }]
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": [
+            {
+              "skillId": "local-skill-00000000-0000-4000-8000-000000000001",
+              "slug": "weekly-report",
+              "name": "weekly report",
+              "installedVersion": 1,
+              "availableVersion": 3,
+              "state": "update-available",
+              "enabled": true,
+              "origin": "local",
+              "description": "Writes the weekly report."
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "library/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": "sha256:e5038740af75321793365f4063f9532c1818d73284cae7b03b65720e8e2cb727",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/3/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/3/bundle.zip": "sha256:ac155df8e2751871a5597b847326aeba41c05acf06e281d295fc1fbf79260fd7",
+        "ws/": "",
+        "ws/.agents/": "",
+        "ws/.agents/skills/": "",
+        "ws/.agents/skills/weekly-report/": "",
+        "ws/.agents/skills/weekly-report/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+        "ws/.claude/": "",
+        "ws/.claude/skills/": "",
+        "ws/.claude/skills/weekly-report/": "",
+        "ws/.claude/skills/weekly-report/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+        "ws/.codebot/": "",
+        "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"local-skill-00000000-0000-4000-8000-000000000001\": {\n      \"skillId\": \"local-skill-00000000-0000-4000-8000-000000000001\",\n      \"slug\": \"weekly-report\",\n      \"name\": \"weekly report\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-weekly-report\",\n      \"files\": {\n        \"SKILL.md\": \"e9821c91bd2044b789ee449674058c607fc6787da1cd1dd0ffd6aefa6287e6fb\"\n      }\n    }\n  }\n}"
+      }
+    }
+  },
+  "events": []
+}

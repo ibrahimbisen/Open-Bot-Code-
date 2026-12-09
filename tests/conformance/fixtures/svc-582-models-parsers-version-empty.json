@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "name": "models-parsers-version-empty",
+  "method": "services:models.parsers",
+  "params": { "which": "version", "body": "{\"version\":\"   \"}" },
+  "source": "sample",
+  "events": [],
+  "outcome": { "result": null }
+}

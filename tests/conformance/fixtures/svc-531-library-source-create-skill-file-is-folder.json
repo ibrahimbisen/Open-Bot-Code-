@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "name": "library-source-create-skill-file-is-folder",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": { "ws/skills/odd/SKILL.md/x": "1" },
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills/odd" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [{ "error": "The skill folder needs SKILL.md at its root." }],
+      "tree": {
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/odd/": "",
+        "ws/skills/odd/SKILL.md/": "",
+        "ws/skills/odd/SKILL.md/x": "1"
+      }
+    }
+  },
+  "events": []
+}

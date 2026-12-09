@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "name": "library-source-create-double-slash-source",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+      "ws/skills/weekly/notes/a.txt": "a\n"
+    },
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills//weekly" }, { "op": "createSource", "source": "skills/weekly/" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        { "error": "Use a relative skill folder inside the current agent workspace." },
+        { "error": "Use a relative skill folder inside the current agent workspace." }
+      ],
+      "tree": {
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/weekly/": "",
+        "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+        "ws/skills/weekly/notes/": "",
+        "ws/skills/weekly/notes/a.txt": "a\n"
+      }
+    }
+  },
+  "events": []
+}

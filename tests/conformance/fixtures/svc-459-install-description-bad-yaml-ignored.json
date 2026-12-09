@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "name": "install-description-bad-yaml-ignored",
+  "method": "services:skills.installState",
+  "params": {
+    "provider": "claude",
+    "reads": [".claude/skills"],
+    "cliName": "Claude Code",
+    "allFolders": [
+      ".agents/skills",
+      ".claude/skills",
+      ".opencode/skills",
+      ".gemini/skills",
+      ".cursor/skills",
+      ".cline/skills",
+      ".clinerules/skills",
+      ".kimi/skills",
+      ".codex/skills",
+      ".devin/skills",
+      ".github/skills",
+      ".vibe/skills"
+    ],
+    "files": {
+      "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"skill-bad\": {\n      \"skillId\": \"skill-bad\",\n      \"slug\": \"bad\",\n      \"name\": \"bad\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-bad\",\n      \"files\": {\n        \"SKILL.md\": \"ca6e5c60caff5b0fe4ad63a4b078ebba7eb40ff0a4c6b7c407f33ae40dabd5ae\"\n      }\n    }\n  }\n}",
+      "ws/.agents/skills/bad/SKILL.md": "---\nname: Bad\ndescription: [oops\n---\nBody\n",
+      "ws/.claude/skills/bad/SKILL.md": "---\nname: Bad\ndescription: [oops\n---\nBody\n"
+    },
+    "links": {},
+    "ops": [{ "op": "list" }]
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": [
+            {
+              "skillId": "skill-bad",
+              "slug": "bad",
+              "name": "bad",
+              "installedVersion": 1,
+              "availableVersion": 1,
+              "state": "installed",
+              "enabled": true,
+              "origin": "marketplace"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "ws/": "",
+        "ws/.agents/": "",
+        "ws/.agents/skills/": "",
+        "ws/.agents/skills/bad/": "",
+        "ws/.agents/skills/bad/SKILL.md": "---\nname: Bad\ndescription: [oops\n---\nBody\n",
+        "ws/.claude/": "",
+        "ws/.claude/skills/": "",
+        "ws/.claude/skills/bad/": "",
+        "ws/.claude/skills/bad/SKILL.md": "---\nname: Bad\ndescription: [oops\n---\nBody\n",
+        "ws/.codebot/": "",
+        "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"skill-bad\": {\n      \"skillId\": \"skill-bad\",\n      \"slug\": \"bad\",\n      \"name\": \"bad\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-bad\",\n      \"files\": {\n        \"SKILL.md\": \"ca6e5c60caff5b0fe4ad63a4b078ebba7eb40ff0a4c6b7c407f33ae40dabd5ae\"\n      }\n    }\n  }\n}"
+      }
+    }
+  },
+  "events": []
+}

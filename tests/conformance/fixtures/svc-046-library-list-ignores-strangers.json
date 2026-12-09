@@ -1,1 +1,58 @@
-{"format":1,"name":"library-list-ignores-strangers","method":"services:skills.localLibrary","params":{"files":{"library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip":{"b64":"UEsDBBQAAAAIAIO8iF295V6fSAAAAFIAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSCE9Nzc6pVAhKLcgvKuFKSS1OLsosKMnMzwNKFWWWpBYrlGSkKpRDVBWBVelxgbRzKSs45adUcrnkK2QChQBQSwECFAAUAAAACACDvIhdveVen0gAAABSAAAACAAAAAAAAAAAAAAAAAAAAAAAU0tJTEwubWRQSwUGAAAAAAEAAQA2AAAAbgAAAAAA"},"library/notes.txt":"x","library/other-folder/1/bundle.zip":"x"},"links":{},"ops":[{"op":"list"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":{"skills":[{"name":"Weekly Report","description":"Writes the weekly report.","slug":"weekly-report","files":["SKILL.md"],"id":"local-skill-00000000-0000-4000-8000-000000000001","version":1,"versionId":"1","category":"other","creatorName":"Local","installs":0,"featured":false,"iconUrl":null,"updatedAt":"<time>","bundleSha256":"88ef969bab123031f7224c23ff61fcef434f0e39468ee52d983294d99e318174","instructions":"# Body\nDo it."}],"unreadable":[]}}],"tree":{"library/":"","library/local-skill-00000000-0000-4000-8000-000000000001/":"","library/local-skill-00000000-0000-4000-8000-000000000001/1/":"","library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip":"sha256:88ef969bab123031f7224c23ff61fcef434f0e39468ee52d983294d99e318174","library/notes.txt":"x","library/other-folder/":"","library/other-folder/1/":"","library/other-folder/1/bundle.zip":"sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"}}},"events":[]}
+{
+  "format": 1,
+  "name": "library-list-ignores-strangers",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": {
+        "b64": "UEsDBBQAAAAIAHwAiV295V6fSAAAAFIAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSCE9Nzc6pVAhKLcgvKuFKSS1OLsosKMnMzwNKFWWWpBYrlGSkKpRDVBWBVelxgbRzKSs45adUcrnkK2QChQBQSwECFAAUAAAACAB8AIldveVen0gAAABSAAAACAAAAAAAAAAAAAAAAAAAAAAAU0tJTEwubWRQSwUGAAAAAAEAAQA2AAAAbgAAAAAA"
+      },
+      "library/notes.txt": "x",
+      "library/other-folder/1/bundle.zip": "x"
+    },
+    "links": {},
+    "ops": [{ "op": "list" }]
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": {
+            "skills": [
+              {
+                "name": "Weekly Report",
+                "description": "Writes the weekly report.",
+                "slug": "weekly-report",
+                "files": ["SKILL.md"],
+                "id": "local-skill-00000000-0000-4000-8000-000000000001",
+                "version": 1,
+                "versionId": "1",
+                "category": "other",
+                "creatorName": "Local",
+                "installs": 0,
+                "featured": false,
+                "iconUrl": null,
+                "updatedAt": "<time>",
+                "bundleSha256": "e5038740af75321793365f4063f9532c1818d73284cae7b03b65720e8e2cb727",
+                "instructions": "# Body\nDo it."
+              }
+            ],
+            "unreadable": []
+          }
+        }
+      ],
+      "tree": {
+        "library/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": "sha256:e5038740af75321793365f4063f9532c1818d73284cae7b03b65720e8e2cb727",
+        "library/notes.txt": "x",
+        "library/other-folder/": "",
+        "library/other-folder/1/": "",
+        "library/other-folder/1/bundle.zip": "sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+      }
+    }
+  },
+  "events": []
+}

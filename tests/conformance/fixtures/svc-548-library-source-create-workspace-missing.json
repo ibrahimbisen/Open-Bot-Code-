@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "library-source-create-workspace-missing",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {},
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills/weekly" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": { "results": [{ "error": "ENOENT: no such file or directory, realpath '${ROOT}/ws'" }], "tree": {} }
+  },
+  "events": []
+}

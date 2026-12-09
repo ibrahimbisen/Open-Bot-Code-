@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "name": "install-description-no-frontmatter",
+  "method": "services:skills.installState",
+  "params": {
+    "provider": "claude",
+    "reads": [".claude/skills"],
+    "cliName": "Claude Code",
+    "allFolders": [
+      ".agents/skills",
+      ".claude/skills",
+      ".opencode/skills",
+      ".gemini/skills",
+      ".cursor/skills",
+      ".cline/skills",
+      ".clinerules/skills",
+      ".kimi/skills",
+      ".codex/skills",
+      ".devin/skills",
+      ".github/skills",
+      ".vibe/skills"
+    ],
+    "files": {
+      "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"skill-plain-one\": {\n      \"skillId\": \"skill-plain-one\",\n      \"slug\": \"plain-one\",\n      \"name\": \"plain one\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-plain-one\",\n      \"files\": {\n        \"SKILL.md\": \"fe8395052840393d541e049893d83bf7ce3ad16b89912d812de9a840d199f0ec\"\n      }\n    }\n  }\n}",
+      "ws/.agents/skills/plain-one/SKILL.md": "# Just text\n",
+      "ws/.claude/skills/plain-one/SKILL.md": "# Just text\n"
+    },
+    "links": {},
+    "ops": [{ "op": "list" }]
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": [
+            {
+              "skillId": "skill-plain-one",
+              "slug": "plain-one",
+              "name": "plain one",
+              "installedVersion": 1,
+              "availableVersion": 1,
+              "state": "installed",
+              "enabled": true,
+              "origin": "marketplace"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "ws/": "",
+        "ws/.agents/": "",
+        "ws/.agents/skills/": "",
+        "ws/.agents/skills/plain-one/": "",
+        "ws/.agents/skills/plain-one/SKILL.md": "# Just text\n",
+        "ws/.claude/": "",
+        "ws/.claude/skills/": "",
+        "ws/.claude/skills/plain-one/": "",
+        "ws/.claude/skills/plain-one/SKILL.md": "# Just text\n",
+        "ws/.codebot/": "",
+        "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"skill-plain-one\": {\n      \"skillId\": \"skill-plain-one\",\n      \"slug\": \"plain-one\",\n      \"name\": \"plain one\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-plain-one\",\n      \"files\": {\n        \"SKILL.md\": \"fe8395052840393d541e049893d83bf7ce3ad16b89912d812de9a840d199f0ec\"\n      }\n    }\n  }\n}"
+      }
+    }
+  },
+  "events": []
+}

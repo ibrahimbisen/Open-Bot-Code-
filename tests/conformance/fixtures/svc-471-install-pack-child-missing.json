@@ -1,0 +1,79 @@
+{
+  "format": 1,
+  "name": "install-pack-child-missing",
+  "method": "services:skills.installState",
+  "params": {
+    "provider": "claude",
+    "reads": [".claude/skills"],
+    "cliName": "Claude Code",
+    "allFolders": [
+      ".agents/skills",
+      ".claude/skills",
+      ".opencode/skills",
+      ".gemini/skills",
+      ".cursor/skills",
+      ".cline/skills",
+      ".clinerules/skills",
+      ".kimi/skills",
+      ".codex/skills",
+      ".devin/skills",
+      ".github/skills",
+      ".vibe/skills"
+    ],
+    "files": {
+      "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"skill-big-pack\": {\n      \"skillId\": \"skill-big-pack\",\n      \"slug\": \"big-pack\",\n      \"name\": \"big pack\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-big-pack\",\n      \"files\": {\n        \"SKILL.md\": \"6c4aea14c9604a1a030f57d818b3d68b9800c47e35c495b533c2442536a5dc7f\",\n        \"skills/big-pack-one/SKILL.md\": \"a87d90a8401c3fc5fe8796aa63a14da20e18ac9f4ccd50f8c8394e334b8a5e06\",\n        \"skills/big-pack-two/SKILL.md\": \"6be7b118bd7cf3dc5c0150d6d2b27ce6b01dddc87ee3a17c5c6ead297cf756f7\",\n        \"skills/big-pack-two/assets/a.txt\": \"ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb\"\n      },\n      \"folders\": [\n        \"big-pack-one\",\n        \"big-pack-two\"\n      ]\n    }\n  }\n}",
+      "ws/.agents/skills/big-pack/SKILL.md": "---\nname: Big Pack\ndescription: A pack.\n---\n\n# Body\nDo it.\n",
+      "ws/.claude/skills/big-pack/SKILL.md": "---\nname: Big Pack\ndescription: A pack.\n---\n\n# Body\nDo it.\n",
+      "ws/.agents/skills/big-pack-two/SKILL.md": "---\nname: big-pack-two\ndescription: Two.\n---\n\n# Body\nDo it.\n",
+      "ws/.agents/skills/big-pack-two/assets/a.txt": "a",
+      "ws/.claude/skills/big-pack-two/SKILL.md": "---\nname: big-pack-two\ndescription: Two.\n---\n\n# Body\nDo it.\n",
+      "ws/.claude/skills/big-pack-two/assets/a.txt": "a"
+    },
+    "links": {},
+    "ops": [{ "op": "list" }]
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": [
+            {
+              "skillId": "skill-big-pack",
+              "slug": "big-pack",
+              "name": "big pack",
+              "installedVersion": 1,
+              "availableVersion": 1,
+              "state": "needs-repair",
+              "enabled": true,
+              "origin": "marketplace",
+              "description": "A pack."
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "ws/": "",
+        "ws/.agents/": "",
+        "ws/.agents/skills/": "",
+        "ws/.agents/skills/big-pack/": "",
+        "ws/.agents/skills/big-pack/SKILL.md": "---\nname: Big Pack\ndescription: A pack.\n---\n\n# Body\nDo it.\n",
+        "ws/.agents/skills/big-pack-two/": "",
+        "ws/.agents/skills/big-pack-two/SKILL.md": "---\nname: big-pack-two\ndescription: Two.\n---\n\n# Body\nDo it.\n",
+        "ws/.agents/skills/big-pack-two/assets/": "",
+        "ws/.agents/skills/big-pack-two/assets/a.txt": "a",
+        "ws/.claude/": "",
+        "ws/.claude/skills/": "",
+        "ws/.claude/skills/big-pack/": "",
+        "ws/.claude/skills/big-pack/SKILL.md": "---\nname: Big Pack\ndescription: A pack.\n---\n\n# Body\nDo it.\n",
+        "ws/.claude/skills/big-pack-two/": "",
+        "ws/.claude/skills/big-pack-two/SKILL.md": "---\nname: big-pack-two\ndescription: Two.\n---\n\n# Body\nDo it.\n",
+        "ws/.claude/skills/big-pack-two/assets/": "",
+        "ws/.claude/skills/big-pack-two/assets/a.txt": "a",
+        "ws/.codebot/": "",
+        "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"skill-big-pack\": {\n      \"skillId\": \"skill-big-pack\",\n      \"slug\": \"big-pack\",\n      \"name\": \"big pack\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-big-pack\",\n      \"files\": {\n        \"SKILL.md\": \"6c4aea14c9604a1a030f57d818b3d68b9800c47e35c495b533c2442536a5dc7f\",\n        \"skills/big-pack-one/SKILL.md\": \"a87d90a8401c3fc5fe8796aa63a14da20e18ac9f4ccd50f8c8394e334b8a5e06\",\n        \"skills/big-pack-two/SKILL.md\": \"6be7b118bd7cf3dc5c0150d6d2b27ce6b01dddc87ee3a17c5c6ead297cf756f7\",\n        \"skills/big-pack-two/assets/a.txt\": \"ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb\"\n      },\n      \"folders\": [\n        \"big-pack-one\",\n        \"big-pack-two\"\n      ]\n    }\n  }\n}"
+      }
+    }
+  },
+  "events": []
+}

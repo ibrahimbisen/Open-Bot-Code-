@@ -22,3 +22,8 @@ Finding: the TS app has NO `pass` (unix password-store) driver and Bitwarden has
 Conformance: `tests/conformance/fixtures/svc-*.json` (format of `tests/conformance/fixture.ts`), recorded from the TS code by
 `src/main/rust-bridge/services.test.ts` (set `SERVICES_WRITE_FIXTURES=1`), replayed by `crates/services/tests/conformance.rs`
 through `codebot_services::dispatch::call`. File scenarios carry a `files` map; the recorded outcome includes the resulting tree.
+
+## Addendum: skills install tracking and local skills from a folder
+- `skill-marketplace-service.ts` (lock file reading, `installedState`, `listInstalled`, descriptions) maps to `crates/services/src/skill_install.rs`. Lock writing and the network are not ported.
+- `local-skill-library.ts` `create` / `revise` from a folder, and `skill-package.ts` `archiveDirectory`, map to `skill_source.rs` and `LocalSkillLibrary::create_from_source` / `revise_from_source`.
+- Conformance: scenario method `services:skills.installState`; `services:skills.localLibrary` ops `createSource` / `reviseSource` with `zipContents` comparison (zip writers differ in bytes).

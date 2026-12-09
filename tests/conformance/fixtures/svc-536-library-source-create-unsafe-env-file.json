@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "name": "library-source-create-unsafe-env-file",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+      "ws/skills/weekly/notes/a.txt": "a\n",
+      "ws/skills/weekly/.env": "KEY=1"
+    },
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills/weekly" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [{ "error": "The skill package contains an unsafe file: .env" }],
+      "tree": {
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/weekly/": "",
+        "ws/skills/weekly/.env": "KEY=1",
+        "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+        "ws/skills/weekly/notes/": "",
+        "ws/skills/weekly/notes/a.txt": "a\n"
+      }
+    }
+  },
+  "events": []
+}

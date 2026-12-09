@@ -12,6 +12,8 @@ pub mod custom_agents;
 pub mod dispatch;
 pub mod fsutil;
 pub mod model_servers;
+pub mod skill_install;
+pub mod skill_source;
 pub mod skill_state;
 
 /// An error with a stable code (JSON-RPC style) and the English text the TypeScript code shows.

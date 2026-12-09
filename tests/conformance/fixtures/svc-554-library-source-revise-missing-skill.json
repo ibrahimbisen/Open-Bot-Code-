@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "name": "library-source-revise-missing-skill",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+      "ws/skills/weekly/notes/a.txt": "a\n"
+    },
+    "links": {},
+    "ops": [
+      {
+        "op": "reviseSource",
+        "id": "local-skill-00000000-0000-4000-8000-000000000001",
+        "expected": 1,
+        "source": "skills/weekly"
+      }
+    ],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [{ "error": "This local skill does not exist. Check its ID in the list of local skills." }],
+      "tree": {
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/weekly/": "",
+        "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+        "ws/skills/weekly/notes/": "",
+        "ws/skills/weekly/notes/a.txt": "a\n"
+      }
+    }
+  },
+  "events": []
+}

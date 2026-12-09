@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "name": "model-list-context-order",
+  "method": "services:models.parseModelList",
+  "params": { "entries": [{ "id": "a", "limit": { "context": 10 }, "context_length": 4096, "max_model_len": 9999 }] },
+  "source": "recorded",
+  "outcome": { "result": [{ "id": "a", "contextWindow": 4096 }] },
+  "events": []
+}

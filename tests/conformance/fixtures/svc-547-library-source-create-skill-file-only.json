@@ -1,0 +1,72 @@
+{
+  "format": 1,
+  "name": "library-source-create-skill-file-only",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": { "ws/skills/one/SKILL.md": "---\nname: Only File\ndescription: Just one file.\n---\n\n# Body\nDo it.\n" },
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills/one" }, { "op": "list" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": {
+            "name": "Only File",
+            "description": "Just one file.",
+            "slug": "only-file",
+            "files": ["SKILL.md"],
+            "id": "local-skill-4abed724-916e-4b3c-9479-a5bdc8fb93b9",
+            "version": 1,
+            "versionId": "1",
+            "category": "other",
+            "creatorName": "Local",
+            "installs": 0,
+            "featured": false,
+            "iconUrl": null,
+            "updatedAt": "<time>",
+            "bundleSha256": "<sha>",
+            "instructions": "# Body\nDo it."
+          }
+        },
+        {
+          "ok": {
+            "skills": [
+              {
+                "name": "Only File",
+                "description": "Just one file.",
+                "slug": "only-file",
+                "files": ["SKILL.md"],
+                "id": "local-skill-4abed724-916e-4b3c-9479-a5bdc8fb93b9",
+                "version": 1,
+                "versionId": "1",
+                "category": "other",
+                "creatorName": "Local",
+                "installs": 0,
+                "featured": false,
+                "iconUrl": null,
+                "updatedAt": "<time>",
+                "bundleSha256": "<sha>",
+                "instructions": "# Body\nDo it."
+              }
+            ],
+            "unreadable": []
+          }
+        }
+      ],
+      "tree": {
+        "library/": "",
+        "library/local-skill-4abed724-916e-4b3c-9479-a5bdc8fb93b9/": "",
+        "library/local-skill-4abed724-916e-4b3c-9479-a5bdc8fb93b9/1/": "",
+        "library/local-skill-4abed724-916e-4b3c-9479-a5bdc8fb93b9/1/bundle.zip": "zip:7b914027e1753635e610a60769208d530094dc4f8d0843daab4ed23c5cff17c9",
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/one/": "",
+        "ws/skills/one/SKILL.md": "---\nname: Only File\ndescription: Just one file.\n---\n\n# Body\nDo it.\n"
+      }
+    }
+  },
+  "events": []
+}

@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "name": "model-list-dedupe-and-trim",
+  "method": "services:models.parseModelList",
+  "params": { "entries": [{ "id": "a" }, { "id": " a " }, { "id": "b" }] },
+  "source": "recorded",
+  "outcome": { "result": [{ "id": "a" }, { "id": "b" }] },
+  "events": []
+}

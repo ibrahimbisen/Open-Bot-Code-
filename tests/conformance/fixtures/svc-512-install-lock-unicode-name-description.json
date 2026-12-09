@@ -1,0 +1,67 @@
+{
+  "format": 1,
+  "name": "install-lock-unicode-name-description",
+  "method": "services:skills.installState",
+  "params": {
+    "provider": "claude",
+    "reads": [".claude/skills"],
+    "cliName": "Claude Code",
+    "allFolders": [
+      ".agents/skills",
+      ".claude/skills",
+      ".opencode/skills",
+      ".gemini/skills",
+      ".cursor/skills",
+      ".cline/skills",
+      ".clinerules/skills",
+      ".kimi/skills",
+      ".codex/skills",
+      ".devin/skills",
+      ".github/skills",
+      ".vibe/skills"
+    ],
+    "files": {
+      "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"skill-cafe\": {\n      \"skillId\": \"skill-cafe\",\n      \"slug\": \"cafe\",\n      \"name\": \"Café\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-cafe\",\n      \"files\": {\n        \"SKILL.md\": \"84b7bbc136e44a5f7358f84cb33758f635b6253d61595f05b5940f53418ccf86\"\n      }\n    }\n  }\n}",
+      "ws/.agents/skills/cafe/SKILL.md": "---\nname: Café\ndescription: Crème brûlée 😀\n---\nBody\n",
+      "ws/.claude/skills/cafe/SKILL.md": "---\nname: Café\ndescription: Crème brûlée 😀\n---\nBody\n"
+    },
+    "links": {},
+    "ops": [{ "op": "list" }]
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": [
+            {
+              "skillId": "skill-cafe",
+              "slug": "cafe",
+              "name": "Café",
+              "installedVersion": 1,
+              "availableVersion": 1,
+              "state": "installed",
+              "enabled": true,
+              "origin": "marketplace",
+              "description": "Crème brûlée 😀"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "ws/": "",
+        "ws/.agents/": "",
+        "ws/.agents/skills/": "",
+        "ws/.agents/skills/cafe/": "",
+        "ws/.agents/skills/cafe/SKILL.md": "---\nname: Café\ndescription: Crème brûlée 😀\n---\nBody\n",
+        "ws/.claude/": "",
+        "ws/.claude/skills/": "",
+        "ws/.claude/skills/cafe/": "",
+        "ws/.claude/skills/cafe/SKILL.md": "---\nname: Café\ndescription: Crème brûlée 😀\n---\nBody\n",
+        "ws/.codebot/": "",
+        "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"skill-cafe\": {\n      \"skillId\": \"skill-cafe\",\n      \"slug\": \"cafe\",\n      \"name\": \"Café\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-cafe\",\n      \"files\": {\n        \"SKILL.md\": \"84b7bbc136e44a5f7358f84cb33758f635b6253d61595f05b5940f53418ccf86\"\n      }\n    }\n  }\n}"
+      }
+    }
+  },
+  "events": []
+}

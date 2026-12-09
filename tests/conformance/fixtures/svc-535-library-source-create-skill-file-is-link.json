@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "name": "library-source-create-skill-file-is-link",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "elsewhere/SKILL.md": "---\nname: Outside\ndescription: Outside.\n---\n\n# Body\nDo it.\n",
+      "ws/skills/odd/readme.md": "x"
+    },
+    "links": { "ws/skills/odd/SKILL.md": "${ROOT}/elsewhere/SKILL.md" },
+    "ops": [{ "op": "createSource", "source": "skills/odd" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [{ "error": "The skill folder needs SKILL.md at its root." }],
+      "tree": {
+        "elsewhere/": "",
+        "elsewhere/SKILL.md": "---\nname: Outside\ndescription: Outside.\n---\n\n# Body\nDo it.\n",
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/odd/": "",
+        "ws/skills/odd/SKILL.md": "<link>",
+        "ws/skills/odd/readme.md": "x"
+      }
+    }
+  },
+  "events": []
+}

@@ -1,0 +1,87 @@
+{
+  "format": 1,
+  "name": "library-source-revise-ok",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": {
+        "b64": "UEsDBBQAAAAIAHwAiV295V6fSAAAAFIAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSCE9Nzc6pVAhKLcgvKuFKSS1OLsosKMnMzwNKFWWWpBYrlGSkKpRDVBWBVelxgbRzKSs45adUcrnkK2QChQBQSwECFAAUAAAACAB8AIldveVen0gAAABSAAAACAAAAAAAAAAAAAAAAAAAAAAAU0tJTEwubWRQSwUGAAAAAAEAAQA2AAAAbgAAAAAA"
+      },
+      "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+      "ws/skills/weekly/notes/a.txt": "a\n"
+    },
+    "links": {},
+    "ops": [
+      {
+        "op": "reviseSource",
+        "id": "local-skill-00000000-0000-4000-8000-000000000001",
+        "expected": 1,
+        "source": "skills/weekly"
+      },
+      { "op": "revisions", "id": "local-skill-00000000-0000-4000-8000-000000000001" },
+      { "op": "get", "id": "local-skill-00000000-0000-4000-8000-000000000001" }
+    ],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": {
+            "name": "Weekly Report",
+            "description": "Writes the weekly report.",
+            "slug": "weekly-report",
+            "files": ["SKILL.md", "notes/a.txt"],
+            "id": "local-skill-00000000-0000-4000-8000-000000000001",
+            "version": 2,
+            "versionId": "2",
+            "category": "other",
+            "creatorName": "Local",
+            "installs": 0,
+            "featured": false,
+            "iconUrl": null,
+            "updatedAt": "<time>",
+            "bundleSha256": "<sha>",
+            "instructions": "# Body\nDo it."
+          }
+        },
+        { "ok": [1, 2] },
+        {
+          "ok": {
+            "name": "Weekly Report",
+            "description": "Writes the weekly report.",
+            "slug": "weekly-report",
+            "files": ["SKILL.md", "notes/a.txt"],
+            "id": "local-skill-00000000-0000-4000-8000-000000000001",
+            "version": 2,
+            "versionId": "2",
+            "category": "other",
+            "creatorName": "Local",
+            "installs": 0,
+            "featured": false,
+            "iconUrl": null,
+            "updatedAt": "<time>",
+            "bundleSha256": "<sha>",
+            "instructions": "# Body\nDo it."
+          }
+        }
+      ],
+      "tree": {
+        "library/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": "zip:81f5a10ba6aae08efa31ef37153905d3eb1a67f14d7c13c1b8c730a415c6c339",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/2/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/2/bundle.zip": "zip:34a0b42caa782349e5be9487936cad19d50bceeb8afd897dee36dbe9bed48f7f",
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/weekly/": "",
+        "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+        "ws/skills/weekly/notes/": "",
+        "ws/skills/weekly/notes/a.txt": "a\n"
+      }
+    }
+  },
+  "events": []
+}

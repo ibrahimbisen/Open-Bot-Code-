@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "name": "library-source-create-binary-file",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+      "ws/skills/weekly/notes/a.txt": "a\n",
+      "ws/skills/weekly/assets/icon.png": { "b64": "iVBORw0KGgoBAgM=" }
+    },
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills/weekly" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": {
+            "name": "Weekly Report",
+            "description": "Writes the weekly report.",
+            "slug": "weekly-report",
+            "files": ["SKILL.md", "assets/icon.png", "notes/a.txt"],
+            "id": "local-skill-c097a7cd-cb80-4ec3-8512-91452e11cdb8",
+            "version": 1,
+            "versionId": "1",
+            "category": "other",
+            "creatorName": "Local",
+            "installs": 0,
+            "featured": false,
+            "iconUrl": "data:image/png;base64,iVBORw0KGgoBAgM=",
+            "updatedAt": "<time>",
+            "bundleSha256": "<sha>",
+            "instructions": "# Body\nDo it."
+          }
+        }
+      ],
+      "tree": {
+        "library/": "",
+        "library/local-skill-c097a7cd-cb80-4ec3-8512-91452e11cdb8/": "",
+        "library/local-skill-c097a7cd-cb80-4ec3-8512-91452e11cdb8/1/": "",
+        "library/local-skill-c097a7cd-cb80-4ec3-8512-91452e11cdb8/1/bundle.zip": "zip:1d6e7e2ac0b813ca05868142e1aeb8e04d642c08831e8cfb8a84853db286fdb9",
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/weekly/": "",
+        "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+        "ws/skills/weekly/assets/": "",
+        "ws/skills/weekly/assets/icon.png": "sha256:7f47b756761a46e6d4a4d96f0d8a4448f8449235009d1f3ad1493f5c773c19e8",
+        "ws/skills/weekly/notes/": "",
+        "ws/skills/weekly/notes/a.txt": "a\n"
+      }
+    }
+  },
+  "events": []
+}

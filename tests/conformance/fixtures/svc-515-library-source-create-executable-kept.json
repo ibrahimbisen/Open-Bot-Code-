@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "name": "library-source-create-executable-kept",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+      "ws/skills/weekly/notes/a.txt": "a\n",
+      "ws/skills/weekly/run.sh": { "b64": "IyEvYmluL3NoCg==", "exec": true }
+    },
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills/weekly" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": {
+            "name": "Weekly Report",
+            "description": "Writes the weekly report.",
+            "slug": "weekly-report",
+            "files": ["SKILL.md", "notes/a.txt", "run.sh"],
+            "id": "local-skill-0b8cb6d4-7d5e-4039-8b3a-0dbf29ba9cd6",
+            "version": 1,
+            "versionId": "1",
+            "category": "other",
+            "creatorName": "Local",
+            "installs": 0,
+            "featured": false,
+            "iconUrl": null,
+            "updatedAt": "<time>",
+            "bundleSha256": "<sha>",
+            "instructions": "# Body\nDo it."
+          }
+        }
+      ],
+      "tree": {
+        "library/": "",
+        "library/local-skill-0b8cb6d4-7d5e-4039-8b3a-0dbf29ba9cd6/": "",
+        "library/local-skill-0b8cb6d4-7d5e-4039-8b3a-0dbf29ba9cd6/1/": "",
+        "library/local-skill-0b8cb6d4-7d5e-4039-8b3a-0dbf29ba9cd6/1/bundle.zip": "zip:0e391ce1c4fcb286138d6ebdc06e92d1c0699b86eb2f44979c5b40700ca1a26b",
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/weekly/": "",
+        "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+        "ws/skills/weekly/notes/": "",
+        "ws/skills/weekly/notes/a.txt": "a\n",
+        "ws/skills/weekly/run.sh": "#!/bin/sh\n"
+      }
+    }
+  },
+  "events": []
+}

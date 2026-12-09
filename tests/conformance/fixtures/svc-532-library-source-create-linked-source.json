@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "name": "library-source-create-linked-source",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+      "ws/skills/weekly/notes/a.txt": "a\n",
+      "elsewhere/SKILL.md": "---\nname: Outside\ndescription: Outside.\n---\n\n# Body\nDo it.\n"
+    },
+    "links": { "ws/skills/linked": "${ROOT}/elsewhere" },
+    "ops": [{ "op": "createSource", "source": "skills/linked" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [{ "error": "Skill paths cannot contain symbolic links." }],
+      "tree": {
+        "elsewhere/": "",
+        "elsewhere/SKILL.md": "---\nname: Outside\ndescription: Outside.\n---\n\n# Body\nDo it.\n",
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/linked": "<link>",
+        "ws/skills/weekly/": "",
+        "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+        "ws/skills/weekly/notes/": "",
+        "ws/skills/weekly/notes/a.txt": "a\n"
+      }
+    }
+  },
+  "events": []
+}

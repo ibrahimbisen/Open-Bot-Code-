@@ -1,1 +1,20 @@
-{"format":1,"name":"library-create-no-skill-file","method":"services:skills.localLibrary","params":{"files":{},"links":{},"ops":[{"op":"create","b64":"UEsDBBQAAAAIAIO8iF2DFtyMAwAAAAEAAAAJAAAAUkVBRE1FLm1kqwAAUEsBAhQAFAAAAAgAg7yIXYMW3IwDAAAAAQAAAAkAAAAAAAAAAAAAAAAAAAAAAFJFQURNRS5tZFBLBQYAAAAAAQABADcAAAAqAAAAAAA="}]},"source":"recorded","outcome":{"result":{"results":[{"error":"The skill package must contain SKILL.md at its root."}],"tree":{}}},"events":[]}
+{
+  "format": 1,
+  "name": "library-create-no-skill-file",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {},
+    "links": {},
+    "ops": [
+      {
+        "op": "create",
+        "b64": "UEsDBBQAAAAIAHwAiV2DFtyMAwAAAAEAAAAJAAAAUkVBRE1FLm1kqwAAUEsBAhQAFAAAAAgAfACJXYMW3IwDAAAAAQAAAAkAAAAAAAAAAAAAAAAAAAAAAFJFQURNRS5tZFBLBQYAAAAAAQABADcAAAAqAAAAAAA="
+      }
+    ]
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": { "results": [{ "error": "The skill package must contain SKILL.md at its root." }], "tree": {} }
+  },
+  "events": []
+}

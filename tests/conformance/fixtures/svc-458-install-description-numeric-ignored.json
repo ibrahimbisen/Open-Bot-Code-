@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "name": "install-description-numeric-ignored",
+  "method": "services:skills.installState",
+  "params": {
+    "provider": "claude",
+    "reads": [".claude/skills"],
+    "cliName": "Claude Code",
+    "allFolders": [
+      ".agents/skills",
+      ".claude/skills",
+      ".opencode/skills",
+      ".gemini/skills",
+      ".cursor/skills",
+      ".cline/skills",
+      ".clinerules/skills",
+      ".kimi/skills",
+      ".codex/skills",
+      ".devin/skills",
+      ".github/skills",
+      ".vibe/skills"
+    ],
+    "files": {
+      "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"skill-num\": {\n      \"skillId\": \"skill-num\",\n      \"slug\": \"num\",\n      \"name\": \"num\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-num\",\n      \"files\": {\n        \"SKILL.md\": \"adde1dd72041ccbf3fca16f962d029ddd8e00669f8cd1df29dfbcc2e576a2abb\"\n      }\n    }\n  }\n}",
+      "ws/.agents/skills/num/SKILL.md": "---\nname: Num\ndescription: 12\n---\nBody\n",
+      "ws/.claude/skills/num/SKILL.md": "---\nname: Num\ndescription: 12\n---\nBody\n"
+    },
+    "links": {},
+    "ops": [{ "op": "list" }]
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": [
+            {
+              "skillId": "skill-num",
+              "slug": "num",
+              "name": "num",
+              "installedVersion": 1,
+              "availableVersion": 1,
+              "state": "installed",
+              "enabled": true,
+              "origin": "marketplace"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "ws/": "",
+        "ws/.agents/": "",
+        "ws/.agents/skills/": "",
+        "ws/.agents/skills/num/": "",
+        "ws/.agents/skills/num/SKILL.md": "---\nname: Num\ndescription: 12\n---\nBody\n",
+        "ws/.claude/": "",
+        "ws/.claude/skills/": "",
+        "ws/.claude/skills/num/": "",
+        "ws/.claude/skills/num/SKILL.md": "---\nname: Num\ndescription: 12\n---\nBody\n",
+        "ws/.codebot/": "",
+        "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"skill-num\": {\n      \"skillId\": \"skill-num\",\n      \"slug\": \"num\",\n      \"name\": \"num\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-num\",\n      \"files\": {\n        \"SKILL.md\": \"adde1dd72041ccbf3fca16f962d029ddd8e00669f8cd1df29dfbcc2e576a2abb\"\n      }\n    }\n  }\n}"
+      }
+    }
+  },
+  "events": []
+}

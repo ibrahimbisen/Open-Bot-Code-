@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "name": "library-source-create-link-inside-folder",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+      "ws/skills/weekly/notes/a.txt": "a\n",
+      "elsewhere/x": "1"
+    },
+    "links": { "ws/skills/weekly/link": "${ROOT}/elsewhere/x" },
+    "ops": [{ "op": "createSource", "source": "skills/weekly" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [{ "error": "Skill packages cannot contain symbolic links." }],
+      "tree": {
+        "elsewhere/": "",
+        "elsewhere/x": "1",
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/weekly/": "",
+        "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+        "ws/skills/weekly/link": "<link>",
+        "ws/skills/weekly/notes/": "",
+        "ws/skills/weekly/notes/a.txt": "a\n"
+      }
+    }
+  },
+  "events": []
+}

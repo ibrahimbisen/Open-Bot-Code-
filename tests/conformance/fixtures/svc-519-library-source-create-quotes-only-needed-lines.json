@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "name": "library-source-create-quotes-only-needed-lines",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "ws/skills/q/SKILL.md": "---\nname: Quoted Two\ndescription: Do it: now\nexample-prompt: \"Already: quoted\"\nlicense: MIT\n---\nBody\n"
+    },
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills/q" }, { "op": "list" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": {
+            "name": "Quoted Two",
+            "description": "Do it: now",
+            "slug": "quoted-two",
+            "files": ["SKILL.md"],
+            "id": "local-skill-691c5f17-f181-4b6e-b878-23cd28b61834",
+            "version": 1,
+            "versionId": "1",
+            "category": "other",
+            "creatorName": "Local",
+            "installs": 0,
+            "featured": false,
+            "iconUrl": null,
+            "updatedAt": "<time>",
+            "bundleSha256": "<sha>",
+            "instructions": "Body",
+            "examplePrompt": "Already: quoted"
+          }
+        },
+        {
+          "ok": {
+            "skills": [
+              {
+                "name": "Quoted Two",
+                "description": "Do it: now",
+                "slug": "quoted-two",
+                "files": ["SKILL.md"],
+                "id": "local-skill-691c5f17-f181-4b6e-b878-23cd28b61834",
+                "version": 1,
+                "versionId": "1",
+                "category": "other",
+                "creatorName": "Local",
+                "installs": 0,
+                "featured": false,
+                "iconUrl": null,
+                "updatedAt": "<time>",
+                "bundleSha256": "<sha>",
+                "instructions": "Body",
+                "examplePrompt": "Already: quoted"
+              }
+            ],
+            "unreadable": []
+          }
+        }
+      ],
+      "tree": {
+        "library/": "",
+        "library/local-skill-691c5f17-f181-4b6e-b878-23cd28b61834/": "",
+        "library/local-skill-691c5f17-f181-4b6e-b878-23cd28b61834/1/": "",
+        "library/local-skill-691c5f17-f181-4b6e-b878-23cd28b61834/1/bundle.zip": "zip:d069622ff06c795e6ad084d7f9ce6ec6e2cfb686ca2f0f0a38a3b8c857e79b7f",
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/q/": "",
+        "ws/skills/q/SKILL.md": "---\nname: Quoted Two\ndescription: Do it: now\nexample-prompt: \"Already: quoted\"\nlicense: MIT\n---\nBody\n"
+      }
+    }
+  },
+  "events": []
+}

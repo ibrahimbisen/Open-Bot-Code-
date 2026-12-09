@@ -310,7 +310,7 @@ fn fail(text: impl Into<String>) -> ServiceError {
     ServiceError::failed(text)
 }
 
-fn reject_links(root: &Path, path: &Path) -> Result<(), ServiceError> {
+pub(crate) fn reject_links(root: &Path, path: &Path) -> Result<(), ServiceError> {
     let mut current = root.to_path_buf();
     let relative = path.strip_prefix(root).unwrap_or(Path::new(""));
     for part in relative.components() {
@@ -497,15 +497,38 @@ impl LocalSkillLibrary {
 
     /// `reviseFromBundle(id, expectedRevision, bytes)`.
     pub fn revise_from_bundle(&self, id: &str, expected: i64, bytes: &[u8]) -> Result<Value, ServiceError> {
+        let current = self.current_at(id, expected)?;
+        self.publish_next(&current, bytes)
+    }
+
+    /// `create(agentId, sourcePath)`: the bundle comes from a folder in the agent workspace (`None`: no such agent).
+    pub fn create_from_source(&self, workspace: Option<&Path>, source: &str, id: Option<String>) -> Result<Value, ServiceError> {
+        let bytes = source_bytes(workspace, source)?;
+        self.create_from_bundle(&bytes, id)
+    }
+
+    /// `revise(agentId, id, expectedRevision, sourcePath)`.
+    pub fn revise_from_source(&self, workspace: Option<&Path>, id: &str, expected: i64, source: &str) -> Result<Value, ServiceError> {
+        let current = self.current_at(id, expected)?;
+        let bytes = source_bytes(workspace, source)?;
+        self.publish_next(&current, &bytes)
+    }
+
+    fn current_at(&self, id: &str, expected: i64) -> Result<Value, ServiceError> {
         let current = self.get(id, None)?;
         if current["version"].as_i64() != Some(expected) {
             return Err(fail("The skill changed. Read its latest revision before revising it."));
         }
+        Ok(current)
+    }
+
+    fn publish_next(&self, current: &Value, bytes: &[u8]) -> Result<Value, ServiceError> {
         let info = catalog::inspect_archive(bytes).map_err(|e| fail(e.message))?;
         if current["slug"] != info.slug.as_str() {
             return Err(fail("Keep the skill name unchanged when revising it."));
         }
-        let next = expected as u64 + 1;
+        let id = current["id"].as_str().unwrap_or_default();
+        let next = current["version"].as_u64().unwrap_or(0) + 1;
         self.publish(id, next, bytes)?;
         self.get(id, Some(next as i64))
     }
@@ -522,6 +545,11 @@ impl LocalSkillLibrary {
         }
         Ok(())
     }
+}
+
+fn source_bytes(workspace: Option<&Path>, source: &str) -> Result<Vec<u8>, ServiceError> {
+    let workspace = workspace.ok_or_else(|| fail("Choose a local agent first."))?;
+    crate::skill_source::source_bundle(workspace, source)
 }
 
 /// An ISO 8601 UTC string with milliseconds like `Date.prototype.toISOString`.

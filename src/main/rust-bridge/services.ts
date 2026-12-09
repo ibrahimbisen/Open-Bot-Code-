@@ -98,15 +98,29 @@ export type ServicesScenario = { results: unknown[]; tree: Record<string, string
 /** Typed wrappers for the methods the app is most likely to switch first (all pure, no files). */
 export function servicesApi(client: Pick<RustServicesClient, "request">) {
   return {
-    hostScanTargets: (input: string) => client.request("services:models.hostScan", { input }) as Promise<string[] | null>,
+    hostScanTargets: (input: string) =>
+      client.request("services:models.hostScan", { input }) as Promise<string[] | null>,
     parseGpuStatus: (body: string) =>
       client.request("services:models.gpu", { body }) as Promise<{
         format: "json" | "nvidia-smi" | "dcgm";
-        gpus: { index: number; name: string | null; utilizationPercent: number | null; memoryUsedBytes: number | null; memoryTotalBytes: number | null }[];
+        gpus: {
+          index: number;
+          name: string | null;
+          utilizationPercent: number | null;
+          memoryUsedBytes: number | null;
+          memoryTotalBytes: number | null;
+        }[];
       } | null>,
-    bitwardenServerAddress: (value: string) => client.request("services:bw.serverAddress", { value }) as Promise<string | null>,
+    bitwardenServerAddress: (value: string) =>
+      client.request("services:bw.serverAddress", { value }) as Promise<string | null>,
     githubAppConfig: (env: Record<string, string>) =>
       client.request("services:connectors.githubConfig", { env }) as Promise<{ clientId: string; slug: string } | null>,
+    /** Scratch-folder scenario: lock file install tracking (`listInstalled`, `lockedSkillIds`, ...). */
+    skillInstallState: (params: { files: Record<string, unknown>; ops: unknown[]; [key: string]: unknown }) =>
+      client.request("services:skills.installState", params) as Promise<ServicesScenario>,
+    /** Scratch-folder scenario: local skill library, including create and revise from a workspace folder. */
+    localSkillLibrary: (params: { files: Record<string, unknown>; ops: unknown[]; [key: string]: unknown }) =>
+      client.request("services:skills.localLibrary", params) as Promise<ServicesScenario>,
     agentCommandForm: (command: string, platform: string = process.platform) =>
       client.request("services:agents.commandForm", { command, platform }) as Promise<"path" | "home" | "name" | null>,
   };

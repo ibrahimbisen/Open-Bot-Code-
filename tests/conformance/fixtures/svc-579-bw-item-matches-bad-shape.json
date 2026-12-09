@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "bw-item-matches-bad-shape",
+  "method": "services:bw.itemMatches",
+  "params": {
+    "item": { "id": 1 },
+    "folderId": "11111111-1111-4111-8111-111111111111",
+    "origin": "https://example.com"
+  },
+  "source": "sample",
+  "events": [],
+  "outcome": { "result": false }
+}

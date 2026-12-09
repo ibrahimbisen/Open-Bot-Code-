@@ -1,0 +1,63 @@
+{
+  "format": 1,
+  "name": "install-disabled-modified",
+  "method": "services:skills.installState",
+  "params": {
+    "provider": "claude",
+    "reads": [".claude/skills"],
+    "cliName": "Claude Code",
+    "allFolders": [
+      ".agents/skills",
+      ".claude/skills",
+      ".opencode/skills",
+      ".gemini/skills",
+      ".cursor/skills",
+      ".cline/skills",
+      ".clinerules/skills",
+      ".kimi/skills",
+      ".codex/skills",
+      ".devin/skills",
+      ".github/skills",
+      ".vibe/skills"
+    ],
+    "files": {
+      "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"skill-report-writer\": {\n      \"skillId\": \"skill-report-writer\",\n      \"slug\": \"report-writer\",\n      \"name\": \"report writer\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-report-writer\",\n      \"files\": {\n        \"SKILL.md\": \"68ae7b90bfaee3baaf1ac57e6c29b5e69ca3d5c303f4c18a33be316afad727c3\",\n        \"scripts/run.sh\": \"b77d933fde445bf412ac42dd2ad036f6154f99ddebc345b468c86bbe49744fb3\"\n      },\n      \"enabled\": false\n    }\n  }\n}",
+      "ws/.codebot/skills-disabled/report-writer/SKILL.md": "edited",
+      "ws/.codebot/skills-disabled/report-writer/scripts/run.sh": "echo run\n"
+    },
+    "links": {},
+    "ops": [{ "op": "list" }]
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": [
+            {
+              "skillId": "skill-report-writer",
+              "slug": "report-writer",
+              "name": "report writer",
+              "installedVersion": 1,
+              "availableVersion": 1,
+              "state": "modified",
+              "enabled": false,
+              "origin": "marketplace"
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "ws/": "",
+        "ws/.codebot/": "",
+        "ws/.codebot/skills-disabled/": "",
+        "ws/.codebot/skills-disabled/report-writer/": "",
+        "ws/.codebot/skills-disabled/report-writer/SKILL.md": "edited",
+        "ws/.codebot/skills-disabled/report-writer/scripts/": "",
+        "ws/.codebot/skills-disabled/report-writer/scripts/run.sh": "echo run\n",
+        "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"skill-report-writer\": {\n      \"skillId\": \"skill-report-writer\",\n      \"slug\": \"report-writer\",\n      \"name\": \"report writer\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-report-writer\",\n      \"files\": {\n        \"SKILL.md\": \"68ae7b90bfaee3baaf1ac57e6c29b5e69ca3d5c303f4c18a33be316afad727c3\",\n        \"scripts/run.sh\": \"b77d933fde445bf412ac42dd2ad036f6154f99ddebc345b468c86bbe49744fb3\"\n      },\n      \"enabled\": false\n    }\n  }\n}"
+      }
+    }
+  },
+  "events": []
+}

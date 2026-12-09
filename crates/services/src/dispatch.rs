@@ -8,6 +8,7 @@ use crate::bitwarden::{self, BitwardenService, BwCli, BwRunner, RunError};
 use crate::connectors::{BitwardenRecord, ConnectorKind, ConnectorStore, GitHubRecord, OnePasswordRecord};
 use crate::custom_agents::{self as agents, CustomAgentStore, EnvInput, SaveInput};
 use crate::model_servers as models;
+use crate::skill_install;
 use crate::skill_state as skills;
 use crate::{FakeCipher, METHOD_NOT_FOUND, ServiceError};
 use base64::Engine;
@@ -23,6 +24,7 @@ pub const METHODS: &[&str] = &[
     "services:skills.managedSync",
     "services:skills.managedList",
     "services:skills.localLibrary",
+    "services:skills.installState",
     "services:agents.parseSave",
     "services:agents.parseDelete",
     "services:agents.parseCheck",
@@ -130,8 +132,23 @@ impl Scratch {
     /// Every file and folder under the root: folders end with `/` and map to "", text files to their text,
     /// zip and binary files to `sha256:<hex>`.
     fn tree(&self) -> Value {
+        self.tree_with(false)
+    }
+
+    /// With `zip_contents`, a zip maps to a hash of its unpacked files (names, content hashes, executable bits)
+    /// instead of its bytes, because two zip writers never produce the same bytes.
+    fn tree_with(&self, zip_contents: bool) -> Value {
         let mut out = Map::new();
-        fn walk(dir: &Path, root: &Path, out: &mut Map<String, Value>) {
+        fn zip_digest(bytes: &[u8]) -> Option<String> {
+            let archive = codebot_catalog::skills::read_skill_archive(bytes).ok()?;
+            let listing: Vec<String> = archive
+                .files
+                .iter()
+                .map(|(name, data)| format!("{name}|{:x}|{}", Sha256::digest(data), u8::from(archive.executable.contains(name))))
+                .collect();
+            Some(format!("zip:{:x}", Sha256::digest(listing.join("\n").as_bytes())))
+        }
+        fn walk(dir: &Path, root: &Path, zip_contents: bool, out: &mut Map<String, Value>) {
             let mut entries: Vec<_> = std::fs::read_dir(dir).map(|r| r.filter_map(Result::ok).collect()).unwrap_or_default();
             entries.sort_by_key(|e| e.file_name());
             for entry in entries {
@@ -142,17 +159,20 @@ impl Scratch {
                     out.insert(name, Value::String("<link>".into()));
                 } else if meta.is_dir() {
                     out.insert(format!("{name}/"), Value::String(String::new()));
-                    walk(&path, root, out);
+                    walk(&path, root, zip_contents, out);
                 } else if let Ok(bytes) = std::fs::read(&path) {
                     let text = String::from_utf8(bytes.clone()).ok().filter(|_| !name.ends_with(".zip"));
+                    let zipped = if zip_contents && name.ends_with(".zip") { zip_digest(&bytes) } else { None };
                     out.insert(
                         name,
-                        Value::String(text.unwrap_or_else(|| format!("sha256:{}", Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect::<String>()))),
+                        Value::String(
+                            zipped.or(text).unwrap_or_else(|| format!("sha256:{}", Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect::<String>())),
+                        ),
                     );
                 }
             }
         }
-        walk(&self.root, &self.root, &mut out);
+        walk(&self.root, &self.root, zip_contents, &mut out);
         Value::Object(out)
     }
 }
@@ -233,15 +253,18 @@ fn skills_managed_list(params: &Value) -> Result<Value, ServiceError> {
 }
 
 /// The comparable form of a skill detail: the file time is replaced.
-fn normalize_detail(value: &mut Value) {
+fn normalize_detail(value: &mut Value, bundle_hash: bool) {
     match value {
         Value::Object(map) => {
             if map.contains_key("updatedAt") {
                 map.insert("updatedAt".into(), Value::String("<time>".into()));
             }
-            map.values_mut().for_each(normalize_detail);
+            if bundle_hash && map.contains_key("bundleSha256") {
+                map.insert("bundleSha256".into(), Value::String("<sha>".into()));
+            }
+            map.values_mut().for_each(|v| normalize_detail(v, bundle_hash));
         }
-        Value::Array(list) => list.iter_mut().for_each(normalize_detail),
+        Value::Array(list) => list.iter_mut().for_each(|v| normalize_detail(v, bundle_hash)),
         _ => {}
     }
 }
@@ -249,6 +272,10 @@ fn normalize_detail(value: &mut Value) {
 fn skills_local_library(params: &Value) -> Result<Value, ServiceError> {
     let scratch = Scratch::new(params.get("files"), params.get("links"))?;
     let library = skills::LocalSkillLibrary::new(scratch.path("library"));
+    let zip_contents = params.get("zipContents").and_then(Value::as_bool).unwrap_or(false);
+    let workspace = scratch.path(opt_str(params, "workspace").unwrap_or("ws"));
+    // The one agent of this scenario; an op naming another agent finds none.
+    let workspace_of = |op: &Value| (op["agent"].as_str().unwrap_or("agent-1") == "agent-1").then(|| workspace.clone());
     let bytes = |op: &Value| {
         base64::engine::general_purpose::STANDARD.decode(op["b64"].as_str().unwrap_or_default()).map_err(|_| invalid("Bad base64."))
     };
@@ -262,6 +289,12 @@ fn skills_local_library(params: &Value) -> Result<Value, ServiceError> {
                 Some("revisions") => library.revisions(id).map(|r| json!(r)),
                 Some("create") => bytes(op).and_then(|b| library.create_from_bundle(&b, op["newId"].as_str().map(str::to_owned))),
                 Some("revise") => bytes(op).and_then(|b| library.revise_from_bundle(id, op["expected"].as_i64().unwrap_or(0), &b)),
+                Some("createSource") => {
+                    library.create_from_source(workspace_of(op).as_deref(), op["source"].as_str().unwrap_or_default(), op["newId"].as_str().map(str::to_owned))
+                }
+                Some("reviseSource") => {
+                    library.revise_from_source(workspace_of(op).as_deref(), id, op["expected"].as_i64().unwrap_or(0), op["source"].as_str().unwrap_or_default())
+                }
                 Some("withdraw") => library.withdraw(id, op["revision"].as_i64().unwrap_or(0)).map(|()| Value::Null),
                 Some("bundleSha") => library
                     .bundle(id, op["revision"].as_i64().unwrap_or(0))
@@ -269,8 +302,49 @@ fn skills_local_library(params: &Value) -> Result<Value, ServiceError> {
                 _ => Err(invalid("Unknown op.")),
             };
             let mut shown = op_result(result, &scratch);
-            normalize_detail(&mut shown);
+            normalize_detail(&mut shown, zip_contents);
             shown
+        })
+        .collect();
+    Ok(json!({ "results": results, "tree": scratch.tree_with(zip_contents) }))
+}
+
+/// `SkillMarketplaceService` install tracking over a lock file: `list` (listInstalled), `lockedIds`, `revision`, `packFolders`.
+fn skills_install_state(params: &Value) -> Result<Value, ServiceError> {
+    let scratch = Scratch::new(params.get("files"), params.get("links"))?;
+    let workspace = scratch.path(opt_str(params, "workspace").unwrap_or("ws"));
+    let provider = codebot_catalog::skills::FolderProvider {
+        reads: string_list(params.get("reads")),
+        cli_name: opt_str(params, "cliName").unwrap_or_default().to_owned(),
+        all_folders: string_list(params.get("allFolders")),
+    };
+    let known = params.get("available").and_then(Value::as_object).cloned().unwrap_or_default();
+    // Local skills ask the local library for their newest revision; GitHub skills are never asked (TypeScript:
+    // no GitHub reader here); the others ask the catalog, which `available` stands in for.
+    let library = skills::LocalSkillLibrary::new(scratch.path("library"));
+    let available = |id: &str| {
+        if id.starts_with("local-skill-") {
+            return library.get(id, None).ok().and_then(|d| d["version"].as_f64());
+        }
+        if id.starts_with("github:") {
+            return None;
+        }
+        known.get(id).and_then(Value::as_f64)
+    };
+    let results: Vec<Value> = ops_of(params)
+        .iter()
+        .map(|op| {
+            let result = match op["op"].as_str() {
+                Some("list") => skill_install::list_installed(&workspace, &provider, &available).map(Value::Array),
+                Some("lockedIds") => skill_install::read_lock(&workspace).map(|l| json!(l.skills.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>())),
+                Some("revision") => skill_install::read_lock(&workspace).map(|l| {
+                    let id = op["skillId"].as_str().unwrap_or_default();
+                    l.skills.iter().find(|(k, _)| k == id).map_or(Value::Null, |(_, e)| Value::Number(e.version.clone()))
+                }),
+                Some("packFolders") => skill_install::read_pack_folders(&workspace).map(|m| json!(m)),
+                _ => Err(invalid("Unknown op.")),
+            };
+            op_result(result, &scratch)
         })
         .collect();
     Ok(json!({ "results": results, "tree": scratch.tree() }))
@@ -570,6 +644,7 @@ pub fn call(method: &str, params: &Value) -> Result<Value, ServiceError> {
         "services:skills.managedSync" => skills_managed_sync(params),
         "services:skills.managedList" => skills_managed_list(params),
         "services:skills.localLibrary" => skills_local_library(params),
+        "services:skills.installState" => skills_install_state(params),
         "services:agents.parseSave" => unit(agents::parse_save(field(params, "input")?, opt_str(params, "platform").unwrap_or("darwin")).map(|i| save_input_json(&i))),
         "services:agents.parseDelete" => agents::parse_delete(field(params, "input")?).map(|id| json!({ "id": id })),
         "services:agents.parseCheck" => {

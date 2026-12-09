@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "name": "library-source-revise-stale-before-source-checked",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": {
+        "b64": "UEsDBBQAAAAIAHwAiV295V6fSAAAAFIAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSCE9Nzc6pVAhKLcgvKuFKSS1OLsosKMnMzwNKFWWWpBYrlGSkKpRDVBWBVelxgbRzKSs45adUcrnkK2QChQBQSwECFAAUAAAACAB8AIldveVen0gAAABSAAAACAAAAAAAAAAAAAAAAAAAAAAAU0tJTEwubWRQSwUGAAAAAAEAAQA2AAAAbgAAAAAA"
+      },
+      "library/local-skill-00000000-0000-4000-8000-000000000001/2/bundle.zip": {
+        "b64": "UEsDBBQAAAAIAHwAiV22LKNeUQAAAFkAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSCE9Nzc6pVAhKLcgvKuFKSS1OLsosKMnMzwNKFWWWpBYrlGSkKpRDVBWBVSkkpZaUpBbpcYFM4VJWcMpPqeRyyVfILNHjAgBQSwECFAAUAAAACAB8AIldtiyjXlEAAABZAAAACAAAAAAAAAAAAAAAAAAAAAAAU0tJTEwubWRQSwUGAAAAAAEAAQA2AAAAdwAAAAAA"
+      }
+    },
+    "links": {},
+    "ops": [
+      {
+        "op": "reviseSource",
+        "id": "local-skill-00000000-0000-4000-8000-000000000001",
+        "expected": 1,
+        "source": "skills/nothing"
+      }
+    ],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [{ "error": "The skill changed. Read its latest revision before revising it." }],
+      "tree": {
+        "library/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": "zip:81f5a10ba6aae08efa31ef37153905d3eb1a67f14d7c13c1b8c730a415c6c339",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/2/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/2/bundle.zip": "zip:c771f4086392df4bb2f1ed7ff3bf9f7db440bf1e2421be4962c04cc266fc8d6d"
+      }
+    }
+  },
+  "events": []
+}

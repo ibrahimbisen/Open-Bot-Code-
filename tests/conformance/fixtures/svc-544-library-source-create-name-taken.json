@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "name": "library-source-create-name-taken",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+      "ws/skills/weekly/notes/a.txt": "a\n",
+      "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": {
+        "b64": "UEsDBBQAAAAIAHwAiV295V6fSAAAAFIAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSCE9Nzc6pVAhKLcgvKuFKSS1OLsosKMnMzwNKFWWWpBYrlGSkKpRDVBWBVelxgbRzKSs45adUcrnkK2QChQBQSwECFAAUAAAACAB8AIldveVen0gAAABSAAAACAAAAAAAAAAAAAAAAAAAAAAAU0tJTEwubWRQSwUGAAAAAAEAAQA2AAAAbgAAAAAA"
+      }
+    },
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills/weekly" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [{ "error": "A local skill with this name already exists. Revise it instead." }],
+      "tree": {
+        "library/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": "zip:81f5a10ba6aae08efa31ef37153905d3eb1a67f14d7c13c1b8c730a415c6c339",
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/weekly/": "",
+        "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+        "ws/skills/weekly/notes/": "",
+        "ws/skills/weekly/notes/a.txt": "a\n"
+      }
+    }
+  },
+  "events": []
+}

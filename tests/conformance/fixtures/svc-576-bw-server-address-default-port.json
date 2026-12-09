@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "name": "bw-server-address-default-port",
+  "method": "services:bw.serverAddress",
+  "params": { "value": "https://v.example.com:443/x" },
+  "source": "sample",
+  "events": [],
+  "outcome": { "result": "https://v.example.com/x" }
+}

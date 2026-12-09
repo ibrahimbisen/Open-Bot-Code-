@@ -1,0 +1,67 @@
+{
+  "format": 1,
+  "name": "install-description-crlf",
+  "method": "services:skills.installState",
+  "params": {
+    "provider": "claude",
+    "reads": [".claude/skills"],
+    "cliName": "Claude Code",
+    "allFolders": [
+      ".agents/skills",
+      ".claude/skills",
+      ".opencode/skills",
+      ".gemini/skills",
+      ".cursor/skills",
+      ".cline/skills",
+      ".clinerules/skills",
+      ".kimi/skills",
+      ".codex/skills",
+      ".devin/skills",
+      ".github/skills",
+      ".vibe/skills"
+    ],
+    "files": {
+      "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"skill-crlf\": {\n      \"skillId\": \"skill-crlf\",\n      \"slug\": \"crlf\",\n      \"name\": \"crlf\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-crlf\",\n      \"files\": {\n        \"SKILL.md\": \"9e318b3f96240c86ff8db8d3999730c0e25eabd028f528ec5c308b0de6bf9327\"\n      }\n    }\n  }\n}",
+      "ws/.agents/skills/crlf/SKILL.md": "---\r\nname: Crlf\r\ndescription: Windows words.\r\n---\r\nBody\r\n",
+      "ws/.claude/skills/crlf/SKILL.md": "---\r\nname: Crlf\r\ndescription: Windows words.\r\n---\r\nBody\r\n"
+    },
+    "links": {},
+    "ops": [{ "op": "list" }]
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": [
+            {
+              "skillId": "skill-crlf",
+              "slug": "crlf",
+              "name": "crlf",
+              "installedVersion": 1,
+              "availableVersion": 1,
+              "state": "installed",
+              "enabled": true,
+              "origin": "marketplace",
+              "description": "Windows words."
+            }
+          ]
+        }
+      ],
+      "tree": {
+        "ws/": "",
+        "ws/.agents/": "",
+        "ws/.agents/skills/": "",
+        "ws/.agents/skills/crlf/": "",
+        "ws/.agents/skills/crlf/SKILL.md": "---\r\nname: Crlf\r\ndescription: Windows words.\r\n---\r\nBody\r\n",
+        "ws/.claude/": "",
+        "ws/.claude/skills/": "",
+        "ws/.claude/skills/crlf/": "",
+        "ws/.claude/skills/crlf/SKILL.md": "---\r\nname: Crlf\r\ndescription: Windows words.\r\n---\r\nBody\r\n",
+        "ws/.codebot/": "",
+        "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"skill-crlf\": {\n      \"skillId\": \"skill-crlf\",\n      \"slug\": \"crlf\",\n      \"name\": \"crlf\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-crlf\",\n      \"files\": {\n        \"SKILL.md\": \"9e318b3f96240c86ff8db8d3999730c0e25eabd028f528ec5c308b0de6bf9327\"\n      }\n    }\n  }\n}"
+      }
+    }
+  },
+  "events": []
+}

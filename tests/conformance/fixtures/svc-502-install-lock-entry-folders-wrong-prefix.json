@@ -1,0 +1,61 @@
+{
+  "format": 1,
+  "name": "install-lock-entry-folders-wrong-prefix",
+  "method": "services:skills.installState",
+  "params": {
+    "provider": "claude",
+    "reads": [".claude/skills"],
+    "cliName": "Claude Code",
+    "allFolders": [
+      ".agents/skills",
+      ".claude/skills",
+      ".opencode/skills",
+      ".gemini/skills",
+      ".cursor/skills",
+      ".cline/skills",
+      ".clinerules/skills",
+      ".kimi/skills",
+      ".codex/skills",
+      ".devin/skills",
+      ".github/skills",
+      ".vibe/skills"
+    ],
+    "files": {
+      "ws/.codebot/skills-lock.json": "{\"version\":1,\"skills\":{\"skill-report-writer\":{\"skillId\":\"skill-report-writer\",\"slug\":\"report-writer\",\"name\":\"report writer\",\"version\":1,\"bundleSha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"receiptId\":\"receipt-report-writer\",\"files\":{\"SKILL.md\":\"68ae7b90bfaee3baaf1ac57e6c29b5e69ca3d5c303f4c18a33be316afad727c3\",\"scripts/run.sh\":\"b77d933fde445bf412ac42dd2ad036f6154f99ddebc345b468c86bbe49744fb3\"},\"folders\":[\"other-child\"]}}}",
+      "ws/.agents/skills/report-writer/SKILL.md": "---\nname: Report Writer\ndescription: Writes reports.\n---\n\n# Body\nDo it.\n",
+      "ws/.agents/skills/report-writer/scripts/run.sh": "echo run\n",
+      "ws/.claude/skills/report-writer/SKILL.md": "---\nname: Report Writer\ndescription: Writes reports.\n---\n\n# Body\nDo it.\n",
+      "ws/.claude/skills/report-writer/scripts/run.sh": "echo run\n"
+    },
+    "links": {},
+    "ops": [{ "op": "list" }, { "op": "lockedIds" }, { "op": "packFolders" }]
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        { "error": "The installed skill record is invalid. It was left unchanged." },
+        { "error": "The installed skill record is invalid. It was left unchanged." },
+        { "error": "The installed skill record is invalid. It was left unchanged." }
+      ],
+      "tree": {
+        "ws/": "",
+        "ws/.agents/": "",
+        "ws/.agents/skills/": "",
+        "ws/.agents/skills/report-writer/": "",
+        "ws/.agents/skills/report-writer/SKILL.md": "---\nname: Report Writer\ndescription: Writes reports.\n---\n\n# Body\nDo it.\n",
+        "ws/.agents/skills/report-writer/scripts/": "",
+        "ws/.agents/skills/report-writer/scripts/run.sh": "echo run\n",
+        "ws/.claude/": "",
+        "ws/.claude/skills/": "",
+        "ws/.claude/skills/report-writer/": "",
+        "ws/.claude/skills/report-writer/SKILL.md": "---\nname: Report Writer\ndescription: Writes reports.\n---\n\n# Body\nDo it.\n",
+        "ws/.claude/skills/report-writer/scripts/": "",
+        "ws/.claude/skills/report-writer/scripts/run.sh": "echo run\n",
+        "ws/.codebot/": "",
+        "ws/.codebot/skills-lock.json": "{\"version\":1,\"skills\":{\"skill-report-writer\":{\"skillId\":\"skill-report-writer\",\"slug\":\"report-writer\",\"name\":\"report writer\",\"version\":1,\"bundleSha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"receiptId\":\"receipt-report-writer\",\"files\":{\"SKILL.md\":\"68ae7b90bfaee3baaf1ac57e6c29b5e69ca3d5c303f4c18a33be316afad727c3\",\"scripts/run.sh\":\"b77d933fde445bf412ac42dd2ad036f6154f99ddebc345b468c86bbe49744fb3\"},\"folders\":[\"other-child\"]}}}"
+      }
+    }
+  },
+  "events": []
+}

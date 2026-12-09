@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "name": "library-source-revise-changed-content",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": {
+        "b64": "UEsDBBQAAAAIAHwAiV295V6fSAAAAFIAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSCE9Nzc6pVAhKLcgvKuFKSS1OLsosKMnMzwNKFWWWpBYrlGSkKpRDVBWBVelxgbRzKSs45adUcrnkK2QChQBQSwECFAAUAAAACAB8AIldveVen0gAAABSAAAACAAAAAAAAAAAAAAAAAAAAAAAU0tJTEwubWRQSwUGAAAAAAEAAQA2AAAAbgAAAAAA"
+      },
+      "ws/skills/v2/SKILL.md": "---\nname: Weekly Report\ndescription: Writes it better.\n---\n\n# Body\nDo it.\n",
+      "ws/skills/v2/extra.txt": "more"
+    },
+    "links": {},
+    "ops": [
+      {
+        "op": "reviseSource",
+        "id": "local-skill-00000000-0000-4000-8000-000000000001",
+        "expected": 1,
+        "source": "skills/v2"
+      },
+      { "op": "get", "id": "local-skill-00000000-0000-4000-8000-000000000001", "revision": 1 },
+      { "op": "get", "id": "local-skill-00000000-0000-4000-8000-000000000001", "revision": 2 }
+    ],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": {
+            "name": "Weekly Report",
+            "description": "Writes it better.",
+            "slug": "weekly-report",
+            "files": ["SKILL.md", "extra.txt"],
+            "id": "local-skill-00000000-0000-4000-8000-000000000001",
+            "version": 2,
+            "versionId": "2",
+            "category": "other",
+            "creatorName": "Local",
+            "installs": 0,
+            "featured": false,
+            "iconUrl": null,
+            "updatedAt": "<time>",
+            "bundleSha256": "<sha>",
+            "instructions": "# Body\nDo it."
+          }
+        },
+        {
+          "ok": {
+            "name": "Weekly Report",
+            "description": "Writes the weekly report.",
+            "slug": "weekly-report",
+            "files": ["SKILL.md"],
+            "id": "local-skill-00000000-0000-4000-8000-000000000001",
+            "version": 1,
+            "versionId": "1",
+            "category": "other",
+            "creatorName": "Local",
+            "installs": 0,
+            "featured": false,
+            "iconUrl": null,
+            "updatedAt": "<time>",
+            "bundleSha256": "<sha>",
+            "instructions": "# Body\nDo it."
+          }
+        },
+        {
+          "ok": {
+            "name": "Weekly Report",
+            "description": "Writes it better.",
+            "slug": "weekly-report",
+            "files": ["SKILL.md", "extra.txt"],
+            "id": "local-skill-00000000-0000-4000-8000-000000000001",
+            "version": 2,
+            "versionId": "2",
+            "category": "other",
+            "creatorName": "Local",
+            "installs": 0,
+            "featured": false,
+            "iconUrl": null,
+            "updatedAt": "<time>",
+            "bundleSha256": "<sha>",
+            "instructions": "# Body\nDo it."
+          }
+        }
+      ],
+      "tree": {
+        "library/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": "zip:81f5a10ba6aae08efa31ef37153905d3eb1a67f14d7c13c1b8c730a415c6c339",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/2/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/2/bundle.zip": "zip:d5758f592c5d1418a47f1d8dbe6c1391ba057933ae69759a9915e0bcd8b3009b",
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/v2/": "",
+        "ws/skills/v2/SKILL.md": "---\nname: Weekly Report\ndescription: Writes it better.\n---\n\n# Body\nDo it.\n",
+        "ws/skills/v2/extra.txt": "more"
+      }
+    }
+  },
+  "events": []
+}

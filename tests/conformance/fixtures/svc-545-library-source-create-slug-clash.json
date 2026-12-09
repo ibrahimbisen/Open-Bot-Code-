@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "name": "library-source-create-slug-clash",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": {
+        "b64": "UEsDBBQAAAAIAHwAiV205OUYRQAAAEUAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSKE9Nzc6p1C1KLcgvKuFKSS1OLsosKMnMz7NS8C/JSC1SKM8vSinW4wLp4FJWcMpPqeRyyVfILNHjAgBQSwECFAAUAAAACAB8AIldtOTlGEUAAABFAAAACAAAAAAAAAAAAAAAAAAAAAAAU0tJTEwubWRQSwUGAAAAAAEAAQA2AAAAawAAAAAA"
+      },
+      "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+      "ws/skills/weekly/notes/a.txt": "a\n"
+    },
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills/weekly" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "error": "This name and the local skill \"weekly-report\" both become \"weekly-report\". To change that skill, revise it. To add a new skill, change the Latin letters or digits in this name."
+        }
+      ],
+      "tree": {
+        "library/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": "zip:463ce89ea001bd9dd72f1ea69d9443ae8e8cc89da1bf4f1882bc931d4a721879",
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/weekly/": "",
+        "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+        "ws/skills/weekly/notes/": "",
+        "ws/skills/weekly/notes/a.txt": "a\n"
+      }
+    }
+  },
+  "events": []
+}

@@ -1,0 +1,85 @@
+{
+  "format": 1,
+  "name": "install-lock-entry-order-kept",
+  "method": "services:skills.installState",
+  "params": {
+    "provider": "claude",
+    "reads": [".claude/skills"],
+    "cliName": "Claude Code",
+    "allFolders": [
+      ".agents/skills",
+      ".claude/skills",
+      ".opencode/skills",
+      ".gemini/skills",
+      ".cursor/skills",
+      ".cline/skills",
+      ".clinerules/skills",
+      ".kimi/skills",
+      ".codex/skills",
+      ".devin/skills",
+      ".github/skills",
+      ".vibe/skills"
+    ],
+    "files": {
+      "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"z-first\": {\n      \"skillId\": \"z-first\",\n      \"slug\": \"same-name\",\n      \"name\": \"Same Name\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-same-name\",\n      \"files\": {\n        \"SKILL.md\": \"8b17de815d44de309b933b9a8cb74124a27060f77bf0c3725a2c277b4f9db702\"\n      }\n    },\n    \"a-second\": {\n      \"skillId\": \"a-second\",\n      \"slug\": \"same-name-b\",\n      \"name\": \"Same Name\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-same-name-b\",\n      \"files\": {\n        \"SKILL.md\": \"8b17de815d44de309b933b9a8cb74124a27060f77bf0c3725a2c277b4f9db702\"\n      }\n    }\n  }\n}",
+      "ws/.agents/skills/same-name/SKILL.md": "---\nname: Same Name\ndescription: Same.\n---\n\n# Body\nDo it.\n",
+      "ws/.claude/skills/same-name/SKILL.md": "---\nname: Same Name\ndescription: Same.\n---\n\n# Body\nDo it.\n",
+      "ws/.agents/skills/same-name-b/SKILL.md": "---\nname: Same Name\ndescription: Same.\n---\n\n# Body\nDo it.\n",
+      "ws/.claude/skills/same-name-b/SKILL.md": "---\nname: Same Name\ndescription: Same.\n---\n\n# Body\nDo it.\n"
+    },
+    "links": {},
+    "ops": [{ "op": "list" }, { "op": "lockedIds" }]
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": [
+            {
+              "skillId": "z-first",
+              "slug": "same-name",
+              "name": "Same Name",
+              "installedVersion": 1,
+              "availableVersion": 1,
+              "state": "installed",
+              "enabled": true,
+              "origin": "marketplace",
+              "description": "Same."
+            },
+            {
+              "skillId": "a-second",
+              "slug": "same-name-b",
+              "name": "Same Name",
+              "installedVersion": 1,
+              "availableVersion": 1,
+              "state": "installed",
+              "enabled": true,
+              "origin": "marketplace",
+              "description": "Same."
+            }
+          ]
+        },
+        { "ok": ["z-first", "a-second"] }
+      ],
+      "tree": {
+        "ws/": "",
+        "ws/.agents/": "",
+        "ws/.agents/skills/": "",
+        "ws/.agents/skills/same-name/": "",
+        "ws/.agents/skills/same-name/SKILL.md": "---\nname: Same Name\ndescription: Same.\n---\n\n# Body\nDo it.\n",
+        "ws/.agents/skills/same-name-b/": "",
+        "ws/.agents/skills/same-name-b/SKILL.md": "---\nname: Same Name\ndescription: Same.\n---\n\n# Body\nDo it.\n",
+        "ws/.claude/": "",
+        "ws/.claude/skills/": "",
+        "ws/.claude/skills/same-name/": "",
+        "ws/.claude/skills/same-name/SKILL.md": "---\nname: Same Name\ndescription: Same.\n---\n\n# Body\nDo it.\n",
+        "ws/.claude/skills/same-name-b/": "",
+        "ws/.claude/skills/same-name-b/SKILL.md": "---\nname: Same Name\ndescription: Same.\n---\n\n# Body\nDo it.\n",
+        "ws/.codebot/": "",
+        "ws/.codebot/skills-lock.json": "{\n  \"version\": 1,\n  \"skills\": {\n    \"z-first\": {\n      \"skillId\": \"z-first\",\n      \"slug\": \"same-name\",\n      \"name\": \"Same Name\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-same-name\",\n      \"files\": {\n        \"SKILL.md\": \"8b17de815d44de309b933b9a8cb74124a27060f77bf0c3725a2c277b4f9db702\"\n      }\n    },\n    \"a-second\": {\n      \"skillId\": \"a-second\",\n      \"slug\": \"same-name-b\",\n      \"name\": \"Same Name\",\n      \"version\": 1,\n      \"bundleSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"receiptId\": \"receipt-same-name-b\",\n      \"files\": {\n        \"SKILL.md\": \"8b17de815d44de309b933b9a8cb74124a27060f77bf0c3725a2c277b4f9db702\"\n      }\n    }\n  }\n}"
+      }
+    }
+  },
+  "events": []
+}

@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "name": "library-source-create-source-is-file",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+      "ws/skills/weekly/notes/a.txt": "a\n",
+      "ws/skills/file.txt": "x"
+    },
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills/file.txt" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [{ "error": "Skill source must be a folder." }],
+      "tree": {
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/file.txt": "x",
+        "ws/skills/weekly/": "",
+        "ws/skills/weekly/SKILL.md": "---\nname: Weekly Report\ndescription: Writes the weekly report.\n---\n\n# Body\nDo it.\n",
+        "ws/skills/weekly/notes/": "",
+        "ws/skills/weekly/notes/a.txt": "a\n"
+      }
+    }
+  },
+  "events": []
+}

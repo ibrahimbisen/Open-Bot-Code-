@@ -1,0 +1,74 @@
+{
+  "format": 1,
+  "name": "library-source-create-quotes-colon-description",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "ws/skills/q/SKILL.md": "---\nname: Quoted Skill\ndescription: Use this when: the user asks\n---\n\n# Body\n"
+    },
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills/q" }, { "op": "list" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": {
+            "name": "Quoted Skill",
+            "description": "Use this when: the user asks",
+            "slug": "quoted-skill",
+            "files": ["SKILL.md"],
+            "id": "local-skill-c93be317-d477-4740-b2c6-7de5855fa00d",
+            "version": 1,
+            "versionId": "1",
+            "category": "other",
+            "creatorName": "Local",
+            "installs": 0,
+            "featured": false,
+            "iconUrl": null,
+            "updatedAt": "<time>",
+            "bundleSha256": "<sha>",
+            "instructions": "# Body"
+          }
+        },
+        {
+          "ok": {
+            "skills": [
+              {
+                "name": "Quoted Skill",
+                "description": "Use this when: the user asks",
+                "slug": "quoted-skill",
+                "files": ["SKILL.md"],
+                "id": "local-skill-c93be317-d477-4740-b2c6-7de5855fa00d",
+                "version": 1,
+                "versionId": "1",
+                "category": "other",
+                "creatorName": "Local",
+                "installs": 0,
+                "featured": false,
+                "iconUrl": null,
+                "updatedAt": "<time>",
+                "bundleSha256": "<sha>",
+                "instructions": "# Body"
+              }
+            ],
+            "unreadable": []
+          }
+        }
+      ],
+      "tree": {
+        "library/": "",
+        "library/local-skill-c93be317-d477-4740-b2c6-7de5855fa00d/": "",
+        "library/local-skill-c93be317-d477-4740-b2c6-7de5855fa00d/1/": "",
+        "library/local-skill-c93be317-d477-4740-b2c6-7de5855fa00d/1/bundle.zip": "zip:a37d2a7c2d7362a6da3a8ea7f3f8dd3ebc0a174e298a13495f3ec23b357dd44a",
+        "ws/": "",
+        "ws/skills/": "",
+        "ws/skills/q/": "",
+        "ws/skills/q/SKILL.md": "---\nname: Quoted Skill\ndescription: Use this when: the user asks\n---\n\n# Body\n"
+      }
+    }
+  },
+  "events": []
+}

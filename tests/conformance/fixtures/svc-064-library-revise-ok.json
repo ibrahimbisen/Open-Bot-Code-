@@ -1,1 +1,78 @@
-{"format":1,"name":"library-revise-ok","method":"services:skills.localLibrary","params":{"files":{"library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip":{"b64":"UEsDBBQAAAAIAIO8iF295V6fSAAAAFIAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSCE9Nzc6pVAhKLcgvKuFKSS1OLsosKMnMzwNKFWWWpBYrlGSkKpRDVBWBVelxgbRzKSs45adUcrnkK2QChQBQSwECFAAUAAAACACDvIhdveVen0gAAABSAAAACAAAAAAAAAAAAAAAAAAAAAAAU0tJTEwubWRQSwUGAAAAAAEAAQA2AAAAbgAAAAAA"}},"links":{},"ops":[{"op":"revise","id":"local-skill-00000000-0000-4000-8000-000000000001","expected":1,"b64":"UEsDBBQAAAAIAIO8iF22LKNeUQAAAFkAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSCE9Nzc6pVAhKLcgvKuFKSS1OLsosKMnMzwNKFWWWpBYrlGSkKpRDVBWBVSkkpZaUpBbpcYFM4VJWcMpPqeRyyVfILNHjAgBQSwECFAAUAAAACACDvIhdtiyjXlEAAABZAAAACAAAAAAAAAAAAAAAAAAAAAAAU0tJTEwubWRQSwUGAAAAAAEAAQA2AAAAdwAAAAAA"},{"op":"revisions","id":"local-skill-00000000-0000-4000-8000-000000000001"},{"op":"get","id":"local-skill-00000000-0000-4000-8000-000000000001"}]},"source":"recorded","outcome":{"result":{"results":[{"ok":{"name":"Weekly Report","description":"Writes the weekly report better.","slug":"weekly-report","files":["SKILL.md"],"id":"local-skill-00000000-0000-4000-8000-000000000001","version":2,"versionId":"2","category":"other","creatorName":"Local","installs":0,"featured":false,"iconUrl":null,"updatedAt":"<time>","bundleSha256":"8cef0bae6e59c79c039b948a2841855ec79afb6bf1e5aba67276d5ec12ae855c","instructions":"# Body\nDo it."}},{"ok":[1,2]},{"ok":{"name":"Weekly Report","description":"Writes the weekly report better.","slug":"weekly-report","files":["SKILL.md"],"id":"local-skill-00000000-0000-4000-8000-000000000001","version":2,"versionId":"2","category":"other","creatorName":"Local","installs":0,"featured":false,"iconUrl":null,"updatedAt":"<time>","bundleSha256":"8cef0bae6e59c79c039b948a2841855ec79afb6bf1e5aba67276d5ec12ae855c","instructions":"# Body\nDo it."}}],"tree":{"library/":"","library/local-skill-00000000-0000-4000-8000-000000000001/":"","library/local-skill-00000000-0000-4000-8000-000000000001/1/":"","library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip":"sha256:88ef969bab123031f7224c23ff61fcef434f0e39468ee52d983294d99e318174","library/local-skill-00000000-0000-4000-8000-000000000001/2/":"","library/local-skill-00000000-0000-4000-8000-000000000001/2/bundle.zip":"sha256:8cef0bae6e59c79c039b948a2841855ec79afb6bf1e5aba67276d5ec12ae855c"}}},"events":[]}
+{
+  "format": 1,
+  "name": "library-revise-ok",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": {
+      "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": {
+        "b64": "UEsDBBQAAAAIAHwAiV295V6fSAAAAFIAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSCE9Nzc6pVAhKLcgvKuFKSS1OLsosKMnMzwNKFWWWpBYrlGSkKpRDVBWBVelxgbRzKSs45adUcrnkK2QChQBQSwECFAAUAAAACAB8AIldveVen0gAAABSAAAACAAAAAAAAAAAAAAAAAAAAAAAU0tJTEwubWRQSwUGAAAAAAEAAQA2AAAAbgAAAAAA"
+      }
+    },
+    "links": {},
+    "ops": [
+      {
+        "op": "revise",
+        "id": "local-skill-00000000-0000-4000-8000-000000000001",
+        "expected": 1,
+        "b64": "UEsDBBQAAAAIAHwAiV22LKNeUQAAAFkAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSCE9Nzc6pVAhKLcgvKuFKSS1OLsosKMnMzwNKFWWWpBYrlGSkKpRDVBWBVSkkpZaUpBbpcYFM4VJWcMpPqeRyyVfILNHjAgBQSwECFAAUAAAACAB8AIldtiyjXlEAAABZAAAACAAAAAAAAAAAAAAAAAAAAAAAU0tJTEwubWRQSwUGAAAAAAEAAQA2AAAAdwAAAAAA"
+      },
+      { "op": "revisions", "id": "local-skill-00000000-0000-4000-8000-000000000001" },
+      { "op": "get", "id": "local-skill-00000000-0000-4000-8000-000000000001" }
+    ]
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [
+        {
+          "ok": {
+            "name": "Weekly Report",
+            "description": "Writes the weekly report better.",
+            "slug": "weekly-report",
+            "files": ["SKILL.md"],
+            "id": "local-skill-00000000-0000-4000-8000-000000000001",
+            "version": 2,
+            "versionId": "2",
+            "category": "other",
+            "creatorName": "Local",
+            "installs": 0,
+            "featured": false,
+            "iconUrl": null,
+            "updatedAt": "<time>",
+            "bundleSha256": "ac155df8e2751871a5597b847326aeba41c05acf06e281d295fc1fbf79260fd7",
+            "instructions": "# Body\nDo it."
+          }
+        },
+        { "ok": [1, 2] },
+        {
+          "ok": {
+            "name": "Weekly Report",
+            "description": "Writes the weekly report better.",
+            "slug": "weekly-report",
+            "files": ["SKILL.md"],
+            "id": "local-skill-00000000-0000-4000-8000-000000000001",
+            "version": 2,
+            "versionId": "2",
+            "category": "other",
+            "creatorName": "Local",
+            "installs": 0,
+            "featured": false,
+            "iconUrl": null,
+            "updatedAt": "<time>",
+            "bundleSha256": "ac155df8e2751871a5597b847326aeba41c05acf06e281d295fc1fbf79260fd7",
+            "instructions": "# Body\nDo it."
+          }
+        }
+      ],
+      "tree": {
+        "library/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/1/bundle.zip": "sha256:e5038740af75321793365f4063f9532c1818d73284cae7b03b65720e8e2cb727",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/2/": "",
+        "library/local-skill-00000000-0000-4000-8000-000000000001/2/bundle.zip": "sha256:ac155df8e2751871a5597b847326aeba41c05acf06e281d295fc1fbf79260fd7"
+      }
+    }
+  },
+  "events": []
+}

@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "name": "library-source-create-no-frontmatter",
+  "method": "services:skills.localLibrary",
+  "params": {
+    "files": { "ws/skills/bad/SKILL.md": "# Nothing here\n" },
+    "links": {},
+    "ops": [{ "op": "createSource", "source": "skills/bad" }],
+    "zipContents": true
+  },
+  "source": "recorded",
+  "outcome": {
+    "result": {
+      "results": [{ "error": "SKILL.md must begin with YAML frontmatter." }],
+      "tree": { "ws/": "", "ws/skills/": "", "ws/skills/bad/": "", "ws/skills/bad/SKILL.md": "# Nothing here\n" }
+    }
+  },
+  "events": []
+}
