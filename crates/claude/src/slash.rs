@@ -1,8 +1,10 @@
 //! Port of `src/backend/slash-commands/{slash-command-rows,claude-session-commands,claude-custom-commands,claude-sessions}.ts`
 //! and `claude-context-categories.ts`. Checked against TS-recorded fixtures (`tests/fixtures/slash.json`).
+use icu_collator::{Collator, CollatorBorrowed, CollatorPreferences, options::CollatorOptions};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::{
+    cmp::Ordering,
     collections::HashSet,
     fs,
     io::{Read, Seek, SeekFrom},
@@ -461,29 +463,22 @@ fn is_hidden_from_user(matter: &FrontMatter) -> bool {
     matter.values.get("user-invocable") == Some(&Value::Bool(false)) || raw_value(&matter.block, "user-invocable") == "false"
 }
 
-/// Rough `localeCompare` for file names: case-insensitive first, punctuation before digits before letters,
-/// lower case before upper case on ties.
-fn locale_key(name: &str) -> (Vec<u32>, Vec<u32>) {
-    let primary = name
-        .chars()
-        .flat_map(|c| c.to_lowercase())
-        .map(|c| match c {
-            '_' => 1,
-            '-' => 2,
-            ',' => 3,
-            ';' => 4,
-            ':' => 5,
-            '!' => 6,
-            '?' => 7,
-            '.' => 8,
-            '0'..='9' => 100 + c as u32,
-            'a'..='z' => 200 + c as u32,
-            _ if (c as u32) < 128 => 20 + c as u32,
-            _ => 1000 + c as u32,
-        })
-        .collect();
-    let tertiary = name.chars().map(|c| u32::from(c.is_uppercase())).collect();
-    (primary, tertiary)
+pub struct NameOrder(Option<CollatorBorrowed<'static>>);
+
+impl NameOrder {
+    pub fn new(locale: Option<&str>) -> Self {
+        let prefs = locale
+            .and_then(|tag| icu_locale_core::Locale::try_from_str(tag).ok())
+            .map_or_else(CollatorPreferences::default, |locale| CollatorPreferences::from(&locale));
+        Self(Collator::try_new(prefs, CollatorOptions::default()).ok())
+    }
+
+    pub fn compare(&self, left: &str, right: &str) -> Ordering {
+        match &self.0 {
+            Some(collator) => collator.compare(left, right),
+            None => left.encode_utf16().cmp(right.encode_utf16()),
+        }
+    }
 }
 
 struct Entry {
@@ -491,7 +486,7 @@ struct Entry {
     directory: bool,
 }
 
-fn list_folder(folder: &Path) -> Vec<Entry> {
+fn list_folder(folder: &Path, order: &NameOrder) -> Vec<Entry> {
     let Ok(read) = fs::read_dir(folder) else { return Vec::new() };
     let mut entries: Vec<Entry> = read
         .flatten()
@@ -504,15 +499,16 @@ fn list_folder(folder: &Path) -> Vec<Entry> {
             Some(Entry { name, directory: t.is_dir() || t.is_symlink() })
         })
         .collect();
-    entries.sort_by_key(|e| locale_key(&e.name));
+    entries.sort_by(|a, b| a.name.cmp(&b.name));
+    entries.sort_by(|a, b| order.compare(&a.name, &b.name));
     entries
 }
 
-fn read_command_files(folder: &Path, source: &str, namespace: &[String], found: &mut Vec<ClaudeCustomCommand>) {
+fn read_command_files(folder: &Path, source: &str, namespace: &[String], order: &NameOrder, found: &mut Vec<ClaudeCustomCommand>) {
     if namespace.len() > MAX_COMMAND_DEPTH {
         return;
     }
-    for entry in list_folder(folder) {
+    for entry in list_folder(folder, order) {
         if found.len() >= MAX_ENTRIES {
             return;
         }
@@ -521,7 +517,7 @@ fn read_command_files(folder: &Path, source: &str, namespace: &[String], found: 
             if entry.directory {
                 let mut ns = namespace.to_vec();
                 ns.push(entry.name.clone());
-                read_command_files(&path, source, &ns, found);
+                read_command_files(&path, source, &ns, order, found);
             }
             continue;
         }
@@ -541,8 +537,8 @@ fn read_command_files(folder: &Path, source: &str, namespace: &[String], found: 
     }
 }
 
-fn read_skill_folders(folder: &Path, source: &str, found: &mut Vec<ClaudeCustomCommand>) {
-    for entry in list_folder(folder) {
+fn read_skill_folders(folder: &Path, source: &str, order: &NameOrder, found: &mut Vec<ClaudeCustomCommand>) {
+    for entry in list_folder(folder, order) {
         if found.len() >= MAX_ENTRIES {
             return;
         }
@@ -567,12 +563,26 @@ fn read_skill_folders(folder: &Path, source: &str, found: &mut Vec<ClaudeCustomC
     }
 }
 
-/// `readClaudeCustomCommands`: skills first, then commands.
 pub fn read_claude_custom_commands(folder: &Path, source: &str) -> Vec<ClaudeCustomCommand> {
+    read_custom_commands(folder, source, &NameOrder::new(None))
+}
+
+pub fn read_custom_commands(folder: &Path, source: &str, order: &NameOrder) -> Vec<ClaudeCustomCommand> {
     let mut found = Vec::new();
-    read_skill_folders(&folder.join("skills"), source, &mut found);
-    read_command_files(&folder.join("commands"), source, &[], &mut found);
+    read_skill_folders(&folder.join("skills"), source, order, &mut found);
+    read_command_files(&folder.join("commands"), source, &[], order, &mut found);
     found
+}
+
+pub fn claude_custom_listing(cwd: &Path, config_dir: &Path, workspace_only: bool, user_setup: bool, plugins: bool, order: &NameOrder) -> Value {
+    let mut custom = Vec::new();
+    if !workspace_only || plugins {
+        custom.extend(read_custom_commands(&cwd.join(".claude"), "project", order));
+    }
+    if user_setup || plugins {
+        custom.extend(read_custom_commands(config_dir, "user", order));
+    }
+    json!({"custom": custom, "naming": {"projectPlugin": workspace_only, "userPlugin": !user_setup}})
 }
 
 // ---------- context categories ----------
@@ -684,7 +694,11 @@ fn short_text(value: Option<&Value>) -> Option<String> {
 }
 
 fn is_session_file(name: &str) -> Option<String> {
-    let id = name.strip_suffix(".jsonl").or_else(|| name.strip_suffix(".JSONL"))?;
+    let cut = name.len().checked_sub(6).filter(|&at| name.is_char_boundary(at))?;
+    if !name[cut..].eq_ignore_ascii_case(".jsonl") {
+        return None;
+    }
+    let id = &name[..cut];
     let groups: Vec<&str> = id.split('-').collect();
     let want = [8, 4, 4, 4, 12];
     (groups.len() == 5
@@ -779,21 +793,84 @@ fn read_session_file(folder: &Path, name: &str) -> Option<ClaudeSessionSummary> 
         session_id,
         title: title.or_else(|| first_prompt.clone()).unwrap_or_default(),
         first_prompt,
-        updated_at: updated.as_secs_f64() * 1000.0,
+        updated_at: updated.as_secs() as f64 * 1e3 + f64::from(updated.subsec_nanos()) / 1e6,
         created_at,
         git_branch,
     })
 }
 
-/// `readSessionFolder`: sessions of `cwd` under `<config>/projects`, newest first.
-pub fn read_session_folder(config_dir: &Path, cwd: &Path, limit: usize) -> Vec<ClaudeSessionSummary> {
+fn session_folder_rows(config_dir: &Path, cwd: &Path) -> Vec<ClaudeSessionSummary> {
     let resolved = crate::lock::resolve(&cwd.to_string_lossy());
-    let folder = config_dir.join("projects").join(crate::sessions::project_dir_name(&resolved));
+    let folder = config_dir.join("projects").join(crate::sessions::sanitize_path(&resolved));
     let Ok(read) = fs::read_dir(&folder) else { return Vec::new() };
     let mut names: Vec<String> = read.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
     names.sort();
     let mut sessions: Vec<ClaudeSessionSummary> = names.iter().filter_map(|n| read_session_file(&folder, n)).collect();
-    sessions.sort_by(|a, b| b.updated_at.partial_cmp(&a.updated_at).unwrap_or(std::cmp::Ordering::Equal));
+    sessions.sort_by(|a, b| b.updated_at.partial_cmp(&a.updated_at).unwrap_or(Ordering::Equal));
+    sessions
+}
+
+pub fn read_session_folder(config_dir: &Path, cwd: &Path, limit: usize) -> Vec<ClaudeSessionSummary> {
+    let mut sessions = session_folder_rows(config_dir, cwd);
     sessions.truncate(limit);
     sessions
+}
+
+pub struct SdkSessions {
+    pub config_dir: String,
+    pub place: crate::sessions::SessionPlace,
+}
+
+impl SdkSessions {
+    pub fn new(config_dir: Option<&str>, home: &str, project_dir_name: Option<&str>) -> Self {
+        let dir = match config_dir {
+            Some(dir) => dir.to_string(),
+            None => Path::new(home).join(".claude").to_string_lossy().into_owned(),
+        };
+        Self { config_dir: dir, place: crate::sessions::SessionPlace::new(config_dir, home, project_dir_name) }
+    }
+
+    pub fn from_env() -> Self {
+        let config = std::env::var("CLAUDE_CONFIG_DIR").ok();
+        let name = std::env::var("CLAUDE_CODE_PROJECT_DIR_NAME").ok();
+        Self::new(config.as_deref(), &crate::sessions::home_dir(), name.as_deref())
+    }
+}
+
+fn same_path(left: &str, right: &str) -> bool {
+    let normal = |path: &str| {
+        let resolved = crate::lock::resolve(path);
+        if cfg!(windows) { resolved.to_lowercase() } else { resolved }
+    };
+    normal(left) == normal(right)
+}
+
+pub fn sdk_session_summary(info: &crate::sessions::SessionInfo) -> ClaudeSessionSummary {
+    let text = |value: Option<&String>| short_text(value.map(|text| Value::String(text.clone())).as_ref());
+    let first_prompt = text(info.first_prompt.as_ref());
+    ClaudeSessionSummary {
+        session_id: info.session_id.clone(),
+        title: text(info.custom_title.as_ref()).or_else(|| text(Some(&info.summary))).or_else(|| first_prompt.clone()).unwrap_or_default(),
+        first_prompt,
+        updated_at: info.last_modified as f64,
+        created_at: info.created_at,
+        git_branch: text(info.git_branch.as_ref()),
+    }
+}
+
+pub fn list_claude_sessions(cwd: &str, config_dir: &str, limit: f64, sdk: &SdkSessions) -> Vec<ClaudeSessionSummary> {
+    if !same_path(config_dir, &sdk.config_dir) {
+        let mut rows = session_folder_rows(Path::new(config_dir), Path::new(cwd));
+        let end = if limit.is_nan() {
+            0
+        } else if limit < 0.0 {
+            rows.len().saturating_sub((-limit).trunc().min(usize::MAX as f64) as usize)
+        } else {
+            limit.trunc().min(usize::MAX as f64) as usize
+        };
+        rows.truncate(end);
+        return rows;
+    }
+    let cap = if limit > 0.0 { limit.ceil().min(usize::MAX as f64) as usize } else { 0 };
+    crate::sessions::list_sessions(&sdk.place, cwd, cap, 0).iter().map(sdk_session_summary).collect()
 }

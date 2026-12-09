@@ -63,6 +63,7 @@ fn error_json(error: &ClientError) -> Value {
     let kind = match error {
         ClientError::SessionBusy => "sessionBusy",
         ClientError::NotRunning(_) => "notRunning",
+        ClientError::TurnActive(_) => "turnActive",
         ClientError::Rpc(RpcError::ProcessExit { .. }) => "exit",
         _ => "error",
     };
@@ -298,7 +299,7 @@ async fn handle(op: &str, params: Value, clients: Clients, out: Out) -> Result<V
         }
         ("request", Handle::Facade(f)) => f.request(text(&params, "method"), &params["params"]).await.map_err(e),
         ("respond", Handle::Facade(f)) => f.respond(text(&params, "requestId"), &params["result"]).map(|()| Value::Null).map_err(e),
-        ("cancel", Handle::Facade(f)) => f.turn_interrupt(text(&params, "sessionId")).map(|()| Value::Null).map_err(e),
+        ("cancel", Handle::Facade(f)) => f.turn_interrupt(text(&params, "sessionId"), None).map(|_| Value::Null).map_err(e),
         ("notify", Handle::Codex(c)) => c.notify(text(&params, "method"), params["params"].clone()).map(|()| Value::Null).map_err(e),
         ("notify", Handle::Acp(c)) => c.notify(text(&params, "method"), params["params"].clone()).map(|()| Value::Null).map_err(e),
         ("respond", Handle::Codex(c)) => c.respond(text(&params, "requestId"), params["result"].clone()).map(|()| Value::Null).map_err(e),

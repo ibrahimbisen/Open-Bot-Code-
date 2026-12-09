@@ -18,7 +18,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
-use crate::process::{ExitInfo, ProviderProcess, SpawnSpec, codex_environment, spawn_provider};
+use crate::process::{ExitInfo, ProviderProcess, SpawnSpec, codex_environment, forward_then_exit, spawn_provider};
 use crate::rpc::{Incoming, RpcError, RpcPeer};
 
 pub const STOP_GRACE: Duration = Duration::from_secs(10);
@@ -36,6 +36,8 @@ pub enum ClientError {
     SessionBusy,
     #[error("{0}")]
     History(String),
+    #[error("{0} is in a turn that it started itself.")]
+    TurnActive(String),
 }
 
 /// What the app layer sees. Same four streams as the TS `ClientEvents`.
@@ -235,17 +237,15 @@ impl CodexClient {
         let generation = self.begin_session(peer.clone(), Some(process.clone()));
         self.pump(generation, incoming);
         let events = self.inner.events.clone();
-        let mut diagnostics = spawned.diagnostics;
-        tokio::spawn(async move {
-            while let Some(message) = diagnostics.recv().await {
-                let _ = events.send(Event::Diagnostic(message));
-            }
-        });
         let client = self.clone();
-        tokio::spawn(async move {
-            let info = process.wait_exit().await;
-            client.fail(generation, process_exit_error(&info));
-        });
+        forward_then_exit(
+            process,
+            spawned.diagnostics,
+            move |message| {
+                let _ = events.send(Event::Diagnostic(message));
+            },
+            move |info| client.fail(generation, process_exit_error(&info)),
+        );
         Ok(())
     }
 

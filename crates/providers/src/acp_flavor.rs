@@ -98,6 +98,9 @@ pub fn custom_agent_flavor(command: &str) -> Flavor {
 
 /// A flavor by the key the app sends: a built-in agent name, or the command of a custom agent.
 pub fn flavor_from_key(key: &str) -> Flavor {
+    if let Some(command) = key.strip_prefix("custom:") {
+        return custom_agent_flavor(command);
+    }
     match key {
         "default" => Flavor::Default,
         "cline" => Flavor::Cline,
@@ -188,7 +191,7 @@ pub fn flavor_flag(flavor: Flavor, name: &str) -> Value {
         "unsentBackgroundTurns" | "messagePerId" => is_kimi(flavor) || flavor == OpenCode,
         "resendsAnswer" | "catalogAsMcpTools" => is_hermes(flavor),
         "mcpServersLoadWithSession" => flavor == Cursor,
-        "mcpToolsFixedAtStart" => is_kimi(flavor),
+        "mcpToolsFixedAtStart" | "unsentTaskTurns" => is_kimi(flavor),
         "compactsItself" => flavor == Copilot,
         "workspaceAsAdditionalDirectory" => flavor == Mistral,
         "relayStdioMcpServers" => {

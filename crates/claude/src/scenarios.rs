@@ -223,11 +223,11 @@ pub async fn run(env: &Env, name: &str) -> Result<(), String> {
         }
         "session_list" => {
             let dir = env.work_root.join("plain");
-            let list = sessions::list_sessions(&sessions::default_config_dir(), &dir).map_err(|e| e.to_string())?;
+            let list = sessions::list_sessions(&sessions::SessionPlace::from_env(), &dir.to_string_lossy(), 0, 0);
             let v: Vec<Value> = list
                 .iter()
                 .map(|s| json!({"sessionId": s.session_id, "summary": s.summary, "firstPrompt": s.first_prompt,
-                    "cwd": s.cwd, "gitBranch": s.git_branch, "fileSize": s.file_size, "createdAt": s.created_at_ms}))
+                    "cwd": s.cwd, "gitBranch": s.git_branch, "fileSize": s.file_size, "createdAt": s.created_at}))
                 .collect();
             std::fs::write(env.out_dir.join("session_list.json"), serde_json::to_string_pretty(&v).unwrap_or_default())
                 .map_err(|e| e.to_string())

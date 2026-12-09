@@ -297,6 +297,8 @@ pub struct SpawnPlan {
     pub initialize: Value,
     /// Names of the in-process MCP servers served over the control channel.
     pub sdk_mcp_servers: Vec<String>,
+    pub executable: String,
+    pub native: bool,
 }
 
 fn env_has(env: &[(String, String)], name: &str) -> bool {
@@ -580,6 +582,7 @@ pub fn plan(options: &J, process_env: &[(String, String)]) -> Result<SpawnPlan, 
     let exe_args: Vec<String> = get("executableArgs").and_then(J::as_arr).map(|a| a.iter().map(J::js_string).collect()).unwrap_or_default();
     let path = get("pathToClaudeCodeExecutable").and_then(J::as_str).ok_or("pathToClaudeCodeExecutable is required")?.to_string();
     let script = [".js", ".mjs", ".tsx", ".ts", ".jsx"].iter().any(|e| path.ends_with(e));
+    let executable_path = path.clone();
     let (command, args) = if script {
         let mut a = exe_args;
         a.push(path);
@@ -662,6 +665,8 @@ pub fn plan(options: &J, process_env: &[(String, String)]) -> Result<SpawnPlan, 
         env,
         initialize: J::Obj(init).to_value(),
         sdk_mcp_servers: sdk_servers,
+        executable: executable_path,
+        native: !script,
     })
 }
 

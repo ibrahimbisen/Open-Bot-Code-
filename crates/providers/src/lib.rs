@@ -8,6 +8,7 @@
 //! - [`releases`]: runtime release digest verification and the version blocklist.
 
 pub mod acp;
+pub mod acp_background;
 pub mod acp_callbacks;
 pub mod acp_config;
 pub mod acp_context;

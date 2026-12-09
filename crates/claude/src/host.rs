@@ -1,36 +1,17 @@
-//! The service behind the `claude-host` sidecar: runs Claude CLI sessions for the app.
-//!
-//! Endpoints (all params and results are JSON):
-//! - `claude:plan` `{optionsJson, processEnv?}` (`optionsJson` is a string, to keep the key order) returns the spawn plan the Node SDK would build (command, args, env, initialize).
-//! - `claude:agentEnvironment`, `claude:queryEnvironment`, `claude:lockSandbox`: the app environment and sandbox ports.
-//! - `claude:query.start` `{queryId, optionsJson, processEnv?, mcpForward?, mcpServers?}` starts a session and answers with the
-//!   `initialize` response. Then the host emits events:
-//!   - `claude:message` `{queryId, message}` one per conversation message of the CLI (SDK message shapes);
-//!   - `claude:callback` `{queryId, callbackId, kind, payload}` when the CLI asks the app something. `kind` is
-//!     `can_use_tool`, `hook_callback`, `elicitation` or `mcp_tool`. The app answers with `claude:callback.reply`;
-//!   - `claude:callback.cancel` `{callbackId}` when the CLI withdraws the question (abort the handler);
-//!   - `claude:diagnostic` `{queryId, message}`, and `claude:exit` `{queryId, code, stderr}` once.
-//! - `claude:query.send` `{queryId, message}` writes one user message; `claude:query.control` `{queryId, request}`
-//!   sends a control request (`{subtype, ...}`) and answers with the CLI response; `claude:query.endInput`;
-//!   `claude:query.close`; `claude:callback.reply` `{callbackId, result?, error?}`.
-//!
-//! In-process MCP over the control channel, form 1 (`mcpForward: [names]`): every JSON-RPC message the CLI sends
-//! for these servers goes to the app as a `mcp_message` callback `{server, message}`; the reply is the JSON-RPC answer.
-//! The app serves it with the MCP SDK `McpServer` instance it already has (like `createSdkMcpServer`).
-//! Form 2: the app lists its servers in `mcpServers`
-//! (`[{name, version?, tools:[{name, description, inputSchema}]}]`). The host answers `initialize` and `tools/list`
-//! itself and forwards every `tools/call` to the app as a `mcp_tool` callback (`{server, tool, arguments}`);
-//! the reply is the MCP `CallToolResult`. The tool code stays in TypeScript.
 use crate::agent_env;
-use crate::client::{CanUseToolRequest, ClaudeSession, Event, Handler, PermissionDecision};
-use crate::lock;
+use crate::client::{self, CanUseToolRequest, ClaudeSession, ClientError, Event, Handler, PermissionDecision};
+use crate::launch::{self, Launch};
+use crate::lock::{self, Platform};
+use crate::process as child_process;
 use crate::mcp::{SdkMcpServer, ToolDef, ToolHandler};
+use crate::slash;
 use crate::spawn_plan::{self, J};
 use async_trait::async_trait;
 use codebot_bridge::protocol::RpcError;
 use codebot_bridge::server::{EventSink, Registry};
 use serde_json::{Value, json};
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::oneshot;
@@ -199,8 +180,9 @@ impl Host {
 
     pub async fn close_all(&self) {
         let queries: Vec<Arc<Query>> = self.queries.lock().map(|mut q| q.drain().map(|(_, v)| v).collect()).unwrap_or_default();
-        for q in queries {
-            q.session.close().await;
+        let stops: Vec<_> = queries.into_iter().map(|q| tokio::spawn(async move { q.session.shutdown().await })).collect();
+        for stop in stops {
+            let _ = stop.await;
         }
     }
 
@@ -214,6 +196,9 @@ impl Host {
         registry.register("claude:agentEnvironment", |call| async move { Ok(agent_env::agent_environment_json(&call.params)) });
         registry.register("claude:queryEnvironment", |call| async move { Ok(agent_env::query_environment_json(&call.params)) });
         registry.register("claude:lockSandbox", |call| async move { lock::sandbox_json(&call.params).map_err(RpcError::invalid_params) });
+        registry.register("claude:launch", |call| async move { launch_json(&call.params) });
+        registry.register("claude:customListing", |call| async move { on_blocking_thread(move || custom_listing_json(&call.params)).await });
+        registry.register("claude:sessions.list", |call| async move { on_blocking_thread(move || sessions_json(&call.params)).await });
 
         let host = self.clone();
         registry.register("claude:query.start", move |call| {
@@ -286,9 +271,15 @@ impl Host {
         let forwarder = Forwarder { query_id: query_id.clone(), host: self.clone(), events: events.clone(), forward_servers: Arc::new(forward_servers) };
         let servers = mcp_servers(&params, &forwarder);
         let strict = params.get("strict").and_then(Value::as_bool).unwrap_or(false);
-        let mut session = ClaudeSession::start_plan(&plan, servers, strict, Arc::new(forwarder), None)
-            .await
-            .map_err(|e| rpc(e.to_string()))?;
+        let launch = Launch::from_params(params.get("launch")).map_err(RpcError::invalid_params)?;
+        let process = client::plan_process(&plan, &launch);
+        let spawn = json!({"command": process.command, "args": process.args});
+        let mut session = match ClaudeSession::start_plan(&plan, process.clone(), servers, strict, Arc::new(forwarder), None).await {
+            Ok(session) => session,
+            Err(ClientError::Spawn(error)) => return Err(spawn_error(&plan, &process.command, &error)),
+            Err(ClientError::Exited(exit, stderr)) => return Err(early_exit_error(&exit, stderr)),
+            Err(error) => return Err(rpc(error.to_string())),
+        };
         let mut stream = session.take_events();
         let init = session.init_response.clone();
         let stderr_tail = session.stderr_tail.clone();
@@ -305,11 +296,13 @@ impl Host {
                             .emit("claude:diagnostic", json!({"queryId": query_id, "message": format!("Claude CLI {version} is not verified"), "version": version}))
                             .await
                     }
-                    Event::Exited(code) => {
-                        let stderr = stderr_tail.lock().map(|s| s.clone()).unwrap_or_default();
+                    Event::Exited(exit) => {
+                        let stderr = stderr_tail.lock().map(|tail| tail.text()).unwrap_or_default();
                         let removed = host.queries.lock().ok().and_then(|mut q| q.remove(&query_id));
                         drop(removed);
-                        events.emit("claude:exit", json!({"queryId": query_id, "code": code, "stderr": stderr})).await;
+                        events
+                            .emit("claude:exit", json!({"queryId": query_id, "code": exit.code, "signal": exit.signal, "stderr": stderr}))
+                            .await;
                         break;
                     }
                 };
@@ -318,8 +311,74 @@ impl Host {
                 }
             }
         });
-        Ok(json!({"initialize": init, "plan": {"command": plan.command, "args": plan.args}}))
+        Ok(json!({"initialize": init, "plan": {"command": plan.command, "args": plan.args}, "spawn": spawn}))
     }
+}
+
+async fn on_blocking_thread(work: impl FnOnce() -> Result<Value, RpcError> + Send + 'static) -> Result<Value, RpcError> {
+    tokio::task::spawn_blocking(work).await.map_err(|error| rpc(error.to_string()))?
+}
+
+fn custom_listing_json(params: &Value) -> Result<Value, RpcError> {
+    let cwd = param_str(params, "cwd")?;
+    let config = param_str(params, "configDirectory")?;
+    let flag = |name: &str| params.get(name).and_then(Value::as_bool) == Some(true);
+    let order = slash::NameOrder::new(params.get("locale").and_then(Value::as_str));
+    Ok(slash::claude_custom_listing(Path::new(cwd), Path::new(config), flag("workspaceOnly"), flag("userSetup"), flag("plugins"), &order))
+}
+
+fn sessions_json(params: &Value) -> Result<Value, RpcError> {
+    let cwd = param_str(params, "cwd")?;
+    let config = param_str(params, "configDirectory")?;
+    let limit = params.get("limit").and_then(Value::as_f64).unwrap_or(50.0);
+    let sdk = match params.get("sdk").filter(|sdk| sdk.is_object()) {
+        Some(sdk) => slash::SdkSessions::new(
+            sdk.get("configDir").and_then(Value::as_str),
+            sdk.get("home").and_then(Value::as_str).unwrap_or_default(),
+            sdk.get("projectDirName").and_then(Value::as_str),
+        ),
+        None => slash::SdkSessions::from_env(),
+    };
+    Ok(json!(slash::list_claude_sessions(cwd, config, limit, &sdk)))
+}
+
+fn launch_json(params: &Value) -> Result<Value, RpcError> {
+    let plan = make_plan(params)?;
+    let launch = Launch::from_params(params.get("launch")).map_err(RpcError::invalid_params)?;
+    let platform = match params.get("platform").and_then(Value::as_str) {
+        Some(name) => Platform::parse(name).ok_or_else(|| RpcError::invalid_params(format!("unknown platform {name}")))?,
+        None => Platform::current(),
+    };
+    let comspec = match params.get("comspec") {
+        Some(value) => value.as_str().map(str::to_string),
+        None => client::comspec(),
+    };
+    Ok(launch::process_command(&plan, &launch, platform, comspec.as_deref()).to_json())
+}
+
+fn early_exit_error(exit: &child_process::ProcessExit, stderr: String) -> RpcError {
+    let mut failure = rpc(match (&exit.code, &exit.signal) {
+        (Some(code), _) => format!("Claude Code process exited with code {code}"),
+        (None, Some(signal)) => format!("Claude Code process terminated by signal {signal}"),
+        (None, None) => "Claude Code process exited".to_string(),
+    });
+    failure.data = Some(json!({"exit": {"code": exit.code, "signal": exit.signal, "stderr": stderr}}));
+    failure
+}
+
+fn spawn_error(plan: &spawn_plan::SpawnPlan, command: &str, error: &std::io::Error) -> RpcError {
+    let code = child_process::errno_name(error);
+    let mut failure = rpc(format!("spawn {command} {code}"));
+    failure.data = Some(json!({
+        "spawnError": {
+            "code": code,
+            "syscall": format!("spawn {command}"),
+            "path": command,
+            "executable": plan.executable,
+            "native": plan.native,
+        }
+    }));
+    failure
 }
 
 fn mcp_servers(params: &Value, forwarder: &Forwarder) -> Vec<SdkMcpServer> {

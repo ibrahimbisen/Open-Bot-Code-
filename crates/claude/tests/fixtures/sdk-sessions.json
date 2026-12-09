@@ -1,0 +1,1411 @@
+{
+ "realLength": 150,
+ "entries": [
+  {
+   "kind": "dir",
+   "path": "{root}/work/my-app"
+  },
+  {
+   "kind": "dir",
+   "path": "{root}/work/my_app"
+  },
+  {
+   "kind": "dir",
+   "path": "{root}/work/override"
+  },
+  {
+   "kind": "dir",
+   "path": "{root}/long/segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-end"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000001-aaaa-4bbb-8ccc-000000000001.jsonl",
+   "mtimeMs": 1767000001000.25,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the build\"},\"timestamp\":\"2026-01-02T03:04:05.678Z\",\"cwd\":\"{real}/work/my-app\",\"gitBranch\":\"main\",\"parentUuid\":null}\n{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"ok\"}]},\"parentUuid\":\"x\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000002-aaaa-4bbb-8ccc-000000000002.jsonl",
+   "mtimeMs": 1767000002000,
+   "content": "{\"type\":\"ai-title\",\"aiTitle\":\"Head AI title\"}\n{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"prompt two\"},\"gitBranch\":\"head-branch\",\"cwd\":\"{real}/work/my-app\"}\n{pad:1200}\n{\"type\":\"custom-title\",\"customTitle\":\"first\"}\n{\"type\":\"custom-title\",\"customTitle\": \"second \\\"quoted\\\" \\u00e9 end\"}\n{\"type\":\"x\",\"gitBranch\":\"feature/x\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000003-aaaa-4bbb-8ccc-000000000003.jsonl",
+   "mtimeMs": 1767000003000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"hello sidecar\"},\"cwd\":\"{real}/work/my-app\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000003-aaaa-4bbb-8ccc-000000000003/custom-title.json",
+   "mtimeMs": 1767000003000,
+   "content": "{\"customTitle\":\"  Side\\u0007car ​ title éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé  \"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000004-aaaa-4bbb-8ccc-000000000004.jsonl",
+   "mtimeMs": 1767000004000,
+   "content": "{\"type\":\"system\",\"text\":\"no prompt\"}\n{\"type\":\"x\",\"lastPrompt\":\"the last prompt\",\"summary\":\"a summary\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000005-aaaa-4bbb-8ccc-000000000005.jsonl",
+   "mtimeMs": 1767000005000,
+   "content": "{\"type\":\"summary\",\"summary\":\"Only a summary\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000006-aaaa-4bbb-8ccc-000000000006.jsonl",
+   "mtimeMs": 1767000006000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"side\"},\"isSidechain\":true}\n{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"later\"}}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000007-aaaa-4bbb-8ccc-000000000007.jsonl",
+   "mtimeMs": 1767000007000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"meta text\"},\"isMeta\":true}\n{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"content\":\"r\"}]}}\n{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"<command-name>/review</command-name>\\n<command-args></command-args>\"}}\n{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"<local-command-stdout>out</local-command-stdout>\"}}\n{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"[Request interrupted by user for tool use]\"}}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000008-aaaa-4bbb-8ccc-000000000008.jsonl",
+   "mtimeMs": 1767000008000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"<bash-input>  ls -la\\n</bash-input>\"}}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000009-aaaa-4bbb-8ccc-000000000009.jsonl",
+   "mtimeMs": 1767000009000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww😀 and more text after the cut zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\"}}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000010-aaaa-4bbb-8ccc-000000000010.jsonl",
+   "mtimeMs": 1767000010000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"image\",\"source\":{}},{\"type\":\"text\",\"text\":\"Look:\\n\\n<pasted_content id=\\\"ab12\\\">\\nPASTED BODY\\n</pasted_content id=\\\"ab12\\\">\\n\\nmore words\"}]}}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000011-aaaa-4bbb-8ccc-000000000011.jsonl",
+   "mtimeMs": 1767000011000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"image\",\"source\":{}}]}}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000012-aaaa-4bbb-8ccc-000000000012.jsonl",
+   "mtimeMs": 1767000012000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"document\",\"source\":{}}]}}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000013-aaaa-4bbb-8ccc-000000000013.jsonl",
+   "mtimeMs": 1767000013000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"summary of before\"},\"isCompactSummary\":true}\n{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"  after   compaction  \"}}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000014-aaaa-4bbb-8ccc-000000000014.jsonl",
+   "mtimeMs": 1767000014000,
+   "content": ""
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000015-aaaa-4bbb-8ccc-000000000015.jsonl",
+   "mtimeMs": 1767000015000,
+   "content": "garbage\n{bad json"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000016-aaaa-4bbb-8ccc-000000000016.jsonl",
+   "mtimeMs": 1767000016000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"went on elsewhere\"}}\n{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"ok\"}]}}\n{\"type\":\"continued-in\",\"continuedInSessionId\":\"00000017-aaaa-4bbb-8ccc-000000000017\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000017-aaaa-4bbb-8ccc-000000000017.jsonl",
+   "mtimeMs": 1767000017000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"continued here\"},\"parentUuid\":\"p\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000018-aaaa-4bbb-8ccc-000000000018.jsonl",
+   "mtimeMs": 1767000018000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"target missing\"}}\n{\"type\":\"continued-in\",\"continuedInSessionId\":\"00000099-aaaa-4bbb-8ccc-000000000099\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000019-aaaa-4bbb-8ccc-000000000019.jsonl",
+   "mtimeMs": 1767000019000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"came back\"}}\n{\"type\":\"continued-in\",\"continuedInSessionId\":\"00000017-aaaa-4bbb-8ccc-000000000017\"}\n{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"a later prompt\"}}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000020-aaaa-4bbb-8ccc-000000000020.jsonl",
+   "mtimeMs": 1767000020000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"big target\"}}\n{\"type\":\"continued-in\",\"continuedInSessionId\":\"00000021-aaaa-4bbb-8ccc-000000000021\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000021-aaaa-4bbb-8ccc-000000000021.jsonl",
+   "mtimeMs": 1767000021000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"big file head\"}}\n{pad:1500}\n{\"type\":\"x\",\"parentUuid\":\"middle\"}\n{pad:1500}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000022-aaaa-4bbb-8ccc-000000000022.jsonl",
+   "mtimeMs": 1767000022000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"small target\"}}\n{\"type\":\"continued-in\",\"continuedInSessionId\":\"00000023-aaaa-4bbb-8ccc-000000000023\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000023-aaaa-4bbb-8ccc-000000000023.jsonl",
+   "mtimeMs": 1767000023000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"no parent mark\"}}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000024-aaaa-4bbb-8ccc-000000000024.jsonl",
+   "mtimeMs": 1767000024000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"moved\"},\"cwd\":\"{real}/work/my-app\"}\n{\"type\":\"relocated\",\"relocatedCwd\":\"{real}/work/relocated-here\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000025-aaaa-4bbb-8ccc-000000000025.jsonl",
+   "mtimeMs": 1767000025000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"other folder\"},\"cwd\":\"{real}/work/my_app\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000026-aaaa-4bbb-8ccc-000000000026.jsonl",
+   "mtimeMs": 1767000026000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"gone folder\"},\"cwd\":\"{real}/work/my app\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000027-aaaa-4bbb-8ccc-000000000027.jsonl",
+   "mtimeMs": 1767000027000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"case\"},\"cwd\":\"{real}/work/MY-APP\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000028-aaaa-4bbb-8ccc-000000000028.jsonl",
+   "mtimeMs": 1767000028000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"tagged\"}}\n{\"type\":\"tag\",\"tag\":\"first\"}\n{\"type\":\"tag\",\"tag\":\"last\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000029-aaaa-4bbb-8ccc-000000000029.jsonl",
+   "mtimeMs": 1767000029000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"empty tag\"}}\n{\"type\":\"tag\",\"tag\":\"\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000030-AAAA-4BBB-8CCC-000000000030.jsonl",
+   "mtimeMs": 1767000030000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"upper id\"}}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/not-a-uuid.jsonl",
+   "mtimeMs": 1767000031000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"skipped\"}}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000031-aaaa-4bbb-8ccc-000000000031.JSONL",
+   "mtimeMs": 1767000031000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"upper extension\"}}"
+  },
+  {
+   "kind": "link",
+   "path": "{folder:work/my-app}/00000032-aaaa-4bbb-8ccc-000000000032.jsonl",
+   "target": "00000001-aaaa-4bbb-8ccc-000000000001.jsonl"
+  },
+  {
+   "kind": "dir",
+   "path": "{folder:work/my-app}/00000033-aaaa-4bbb-8ccc-000000000033.jsonl"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000034-aaaa-4bbb-8ccc-000000000034.jsonl",
+   "mtimeMs": 1767000034000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"offset time\"},\"timestamp\":\"2026-01-02T03:04:05.678+02:00\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000035-aaaa-4bbb-8ccc-000000000035.jsonl",
+   "mtimeMs": 1767000035000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"bad time\"},\"timestamp\":\"soon\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000036-aaaa-4bbb-8ccc-000000000036.jsonl",
+   "mtimeMs": 1767000036000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"tie one\"}}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000037-aaaa-4bbb-8ccc-000000000037.jsonl",
+   "mtimeMs": 1767000036000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"tie two\"}}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/my-app}/00000038-aaaa-4bbb-8ccc-000000000038.jsonl",
+   "mtimeMs": 1767000038000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"escapes\"}}\n{\"type\":\"custom-title\",\"customTitle\":\"bad \\x escape\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:long}/00000040-aaaa-4bbb-8ccc-000000000040.jsonl",
+   "mtimeMs": 1767000040000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"long path session\"},\"cwd\":\"{real}/long/segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-end\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{prefix:long}-otherhash/00000041-aaaa-4bbb-8ccc-000000000041.jsonl",
+   "mtimeMs": 1767000041000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"found by its cwd\"},\"cwd\":\"{real}/long/segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-end\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{prefix:long}-wrongcwd/00000042-aaaa-4bbb-8ccc-000000000042.jsonl",
+   "mtimeMs": 1767000042000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"another project\"},\"cwd\":\"{real}/elsewhere\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{prefix:long}-otherhash/00000040-aaaa-4bbb-8ccc-000000000040.jsonl",
+   "mtimeMs": 1767000043000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"same id, newer\"},\"cwd\":\"{real}/long/segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-end\"}"
+  },
+  {
+   "kind": "file",
+   "path": "{config}/projects/custom-name/00000050-aaaa-4bbb-8ccc-000000000050.jsonl",
+   "mtimeMs": 1767000050000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"by the name variable\"}}"
+  },
+  {
+   "kind": "file",
+   "path": "{folder:work/override}/00000051-aaaa-4bbb-8ccc-000000000051.jsonl",
+   "mtimeMs": 1767000051000,
+   "content": "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"by the hashed name\"}}"
+  }
+ ],
+ "long": "long/segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-end",
+ "runs": [
+  {
+   "cwd": "{root}/work/my-app",
+   "limit": 50,
+   "sdk": [
+    {
+     "sessionId": "00000038-aaaa-4bbb-8ccc-000000000038",
+     "summary": "bad \\x escape",
+     "lastModified": 1767000038000,
+     "fileSize": 115,
+     "customTitle": "bad \\x escape",
+     "firstPrompt": "escapes",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000037-aaaa-4bbb-8ccc-000000000037",
+     "summary": "tie two",
+     "lastModified": 1767000036000,
+     "fileSize": 61,
+     "firstPrompt": "tie two",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000036-aaaa-4bbb-8ccc-000000000036",
+     "summary": "tie one",
+     "lastModified": 1767000036000,
+     "fileSize": 61,
+     "firstPrompt": "tie one",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000035-aaaa-4bbb-8ccc-000000000035",
+     "summary": "bad time",
+     "lastModified": 1767000035000,
+     "fileSize": 81,
+     "firstPrompt": "bad time",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000034-aaaa-4bbb-8ccc-000000000034",
+     "summary": "offset time",
+     "lastModified": 1767000034000,
+     "fileSize": 109,
+     "firstPrompt": "offset time",
+     "cwd": "{real}/work/my-app",
+     "createdAt": 1767315845678
+    },
+    {
+     "sessionId": "00000030-AAAA-4BBB-8CCC-000000000030",
+     "summary": "upper id",
+     "lastModified": 1767000030000,
+     "fileSize": 62,
+     "firstPrompt": "upper id",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000029-aaaa-4bbb-8ccc-000000000029",
+     "summary": "empty tag",
+     "lastModified": 1767000029000,
+     "fileSize": 87,
+     "firstPrompt": "empty tag",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000028-aaaa-4bbb-8ccc-000000000028",
+     "summary": "tagged",
+     "lastModified": 1767000028000,
+     "fileSize": 117,
+     "firstPrompt": "tagged",
+     "cwd": "{real}/work/my-app",
+     "tag": "last"
+    },
+    {
+     "sessionId": "00000027-aaaa-4bbb-8ccc-000000000027",
+     "summary": "case",
+     "lastModified": 1767000027000,
+     "fileSize": 229,
+     "firstPrompt": "case",
+     "cwd": "{real}/work/MY-APP"
+    },
+    {
+     "sessionId": "00000026-aaaa-4bbb-8ccc-000000000026",
+     "summary": "gone folder",
+     "lastModified": 1767000026000,
+     "fileSize": 236,
+     "firstPrompt": "gone folder",
+     "cwd": "{real}/work/my app"
+    },
+    {
+     "sessionId": "00000024-aaaa-4bbb-8ccc-000000000024",
+     "summary": "moved",
+     "lastModified": 1767000024000,
+     "fileSize": 439,
+     "firstPrompt": "moved",
+     "cwd": "{real}/work/relocated-here"
+    },
+    {
+     "sessionId": "00000023-aaaa-4bbb-8ccc-000000000023",
+     "summary": "no parent mark",
+     "lastModified": 1767000023000,
+     "fileSize": 68,
+     "firstPrompt": "no parent mark",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000022-aaaa-4bbb-8ccc-000000000022",
+     "summary": "small target",
+     "lastModified": 1767000022000,
+     "fileSize": 152,
+     "firstPrompt": "small target",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000021-aaaa-4bbb-8ccc-000000000021",
+     "summary": "big file head",
+     "lastModified": 1767000021000,
+     "fileSize": 291882,
+     "firstPrompt": "big file head",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000019-aaaa-4bbb-8ccc-000000000019",
+     "summary": "came back",
+     "lastModified": 1767000019000,
+     "fileSize": 218,
+     "firstPrompt": "came back",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000018-aaaa-4bbb-8ccc-000000000018",
+     "summary": "target missing",
+     "lastModified": 1767000018000,
+     "fileSize": 154,
+     "firstPrompt": "target missing",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000017-aaaa-4bbb-8ccc-000000000017",
+     "summary": "continued here",
+     "lastModified": 1767000017000,
+     "fileSize": 85,
+     "firstPrompt": "continued here",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000013-aaaa-4bbb-8ccc-000000000013",
+     "summary": "after   compaction",
+     "lastModified": 1767000013000,
+     "fileSize": 172,
+     "firstPrompt": "after   compaction",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000012-aaaa-4bbb-8ccc-000000000012",
+     "summary": "Document",
+     "lastModified": 1767000012000,
+     "fileSize": 85,
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000011-aaaa-4bbb-8ccc-000000000011",
+     "summary": "Image",
+     "lastModified": 1767000011000,
+     "fileSize": 82,
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000010-aaaa-4bbb-8ccc-000000000010",
+     "summary": "Look:PASTED BODYmore words",
+     "lastModified": 1767000010000,
+     "fileSize": 203,
+     "firstPrompt": "Look:PASTED BODYmore words",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000009-aaaa-4bbb-8ccc-000000000009",
+     "summary": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww…",
+     "lastModified": 1767000009000,
+     "fileSize": 346,
+     "firstPrompt": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww…",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000008-aaaa-4bbb-8ccc-000000000008",
+     "summary": "! ls -la",
+     "lastModified": 1767000008000,
+     "fileSize": 89,
+     "firstPrompt": "! ls -la",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000007-aaaa-4bbb-8ccc-000000000007",
+     "summary": "/review",
+     "lastModified": 1767000007000,
+     "fileSize": 490,
+     "firstPrompt": "/review",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000005-aaaa-4bbb-8ccc-000000000005",
+     "summary": "Only a summary",
+     "lastModified": 1767000005000,
+     "fileSize": 45,
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000004-aaaa-4bbb-8ccc-000000000004",
+     "summary": "the last prompt",
+     "lastModified": 1767000004000,
+     "fileSize": 102,
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000003-aaaa-4bbb-8ccc-000000000003",
+     "summary": "Side car   title ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+     "lastModified": 1767000003000,
+     "fileSize": 238,
+     "customTitle": "Side car   title ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+     "firstPrompt": "hello sidecar",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000002-aaaa-4bbb-8ccc-000000000002",
+     "summary": "second \"quoted\" é end",
+     "lastModified": 1767000002000,
+     "fileSize": 116950,
+     "customTitle": "second \"quoted\" é end",
+     "firstPrompt": "prompt two",
+     "gitBranch": "feature/x",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000001-aaaa-4bbb-8ccc-000000000001",
+     "summary": "Fix the build",
+     "lastModified": 1767000001000,
+     "fileSize": 448,
+     "firstPrompt": "Fix the build",
+     "gitBranch": "main",
+     "cwd": "{real}/work/my-app",
+     "createdAt": 1767323045678
+    }
+   ],
+   "app": [
+    {
+     "sessionId": "00000038-aaaa-4bbb-8ccc-000000000038",
+     "title": "bad \\x escape",
+     "firstPrompt": "escapes",
+     "updatedAt": 1767000038000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000037-aaaa-4bbb-8ccc-000000000037",
+     "title": "tie two",
+     "firstPrompt": "tie two",
+     "updatedAt": 1767000036000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000036-aaaa-4bbb-8ccc-000000000036",
+     "title": "tie one",
+     "firstPrompt": "tie one",
+     "updatedAt": 1767000036000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000035-aaaa-4bbb-8ccc-000000000035",
+     "title": "bad time",
+     "firstPrompt": "bad time",
+     "updatedAt": 1767000035000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000034-aaaa-4bbb-8ccc-000000000034",
+     "title": "offset time",
+     "firstPrompt": "offset time",
+     "updatedAt": 1767000034000,
+     "createdAt": 1767315845678,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000030-AAAA-4BBB-8CCC-000000000030",
+     "title": "upper id",
+     "firstPrompt": "upper id",
+     "updatedAt": 1767000030000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000029-aaaa-4bbb-8ccc-000000000029",
+     "title": "empty tag",
+     "firstPrompt": "empty tag",
+     "updatedAt": 1767000029000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000028-aaaa-4bbb-8ccc-000000000028",
+     "title": "tagged",
+     "firstPrompt": "tagged",
+     "updatedAt": 1767000028000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000027-aaaa-4bbb-8ccc-000000000027",
+     "title": "case",
+     "firstPrompt": "case",
+     "updatedAt": 1767000027000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000026-aaaa-4bbb-8ccc-000000000026",
+     "title": "gone folder",
+     "firstPrompt": "gone folder",
+     "updatedAt": 1767000026000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000024-aaaa-4bbb-8ccc-000000000024",
+     "title": "moved",
+     "firstPrompt": "moved",
+     "updatedAt": 1767000024000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000023-aaaa-4bbb-8ccc-000000000023",
+     "title": "no parent mark",
+     "firstPrompt": "no parent mark",
+     "updatedAt": 1767000023000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000022-aaaa-4bbb-8ccc-000000000022",
+     "title": "small target",
+     "firstPrompt": "small target",
+     "updatedAt": 1767000022000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000021-aaaa-4bbb-8ccc-000000000021",
+     "title": "big file head",
+     "firstPrompt": "big file head",
+     "updatedAt": 1767000021000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000019-aaaa-4bbb-8ccc-000000000019",
+     "title": "came back",
+     "firstPrompt": "came back",
+     "updatedAt": 1767000019000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000018-aaaa-4bbb-8ccc-000000000018",
+     "title": "target missing",
+     "firstPrompt": "target missing",
+     "updatedAt": 1767000018000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000017-aaaa-4bbb-8ccc-000000000017",
+     "title": "continued here",
+     "firstPrompt": "continued here",
+     "updatedAt": 1767000017000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000013-aaaa-4bbb-8ccc-000000000013",
+     "title": "after compaction",
+     "firstPrompt": "after compaction",
+     "updatedAt": 1767000013000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000012-aaaa-4bbb-8ccc-000000000012",
+     "title": "Document",
+     "firstPrompt": null,
+     "updatedAt": 1767000012000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000011-aaaa-4bbb-8ccc-000000000011",
+     "title": "Image",
+     "firstPrompt": null,
+     "updatedAt": 1767000011000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000010-aaaa-4bbb-8ccc-000000000010",
+     "title": "Look:PASTED BODYmore words",
+     "firstPrompt": "Look:PASTED BODYmore words",
+     "updatedAt": 1767000010000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000009-aaaa-4bbb-8ccc-000000000009",
+     "title": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww…",
+     "firstPrompt": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww…",
+     "updatedAt": 1767000009000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000008-aaaa-4bbb-8ccc-000000000008",
+     "title": "! ls -la",
+     "firstPrompt": "! ls -la",
+     "updatedAt": 1767000008000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000007-aaaa-4bbb-8ccc-000000000007",
+     "title": "/review",
+     "firstPrompt": "/review",
+     "updatedAt": 1767000007000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000005-aaaa-4bbb-8ccc-000000000005",
+     "title": "Only a summary",
+     "firstPrompt": null,
+     "updatedAt": 1767000005000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000004-aaaa-4bbb-8ccc-000000000004",
+     "title": "the last prompt",
+     "firstPrompt": null,
+     "updatedAt": 1767000004000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000003-aaaa-4bbb-8ccc-000000000003",
+     "title": "Side car title ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+     "firstPrompt": "hello sidecar",
+     "updatedAt": 1767000003000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000002-aaaa-4bbb-8ccc-000000000002",
+     "title": "second \"quoted\" é end",
+     "firstPrompt": "prompt two",
+     "updatedAt": 1767000002000,
+     "createdAt": null,
+     "gitBranch": "feature/x"
+    },
+    {
+     "sessionId": "00000001-aaaa-4bbb-8ccc-000000000001",
+     "title": "Fix the build",
+     "firstPrompt": "Fix the build",
+     "updatedAt": 1767000001000,
+     "createdAt": 1767323045678,
+     "gitBranch": "main"
+    }
+   ]
+  },
+  {
+   "cwd": "{root}/work/my-app",
+   "limit": 3,
+   "sdk": [
+    {
+     "sessionId": "00000038-aaaa-4bbb-8ccc-000000000038",
+     "summary": "bad \\x escape",
+     "lastModified": 1767000038000,
+     "fileSize": 115,
+     "customTitle": "bad \\x escape",
+     "firstPrompt": "escapes",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000037-aaaa-4bbb-8ccc-000000000037",
+     "summary": "tie two",
+     "lastModified": 1767000036000,
+     "fileSize": 61,
+     "firstPrompt": "tie two",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000036-aaaa-4bbb-8ccc-000000000036",
+     "summary": "tie one",
+     "lastModified": 1767000036000,
+     "fileSize": 61,
+     "firstPrompt": "tie one",
+     "cwd": "{real}/work/my-app"
+    }
+   ],
+   "app": [
+    {
+     "sessionId": "00000038-aaaa-4bbb-8ccc-000000000038",
+     "title": "bad \\x escape",
+     "firstPrompt": "escapes",
+     "updatedAt": 1767000038000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000037-aaaa-4bbb-8ccc-000000000037",
+     "title": "tie two",
+     "firstPrompt": "tie two",
+     "updatedAt": 1767000036000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000036-aaaa-4bbb-8ccc-000000000036",
+     "title": "tie one",
+     "firstPrompt": "tie one",
+     "updatedAt": 1767000036000,
+     "createdAt": null,
+     "gitBranch": null
+    }
+   ]
+  },
+  {
+   "cwd": "{root}/work/my-app",
+   "limit": 0,
+   "sdk": [
+    {
+     "sessionId": "00000038-aaaa-4bbb-8ccc-000000000038",
+     "summary": "bad \\x escape",
+     "lastModified": 1767000038000,
+     "fileSize": 115,
+     "customTitle": "bad \\x escape",
+     "firstPrompt": "escapes",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000037-aaaa-4bbb-8ccc-000000000037",
+     "summary": "tie two",
+     "lastModified": 1767000036000,
+     "fileSize": 61,
+     "firstPrompt": "tie two",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000036-aaaa-4bbb-8ccc-000000000036",
+     "summary": "tie one",
+     "lastModified": 1767000036000,
+     "fileSize": 61,
+     "firstPrompt": "tie one",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000035-aaaa-4bbb-8ccc-000000000035",
+     "summary": "bad time",
+     "lastModified": 1767000035000,
+     "fileSize": 81,
+     "firstPrompt": "bad time",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000034-aaaa-4bbb-8ccc-000000000034",
+     "summary": "offset time",
+     "lastModified": 1767000034000,
+     "fileSize": 109,
+     "firstPrompt": "offset time",
+     "cwd": "{real}/work/my-app",
+     "createdAt": 1767315845678
+    },
+    {
+     "sessionId": "00000030-AAAA-4BBB-8CCC-000000000030",
+     "summary": "upper id",
+     "lastModified": 1767000030000,
+     "fileSize": 62,
+     "firstPrompt": "upper id",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000029-aaaa-4bbb-8ccc-000000000029",
+     "summary": "empty tag",
+     "lastModified": 1767000029000,
+     "fileSize": 87,
+     "firstPrompt": "empty tag",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000028-aaaa-4bbb-8ccc-000000000028",
+     "summary": "tagged",
+     "lastModified": 1767000028000,
+     "fileSize": 117,
+     "firstPrompt": "tagged",
+     "cwd": "{real}/work/my-app",
+     "tag": "last"
+    },
+    {
+     "sessionId": "00000027-aaaa-4bbb-8ccc-000000000027",
+     "summary": "case",
+     "lastModified": 1767000027000,
+     "fileSize": 229,
+     "firstPrompt": "case",
+     "cwd": "{real}/work/MY-APP"
+    },
+    {
+     "sessionId": "00000026-aaaa-4bbb-8ccc-000000000026",
+     "summary": "gone folder",
+     "lastModified": 1767000026000,
+     "fileSize": 236,
+     "firstPrompt": "gone folder",
+     "cwd": "{real}/work/my app"
+    },
+    {
+     "sessionId": "00000024-aaaa-4bbb-8ccc-000000000024",
+     "summary": "moved",
+     "lastModified": 1767000024000,
+     "fileSize": 439,
+     "firstPrompt": "moved",
+     "cwd": "{real}/work/relocated-here"
+    },
+    {
+     "sessionId": "00000023-aaaa-4bbb-8ccc-000000000023",
+     "summary": "no parent mark",
+     "lastModified": 1767000023000,
+     "fileSize": 68,
+     "firstPrompt": "no parent mark",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000022-aaaa-4bbb-8ccc-000000000022",
+     "summary": "small target",
+     "lastModified": 1767000022000,
+     "fileSize": 152,
+     "firstPrompt": "small target",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000021-aaaa-4bbb-8ccc-000000000021",
+     "summary": "big file head",
+     "lastModified": 1767000021000,
+     "fileSize": 291882,
+     "firstPrompt": "big file head",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000019-aaaa-4bbb-8ccc-000000000019",
+     "summary": "came back",
+     "lastModified": 1767000019000,
+     "fileSize": 218,
+     "firstPrompt": "came back",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000018-aaaa-4bbb-8ccc-000000000018",
+     "summary": "target missing",
+     "lastModified": 1767000018000,
+     "fileSize": 154,
+     "firstPrompt": "target missing",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000017-aaaa-4bbb-8ccc-000000000017",
+     "summary": "continued here",
+     "lastModified": 1767000017000,
+     "fileSize": 85,
+     "firstPrompt": "continued here",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000013-aaaa-4bbb-8ccc-000000000013",
+     "summary": "after   compaction",
+     "lastModified": 1767000013000,
+     "fileSize": 172,
+     "firstPrompt": "after   compaction",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000012-aaaa-4bbb-8ccc-000000000012",
+     "summary": "Document",
+     "lastModified": 1767000012000,
+     "fileSize": 85,
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000011-aaaa-4bbb-8ccc-000000000011",
+     "summary": "Image",
+     "lastModified": 1767000011000,
+     "fileSize": 82,
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000010-aaaa-4bbb-8ccc-000000000010",
+     "summary": "Look:PASTED BODYmore words",
+     "lastModified": 1767000010000,
+     "fileSize": 203,
+     "firstPrompt": "Look:PASTED BODYmore words",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000009-aaaa-4bbb-8ccc-000000000009",
+     "summary": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww…",
+     "lastModified": 1767000009000,
+     "fileSize": 346,
+     "firstPrompt": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww…",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000008-aaaa-4bbb-8ccc-000000000008",
+     "summary": "! ls -la",
+     "lastModified": 1767000008000,
+     "fileSize": 89,
+     "firstPrompt": "! ls -la",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000007-aaaa-4bbb-8ccc-000000000007",
+     "summary": "/review",
+     "lastModified": 1767000007000,
+     "fileSize": 490,
+     "firstPrompt": "/review",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000005-aaaa-4bbb-8ccc-000000000005",
+     "summary": "Only a summary",
+     "lastModified": 1767000005000,
+     "fileSize": 45,
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000004-aaaa-4bbb-8ccc-000000000004",
+     "summary": "the last prompt",
+     "lastModified": 1767000004000,
+     "fileSize": 102,
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000003-aaaa-4bbb-8ccc-000000000003",
+     "summary": "Side car   title ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+     "lastModified": 1767000003000,
+     "fileSize": 238,
+     "customTitle": "Side car   title ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+     "firstPrompt": "hello sidecar",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000002-aaaa-4bbb-8ccc-000000000002",
+     "summary": "second \"quoted\" é end",
+     "lastModified": 1767000002000,
+     "fileSize": 116950,
+     "customTitle": "second \"quoted\" é end",
+     "firstPrompt": "prompt two",
+     "gitBranch": "feature/x",
+     "cwd": "{real}/work/my-app"
+    },
+    {
+     "sessionId": "00000001-aaaa-4bbb-8ccc-000000000001",
+     "summary": "Fix the build",
+     "lastModified": 1767000001000,
+     "fileSize": 448,
+     "firstPrompt": "Fix the build",
+     "gitBranch": "main",
+     "cwd": "{real}/work/my-app",
+     "createdAt": 1767323045678
+    }
+   ],
+   "app": [
+    {
+     "sessionId": "00000038-aaaa-4bbb-8ccc-000000000038",
+     "title": "bad \\x escape",
+     "firstPrompt": "escapes",
+     "updatedAt": 1767000038000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000037-aaaa-4bbb-8ccc-000000000037",
+     "title": "tie two",
+     "firstPrompt": "tie two",
+     "updatedAt": 1767000036000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000036-aaaa-4bbb-8ccc-000000000036",
+     "title": "tie one",
+     "firstPrompt": "tie one",
+     "updatedAt": 1767000036000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000035-aaaa-4bbb-8ccc-000000000035",
+     "title": "bad time",
+     "firstPrompt": "bad time",
+     "updatedAt": 1767000035000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000034-aaaa-4bbb-8ccc-000000000034",
+     "title": "offset time",
+     "firstPrompt": "offset time",
+     "updatedAt": 1767000034000,
+     "createdAt": 1767315845678,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000030-AAAA-4BBB-8CCC-000000000030",
+     "title": "upper id",
+     "firstPrompt": "upper id",
+     "updatedAt": 1767000030000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000029-aaaa-4bbb-8ccc-000000000029",
+     "title": "empty tag",
+     "firstPrompt": "empty tag",
+     "updatedAt": 1767000029000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000028-aaaa-4bbb-8ccc-000000000028",
+     "title": "tagged",
+     "firstPrompt": "tagged",
+     "updatedAt": 1767000028000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000027-aaaa-4bbb-8ccc-000000000027",
+     "title": "case",
+     "firstPrompt": "case",
+     "updatedAt": 1767000027000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000026-aaaa-4bbb-8ccc-000000000026",
+     "title": "gone folder",
+     "firstPrompt": "gone folder",
+     "updatedAt": 1767000026000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000024-aaaa-4bbb-8ccc-000000000024",
+     "title": "moved",
+     "firstPrompt": "moved",
+     "updatedAt": 1767000024000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000023-aaaa-4bbb-8ccc-000000000023",
+     "title": "no parent mark",
+     "firstPrompt": "no parent mark",
+     "updatedAt": 1767000023000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000022-aaaa-4bbb-8ccc-000000000022",
+     "title": "small target",
+     "firstPrompt": "small target",
+     "updatedAt": 1767000022000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000021-aaaa-4bbb-8ccc-000000000021",
+     "title": "big file head",
+     "firstPrompt": "big file head",
+     "updatedAt": 1767000021000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000019-aaaa-4bbb-8ccc-000000000019",
+     "title": "came back",
+     "firstPrompt": "came back",
+     "updatedAt": 1767000019000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000018-aaaa-4bbb-8ccc-000000000018",
+     "title": "target missing",
+     "firstPrompt": "target missing",
+     "updatedAt": 1767000018000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000017-aaaa-4bbb-8ccc-000000000017",
+     "title": "continued here",
+     "firstPrompt": "continued here",
+     "updatedAt": 1767000017000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000013-aaaa-4bbb-8ccc-000000000013",
+     "title": "after compaction",
+     "firstPrompt": "after compaction",
+     "updatedAt": 1767000013000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000012-aaaa-4bbb-8ccc-000000000012",
+     "title": "Document",
+     "firstPrompt": null,
+     "updatedAt": 1767000012000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000011-aaaa-4bbb-8ccc-000000000011",
+     "title": "Image",
+     "firstPrompt": null,
+     "updatedAt": 1767000011000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000010-aaaa-4bbb-8ccc-000000000010",
+     "title": "Look:PASTED BODYmore words",
+     "firstPrompt": "Look:PASTED BODYmore words",
+     "updatedAt": 1767000010000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000009-aaaa-4bbb-8ccc-000000000009",
+     "title": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww…",
+     "firstPrompt": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww…",
+     "updatedAt": 1767000009000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000008-aaaa-4bbb-8ccc-000000000008",
+     "title": "! ls -la",
+     "firstPrompt": "! ls -la",
+     "updatedAt": 1767000008000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000007-aaaa-4bbb-8ccc-000000000007",
+     "title": "/review",
+     "firstPrompt": "/review",
+     "updatedAt": 1767000007000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000005-aaaa-4bbb-8ccc-000000000005",
+     "title": "Only a summary",
+     "firstPrompt": null,
+     "updatedAt": 1767000005000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000004-aaaa-4bbb-8ccc-000000000004",
+     "title": "the last prompt",
+     "firstPrompt": null,
+     "updatedAt": 1767000004000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000003-aaaa-4bbb-8ccc-000000000003",
+     "title": "Side car title ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+     "firstPrompt": "hello sidecar",
+     "updatedAt": 1767000003000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000002-aaaa-4bbb-8ccc-000000000002",
+     "title": "second \"quoted\" é end",
+     "firstPrompt": "prompt two",
+     "updatedAt": 1767000002000,
+     "createdAt": null,
+     "gitBranch": "feature/x"
+    },
+    {
+     "sessionId": "00000001-aaaa-4bbb-8ccc-000000000001",
+     "title": "Fix the build",
+     "firstPrompt": "Fix the build",
+     "updatedAt": 1767000001000,
+     "createdAt": 1767323045678,
+     "gitBranch": "main"
+    }
+   ]
+  },
+  {
+   "cwd": "{root}/long/segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-end",
+   "limit": 50,
+   "sdk": [
+    {
+     "sessionId": "00000040-aaaa-4bbb-8ccc-000000000040",
+     "summary": "same id, newer",
+     "lastModified": 1767000043000,
+     "fileSize": 476,
+     "firstPrompt": "same id, newer",
+     "cwd": "{real}/long/segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-end"
+    },
+    {
+     "sessionId": "00000041-aaaa-4bbb-8ccc-000000000041",
+     "summary": "found by its cwd",
+     "lastModified": 1767000041000,
+     "fileSize": 478,
+     "firstPrompt": "found by its cwd",
+     "cwd": "{real}/long/segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-end"
+    }
+   ],
+   "app": [
+    {
+     "sessionId": "00000040-aaaa-4bbb-8ccc-000000000040",
+     "title": "same id, newer",
+     "firstPrompt": "same id, newer",
+     "updatedAt": 1767000043000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000041-aaaa-4bbb-8ccc-000000000041",
+     "title": "found by its cwd",
+     "firstPrompt": "found by its cwd",
+     "updatedAt": 1767000041000,
+     "createdAt": null,
+     "gitBranch": null
+    }
+   ]
+  },
+  {
+   "cwd": "{root}/work/override",
+   "limit": 50,
+   "folderName": "custom-name",
+   "sdk": [
+    {
+     "sessionId": "00000051-aaaa-4bbb-8ccc-000000000051",
+     "summary": "by the hashed name",
+     "lastModified": 1767000051000,
+     "fileSize": 72,
+     "firstPrompt": "by the hashed name",
+     "cwd": "{real}/work/override"
+    },
+    {
+     "sessionId": "00000050-aaaa-4bbb-8ccc-000000000050",
+     "summary": "by the name variable",
+     "lastModified": 1767000050000,
+     "fileSize": 74,
+     "firstPrompt": "by the name variable",
+     "cwd": "{real}/work/override"
+    }
+   ],
+   "app": [
+    {
+     "sessionId": "00000051-aaaa-4bbb-8ccc-000000000051",
+     "title": "by the hashed name",
+     "firstPrompt": "by the hashed name",
+     "updatedAt": 1767000051000,
+     "createdAt": null,
+     "gitBranch": null
+    },
+    {
+     "sessionId": "00000050-aaaa-4bbb-8ccc-000000000050",
+     "title": "by the name variable",
+     "firstPrompt": "by the name variable",
+     "updatedAt": 1767000050000,
+     "createdAt": null,
+     "gitBranch": null
+    }
+   ]
+  },
+  {
+   "cwd": "{root}/missing",
+   "limit": 5,
+   "sdk": [],
+   "app": []
+  }
+ ],
+ "names": [
+  {
+   "path": "/Users/someone/work/my-app",
+   "folder": "-Users-someone-work-my-app"
+  },
+  {
+   "path": "/Users/someone/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "folder": "-Users-someone-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-lv99v7"
+  },
+  {
+   "path": "/tmp/é😀 deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/",
+   "folder": "-tmp-----deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-deep-d-spqeez"
+  },
+  {
+   "path": "C:\\Users\\someone\\project",
+   "folder": "C--Users-someone-project"
+  }
+ ]
+}

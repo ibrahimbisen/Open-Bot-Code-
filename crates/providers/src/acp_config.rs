@@ -30,9 +30,15 @@ pub struct AcpModel {
     pub uses_model_reasoning_effort: Option<bool>,
 }
 
-/// JS `String.prototype.trim`: Unicode white space plus the byte order mark.
+pub fn is_js_space(c: char) -> bool {
+    matches!(
+        c,
+        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
+    )
+}
+
 pub fn js_trim(text: &str) -> &str {
-    text.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
+    text.trim_matches(is_js_space)
 }
 
 fn str_of<'a>(value: &'a Value, key: &str) -> Option<&'a str> {

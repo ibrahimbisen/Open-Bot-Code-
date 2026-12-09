@@ -15,7 +15,7 @@ use regex::Regex;
 use serde_json::{Value, json};
 use url::Url;
 
-use crate::acp_config::js_trim;
+use crate::acp_config::{is_js_space, js_trim};
 
 /// Sign-in pages the agent may ask the user's browser to open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,7 +91,7 @@ fn network_failure() -> &'static Regex {
 
 /// `signInReason`: the server's words, whitespace collapsed, redacted, at most 200 characters.
 pub fn sign_in_reason(text: Option<&str>, redact: &dyn Fn(&str) -> String) -> Option<String> {
-    let collapsed = js_trim(text.unwrap_or("")).split_whitespace().collect::<Vec<_>>().join(" ");
+    let collapsed = js_trim(text.unwrap_or("")).split(is_js_space).filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" ");
     let reason = redact(&collapsed);
     if reason.is_empty() {
         return None;

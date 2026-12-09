@@ -33954,6 +33954,337 @@
   },
   {
    "files": {
+    "commands/~tilde.md": "# ~tilde",
+    "commands/$dollar.md": "# $dollar",
+    "commands/é-accent.md": "# é-accent",
+    "commands/e-plain.md": "# e-plain",
+    "commands/f.md": "# f",
+    "commands/ space.md": "#  space",
+    "commands/10.md": "# 10",
+    "commands/9.md": "# 9",
+    "commands/_under.md": "# _under",
+    "commands/-dash.md": "# -dash",
+    "commands/Zed.md": "# Zed",
+    "commands/zed2.md": "# zed2",
+    "commands/Ωmega.md": "# Ωmega",
+    "commands/ä.md": "# ä",
+    "commands/b.md": "# b",
+    "skills/Émile/SKILL.md": "# skill",
+    "skills/zeta/SKILL.md": "# skill",
+    "skills/_x/SKILL.md": "# skill",
+    "skills/Alpha/SKILL.md": "# skill"
+   },
+   "project": [
+    {
+     "name": "_x",
+     "description": "skill",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "skill",
+     "source": "project"
+    },
+    {
+     "name": "Alpha",
+     "description": "skill",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "skill",
+     "source": "project"
+    },
+    {
+     "name": "Émile",
+     "description": "skill",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "skill",
+     "source": "project"
+    },
+    {
+     "name": "zeta",
+     "description": "skill",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "skill",
+     "source": "project"
+    },
+    {
+     "name": " space",
+     "description": "space",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "project"
+    },
+    {
+     "name": "_under",
+     "description": "_under",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "project"
+    },
+    {
+     "name": "-dash",
+     "description": "-dash",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "project"
+    },
+    {
+     "name": "~tilde",
+     "description": "~tilde",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "project"
+    },
+    {
+     "name": "$dollar",
+     "description": "$dollar",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "project"
+    },
+    {
+     "name": "10",
+     "description": "10",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "project"
+    },
+    {
+     "name": "9",
+     "description": "9",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "project"
+    },
+    {
+     "name": "ä",
+     "description": "ä",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "project"
+    },
+    {
+     "name": "b",
+     "description": "b",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "project"
+    },
+    {
+     "name": "é-accent",
+     "description": "é-accent",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "project"
+    },
+    {
+     "name": "e-plain",
+     "description": "e-plain",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "project"
+    },
+    {
+     "name": "f",
+     "description": "f",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "project"
+    },
+    {
+     "name": "Zed",
+     "description": "Zed",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "project"
+    },
+    {
+     "name": "zed2",
+     "description": "zed2",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "project"
+    },
+    {
+     "name": "Ωmega",
+     "description": "Ωmega",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "project"
+    }
+   ],
+   "user": [
+    {
+     "name": "_x",
+     "description": "skill",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "skill",
+     "source": "user"
+    },
+    {
+     "name": "Alpha",
+     "description": "skill",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "skill",
+     "source": "user"
+    },
+    {
+     "name": "Émile",
+     "description": "skill",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "skill",
+     "source": "user"
+    },
+    {
+     "name": "zeta",
+     "description": "skill",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "skill",
+     "source": "user"
+    },
+    {
+     "name": " space",
+     "description": "space",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "user"
+    },
+    {
+     "name": "_under",
+     "description": "_under",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "user"
+    },
+    {
+     "name": "-dash",
+     "description": "-dash",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "user"
+    },
+    {
+     "name": "~tilde",
+     "description": "~tilde",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "user"
+    },
+    {
+     "name": "$dollar",
+     "description": "$dollar",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "user"
+    },
+    {
+     "name": "10",
+     "description": "10",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "user"
+    },
+    {
+     "name": "9",
+     "description": "9",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "user"
+    },
+    {
+     "name": "ä",
+     "description": "ä",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "user"
+    },
+    {
+     "name": "b",
+     "description": "b",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "user"
+    },
+    {
+     "name": "é-accent",
+     "description": "é-accent",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "user"
+    },
+    {
+     "name": "e-plain",
+     "description": "e-plain",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "user"
+    },
+    {
+     "name": "f",
+     "description": "f",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "user"
+    },
+    {
+     "name": "Zed",
+     "description": "Zed",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "user"
+    },
+    {
+     "name": "zed2",
+     "description": "zed2",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "user"
+    },
+    {
+     "name": "Ωmega",
+     "description": "Ωmega",
+     "argumentHint": "",
+     "aliases": [],
+     "kind": "command",
+     "source": "user"
+    }
+   ]
+  },
+  {
+   "files": {
     "commands/a/b/c/d/e/f/g/h/deep.md": "# too deep",
     "commands/a/b/c/d/e/f/ok.md": "# ok depth"
    },

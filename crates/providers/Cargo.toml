@@ -20,6 +20,7 @@ uuid = { version = "1", features = ["v4"] }
 regex = "1"
 fancy-regex = "0.14"
 url = "2"
+codebot-runtime = { path = "../runtime" }
 
 [[bin]]
 name = "provider-probe"

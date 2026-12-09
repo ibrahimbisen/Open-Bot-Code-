@@ -1,5 +1,8 @@
 //! Spawns `claude` and speaks stream-json plus the control protocol.
+use crate::launch::{self, Launch, ProcessCommand};
+use crate::lock::Platform;
 use crate::mcp::SdkMcpServer;
+use crate::process::{self as child_process, ProcessControl, ProcessExit, StderrTail};
 use crate::protocol::{self, Inbound};
 use crate::trace::TraceSink;
 use async_trait::async_trait;
@@ -7,16 +10,17 @@ use serde_json::{Map, Value, json};
 use std::{
     collections::HashMap,
     path::PathBuf,
-    process::Stdio,
     sync::{Arc, Mutex},
     time::Duration,
 };
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
-    process::{Child, Command},
     sync::{mpsc, oneshot},
     task::JoinHandle,
 };
+
+const STDOUT_DRAIN_AFTER_EXIT: Duration = Duration::from_secs(3);
+const INIT_EXIT_WAIT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, thiserror::Error)]
 pub enum ClientError {
@@ -28,6 +32,8 @@ pub enum ClientError {
     Control(String),
     #[error("control request timed out")]
     Timeout,
+    #[error("the claude CLI exited before it answered initialize")]
+    Exited(ProcessExit, String),
 }
 
 #[derive(Clone, Debug)]
@@ -218,7 +224,7 @@ pub enum Event {
     ProtocolError(String),
     /// The CLI version is not in `VERIFIED_CLI_VERSIONS`.
     VersionUnverified(String),
-    Exited(Option<i32>),
+    Exited(ProcessExit),
 }
 
 type Pending = Arc<Mutex<HashMap<String, oneshot::Sender<Result<Value, String>>>>>;
@@ -228,18 +234,9 @@ enum Out {
     CloseInput,
 }
 
-enum EnvMode {
-    /// The parent environment plus these variables.
-    Inherit(Vec<(String, String)>),
-    /// Exactly these variables.
-    Exact(Vec<(String, String)>),
-}
-
-struct Launch {
-    command: PathBuf,
-    args: Vec<String>,
-    cwd: Option<PathBuf>,
-    env: EnvMode,
+struct Start {
+    process: ProcessCommand,
+    inherit_env: bool,
     initialize: Value,
     servers: Vec<SdkMcpServer>,
     strict: bool,
@@ -249,10 +246,15 @@ pub struct ClaudeSession {
     tx: mpsc::UnboundedSender<Out>,
     pending: Pending,
     events: mpsc::UnboundedReceiver<Event>,
-    child: Arc<tokio::sync::Mutex<Child>>,
-    tasks: Vec<JoinHandle<()>>,
+    process: Arc<ProcessControl>,
     pub init_response: Value,
-    pub stderr_tail: Arc<Mutex<String>>,
+    pub stderr_tail: Arc<Mutex<StderrTail>>,
+}
+
+impl Drop for ClaudeSession {
+    fn drop(&mut self) {
+        self.process.close();
+    }
 }
 
 impl ClaudeSession {
@@ -263,99 +265,64 @@ impl ClaudeSession {
         trace: Option<Arc<TraceSink>>,
     ) -> Result<Self, ClientError> {
         let exe = opts.executable.clone().unwrap_or_else(|| PathBuf::from("claude"));
-        let launch = Launch {
-            command: exe,
-            args: opts.args(),
-            cwd: Some(opts.cwd.clone()),
-            // Same switches the Node SDK sets: session state events (running / requires_action / idle) and the entrypoint label.
-            env: EnvMode::Inherit(
-                [("CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS", "1"), ("CLAUDE_CODE_ENTRYPOINT", "sdk-ts")]
+        let platform = Platform::current();
+        let target = launch::cli_spawn_target(&exe.to_string_lossy(), &opts.args(), platform, comspec().as_deref());
+        let start = Start {
+            process: ProcessCommand {
+                command: target.command,
+                args: target.args,
+                cwd: Some(opts.cwd.to_string_lossy().into_owned()),
+                env: [("CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS", "1"), ("CLAUDE_CODE_ENTRYPOINT", "sdk-ts")]
                     .into_iter()
                     .map(|(k, v)| (k.to_string(), v.to_string()))
                     .chain(opts.env.iter().cloned())
                     .collect(),
-            ),
+                windows_verbatim: target.windows_verbatim,
+                own_group: platform != Platform::Windows,
+                tree_kill: platform == Platform::Windows,
+            },
+            inherit_env: true,
             initialize: opts.initialize_request(),
             servers: opts.sdk_mcp_servers.clone(),
             strict: opts.strict,
         };
-        Self::launch(launch, handler, trace).await
+        Self::launch(start, handler, trace).await
     }
 
     /// Spawns the exact command, arguments and environment of a `SpawnPlan` (the same the Node SDK would run),
     /// sends the plan's `initialize` request and waits for its answer. `servers` serve `mcp_message` requests.
     pub async fn start_plan(
         plan: &crate::spawn_plan::SpawnPlan,
+        process: ProcessCommand,
         servers: Vec<SdkMcpServer>,
         strict: bool,
         handler: Arc<dyn Handler>,
         trace: Option<Arc<TraceSink>>,
     ) -> Result<Self, ClientError> {
-        let launch = Launch {
-            command: PathBuf::from(&plan.command),
-            args: plan.args.clone(),
-            cwd: plan.cwd.as_ref().map(PathBuf::from),
-            env: EnvMode::Exact(plan.env.clone()),
+        let start = Start {
+            process,
+            inherit_env: false,
             initialize: plan.initialize.clone(),
             servers,
             strict,
         };
-        Self::launch(launch, handler, trace).await
+        Self::launch(start, handler, trace).await
     }
 
-    async fn launch(
-        launch: Launch,
-        handler: Arc<dyn Handler>,
-        trace: Option<Arc<TraceSink>>,
-    ) -> Result<Self, ClientError> {
-        let Launch { command: exe, args, cwd, env, initialize, servers, strict } = launch;
+    async fn launch(start: Start, handler: Arc<dyn Handler>, trace: Option<Arc<TraceSink>>) -> Result<Self, ClientError> {
+        let Start { process, inherit_env, initialize, servers, strict } = start;
         if let Some(t) = &trace {
-            t.record("args", &serde_json::to_string(&args).unwrap_or_default());
+            t.record("args", &serde_json::to_string(&process.args).unwrap_or_default());
         }
-        let mut cmd = Command::new(&exe);
-        cmd.args(&args);
-        if let Some(cwd) = &cwd {
-            cmd.current_dir(cwd);
-        }
-        cmd
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
-        // Own process group, so `close` can stop the CLI and everything it started (like the app's process-group spawn).
-        #[cfg(unix)]
-        cmd.process_group(0);
-        // Windows: no console window. std/tokio run `.cmd`/`.bat` shims (the npm launcher) through cmd.exe with safe quoting.
-        #[cfg(windows)]
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-        match &env {
-            EnvMode::Inherit(extra) => {
-                for (k, v) in extra {
-                    cmd.env(k, v);
-                }
-            }
-            EnvMode::Exact(all) => {
-                cmd.env_clear();
-                for (k, v) in all {
-                    cmd.env(k, v);
-                }
-            }
-        }
-        let mut child = cmd.spawn().map_err(ClientError::Spawn)?;
-        let mut stdin = child.stdin.take().ok_or(ClientError::Closed)?;
-        let stdout = child.stdout.take().ok_or(ClientError::Closed)?;
-        let stderr = child.stderr.take().ok_or(ClientError::Closed)?;
-        let child = Arc::new(tokio::sync::Mutex::new(child));
+        let spawned = child_process::spawn(&process, inherit_env).map_err(ClientError::Spawn)?;
+        let child_process::Spawned { control, mut stdin, stdout, stderr_tail } = spawned;
 
         let (tx, mut rx) = mpsc::unbounded_channel::<Out>();
         let (ev_tx, events) = mpsc::unbounded_channel::<Event>();
         let pending: Pending = Arc::default();
-        let stderr_tail: Arc<Mutex<String>> = Arc::default();
-        let mut tasks = Vec::new();
 
-        // writer
         let wtrace = trace.clone();
-        tasks.push(tokio::spawn(async move {
+        tokio::spawn(async move {
             while let Some(m) = rx.recv().await {
                 match m {
                     Out::Line(l) => {
@@ -370,24 +337,7 @@ impl ClaudeSession {
                     Out::CloseInput => break,
                 }
             }
-        }));
-        // stderr drain
-        let tail = stderr_tail.clone();
-        tasks.push(tokio::spawn(async move {
-            let mut lines = BufReader::new(stderr).lines();
-            while let Ok(Some(l)) = lines.next_line().await {
-                if let Ok(mut t) = tail.lock() {
-                    t.push_str(&l);
-                    t.push('\n');
-                    if t.len() > 16_000 {
-                        let cut = t.len() - 8_000;
-                        let cut = (cut..t.len()).find(|i| t.is_char_boundary(*i)).unwrap_or(t.len());
-                        t.drain(..cut);
-                    }
-                }
-            }
-        }));
-        // reader
+        });
         let ctx = ReaderCtx {
             tx: tx.clone(),
             pending: pending.clone(),
@@ -396,12 +346,24 @@ impl ClaudeSession {
             servers: Arc::new(servers),
             trace: trace.clone(),
             strict,
-            child: child.clone(),
+            process: control.clone(),
         };
-        tasks.push(tokio::spawn(read_loop(stdout, ctx)));
+        tokio::spawn(read_loop(stdout, ctx));
 
-        let mut session = Self { tx, pending, events, child, tasks, init_response: Value::Null, stderr_tail };
-        let init = session.request_value(initialize, Duration::from_secs(60)).await?;
+        let mut session = Self { tx, pending, events, process: control, init_response: Value::Null, stderr_tail };
+        let init = match session.request_value(initialize, Duration::from_secs(60)).await {
+            Ok(init) => init,
+            Err(ClientError::Closed) => {
+                return match tokio::time::timeout(INIT_EXIT_WAIT, session.process.wait_exit()).await {
+                    Ok(exit) => Err(ClientError::Exited(exit, session.stderr_text())),
+                    Err(_) => Err(ClientError::Closed),
+                };
+            }
+            Err(error) => {
+                session.close().await;
+                return Err(error);
+            }
+        };
         if let Some(v) = init.get("claude_code_version").and_then(Value::as_str)
             && !protocol::is_verified_version(v) {
                 let _ = ev_tx.send(Event::VersionUnverified(v.to_string()));
@@ -412,6 +374,14 @@ impl ClaudeSession {
             }
         session.init_response = init;
         Ok(session)
+    }
+
+    pub fn process(&self) -> &Arc<ProcessControl> {
+        &self.process
+    }
+
+    pub fn stderr_text(&self) -> String {
+        self.stderr_tail.lock().map(|tail| tail.text()).unwrap_or_default()
     }
 
     /// Sends a control request body (`{"subtype":..., ...}`) and waits for the answer.
@@ -487,40 +457,21 @@ impl ClaudeSession {
 
     pub async fn close(&self) {
         self.end_input();
-        {
-            let mut child = self.child.lock().await;
-            #[cfg(any(unix, windows))]
-            if let Some(pid) = child.id() {
-                kill_group(pid);
-            }
-            let _ = child.start_kill();
-        }
-        for t in &self.tasks {
-            t.abort();
-        }
+        self.process.close();
+    }
+
+    pub async fn shutdown(&self) {
+        self.end_input();
+        self.process.shutdown().await;
     }
 }
 
-/// Windows: `taskkill /T /F` ends the CLI and the processes it started (the tree kill of the app's launcher).
-#[cfg(windows)]
-fn kill_group(pid: u32) {
-    let _ = std::process::Command::new("taskkill")
-        .args(["/PID", &pid.to_string(), "/T", "/F"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
+pub fn comspec() -> Option<String> {
+    std::env::var("ComSpec").ok()
 }
 
-/// Kills the process group led by `pid`. Safe Rust has no `killpg`, so this runs `kill`.
-#[cfg(unix)]
-fn kill_group(pid: u32) {
-    let _ = std::process::Command::new("kill")
-        .args(["-KILL", "--", &format!("-{pid}")])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
+pub fn plan_process(plan: &crate::spawn_plan::SpawnPlan, launch: &Launch) -> ProcessCommand {
+    launch::process_command(plan, launch, Platform::current(), comspec().as_deref())
 }
 
 struct ReaderCtx {
@@ -531,7 +482,7 @@ struct ReaderCtx {
     servers: Arc<Vec<SdkMcpServer>>,
     trace: Option<Arc<TraceSink>>,
     strict: bool,
-    child: Arc<tokio::sync::Mutex<Child>>,
+    process: Arc<ProcessControl>,
 }
 
 fn respond(tx: &mpsc::UnboundedSender<Out>, request_id: &str, result: Result<Value, String>) {
@@ -545,7 +496,23 @@ fn respond(tx: &mpsc::UnboundedSender<Out>, request_id: &str, result: Result<Val
 async fn read_loop(stdout: tokio::process::ChildStdout, ctx: ReaderCtx) {
     let mut lines = BufReader::with_capacity(1 << 20, stdout).lines();
     let inflight: Arc<Mutex<HashMap<String, JoinHandle<()>>>> = Arc::default();
-    while let Ok(Some(line)) = lines.next_line().await {
+    let mut exited = false;
+    loop {
+        let next = if exited {
+            match tokio::time::timeout(STDOUT_DRAIN_AFTER_EXIT, lines.next_line()).await {
+                Ok(next) => next,
+                Err(_) => break,
+            }
+        } else {
+            tokio::select! {
+                next = lines.next_line() => next,
+                _ = ctx.process.wait_exit() => {
+                    exited = true;
+                    continue;
+                }
+            }
+        };
+        let Ok(Some(line)) = next else { break };
         if line.trim().is_empty() {
             continue;
         }
@@ -562,7 +529,7 @@ async fn read_loop(stdout: tokio::process::ChildStdout, ctx: ReaderCtx) {
                         }
                 let _ = ctx.ev_tx.send(Event::ProtocolError(e.to_string()));
                 if ctx.strict {
-                    let _ = ctx.child.lock().await.start_kill();
+                    ctx.process.kill_now();
                     break;
                 }
             }
@@ -599,16 +566,11 @@ async fn read_loop(stdout: tokio::process::ChildStdout, ctx: ReaderCtx) {
             }
         }
     }
-    // EOF: fail waiters, report the exit.
     if let Ok(mut p) = ctx.pending.lock() {
         p.clear();
     }
-    let code = tokio::time::timeout(Duration::from_secs(3), async { ctx.child.lock().await.wait().await.ok() })
-        .await
-        .ok()
-        .flatten()
-        .and_then(|s| s.code());
-    let _ = ctx.ev_tx.send(Event::Exited(code));
+    let exit = ctx.process.wait_exit().await;
+    let _ = ctx.ev_tx.send(Event::Exited(exit));
 }
 
 async fn handle_cli_request(

@@ -12,10 +12,6 @@
 //! (model/effort on open and on each turn, session settings), slash command announcements, images and
 //! attached files in prompts, and the app's own MCP bridge (servers handed in, bridge tool calls
 //! allowed without a card).
-//! Left to the TS client (not ported): background wake turns, unprompted turns, restore recovery
-//! per flavor (OpenCode list-sessions retries), `unreadSteers` bookkeeping, `unlisted` models,
-//! confinement, the saved sign-in checks (`savedSignInCheck`, `savedKeyRefusedMessage`,
-//! `authBlockedMessage`), and the provider specific account and rate limit readers.
 //! Conformance: `tests/acp_facade.rs` replays `tests/fixtures/acp-updates.cases.json` through a live
 //! facade against a scripted in-process agent; `tests/acp_session.rs` replays the TS client's wire
 //! traces (`tests/fixtures/ts-session-*.jsonl`) for discovery, resume, history, MCP, steering, stall.
@@ -51,6 +47,7 @@ use crate::codex::ClientError;
 use crate::rpc::RpcError;
 
 mod apply;
+mod background;
 
 /// Default time without any agent message before a turn is ended (`ACP_TURN_STALL_MS`).
 const DEFAULT_TURN_STALL: Duration = Duration::from_secs(5 * 60);
@@ -106,6 +103,9 @@ pub struct FacadeOptions {
     pub request_timeout: Duration,
     /// The flavor's `sessionMeta`, sent as `_meta` with the private usage session.
     pub session_meta: Option<Value>,
+    pub background_poll: Duration,
+    pub background_quiet: Duration,
+    pub background_watch: Duration,
 }
 
 impl Default for FacadeOptions {
@@ -130,6 +130,9 @@ impl Default for FacadeOptions {
             idle_limit: 1,
             request_timeout: Duration::from_secs(30),
             session_meta: None,
+            background_poll: Duration::from_secs(2),
+            background_quiet: Duration::from_secs(15),
+            background_watch: Duration::from_secs(30 * 60),
         }
     }
 }
@@ -214,6 +217,12 @@ struct Thread {
     idle_since: u64,
     /// `idleRelease`: the timer that releases the thread when it stays idle.
     idle_timer: Option<tokio::task::AbortHandle>,
+    shown_ids: HashSet<String>,
+    shown_tail: crate::acp_background::ShownTail,
+    background_until: Option<Instant>,
+    background_updated_at: Option<Value>,
+    background_skip_until: Option<Instant>,
+    background_replay: Option<tokio::sync::watch::Receiver<bool>>,
 }
 
 /// A thread released while idle (`IdleThreadPool` snapshot): enough to open the session again.
@@ -245,8 +254,8 @@ struct Inner {
     answered_efforts: Mutex<HashMap<String, Reasoning>>,
     threads: Mutex<HashMap<String, Arc<Mutex<Thread>>>>,
     replays: Mutex<HashMap<String, Replay>>,
-    /// Turn context of each thread (`TurnContext`); it outlives a closed thread record like in TS.
-    contexts: Mutex<HashMap<String, crate::acp_context::TurnContext>>,
+    contexts: Mutex<crate::acp_context::TurnContext>,
+    redactor: crate::acp_context::Redactor,
     pending: Mutex<HashMap<String, Pending>>,
     signed_in: Mutex<bool>,
     account: Mutex<Option<Value>>,
@@ -268,6 +277,9 @@ struct Inner {
     idle_order: AtomicU64,
     /// `idleStoppedSessions`: sessions stopped while idle; their next prompt starts with the reload note.
     idle_stopped: Mutex<HashSet<String>>,
+    background_replays: Mutex<HashMap<String, (u64, Vec<Value>)>>,
+    background_token: AtomicU64,
+    opening_turns: Mutex<HashMap<String, usize>>,
 }
 
 #[derive(Clone)]
@@ -332,7 +344,8 @@ impl AcpFacade {
             answered_efforts: Mutex::new(HashMap::new()),
             threads: Mutex::new(HashMap::new()),
             replays: Mutex::new(HashMap::new()),
-            contexts: Mutex::new(HashMap::new()),
+            contexts: Mutex::new(crate::acp_context::TurnContext::new()),
+            redactor: crate::acp_context::Redactor::new(),
             pending: Mutex::new(HashMap::new()),
             out,
             barrier,
@@ -346,6 +359,9 @@ impl AcpFacade {
             wake_lock: tokio::sync::Mutex::new(()),
             idle_order: AtomicU64::new(1),
             idle_stopped: Mutex::new(HashSet::new()),
+            background_replays: Mutex::new(HashMap::new()),
+            background_token: AtomicU64::new(1),
+            opening_turns: Mutex::new(HashMap::new()),
         });
         let facade = AcpFacade { inner };
         facade.pump(events, barrier_rx);
@@ -388,9 +404,7 @@ impl AcpFacade {
             if let Some(thread) = self.thread(session) {
                 thread.lock().unwrap().instructions.forget_sent();
             }
-            if let Some(context) = self.inner.contexts.lock().unwrap().get_mut(session) {
-                context.resend();
-            }
+            self.inner.contexts.lock().unwrap().resend(session);
         }
         self.emit_all(notes);
     }
@@ -445,14 +459,18 @@ impl AcpFacade {
                     replay.fragments.extend(fragments);
                     return;
                 }
-                let Some(thread) = self.thread(&session_id) else {
+                if let Some((_, captured)) = self.inner.background_replays.lock().unwrap().get_mut(&session_id) {
+                    captured.push(update);
+                    return;
+                }
+                let Some(held) = self.thread(&session_id) else {
                     self.announce_commands(&session_id, &update);
                     return;
                 };
-                let mut thread = thread.lock().unwrap();
+                let mut thread = held.lock().unwrap();
                 thread.last_activity = Instant::now();
-                if let Some(mapper) = thread.mapper.as_mut() {
-                    let notes = mapper.update(&update);
+                if thread.mapper.is_some() {
+                    let notes = self.apply_update(&session_id, &held, &mut thread, &update);
                     drop(thread);
                     self.emit_thread(&session_id, notes);
                 } else {
@@ -1113,6 +1131,12 @@ impl AcpFacade {
             open: OpenParams { model: None, effort: None, ..open.clone() },
             idle_since: 0,
             idle_timer: None,
+            shown_ids: HashSet::new(),
+            shown_tail: crate::acp_background::ShownTail::default(),
+            background_until: None,
+            background_updated_at: None,
+            background_skip_until: None,
+            background_replay: None,
         }))
     }
 
@@ -1228,7 +1252,7 @@ impl AcpFacade {
     /// `releaseThread`: the app is done with the thread; its turn context and session go.
     pub async fn release_thread(&self, thread_id: &str) {
         self.inner.released.lock().unwrap().remove(thread_id);
-        self.inner.contexts.lock().unwrap().remove(thread_id);
+        self.inner.contexts.lock().unwrap().forget(thread_id);
         self.close_thread(thread_id).await;
         self.inner.idle_stopped.lock().unwrap().remove(thread_id);
     }
@@ -1254,7 +1278,7 @@ impl AcpFacade {
         if let Some(timer) = guard.idle_timer.take() {
             timer.abort();
         }
-        if !(self.loads_sessions() && self.closes_sessions()) {
+        if !(self.loads_sessions() && self.closes_sessions()) || guard.background_until.is_some() {
             return;
         }
         let facade = self.clone();
@@ -1441,11 +1465,19 @@ impl AcpFacade {
 
     /// `turn/start`: settings first (model, effort, session settings), then the prompt.
     pub async fn turn_start_with(&self, thread_id: &str, params: TurnParams) -> Result<String, ClientError> {
+        let _opening = self.open_turn(thread_id);
         self.wake(thread_id).await?;
         let thread = self.thread(thread_id).ok_or_else(|| ClientError::NotRunning(format!("Unknown ACP session: {thread_id}")))?;
+        let replay = thread.lock().unwrap().background_replay.clone();
+        if let Some(mut replay) = replay {
+            let _ = replay.wait_for(|done| *done).await;
+        }
         {
             let mut guard = thread.lock().unwrap();
-            if guard.mapper.is_some() || guard.opening {
+            if let Some(mapper) = guard.mapper.as_ref() {
+                return Err(if mapper.is_unprompted() { ClientError::TurnActive(self.inner.label.clone()) } else { message_error(text::TURN_ACTIVE) });
+            }
+            if guard.opening {
                 return Err(message_error(text::TURN_ACTIVE));
             }
             guard.opening = true;
@@ -1499,12 +1531,7 @@ impl AcpFacade {
                 answer_optional: params.answer_optional,
             });
             let start = mapper.start();
-            guard.started_at = {
-                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
-                let mut last = self.inner.last_turn_started.lock().unwrap();
-                *last = now.max(*last + 0.001);
-                *last
-            };
+            guard.started_at = self.next_started_at();
             let blocks = self.with_turn_context(thread_id, &mut guard, &params.blocks);
             let prompt = json!({"sessionId": thread_id, "prompt": blocks});
             let reply = self.inner.client.send_request("session/prompt", prompt)?;
@@ -1531,8 +1558,8 @@ impl AcpFacade {
             .and_then(|b| b.get("text").and_then(Value::as_str))
             .is_some_and(crate::acp_context::is_slash_command);
         let mut contexts = self.inner.contexts.lock().unwrap();
-        let context = contexts.entry(thread_id.to_string()).or_default();
         let reload = !command && self.inner.idle_stopped.lock().unwrap().remove(thread_id);
+        let context = crate::acp_context::ThreadContext { context: &mut contexts, thread_id, redactor: &self.inner.redactor };
         let prefix = crate::acp_context::prompt_prefix(&mut thread.instructions, context, command, thread.context_used, reload);
         let mut all: Vec<Value> = prefix.into_iter().map(|text| json!({"type": "text", "text": text})).collect();
         all.extend(blocks.as_array().cloned().unwrap_or_default());
@@ -1602,6 +1629,7 @@ impl AcpFacade {
             };
             guard.config_options = mapper.config_options().to_vec();
             guard.context_used = mapper.context_used();
+            Self::note_turn_end(&mut guard, &notes);
             let notes = self.with_history(guard.started_at, &mapper, notes);
             (notes, mapper.sign_in_lost())
         };
@@ -1619,19 +1647,6 @@ impl AcpFacade {
     fn report_usage(&self, thread: &Arc<Mutex<Thread>>, response: &Value) {
         let notes = thread.lock().unwrap().mapper.as_ref().map(|m| m.prompt_usage_notes(response)).unwrap_or_default();
         self.emit_all(notes);
-    }
-
-    /// `turn/interrupt`: stop the running turn of `thread_id`.
-    pub fn turn_interrupt(&self, thread_id: &str) -> Result<(), ClientError> {
-        if self.inner.released.lock().unwrap().contains_key(thread_id) && self.thread(thread_id).is_none() {
-            return Ok(());
-        }
-        if let Some(thread) = self.thread(thread_id)
-            && let Some(mapper) = thread.lock().unwrap().mapper.as_mut()
-        {
-            mapper.mark_stopped();
-        }
-        self.inner.client.cancel(thread_id)
     }
 
     /// `turn/steer`: add a message to the running turn `expected_turn`. Agents that steer through the
@@ -1777,10 +1792,7 @@ impl AcpFacade {
                 let id = self.turn_steer(&required("threadId")?, &required("expectedTurnId")?, self.blocks_for(&input())?).await?;
                 Ok(json!({"turnId": id}))
             }
-            "turn/interrupt" => {
-                self.turn_interrupt(&required("threadId")?)?;
-                Ok(json!({}))
-            }
+            "turn/interrupt" => self.turn_interrupt(&required("threadId")?, text_of("turnId").as_deref()),
             "codebot/sessionSettings/read" => {
                 self.wake(&required("threadId")?).await?;
                 self.session_settings_read(&required("threadId")?)
@@ -1837,7 +1849,7 @@ impl AcpFacade {
 
     /// `TurnContext.set` after a thread opened.
     fn set_turn_context(&self, thread_id: &str, params: &Value, resumed: bool) {
-        self.inner.contexts.lock().unwrap().entry(thread_id.to_string()).or_default().set(params, resumed);
+        self.inner.contexts.lock().unwrap().set(thread_id, params, resumed);
     }
 
     // ----- stall clock -----
@@ -1899,6 +1911,7 @@ impl AcpFacade {
                             guard.config_options = mapper.config_options().to_vec();
                             guard.context_used = mapper.context_used();
                             guard.steer_replies.clear();
+                            Self::note_turn_end(&mut guard, &notes);
                             facade.with_history(guard.started_at, &mapper, notes)
                         };
                         facade.emit_thread(&session, notes);

@@ -13,7 +13,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::codex::ClientError;
-use crate::process::{ProviderProcess, SpawnSpec, codex_environment, spawn_provider};
+use crate::process::{ProviderProcess, SpawnSpec, codex_environment, forward_then_exit, spawn_provider};
 use crate::rpc::{Incoming, RpcError, RpcPeer};
 
 pub const PROTOCOL_VERSION: u32 = 1;
@@ -120,18 +120,18 @@ impl AcpClient {
         let (generation, barrier) = self.begin(peer, Some(process.clone()));
         self.pump(generation, incoming, barrier);
         let events = self.inner.events.clone();
-        let mut diagnostics = spawned.diagnostics;
-        tokio::spawn(async move {
-            while let Some(message) = diagnostics.recv().await {
-                let _ = events.send(AcpEvent::Diagnostic(message));
-            }
-        });
         let client = self.clone();
-        tokio::spawn(async move {
-            let info = process.wait_exit().await;
-            let detail = if info.signal.is_some() || info.code == Some(0) { None } else { info.detail.clone() };
-            client.fail(generation, RpcError::ProcessExit { message: info.message, detail });
-        });
+        forward_then_exit(
+            process,
+            spawned.diagnostics,
+            move |message| {
+                let _ = events.send(AcpEvent::Diagnostic(message));
+            },
+            move |info| {
+                let detail = if info.signal.is_some() || info.code == Some(0) { None } else { info.detail.clone() };
+                client.fail(generation, RpcError::ProcessExit { message: info.message, detail });
+            },
+        );
         Ok(())
     }
 

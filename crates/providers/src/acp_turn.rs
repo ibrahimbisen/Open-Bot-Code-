@@ -120,6 +120,9 @@ pub struct TurnMapper {
     tool_loop: bool,
     completing: bool,
     stopped: bool,
+    text_message_start: usize,
+    unprompted: bool,
+    abandoned: bool,
 }
 
 impl TurnMapper {
@@ -153,7 +156,14 @@ impl TurnMapper {
             tool_loop: false,
             completing: false,
             stopped: false,
+            text_message_start: 0,
+            unprompted: false,
+            abandoned: false,
         }
+    }
+
+    pub fn new_unprompted(options: TurnOptions) -> Self {
+        Self { unprompted: true, ..Self::new(options) }
     }
 
     /// Context tokens after the last usage update, to carry to the next turn of the thread.
@@ -208,8 +218,13 @@ impl TurnMapper {
         note("codebot/sessionSettings/updated", params)
     }
 
-    /// Events at the start of a turn: the session settings, then `turn/started`.
     pub fn start(&self) -> Vec<Notification> {
+        if self.unprompted {
+            return vec![note(
+                "turn/started",
+                json!({"threadId": self.thread(), "turn": {"id": self.turn(), "status": "inProgress"}, "unprompted": true}),
+            )];
+        }
         vec![
             self.settings_event(),
             note("turn/started", json!({"threadId": self.thread(), "turn": {"id": self.turn(), "status": "inProgress"}})),
@@ -412,6 +427,7 @@ impl TurnMapper {
                 "\n\n"
             };
             body = format!("{gap}{body}");
+            self.text_message_start = self.text.len() + gap.len();
         }
         if !flavor_flag(flavor, "resendsAnswer").is_null() && !body.is_empty() {
             let same = !self.text.is_empty() && message_id.is_some() && message_id == self.text_message_id;
@@ -496,6 +512,7 @@ impl TurnMapper {
     fn end_message(&mut self) {
         self.text.clear();
         self.text_message_id = None;
+        self.text_message_start = 0;
         self.message_chunks = 0;
         self.last_chunk_at = None;
         self.item_id = format!("{}:assistant:{}", self.turn(), self.messages.len());
@@ -602,6 +619,9 @@ impl TurnMapper {
     }
 
     fn count_repeated_failure(&mut self, failed: Option<&Map<String, Value>>) {
+        if self.unprompted {
+            return;
+        }
         let Some(item) = failed else {
             self.repeated_failure = None;
             return;
@@ -749,8 +769,15 @@ impl TurnMapper {
         }
         self.completing = true;
         self.complete_thought(out);
-        for (_, item) in std::mem::take(&mut self.tool_items) {
-            self.messages.push(Value::Object(item));
+        let interrupted = self.abandoned && status != "completed";
+        for (_, mut item) in std::mem::take(&mut self.tool_items) {
+            if interrupted {
+                item.insert("status".into(), json!(if status == "failed" { "failed" } else { "interrupted" }));
+                self.messages.push(Value::Object(item.clone()));
+                out.push(note("item/completed", json!({"threadId": self.thread(), "turnId": self.turn(), "item": item})));
+            } else {
+                self.messages.push(Value::Object(item));
+            }
         }
         self.tool_locations.clear();
         self.drop_streamed_copy();
@@ -812,5 +839,31 @@ impl TurnMapper {
     /// Whether the agent's sign-in was lost in this turn (the caller ends the agent process).
     pub fn sign_in_lost(&self) -> bool {
         self.sign_in_lost
+    }
+
+    pub fn is_unprompted(&self) -> bool {
+        self.unprompted
+    }
+
+    pub fn abandon(&mut self) {
+        self.abandoned = true;
+    }
+
+    pub fn finish_unprompted(&mut self, status: &str) -> Vec<Notification> {
+        let mut out = Vec::new();
+        self.complete_turn(status, None, &mut out);
+        out
+    }
+
+    pub fn text_message_id(&self) -> Option<&str> {
+        self.text_message_id.as_deref()
+    }
+
+    pub fn shown_text(&self) -> &str {
+        self.text.get(self.text_message_start..).unwrap_or("")
+    }
+
+    pub fn has_tool_item(&self, tool_call_id: &str) -> bool {
+        self.tool_items.iter().any(|(id, _)| id == tool_call_id)
     }
 }

@@ -283,6 +283,36 @@ fn strip_ansi(text: &str) -> String {
     RE.get_or_init(|| Regex::new("\u{1b}(?:\\[[0-9;?]*[ -/]*[@-~]|[@-Z\\\\-_])").unwrap()).replace_all(text, "").into_owned()
 }
 
+pub fn forward_then_exit(
+    process: Arc<ProviderProcess>,
+    mut diagnostics: mpsc::UnboundedReceiver<String>,
+    mut diagnostic: impl FnMut(String) + Send + 'static,
+    exited: impl FnOnce(ExitInfo) + Send + 'static,
+) {
+    tokio::spawn(async move {
+        let mut exit = std::pin::pin!(async { process.wait_exit().await });
+        let info = loop {
+            tokio::select! {
+                biased;
+                message = diagnostics.recv() => match message {
+                    Some(message) => diagnostic(message),
+                    None => break exit.as_mut().await,
+                },
+                info = exit.as_mut() => {
+                    while let Ok(message) = diagnostics.try_recv() {
+                        diagnostic(message);
+                    }
+                    break info;
+                }
+            }
+        };
+        exited(info);
+        while let Some(message) = diagnostics.recv().await {
+            diagnostic(message);
+        }
+    });
+}
+
 impl ProviderProcess {
     /// Asks the supervisor to end the whole process tree. Returns when the process has exited.
     pub async fn stop(&self) -> ExitInfo {
