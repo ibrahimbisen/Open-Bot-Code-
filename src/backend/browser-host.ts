@@ -120,7 +120,13 @@ import {
 } from "./browser-profiles/browser-proxy-relay";
 import type { BrowserProxyConnection } from "./browser-profiles/browser-proxy-store";
 import { BrowserRecorder, recordingFrameSize } from "./browser-recorder";
-import { hostNavigation, type RustPageHostPort, type RustPagesOptions, routeEngine } from "./browser-rust-pages";
+import {
+  cookieBannerRoute,
+  hostNavigation,
+  type RustPageHostPort,
+  type RustPagesOptions,
+  routeEngine,
+} from "./browser-rust-pages";
 import { NotifyMap, NotifySet, type RustTabSignals, rustTabHeld } from "./browser-rust-signals";
 import {
   BROWSER_PAGE_CRASH_KEPT,
@@ -1834,7 +1840,7 @@ export class BrowserHost {
     tab.engine.invalidateReferences();
     this.#takeoverTabIds.add(tabId);
     this.#takeoverSignInTabIds.delete(tabId);
-    stopCookieBanners(tab.contents);
+    this.#stopCookieBanners(tab);
     this.#syncAttachedView();
     tab.diagnostics.clearDiagnostics();
     this.#emitChanged();
@@ -1863,7 +1869,7 @@ export class BrowserHost {
     if (this.#userControlTabIds.has(tabId)) return;
     tab.engine.invalidateReferences();
     this.#userControlTabIds.set(tabId, holder);
-    stopCookieBanners(tab.contents);
+    this.#stopCookieBanners(tab);
     tab.diagnostics.clearDiagnostics();
     this.#emitChanged();
     yield* this.#enqueue(tabId, () => this.#recorder.discard(tabId, "tab-closed"), true).pipe(
@@ -2030,7 +2036,7 @@ export class BrowserHost {
       );
     const protection = { origin: url.origin, submitted: false, replaced: false, running: false };
     tab.secret = protection;
-    stopCookieBanners(tab.contents);
+    this.#stopCookieBanners(tab);
     this.#syncAttachedView();
     return yield* Effect.gen({ self: this }, function* () {
       const entry = yield* this.#enqueue(
@@ -4140,6 +4146,19 @@ export class BrowserHost {
     });
   }
 
+  #hostError(what: string): (error: unknown) => void {
+    return (error) => logger.warn("Rust browser host call failed", { what, error: toLogValue(error) });
+  }
+
+  #stopCookieBanners(tab: BrowserHostTab): void {
+    cookieBannerRoute(
+      "stop",
+      this.#pageHostTab(tab),
+      () => stopCookieBanners(tab.contents),
+      this.#hostError("consentStop"),
+    );
+  }
+
   /** The host tab that holds this tab's page, or undefined when the page lives in the Electron view. */
   #pageHostTab(tab: BrowserHostTab): { host: RustPageHostPort; hostTabId: string } | undefined {
     const hostTabId = this.#rustPages ? this.#rustSignals?.hostTabId(tab.id) : undefined;
@@ -4499,7 +4518,13 @@ export class BrowserHost {
     contents.on("did-start-loading", changed);
     contents.on("dom-ready", () => {
       void contents.insertCSS(":where(html) { scrollbar-gutter: stable; }").catch(() => undefined);
-      if (this.#agentRunsTab(tab)) refuseCookieBanners(contents);
+      if (this.#agentRunsTab(tab))
+        cookieBannerRoute(
+          "refuse",
+          this.#pageHostTab(tab),
+          () => refuseCookieBanners(contents),
+          this.#hostError("consentRefuse"),
+        );
     });
     contents.on("did-stop-loading", () => {
       if (tab.closing || tab.contents !== contents || contents.isDestroyed()) return;

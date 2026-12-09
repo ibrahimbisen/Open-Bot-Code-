@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { BrowserCdpEngine } from "../../backend/browser-cdp";
 import {
+  cookieBannerRoute,
   hostNavigation,
   modifierMask,
   type RustPageHostPort,
@@ -65,6 +66,7 @@ function fakePageHost() {
     evaluate: record("evaluate", { value: { n: 1 } }),
     screenshot: record("screenshot", { data: Buffer.from("png").toString("base64") }),
     pageContains: record("pageContains", { matched: true }),
+    consentStop: record("consentStop", OK),
     tabsClosedNote: record("tabsClosedNote", { message: null, ownerThreadId: null, ownerAgentId: null }),
   };
   return { host, calls };
@@ -247,6 +249,30 @@ describe("page routing to the Rust browser host", () => {
     await hostNavigation(host, "h1", { direction: "reload" }, 5000);
     expect(calls.map((call) => call[0])).toEqual(["navigate", "back", "forward", "reload"]);
     expect(modifierMask(["Alt", "Control", "Meta", "Shift"])).toBe(15);
+  });
+});
+
+describe("cookie banners", () => {
+  it("hosted tabs use the host, others keep the Electron script", () => {
+    const { host, calls } = fakePageHost();
+    const electron: string[] = [];
+    const errors: unknown[] = [];
+    const run = (action: "refuse" | "stop", hosted: boolean) =>
+      cookieBannerRoute(
+        action,
+        hosted ? { host, hostTabId: "h1" } : undefined,
+        () => electron.push(action),
+        (e) => errors.push(e),
+      );
+    run("refuse", false);
+    run("stop", false);
+    expect(electron).toEqual(["refuse", "stop"]);
+    expect(calls).toHaveLength(0);
+    run("refuse", true);
+    expect(calls).toHaveLength(0);
+    run("stop", true);
+    expect(calls).toEqual([["consentStop", "h1"]]);
+    expect(electron).toHaveLength(2);
   });
 });
 

@@ -47,6 +47,7 @@ export type RustPageHostPort = Pick<
   | "screenshot"
   | "pageContains"
   | "tabsClosedNote"
+  | "consentStop"
 >;
 
 export interface RustPagesOptions {
@@ -399,4 +400,22 @@ export async function hostNavigation(
   else if (step.direction === "reload") await host.reload(hostTabId);
   else if (step.direction === "back") await host.back(hostTabId);
   else await host.forward(hostTabId);
+}
+
+/**
+ * Cookie banner watcher. A hosted tab's watcher runs in the host (it starts itself on DOMContentLoaded for owned tabs and
+ * the flags pushed with the in-use signal stop it), so "refuse" needs no call and "stop" is `consentStop`; any other tab
+ * keeps the Electron script (`electron`).
+ */
+export function cookieBannerRoute(
+  action: "refuse" | "stop",
+  hosted: { host: Pick<RustBrowserHost, "consentStop">; hostTabId: string } | undefined,
+  electron: () => void,
+  onError: (error: unknown) => void,
+): void {
+  if (!hosted) {
+    electron();
+    return;
+  }
+  if (action === "stop") hosted.host.consentStop(hosted.hostTabId).catch(onError);
 }
