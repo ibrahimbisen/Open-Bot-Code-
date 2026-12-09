@@ -119,6 +119,8 @@ pub const METHODS: &[&str] = &[
     "db:workflows.addRunVersion",
     "db:channels.q",
     "db:channels.saveThreadRead",
+    "db:channels.sendDirectMessage",
+    "db:channels.markDirectRead",
     "db:workflows.q",
     "db:workflows.startRunWith",
     "db:workflows.ghAddDelivery",

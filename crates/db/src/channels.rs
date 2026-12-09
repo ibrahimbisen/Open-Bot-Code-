@@ -38,6 +38,45 @@ fn statement(op: &str, filter: &str) -> Option<(Mode, String)> {
         "latestMessage" => (Mode::Get, format!("{ORDERED} SELECT message_id FROM ordered ORDER BY {KEY_DESC} LIMIT 1")),
         "unreadFirst" => (Mode::Get, format!("{ORDERED} SELECT message_id, COUNT(*) OVER () AS unread_count FROM ordered WHERE 1 = 1  AND {filter} ORDER BY {KEY} LIMIT 1")),
         "unreadFirstAfter" => (Mode::Get, format!("{ORDERED} SELECT message_id, COUNT(*) OVER () AS unread_count FROM ordered WHERE 1 = 1 AND ({KEY}) > (?, ?, ?, ?, ?, ?, ?) AND {filter} ORDER BY {KEY} LIMIT 1")),
+        "dmThreads" => (Mode::All, "SELECT
+             thread.thread_id,
+             thread.member_a_id,
+             thread.member_b_id,
+             thread.updated_at,
+             message.message_json,
+             (
+               SELECT COUNT(*)
+               FROM projection_direct_messages unread
+               WHERE unread.thread_id = thread.thread_id
+                 AND unread.sender_member_id != ?
+                 AND unread.last_event_sequence > COALESCE(read_state.last_read_sequence, 0)
+             ) AS unread_count
+           FROM projection_direct_threads thread
+           JOIN projection_direct_messages message
+             ON message.message_id = thread.last_message_id
+           LEFT JOIN projection_direct_reads read_state
+             ON read_state.thread_id = thread.thread_id AND read_state.member_id = ?
+           WHERE thread.member_a_id = ? OR thread.member_b_id = ?
+           ORDER BY thread.updated_at DESC, thread.last_event_sequence DESC".into()),
+        "dmThread" => (Mode::Get, "SELECT last_event_sequence FROM projection_direct_threads WHERE thread_id = ? AND (member_a_id = ? OR member_b_id = ?)".into()),
+        "dmMessages" => (Mode::All, "SELECT message_json FROM projection_direct_messages WHERE thread_id = ? ORDER BY last_event_sequence, message_id".into()),
+        "dmPageLatest" => (Mode::All, "SELECT message_json, last_event_sequence FROM projection_direct_messages WHERE thread_id = ? ORDER BY last_event_sequence DESC, message_id DESC LIMIT ?".into()),
+        "dmPageBefore" => (Mode::All, "SELECT message_json, last_event_sequence FROM projection_direct_messages WHERE thread_id = ? AND last_event_sequence < ? ORDER BY last_event_sequence DESC, message_id DESC LIMIT ?".into()),
+        "dmAnchor" => (Mode::Get, "SELECT last_event_sequence FROM projection_direct_messages WHERE thread_id = ? AND message_id = ?".into()),
+        "dmPageOlder" => (Mode::All, "SELECT message_json, last_event_sequence FROM projection_direct_messages WHERE thread_id = ? AND last_event_sequence <= ? ORDER BY last_event_sequence DESC, message_id DESC LIMIT ?".into()),
+        "dmPageNewer" => (Mode::All, "SELECT message_json, last_event_sequence FROM projection_direct_messages WHERE thread_id = ? AND last_event_sequence > ? ORDER BY last_event_sequence, message_id LIMIT ?".into()),
+        "dmOlder" => (Mode::Get, "SELECT COUNT(*) AS older_count,
+                   (SELECT created_at FROM projection_direct_messages WHERE thread_id = ?
+                    ORDER BY last_event_sequence LIMIT 1) AS oldest_at
+                 FROM projection_direct_messages WHERE thread_id = ? AND last_event_sequence < ?".into()),
+        "dmReadSeq" => (Mode::Get, "SELECT last_read_sequence FROM projection_direct_reads WHERE thread_id = ? AND member_id = ?".into()),
+        "dmUnreadCount" => (Mode::Get, "SELECT COUNT(*) AS unread_count FROM projection_direct_messages WHERE thread_id = ? AND sender_member_id != ? AND last_event_sequence > ?".into()),
+        "dmFirstUnread" => (Mode::Get, "SELECT message_id FROM projection_direct_messages WHERE thread_id = ? AND sender_member_id != ? AND last_event_sequence > ? ORDER BY last_event_sequence, message_id LIMIT 1".into()),
+        "dmReadState" => (Mode::Get, "SELECT thread.last_event_sequence, read_state.last_read_sequence
+           FROM projection_direct_threads thread
+           LEFT JOIN projection_direct_reads read_state
+             ON read_state.thread_id = thread.thread_id AND read_state.member_id = ?
+           WHERE thread.thread_id = ? AND (thread.member_a_id = ? OR thread.member_b_id = ?)".into()),
         _ => return None,
     })
 }
@@ -92,8 +131,69 @@ pub fn call(db: &CodeBotDb, op: &str, input: &Value) -> Result<Value> {
             })?;
             Ok(json!(null))
         }
+        // TeamChatStore.sendMessage: the event, the thread upsert and the message row in one dispatch.
+        "sendDirectMessage" => {
+            let message = input.get("message").cloned().unwrap_or(Value::Null);
+            let thread = str_of(&message, "threadId").to_string();
+            let created = str_of(&message, "createdAt").to_string();
+            let members = [str_of(input, "memberA").to_string(), str_of(input, "memberB").to_string()];
+            let events = [EventInput {
+                aggregate_type: "direct-thread".into(),
+                aggregate_id: thread.clone(),
+                event_type: "direct-message.sent".into(),
+                payload_json: message.to_string(),
+                occurred_at: Some(created.clone()),
+            }];
+            let outcome = db.dispatch(str_of(input, "commandId"), &events, |db, sequences| {
+                let sequence = sequences.first().copied().unwrap_or(0);
+                let mut stored = message.clone();
+                stored["sequence"] = json!(sequence);
+                let conn = db.connection();
+                conn.execute(
+                    "INSERT INTO projection_direct_threads (thread_id, member_a_id, member_b_id, created_at, updated_at, last_message_id, last_event_sequence)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)
+                     ON CONFLICT(thread_id) DO UPDATE SET updated_at = excluded.updated_at, last_message_id = excluded.last_message_id, last_event_sequence = excluded.last_event_sequence",
+                    rusqlite::params![thread, members[0], members[1], created, created, str_of(&message, "id"), sequence],
+                )?;
+                conn.execute(
+                    "INSERT INTO projection_direct_messages (message_id, thread_id, sender_member_id, recipient_member_id, text, created_at, message_json, last_event_sequence)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    rusqlite::params![
+                        str_of(&stored, "id"), thread, str_of(&stored, "senderMemberId"), str_of(&stored, "recipientMemberId"),
+                        str_of(&stored, "text"), created, stored.to_string(), sequence
+                    ],
+                )?;
+                Ok(stored)
+            })?;
+            Ok(match outcome {
+                crate::store::DispatchOutcome::Done(value) | crate::store::DispatchOutcome::Replayed(value) => value,
+            })
+        }
+        // TeamChatStore.markRead write.
+        "markDirectRead" => {
+            let thread = str_of(input, "threadId");
+            let member = str_of(input, "memberId");
+            let at = str_of(input, "updatedAt");
+            let sequence = input.get("sequence").and_then(Value::as_i64).unwrap_or(0);
+            let events = [EventInput {
+                aggregate_type: "direct-thread".into(),
+                aggregate_id: thread.into(),
+                event_type: "direct-thread.read".into(),
+                payload_json: str_of(input, "payloadJson").into(),
+                occurred_at: Some(at.into()),
+            }];
+            db.dispatch(str_of(input, "commandId"), &events, |db, _| {
+                db.connection().execute(
+                    "INSERT INTO projection_direct_reads (thread_id, member_id, last_read_sequence, updated_at) VALUES (?, ?, ?, ?)
+                     ON CONFLICT(thread_id, member_id) DO UPDATE SET last_read_sequence = MAX(last_read_sequence, excluded.last_read_sequence), updated_at = excluded.updated_at",
+                    rusqlite::params![thread, member, sequence, at],
+                )?;
+                Ok(Value::Null)
+            })?;
+            Ok(Value::Null)
+        }
         other => Err(DbError::Message(format!("Unknown method db:channels.{other}"))),
     }
 }
 
-pub const METHODS: &[&str] = &["q", "saveThreadRead"];
+pub const METHODS: &[&str] = &["q", "saveThreadRead", "sendDirectMessage", "markDirectRead"];

@@ -13,6 +13,7 @@ import { CodeBotDatabase } from "../../backend/codebot-database";
 import { ConversationReadStore } from "../../backend/conversation-read-store";
 import { setChannelsRust } from "../../backend/database/channels-route";
 import { withTransaction } from "../../backend/database/sqlite-transaction";
+import { TeamChatStore } from "../../backend/team-chat-store";
 import { createSyncRustDb, resolveMainDbBinary, type SyncRustDb } from "./db-sync";
 
 const binary = resolveMainDbBinary();
@@ -113,6 +114,108 @@ describe.skipIf(!existsSync(binary))("channel-area routing rule (CODEBOT_RUST_DB
         "SELECT aggregate_id, event_type, payload_json FROM orchestration_events WHERE aggregate_type = 'thread-read' ORDER BY sequence",
       )
       .all(),
+  });
+
+  function chatWork(database: CodeBotDatabase): unknown[] {
+    const store = new TeamChatStore(database);
+    const at = (minutes: number) => new Date(Date.parse(AT) + minutes * 60_000).toISOString();
+    const send = (id: string, from: string, to: string, minutes: number) =>
+      store.sendMessage({
+        clientMessageId: id,
+        senderMemberId: from,
+        recipientMemberId: to,
+        text: ` ${id} ✓ `,
+        createdAt: at(minutes),
+      });
+    const sent = [
+      send("m1", "alice", "bob", 1),
+      send("m2", "bob", "alice", 2),
+      send("m2", "bob", "alice", 2),
+      send("m3", "alice", "bob", 3),
+      send("m4", "carol", "alice", 4),
+    ];
+    const marked = [
+      store.markRead("bob", "alice", 1),
+      store.markRead("bob", "alice", 99),
+      store.markRead("bob", "alice", 1),
+    ];
+    const page = store.readConversationPage("alice", "bob", { type: "latest" }, 2);
+    return [
+      sent,
+      marked,
+      store.listThreads("alice"),
+      store.readConversation("bob", "alice"),
+      page,
+      store.readConversationPage("alice", "bob", { type: "before", cursor: page.pageInfo.olderCursor ?? "" }, 2),
+      store.readConversationPage("alice", "bob", { type: "around", messageId: "m2" } as never, 2),
+      store.readConversationPage("alice", "nobody"),
+    ];
+  }
+
+  const chatTables = (database: CodeBotDatabase) => ({
+    threads: database.connection.prepare("SELECT * FROM projection_direct_threads ORDER BY thread_id").all(),
+    messages: database.connection.prepare("SELECT * FROM projection_direct_messages ORDER BY message_id").all(),
+    reads: database.connection.prepare("SELECT * FROM projection_direct_reads ORDER BY thread_id, member_id").all(),
+    events: database.connection
+      .prepare(
+        "SELECT aggregate_id, event_type, payload_json FROM orchestration_events WHERE aggregate_type = 'direct-thread' ORDER BY sequence",
+      )
+      .all(),
+  });
+
+  it("(a) team chat store: statements go to Rust and match a TS-only copy", async () => {
+    const ts = await open(newDir(), false);
+    const rs = await open(newDir(), true);
+    try {
+      setChannelsRust(null);
+      const expected = chatWork(ts);
+      setChannelsRust(rust);
+      const actual = chatWork(rs);
+      for (const method of ["q", "sendDirectMessage", "markDirectRead"])
+        expect(calls).toContain(`db:channels.${method}`);
+      expect(actual).toEqual(expected);
+      expect(chatTables(rs)).toEqual(chatTables(ts));
+    } finally {
+      ts.close();
+      rs.close();
+    }
+  });
+
+  it("(b) team chat inside a TS transaction: stays in TS and rolls back", async () => {
+    const database = await open(newDir(), true);
+    try {
+      const store = new TeamChatStore(database);
+      setChannelsRust(rust);
+      const rollback = new Error("undo");
+      expect(() =>
+        withTransaction(database.connection, () => {
+          store.sendMessage({
+            clientMessageId: "m1",
+            senderMemberId: "alice",
+            recipientMemberId: "bob",
+            text: "x",
+            createdAt: AT,
+          });
+          expect(store.listThreads("alice")).toHaveLength(1);
+          throw rollback;
+        }),
+      ).toThrow(rollback);
+      expect(calls).toEqual([]);
+      expect(store.listThreads("alice")).toEqual([]);
+    } finally {
+      database.close();
+    }
+  });
+
+  it("(c) team chat, switch off: no Rust call", async () => {
+    const database = await open(newDir(), true);
+    try {
+      setChannelsRust(null);
+      chatWork(database);
+      expect(calls).toEqual([]);
+    } finally {
+      database.close();
+    }
   });
 
   it("(a) conversation read store: statements go to Rust and match a TS-only copy", async () => {

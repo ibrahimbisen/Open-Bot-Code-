@@ -110879,5 +110879,388 @@
     }
    }
   ]
+ },
+ {
+  "name": "team-chat",
+  "steps": [
+   {
+    "kind": "call",
+    "method": "db:channels.sendDirectMessage",
+    "params": {
+     "commandId": "direct-message:alice:m1",
+     "message": {
+      "id": "m1",
+      "threadId": "dm-141a4cd242b67e82edf4a78bb418d40a",
+      "senderMemberId": "alice",
+      "recipientMemberId": "bob",
+      "text": "héllo ✓",
+      "createdAt": "2026-12-02T09:00:00.000Z",
+      "sequence": 0
+     },
+     "memberA": "alice",
+     "memberB": "bob"
+    },
+    "result": {
+     "id": "m1",
+     "threadId": "dm-141a4cd242b67e82edf4a78bb418d40a",
+     "senderMemberId": "alice",
+     "recipientMemberId": "bob",
+     "text": "héllo ✓",
+     "createdAt": "2026-12-02T09:00:00.000Z",
+     "sequence": 1
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.sendDirectMessage",
+    "params": {
+     "commandId": "direct-message:bob:m2",
+     "message": {
+      "id": "m2",
+      "threadId": "dm-141a4cd242b67e82edf4a78bb418d40a",
+      "senderMemberId": "bob",
+      "recipientMemberId": "alice",
+      "text": "hi",
+      "createdAt": "2026-12-02T09:01:00.000Z",
+      "sequence": 0
+     },
+     "memberA": "alice",
+     "memberB": "bob"
+    },
+    "result": {
+     "id": "m2",
+     "threadId": "dm-141a4cd242b67e82edf4a78bb418d40a",
+     "senderMemberId": "bob",
+     "recipientMemberId": "alice",
+     "text": "hi",
+     "createdAt": "2026-12-02T09:01:00.000Z",
+     "sequence": 2
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.sendDirectMessage",
+    "params": {
+     "commandId": "direct-message:bob:m2",
+     "message": {
+      "id": "m2",
+      "threadId": "dm-141a4cd242b67e82edf4a78bb418d40a",
+      "senderMemberId": "bob",
+      "recipientMemberId": "alice",
+      "text": "hi",
+      "createdAt": "2026-12-02T09:01:00.000Z",
+      "sequence": 0
+     },
+     "memberA": "alice",
+     "memberB": "bob"
+    },
+    "result": {
+     "id": "m2",
+     "threadId": "dm-141a4cd242b67e82edf4a78bb418d40a",
+     "senderMemberId": "bob",
+     "recipientMemberId": "alice",
+     "text": "hi",
+     "createdAt": "2026-12-02T09:01:00.000Z",
+     "sequence": 2
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.sendDirectMessage",
+    "params": {
+     "commandId": "direct-message:alice:m3",
+     "message": {
+      "id": "m3",
+      "threadId": "dm-141a4cd242b67e82edf4a78bb418d40a",
+      "senderMemberId": "alice",
+      "recipientMemberId": "bob",
+      "text": "third",
+      "createdAt": "2026-12-02T09:02:00.000Z",
+      "sequence": 0
+     },
+     "memberA": "alice",
+     "memberB": "bob"
+    },
+    "result": {
+     "id": "m3",
+     "threadId": "dm-141a4cd242b67e82edf4a78bb418d40a",
+     "senderMemberId": "alice",
+     "recipientMemberId": "bob",
+     "text": "third",
+     "createdAt": "2026-12-02T09:02:00.000Z",
+     "sequence": 3
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.sendDirectMessage",
+    "params": {
+     "commandId": "direct-message:carol:m4",
+     "message": {
+      "id": "m4",
+      "threadId": "dm-c8760140e25f343459a2463b94741f6a",
+      "senderMemberId": "carol",
+      "recipientMemberId": "alice",
+      "text": "other thread",
+      "createdAt": "2026-12-02T09:03:00.000Z",
+      "sequence": 0
+     },
+     "memberA": "alice",
+     "memberB": "carol"
+    },
+    "result": {
+     "id": "m4",
+     "threadId": "dm-c8760140e25f343459a2463b94741f6a",
+     "senderMemberId": "carol",
+     "recipientMemberId": "alice",
+     "text": "other thread",
+     "createdAt": "2026-12-02T09:03:00.000Z",
+     "sequence": 4
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_direct_threads": [
+      {
+       "thread_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "member_a_id": "alice",
+       "member_b_id": "bob",
+       "created_at": "2026-12-02T09:00:00.000Z",
+       "updated_at": "2026-12-02T09:02:00.000Z",
+       "last_message_id": "m3",
+       "last_event_sequence": 3
+      },
+      {
+       "thread_id": "dm-c8760140e25f343459a2463b94741f6a",
+       "member_a_id": "alice",
+       "member_b_id": "carol",
+       "created_at": "2026-12-02T09:03:00.000Z",
+       "updated_at": "2026-12-02T09:03:00.000Z",
+       "last_message_id": "m4",
+       "last_event_sequence": 4
+      }
+     ],
+     "projection_direct_messages": [
+      {
+       "message_id": "m1",
+       "thread_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "sender_member_id": "alice",
+       "recipient_member_id": "bob",
+       "text": "héllo ✓",
+       "created_at": "2026-12-02T09:00:00.000Z",
+       "message_json": "{\"id\":\"m1\",\"threadId\":\"dm-141a4cd242b67e82edf4a78bb418d40a\",\"senderMemberId\":\"alice\",\"recipientMemberId\":\"bob\",\"text\":\"héllo ✓\",\"createdAt\":\"2026-12-02T09:00:00.000Z\",\"sequence\":1}",
+       "last_event_sequence": 1
+      },
+      {
+       "message_id": "m2",
+       "thread_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "sender_member_id": "bob",
+       "recipient_member_id": "alice",
+       "text": "hi",
+       "created_at": "2026-12-02T09:01:00.000Z",
+       "message_json": "{\"id\":\"m2\",\"threadId\":\"dm-141a4cd242b67e82edf4a78bb418d40a\",\"senderMemberId\":\"bob\",\"recipientMemberId\":\"alice\",\"text\":\"hi\",\"createdAt\":\"2026-12-02T09:01:00.000Z\",\"sequence\":2}",
+       "last_event_sequence": 2
+      },
+      {
+       "message_id": "m3",
+       "thread_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "sender_member_id": "alice",
+       "recipient_member_id": "bob",
+       "text": "third",
+       "created_at": "2026-12-02T09:02:00.000Z",
+       "message_json": "{\"id\":\"m3\",\"threadId\":\"dm-141a4cd242b67e82edf4a78bb418d40a\",\"senderMemberId\":\"alice\",\"recipientMemberId\":\"bob\",\"text\":\"third\",\"createdAt\":\"2026-12-02T09:02:00.000Z\",\"sequence\":3}",
+       "last_event_sequence": 3
+      },
+      {
+       "message_id": "m4",
+       "thread_id": "dm-c8760140e25f343459a2463b94741f6a",
+       "sender_member_id": "carol",
+       "recipient_member_id": "alice",
+       "text": "other thread",
+       "created_at": "2026-12-02T09:03:00.000Z",
+       "message_json": "{\"id\":\"m4\",\"threadId\":\"dm-c8760140e25f343459a2463b94741f6a\",\"senderMemberId\":\"carol\",\"recipientMemberId\":\"alice\",\"text\":\"other thread\",\"createdAt\":\"2026-12-02T09:03:00.000Z\",\"sequence\":4}",
+       "last_event_sequence": 4
+      }
+     ],
+     "projection_direct_reads": [],
+     "orchestration_events": [
+      {
+       "aggregate_type": "direct-thread",
+       "aggregate_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "event_type": "direct-message.sent",
+       "occurred_at": null,
+       "payload_json": "{\"id\":\"m1\",\"threadId\":\"dm-141a4cd242b67e82edf4a78bb418d40a\",\"senderMemberId\":\"alice\",\"recipientMemberId\":\"bob\",\"text\":\"héllo ✓\",\"createdAt\":\"2026-12-02T09:00:00.000Z\",\"sequence\":0}"
+      },
+      {
+       "aggregate_type": "direct-thread",
+       "aggregate_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "event_type": "direct-message.sent",
+       "occurred_at": null,
+       "payload_json": "{\"id\":\"m2\",\"threadId\":\"dm-141a4cd242b67e82edf4a78bb418d40a\",\"senderMemberId\":\"bob\",\"recipientMemberId\":\"alice\",\"text\":\"hi\",\"createdAt\":\"2026-12-02T09:01:00.000Z\",\"sequence\":0}"
+      },
+      {
+       "aggregate_type": "direct-thread",
+       "aggregate_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "event_type": "direct-message.sent",
+       "occurred_at": null,
+       "payload_json": "{\"id\":\"m3\",\"threadId\":\"dm-141a4cd242b67e82edf4a78bb418d40a\",\"senderMemberId\":\"alice\",\"recipientMemberId\":\"bob\",\"text\":\"third\",\"createdAt\":\"2026-12-02T09:02:00.000Z\",\"sequence\":0}"
+      },
+      {
+       "aggregate_type": "direct-thread",
+       "aggregate_id": "dm-c8760140e25f343459a2463b94741f6a",
+       "event_type": "direct-message.sent",
+       "occurred_at": null,
+       "payload_json": "{\"id\":\"m4\",\"threadId\":\"dm-c8760140e25f343459a2463b94741f6a\",\"senderMemberId\":\"carol\",\"recipientMemberId\":\"alice\",\"text\":\"other thread\",\"createdAt\":\"2026-12-02T09:03:00.000Z\",\"sequence\":0}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.markDirectRead",
+    "params": {
+     "commandId": "direct-read:dm-141a4cd242b67e82edf4a78bb418d40a:bob:1",
+     "threadId": "dm-141a4cd242b67e82edf4a78bb418d40a",
+     "memberId": "bob",
+     "sequence": 1,
+     "updatedAt": "2026-12-02T10:00:00.000Z",
+     "payloadJson": "{\"memberId\":\"bob\",\"throughSequence\":1}"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:channels.markDirectRead",
+    "params": {
+     "commandId": "direct-read:dm-141a4cd242b67e82edf4a78bb418d40a:bob:3",
+     "threadId": "dm-141a4cd242b67e82edf4a78bb418d40a",
+     "memberId": "bob",
+     "sequence": 3,
+     "updatedAt": "2026-12-02T10:01:00.000Z",
+     "payloadJson": "{\"memberId\":\"bob\",\"throughSequence\":3}"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_direct_threads": [
+      {
+       "thread_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "member_a_id": "alice",
+       "member_b_id": "bob",
+       "created_at": "2026-12-02T09:00:00.000Z",
+       "updated_at": "2026-12-02T09:02:00.000Z",
+       "last_message_id": "m3",
+       "last_event_sequence": 3
+      },
+      {
+       "thread_id": "dm-c8760140e25f343459a2463b94741f6a",
+       "member_a_id": "alice",
+       "member_b_id": "carol",
+       "created_at": "2026-12-02T09:03:00.000Z",
+       "updated_at": "2026-12-02T09:03:00.000Z",
+       "last_message_id": "m4",
+       "last_event_sequence": 4
+      }
+     ],
+     "projection_direct_messages": [
+      {
+       "message_id": "m1",
+       "thread_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "sender_member_id": "alice",
+       "recipient_member_id": "bob",
+       "text": "héllo ✓",
+       "created_at": "2026-12-02T09:00:00.000Z",
+       "message_json": "{\"id\":\"m1\",\"threadId\":\"dm-141a4cd242b67e82edf4a78bb418d40a\",\"senderMemberId\":\"alice\",\"recipientMemberId\":\"bob\",\"text\":\"héllo ✓\",\"createdAt\":\"2026-12-02T09:00:00.000Z\",\"sequence\":1}",
+       "last_event_sequence": 1
+      },
+      {
+       "message_id": "m2",
+       "thread_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "sender_member_id": "bob",
+       "recipient_member_id": "alice",
+       "text": "hi",
+       "created_at": "2026-12-02T09:01:00.000Z",
+       "message_json": "{\"id\":\"m2\",\"threadId\":\"dm-141a4cd242b67e82edf4a78bb418d40a\",\"senderMemberId\":\"bob\",\"recipientMemberId\":\"alice\",\"text\":\"hi\",\"createdAt\":\"2026-12-02T09:01:00.000Z\",\"sequence\":2}",
+       "last_event_sequence": 2
+      },
+      {
+       "message_id": "m3",
+       "thread_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "sender_member_id": "alice",
+       "recipient_member_id": "bob",
+       "text": "third",
+       "created_at": "2026-12-02T09:02:00.000Z",
+       "message_json": "{\"id\":\"m3\",\"threadId\":\"dm-141a4cd242b67e82edf4a78bb418d40a\",\"senderMemberId\":\"alice\",\"recipientMemberId\":\"bob\",\"text\":\"third\",\"createdAt\":\"2026-12-02T09:02:00.000Z\",\"sequence\":3}",
+       "last_event_sequence": 3
+      },
+      {
+       "message_id": "m4",
+       "thread_id": "dm-c8760140e25f343459a2463b94741f6a",
+       "sender_member_id": "carol",
+       "recipient_member_id": "alice",
+       "text": "other thread",
+       "created_at": "2026-12-02T09:03:00.000Z",
+       "message_json": "{\"id\":\"m4\",\"threadId\":\"dm-c8760140e25f343459a2463b94741f6a\",\"senderMemberId\":\"carol\",\"recipientMemberId\":\"alice\",\"text\":\"other thread\",\"createdAt\":\"2026-12-02T09:03:00.000Z\",\"sequence\":4}",
+       "last_event_sequence": 4
+      }
+     ],
+     "projection_direct_reads": [
+      {
+       "thread_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "member_id": "bob",
+       "last_read_sequence": 3,
+       "updated_at": "2026-12-02T10:01:00.000Z"
+      }
+     ],
+     "orchestration_events": [
+      {
+       "aggregate_type": "direct-thread",
+       "aggregate_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "event_type": "direct-message.sent",
+       "occurred_at": null,
+       "payload_json": "{\"id\":\"m1\",\"threadId\":\"dm-141a4cd242b67e82edf4a78bb418d40a\",\"senderMemberId\":\"alice\",\"recipientMemberId\":\"bob\",\"text\":\"héllo ✓\",\"createdAt\":\"2026-12-02T09:00:00.000Z\",\"sequence\":0}"
+      },
+      {
+       "aggregate_type": "direct-thread",
+       "aggregate_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "event_type": "direct-message.sent",
+       "occurred_at": null,
+       "payload_json": "{\"id\":\"m2\",\"threadId\":\"dm-141a4cd242b67e82edf4a78bb418d40a\",\"senderMemberId\":\"bob\",\"recipientMemberId\":\"alice\",\"text\":\"hi\",\"createdAt\":\"2026-12-02T09:01:00.000Z\",\"sequence\":0}"
+      },
+      {
+       "aggregate_type": "direct-thread",
+       "aggregate_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "event_type": "direct-message.sent",
+       "occurred_at": null,
+       "payload_json": "{\"id\":\"m3\",\"threadId\":\"dm-141a4cd242b67e82edf4a78bb418d40a\",\"senderMemberId\":\"alice\",\"recipientMemberId\":\"bob\",\"text\":\"third\",\"createdAt\":\"2026-12-02T09:02:00.000Z\",\"sequence\":0}"
+      },
+      {
+       "aggregate_type": "direct-thread",
+       "aggregate_id": "dm-c8760140e25f343459a2463b94741f6a",
+       "event_type": "direct-message.sent",
+       "occurred_at": null,
+       "payload_json": "{\"id\":\"m4\",\"threadId\":\"dm-c8760140e25f343459a2463b94741f6a\",\"senderMemberId\":\"carol\",\"recipientMemberId\":\"alice\",\"text\":\"other thread\",\"createdAt\":\"2026-12-02T09:03:00.000Z\",\"sequence\":0}"
+      },
+      {
+       "aggregate_type": "direct-thread",
+       "aggregate_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "event_type": "direct-thread.read",
+       "occurred_at": null,
+       "payload_json": "{\"memberId\":\"bob\",\"throughSequence\":1}"
+      },
+      {
+       "aggregate_type": "direct-thread",
+       "aggregate_id": "dm-141a4cd242b67e82edf4a78bb418d40a",
+       "event_type": "direct-thread.read",
+       "occurred_at": null,
+       "payload_json": "{\"memberId\":\"bob\",\"throughSequence\":3}"
+      }
+     ]
+    }
+   }
+  ]
  }
 ]

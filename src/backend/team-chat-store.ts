@@ -11,6 +11,7 @@ import type {
 import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@codebot/contracts/runtime-values";
 import { sourceText } from "@codebot/i18n/source";
 import type { CodeBotDatabase } from "./codebot-database";
+import { channelsGoToRust } from "./database/channels-route";
 import {
   databaseRow,
   databaseRows,
@@ -24,10 +25,9 @@ export class TeamChatStore {
   constructor(readonly database: CodeBotDatabase) {}
 
   listThreads(memberId: string): DirectThreadSummary[] {
-    const rows = databaseRows(
-      this.database.connection
-        .prepare(
-          `SELECT
+    const rows = this.#all(
+      "dmThreads",
+      `SELECT
              thread.thread_id,
              thread.member_a_id,
              thread.member_b_id,
@@ -47,8 +47,7 @@ export class TeamChatStore {
              ON read_state.thread_id = thread.thread_id AND read_state.member_id = ?
            WHERE thread.member_a_id = ? OR thread.member_b_id = ?
            ORDER BY thread.updated_at DESC, thread.last_event_sequence DESC`,
-        )
-        .all(memberId, memberId, memberId, memberId),
+      [memberId, memberId, memberId, memberId],
     );
     return rows.map((row) => ({
       threadId: requiredStringColumn(row, "thread_id"),
@@ -64,22 +63,12 @@ export class TeamChatStore {
 
   readConversation(memberId: string, otherMemberId: string): DirectConversationSnapshot {
     const threadId = directThreadId(memberId, otherMemberId);
-    const thread = databaseRow(
-      this.database.connection
-        .prepare(
-          `SELECT last_event_sequence
-           FROM projection_direct_threads
-           WHERE thread_id = ? AND (member_a_id = ? OR member_b_id = ?)`,
-        )
-        .get(threadId, memberId, memberId),
-    );
-    const rows = databaseRows(
-      this.database.connection
-        .prepare(
-          `SELECT message_json FROM projection_direct_messages
+    const thread = this.#get("dmThread", THREAD_SEQUENCE, [threadId, memberId, memberId]);
+    const rows = this.#all(
+      "dmMessages",
+      `SELECT message_json FROM projection_direct_messages
            WHERE thread_id = ? ORDER BY last_event_sequence, message_id`,
-        )
-        .all(threadId),
+      [threadId],
     );
     const messages = rows.map((row) => decodeDirectMessage(JSON.parse(requiredStringColumn(row, "message_json"))));
     return {
@@ -99,65 +88,48 @@ export class TeamChatStore {
   ): DirectConversationPage {
     const limit = directPageLimit(requestedLimit);
     const threadId = directThreadId(memberId, otherMemberId);
-    const thread = databaseRow(
-      this.database.connection
-        .prepare(
-          `SELECT last_event_sequence FROM projection_direct_threads
-           WHERE thread_id = ? AND (member_a_id = ? OR member_b_id = ?)`,
-        )
-        .get(threadId, memberId, memberId),
-    );
+    const thread = this.#get("dmThread", THREAD_SEQUENCE, [threadId, memberId, memberId]);
     let rows: DynamicRecord[];
     if (anchor.type === "latest") {
-      rows = databaseRows(
-        this.database.connection
-          .prepare(
-            `SELECT message_json, last_event_sequence FROM projection_direct_messages
+      rows = this.#all(
+        "dmPageLatest",
+        `SELECT message_json, last_event_sequence FROM projection_direct_messages
              WHERE thread_id = ? ORDER BY last_event_sequence DESC, message_id DESC LIMIT ?`,
-          )
-          .all(threadId, limit),
+        [threadId, limit],
       ).reverse();
     } else if (anchor.type === "before") {
       const sequence = decodeDirectCursor(anchor.cursor);
-      rows = databaseRows(
-        this.database.connection
-          .prepare(
-            `SELECT message_json, last_event_sequence FROM projection_direct_messages
+      rows = this.#all(
+        "dmPageBefore",
+        `SELECT message_json, last_event_sequence FROM projection_direct_messages
              WHERE thread_id = ? AND last_event_sequence < ?
              ORDER BY last_event_sequence DESC, message_id DESC LIMIT ?`,
-          )
-          .all(threadId, sequence, limit),
+        [threadId, sequence, limit],
       ).reverse();
     } else {
-      const anchorRow = databaseRow(
-        this.database.connection
-          .prepare(
-            `SELECT last_event_sequence FROM projection_direct_messages
+      const anchorRow = this.#get(
+        "dmAnchor",
+        `SELECT last_event_sequence FROM projection_direct_messages
              WHERE thread_id = ? AND message_id = ?`,
-          )
-          .get(threadId, anchor.messageId),
+        [threadId, anchor.messageId],
       );
       if (!anchorRow) rows = [];
       else {
         const sequence = requiredNumberColumn(anchorRow, "last_event_sequence");
         const olderLimit = Math.floor(limit / 2) + 1;
-        const older = databaseRows(
-          this.database.connection
-            .prepare(
-              `SELECT message_json, last_event_sequence FROM projection_direct_messages
+        const older = this.#all(
+          "dmPageOlder",
+          `SELECT message_json, last_event_sequence FROM projection_direct_messages
                WHERE thread_id = ? AND last_event_sequence <= ?
                ORDER BY last_event_sequence DESC, message_id DESC LIMIT ?`,
-            )
-            .all(threadId, sequence, olderLimit),
+          [threadId, sequence, olderLimit],
         ).reverse();
-        const newer = databaseRows(
-          this.database.connection
-            .prepare(
-              `SELECT message_json, last_event_sequence FROM projection_direct_messages
+        const newer = this.#all(
+          "dmPageNewer",
+          `SELECT message_json, last_event_sequence FROM projection_direct_messages
                WHERE thread_id = ? AND last_event_sequence > ?
                ORDER BY last_event_sequence, message_id LIMIT ?`,
-            )
-            .all(threadId, sequence, Math.max(0, limit - older.length)),
+          [threadId, sequence, Math.max(0, limit - older.length)],
         );
         rows = [...older, ...newer];
       }
@@ -166,15 +138,13 @@ export class TeamChatStore {
     const firstSequence = rows[0] ? requiredNumberColumn(rows[0], "last_event_sequence") : 0;
     const older =
       firstSequence > 0
-        ? databaseRow(
-            this.database.connection
-              .prepare(
-                `SELECT COUNT(*) AS older_count,
+        ? this.#get(
+            "dmOlder",
+            `SELECT COUNT(*) AS older_count,
                    (SELECT created_at FROM projection_direct_messages WHERE thread_id = ?
                     ORDER BY last_event_sequence LIMIT 1) AS oldest_at
                  FROM projection_direct_messages WHERE thread_id = ? AND last_event_sequence < ?`,
-              )
-              .get(threadId, threadId, firstSequence),
+            [threadId, threadId, firstSequence],
           )
         : undefined;
     const olderCount = older ? requiredNumberColumn(older, "older_count") : 0;
@@ -221,6 +191,17 @@ export class TeamChatStore {
       createdAt: input.createdAt ?? new Date().toISOString(),
       sequence: 0,
     };
+    const rust = channelsGoToRust(this.database);
+    if (rust) {
+      return decodeDirectMessage(
+        rust.call("db:channels.sendDirectMessage", {
+          commandId: `direct-message:${message.senderMemberId}:${message.id}`,
+          message,
+          memberA: memberIds[0],
+          memberB: memberIds[1],
+        }),
+      );
+    }
     return this.database.dispatch(
       `direct-message:${message.senderMemberId}:${message.id}`,
       [
@@ -267,16 +248,14 @@ export class TeamChatStore {
 
   markRead(memberId: string, otherMemberId: string, throughSequence: number): DirectConversationReadState {
     const threadId = directThreadId(memberId, otherMemberId);
-    const state = databaseRow(
-      this.database.connection
-        .prepare(
-          `SELECT thread.last_event_sequence, read_state.last_read_sequence
+    const state = this.#get(
+      "dmReadState",
+      `SELECT thread.last_event_sequence, read_state.last_read_sequence
            FROM projection_direct_threads thread
            LEFT JOIN projection_direct_reads read_state
              ON read_state.thread_id = thread.thread_id AND read_state.member_id = ?
            WHERE thread.thread_id = ? AND (thread.member_a_id = ? OR thread.member_b_id = ?)`,
-        )
-        .get(memberId, threadId, memberId, memberId),
+      [memberId, threadId, memberId, memberId],
     );
     if (!state) {
       return { unreadCount: 0, firstUnreadMessageId: null, throughSequence: 0 };
@@ -288,6 +267,18 @@ export class TeamChatStore {
       return this.#readStateFromDatabase(memberId, threadId);
     }
     const updatedAt = new Date().toISOString();
+    const rust = channelsGoToRust(this.database);
+    if (rust) {
+      rust.call("db:channels.markDirectRead", {
+        commandId: `direct-read:${threadId}:${memberId}:${nextSequence}`,
+        threadId,
+        memberId,
+        sequence: nextSequence,
+        updatedAt,
+        payloadJson: JSON.stringify({ memberId, throughSequence: nextSequence }),
+      });
+      return this.#readStateFromDatabase(memberId, threadId);
+    }
     this.database.dispatch(
       `direct-read:${threadId}:${memberId}:${nextSequence}`,
       [
@@ -315,14 +306,7 @@ export class TeamChatStore {
   }
 
   #readState(memberId: string, threadId: string, messages: DirectMessage[]): DirectConversationReadState {
-    const row = databaseRow(
-      this.database.connection
-        .prepare(
-          `SELECT last_read_sequence FROM projection_direct_reads
-           WHERE thread_id = ? AND member_id = ?`,
-        )
-        .get(threadId, memberId),
-    );
+    const row = this.#get("dmReadSeq", READ_SEQUENCE, [threadId, memberId]);
     const throughSequence = row ? requiredNumberColumn(row, "last_read_sequence") : 0;
     const unread = messages.filter(
       (message) => message.senderMemberId !== memberId && message.sequence > throughSequence,
@@ -335,38 +319,27 @@ export class TeamChatStore {
   }
 
   #readStateFromDatabase(memberId: string, threadId: string): DirectConversationReadState {
-    const row = databaseRow(
-      this.database.connection
-        .prepare(
-          `SELECT last_read_sequence FROM projection_direct_reads
-           WHERE thread_id = ? AND member_id = ?`,
-        )
-        .get(threadId, memberId),
-    );
+    const row = this.#get("dmReadSeq", READ_SEQUENCE, [threadId, memberId]);
     const throughSequence = row ? requiredNumberColumn(row, "last_read_sequence") : 0;
-    const unreadCountRow = databaseRow(
-      this.database.connection
-        .prepare(
-          `SELECT COUNT(*) AS unread_count
+    const unreadCountRow = this.#get(
+      "dmUnreadCount",
+      `SELECT COUNT(*) AS unread_count
            FROM projection_direct_messages
            WHERE thread_id = ?
              AND sender_member_id != ?
              AND last_event_sequence > ?`,
-        )
-        .get(threadId, memberId, throughSequence),
+      [threadId, memberId, throughSequence],
     );
-    const firstUnreadRow = databaseRow(
-      this.database.connection
-        .prepare(
-          `SELECT message_id
+    const firstUnreadRow = this.#get(
+      "dmFirstUnread",
+      `SELECT message_id
            FROM projection_direct_messages
            WHERE thread_id = ?
              AND sender_member_id != ?
              AND last_event_sequence > ?
            ORDER BY last_event_sequence, message_id
            LIMIT 1`,
-        )
-        .get(threadId, memberId, throughSequence),
+      [threadId, memberId, throughSequence],
     );
     return {
       unreadCount: unreadCountRow ? requiredNumberColumn(unreadCountRow, "unread_count") : 0,
@@ -374,7 +347,31 @@ export class TeamChatStore {
       throughSequence,
     };
   }
+
+  /** One catalogue statement on Rust (`db:channels.q`) or the same SQL on the TS connection. */
+  #all(op: string, sql: string, args: readonly Bound[]): DynamicRecord[] {
+    const rust = channelsGoToRust(this.database);
+    return databaseRows(
+      rust ? rust.call("db:channels.q", { op, args }) : this.database.connection.prepare(sql).all(...args),
+    );
+  }
+
+  #get(op: string, sql: string, args: readonly Bound[]): DynamicRecord | null {
+    const rust = channelsGoToRust(this.database);
+    return databaseRow(
+      rust ? rust.call("db:channels.q", { op, args }) : this.database.connection.prepare(sql).get(...args),
+    );
+  }
 }
+
+type Bound = string | number | null;
+
+const THREAD_SEQUENCE = `SELECT last_event_sequence
+           FROM projection_direct_threads
+           WHERE thread_id = ? AND (member_a_id = ? OR member_b_id = ?)`;
+
+const READ_SEQUENCE = `SELECT last_read_sequence FROM projection_direct_reads
+           WHERE thread_id = ? AND member_id = ?`;
 
 export function directThreadId(leftMemberId: string, rightMemberId: string): string {
   const memberIds = sortedMemberIds(leftMemberId, rightMemberId);

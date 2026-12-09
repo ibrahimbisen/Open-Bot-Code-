@@ -24,6 +24,7 @@ import { recordDeletedThreadHistory, recordDeletedThreadMessage } from "../../ba
 import { storagePlacementPage, storageThreadSize, storageThreads } from "../../backend/database/storage-usage-queries";
 import { refreshThreadOrder } from "../../backend/database/thread-message-order";
 import { CATALOG_PIN_MOVES, McpServerStore } from "../../backend/mcp-server-store";
+import { directThreadId, TeamChatStore } from "../../backend/team-chat-store";
 import { WebhookRouteStore } from "../../backend/webhook-route-store";
 import { WorkflowGitHubStore } from "../../backend/workflows/workflow-github-store";
 import { nodeTimezone } from "../../backend/workflows/workflow-graph";
@@ -5351,6 +5352,83 @@ async function channelReadsScenario(): Promise<Scenario> {
   }
 }
 
+async function teamChatScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const recorder = new Recorder(database);
+    const store = new TeamChatStore(database);
+    const dump = () =>
+      recorder.dump({
+        projection_direct_threads:
+          "SELECT thread_id, member_a_id, member_b_id, created_at, updated_at, last_message_id, last_event_sequence FROM projection_direct_threads ORDER BY thread_id",
+        projection_direct_messages:
+          "SELECT message_id, thread_id, sender_member_id, recipient_member_id, text, created_at, message_json, last_event_sequence FROM projection_direct_messages ORDER BY message_id",
+        projection_direct_reads:
+          "SELECT thread_id, member_id, last_read_sequence, updated_at FROM projection_direct_reads ORDER BY thread_id, member_id",
+        orchestration_events:
+          "SELECT aggregate_type, aggregate_id, event_type, CASE WHEN aggregate_type = 'thread' THEN occurred_at END AS occurred_at, payload_json FROM orchestration_events WHERE aggregate_type = 'direct-thread' ORDER BY sequence",
+      });
+    const send = (id: string, from: string, to: string, text: string, at: string) => {
+      const threadId = directThreadId(from, to);
+      const members = [from, to].sort((a, b) => a.localeCompare(b));
+      recorder.call(
+        "db:channels.sendDirectMessage",
+        {
+          commandId: `direct-message:${from}:${id}`,
+          message: {
+            id,
+            threadId,
+            senderMemberId: from,
+            recipientMemberId: to,
+            text,
+            createdAt: at,
+            sequence: 0,
+          },
+          memberA: members[0],
+          memberB: members[1],
+        },
+        () =>
+          store.sendMessage({ clientMessageId: id, senderMemberId: from, recipientMemberId: to, text, createdAt: at }),
+      );
+    };
+    send("m1", "alice", "bob", "héllo ✓", "2026-12-02T09:00:00.000Z");
+    send("m2", "bob", "alice", "hi", "2026-12-02T09:01:00.000Z");
+    send("m2", "bob", "alice", "hi", "2026-12-02T09:01:00.000Z");
+    send("m3", "alice", "bob", "third", "2026-12-02T09:02:00.000Z");
+    send("m4", "carol", "alice", "other thread", "2026-12-02T09:03:00.000Z");
+    dump();
+    const thread = directThreadId("alice", "bob");
+    const read = (at: string, member: string, other: string, sequence: number, through: number) => {
+      vi.setSystemTime(new Date(at));
+      recorder.callEffect(
+        "db:channels.markDirectRead",
+        {
+          commandId: `direct-read:${thread}:${member}:${sequence}`,
+          threadId: thread,
+          memberId: member,
+          sequence,
+          updatedAt: at,
+          payloadJson: JSON.stringify({ memberId: member, throughSequence: sequence }),
+        },
+        () => store.markRead(member, other, through),
+      );
+    };
+    const sequences = database.connection
+      .prepare(
+        "SELECT last_event_sequence AS s FROM projection_direct_messages WHERE thread_id = ? ORDER BY last_event_sequence",
+      )
+      .all(thread) as { s: number }[];
+    read("2026-12-02T10:00:00.000Z", "bob", "alice", sequences[0]?.s ?? 0, sequences[0]?.s ?? 0);
+    read("2026-12-02T10:01:00.000Z", "bob", "alice", sequences[2]?.s ?? 0, 9999999);
+    dump();
+    return { name: "team-chat", steps: recorder.steps };
+  } finally {
+    vi.useRealTimers();
+    close();
+  }
+}
+
 async function validatorsScenario(): Promise<Scenario> {
   const { database, close } = await open();
   try {
@@ -6503,6 +6581,7 @@ async function build(): Promise<Scenario[]> {
     await workflowRunsScenario(),
     await workflowGithubScenario(),
     await channelReadsScenario(),
+    await teamChatScenario(),
   ];
 }
 
