@@ -94,6 +94,15 @@ pub fn parse_iso(s: &str) -> f64 {
     parsed.map_or(f64::NAN, |v| v as f64)
 }
 
+/// `new Date(ms).toISOString()` for years 0000 to 9999.
+pub fn iso_ms(ms: f64) -> String {
+    let ms = ms as i64;
+    let days = ms.div_euclid(86_400_000);
+    let rest = ms.rem_euclid(86_400_000);
+    let (y, m, d) = crate::memory_review::civil(days);
+    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{:03}Z", rest / 3_600_000, rest / 60_000 % 60, rest / 1000 % 60, rest % 1000)
+}
+
 fn js_max(values: &[f64]) -> f64 {
     values.iter().copied().fold(f64::NEG_INFINITY, |a, b| if a.is_nan() || b.is_nan() { f64::NAN } else { a.max(b) })
 }

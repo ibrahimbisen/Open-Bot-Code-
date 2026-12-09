@@ -1,0 +1,369 @@
+//! The due-routine pass of `src/backend/agent/routine-scheduler.ts`: `processDue` and the `enqueueRun` it calls, plus
+//! the small pure helpers of that file. All storage, mailbox, conversation and hook access goes through
+//! [`RoutinePorts`], so the db/workflows owners fill the storage half later and the tests use a replay fake.
+//! Replayed against the real TS class on a real SQLite database (`tests/routine_scheduler.rs`).
+//!
+//! Values (routines, runs) are the JSON the TS `Routine` / `RoutineRun` have (`trigger`, `limitPolicy`, `deliveryId`, ...).
+
+use crate::routine_timer::{iso_ms, parse_iso};
+use serde_json::{Value, json};
+
+pub type Res<T> = Result<T, String>;
+
+pub const SKIPPED_RUN_OPEN: &str = "Skipped: the last run had not finished";
+pub const SKIPPED_USAGE_LIMIT: &str = "Skipped: usage limit reached";
+const ROUTINE_GONE: &str = "This routine no longer exists.";
+const DELIVERY_TIMEZONE_LIMIT: usize = 10_000;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DueRoutine {
+    pub routine: Value,
+    pub trigger_id: String,
+    pub next_run_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AgentRef {
+    pub id: String,
+    pub thread_id: String,
+}
+
+/// Everything the scheduler needs from the outside. The first group is `AgentRoutineStore` (db/workflows owners), the
+/// second the `RoutineHooks` the app gives the scheduler, the third the mailbox, waits and conversation.
+pub trait RoutinePorts {
+    // ---- AgentRoutineStore ----
+    /// `due(now, excluded)`: active routines whose trigger is due, ordered by `next_run_at` then trigger id.
+    fn due(&mut self, now_iso: &str, excluded: &[String]) -> Res<Vec<DueRoutine>>;
+    fn get(&mut self, agent_id: &str, routine_id: &str) -> Res<Option<Value>>;
+    /// `getRecord`: the routine with `limitPolicy` and `runIn`.
+    fn get_record(&mut self, agent_id: &str, routine_id: &str) -> Res<Option<Value>>;
+    fn active_runs(&mut self, agent_id: &str, routine_id: &str) -> Res<Vec<Value>>;
+    /// `listRuns(agentId, routineId)` with the default limit of 50.
+    fn list_runs(&mut self, agent_id: &str, routine_id: &str) -> Res<Vec<Value>>;
+    fn create_run(&mut self, routine: &Value, trigger_id: &str, start: &str, scheduled_for: &str) -> Res<Value>;
+    fn complete_trigger(&mut self, routine_id: &str, trigger_id: &str, now_iso: &str) -> Res<()>;
+    fn advance_trigger(&mut self, routine_id: &str, trigger_id: &str, next_run_at: &str) -> Res<()>;
+    fn skip_occurrences(&mut self, routine: &Value, due: &str, scheduled_for: &str, next_run_at: &str, reason: &str) -> Res<()>;
+    fn update_run_status(&mut self, run_id: &str, status: &str, error: Option<&str>) -> Res<Value>;
+    fn attach_delivery(&mut self, run_id: &str, delivery_id: &str) -> Res<Value>;
+    /// `collapseMissedOccurrences(schedule, timezone, from, now)` (team-client `routine-schedule`; the workflows crate
+    /// has the schedule math). Returns the ISO `scheduledFor` and `nextRunAt`.
+    fn collapse_missed(&mut self, schedule: &Value, timezone: &str, from: &str, now: &str) -> Res<(String, String)>;
+
+    // ---- RoutineHooks ----
+    fn excluded_agents(&self) -> Vec<String>;
+    fn usage_limited(&mut self, agent_id: &str) -> bool;
+    /// `mailbox.getDelivery(id)?.delivery.status`.
+    fn delivery_status(&mut self, delivery_id: &str) -> Option<String>;
+    fn emit_error(&mut self, code: &str, error: &str, agent_id: Option<&str>);
+    /// `stateChanged`: emits `routines-changed`.
+    fn state_changed(&mut self, agent_id: &str);
+    fn emit_queue(&mut self, agent_id: &str);
+    fn record_restart_activity(&mut self);
+
+    // ---- mailbox, waits, conversation ----
+    fn prepare_delivery(&mut self, agent_id: &str) -> Res<()>;
+    /// The function that `prepareDelivery` returns.
+    fn validate_recipient(&mut self) -> Res<()>;
+    fn get_or_create_agent(&mut self, agent_id: &str) -> Res<AgentRef>;
+    /// `waits.sideThreadOfWait` followed by `hooks.waitThread`: the task id of the thread of a wait.
+    fn wait_thread(&mut self, agent_id: &str, wait_id: &str) -> Option<String>;
+    /// `hooks.routineThread`: the task id of the routine's own thread.
+    fn routine_thread(&mut self, agent_id: &str, routine_id: &str, routine_name: &str) -> Option<String>;
+    /// `mailbox.enqueue(payload)`: the id of the first delivery.
+    fn enqueue(&mut self, payload: &Value) -> Res<Option<String>>;
+    fn cancel_now(&mut self, agent_id: &str, delivery_id: &str);
+    /// The conversation part of `#transitionRunWithConversation` after the run row changed (message and event).
+    fn append_run_transition(&mut self, run: &Value, updated: &Value, status: &str) -> Res<()>;
+    /// Everything after a delivery is attached: waits woken for the run, snapshot, events, queue and drain.
+    fn finish_queued(&mut self, run: &Value, agent: &AgentRef, thread_task_id: Option<&str>, delivery_id: &str, wait_id: Option<&str>) -> Res<()>;
+}
+
+fn text<'a>(v: &'a Value, key: &str) -> &'a str {
+    v.get(key).and_then(Value::as_str).unwrap_or("")
+}
+
+/// `QUEUED_RUN_REASONS[hold] ?? ...`.
+pub fn queued_run_reason(hold: &str) -> String {
+    match hold {
+        "active-turn" => "Waiting: another turn still runs in the same chat. This run starts when that turn ends.".into(),
+        "provider-start" => "Waiting: the provider did not start a new chat in time. CodeBot tries again later.".into(),
+        "usage-limit" => "Waiting: the provider usage limit is reached. This run starts when the limit resets.".into(),
+        "sign-in" => "Waiting: the provider needs sign-in on the computer that runs CodeBot. This run starts after sign-in.".into(),
+        other => format!("Waiting in the agent's queue ({other})."),
+    }
+}
+
+pub fn wait_wake_key(run_delivery_id: &str, task_id: Option<&str>) -> String {
+    format!("routine-wait:{run_delivery_id}:{}", task_id.unwrap_or("chat"))
+}
+
+/// `skippedRuns(scheduledFor, missed)`; `missed` has `count` and optional `until`.
+pub fn skipped_runs(scheduled_for: &str, missed: &Value) -> Value {
+    let mut o = serde_json::Map::new();
+    o.insert("scheduledFor".into(), json!(scheduled_for));
+    if let Some(until) = missed.get("until").filter(|u| !u.is_null() && u.as_str() != Some("")) {
+        o.insert("until".into(), until.clone());
+    }
+    let count = missed.get("count").and_then(Value::as_i64).unwrap_or(0);
+    if count > 999 {
+        o.insert("moreThan".into(), json!(999));
+    } else {
+        o.insert("count".into(), json!(count));
+    }
+    Value::Object(o)
+}
+
+/// The bounded `noteDeliveryTimezone` map: a JS `Map` that drops its oldest key past 10,000 entries.
+#[derive(Debug, Default)]
+pub struct DeliveryTimezones {
+    entries: Vec<(String, String)>,
+}
+
+impl DeliveryTimezones {
+    pub fn note(&mut self, delivery_id: &str, timezone: &str) {
+        // `Map.set` of an existing key keeps its place.
+        match self.entries.iter_mut().find(|(k, _)| k == delivery_id) {
+            Some(entry) => entry.1 = timezone.to_string(),
+            None => self.entries.push((delivery_id.to_string(), timezone.to_string())),
+        }
+        if self.entries.len() > DELIVERY_TIMEZONE_LIMIT {
+            self.entries.remove(0);
+        }
+    }
+    pub fn get(&self, delivery_id: &str) -> Option<&str> {
+        self.entries.iter().find(|(k, _)| k == delivery_id).map(|(_, v)| v.as_str())
+    }
+}
+
+/// Idempotency key of a run's delivery.
+pub fn idempotency_key(run: &Value) -> String {
+    match run.get("triggerId").and_then(Value::as_str).filter(|t| !t.is_empty()) {
+        Some(trigger) => format!("routine:{trigger}:{}", text(run, "scheduledFor")),
+        None => format!("routine:manual:{}", text(run, "id")),
+    }
+}
+
+fn normalize_iso(s: &str) -> String {
+    iso_ms(parse_iso(s))
+}
+
+/// `processDue(now, active)`.
+pub fn process_due<P: RoutinePorts>(ports: &mut P, now_ms: f64, active: &mut dyn FnMut() -> bool) {
+    let mut changed: Vec<String> = Vec::new();
+    if let Err(cause) = run_due(ports, now_ms, active, &mut changed) {
+        ports.emit_error("routine_scheduler_failed", &cause, None);
+    }
+    for agent in changed {
+        ports.state_changed(&agent);
+    }
+}
+
+fn note_changed(changed: &mut Vec<String>, agent: &str) {
+    if !changed.iter().any(|a| a == agent) {
+        changed.push(agent.to_string());
+    }
+}
+
+fn run_due<P: RoutinePorts>(ports: &mut P, now_ms: f64, active: &mut dyn FnMut() -> bool, changed: &mut Vec<String>) -> Res<()> {
+    let now_iso = iso_ms(now_ms);
+    let mut excluded = ports.excluded_agents();
+    excluded.sort();
+    let due_routines = ports.due(&now_iso, &excluded)?;
+    for due in due_routines {
+        if !active() {
+            break;
+        }
+        let agent_id = text(&due.routine, "agentId").to_string();
+        if ports.excluded_agents().contains(&agent_id) {
+            continue;
+        }
+        let run = decide(ports, &due, &now_iso, changed)?;
+        if let Some(run) = run
+            && run.get("deliveryId").is_none_or(|d| d.is_null() || d.as_str() == Some(""))
+            && let Err(cause) = enqueue_run(ports, &run, None)
+        {
+            ports.emit_error("routine_delivery_failed", &cause, Some(&agent_id));
+        }
+    }
+    Ok(())
+}
+
+fn decide<P: RoutinePorts>(ports: &mut P, due: &DueRoutine, now_iso: &str, changed: &mut Vec<String>) -> Res<Option<Value>> {
+    let agent_id = text(&due.routine, "agentId").to_string();
+    let routine_id = text(&due.routine, "id").to_string();
+    let Some(current) = ports.get(&agent_id, &routine_id)? else { return Ok(None) };
+    let trigger = current.get("trigger").cloned().unwrap_or(Value::Null);
+    if current.get("active").and_then(Value::as_bool) != Some(true)
+        || text(&trigger, "id") != due.trigger_id
+        || text(&trigger, "nextRunAt") != due.next_run_at
+    {
+        return Ok(None);
+    }
+    let trigger_id = due.trigger_id.clone();
+    let next_run_at = text(&trigger, "nextRunAt").to_string();
+    let schedule = trigger.get("schedule").cloned().unwrap_or(Value::Null);
+    let current_agent = text(&current, "agentId").to_string();
+    if text(&schedule, "kind") == "once" {
+        let queued = ports.create_run(&current, &trigger_id, "scheduled", &next_run_at)?;
+        ports.complete_trigger(text(&current, "id"), &trigger_id, now_iso)?;
+        note_changed(changed, &current_agent);
+        return Ok(Some(queued));
+    }
+    let (scheduled_for, next) = ports.collapse_missed(&schedule, text(&current, "timezone"), &next_run_at, now_iso)?;
+    let skip_reason = if has_live_run(ports, &current_agent, text(&current, "id"))? {
+        Some(SKIPPED_RUN_OPEN)
+    } else if text(&current, "limitPolicy") == "skip" && ports.usage_limited(&current_agent) {
+        Some(SKIPPED_USAGE_LIMIT)
+    } else {
+        None
+    };
+    note_changed(changed, &current_agent);
+    if let Some(reason) = skip_reason {
+        ports.skip_occurrences(&current, &normalize_iso(&next_run_at), &scheduled_for, &next, reason)?;
+        return Ok(None);
+    }
+    let queued = ports.create_run(&current, &trigger_id, "scheduled", &scheduled_for)?;
+    ports.advance_trigger(text(&current, "id"), &trigger_id, &next)?;
+    Ok(Some(queued))
+}
+
+fn has_live_run<P: RoutinePorts>(ports: &mut P, agent_id: &str, routine_id: &str) -> Res<bool> {
+    for run in ports.active_runs(agent_id, routine_id)? {
+        let Some(delivery) = run.get("deliveryId").and_then(Value::as_str).filter(|d| !d.is_empty()) else { continue };
+        if matches!(ports.delivery_status(delivery).as_deref(), Some("queued" | "starting" | "running")) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// `#transitionRunWithConversation`: a no-op when the run already has that status and error.
+fn transition_run<P: RoutinePorts>(ports: &mut P, run: &Value, status: &str, error: Option<&str>) -> Res<Value> {
+    let same_error = match (run.get("error").and_then(Value::as_str), error) {
+        (None, None) => run.get("error").is_none_or(Value::is_null),
+        (Some(a), Some(b)) => a == b,
+        _ => false,
+    };
+    if text(run, "status") == status && same_error {
+        return Ok(run.clone());
+    }
+    let updated = ports.update_run_status(text(run, "id"), status, error)?;
+    ports.append_run_transition(run, &updated, status)?;
+    Ok(updated)
+}
+
+/// `enqueueRun(run, waitId)`: the queued run (or the cancelled one when the usage limit skips it).
+pub fn enqueue_run<P: RoutinePorts>(ports: &mut P, run: &Value, wait_id: Option<&str>) -> Res<Value> {
+    let agent_id = text(run, "agentId").to_string();
+    let routine_id = text(run, "routineId").to_string();
+    let record = ports.get_record(&agent_id, &routine_id)?;
+    if record.as_ref().is_some_and(|r| text(r, "limitPolicy") == "skip") && ports.usage_limited(&agent_id) {
+        let cancelled = transition_run(ports, run, "cancelled", None)?;
+        ports.state_changed(&agent_id);
+        return Ok(cancelled);
+    }
+    ports.record_restart_activity();
+    ports.prepare_delivery(&agent_id)?;
+    let agent = ports.get_or_create_agent(&agent_id)?;
+    match deliver(ports, run, &agent, record.as_ref(), wait_id) {
+        Ok(queued) => Ok(queued),
+        Err(cause) => {
+            if ports.get_record(&agent_id, &routine_id)?.is_some() {
+                transition_run(ports, run, "failed", Some(&cause))?;
+            }
+            ports.state_changed(&agent_id);
+            Err(cause)
+        }
+    }
+}
+
+fn deliver<P: RoutinePorts>(ports: &mut P, run: &Value, agent: &AgentRef, record: Option<&Value>, wait_id: Option<&str>) -> Res<Value> {
+    ports.validate_recipient()?;
+    let wait_task = wait_id.and_then(|w| ports.wait_thread(&agent.id, w));
+    let thread = match wait_task {
+        Some(t) => Some(t),
+        None if record.is_some_and(|r| text(r, "runIn") == "thread") => ports.routine_thread(&agent.id, text(run, "routineId"), text(run, "routineName")),
+        None => None,
+    };
+    let mut payload = serde_json::Map::new();
+    if let Some(task) = &thread {
+        payload.insert("taskId".into(), json!(task));
+    }
+    payload.insert(
+        "sender".into(),
+        json!({ "kind": "routine", "routineId": text(run, "routineId"), "runId": text(run, "id"), "routineName": text(run, "routineName"), "scheduledFor": text(run, "scheduledFor") }),
+    );
+    payload.insert("recipientAgentIds".into(), json!([agent.id]));
+    payload.insert("text".into(), json!(text(run, "instruction")));
+    payload.insert("draftIds".into(), json!([]));
+    payload.insert("replyToMessageId".into(), Value::Null);
+    payload.insert("idempotencyKey".into(), json!(idempotency_key(run)));
+    let Some(delivery_id) = ports.enqueue(&Value::Object(payload))? else {
+        return Err("Unable to create the routine delivery.".into());
+    };
+    let run_id = text(run, "id");
+    let queued: Option<Value> = if !ports.active_runs(&agent.id, text(run, "routineId"))?.iter().any(|e| text(e, "id") == run_id) {
+        if ports.delivery_status(&delivery_id).as_deref() == Some("queued") {
+            ports.cancel_now(&agent.id, &delivery_id);
+        }
+        ports.list_runs(&agent.id, text(run, "routineId"))?.into_iter().find(|e| text(e, "id") == run_id)
+    } else {
+        match ports.attach_delivery(run_id, &delivery_id) {
+            Ok(v) => Some(v),
+            Err(error) => {
+                if ports.delivery_status(&delivery_id).as_deref() == Some("queued") {
+                    ports.cancel_now(&agent.id, &delivery_id);
+                }
+                if ports.get_record(&agent.id, text(run, "routineId"))?.is_none() {
+                    return Err(ROUTINE_GONE.into());
+                }
+                return Err(error);
+            }
+        }
+    };
+    if queued.as_ref().and_then(|q| q.get("deliveryId")).and_then(Value::as_str) != Some(delivery_id.as_str()) {
+        ports.emit_queue(&agent.id);
+        return Ok(queued.unwrap_or_else(|| {
+            let mut cancelled = run.clone();
+            cancelled["status"] = json!("cancelled");
+            cancelled
+        }));
+    }
+    ports.finish_queued(run, agent, thread.as_deref(), &delivery_id, wait_id)?;
+    Ok(queued.unwrap_or(Value::Null))
+}
+
+/// `runtime:scheduler.*`: the pure helpers.
+pub fn call(name: &str, p: &Value) -> Option<Result<Value, crate::service::ServiceError>> {
+    let null = Value::Null;
+    let str_of = |k: &str| p.get(k).and_then(Value::as_str).unwrap_or("");
+    Some(Ok(match name {
+        "queuedRunReason" => json!(queued_run_reason(str_of("hold"))),
+        "waitWakeKey" => json!(wait_wake_key(str_of("runDeliveryId"), p.get("taskId").and_then(Value::as_str))),
+        "skippedRuns" => skipped_runs(str_of("scheduledFor"), p.get("missed").unwrap_or(&null)),
+        "idempotencyKey" => json!(idempotency_key(p.get("run").unwrap_or(&null))),
+        _ => return None,
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Expected values are copied from the TypeScript source of routine-scheduler.ts (the functions are not exported).
+    #[test]
+    fn helpers() {
+        assert_eq!(queued_run_reason("usage-limit"), "Waiting: the provider usage limit is reached. This run starts when the limit resets.");
+        assert_eq!(queued_run_reason("x"), "Waiting in the agent's queue (x).");
+        assert_eq!(wait_wake_key("d1", None), "routine-wait:d1:chat");
+        assert_eq!(wait_wake_key("d1", Some("t")), "routine-wait:d1:t");
+        assert_eq!(skipped_runs("s", &json!({"count": 3, "until": "u"})), json!({"scheduledFor": "s", "until": "u", "count": 3}));
+        assert_eq!(skipped_runs("s", &json!({"count": 1000})), json!({"scheduledFor": "s", "moreThan": 999}));
+        let mut m = DeliveryTimezones::default();
+        for i in 0..10_002 {
+            m.note(&format!("d{i}"), "UTC");
+        }
+        assert!(m.get("d0").is_none() && m.get("d1").is_none() && m.get("d2").is_some());
+    }
+}

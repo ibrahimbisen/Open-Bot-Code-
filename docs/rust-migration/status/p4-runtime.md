@@ -95,7 +95,7 @@ All additions by p4-runtime (none touch `Cargo.lock` in my commits; cargo update
 
 ## Done in the seventh pass: RoutineStartRetry with an injected clock
 - `src/start_retry.rs`, recorder `tools/record-start-retry.ts` (fake clock, real class), fixture `tests/fixtures/start-retry.json` (1.2 MB, 150 traces x 40 ops, 788 retries), replay `tests/start_retry.rs`. Service `runtime:startRetry.*` (8 methods, answers `{ retries, result }`), adapter `rust.startRetry.call`. Not wired in TS.
-- Next sub-modules by plan order: threads/conversation runtime, the zod-dependent rest of the tool catalog. Not started. The routine scheduler is in the thirteenth pass onward.
+- Next sub-modules by plan order: threads/conversation runtime, the zod-dependent rest of the tool catalog. Not started. The routine timer and the scheduler due pass are done (passes 13 and 14).
 
 ## Not done (honest list)
 - Still to do outside this crate: `src/main/index.ts` (shared) must pass `rustRuntime: createRustRuntime(client)` in the AgentService options, and `crates/core` must register `runtime::rpc::register` (exact patch below; `crates/core` is p4-core's, AGENT-RULES forbids editing it from here). Until then the flag has no effect. Also: call `rust.budget.reset()` is done by `ContextCompaction.dispose()`; after a sidecar restart the budgets are empty (`plan.init(5)` and nothing else needs replay).
@@ -178,3 +178,27 @@ pub trait RoutineHost {
 }
 ```
 The db/workflows side implements `next_due_at` (the earliest `next_run_at` of active triggers that are not excluded) and `process_due` (the scheduler's due-routine pass; ported next as `RoutineStorage`).
+
+## Done in the fourteenth pass: routine scheduler due pass (`routine-scheduler.ts`)
+- `src/routine_scheduler.rs`: `process_due(ports, now_ms, active)` and `enqueue_run(ports, run, wait_id)` (the skip-by-usage-limit prefix, restart activity, prepare/validate, thread choice, the enqueue payload and idempotency key, attach with the cancel-on-failure paths, mark failed on error, `routine_delivery_failed` / `routine_scheduler_failed` errors, and the `routines-changed` events at the end). Pure helpers `queued_run_reason`, `wait_wake_key`, `skipped_runs`, `idempotency_key`, `DeliveryTimezones` (bounded map). Service methods `runtime:scheduler.*` (4) and adapter `rust.scheduler.*`; `process_due` itself is not a JSON call (it drives the ports).
+- Recorder `tools/record-routine-scheduler.ts` runs the REAL `RoutineScheduler.processDue` on a real SQLite database (real `AgentRoutineStore`, wrapped to log every call and result) with fake mailbox, conversation, waits and hooks. 44 scenarios: hourly, daily, weekday, weekly, interval and once schedules, three time zones, live runs with every delivery status, excluded agents, usage-limited agents, all `limitPolicy` and `runIn` values, injected store failures, real UNIQUE-constraint failures, enqueue/validate/prepare failures, `active()` going false mid-pass, and a run settled while its delivery is created. Replay `tests/routine_scheduler.rs` feeds the recorded results to a fake `RoutinePorts` and requires the whole call log (names, arguments, order, errors, state-change events, restart activity) to equal the TS one. 0.4 MB.
+- Not covered by the recording: `finish_queued` (waits woken for the run, in-request-chat wakes, snapshot and conversation events), `append_run_transition` (the conversation message of a run transition), and the thread/wait branches of the thread choice (the fake answers none). Those are port methods whose bodies belong to the conversation/waits/mailbox port. Also not ported yet: the rest of the class (tools, `create/update/saveRecord`, `reconcileDelivery`, `resumePendingRuns`, `interruptRuns`, `skipMissed` wrapper); they sit on the same stores.
+- Known difference: the skipped-run counts use the constant 999 for `ROUTINE_MISSED_COUNT_LIMIT` (as in `routines.rs` of p4-workflows: `MISSED_WALK_LIMIT` is 1000).
+
+### Storage port the db / workflows owners must implement
+`codebot_runtime::routine_scheduler::RoutinePorts` (source of truth: `crates/runtime/src/routine_scheduler.rs`). The storage half, all synchronous, JSON values shaped like the TS `Routine` / `RoutineRun` (`agentId`, `trigger { id, nextRunAt, schedule }`, `limitPolicy`, `runIn`, `deliveryId`, ...):
+```rust
+fn due(&mut self, now_iso: &str, excluded: &[String]) -> Res<Vec<DueRoutine>>;      // AgentRoutineStore.due
+fn get(&mut self, agent_id: &str, routine_id: &str) -> Res<Option<Value>>;            // .get
+fn get_record(&mut self, agent_id: &str, routine_id: &str) -> Res<Option<Value>>;     // .getRecord
+fn active_runs(&mut self, agent_id: &str, routine_id: &str) -> Res<Vec<Value>>;       // .activeRuns
+fn list_runs(&mut self, agent_id: &str, routine_id: &str) -> Res<Vec<Value>>;         // .listRuns (limit 50)
+fn create_run(&mut self, routine: &Value, trigger_id: &str, start: &str, scheduled_for: &str) -> Res<Value>;
+fn complete_trigger(&mut self, routine_id: &str, trigger_id: &str, now_iso: &str) -> Res<()>;
+fn advance_trigger(&mut self, routine_id: &str, trigger_id: &str, next_run_at: &str) -> Res<()>;
+fn skip_occurrences(&mut self, routine: &Value, due: &str, scheduled_for: &str, next_run_at: &str, reason: &str) -> Res<()>;
+fn update_run_status(&mut self, run_id: &str, status: &str, error: Option<&str>) -> Res<Value>;
+fn attach_delivery(&mut self, run_id: &str, delivery_id: &str) -> Res<Value>;
+fn collapse_missed(&mut self, schedule: &Value, timezone: &str, from: &str, now: &str) -> Res<(String, String)>; // team-client collapseMissedOccurrences (workflows `schedule.rs`)
+```
+The hook and mailbox half (`excluded_agents`, `usage_limited`, `delivery_status`, `emit_error`, `state_changed`, `emit_queue`, `record_restart_activity`, `prepare_delivery`, `validate_recipient`, `get_or_create_agent`, `wait_thread`, `routine_thread`, `enqueue`, `cancel_now`, `append_run_transition`, `finish_queued`) belongs to the app/conversation side. `RoutineHost` (timer, section above) is filled by the same owners: `next_due_at` = `AgentRoutineStore.nextDueAt(excluded)`, `process_due` = this `process_due`. A note for the db/workflows owners is in `p4-runtime-ports.md`.

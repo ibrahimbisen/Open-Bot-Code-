@@ -361,6 +361,17 @@ export class RustRuntime {
       this.#call("schemas.nullStructuredItemPaths", { args, schema }),
   };
 
+  /** Pure helpers of routine-scheduler.ts (crates/runtime/src/routine_scheduler.rs). Not wired in TS. */
+  readonly scheduler = {
+    queuedRunReason: (hold: string): Promise<string> => this.#call("scheduler.queuedRunReason", { hold }),
+    waitWakeKey: (runDeliveryId: string, taskId: string | null): Promise<string> =>
+      this.#call("scheduler.waitWakeKey", { runDeliveryId, taskId }),
+    skippedRuns: <R = unknown>(scheduledFor: string, missed: { count: number; until?: string }): Promise<R> =>
+      this.#call("scheduler.skippedRuns", { scheduledFor, missed }),
+    idempotencyKey: (run: { id: string; triggerId?: string | null; scheduledFor: string }): Promise<string> =>
+      this.#call("scheduler.idempotencyKey", { run }),
+  } as const;
+
   /** Memory review prompt of memory-review-prompt.ts (crates/runtime/src/memory_review.rs). Pure, not wired in TS. */
   readonly memory = {
     memoryReviewPrompt: (input: {
