@@ -4,6 +4,16 @@ import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import type {
+  ProjectFolderRefusal,
+  ProjectRuntime,
+  ProjectSummary,
+  WorkflowBranch,
+  WorkflowFields,
+  WorkflowNodeKind,
+  WorkflowStepSource,
+} from "@codebot/contracts/ipc";
+import type { ProjectRecordChange } from "../../backend/projects/project-store";
 
 /** Off by default. Set CODEBOT_RUST_WORKFLOWS=1 to use the Rust schedule, node-rule, webhook and project-rule code (crate codebot-workflows). */
 export function rustWorkflowsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -94,6 +104,84 @@ export class RustWorkflowsClient {
   }
 }
 
+/**
+ * Anything that sends `workflows:*` requests: the shared Rust core connection (`getRustBridge()`, the
+ * `RustBridgeClient`; `codebot-core` registers the names from `codebot_workflows::dispatch::METHODS`) or the
+ * `RustWorkflowsClient` probe child. A failed call rejects with the client's own error type.
+ */
+export type WorkflowsRpc = {
+  request(method: `workflows:${string}`, params: unknown): Promise<unknown>;
+};
+
+/** A step row the plan adds (`runs.addStep` input of `workflows.ts` `advance`). */
+export interface RustPlanStepInput {
+  workflowId: string;
+  runId: string;
+  nodeId: string;
+  kind: WorkflowNodeKind;
+  requestId: string;
+  agentId: string | null;
+  status: "running" | "skipped";
+  input: string;
+  settings?: WorkflowFields | null;
+  sources?: readonly WorkflowStepSource[] | null;
+}
+
+/** How a step ended (`runs.settleStep` end). */
+export interface RustPlanStepEnd {
+  status: "done" | "failed" | "stopped";
+  output?: string | null;
+  branch?: WorkflowBranch | null;
+  error?: string | null;
+}
+
+export type RustRunPlanOp =
+  /** `stepId`: the id the plan gave the row; `sources[].stepId` of later rows in the same plan name it. */
+  | { op: "addStep"; stepId: string; input: RustPlanStepInput }
+  | { op: "settleStep"; requestId: string; end: RustPlanStepEnd }
+  | { op: "awaitApproval"; requestId: string };
+
+export interface RustRunPlan {
+  /** Set only when the Rust engine could not plan the run (the reason, for the log): run the pass in TypeScript. */
+  declined: string | null;
+  status: "running" | "approval" | "stopping" | "done" | "failed" | "stopped" | null;
+  changed: boolean;
+  ops: RustRunPlanOp[];
+  dispatches: Array<{
+    requestId: string;
+    nodeId: string;
+    kind: WorkflowNodeKind;
+    agentId: string | null;
+    input: string;
+  }>;
+  notices: Array<{ kind: "approval" | "output"; workflowId: string; workflowTitle: string; text: string }>;
+  ended: {
+    runId: string;
+    status: "done" | "failed" | "stopped";
+    source: string;
+    startedAt: string;
+    endedAtMs: number;
+    stepKinds: WorkflowNodeKind[];
+  } | null;
+}
+
+let sharedRpc: (() => WorkflowsRpc | undefined) | null = null;
+
+/**
+ * Give the app's workflow and project services a connection for `workflows:*`: the connection, or a getter of it, e.g.
+ * `useRustWorkflows(getRustBridge)` at app start (the core connection may start later; until then the getter gives
+ * `undefined` and the TypeScript code runs). `null` takes it away. The services use it only while
+ * `CODEBOT_RUST_WORKFLOWS` is on.
+ */
+export function useRustWorkflows(client: WorkflowsRpc | (() => WorkflowsRpc | undefined) | null): void {
+  sharedRpc = client === null ? null : typeof client === "function" ? client : () => client;
+}
+
+/** The connection given with `useRustWorkflows`, when `CODEBOT_RUST_WORKFLOWS` is on and it is there; otherwise `null`. */
+export function sharedWorkflowsRpc(env: NodeJS.ProcessEnv = process.env): WorkflowsRpc | null {
+  return rustWorkflowsEnabled(env) ? (sharedRpc?.() ?? null) : null;
+}
+
 export interface RustInstant {
   ms: number;
   iso: string;
@@ -103,12 +191,16 @@ export interface RustInstant {
  * Typed wrappers. All are async (a pipe round trip), while the TS functions they replace are synchronous and run
  * inside SQLite transactions (`routine-store.ts`). Switch them only together with the code that calls them.
  */
-export function workflowsApi(client: Pick<RustWorkflowsClient, "request">) {
+export function workflowsApi(client: WorkflowsRpc) {
   return {
     validateSchedule: (schedule: unknown, timezone: string, stored = false) =>
       client.request("workflows:schedule.validate", { schedule, timezone, stored }) as Promise<null>,
     nextOccurrence: (schedule: unknown, timezone: string, after: Date) =>
-      client.request("workflows:schedule.next", { schedule, timezone, afterMs: after.getTime() }) as Promise<RustInstant>,
+      client.request("workflows:schedule.next", {
+        schedule,
+        timezone,
+        afterMs: after.getTime(),
+      }) as Promise<RustInstant>,
     collapseMissed: (schedule: unknown, timezone: string, from: Date, now: Date) =>
       client.request("workflows:schedule.collapse", {
         schedule,
@@ -121,7 +213,9 @@ export function workflowsApi(client: Pick<RustWorkflowsClient, "request">) {
     normalizeSchedule: (schedule: unknown, now: Date) =>
       client.request("workflows:schedule.normalize", { schedule, nowMs: now.getTime() }),
     unknownNodeFields: (kind: string, fields: Record<string, unknown>) =>
-      client.request("workflows:nodes.unknownFields", { kind, fields }) as Promise<{ name: string; values: string[] }[]>,
+      client.request("workflows:nodes.unknownFields", { kind, fields }) as Promise<
+        { name: string; values: string[] }[]
+      >,
     nodeNeedsAdmin: (kind: string, fields: Record<string, unknown>) =>
       client.request("workflows:nodes.needsAdmin", { kind, fields }) as Promise<boolean>,
     verifyWebhook: (input: {
@@ -153,6 +247,27 @@ export function workflowsApi(client: Pick<RustWorkflowsClient, "request">) {
       client.request("workflows:webhook.receiptCutoff", { receivedAt }) as Promise<string>,
     folderInside: (root: string, path: string) =>
       client.request("workflows:project.folderInside", { root, path }) as Promise<boolean>,
+    /**
+     * One `advance` pass of a run (`workflows.ts`), planned in Rust. Pass the run and its steps as the store returns them.
+     * Apply `ops` in order to the run store (a step is named by its `requestId`), start the `dispatches` (agent, model,
+     * image and channel steps), show the `notices`, and report `ended` when set. Answer fields, `{{templates}}` and
+     * checks are planned too (`answers.rs`). `declined` is set only when Rust could not plan the run.
+     */
+    planRun: (input: { run: unknown; steps: readonly unknown[]; workflowTitle: string; timezone: string; now: Date }) =>
+      client.request("workflows:engine.plan", {
+        run: input.run,
+        steps: input.steps,
+        workflowTitle: input.workflowTitle,
+        timezone: input.timezone,
+        nowMs: input.now.getTime(),
+      }) as Promise<RustRunPlan>,
+    /**
+     * The rules of `project-service.ts` as plans (`project_service.rs`). Each method takes the project record as the store
+     * holds it and answers with the change for the record and the effects for the agent service (`create`, `setAccess`,
+     * `delete`). A refusal is `{ failure: { key, message } }`: throw `new Error(failure.message)`. The folder checks run
+     * on the disk, with the protected folders of `agent-folders.ts` (`userData` and the shared root of the agents).
+     */
+    projectService: projectServiceApi(client),
     planProjectCopy: (template: string[], existing: string[]) =>
       client.request("workflows:project.planCopy", { template, existing }) as Promise<{
         copy: string[];
@@ -160,4 +275,95 @@ export function workflowsApi(client: Pick<RustWorkflowsClient, "request">) {
         rejected: string[];
       }>,
   };
+}
+
+export interface RustProjectFailure {
+  failure: { key: string; message: string };
+}
+
+export type RustProjectEffect =
+  | { kind: "deleteAgent"; agentId: string }
+  | { kind: "setAccess"; agentId: string; access: "full" | "workspace" };
+
+export interface RustProjectDisk {
+  userData: string;
+  sharedRoot: string;
+  roots?: readonly string[];
+}
+
+type ProjectRequestClient = { request: (method: `workflows:${string}`, params: unknown) => Promise<unknown> };
+
+/** The agent a project plan makes (`#addAgent` of `project-service.ts`). */
+export interface RustProjectAgentSeed {
+  projectId: string;
+  name: string;
+  role: string;
+  runtime: ProjectRuntime | null;
+  access: "full" | "workspace";
+  instructions: string | null;
+}
+
+export type RustProjectFolderPlan =
+  | { outcome: "added"; path: string; replaced: string[]; change: ProjectRecordChange }
+  | { outcome: "removed"; path: string; change: ProjectRecordChange | null }
+  | { outcome: "covered"; path: string; folder: string; change: null }
+  | { outcome: "refused"; path: string; refusal: ProjectFolderRefusal; change: null };
+
+function projectServiceApi(client: ProjectRequestClient) {
+  const ask = <Result>(method: string, disk: RustProjectDisk, params: Record<string, unknown>) =>
+    client.request(`workflows:projectService.${method}`, { ...disk, ...params }) as Promise<
+      Result | RustProjectFailure
+    >;
+  return {
+    checkFolder: (disk: RustProjectDisk, path: string) =>
+      ask<{ outcome: "chosen"; path: string } | { outcome: "refused"; path: string; refusal: "missing" | "protected" }>(
+        "checkFolder",
+        disk,
+        { path },
+      ),
+    planCreate: (
+      disk: RustProjectDisk,
+      input: { input: unknown; ownerId: string | null; projectId: string; nowIso: string; projectCount: number },
+    ) => ask<{ record: ProjectSummary; agents: RustProjectAgentSeed[] }>("planCreate", disk, { ...input }),
+    planCreateAgent: (disk: RustProjectDisk, project: unknown, input: unknown) =>
+      ask<RustProjectAgentSeed>("planCreateAgent", disk, { project, input }),
+    planUpdate: (disk: RustProjectDisk, project: unknown, input: unknown) =>
+      ask<{ change: ProjectRecordChange; agentAccess: "full" | "workspace" | null }>("planUpdate", disk, {
+        project,
+        input,
+      }),
+    planArchive: (disk: RustProjectDisk, project: unknown, archive: boolean, nowIso: string) =>
+      ask<{ change: ProjectRecordChange | null }>("planArchive", disk, { project, archive, nowIso }),
+    planDelete: (disk: RustProjectDisk, project: unknown, createdAgentIds: readonly string[]) =>
+      ask<{ effects: RustProjectEffect[]; forgetChatsOf: string[]; notifyAgents: string[] }>("planDelete", disk, {
+        project,
+        createdAgentIds,
+      }),
+    planFolder: (disk: RustProjectDisk, project: unknown, add: boolean, path: string) =>
+      ask<RustProjectFolderPlan>("planFolder", disk, { project, add, path }),
+    planWorkspace: (disk: RustProjectDisk, project: unknown, agentId: string, path: string | null) =>
+      ask<{ change: ProjectRecordChange }>("planWorkspace", disk, { project, agentId, path }),
+    planRemoveAgent: (disk: RustProjectDisk, project: unknown, agentId: string, createdHere: boolean) =>
+      ask<{
+        change: ProjectRecordChange;
+        effects: RustProjectEffect[];
+        forgetChatsOf: string[];
+        notifyAgents: string[];
+      }>("planRemoveAgent", disk, { project, agentId, createdHere }),
+    planAddAgent: (disk: RustProjectDisk, project: unknown, source: unknown, agentId: string) =>
+      ask<
+        | { already: true }
+        | {
+            already: false;
+            change: ProjectRecordChange;
+            sourceChange: { projectId: string; change: ProjectRecordChange } | null;
+            effects: RustProjectEffect[];
+          }
+      >("planAddAgent", disk, { project, source, agentId }),
+  };
+}
+
+/** A refusal of a project plan (`{ failure: { key, message } }`), told from a plan. */
+export function isRustProjectFailure(answer: unknown): answer is RustProjectFailure {
+  return typeof answer === "object" && answer !== null && "failure" in answer;
 }

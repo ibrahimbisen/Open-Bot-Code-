@@ -5,6 +5,14 @@ import { z } from "zod";
 import { writeJsonFileAtomically } from "../backend/atomic-json-file";
 import { OnePasswordOperationError, onePasswordCall, onePasswordDecode } from "./onepassword-effects";
 import type { SecretCipher } from "./provider-credential-store";
+import {
+  loadConnectorInRust,
+  type MaybeRustCipher,
+  ranInRust,
+  rustServicesClient,
+  type ServicesSource,
+  writeConnectorRecord,
+} from "./rust-bridge/services";
 
 const onePasswordConnectorRecordSchema = z.object({
   token: z.string().min(1),
@@ -20,18 +28,26 @@ const MAX_ENVELOPE_BYTES = 64 * 1024;
 
 export class OnePasswordConnectorStore {
   readonly #path: string;
-  readonly #cipher: SecretCipher;
+  readonly #cipher: SecretCipher & MaybeRustCipher;
+  readonly #rust: ServicesSource;
   #record: OnePasswordConnectorRecord | null = null;
   readonly #queue = Semaphore.makeUnsafe(1);
 
-  constructor(path: string, cipher: SecretCipher) {
+  /** `rust`: CODEBOT_RUST_SERVICES reads and writes the file in Rust (`services:connectors.*`), else TypeScript. */
+  constructor(path: string, cipher: SecretCipher & MaybeRustCipher, rust: ServicesSource = rustServicesClient) {
     this.#path = path;
     this.#cipher = cipher;
+    this.#rust = rust;
   }
 
   load(): Effect.Effect<Error | null> {
     return Effect.gen({ self: this }, function* () {
       this.#record = null;
+      const loaded = yield* loadConnectorInRust<OnePasswordConnectorRecord>(this.#rust, this.#cipher, "onepassword", this.#path);
+      if (loaded) {
+        this.#record = loaded.record;
+        return loaded.error;
+      }
       const result = yield* Effect.result(this.#read());
       if (Result.isFailure(result)) {
         const error = result.failure.cause;
@@ -53,14 +69,22 @@ export class OnePasswordConnectorStore {
     return this.#serialize(
       Effect.gen({ self: this }, function* () {
         if (!current()) return false;
-        const encrypted = yield* onePasswordDecode(() =>
-          this.#cipher.encrypt(JSON.stringify(record)).toString("base64"),
+        const inRust = yield* ranInRust(
+          this.#rust,
+          this.#cipher,
+          (api) => writeConnectorRecord(api, "onepassword", this.#path, record),
+          (cause) => new OnePasswordOperationError({ cause }),
         );
-        yield* writeJsonFileAtomically(this.#path, { version: 1, record: encrypted }, { createDirectory: true }).pipe(
-          Effect.mapError(({ cause }) => new OnePasswordOperationError({ cause })),
-        );
+        if (!inRust) {
+          const encrypted = yield* onePasswordDecode(() =>
+            this.#cipher.encrypt(JSON.stringify(record)).toString("base64"),
+          );
+          yield* writeJsonFileAtomically(this.#path, { version: 1, record: encrypted }, { createDirectory: true }).pipe(
+            Effect.mapError(({ cause }) => new OnePasswordOperationError({ cause })),
+          );
+        }
         if (!current()) {
-          yield* onePasswordCall(() => rm(this.#path, { force: true }));
+          yield* this.#removeFile();
           this.#record = null;
           return false;
         }
@@ -75,10 +99,22 @@ export class OnePasswordConnectorStore {
       this.#record = null;
       return this.#serialize(
         Effect.gen({ self: this }, function* () {
-          yield* onePasswordCall(() => rm(this.#path, { force: true }));
+          yield* this.#removeFile();
           this.#record = null;
         }),
       );
+    });
+  }
+
+  #removeFile(): Effect.Effect<void, OnePasswordOperationError> {
+    return Effect.gen({ self: this }, function* () {
+      const inRust = yield* ranInRust(
+        this.#rust,
+        this.#cipher,
+        (api) => api.connectors.clear("onepassword", this.#path),
+        (cause) => new OnePasswordOperationError({ cause }),
+      );
+      if (!inRust) yield* onePasswordCall(() => rm(this.#path, { force: true }));
     });
   }
 

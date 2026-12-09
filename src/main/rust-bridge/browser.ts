@@ -2,6 +2,7 @@ import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import type { BrowserSignInCookie } from "@codebot/contracts/team-protocol/browser-sign-in-v1";
 
 /** Off by default. Set CODEBOT_RUST_BROWSER=1 to route browser automation to `codebot-browser-host` (downloaded Chrome + CDP). */
 export function rustBrowserEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -100,6 +101,15 @@ export interface BrowserLaunchParams {
   /** Team "computer" proxy: send all traffic through this member's computer (see `egress.open` events and `egressRefuse`). */
   proxyComputerMemberId?: string;
   chromeRoot?: string;
+  /** A browser program to start instead of the pinned Chrome for Testing (the host fails when it is not a file). */
+  chromePath?: string;
+  /** When the pinned Chrome for Testing is not installed (and not downloaded): use an installed Chrome, Chromium or Edge (Windows, Linux, macOS paths; none on Linux arm64 has a pinned build). */
+  systemChrome?: boolean;
+  /**
+   * Answer the HTTP sign-in (Basic, Digest) of sites for the app: a tab whose main document asks for one gets the site's own
+   * page and a `tab.httpSignIn` event; `httpSignInAnswer` plus a reload signs in. Costs one round trip per document request.
+   */
+  siteSignIn?: boolean;
   /** Download Chrome for Testing when it is not installed (pinned SHA-256). */
   download?: boolean;
   proxy?: string;
@@ -190,6 +200,19 @@ export type BrowserHostEvent =
   | { kind: "tab.navigated"; tabId: string }
   /** The secure-submit guard refused a document request whose address carried a typed secret. */
   | { kind: "secret.blocked"; tabId: string }
+  /**
+   * The main document of the tab asked for an HTTP sign-in nobody answered (sent after the `tab.navigated` of the site's own page;
+   * only with `siteSignIn`). `refused`: the site did not accept the credentials that were given for this request.
+   */
+  | {
+      kind: "tab.httpSignIn";
+      tabId: string;
+      url: string;
+      origin: string;
+      scheme: string;
+      realm: string;
+      refused: boolean;
+    }
   /** The cursor under the pointer of pane input changed (only while `cursorWatch` is on); a CSS cursor name. */
   | { kind: "cursor"; tabId: string; cursor: string }
   | { kind: "dialog.opened"; tabId: string; type: string; message: string; defaultPrompt: string }
@@ -218,7 +241,14 @@ export type BrowserHostEvent =
       bridge: string;
       token: string;
     }
-  | { kind: "exited" };
+  /** The host started the browser (at `launch`, or again on demand after an idle close or a crash). */
+  | { kind: "browser.started"; pid: number | null; product: string }
+  /**
+   * The browser is gone with every tab of it: closed after `browserIdleCloseMs` without tabs (`idle`; it starts again
+   * with the next `openTab`), ended on its own (`crashed`), closed on request (`closed`, also without `reason`), or the
+   * host process died (`host`, sent by `RustBrowserHost` itself).
+   */
+  | { kind: "exited"; reason?: "idle" | "crashed" | "closed" | "host" };
 
 export type BrowserPaneInput =
   | {
@@ -317,51 +347,162 @@ interface Reply {
   error?: { code: string; message: string };
 }
 
-/** One long-lived `codebot-browser-host` child speaking line JSON. Methods are listed in crates/browser/src/host.rs. */
+export interface RustBrowserHostOptions {
+  /**
+   * Start a new host when this one dies (not after `close()`): at most `RESTART_LIMIT` times in a minute. The last
+   * successful `launch` runs again on the new host; calls made meanwhile wait for it. Off: every later call fails.
+   */
+  restart?: boolean;
+}
+
+const RESTART_LIMIT = 3;
+const RESTART_WINDOW_MS = 60_000;
+
+/**
+ * One long-lived `codebot-browser-host` child speaking line JSON. Methods are listed in crates/browser/src/host.rs.
+ *
+ * When the child dies, the calls it had fail with `EXITED`, listeners get `{ kind: "exited" }` (the browser and every
+ * tab of it are gone), and the browser it started is ended too (on Windows its job object does that; elsewhere its
+ * process group is killed here, so no browser stays behind holding the profile). Later calls fail at once with
+ * `EXITED`, or, with `restart`, go to a new host.
+ */
 export class RustBrowserHost {
-  readonly #child: ChildProcessWithoutNullStreams;
+  readonly #binary: string;
+  readonly #restart: boolean;
+  #child: ChildProcessWithoutNullStreams;
   readonly #pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   readonly #listeners: ((event: BrowserHostEvent) => void)[] = [];
   readonly #stderrListeners: ((text: string) => void)[] = [];
   #next = 1;
+  #closed = false;
+  /** Set when the host is gone and no new one comes: every call fails with it. */
+  #gone: BrowserHostError | null = null;
+  /** A new host is starting (and launching the browser again): calls wait for it. */
+  #restarting: Promise<void> | null = null;
+  readonly #restarts: number[] = [];
+  /** The parameters of the last successful `launch`, for a restart. */
+  #launched: BrowserCallParams | null = null;
+  /** The process id of the browser the host started (from `launch`), to end it when the host dies. */
+  #browserPid: number | null = null;
 
-  constructor(binary = resolveBrowserHostBinary()) {
-    this.#child = spawn(binary, [], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
-    this.#child.stdin.on("error", () => {});
-    this.#child.stderr.on("data", (chunk: Buffer) => {
+  constructor(binary = resolveBrowserHostBinary(), options: RustBrowserHostOptions = {}) {
+    this.#binary = binary;
+    this.#restart = options.restart ?? false;
+    this.#child = this.#spawn();
+  }
+
+  #spawn(): ChildProcessWithoutNullStreams {
+    const child = spawn(this.#binary, [], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    child.stdin.on("error", () => {});
+    child.stderr.on("data", (chunk: Buffer) => {
       for (const listener of this.#stderrListeners) listener(chunk.toString("utf8"));
     });
-    createInterface({ input: this.#child.stdout }).on("line", (line) => {
-      let message: Reply & { event?: string; payload?: BrowserHostEvent };
-      try {
-        message = JSON.parse(line);
-      } catch {
-        return;
-      }
-      if (message.event === "browser" && message.payload) {
-        for (const listener of this.#listeners) listener(message.payload);
-        return;
-      }
-      const waiter = this.#pending.get(message.id);
-      if (!waiter) return;
-      this.#pending.delete(message.id);
-      if (message.ok) waiter.resolve(message.result);
-      else waiter.reject(new BrowserHostError(message.error?.code ?? "INTERNAL", message.error?.message ?? "failed"));
+    createInterface({ input: child.stdout, crlfDelay: Number.POSITIVE_INFINITY }).on("line", (line) => {
+      if (child === this.#child) this.#line(line);
     });
-    this.#child.once("exit", () => {
-      for (const waiter of this.#pending.values())
-        waiter.reject(new BrowserHostError("EXITED", "codebot-browser-host exited"));
-      this.#pending.clear();
+    // "close" comes after the last line of the child was read; "error" alone when it could not start at all.
+    let ended = false;
+    const end = () => {
+      if (ended) return;
+      ended = true;
+      this.#ended(child);
+    };
+    child.once("close", end);
+    child.once("error", end);
+    return child;
+  }
+
+  #line(line: string): void {
+    let message: Reply & { event?: string; payload?: BrowserHostEvent };
+    try {
+      message = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (message.event === "browser" && message.payload) {
+      if (message.payload.kind === "browser.started") this.#browserPid = message.payload.pid ?? null;
+      if (message.payload.kind === "exited") this.#browserPid = null;
+      for (const listener of this.#listeners) listener(message.payload);
+      return;
+    }
+    const waiter = this.#pending.get(message.id);
+    if (!waiter) return;
+    this.#pending.delete(message.id);
+    if (message.ok) waiter.resolve(message.result);
+    else waiter.reject(new BrowserHostError(message.error?.code ?? "INTERNAL", message.error?.message ?? "failed"));
+  }
+
+  #ended(child: ChildProcessWithoutNullStreams): void {
+    if (child !== this.#child) return;
+    const exited = new BrowserHostError("EXITED", "codebot-browser-host exited");
+    for (const waiter of this.#pending.values()) waiter.reject(exited);
+    this.#pending.clear();
+    if (this.#closed) {
+      this.#gone = exited;
+      return;
+    }
+    // The host died without being asked to: its browser would stay behind (and keep the profile locked).
+    this.#endBrowser();
+    for (const listener of this.#listeners) listener({ kind: "exited", reason: "host" });
+    const now = Date.now();
+    while (this.#restarts.length > 0 && now - (this.#restarts[0] ?? now) >= RESTART_WINDOW_MS) this.#restarts.shift();
+    if (!this.#restart || this.#restarts.length >= RESTART_LIMIT) {
+      this.#gone = exited;
+      return;
+    }
+    this.#restarts.push(now);
+    this.#restarting = this.#restartHost().finally(() => {
+      this.#restarting = null;
     });
   }
 
-  call<T = unknown>(method: string, params: BrowserCallParams = {}): Promise<T> {
+  async #restartHost(): Promise<void> {
+    this.#child = this.#spawn();
+    const launch = this.#launched;
+    if (launch === null) return;
+    try {
+      await this.#send("launch", { ...launch });
+    } catch (error) {
+      // The new host runs, but without a browser: calls fail with the host's own "not launched" text.
+      for (const listener of this.#stderrListeners)
+        listener(`browser host restarted, launch failed: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
+  }
+
+  /** Ends the browser of a host that died (Unix: its process group; Windows: the job object of the host did it). */
+  #endBrowser(): void {
+    const pid = this.#browserPid;
+    this.#browserPid = null;
+    if (pid === null || process.platform === "win32") return;
+    try {
+      process.kill(-pid, "SIGKILL");
+    } catch {}
+  }
+
+  #send<T>(method: string, params: BrowserCallParams): Promise<T> {
     const id = this.#next++;
     return new Promise<T>((resolve, reject) => {
       // biome-ignore lint/nursery/noUnsafeTypeAssertion: the result type is the caller's contract with the host method
       this.#pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
       this.#child.stdin.write(`${JSON.stringify({ id, method, params })}\n`);
     });
+  }
+
+  call<T = unknown>(method: string, params: BrowserCallParams = {}): Promise<T> {
+    if (this.#restarting) return this.#restarting.then(() => this.call<T>(method, params));
+    if (this.#gone) return Promise.reject(this.#gone);
+    const sent = this.#send<T>(method, params);
+    if (method === "launch")
+      return sent.then((result) => {
+        this.#launched = { ...params };
+        return result;
+      });
+    if (method === "close")
+      return sent.then((result) => {
+        this.#launched = null;
+        return result;
+      });
+    return sent;
   }
 
   /** What the host prints on its error stream (tests check that no secret is in it). */
@@ -375,6 +516,7 @@ export class RustBrowserHost {
 
   /** Closing stdin makes the host close the browser (whole process tree) and exit. */
   close(): void {
+    this.#closed = true;
     this.#child.stdin.end();
   }
 
@@ -413,8 +555,24 @@ export class RustBrowserHost {
   location(tabId: string): Promise<{ url: string; title: string }> {
     return this.call("url", { tabId });
   }
-  evaluate(tabId: string, expression: string): Promise<{ value: unknown }> {
-    return this.call("eval", { tabId, expression });
+  /**
+   * Without `options`: the plain host `eval`. With `options` (TS `BrowserCdpEngine.evaluate`): the host `evaluate`, which
+   * clamps `timeoutMs` to 1..30000 ms, can skip awaiting a promise, turns `undefined` into null on request, refuses a
+   * result over `maxBytes` (adding `overflowNote`) and fails with the TS texts ("Browser evaluation failed: ...").
+   */
+  evaluate(
+    tabId: string,
+    expression: string,
+    options?: {
+      awaitPromise?: boolean;
+      timeoutMs?: number;
+      undefinedAsNull?: boolean;
+      maxBytes?: number;
+      overflowNote?: string;
+    },
+  ): Promise<{ value: unknown }> {
+    if (options === undefined) return this.call("eval", { tabId, expression });
+    return this.call("evaluate", { tabId, expression, ...options });
   }
   /** `settle` waits for skeletons and young empty pages like the TS tab (up to `timeoutMs`). Card values and typed secrets registered with `cardFilled`/`documentSecret` are hidden. */
   snapshot(
@@ -447,6 +605,20 @@ export class RustBrowserHost {
   /** TS `navigationHistory.clear()`. */
   historyClear(tabId: string): Promise<{ ok: true }> {
     return this.call("historyClear", { tabId });
+  }
+  /**
+   * What the person typed for the HTTP sign-in of `origin` and `realm` (from a `tab.httpSignIn` event): the next challenge of
+   * the tab's main document uses it, once, match or not. Reload the tab after.
+   */
+  httpSignInAnswer(
+    tabId: string,
+    answer: { origin: string; realm: string; username: string; password: string },
+  ): Promise<{ ok: true }> {
+    return this.call("httpSignInAnswer", { tabId, ...answer });
+  }
+  /** Cookies of a sign-in into the cookie store of the tab's browser context; `set` = how many Chrome accepted. */
+  signInCookies(tabId: string, cookies: readonly BrowserSignInCookie[]): Promise<{ set: number }> {
+    return this.call("signInCookies", { tabId, cookies: [...cookies] });
   }
   /** The size last set with `setViewport` (`width` null = the window's own size). */
   viewportGet(tabId: string): Promise<{ width: number | null; height: number | null; scale: number | null }> {

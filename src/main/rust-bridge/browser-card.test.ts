@@ -179,11 +179,10 @@ describe("card fill of a hosted page", () => {
     expect(calls).toEqual([]);
   });
 
-  it("secure typing of passwords and codes is refused for a hosted page (takeover instead), with no host call", async () => {
-    const { engine, calls, innerCalls } = setup();
-    const result = await run(engine.prepareSecret([], "enter", undefined, false));
-    expect(message(result)).toContain("secure typing is not available");
-    expect(calls).toEqual([]);
+  it("secure typing of a hosted page runs through the host and never through the Electron engine", async () => {
+    // The steps themselves (fields, fingerprints, submit, scan) are covered by browser-secret.test.ts.
+    const { engine, innerCalls } = setup();
+    await run(engine.prepareSecret([], "enter", undefined, false));
     expect(innerCalls).toEqual([]);
   });
 });

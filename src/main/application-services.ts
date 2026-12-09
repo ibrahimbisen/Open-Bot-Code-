@@ -481,12 +481,27 @@ import { ResourceMonitor } from "./resource-monitor";
 import { StatementTimings } from "./resource-summary";
 import { RoutineFeedServer } from "./routine-feed-server";
 import { clearRoutineHold, ROUTINE_HOLD_FILE, takeRoutineHold, writeRoutineHold } from "./routine-hold-file";
-import { rustClaudeQuery, rustRuntimeForApp } from "./rust-bridge";
+import {
+  attachRustBrowserEgress,
+  getRustBridge,
+  type RustVelmForApp,
+  readyRustBridge,
+  rustClaudeQuery,
+  rustRuntimeForApp,
+  rustVelmForApp,
+  velmRendererSender,
+} from "./rust-bridge";
 import type { LiveViewDrop } from "./rust-bridge/browser-drop";
 import { BrowserViewRouter, RustHostedView } from "./rust-bridge/browser-pane";
 import { HostScreencastHub } from "./rust-bridge/browser-screencast";
 import { rustBrowserHost, startRustBrowserSignals } from "./rust-bridge/browser-signals";
+import { stopRustCatalog, useRustCatalog } from "./rust-bridge/catalog";
 import { startRustMainDb } from "./rust-bridge/db-startup";
+import { rustMessagingDirectForApp } from "./rust-bridge/messaging-direct";
+import { useRustVelmTools } from "./rust-bridge/velm-tools";
+import { rustWhatsAppForApp } from "./rust-bridge/whatsapp-driver";
+import { useRustWorkflows } from "./rust-bridge/workflows";
+import { rustLocalServerSpawn } from "./rust-bridge/workspace-children";
 import { ScreenCapturer } from "./screen-capture";
 import type { SecretStorageCipher } from "./secret-storage-cipher";
 import { SERVER_AUDIT_FILE, ServerAuditStore, serverAuditNames } from "./server-audit-store";
@@ -634,7 +649,11 @@ const HERMES_IMPORT_LINKS_FILE = "codebot-hermes-imports-v1.json";
 const PACKAGED_BUNDLE_IDENTIFIER = "app.codebot.desktop";
 const DEVELOPMENT_BUNDLE_IDENTIFIER = "com.github.Electron";
 
+/** Velm's stop at quit (the page's flush, then velmd's ordered stop) ends before the registry's 10 s step limit. */
+const VELM_QUIT_LIMIT_MS = 9_500;
+
 const TEARDOWN_ORDER = {
+  velm: 7,
   livePages: 8,
   resourceMonitor: 9,
   startupTiming: 9.5,
@@ -677,6 +696,7 @@ const TEARDOWN_ORDER = {
   signalIngress: 86,
   host: 90,
   clientBrowser: 98,
+  rustBrowserEgress: 98.5,
   browserEgress: 99,
   teamWebRtcBridge: 100,
   routineFlows: 103,
@@ -701,6 +721,7 @@ const TEARDOWN_ORDER = {
   providerLog: 121,
   agentLog: 122,
   accountLog: 123,
+  rustCatalog: 124,
   database: 130,
 } as const;
 
@@ -737,6 +758,8 @@ export interface ApplicationServices {
   crm: CrmHandle;
   projects: ProjectOperations;
   routineResults: RoutineResultsHandle;
+  /** Velm (CODEBOT_VELM with CODEBOT_RUST_CORE): the `velm` IPC group answers from it. */
+  velm: RustVelmForApp;
   providerRuntimes: ProviderRuntimeManager;
   providerCredentials: ProviderCredentialStore;
   messaging: MessagingService;
@@ -940,7 +963,12 @@ async function createMessagingServices({
     Effect.runPromise(signalIngress.dispose()),
   );
   const developmentSlackCallbackPort = app.isPackaged ? 0 : Number(process.env.CODEBOT_DEV_SLACK_CALLBACK_PORT ?? 0);
-  const whatsapp = new WhatsAppRuntime({ root: join(app.getPath("userData"), "whatsapp") });
+  const whatsappRoot = join(app.getPath("userData"), "whatsapp");
+  // The Rust WhatsApp connector: only with CODEBOT_RUST_WHATSAPP and the core running. Otherwise TypeScript's.
+  const rustWhatsApp = rustWhatsAppForApp(getRustBridge, whatsappRoot);
+  const whatsapp = rustWhatsApp?.runtime ?? new WhatsAppRuntime({ root: whatsappRoot });
+  // Direct mode (the user's own bots, run by the Rust core): only with CODEBOT_RUST_MESSAGING and the core running.
+  const rustDirect = rustMessagingDirectForApp(getRustBridge);
   const messaging = new MessagingService({
     threads: service.messaging,
     agents: {
@@ -962,8 +990,9 @@ async function createMessagingServices({
       slackDriver({ ingress: signalIngress }),
       discordDriver({ ingress: signalIngress }),
       telegramDriver({ ingress: signalIngress, history: service.messaging.history }),
-      whatsAppDriver({ runtime: whatsapp }),
-    ],
+      rustWhatsApp?.driver ?? whatsAppDriver({ runtime: whatsapp }),
+    ].map((driver) => rustDirect?.wrap(driver) ?? driver),
+    ...(rustDirect ? { direct: rustDirect.port } : {}),
     downloadsRoot: join(app.getPath("userData"), "messaging-downloads"),
     statusPath: join(app.getPath("userData"), "codebot-messaging-status-v1.json"),
     ingress: signalIngress,
@@ -1066,7 +1095,12 @@ async function createMessagingServices({
   void runCauseEffect(messaging.start()).catch((error) =>
     logger.warn("Messaging connections did not start.", toLogValue(error)),
   );
-  teardown.push(TEARDOWN_ORDER.messaging, "the messaging connections", () => Effect.runPromise(messaging.stop()));
+  teardown.push(TEARDOWN_ORDER.messaging, "the messaging connections", () =>
+    Effect.runPromise(messaging.stop()).finally(() => {
+      rustDirect?.dispose();
+      rustWhatsApp?.dispose();
+    }),
+  );
   if (developmentSlackCallbackPort > 0) {
     const callback = await startSlackDevCallbackServer(developmentSlackCallbackPort, async (nonce, grant) => {
       const received = await runCauseEffect(messaging.completeSlackWorkspace(nonce, grant));
@@ -1103,6 +1137,11 @@ export async function createApplicationServices({
   quitting,
 }: ApplicationServiceContext): Promise<ApplicationServices> {
   performance.mark("codebot:services.start");
+  // CODEBOT_RUST_CATALOG (off by default): catalog calls ask the core sidecar while it is ready (CODEBOT_RUST_CORE),
+  // else their own `catalog-probe` helper, else the TypeScript code. The helpers stop after every service that can
+  // call them.
+  useRustCatalog(readyRustBridge);
+  teardown.push(TEARDOWN_ORDER.rustCatalog, "the Rust catalog helpers", () => stopRustCatalog());
   teardown.push(
     TEARDOWN_ORDER.providerLog,
     "the provider log",
@@ -1471,6 +1510,31 @@ export async function createApplicationServices({
     systemVersion: process.getSystemVersion(),
     downloadDir: store.downloadsRoot,
     onError: (what, error) => logger.warn("Rust browser host call failed", { what, error: toLogValue(error) }),
+  });
+  // The Rust host's team computer proxy (same flag): each `egress.open` gets a stream on the member's computer.
+  const rustBrowserEgress = rustBrowserSignals
+    ? attachRustBrowserEgress((memberId) => browserEgress.exit(memberId))
+    : null;
+  if (rustBrowserEgress)
+    teardown.push(TEARDOWN_ORDER.rustBrowserEgress, "the computer proxy streams of the Rust browser", () =>
+      rustBrowserEgress.close(),
+    );
+  // Velm (CODEBOT_VELM with CODEBOT_RUST_CORE, macOS and Windows; off by default): the Rust core runs velmd, the
+  // board page is in the main window. First at quit: the page pushes its edits while the window and the core are
+  // still there, then velmd stops (bounded below the step limit of the teardown registry).
+  const velm = rustVelmForApp({
+    userData: app.getPath("userData"),
+    ...(app.isPackaged ? { resourcesPath: process.resourcesPath } : {}),
+    send: velmRendererSender(() => windows.getMainWindow()),
+    logger: { info: (message) => logger.info(message), warn: (message) => logger.warn(message) },
+  });
+  // The agents' Velm tools (same switches): each call waits until the core has the app's folders and velmd runs there.
+  const velmApi = velm.api;
+  const stopVelmTools = useRustVelmTools(getRustBridge, velmApi ? { prepare: () => velmApi.connectInfo() } : {});
+  teardown.push(TEARDOWN_ORDER.velm, "Velm (the board page pushes its edits, then velmd stops)", async () => {
+    stopVelmTools();
+    await velm.stopForQuit(VELM_QUIT_LIMIT_MS);
+    velm.detach();
   });
   const rustPagesHost = rustBrowserSignals && rustBrowserPagesEnabled() ? rustBrowserHost() : undefined;
   // Live pane of hosted tabs (same flag): frames, input and size of the panel go through the existing live view.
@@ -2332,6 +2396,7 @@ export async function createApplicationServices({
   // CODEBOT_RUST_RUNTIME (+ CODEBOT_RUST_CORE): plan chains and context budgets live in the Rust sidecar; null keeps the TS classes.
   const rustRuntime = await rustRuntimeForApp({
     logger: { info: (m) => logger.info(m), warn: (m) => logger.warn(m), error: (m) => logger.error(m) },
+    app: { userData: app.getPath("userData"), appVersion: app.getVersion() },
   });
   const service: AgentService = new AgentService({
     ...(rustRuntime ? { rustRuntime } : {}),
@@ -2646,6 +2711,9 @@ export async function createApplicationServices({
   });
   const workflowGitHub = workflowGitHubDirectory(() => githubConnector.workflowCatalog(), githubRest);
   const workflowNotices = new EventEmitter<{ notice: [WorkflowNotice] }>();
+  // CODEBOT_RUST_WORKFLOWS (+ CODEBOT_RUST_CORE): workflow plans and project rules ask the sidecar while it is ready;
+  // otherwise (flag off, sidecar starting or gone) the TypeScript code runs.
+  useRustWorkflows(readyRustBridge);
   const workflowRuntime = await Effect.runPromise(
     createWorkflows({
       store: workflowStore,
@@ -4011,6 +4079,9 @@ export async function createApplicationServices({
     browserEgressClient.dispose();
   });
   performance.mark("codebot:services.plugin-catalog");
+  // CODEBOT_RUST_WORKSPACE, or the group `localServers` in CODEBOT_RUST_GROUPS (off by default): the processes of these
+  // servers run under the Rust core while it is ready (not on Windows); the rest of LocalServers stays as it is.
+  const rustServerSpawn = rustLocalServerSpawn(readyRustBridge);
   const localServers =
     localServerChild || serverModeEnvironment
       ? null
@@ -4053,6 +4124,7 @@ export async function createApplicationServices({
             warn: (message, detail) => logger.warn(message, detail === undefined ? "" : toLogValue(detail)),
           },
           platform: process.platform,
+          ...(rustServerSpawn ? { spawn: rustServerSpawn } : {}),
         });
   if (localServers) {
     localServersForTeam = localServers;
@@ -4556,6 +4628,7 @@ export async function createApplicationServices({
     crm,
     projects,
     routineResults: routineResultRuntime,
+    velm,
     providerRuntimes,
     providerCredentials,
     messaging,

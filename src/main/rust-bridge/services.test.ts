@@ -43,7 +43,7 @@ import { parseCheckCustomAgent, parseDeleteCustomAgent, parseSaveCustomAgent } f
 import { parseGpuStatus } from "../local-model-servers/gpu-status";
 import { hostScanTargets } from "../local-model-servers/monitor";
 import { parsePrometheusText } from "../local-model-servers/prometheus-text";
-import { measureServer } from "../local-model-servers/server-measure";
+import { measureServerInTypeScript } from "../local-model-servers/server-measure";
 import { serverCredentials } from "../local-model-servers/server-read";
 import { LocalSkillLibrary } from "../local-skill-library";
 import { listManagedSkillsForChat, ManagedSkillService } from "../managed-skill-service";
@@ -602,7 +602,7 @@ async function measureScenario(p: P): Promise<unknown> {
         )
       : null;
     const reading: any = await Effect.runPromise(
-      measureServer(
+      measureServerInTypeScript(
         { baseUrl: target.baseUrl, credentials, gpuStatusUrl: target.gpuStatusUrl ?? null, gpuCredentials },
         {
           timeoutMs: p.options.timeoutMs ?? 2000,

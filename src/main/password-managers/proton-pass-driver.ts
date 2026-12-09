@@ -21,6 +21,7 @@ import {
   type VaultLogin,
   websiteMatchesOrigin,
 } from "../../backend/password-vault";
+import { rustCatalogSync, rustProtonRun } from "../rust-bridge/catalog";
 import { type PasswordManagerDriver, PasswordManagerError, passwordManagerFailure } from "./driver";
 import type { EncryptedRecordStore } from "./encrypted-record-store";
 import { type ExtraPasswordAnswer, openExtraPasswordPipe } from "./extra-password-pipe";
@@ -72,7 +73,7 @@ export type ProtonPassCliRunner = (
   },
 ) => Promise<ProtonPassCliResult>;
 
-const runProtonPassCli: ProtonPassCliRunner = (executable, args, options) => {
+const spawnProtonPassCli: ProtonPassCliRunner = (executable, args, options) => {
   const env: NodeJS.ProcessEnv = { PROTON_PASS_NO_UPDATE_CHECK: "1", PROTON_PASS_DISABLE_TELEMETRY: "1" };
   for (const name of [
     "HOME",
@@ -115,6 +116,13 @@ const runProtonPassCli: ProtonPassCliRunner = (executable, args, options) => {
   });
 };
 
+const runProtonPassCli: ProtonPassCliRunner = async (executable, args, options) => {
+  const routed = await rustProtonRun(executable, args, options).catch(() => {
+    throw new Error(sourceText("error.connector.protonPassFailed"));
+  });
+  return routed ?? spawnProtonPassCli(executable, args, options);
+};
+
 class ProtonPassFailure extends Error {
   readonly code: PasswordManagerErrorCode | null;
   constructor(message: string, code: PasswordManagerErrorCode | null = null) {
@@ -127,13 +135,21 @@ function fail(message: string, code: PasswordManagerErrorCode | null = null): Pa
   return new PasswordManagerError({ cause: new ProtonPassFailure(message, code) });
 }
 
-function cliFailure(result: ProtonPassCliResult): PasswordManagerError {
+export function cliFailure(result: ProtonPassCliResult): PasswordManagerError {
+  const routed = rustCatalogSync<{ code: PasswordManagerErrorCode | null }>("catalog:password.protonFailure", {
+    stdout: result.stdout,
+    stderr: result.stderr,
+  });
   const text = `${result.stdout}\n${result.stderr}`;
-  if (text.includes("not yet allowed to use our CLI"))
+  if (routed ? routed.value.code === "plan" : text.includes("not yet allowed to use our CLI"))
     return fail(sourceText("error.connector.protonPassPlanMissing"), "plan");
-  if (/invalid or expired personal access token|invalid, expired or has been deleted/iu.test(text))
+  if (
+    routed
+      ? routed.value.code === "expired"
+      : /invalid or expired personal access token|invalid, expired or has been deleted/iu.test(text)
+  )
     return fail(sourceText("error.connector.protonPassExpired"), "expired");
-  if (/incorrect extra password/iu.test(text))
+  if (routed ? routed.value.code === "extra-password" : /incorrect extra password/iu.test(text))
     return fail(sourceText("error.connector.protonPassExtraPassword"), "extra-password");
   return fail(sourceText("error.connector.protonPassFailed"));
 }
@@ -147,13 +163,17 @@ function failureOf(cause: unknown): ProtonPassFailure {
   );
 }
 
-function protonPassAccessKey(value: string): string | null {
+export function protonPassAccessKey(value: string): string | null {
+  const routed = rustCatalogSync<string | null>("catalog:password.protonAccessKey", { value });
+  if (routed) return routed.value;
   let key = value.trim();
   if (key.startsWith(`${TOKEN_VARIABLE}=`)) key = key.slice(TOKEN_VARIABLE.length + 1).trim();
   return /^pst_[^\s:]+::\S+$/u.test(key) ? key : null;
 }
 
-function vaultNames(output: string): string[] {
+export function vaultNames(output: string): string[] {
+  const routed = rustCatalogSync<string[]>("catalog:password.protonVaultNames", { output });
+  if (routed) return routed.value;
   return namesIn(JSON.parse(output));
 }
 
@@ -161,7 +181,9 @@ function sharedVaultFirst(names: readonly string[]): string[] {
   return [...names].sort((a, b) => Number(b === PROTON_PASS_SHARED_VAULT) - Number(a === PROTON_PASS_SHARED_VAULT));
 }
 
-function vaultShareIds(output: string): string[] {
+export function vaultShareIds(output: string): string[] {
+  const routed = rustCatalogSync<string[]>("catalog:password.protonShareIds", { output });
+  if (routed) return routed.value;
   return vaultsIn(JSON.parse(output)).flatMap((vault) =>
     typeof vault.share_id === "string" && PROTON_ID.test(vault.share_id) ? [vault.share_id] : [],
   );
@@ -187,7 +209,9 @@ function tokenIn(value: unknown): string | null {
   return isDynamicRecord(value) && typeof value.token === "string" ? protonPassAccessKey(value.token) : null;
 }
 
-function createdAccessKey(output: string): string | null {
+export function createdAccessKey(output: string): string | null {
+  const routed = rustCatalogSync<string | null>("catalog:password.protonCreatedKey", { output });
+  if (routed) return routed.value;
   try {
     const key = tokenIn(JSON.parse(output));
     if (key) return key;
@@ -208,7 +232,9 @@ const itemListSchema = Schema.Struct({
   ),
 });
 
-function isActive(state: unknown): boolean {
+export function isActive(state: unknown): boolean {
+  const routed = rustCatalogSync<boolean>("catalog:password.protonItemActive", { state });
+  if (routed) return routed.value;
   return (
     state === undefined || state === null || state === 1 || (typeof state === "string" && /^active$/iu.test(state))
   );
@@ -224,7 +250,7 @@ interface IndexedLogin {
   hasTotp: boolean;
 }
 
-function loginDetails(value: unknown): Pick<IndexedLogin, "username" | "urls" | "hasTotp"> {
+export function loginDetails(value: unknown): Pick<IndexedLogin, "username" | "urls" | "hasTotp"> {
   let username: string | null = null;
   let email: string | null = null;
   const urls: string[] = [];
@@ -249,7 +275,7 @@ function loginDetails(value: unknown): Pick<IndexedLogin, "username" | "urls" | 
   return { username: username ?? email, urls, hasTotp };
 }
 
-function loginPassword(node: unknown, depth = 0): string | null {
+export function loginPassword(node: unknown, depth = 0): string | null {
   if (depth > 8) return null;
   if (Array.isArray(node)) {
     for (const child of node) {
@@ -488,7 +514,10 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
           ? this.#agentCall(["item", "view", item, "--output", "json"]).pipe(
               Effect.flatMap((output) =>
                 Effect.try({
-                  try: () => loginPassword(JSON.parse(output)),
+                  try: () => {
+                    const routed = rustCatalogSync<string | null>("catalog:password.protonLoginPassword", { output });
+                    return routed ? routed.value : loginPassword(JSON.parse(output));
+                  },
                   catch: () => fail(sourceText("error.connector.protonPassFailed")),
                 }),
               ),
@@ -806,7 +835,12 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
             "json",
           ]);
           const details = yield* Effect.try({
-            try: () => loginDetails(JSON.parse(view)),
+            try: () => {
+              const routed = rustCatalogSync<ReturnType<typeof loginDetails>>("catalog:password.protonLoginDetails", {
+                output: view,
+              });
+              return routed ? routed.value : loginDetails(JSON.parse(view));
+            },
             catch: () => fail(sourceText("error.connector.protonPassFailed")),
           });
           logins.set(id, { shareId: item.share_id, itemId: item.id, modified, title: item.title ?? "", ...details });

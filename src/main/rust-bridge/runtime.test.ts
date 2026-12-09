@@ -220,4 +220,190 @@ describe("RustRuntime requests", () => {
       "runtime:stepLabels.stepLabel",
     ]);
   });
+  it("sends the display reference and attention calls", async () => {
+    const { rpc, calls } = fake(null);
+    const runtime = new RustRuntime(rpc);
+    await runtime.displayReferences.displayMessageReferences({ text: "hi @[a](agent:x)", agentNames: { x: "Ada" } });
+    await runtime.displayReferences.chatTagReferences("@[a](agent:x)");
+    await runtime.attention.planApprovalQuestion("1. do it");
+    await runtime.attention.commandText({ command: ["ls", "-la"] });
+    await runtime.attention.call("promptResolution", { questions: [], answers: {} });
+    expect(calls).toEqual([
+      {
+        method: "runtime:displayReferences.displayMessageReferences",
+        params: { text: "hi @[a](agent:x)", agentNames: { x: "Ada" } },
+      },
+      { method: "runtime:displayReferences.chatTagReferences", params: { text: "@[a](agent:x)" } },
+      { method: "runtime:attention.planApprovalQuestion", params: { planText: "1. do it" } },
+      { method: "runtime:attention.commandText", params: { params: { command: ["ls", "-la"] } } },
+      { method: "runtime:attention.promptResolution", params: { questions: [], answers: {} } },
+    ]);
+  });
+});
+
+describe("CODEBOT_RUST_RUNTIME parts", () => {
+  it("keeps turns opt-in", async () => {
+    const { rustRuntimeTurns } = await import("./runtime");
+    expect(rustRuntimeTurns({ CODEBOT_RUST_RUNTIME: "1" })).toBe(false);
+    expect(rustRuntimeTurns({})).toBe(false);
+    expect(rustRuntimeTurns({ CODEBOT_RUST_RUNTIME: "1, Turns" })).toBe(true);
+    expect(rustRuntimeEnabled({ CODEBOT_RUST_RUNTIME: "turns" })).toBe(true);
+    expect(rustRuntimeEnabled({ CODEBOT_RUST_RUNTIME: "0,plan" })).toBe(false);
+  });
+  it("lets the runtime own turns only with the part and an event stream", () => {
+    const { rpc } = fake();
+    const client = Object.assign(rpc as object, { status: "ready", onEvent: () => () => undefined }) as never;
+    expect(createRustRuntime(client, { CODEBOT_RUST_RUNTIME: "1" })?.ownsTurns).toBe(false);
+    expect(createRustRuntime(client, { CODEBOT_RUST_RUNTIME: "1,turns" })?.ownsTurns).toBe(true);
+    const silent = Object.assign(fake().rpc as object, { status: "ready" }) as never;
+    expect(createRustRuntime(silent, { CODEBOT_RUST_RUNTIME: "1,turns" })?.ownsTurns).toBe(false);
+  });
+  it("opens the sidecar's app database only with the data part, and again after a restart", async () => {
+    const app = { userData: "/profile", appVersion: "9.9.9" };
+    const off = fake({ enabled: true, path: "/profile/codebot.db" });
+    const offClient = Object.assign(off.rpc as object, { status: "ready", onEvent: () => () => undefined }) as never;
+    expect(createRustRuntime(offClient, { CODEBOT_RUST_RUNTIME: "1,turns" }, app)?.uses("data")).toBe(false);
+    await Promise.resolve();
+    expect(off.calls).toEqual([]);
+
+    const on = fake({ enabled: true, path: "/profile/codebot.db" });
+    let status: ((value: string) => void) | undefined;
+    const logged: string[] = [];
+    const client = Object.assign(on.rpc as object, {
+      status: "ready",
+      onEvent: () => () => undefined,
+      onStatus: (listener: (value: string) => void) => {
+        status = listener;
+      },
+    }) as never;
+    const logger = { info: (m: string) => logged.push(m), warn: (m: string) => logged.push(`warn: ${m}`) };
+    const runtime = createRustRuntime(client, { CODEBOT_RUST_RUNTIME: "1,data" }, { ...app, logger });
+    expect(runtime?.uses("data")).toBe(true);
+    await new Promise((done) => setTimeout(done, 0));
+    expect(on.calls).toEqual([{ method: "runtime:data.init", params: app }]);
+    expect(logged).toEqual(["The Rust runtime reads its data from /profile/codebot.db."]);
+    // A lost sidecar comes back empty: the database is opened again.
+    status?.("stopped");
+    status?.("ready");
+    await new Promise((done) => setTimeout(done, 0));
+    expect(on.calls.map((call) => call.method)).toEqual(["runtime:data.init", "runtime:data.init"]);
+
+    const refused = fake({ enabled: false, reason: "The sidecar has no app database." });
+    const refusedClient = Object.assign(refused.rpc as object, { status: "ready", onEvent: () => () => undefined });
+    const warned: string[] = [];
+    createRustRuntime(
+      refusedClient as never,
+      { CODEBOT_RUST_RUNTIME: "data" },
+      {
+        ...app,
+        logger: { info: () => undefined, warn: (m: string) => warned.push(m) },
+      },
+    );
+    await new Promise((done) => setTimeout(done, 0));
+    expect(warned).toEqual(["The Rust runtime keeps its data reads on the app. The sidecar has no app database."]);
+  });
+});
+
+describe("RustRuntime host ports", () => {
+  function wired() {
+    const { calls, rpc } = fake();
+    let emit: (event: string, payload: unknown) => void = () => undefined;
+    const runtime = new RustRuntime(rpc, {
+      onEvent(listener) {
+        emit = listener;
+        return () => undefined;
+      },
+    });
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+    return { calls, runtime, emit: (event: string, payload: unknown) => emit(event, payload), flush };
+  }
+
+  it("answers a port call of its scope with runtime:host.reply", async () => {
+    const { calls, runtime, emit, flush } = wired();
+    const seen: unknown[] = [];
+    runtime.serveHost("turns", async (call) => {
+      seen.push(call);
+      expect(runtime.servingHostCalls).toBe(1);
+      return { ok: call.args[0] };
+    });
+    emit("runtime:host.call", { id: 7, scope: "turns", ctx: "n1", name: "store.get", args: ["a"] });
+    await flush();
+    expect(seen).toHaveLength(1);
+    expect(runtime.servingHostCalls).toBe(0);
+    expect(calls).toEqual([{ method: "runtime:host.reply", params: { id: 7, result: { ok: "a" } } }]);
+  });
+
+  it("answers failures and unknown scopes with an error", async () => {
+    const { calls, runtime, emit, flush } = wired();
+    runtime.serveHost("turns", () => {
+      throw new Error("no such agent");
+    });
+    emit("runtime:host.call", { id: 1, scope: "turns", ctx: null, name: "store.get", args: [] });
+    emit("runtime:host.call", { id: 2, scope: "boot", ctx: null, name: "x.y", args: [] });
+    await flush();
+    expect(calls).toEqual([
+      { method: "runtime:host.reply", params: { id: 1, error: { message: "no such agent" } } },
+      { method: "runtime:host.reply", params: { id: 2, error: { message: "The app has no ports for scope boot." } } },
+    ]);
+  });
+
+  it("sends undefined answers as null and stops serving when asked", async () => {
+    const { calls, runtime, emit, flush } = wired();
+    const stop = runtime.serveHost("turns", () => undefined);
+    emit("runtime:host.call", { id: 3, scope: "turns", ctx: null, name: "hooks.emit", args: [] });
+    await flush();
+    stop();
+    emit("runtime:host.call", { id: 4, scope: "turns", ctx: null, name: "hooks.emit", args: [] });
+    await flush();
+    expect(calls.map((c) => c.params)).toEqual([
+      { id: 3, result: null },
+      { id: 4, error: { message: "The app has no ports for scope turns." } },
+    ]);
+  });
+
+  it("passes timer replies to turn listeners", () => {
+    const { runtime, emit } = wired();
+    const got: unknown[] = [];
+    const stop = runtime.onTurnsChanged((payload) => got.push(payload));
+    emit("runtime:turns.changed", { cause: "timer", reply: { status: "ok", result: null } });
+    stop();
+    emit("runtime:turns.changed", { cause: "timer" });
+    expect(got).toEqual([{ cause: "timer", reply: { status: "ok", result: null } }]);
+  });
+
+  it("passes drain timer replies to drain listeners only", () => {
+    const { runtime, emit } = wired();
+    const drained: unknown[] = [];
+    const turned: unknown[] = [];
+    const stopDrain = runtime.onDrainChanged((payload) => drained.push(payload));
+    runtime.onTurnsChanged((payload) => turned.push(payload));
+    const reply = { status: "ok", result: null, actions: [{ kind: "recoverOrphans", agentId: "a1" }] };
+    emit("runtime:drain.changed", { cause: "timer", reply });
+    // Not a drain change: dropped.
+    emit("runtime:drain.changed", { reply });
+    emit("runtime:drain.changed", null);
+    stopDrain();
+    emit("runtime:drain.changed", { cause: "timer", error: "late" });
+    expect(drained).toEqual([{ cause: "timer", reply }]);
+    expect(turned).toEqual([]);
+  });
+
+  it("names the engine methods", async () => {
+    const { calls, runtime } = wired();
+    await runtime.turns.init({ home: "/h", hasCheckFinish: true, hasStepDetail: false });
+    await runtime.turns.dropTurn("t", true);
+    await runtime.boot.call("recoverPersistedTurns", {});
+    await runtime.threads.call("rotatesSession", { agentId: "a" });
+    await runtime.drain.call("mayDrain", { agentId: "a" });
+    await runtime.drain.call("fireTimer", { handle: { $timer: 1 } });
+    expect(calls.map((c) => c.method)).toEqual([
+      "runtime:turns.init",
+      "runtime:turns.dropTurn",
+      "runtime:boot.recoverPersistedTurns",
+      "runtime:threads.rotatesSession",
+      "runtime:drain.mayDrain",
+      "runtime:drain.fireTimer",
+    ]);
+    expect(calls[1]?.params).toEqual({ turnId: "t", markEnded: true });
+  });
 });

@@ -11,7 +11,7 @@ import {
   encodeTeamProtocolV2Frame,
 } from "../../../packages/contracts/src/team-protocol/webrtc-framing";
 import { RustBridgeClient } from "./client";
-import { rustTeamEnabled, teamApi } from "./team";
+import { rustTeamEnabled, teamApi, teamHostApi } from "./team";
 
 const target = process.env.CARGO_TARGET_DIR ?? "";
 const binary = join(target, "debug", process.platform === "win32" ? "codebot-core.exe" : "codebot-core");
@@ -33,6 +33,31 @@ describe("rust team adapter", () => {
     });
     expect(await api.hashToken("a")).toBe("tok");
     expect(calls).toEqual([["team:auth.hashToken", { token: "a" }]]);
+  });
+
+  it("sends the host and store methods with their parameters", async () => {
+    const calls: Array<[string, unknown]> = [];
+    const api = teamHostApi({
+      request: ((method: string, params?: unknown) => {
+        calls.push([method, params]);
+        return Promise.resolve({ kind: "needBody" });
+      }) as RustBridgeClient["request"],
+    });
+    await api.open("/tmp/team.json", { appVersion: "1.2.3", servedCapabilities: ["installed-skills"] });
+    await api.request({ method: "POST", target: "/v1/auth/login", headers: { authorization: "Bearer x" } });
+    await api.store.createInvite("member", "a@b.test");
+    await api.store.createInvite("admin");
+    await api.store.updateMember("m1", { disabled: true });
+    expect(calls).toEqual([
+      [
+        "team:host.open",
+        { path: "/tmp/team.json", readOnly: false, appVersion: "1.2.3", servedCapabilities: ["installed-skills"] },
+      ],
+      ["team:host.request", { method: "POST", target: "/v1/auth/login", headers: { authorization: "Bearer x" } }],
+      ["team:store.createInvite", { role: "member", email: "a@b.test" }],
+      ["team:store.createInvite", { role: "admin" }],
+      ["team:store.updateMember", { memberId: "m1", disabled: true }],
+    ]);
   });
 
   it.skipIf(!built || process.platform === "win32")("answers like the TypeScript codec", async () => {

@@ -43,6 +43,11 @@ export function startRustMainDb(options: {
     db = createSyncRustDb({
       binary: resolveMainDbBinary(env),
       env: { CODEBOT_USER_DATA: options.userData, ...rustDbAreaEnv(env) },
+      // A helper that dies is restarted (db-sync.ts); this runs only when it died too often to go on.
+      onGone: () =>
+        options.logger?.warn(
+          "The Rust database helper stopped too often and is not restarted any more: calls of the Rust database areas fail until the app restarts.",
+        ),
     });
     db.call("db:init", { userData: options.userData, appVersion: options.appVersion });
   } catch (error) {

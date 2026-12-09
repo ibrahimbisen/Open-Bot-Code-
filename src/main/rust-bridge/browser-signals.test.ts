@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   NotifyMap,
@@ -6,6 +7,7 @@ import {
   RustTabSignals,
   rustTabHeld,
 } from "../../backend/browser-rust-signals";
+import { RustBrowserHost } from "./browser";
 import { rustBrowserLaunchParams, startRustBrowserSignals } from "./browser-signals";
 
 const OK = { ok: true } as const;
@@ -178,8 +180,89 @@ describe("flag off", () => {
     expect(await startRustBrowserSignals({ env: { CODEBOT_RUST_BROWSER: "1" }, profile: "/x", host })).toBeInstanceOf(
       RustTabSignals,
     );
-    const params = rustBrowserLaunchParams({ profile: "/p", languages: ["de"], systemVersion: "14.1" });
-    expect(params).toEqual({ profile: "/p", headless: true, languages: ["de"], systemVersion: "14.1" });
+    const params = rustBrowserLaunchParams({ env: {}, profile: "/p", languages: ["de"], systemVersion: "14.1" });
+    expect(params).toEqual({
+      profile: "/p",
+      headless: true,
+      chromeRoot: join("/", "chrome-for-testing"),
+      systemChrome: true,
+      download: true,
+      languages: ["de"],
+      systemVersion: "14.1",
+    });
     expect("idleCloseMs" in params || "sleep" in params).toBe(false);
+  });
+});
+
+describe("which browser the host starts", () => {
+  const profile = join("/data", "CodeBot", "codebot-rust-browser");
+
+  it("looks for the pinned Chrome next to the profile, then an installed browser, then downloads", () => {
+    const params = rustBrowserLaunchParams({ env: {}, profile });
+    expect(params.chromeRoot).toBe(join("/data", "CodeBot", "chrome-for-testing"));
+    expect(params.systemChrome).toBe(true);
+    expect(params.download).toBe(true);
+    expect(params.chromePath).toBeUndefined();
+  });
+
+  it("takes the folder from the option, and the environment wins over both", () => {
+    expect(rustBrowserLaunchParams({ env: {}, profile, chromeRoot: "/opt/chrome" }).chromeRoot).toBe("/opt/chrome");
+    expect(
+      rustBrowserLaunchParams({ env: { CODEBOT_CHROME_ROOT: " /env/chrome " }, profile, chromeRoot: "/opt/chrome" })
+        .chromeRoot,
+    ).toBe("/env/chrome");
+  });
+
+  it("answers the HTTP sign-in of sites only where this browser shows the pages", () => {
+    expect(rustBrowserLaunchParams({ env: {}, profile }).siteSignIn).toBeUndefined();
+    expect(rustBrowserLaunchParams({ env: { CODEBOT_RUST_BROWSER: "1" }, profile }).siteSignIn).toBeUndefined();
+    expect(
+      rustBrowserLaunchParams({ env: { CODEBOT_RUST_BROWSER: "1", CODEBOT_RUST_BROWSER_PAGES: "1" }, profile })
+        .siteSignIn,
+    ).toBe(true);
+  });
+
+  it("CODEBOT_CHROME_PATH names the program, CODEBOT_CHROME_DOWNLOAD=0 stops the download", () => {
+    expect(rustBrowserLaunchParams({ env: { CODEBOT_CHROME_PATH: "/usr/bin/chromium" }, profile }).chromePath).toBe(
+      "/usr/bin/chromium",
+    );
+    expect(rustBrowserLaunchParams({ env: { CODEBOT_CHROME_PATH: "  " }, profile }).chromePath).toBeUndefined();
+    for (const off of ["0", "false", "OFF", " off "])
+      expect(rustBrowserLaunchParams({ env: { CODEBOT_CHROME_DOWNLOAD: off }, profile }).download).toBe(false);
+    for (const on of ["1", "true", ""])
+      expect(rustBrowserLaunchParams({ env: { CODEBOT_CHROME_DOWNLOAD: on }, profile }).download).toBe(true);
+  });
+
+  it("the host gets these parameters when it is started, and the flag off starts nothing", async () => {
+    const launched: unknown[] = [];
+    const real = RustBrowserHost.prototype.launch;
+    RustBrowserHost.prototype.launch = (params) => {
+      launched.push(params);
+      return Promise.reject(new Error("stop here"));
+    };
+    try {
+      const errors: string[] = [];
+      expect(
+        await startRustBrowserSignals({
+          env: { CODEBOT_RUST_BROWSER: "1", CODEBOT_CHROME_DOWNLOAD: "0" },
+          profile,
+          onError: (what) => errors.push(what),
+        }),
+      ).toBeNull();
+      expect(errors).toEqual(["launch"]);
+      expect(launched).toEqual([
+        {
+          profile,
+          headless: true,
+          chromeRoot: join("/data", "CodeBot", "chrome-for-testing"),
+          systemChrome: true,
+          download: false,
+        },
+      ]);
+      await startRustBrowserSignals({ env: {}, profile });
+      expect(launched).toHaveLength(1);
+    } finally {
+      RustBrowserHost.prototype.launch = real;
+    }
   });
 });

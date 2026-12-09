@@ -25,6 +25,59 @@ export function buildContentSecurityPolicy(
   ].join("; ");
 }
 
+/** Where the app serves the Velm web bundle on its own origin (`scripts/stage-velm-web.ts`, flag CODEBOT_VELM). */
+export const VELM_PAGE_PREFIX = "/velm/";
+
+/**
+ * The policy of the Velm pages (the Velm iframe in the main window, `/velm/*.html`). Only these pages may reach
+ * velmd's API on this computer (`http://127.0.0.1:<port>`): the app's own policy keeps plain HTTP to this computer
+ * closed. It is the Velm pages' own policy (their meta tag) with the network narrowed to this computer, plus
+ * `frame-ancestors`, which a meta tag cannot give: only the app's own pages may frame them.
+ */
+export function buildVelmContentSecurityPolicy(): string {
+  return [
+    "default-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self'",
+    "connect-src 'self' blob: data: http://127.0.0.1:* http://localhost:*",
+    "frame-src 'self'",
+    "frame-ancestors 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join("; ");
+}
+
+/** True for a document of the Velm bundle: a path under `/velm/` of a trusted app URL (the caller checks trust). */
+export function isVelmPageUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  try {
+    return new URL(url).pathname.startsWith(VELM_PAGE_PREFIX);
+  } catch {
+    return false;
+  }
+}
+
+export interface PolicyTarget {
+  readonly url: string;
+  /** Electron's `resourceType` of the response (`mainFrame`, `subFrame`, `script`, ...). */
+  readonly resourceType: string;
+}
+
+/**
+ * The policy a response of the app's own origin gets: the app's policy for the window itself, the Velm policy for a
+ * Velm page in a frame, and none for anything else (scripts, styles and other files have no policy of their own). A
+ * Velm page that some navigation put in a window itself gets the app's policy, which keeps loopback HTTP closed.
+ */
+export function policyFor(target: PolicyTarget, appPolicy: string, isTrusted: (url: string) => boolean): string | null {
+  if (!isTrusted(target.url)) return null;
+  if (target.resourceType === "mainFrame") return appPolicy;
+  if (target.resourceType === "subFrame" && isVelmPageUrl(target.url)) return buildVelmContentSecurityPolicy();
+  return null;
+}
+
 export function readSelfHostedSignalOrigin(
   authApiUrl: string | undefined,
   signalUrl: string | undefined,

@@ -52,6 +52,7 @@ import type { ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import { handler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
+import { connectDirect, probeDirect } from "./messaging-direct-results";
 import {
   parseAddMessagingOrchestratorInput,
   parseAddTelegramOrchestratorInput,
@@ -62,6 +63,7 @@ import {
   parseHostMessagingPlatformInput,
   parseHostMessagingWorkspaceInput,
   parseHostSetMessagingEnabledInput,
+  parseMessagingDirectInput,
   parseMessagingWorkspaceInput,
   parseRemoveWhatsAppSenderInput,
   parseSetDiscordAccessInput,
@@ -91,6 +93,9 @@ interface MessagingIpcDependencies {
     | "connectTelegramChat"
     | "disconnectTelegramChat"
     | "addTelegramOrchestrator"
+    | "directModeAvailable"
+    | "probeDirect"
+    | "connectDirect"
     | "discordAccess"
     | "listDiscordRoles"
     | "setDiscordAccess"
@@ -255,6 +260,9 @@ export function messagingIpcHandlers({
       addTelegramOrchestrator: payloadHandler(parseAddTelegramOrchestratorInput, (input) =>
         runCauseEffect(messaging.addTelegramOrchestrator(input)),
       ),
+      getDirectMode: handler(() => ({ available: messaging.directModeAvailable() })),
+      probeDirect: payloadHandler(parseMessagingDirectInput, (input) => probeDirect(messaging, input)),
+      connectDirect: payloadHandler(parseMessagingDirectInput, (input) => connectDirect(messaging, input)),
       getWhatsAppOverview: handler(() => messaging.whatsappOverview()),
       startWhatsAppLink: payloadHandler(parseStartWhatsAppLinkInput, (input) =>
         runCauseEffect(messaging.startWhatsAppLink(input)),

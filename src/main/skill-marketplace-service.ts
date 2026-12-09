@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { MANAGED_SKILL_FOLDERS } from "@codebot/contracts/agent-providers";
 import { INPUT_LIMITS } from "@codebot/contracts/input-limits";
@@ -42,6 +43,13 @@ import type { CentralAuthManager } from "./central-auth-manager";
 import type { GithubSkillSourceReader } from "./github-skill-source";
 import { type LocalSkillLibrary, quotedSkillMarkdown } from "./local-skill-library";
 import { listManagedSkillsForChat, MANAGED_SKILL_SLUGS } from "./managed-skill-service";
+import {
+  rustServicesClient,
+  type ServicesSource,
+  type SkillServicesApi,
+  skillFolderProvider,
+  tryRustServices,
+} from "./rust-bridge/services";
 import { listFolderSkills, listHomeFolderSkills } from "./skill-folder-discovery";
 import {
   archiveDirectory,
@@ -98,7 +106,18 @@ export class SkillMarketplaceService {
       Effect.void,
     readonly localLibrary?: LocalSkillLibrary,
     private readonly github?: GithubSkillSourceReader,
+    private readonly rust: ServicesSource = rustServicesClient,
   ) {}
+
+  /**
+   * With CODEBOT_RUST_SERVICES the lock and skill folder work runs in Rust (crate codebot-services): `{ value }` is
+   * its result. Undefined when the flag is off or Rust did not run the call; the TypeScript code below runs then.
+   */
+  #viaRust<A>(
+    run: (rust: SkillServicesApi) => Promise<A>,
+  ): Effect.Effect<{ readonly value: A } | undefined, SkillMarketplaceFailure> {
+    return tryRustServices(this.rust, (rust) => skillIO(() => run(rust)));
+  }
 
   readGithub(link: string): Effect.Effect<GithubSkillSource, SkillMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<GithubSkillSource, SkillMarketplaceFailure> {
@@ -211,6 +230,18 @@ export class SkillMarketplaceService {
   listInstalled(agentId: string): Effect.Effect<InstalledSkill[], SkillMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<InstalledSkill[], SkillMarketplaceFailure> {
       const agent = yield* skillSync(() => this.requireAgent(agentId));
+      const versionIds = yield* this.#viaRust((rust) => rust.versionIds(agent.workspacePath));
+      if (versionIds) {
+        const available = new Map<string, number>();
+        for (const skillId of new Set(versionIds.value)) {
+          const newest = yield* Effect.result(this.#availableVersion(skillId));
+          if (Result.isSuccess(newest)) available.set(skillId, newest.success);
+        }
+        const listed = yield* this.#viaRust((rust) =>
+          rust.listInstalled(agent.workspacePath, skillFolderProvider(agent.provider), Object.fromEntries(available)),
+        );
+        if (listed) return listed.value;
+      }
       const lock = yield* readLock(agent.workspacePath);
       const installed: InstalledSkill[] = [];
       for (const entry of Object.values(lock.skills)) {
@@ -237,6 +268,8 @@ export class SkillMarketplaceService {
   lockedSkillIds(agentId: string): Effect.Effect<string[], SkillMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<string[], SkillMarketplaceFailure> {
       const agent = yield* skillSync(() => this.requireAgent(agentId));
+      const rust = yield* this.#viaRust((api) => api.lockedIds(agent.workspacePath));
+      if (rust) return rust.value;
       return Object.keys((yield* readLock(agent.workspacePath)).skills);
     });
   }
@@ -244,6 +277,8 @@ export class SkillMarketplaceService {
   installedRevision(agentId: string, skillId: string): Effect.Effect<number | null, SkillMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<number | null, SkillMarketplaceFailure> {
       const agent = yield* skillSync(() => this.requireAgent(agentId));
+      const rust = yield* this.#viaRust((api) => api.installedRevision(agent.workspacePath, skillId));
+      if (rust) return rust.value;
       return (yield* readLock(agent.workspacePath)).skills[skillId]?.version ?? null;
     });
   }
@@ -260,6 +295,15 @@ export class SkillMarketplaceService {
   ): Effect.Effect<InstalledSkill[], SkillMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<InstalledSkill[], SkillMarketplaceFailure> {
       const agent = yield* skillSync(() => this.requireAgent(agentId));
+      const rust = yield* this.#viaRust((api) =>
+        api.listForChatTags(
+          agent.workspacePath,
+          skillFolderProvider(agent.provider),
+          homedir(),
+          options.problems === true,
+        ),
+      );
+      if (rust) return rust.value;
       const lock = yield* readLock(agent.workspacePath);
       const installed: InstalledSkill[] = yield* listManagedSkillsForChat(agent).pipe(toSkillMarketplaceFailure);
       const parents = new Set(Object.values(lock.skills).map((entry) => entry.slug));
@@ -473,6 +517,43 @@ export class SkillMarketplaceService {
     replaceModified = false,
   ): Effect.Effect<InstalledSkill, SkillMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<InstalledSkill, SkillMarketplaceFailure> {
+      const rust = yield* this.#viaRust((api) =>
+        api.install({
+          workspace: agent.workspacePath,
+          detail,
+          bundle,
+          replaceModified,
+          ...(this.localLibrary ? { libraryRoot: this.localLibrary.root } : {}),
+          limit: INPUT_LIMITS.agentSkills,
+        }),
+      );
+      const { skill, receiptId } = rust
+        ? rust.value
+        : yield* this.writeResolvedFilesEffect(agent, detail, bundle, replaceModified);
+      if (!detail.id.startsWith("local-skill-") && !isGithubSkillId(detail.id))
+        yield* this.auth
+          .requestAuthorized(
+            `/v1/skills/${encodeURIComponent(detail.id)}/install`,
+            { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ receiptId }) },
+            decodeInstalledReceipt,
+          )
+          .pipe(Effect.catchTag("CentralAuthOperationError", () => Effect.void));
+      yield* this.refreshAgentRuntime(agent.id).pipe(toSkillMarketplaceFailure);
+      return skill;
+    });
+  }
+
+  /** The file part of an install: checks, skill folders and the lock. The receipt and the refresh come after it. */
+  private writeResolvedFilesEffect(
+    agent: AgentSummary,
+    detail: MarketplaceSkillDetail,
+    bundle: Uint8Array,
+    replaceModified: boolean,
+  ): Effect.Effect<{ skill: InstalledSkill; receiptId: string }, SkillMarketplaceFailure> {
+    return Effect.gen({ self: this }, function* (): Effect.fn.Return<
+      { skill: InstalledSkill; receiptId: string },
+      SkillMarketplaceFailure
+    > {
       if (sha256(bundle) !== detail.bundleSha256)
         return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.bundleMismatch")) });
       const archive = yield* skillSync(() => inspectArchive(bundle));
@@ -565,16 +646,7 @@ export class SkillMarketplaceService {
       if (replacedId) delete lock.skills[replacedId];
       lock.skills[detail.id] = entry;
       yield* writeLock(agent.workspacePath, lock);
-      if (!detail.id.startsWith("local-skill-") && !isGithubSkillId(detail.id))
-        yield* this.auth
-          .requestAuthorized(
-            `/v1/skills/${encodeURIComponent(detail.id)}/install`,
-            { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ receiptId }) },
-            decodeInstalledReceipt,
-          )
-          .pipe(Effect.catchTag("CentralAuthOperationError", () => Effect.void));
-      yield* this.refreshAgentRuntime(agent.id).pipe(toSkillMarketplaceFailure);
-      return toInstalledSkill(entry, detail.version, "installed", entry.description);
+      return { skill: toInstalledSkill(entry, detail.version, "installed", entry.description), receiptId };
     });
   }
 
@@ -584,6 +656,13 @@ export class SkillMarketplaceService {
   private removeInstalledEffect(input: UninstallSkillInput): Effect.Effect<void, SkillMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<void, SkillMarketplaceFailure> {
       const agent = yield* skillSync(() => this.requireAgent(input.agentId));
+      const rust = yield* this.#viaRust((api) =>
+        api.uninstall(agent.workspacePath, input.skillId, input.removeModified === true),
+      );
+      if (rust) {
+        if (rust.value) yield* this.refreshAgentRuntime(input.agentId).pipe(toSkillMarketplaceFailure);
+        return;
+      }
       const lock = yield* readLock(agent.workspacePath);
       const entry = lock.skills[input.skillId];
       if (!entry) return;
@@ -605,6 +684,11 @@ export class SkillMarketplaceService {
   private changeEnabledEffect(input: SetEnabledSkillInput): Effect.Effect<InstalledSkill, SkillMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<InstalledSkill, SkillMarketplaceFailure> {
       const agent = yield* skillSync(() => this.requireAgent(input.agentId));
+      const rust = yield* this.#viaRust((api) => api.setEnabled(agent.workspacePath, input.skillId, input.enabled));
+      if (rust) {
+        if (rust.value.changed) yield* this.refreshAgentRuntime(input.agentId).pipe(toSkillMarketplaceFailure);
+        return rust.value.skill;
+      }
       const lock = yield* readLock(agent.workspacePath);
       const entry = lock.skills[input.skillId];
       if (!entry) return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.notFound")) });

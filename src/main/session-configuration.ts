@@ -10,7 +10,13 @@ import type { MailboxStore } from "../backend/mailbox-store";
 import { applicationContentType } from "./application-content-type";
 import { attachmentCorsHeaders, attachmentDocumentHeaders, chatVisualResponse } from "./chat-visual-protocol";
 import { inlineContentDisposition } from "./content-disposition";
-import { buildContentSecurityPolicy, readSelfHostedSignalOrigin } from "./content-security-policy";
+import {
+  buildContentSecurityPolicy,
+  buildVelmContentSecurityPolicy,
+  isVelmPageUrl,
+  policyFor,
+  readSelfHostedSignalOrigin,
+} from "./content-security-policy";
 import { isExplorerFileRequest } from "./explorer/explorer-protocol";
 import { filePreviewPages } from "./file-preview-pages";
 import { bytesResponse, fileResponse } from "./file-response";
@@ -29,14 +35,15 @@ export function configureContentSecurityPolicy(): void {
   );
 
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    if (details.resourceType !== "mainFrame" || !isTrustedRendererUrl(details.url)) {
+    const chosen = policyFor(details, policy, isTrustedRendererUrl);
+    if (chosen === null) {
       callback(details.responseHeaders === undefined ? {} : { responseHeaders: details.responseHeaders });
       return;
     }
     callback({
       responseHeaders: {
         ...details.responseHeaders,
-        "Content-Security-Policy": [policy],
+        "Content-Security-Policy": [chosen],
       },
     });
   });
@@ -265,11 +272,16 @@ export function configureApplicationProtocol(): void {
       if (candidate.startsWith("..") || isAbsolute(candidate)) {
         return new Response("Not found", { status: 404 });
       }
+      const contentType = applicationContentType(filePath);
       return new Response(await readFile(filePath), {
         headers: {
-          "Content-Type": applicationContentType(filePath),
+          "Content-Type": contentType,
           "Cache-Control": "no-store",
           "X-Content-Type-Options": "nosniff",
+          // The Velm pages carry their own policy in the response too, in case no header hook sees this scheme.
+          ...(contentType.startsWith("text/html") && isVelmPageUrl(request.url)
+            ? { "Content-Security-Policy": buildVelmContentSecurityPolicy() }
+            : {}),
         },
       });
     } catch {

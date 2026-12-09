@@ -32,45 +32,79 @@ export interface HandlerGuards {
   readonly decode?: PayloadDecoder<unknown>;
 }
 
+/** What a bound handler does with one call that passed the trusted-renderer check: its own checks, then its work. */
+type HandlerCall = (event: IpcMainInvokeEvent, payload: unknown) => unknown;
+
 const handlerGuardTable = new WeakMap<object, HandlerGuards>();
+const handlerCallTable = new WeakMap<object, HandlerCall>();
 
 export function handlerGuards(bound: unknown): HandlerGuards | undefined {
   return typeof bound === "function" ? handlerGuardTable.get(bound) : undefined;
 }
 
-function withGuards<Bound extends UntypedHandler>(bound: Bound, guards: HandlerGuards): Bound {
-  handlerGuardTable.set(bound, guards);
+function described<Bound extends UntypedHandler>(bound: Bound, call: HandlerCall, guards?: HandlerGuards): Bound {
+  handlerCallTable.set(bound, call);
+  if (guards) handlerGuardTable.set(bound, guards);
   return bound;
+}
+
+const passPayload: PayloadDecoder<unknown> = (value) => value;
+
+/**
+ * A handler that gives each call to `route` first: the calls that pass the trusted-renderer check, each with
+ * `fallback`, which runs `original` for that call (its own sender check, decoder and work). For the Rust bridge,
+ * which answers some groups in Rust and keeps the TypeScript handler as the fallback. `undefined` when `original` was
+ * not made by the functions of this module.
+ */
+export function routedHandler(
+  original: unknown,
+  route: (event: IpcMainInvokeEvent, payload: unknown, fallback: () => unknown) => unknown,
+): UntypedHandler | undefined {
+  const call = typeof original === "function" ? handlerCallTable.get(original) : undefined;
+  if (!call) return undefined;
+  const routed: UntypedHandler = (channel) =>
+    handleTrustedWithEvent(channel, passPayload, (event, payload) => route(event, payload, () => call(event, payload)));
+  return described(routed, call, handlerGuards(original));
 }
 
 export function handler<Handler extends () => unknown>(
   implementation: Handler & TakesNoArguments<Handler>,
 ): BoundHandler<undefined, Awaited<ReturnType<Handler>>> {
-  return (channel) => handleTrusted(channel, implementation);
+  return described(
+    (channel) => handleTrusted(channel, implementation),
+    () => implementation(),
+  );
 }
 
 export function payloadHandler<Payload, Result>(
   decode: PayloadDecoder<Payload>,
   implementation: (payload: Payload) => Result,
 ): BoundHandler<Payload, Awaited<Result>> {
-  return withGuards((channel) => handleTrusted(channel, decode, implementation), {
-    decode: (value) => decode(value),
-  });
+  return described(
+    (channel) => handleTrusted(channel, decode, implementation),
+    (_event, payload) => implementation(decode(payload)),
+    { decode: (value) => decode(value) },
+  );
 }
 
 export function eventHandler<Handler extends (event: IpcMainInvokeEvent) => unknown>(
   implementation: Handler & TakesEventOnly<Handler>,
 ): BoundHandler<undefined, Awaited<ReturnType<Handler>>> {
-  return (channel) => handleTrustedWithEvent(channel, implementation);
+  return described(
+    (channel) => handleTrustedWithEvent(channel, implementation),
+    (event) => implementation(event),
+  );
 }
 
 export function eventPayloadHandler<Payload, Result>(
   decode: PayloadDecoder<Payload>,
   implementation: (event: IpcMainInvokeEvent, payload: Payload) => Result,
 ): BoundHandler<Payload, Awaited<Result>> {
-  return withGuards((channel) => handleTrustedWithEvent(channel, decode, implementation), {
-    decode: (value) => decode(value),
-  });
+  return described(
+    (channel) => handleTrustedWithEvent(channel, decode, implementation),
+    (event, payload) => implementation(event, decode(payload)),
+    { decode: (value) => decode(value) },
+  );
 }
 
 export function authorizedHandler<Payload, Result>(
@@ -78,10 +112,14 @@ export function authorizedHandler<Payload, Result>(
   decode: PayloadDecoder<Payload>,
   implementation: (event: IpcMainInvokeEvent, payload: Payload) => Result,
 ): BoundHandler<Payload, Awaited<Result>> {
-  return withGuards((channel) => handleTrustedWithEvent(channel, authorize, decode, implementation), {
-    authorize,
-    decode: (value) => decode(value),
-  });
+  return described(
+    (channel) => handleTrustedWithEvent(channel, authorize, decode, implementation),
+    (event, payload) => {
+      authorize(event);
+      return implementation(event, decode(payload));
+    },
+    { authorize, decode: (value) => decode(value) },
+  );
 }
 
 type RequestKeys<Group extends IpcEndpointGroup> = {

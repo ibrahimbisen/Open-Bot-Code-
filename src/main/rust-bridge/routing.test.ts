@@ -4,7 +4,7 @@ import { IPC_ENDPOINTS } from "@codebot/contracts/ipc";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { authorizedHandler, payloadHandler } from "../ipc/define-ipc-group";
 import { type RustBridgeClient, RustBridgeRpcError, RustBridgeUnavailableError } from "./client";
-import { routeGroupToRust, startRustBridge, stopRustBridge } from "./index";
+import { routeGroupToRust, SERVICE_ROUTED_GROUPS, startRustBridge, stopRustBridge } from "./index";
 
 const { registrations } = vi.hoisted(() => ({
   registrations: new Map<string, (event: unknown, payload: unknown) => unknown>(),
@@ -63,6 +63,20 @@ describe("routeGroupToRust", () => {
     expect(routeGroupToRust("app", handlers)).toBe(handlers);
   });
 
+  it("leaves the groups that reach Rust inside their service to that service", () => {
+    expect([...SERVICE_ROUTED_GROUPS].sort()).toEqual(["explorer", "localServers", "velm"]);
+    const previous = { ...process.env };
+    Object.assign(process.env, { CODEBOT_RUST_CORE: "1", CODEBOT_RUST_GROUPS: "explorer,velm,localServers" });
+    try {
+      for (const group of SERVICE_ROUTED_GROUPS) {
+        const handlers = { list: () => {} };
+        expect(routeGroupToRust(group, handlers), group).toBe(handlers);
+      }
+    } finally {
+      process.env = previous;
+    }
+  });
+
   it("runs the authorize check and decoder before Rust, and sends to Rust", async () => {
     const authorize = vi.fn();
     const decode = vi.fn((value: unknown) => value);
@@ -100,7 +114,8 @@ describe("routeGroupToRust", () => {
         () => "ts",
       ),
     });
-    await expect(registrations.get(channel)?.(UNTRUSTED, {})).rejects.toThrow("untrusted");
+    // The trusted wrapper refuses before anything else runs (Electron answers a thrown error as a rejection).
+    await expect(async () => registrations.get(channel)?.(UNTRUSTED, {})).rejects.toThrow("untrusted");
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -172,8 +187,9 @@ describe("rustRuntimeForApp", () => {
   it("starts the sidecar and sends runtime calls to it when both flags are on", async () => {
     const { rustRuntimeForApp } = await import("./index");
     const request = vi.fn(async () => null);
+    const client = { status: "ready", start: async () => {}, stop: async () => {}, request };
     // biome-ignore lint/nursery/noUnsafeTypeAssertion: A fake client with the three members the bridge uses.
-    const fake = { status: "ready", start: async () => {}, stop: async () => {}, request } as unknown as RustBridgeClient;
+    const fake = client as unknown as RustBridgeClient;
     const env = { CODEBOT_RUST_CORE: "1", CODEBOT_RUST_RUNTIME: "1", CODEBOT_RUST_CORE_BIN: "/x" };
     const runtime = await rustRuntimeForApp({ env, createClient: () => fake });
     expect(runtime).not.toBeNull();
@@ -201,8 +217,9 @@ describe("stopRustBridge", () => {
 
   it("stops a started sidecar", async () => {
     const stop = vi.fn(async () => {});
+    const client = { status: "ready", start: async () => {}, stop, request: async () => null };
     // biome-ignore lint/nursery/noUnsafeTypeAssertion: test double for the client
-    const fake = { status: "ready", start: async () => {}, stop, request: async () => null } as unknown as RustBridgeClient;
+    const fake = client as unknown as RustBridgeClient;
     await startRustBridge({ env: { CODEBOT_RUST_CORE: "1", CODEBOT_RUST_CORE_BIN: "/x" }, createClient: () => fake });
     await stopRustBridge();
     expect(stop).toHaveBeenCalledOnce();

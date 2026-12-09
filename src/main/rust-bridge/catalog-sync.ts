@@ -1,0 +1,148 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: replies are JSON lines from the Rust catalog helper; callers name the shape.
+// biome-ignore-all lint/plugin: the request method is generic JSON in and out.
+import { existsSync } from "node:fs";
+import { Worker } from "node:worker_threads";
+import { RustBridgeRpcError, RustBridgeTimeoutError, RustBridgeUnavailableError } from "./client";
+
+const BUFFER_BYTES = 16 * 1024 * 1024;
+const HEADER_BYTES = 8;
+const TOO_LARGE = "The catalog reply is too large.";
+
+const WORKER_SOURCE = `
+const { parentPort, workerData } = require("node:worker_threads");
+const { spawn } = require("node:child_process");
+const { createInterface } = require("node:readline");
+const control = new Int32Array(workerData.shared, 0, 2);
+const data = new Uint8Array(workerData.shared, ${HEADER_BYTES});
+function reply(text) {
+  let bytes = Buffer.from(text);
+  if (bytes.length > data.length) {
+    bytes = Buffer.from(JSON.stringify({ unavailable: ${JSON.stringify(TOO_LARGE)} }));
+  }
+  data.set(bytes);
+  Atomics.store(control, 1, bytes.length);
+  Atomics.store(control, 0, 1);
+  Atomics.notify(control, 0);
+}
+let waiting = null;
+let dead = null;
+const child = spawn(workerData.binary, [], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true, env: process.env });
+child.stdin.on("error", () => {});
+createInterface({ input: child.stdout }).on("line", (line) => {
+  let message;
+  try { message = JSON.parse(line); } catch { return; }
+  if (message.id === undefined || message.id === null || message.id !== waiting) return;
+  waiting = null;
+  reply(line);
+});
+const fail = (why) => () => {
+  dead = why;
+  if (waiting !== null) { waiting = null; reply(JSON.stringify({ unavailable: why })); }
+};
+child.once("exit", fail("The catalog helper stopped."));
+child.once("error", fail("The catalog helper could not start."));
+parentPort.on("message", (message) => {
+  if (message.stop) { child.stdin.end(); child.kill(); process.exit(0); }
+  if (dead) { reply(JSON.stringify({ unavailable: dead })); return; }
+  waiting = message.id;
+  child.stdin.write(JSON.stringify(message) + "\\n");
+});
+`;
+
+export interface SyncCatalog {
+  call(method: string, params: unknown): unknown;
+  close(): void;
+}
+
+export interface SyncCatalogOptions {
+  binary: string;
+  timeoutMs?: number;
+}
+
+export function createSyncCatalog(options: SyncCatalogOptions): SyncCatalog {
+  const shared = new SharedArrayBuffer(HEADER_BYTES + BUFFER_BYTES);
+  const control = new Int32Array(shared, 0, 2);
+  const data = new Uint8Array(shared, HEADER_BYTES);
+  const worker = new Worker(WORKER_SOURCE, { eval: true, workerData: { shared, binary: options.binary } });
+  worker.unref();
+  const timeoutMs = options.timeoutMs ?? 60_000;
+  let nextId = 1;
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    worker.postMessage({ stop: true });
+  };
+  return {
+    call(method, params) {
+      if (closed) throw new RustBridgeUnavailableError("The catalog helper is closed.");
+      Atomics.store(control, 0, 0);
+      worker.postMessage({ id: nextId++, method, params: params ?? null });
+      if (Atomics.wait(control, 0, 0, timeoutMs) === "timed-out") {
+        close();
+        throw new RustBridgeTimeoutError(`${method} took longer than ${timeoutMs} ms.`);
+      }
+      const reply = JSON.parse(Buffer.from(data.subarray(0, Atomics.load(control, 1))).toString("utf8")) as {
+        result?: unknown;
+        error?: { code: number; message: string; data?: unknown };
+        unavailable?: string;
+      };
+      if (reply.unavailable !== undefined) {
+        if (reply.unavailable !== TOO_LARGE) close();
+        throw new RustBridgeUnavailableError(reply.unavailable);
+      }
+      if (reply.error) throw new RustBridgeRpcError(reply.error.code, reply.error.message, reply.error.data);
+      return reply.result;
+    },
+    close,
+  };
+}
+
+const MAX_HELPER_FAILURES = 3;
+const MISSING_RETRY_MS = 30_000;
+let sharedSync: SyncCatalog | null = null;
+let helperFailures = 0;
+let missingUntil = 0;
+
+export function sharedSyncCatalog(binary: () => string): SyncCatalog | null {
+  if (sharedSync) return sharedSync;
+  if (helperFailures >= MAX_HELPER_FAILURES || Date.now() < missingUntil) return null;
+  const path = binary();
+  if (!existsSync(path)) {
+    missingUntil = Date.now() + MISSING_RETRY_MS;
+    return null;
+  }
+  const created = createSyncCatalog({ binary: path });
+  const forget = () => {
+    if (sharedSync === wrapped) sharedSync = null;
+  };
+  const wrapped: SyncCatalog = {
+    call(method, params) {
+      try {
+        return created.call(method, params);
+      } catch (error) {
+        const lost =
+          error instanceof RustBridgeTimeoutError ||
+          (error instanceof RustBridgeUnavailableError && error.message !== TOO_LARGE);
+        if (lost) {
+          helperFailures += 1;
+          forget();
+        }
+        throw error;
+      }
+    },
+    close() {
+      forget();
+      created.close();
+    },
+  };
+  sharedSync = wrapped;
+  return wrapped;
+}
+
+export function closeSharedSyncCatalog(): void {
+  sharedSync?.close();
+  sharedSync = null;
+  helperFailures = 0;
+  missingUntil = 0;
+}

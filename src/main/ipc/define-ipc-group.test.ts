@@ -12,7 +12,16 @@ import {
 import type { IpcMainInvokeEvent } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import { agentRequest } from "./agent-inputs";
-import { eventPayloadHandler, handler, payloadHandler, registerIpcGroup } from "./define-ipc-group";
+import {
+  authorizedHandler,
+  eventHandler,
+  eventPayloadHandler,
+  handler,
+  handlerGuards,
+  payloadHandler,
+  registerIpcGroup,
+  routedHandler,
+} from "./define-ipc-group";
 import {
   parseSpeechApiKey,
   parseSpeechInput,
@@ -137,5 +146,99 @@ describe("IPC group registration", () => {
     expect(events).toEqual([]);
     registrations.get("voice:transcribe")?.(TRUSTED_EVENT, "a note");
     expect(events).toEqual([TRUSTED_EVENT]);
+  });
+});
+
+describe("routedHandler", () => {
+  const route = (answer: (fallback: () => unknown) => unknown) =>
+    vi.fn((_event: IpcMainInvokeEvent, _payload: unknown, fallback: () => unknown) => answer(fallback));
+
+  function bind(bound: ((channel: string) => void) | undefined, channel: string) {
+    if (!bound) throw new Error("not routed");
+    bound(channel);
+    const listener = registrations.get(channel);
+    if (!listener) throw new Error(`no listener on ${channel}`);
+    return listener;
+  }
+
+  it("gives trusted calls to the route, once, and never an untrusted one", () => {
+    const work = vi.fn((payload: string) => `ts ${payload}`);
+    const routing = route(() => "routed");
+    const listener = bind(
+      routedHandler(
+        payloadHandler((value) => String(value), work),
+        routing,
+      ),
+      "test:routed-trusted",
+    );
+    expect(() => listener(UNTRUSTED_EVENT, "x")).toThrow("Rejected IPC request from an untrusted renderer.");
+    expect(routing).not.toHaveBeenCalled();
+    expect(listener(TRUSTED_EVENT, "x")).toBe("routed");
+    expect(routing).toHaveBeenCalledWith(TRUSTED_EVENT, "x", expect.any(Function));
+    expect(work).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the original handler, with its own sender check and decoder", () => {
+    const authorize = vi.fn((event: IpcMainInvokeEvent) => {
+      if (event.sender?.id !== 1) throw new Error("not the main window");
+    });
+    const decode = vi.fn((value: unknown) => {
+      if (typeof value !== "number") throw new Error("payload is invalid");
+      return value;
+    });
+    const original = authorizedHandler(authorize, decode, (_event, payload) => payload * 2);
+    const listener = bind(
+      routedHandler(
+        original,
+        route((fallback) => fallback()),
+      ),
+      "test:routed-fallback",
+    );
+    expect(listener({ ...TRUSTED_EVENT, sender: { id: 1 } }, 21)).toBe(42);
+    expect(() => listener({ ...TRUSTED_EVENT, sender: { id: 2 } }, 21)).toThrow("not the main window");
+    expect(() => listener({ ...TRUSTED_EVENT, sender: { id: 1 } }, "21")).toThrow("payload is invalid");
+    expect(handlerGuards(original)?.authorize).toBe(authorize);
+  });
+
+  it("describes every kind of handler of this module, and nothing else", () => {
+    const answers = [
+      bind(
+        routedHandler(
+          handler(() => "plain"),
+          route((fallback) => fallback()),
+        ),
+        "test:routed-plain",
+      ),
+      bind(
+        routedHandler(
+          eventHandler((event) => event === TRUSTED_EVENT),
+          route((fallback) => fallback()),
+        ),
+        "test:routed-event",
+      ),
+      bind(
+        routedHandler(
+          eventPayloadHandler(
+            (value) => String(value),
+            (_event, payload) => `${payload}!`,
+          ),
+          route((fallback) => fallback()),
+        ),
+        "test:routed-event-payload",
+      ),
+    ].map((listener) => listener(TRUSTED_EVENT, "p"));
+    expect(answers).toEqual(["plain", true, "p!"]);
+    expect(
+      routedHandler(
+        (channel: string) => channel,
+        route(() => null),
+      ),
+    ).toBeUndefined();
+    expect(
+      routedHandler(
+        "not a handler",
+        route(() => null),
+      ),
+    ).toBeUndefined();
   });
 });

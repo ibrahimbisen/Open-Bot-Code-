@@ -12,8 +12,9 @@ import {
 } from "node:fs";
 import { dirname } from "node:path";
 import { createCodeBotLogger } from "@codebot/logging";
-import { app, safeStorage } from "electron";
+import { app as electronApp, safeStorage as electronSafeStorage } from "electron";
 import { isMissingFileError } from "../backend/file-errors";
+import type { KeyFileReason, RustSecretStorage } from "./rust-bridge/services";
 
 export const SECRET_STORAGE_KEY_FILE = "secret-storage.key";
 
@@ -28,6 +29,17 @@ export interface SecretStorageCipher {
   canPersist: () => boolean;
   encrypt: (value: string) => Buffer;
   decrypt: (value: Buffer) => string;
+  /** The same cipher in Rust (`codebot_services::secret_cipher`), for the stores that can run in Rust. */
+  readonly rust: RustSecretStorage;
+}
+
+/** The parts of Electron that the secret storage uses. Tests give their own. */
+export interface SecretStorageElectron {
+  app: Pick<Electron.App, "isReady" | "getName" | "getPath">;
+  safeStorage: Pick<
+    Electron.SafeStorage,
+    "isEncryptionAvailable" | "encryptString" | "decryptString" | "getSelectedStorageBackend"
+  >;
 }
 
 export interface SecretStorage {
@@ -39,11 +51,24 @@ function isExistingFile(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "EEXIST";
 }
 
-export function createSecretStorage(options: { keyPath: string; platform?: NodeJS.Platform }): SecretStorage {
+export function createSecretStorage(options: {
+  keyPath: string;
+  platform?: NodeJS.Platform;
+  electron?: SecretStorageElectron;
+}): SecretStorage {
   const platform = options.platform ?? process.platform;
+  const { app, safeStorage } = options.electron ?? { app: electronApp, safeStorage: electronSafeStorage };
   const linux = platform === "linux";
   const keyFileFallback = linux || platform === "darwin";
   let madeKeyFile = false;
+
+  function noteKeyFileMade(reason: KeyFileReason): void {
+    madeKeyFile = true;
+    logger.warn("The system keyring did not keep the secrets. CodeBot keeps new secrets in its own key file.", {
+      reason,
+      backend: safeStorage.getSelectedStorageBackend(),
+    });
+  }
 
   function readKey(): Buffer | null {
     let text: string;
@@ -89,11 +114,7 @@ export function createSecretStorage(options: { keyPath: string; platform?: NodeJ
     }
     const created = readKey();
     if (!created) throw new Error("The secret storage key file was not made.");
-    madeKeyFile = true;
-    logger.warn("The system keyring did not keep the secrets. CodeBot keeps new secrets in its own key file.", {
-      reason,
-      backend: safeStorage.getSelectedStorageBackend(),
-    });
+    noteKeyFileMade(reason);
     return created;
   }
 
@@ -162,11 +183,29 @@ export function createSecretStorage(options: { keyPath: string; platform?: NodeJ
     }
   };
 
+  // One link per storage: Rust is asked for the key once (`secretStoresFor`), whatever the cipher.
+  const link = {};
+  const rust = (unavailableMessage: () => string): RustSecretStorage => ({
+    link,
+    params: () => ({
+      platform,
+      appName: app.getName(),
+      userData: app.getPath("userData"),
+      keyPath: options.keyPath,
+      ready: app.isReady(),
+      available: safeStorage.isEncryptionAvailable(),
+      linuxBackend: linux ? safeStorage.getSelectedStorageBackend() : null,
+      unavailableMessage: unavailableMessage(),
+    }),
+    keyFileMade: noteKeyFileMade,
+  });
+
   return {
     cipher: (unavailableMessage) => ({
       canPersist,
       encrypt: (value) => encrypt(value, unavailableMessage),
       decrypt,
+      rust: rust(unavailableMessage),
     }),
     madeKeyFile: () => madeKeyFile,
   };

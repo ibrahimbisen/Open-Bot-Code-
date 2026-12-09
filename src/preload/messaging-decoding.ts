@@ -5,11 +5,17 @@ import {
   isAddMessagingOrchestratorResult,
   isDiscordAccess,
   isDiscordRoleList,
+  isMessagingDirectConnectResult,
+  isMessagingDirectMode,
+  isMessagingDirectProbeResult,
   isMessagingOverview,
   isTelegramOverview,
   isWhatsAppGroupList,
   isWhatsAppLinkState,
   isWhatsAppOverview,
+  type MessagingDirectConnectResult,
+  type MessagingDirectMode,
+  type MessagingDirectProbeResult,
   type MessagingOverview,
   type TelegramOverview,
   type WhatsAppGroupList,
@@ -54,5 +60,20 @@ export function decodeWhatsAppLinkStateReply(value: unknown): WhatsAppLinkState 
 
 export function decodeWhatsAppGroupsReply(value: unknown): WhatsAppGroupList {
   if (!isWhatsAppGroupList(value)) throw new Error("Invalid WhatsApp groups response.");
+  return value;
+}
+
+export function decodeDirectModeReply(value: unknown): MessagingDirectMode {
+  if (!isMessagingDirectMode(value)) throw new Error("Invalid messaging direct mode response.");
+  return value;
+}
+
+export function decodeDirectProbeReply(value: unknown): MessagingDirectProbeResult {
+  if (!isMessagingDirectProbeResult(value)) throw new Error("Invalid messaging direct check response.");
+  return value;
+}
+
+export function decodeDirectConnectReply(value: unknown): MessagingDirectConnectResult {
+  if (!isMessagingDirectConnectResult(value)) throw new Error("Invalid messaging direct connect response.");
   return value;
 }

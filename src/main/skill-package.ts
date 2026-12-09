@@ -8,6 +8,7 @@ import { Effect, Schema } from "effect";
 import { strFromU8, unzipSync, type Zippable, zipSync } from "fflate";
 import { parse as parseYaml } from "yaml";
 import { causeHelpers } from "../backend/effect-boundary";
+import { decodeSkillArchive, type RustSkillArchive, rustCatalogSync, toBase64 } from "./rust-bridge/catalog";
 
 export const SKILL_FRONTMATTER = /^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u;
 
@@ -70,10 +71,18 @@ export const archiveDirectory = Effect.fn("SkillPackage.archiveDirectory")(funct
 });
 
 export function inspectSkillMarkdown(markdown: string): Omit<SkillPackagePreview, "draftId" | "size"> {
+  const routed = rustCatalogSync<Omit<SkillPackagePreview, "draftId" | "size">>("catalog:skills.inspectMarkdown", {
+    markdown,
+  });
+  if (routed) return routed.value;
   return inspectArchive(zipSync({ "SKILL.md": new TextEncoder().encode(markdown) }));
 }
 
 export function inspectArchive(bytes: Uint8Array): Omit<SkillPackagePreview, "draftId" | "size"> {
+  const routed = rustCatalogSync<Omit<SkillPackagePreview, "draftId" | "size">>("catalog:skills.inspectArchive", {
+    base64: toBase64(bytes),
+  });
+  if (routed) return routed.value;
   const files = normalizedFiles(bytes);
   const skillFile = files["SKILL.md"];
   if (!skillFile) throw new Error(sourceText("error.skill.missingSkillFile"));
@@ -97,6 +106,8 @@ export function readSkillArchive(bytes: Uint8Array): {
   files: Record<string, Uint8Array>;
   executable: Set<string>;
 } {
+  const routed = rustCatalogSync<RustSkillArchive>("catalog:skills.readArchive", { base64: toBase64(bytes) });
+  if (routed) return decodeSkillArchive(routed.value);
   if (!bytes.byteLength || bytes.byteLength > MAX_BYTES) throw new Error(sourceText("error.skill.packageTooLarge"));
   let raw: Record<string, Uint8Array>;
   try {
@@ -156,6 +167,8 @@ function executableArchiveEntries(bytes: Uint8Array): Set<string> {
 }
 
 export function isUnsafeArchivePath(name: string): boolean {
+  const routed = rustCatalogSync<boolean>("catalog:skills.unsafePath", { name });
+  if (routed) return routed.value;
   const parts = name.split("/");
   const file = parts.at(-1)?.toLowerCase() ?? "";
   return (

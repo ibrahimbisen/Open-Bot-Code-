@@ -9,6 +9,7 @@ import type {
   HostMessagingPlatformInput,
   HostMessagingWorkspaceInput,
   HostSetMessagingEnabledInput,
+  MessagingDirectInput,
   MessagingWorkspaceInput,
   RemoveWhatsAppSenderInput,
   SetDiscordAccessInput,
@@ -22,6 +23,7 @@ import type {
 } from "@codebot/contracts/ipc";
 import {
   CONNECTOR_MESSAGING_PLATFORMS,
+  MESSAGING_DIRECT_LIMITS,
   isAgentModel,
   isAgentProvider,
   isReasoningEffort,
@@ -30,7 +32,7 @@ import {
   parseWhatsAppPhoneNumber,
   parseWhatsAppRequestCode,
 } from "@codebot/contracts/ipc";
-import { isBoolean, isOneOf } from "@codebot/contracts/runtime-values";
+import { isBoolean, isOneOf, isString } from "@codebot/contracts/runtime-values";
 import { isObject, requireString } from "./validation";
 
 export function parseMessagingWorkspaceInput(value: unknown): MessagingWorkspaceInput {
@@ -173,4 +175,22 @@ export function parseSetWhatsAppSenderReadOnlyInput(value: unknown): SetWhatsApp
     senderId: requireString(value.senderId, "Sender id"),
     readOnly: value.readOnly,
   };
+}
+
+function directToken(value: unknown): string {
+  if (!isString(value) || value.length > MESSAGING_DIRECT_LIMITS.token)
+    throw new Error("A messaging request is invalid.");
+  return value;
+}
+
+/** The tokens of the user's own bot and the place to check or connect (`messaging:probe-direct`, `connect-direct`). */
+export function parseMessagingDirectInput(value: unknown): MessagingDirectInput {
+  if (!isObject(value)) throw new Error("A messaging request is invalid.");
+  const result: MessagingDirectInput = {
+    platform: parsePlatform(value.platform),
+    botToken: directToken(value.botToken),
+  };
+  if (value.appToken !== undefined) result.appToken = directToken(value.appToken);
+  if (value.place !== undefined) result.place = requireString(value.place, "Place id", MESSAGING_DIRECT_LIMITS.placeId);
+  return result;
 }

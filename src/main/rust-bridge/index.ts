@@ -7,28 +7,44 @@
 //   await stopRustBridge()                             // in prepareForShutdown (attachRustBridgeToApp is an alternative)
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { query as claudeSdkQuery } from "@anthropic-ai/claude-agent-sdk";
-import { IPC_ENDPOINTS, type IpcEndpointGroup } from "@codebot/contracts/ipc";
-import { type IpcMainInvokeEvent, ipcMain } from "electron";
+import {
+  IPC_ENDPOINTS,
+  type IpcEndpointGroup,
+  isVelmFlushRequest,
+  isVelmPendingOpen,
+  isVelmStatus,
+  type VelmStatus,
+  velmOffStatus,
+} from "@codebot/contracts/ipc";
+import type { RelayExit } from "../../backend/browser-profiles/browser-proxy-relay";
 import type { ClaudeAgentClient } from "../../backend/claude-client";
 import { agentLaunchPath } from "../../backend/cli";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { type ExplorerAgentSource, explorerScopeFolders } from "../explorer/explorer-roots";
 import type { ExplorerService } from "../explorer/explorer-service";
-import { handlerGuards } from "../ipc/define-ipc-group";
-import { isTrustedRendererUrl } from "../trusted-renderer";
-import { stopRustBrowserSignals } from "./browser-signals";
+import { handlerGuards, routedHandler } from "../ipc/define-ipc-group";
+import { type RendererIpcWindow, sendToRenderer } from "../renderer-ipc";
 import {
-  type RustClaudeQueryParams,
-  resolveClaudeHostBinary,
-  rustClaudeEnabled,
-  rustClaudeQueryFactory,
-} from "./claude";
+  attachBrowserEgressBridge,
+  type BrowserEgressBridge,
+  type BrowserEgressBridgeHost,
+} from "../team-api/browser-egress-bridge";
+import { rustBrowserHost, stopRustBrowserSignals } from "./browser-signals";
+import { resolveClaudeHostBinary, rustClaudeEnabled, rustClaudeQueryFactory } from "./claude";
 import { RustBridgeClient, type RustBridgeLogger, RustBridgeRpcError, RustBridgeUnavailableError } from "./client";
 import { type RustBridgeFlags, readRustBridgeFlags } from "./flags";
+import { lazyBridge } from "./messaging-direct";
 import { shutdownSharedProviderHost } from "./providers";
 import { closeSharedRemoteHost } from "./remote";
 import { createRustRuntime, type RustRuntime, rustRuntimeEnabled } from "./runtime";
+import {
+  attachVelm,
+  rustVelmEnabled,
+  VELM_EVENTS,
+  type VelmLogger,
+  type VelmMain,
+  velmPlatformSupported,
+} from "./velm";
 import { withRustExplorer } from "./workspace";
 
 export { RustBridgeClient } from "./client";
@@ -41,6 +57,112 @@ let activeFlags: RustBridgeFlags | undefined;
 
 export function getRustBridge(): RustBridgeClient | undefined {
   return active;
+}
+
+/**
+ * The sidecar connection while it is ready; undefined while it starts or restarts, after it stopped, and when
+ * CODEBOT_RUST_CORE is off. For callers that run their TypeScript path when there is no connection
+ * (`useRustWorkflows(readyRustBridge)`), so a sidecar that is not ready costs no failed call and no warning.
+ */
+export function readyRustBridge(): RustBridgeClient | undefined {
+  return active?.status === "ready" ? active : undefined;
+}
+
+/**
+ * The team "computer" proxy of the Rust browser host (CODEBOT_RUST_BROWSER): each `egress.open` event of the host
+ * gets a stream on the member's computer from `exit` (the app passes `BrowserEgressHost.exit`, the same exit the
+ * TypeScript browser uses as `computerExit`), piped to the host's loopback bridge; an open that fails is refused at
+ * once (`egressRefuse`). Null when no Rust browser host runs. Close the bridge at teardown, before the egress host.
+ */
+export function attachRustBrowserEgress(
+  exit: (memberId: string) => RelayExit,
+  host: BrowserEgressBridgeHost | undefined = rustBrowserHost(),
+): BrowserEgressBridge | null {
+  return host ? attachBrowserEgressBridge(host, exit) : null;
+}
+
+/** The renderer calls of Velm, or the status that says why Velm is off in this app. */
+export type RustVelmCalls =
+  | { readonly api: VelmMain["api"]; readonly offStatus: null }
+  | { readonly api: null; readonly offStatus: VelmStatus };
+
+/** Velm in the app (see `rustVelmForApp`). */
+export type RustVelmForApp = RustVelmCalls & {
+  /** Before quit: the page pushes its edits, then velmd stops. Never throws; gives up after `timeoutMs`. */
+  stopForQuit(timeoutMs?: number): Promise<void>;
+  detach(): void;
+};
+
+export interface RustVelmOptions {
+  /** `app.getPath("userData")`: the boards go to `<userData>/velm`. */
+  readonly userData: string;
+  /** `process.resourcesPath` of a packaged app (velmd in `bin/`). */
+  readonly resourcesPath?: string;
+  /** Sends a Velm event to the main window's renderer (`velmRendererSender`); false when it was not sent. */
+  send(channel: string, payload: unknown): boolean;
+  readonly logger?: VelmLogger;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly platform?: NodeJS.Platform;
+  readonly getBridge?: () => RustBridgeClient | undefined;
+}
+
+/**
+ * Velm (the board app) in the Electron app: on when CODEBOT_VELM and CODEBOT_RUST_CORE are set, on macOS and Windows.
+ * The Rust core runs velmd (crate `codebot-velm-host`); `attachVelm` gives it the app's folders before the first
+ * renderer call and forwards its events. Off: `offStatus` is what `velm:status` answers, and nothing starts.
+ */
+export function rustVelmForApp(options: RustVelmOptions): RustVelmForApp {
+  const env = options.env ?? process.env;
+  const platform = options.platform ?? process.platform;
+  const off = (offStatus: VelmStatus): RustVelmForApp => ({
+    api: null,
+    offStatus,
+    stopForQuit: async () => {},
+    detach: () => {},
+  });
+  if (!rustVelmEnabled(env))
+    return off(velmOffStatus("VELM_DISABLED", "Velm is off. Set CODEBOT_VELM=1 to turn it on."));
+  if (!velmPlatformSupported(platform)) {
+    return off(velmOffStatus("VELM_UNSUPPORTED", `Velm is not available on ${platform} yet.`));
+  }
+  if (!readRustBridgeFlags(env).enabled) {
+    options.logger?.warn("Velm needs the Rust core: CODEBOT_VELM is on, but CODEBOT_RUST_CORE is off.");
+    return off(velmOffStatus("VELM_DISABLED", "Velm needs the Rust core. Set CODEBOT_RUST_CORE=1 as well."));
+  }
+  const velm = attachVelm(lazyBridge(options.getBridge ?? getRustBridge), {
+    userData: options.userData,
+    ...(options.resourcesPath ? { resourcesPath: options.resourcesPath } : {}),
+    send: (channel, payload) => options.send(channel, payload),
+    ...(options.logger ? { logger: options.logger } : {}),
+  });
+  return {
+    api: velm.api,
+    offStatus: null,
+    stopForQuit: (timeoutMs) => velm.stopForQuit(timeoutMs),
+    detach: () => velm.detach(),
+  };
+}
+
+/**
+ * The `send` of `rustVelmForApp`: a Velm event of the core, checked against its contract shape, to the main window's
+ * renderer. False when the event was not sent (no window, a renderer that is loading, an unknown or broken event).
+ */
+export function velmRendererSender(
+  getWindow: () => RendererIpcWindow | null | undefined,
+): (channel: string, payload: unknown) => boolean {
+  // The core's event names (`VELM_EVENTS`) are the channels of the `velm` group's events (a contract test checks it).
+  return (channel, payload) => {
+    switch (channel) {
+      case VELM_EVENTS.changed:
+        return isVelmStatus(payload) && sendToRenderer(getWindow(), IPC_ENDPOINTS.velm.changed, payload);
+      case VELM_EVENTS.openRequested:
+        return isVelmPendingOpen(payload) && sendToRenderer(getWindow(), IPC_ENDPOINTS.velm.openRequested, payload);
+      case VELM_EVENTS.flushRequested:
+        return isVelmFlushRequest(payload) && sendToRenderer(getWindow(), IPC_ENDPOINTS.velm.flushRequested, payload);
+      default:
+        return false;
+    }
+  };
 }
 
 export interface LocateOptions {
@@ -154,10 +276,13 @@ let runtimeDecision: Promise<RustRuntime | null> | undefined;
  * per session: CODEBOT_RUST_RUNTIME on, the sidecar (CODEBOT_RUST_CORE) started and ready. The sidecar is started here
  * (not later in main) because the service needs the answer when it is built; `startRustBridge` is idempotent.
  */
-export function rustRuntimeForApp(options: StartOptions = {}): Promise<RustRuntime | null> {
+export function rustRuntimeForApp(
+  options: StartOptions & { app?: { userData: string; appVersion: string } } = {},
+): Promise<RustRuntime | null> {
   const env = options.env ?? process.env;
   if (!rustRuntimeEnabled(env)) return Promise.resolve(null);
-  runtimeDecision ??= startRustBridge(options).then((client) => createRustRuntime(client, env));
+  const app = options.app ? { ...options.app, ...(options.logger ? { logger: options.logger } : {}) } : undefined;
+  runtimeDecision ??= startRustBridge(options).then((client) => createRustRuntime(client, env, app));
   return runtimeDecision;
 }
 
@@ -166,8 +291,8 @@ let claudeFactory: ConstructorParameters<typeof ClaudeAgentClient>[1] | undefine
 
 /**
  * Query factory for `ClaudeAgentClient`: the Rust `claude-host` when CODEBOT_RUST_CLAUDE is on, else undefined (the app
- * keeps the SDK `query`). One host for the whole app. Queries the host cannot run (containers, launchers, Windows)
- * go to the SDK. Stopped by `stopRustBridge`.
+ * keeps the SDK `query`). One host for the whole app; it runs every query itself, also the container, launcher and
+ * Windows ones. Stopped by `stopRustBridge`.
  */
 export function rustClaudeQuery(
   env: NodeJS.ProcessEnv = process.env,
@@ -175,20 +300,7 @@ export function rustClaudeQuery(
   if (!rustClaudeEnabled(env)) return undefined;
   if (claudeFactory) return claudeFactory;
   const host = new RustBridgeClient({ command: resolveClaudeHostBinary(env), env, requestTimeoutMs: 120_000 });
-  const factory = rustClaudeQueryFactory(
-    env,
-    {
-      // `hostSpawnable` is only for the adapter; the SDK should not see it.
-      fallback: (params: RustClaudeQueryParams) => {
-        // biome-ignore lint/nursery/noUnsafeTypeAssertion: the adapter's loose option bag goes to the SDK unchanged, minus `hostSpawnable`.
-        // biome-ignore lint/plugin: same bag; the SDK validates its own options.
-        const { hostSpawnable: _ignored, ...options } = (params.options ?? {}) as Record<string, unknown>;
-        // biome-ignore lint/nursery/noUnsafeTypeAssertion: the adapter's query types are looser than the SDK's.
-        return claudeSdkQuery({ ...params, options } as never) as never;
-      },
-    },
-    host,
-  );
+  const factory = rustClaudeQueryFactory(env, {}, host);
   if (!factory) return undefined;
   claudeHost = host;
   // The adapter's query types are looser than the SDK's; it implements the `ClaudeQuery` the runtime uses.
@@ -205,29 +317,12 @@ export function isGroupRoutedToRust(
   return flags.enabled && flags.groups.includes(group);
 }
 
-/** Groups whose Rust endpoints take extra params, so they are routed by a service wrapper, not by channel. */
-const SERVICE_ROUTED_GROUPS: ReadonlySet<string> = new Set(["explorer"]);
-
-type IpcListener = (event: IpcMainInvokeEvent, payload: unknown) => unknown;
-
-/** Run `register` (which calls ipcMain.handle once) and return the listener it registered, without registering it. */
-function captureListener(channel: string, register: (channel: string) => void): IpcListener {
-  const original = ipcMain.handle.bind(ipcMain);
-  let captured: IpcListener | undefined;
-  ipcMain.handle = ((registeredChannel: string, listener: IpcListener) => {
-    if (registeredChannel === channel) captured = listener;
-    else original(registeredChannel, listener);
-    // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
-  }) as typeof ipcMain.handle;
-  try {
-    register(channel);
-  } finally {
-    // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
-    ipcMain.handle = original as typeof ipcMain.handle;
-  }
-  if (!captured) throw new Error(`The handler for ${channel} did not register a listener.`);
-  return captured;
-}
+/**
+ * Groups that reach Rust through their service, never channel by channel: the explorer's Rust endpoints take extra
+ * params, Velm first gives the core the app's folders (`rustVelmForApp`), and the local servers reach Rust inside
+ * `LocalServers` (its `spawn`, `workspace-children.ts`; the core has no `local-servers:*` method).
+ */
+export const SERVICE_ROUTED_GROUPS: ReadonlySet<string> = new Set(["explorer", "velm", "localServers"]);
 
 /** True when the call may run in TypeScript instead: Rust is not ready, or Rust has no such endpoint yet. */
 export function shouldFallBackToTypeScript(error: unknown): boolean {
@@ -237,10 +332,11 @@ export function shouldFallBackToTypeScript(error: unknown): boolean {
 
 /**
  * Route the request handlers of `group` to the sidecar when the flags name the group.
- * Per call: (1) the sender check of `handleTrusted`, (2) the handler's own `authorizedHandler` check and payload decoder
- * (taken from `handlerGuards`, so security does not regress), (3) the sidecar. When the sidecar is not ready, or answers
- * "no such endpoint", the original TypeScript handler runs instead (it repeats its own checks). Other Rust errors go to the caller.
- * When the group is not routed, `handlers` is returned unchanged.
+ * Per call: (1) the sender check of the trusted wrapper (`routedHandler` registers through it), (2) the handler's own
+ * `authorizedHandler` check and payload decoder (taken from `handlerGuards`, so security does not regress), (3) the
+ * sidecar. When the sidecar is not ready, or answers "no such endpoint", the original TypeScript handler runs instead
+ * (it repeats its own checks). Other Rust errors go to the caller. A handler that `routedHandler` cannot describe
+ * stays as it is (TypeScript). When the group is not routed, `handlers` is returned unchanged.
  */
 // biome-ignore lint/plugin: Free-form JSON carrier of the IPC bridge; the concrete shapes are checked by the endpoint decoders.
 export function routeGroupToRust<Handlers extends Readonly<Record<string, unknown>>>(
@@ -258,26 +354,20 @@ export function routeGroupToRust<Handlers extends Readonly<Record<string, unknow
   for (const [name, endpoint] of Object.entries(endpoints)) {
     if (endpoint.kind !== "request") continue;
     const original = handlers[name];
-    if (typeof original !== "function") continue;
     const guards = handlerGuards(original);
-    routed[name] = (channel: string) => {
-      // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
-      const typescript = captureListener(channel, original as (channel: string) => void);
-      ipcMain.handle(channel, async (event: IpcMainInvokeEvent, payload: unknown) => {
-        const client = active;
-        if (client?.status !== "ready") return typescript(event, payload);
-        if (!isTrustedRendererUrl(event.senderFrame?.url))
-          throw new Error("Rejected IPC request from an untrusted renderer.");
-        guards?.authorize?.(event);
-        guards?.decode?.(payload);
-        try {
-          return await client.request(channel, payload);
-        } catch (error) {
-          if (shouldFallBackToTypeScript(error)) return typescript(event, payload);
-          throw error;
-        }
-      });
-    };
+    const rerouted = routedHandler(original, async (event, payload, typescript) => {
+      const client = active;
+      if (client?.status !== "ready") return typescript();
+      guards?.authorize?.(event);
+      guards?.decode?.(payload);
+      try {
+        return await client.request(endpoint.channel, payload);
+      } catch (error) {
+        if (shouldFallBackToTypeScript(error)) return typescript();
+        throw error;
+      }
+    });
+    if (rerouted) routed[name] = rerouted;
   }
   // biome-ignore lint/nursery/noUnsafeTypeAssertion: The value comes from an untyped boundary (JSON line, Electron IPC); the shape is checked by the surrounding code.
   return routed as Handlers;

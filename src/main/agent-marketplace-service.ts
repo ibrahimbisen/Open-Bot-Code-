@@ -11,6 +11,7 @@ import type {
   MarketplaceAgentPage,
   MarketplaceAgentQuery,
   MarketplaceAgentSkill,
+  ReleasedRoutineSchedule,
   RoutineSchedule,
   SubmitMarketplaceAgentInput,
 } from "@codebot/contracts/ipc";
@@ -29,6 +30,7 @@ import { Effect, Result, Schema } from "effect";
 import type { AgentLifecycleFailed } from "../backend/agent-service";
 import { causeHelpers } from "../backend/effect-boundary";
 import type { CentralAuthOperationError } from "./central-auth-effects";
+import { rustCatalogSync, toBase64 } from "./rust-bridge/catalog";
 import type { SkillMarketplaceFailure } from "./skill-marketplace-service";
 
 interface AgentMarketplaceAuth {
@@ -159,9 +161,7 @@ export class AgentMarketplaceService {
       const routines = this.agents
         .listRoutines(agentId)
         .flatMap(({ name, instruction, active, trigger }) =>
-          isReleasedRoutineSchedule(trigger.schedule)
-            ? [{ name, instruction, active, schedule: trigger.schedule }]
-            : [],
+          releasedRoutineSchedule(trigger.schedule) ? [{ name, instruction, active, schedule: trigger.schedule }] : [],
         );
       return {
         agentId: agentId,
@@ -358,7 +358,14 @@ export function localSchedule(schedule: RoutineSchedule): RoutineSchedule {
   return schedule.kind === "interval" ? { ...schedule, anchorAt: new Date().toISOString() } : structuredClone(schedule);
 }
 
+export function releasedRoutineSchedule(schedule: unknown): schedule is ReleasedRoutineSchedule {
+  const routed = rustCatalogSync<boolean>("catalog:agents.releasedSchedule", { schedule });
+  return routed ? routed.value : isReleasedRoutineSchedule(schedule);
+}
+
 export function validTimezone(value: string): boolean {
+  const routed = rustCatalogSync<boolean>("catalog:agents.validTimezone", { timezone: value });
+  if (routed) return routed.value;
   try {
     new Intl.DateTimeFormat("en", { timeZone: value }).format();
     return true;
@@ -368,6 +375,10 @@ export function validTimezone(value: string): boolean {
 }
 
 export function imageMimeType(bytes: Uint8Array): AvatarImageInput["mimeType"] | null {
+  const routed = rustCatalogSync<AvatarImageInput["mimeType"] | null>("catalog:agents.imageMime", {
+    base64: toBase64(bytes.subarray(0, 12)),
+  });
+  if (routed) return routed.value;
   if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
   if (String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP")

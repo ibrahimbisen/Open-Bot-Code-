@@ -1,5 +1,6 @@
 import type { Dirent } from "node:fs";
 import { lstat, readdir, readFile, stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import {
   AGENT_PROVIDER_DESCRIPTORS,
@@ -13,6 +14,7 @@ import { HOME_SKILL_FOLDER, homeSkillTagId, listHomeSkills } from "../backend/ho
 import { readSkillFrontmatter } from "../backend/skill-frontmatter";
 import { type ArchiveOperationError, archiveCall, archiveResult } from "./archive-effects";
 import { OWNERSHIP_MARKER } from "./managed-skill-service";
+import { rustCatalogRoute } from "./rust-bridge/catalog";
 
 const WORKSPACE_SKILL_FOLDERS = [
   ...new Set(AGENT_PROVIDER_DESCRIPTORS.flatMap((descriptor) => descriptor.skillFolders)),
@@ -24,6 +26,13 @@ export const listFolderSkills = Effect.fn("SkillFolder.listFolderSkills")(functi
   agent: Pick<AgentSummary, "provider" | "workspacePath">,
   exclude: ReadonlySet<string>,
 ): Effect.fn.Return<InstalledSkill[], ArchiveOperationError> {
+  const routed = yield* rustCatalogRoute<InstalledSkill[]>("catalog:skills.listFolder", () => ({
+    workspace: agent.workspacePath,
+    provider: agent.provider,
+    exclude: [...exclude],
+    locale: new Intl.Collator().resolvedOptions().locale,
+  }));
+  if (routed) return routed.value;
   const reads = agentProviderDescriptor(agent.provider).skillFolders;
   const skills: InstalledSkill[] = [];
   for (const [slug, folders] of yield* skillFoldersEffect(agent.workspacePath, exclude)) {
@@ -49,6 +58,11 @@ export const listFolderSkills = Effect.fn("SkillFolder.listFolderSkills")(functi
 export const listHomeFolderSkills = Effect.fn("SkillFolder.listHomeFolderSkills")(function* (
   exclude: ReadonlySet<string>,
 ) {
+  const routed = yield* rustCatalogRoute<InstalledSkill[]>("catalog:skills.listHomeFolder", () => ({
+    home: homedir(),
+    exclude: [...exclude],
+  }));
+  if (routed) return routed.value;
   return (yield* listHomeSkills())
     .filter((skill) => !exclude.has(skill.slug))
     .map(

@@ -56,7 +56,7 @@ function fakeHost(overrides: { target?: unknown; scan?: boolean; fingerprints?: 
     click: (...args: unknown[]) => {
       calls.push(["click", ...args]);
       order.push("click");
-      return Promise.resolve({ ok: true } as never);
+      return Promise.resolve(OK);
     },
     hover: () => Promise.reject(new Error("unused")),
     setChecked: () => Promise.reject(new Error("unused")),
@@ -64,7 +64,7 @@ function fakeHost(overrides: { target?: unknown; scan?: boolean; fingerprints?: 
     press: (...args: unknown[]) => {
       calls.push(["press", ...args]);
       order.push("press");
-      return Promise.resolve({ ok: true } as never);
+      return Promise.resolve(OK);
     },
     scroll: () => Promise.reject(new Error("unused")),
     select: () => Promise.reject(new Error("unused")),
@@ -103,6 +103,8 @@ function fakeHost(overrides: { target?: unknown; scan?: boolean; fingerprints?: 
     secretGuardStart: () => Promise.resolve(OK),
     secretGuardEnd: () => Promise.resolve({ leaked: false }),
     historyClear: () => Promise.resolve(OK),
+    httpSignInAnswer: () => Promise.resolve(OK),
+    signInCookies: () => Promise.resolve({ set: 0 }),
     cancelDownload: () => Promise.resolve(OK),
     handleDialog: (...args: unknown[]) => {
       calls.push(["handleDialog", ...args]);
@@ -162,7 +164,8 @@ describe("secure typing of a hosted page with a fake host", () => {
     const { engine } = engineWith(host);
     const result = await Effect.runPromise(Effect.result(engine.prepareSecret([FIELD], "on_input", undefined, true)));
     expect(result._tag).toBe("Failure");
-    const text = result._tag === "Failure" ? String((result.failure.cause as Error).message) : "";
+    const text =
+      result._tag === "Failure" ? (result.failure.cause instanceof Error ? result.failure.cause.message : "") : "";
     expect(text).toBe(
       "The field target is not an enabled, editable password, text, tel, or number input of this page. Target the input itself, not its label or container.",
     );
@@ -209,7 +212,7 @@ describe("secure typing of a hosted page with a fake host", () => {
   it("flag off: a tab that is not hosted keeps the Electron engine (no host call)", async () => {
     const { host, calls } = fakeHost();
     const { engine } = engineWith(host, { hostTabId: () => undefined });
-    expect(Reflect.get(engine, "dialog")).toMatchObject({ id: "electron" });
+    expect(engine.dialog).toMatchObject({ id: "electron" });
     expect(calls).toEqual([]);
   });
 });
@@ -248,12 +251,12 @@ describe("remote viewer extras of a hosted page with a fake host", () => {
     const { host, calls } = fakeHost();
     const state = viewerState();
     const { engine } = engineWith(host, { viewer: state.viewer });
-    expect(Reflect.get(engine, "dialog")).toBeUndefined();
+    expect(engine.dialog).toBeUndefined();
     let changes = 0;
     const stop = engine.onDialogChange(() => (changes += 1));
     state.show({ id: "d1", type: "confirm", message: "Sure?" });
     expect(changes).toBe(1);
-    expect(Reflect.get(engine, "dialog")).toEqual({ id: "d1", type: "confirm", message: "Sure?", agent: false });
+    expect(engine.dialog).toEqual({ id: "d1", type: "confirm", message: "Sure?", agent: false });
     await Effect.runPromise(engine.answerPersonDialog("d1", true));
     expect(calls).toContainEqual(["handleDialog", "h1", true]);
     const stale = await Effect.runPromise(Effect.result(engine.answerPersonDialog("old", true)));
@@ -273,8 +276,8 @@ describe("remote viewer extras of a hosted page with a fake host", () => {
   it("flag off: without viewer state the Electron engine's dialog and cursor stay in charge", () => {
     const { host } = fakeHost();
     const { engine } = engineWith(host);
-    expect(Reflect.get(engine, "dialog")).toMatchObject({ id: "electron" });
-    expect(Reflect.get(engine, "onCursorChange")).toBeUndefined();
+    expect(engine.dialog).toMatchObject({ id: "electron" });
+    expect(engine.onCursorChange).toBeUndefined();
   });
 
   it("gives the page its size back after the last viewer leaves, newest viewer first while others stay", async () => {

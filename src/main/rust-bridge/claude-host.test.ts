@@ -2,13 +2,14 @@
 // The Rust-backed query (createRustClaudeQueryFactory) against the real claude-host, with a fake CLI that replays
 // recorded traces of the real CLI (crates/claude/golden/traces). Skips when the binaries are not built:
 //   cargo build -p codebot-claude --bins
-import { existsSync } from "node:fs";
-import { userInfo } from "node:os";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir, userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
+import { createSdkMcpServer, query as sdkQuery, tool } from "@anthropic-ai/claude-agent-sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { containerPlan } from "../../backend/lock/container";
 import {
   createRustClaudeQueryFactory,
   type RustClaudeQuery,
@@ -189,13 +190,189 @@ describe.skipIf(!existsSync(host) || !existsSync(probe))("claude-host with a rep
     query.close();
   });
 
-  it("reports a CLI that cannot start as an error from the iterator", async () => {
-    const factory = createRustClaudeQueryFactory(bridge);
-    const query = factory({
-      prompt: oneTurn("x"),
-      options: { cwd: process.cwd(), pathToClaudeCodeExecutable: "/nonexistent/claude", env: {} },
+  let scratch = "";
+  let fakeCli = "";
+  beforeAll(() => {
+    scratch = mkdtempSync(join(tmpdir(), "claude-host-test-"));
+    fakeCli = join(scratch, "fake-cli.mjs");
+    writeFileSync(fakeCli, FAKE_CLI);
+  });
+  afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+
+  const FAKE_CLI = `import { appendFileSync } from "node:fs";
+import { createInterface } from "node:readline";
+const mode = process.env.FAKE_CLI_MODE;
+let failed = false;
+const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
+const fail = (code) =>
+  failed ||
+  (failed = true) &&
+  process.stderr.write("Error: the fake CLI failed\\n    at step two\\n", () => {
+    if (mode === "signal") process.kill(process.pid, "SIGTERM");
+    else process.exit(code);
+  });
+const lines = createInterface({ input: process.stdin });
+lines.on("line", (line) => {
+  const message = JSON.parse(line);
+  if (message.type === "control_request" && message.request.subtype === "initialize") {
+    if (mode === "early") return fail(2);
+    write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: { commands: [], models: [], account: {} } } });
+  } else if (message.type === "user" && mode !== "close") fail(3);
+});
+lines.on("close", () => {
+  if (mode !== "close") return;
+  setTimeout(() => {
+    appendFileSync(process.env.FAKE_CLI_MARKER, "input ended\\n");
+    process.exit(0);
+  }, 300);
+});
+`;
+
+  const fakeOptions = (executable: string, mode: string, extra: Dict = {}): Dict => ({
+    cwd: scratch,
+    pathToClaudeCodeExecutable: executable,
+    env: { PATH: process.env.PATH ?? "", FAKE_CLI_MODE: mode, FAKE_CLI_MARKER: join(scratch, "marker"), ...extra },
+    settingSources: [],
+    permissionMode: "default",
+  });
+
+  async function failureOf(iterator: AsyncIterator<unknown>): Promise<unknown> {
+    for (;;) {
+      try {
+        const next = await iterator.next();
+        if (next.done) return undefined;
+      } catch (error) {
+        return error;
+      }
+    }
+  }
+
+  function describeFailure(error: unknown): Dict {
+    if (!(error instanceof Error)) return { error: String(error) };
+    let cause: unknown = error;
+    for (let depth = 0; cause instanceof Error && depth < 3; depth += 1) {
+      if ("errorClass" in cause) break;
+      cause = cause.cause;
+    }
+    const fields = cause instanceof Error ? (cause as Error & Dict) : ({} as Dict);
+    return {
+      name: error.name,
+      message: error.message,
+      errorClass: fields.errorClass,
+      telemetryMessage: fields.telemetryMessage,
+      exitCode: fields.exitCode,
+      signal: fields.signal,
+      code: fields.code,
+    };
+  }
+
+  async function sdkFailure(options: Dict): Promise<Dict> {
+    const query = sdkQuery({ prompt: oneTurn("x") as never, options: options as never });
+    try {
+      return describeFailure(await failureOf(query));
+    } finally {
+      query.close();
+    }
+  }
+
+  async function hostFailure(options: Dict): Promise<Dict> {
+    const query = createRustClaudeQueryFactory(bridge)({ prompt: oneTurn("x"), options });
+    try {
+      return describeFailure(await failureOf(query));
+    } finally {
+      query.close();
+    }
+  }
+
+  it("fails a crashed CLI with the SDK error: exit code, signal, exit before initialize", async () => {
+    for (const mode of ["code", "signal", "early"]) {
+      const options = fakeOptions(fakeCli, mode);
+      const expected = await sdkFailure(options);
+      expect(expected.errorClass).toMatch(/^process_/);
+      expect(await hostFailure(options)).toEqual(expected);
+    }
+  });
+
+  it("fails a CLI that cannot start with the SDK error", async () => {
+    const notExecutable = join(scratch, "claude-not-executable");
+    writeFileSync(notExecutable, "#!/bin/sh\n");
+    chmodSync(notExecutable, 0o644);
+    for (const executable of ["/nonexistent/claude", notExecutable]) {
+      const options = fakeOptions(executable, "code");
+      const expected = await sdkFailure(options);
+      expect(expected.errorClass).toMatch(/^executable_/);
+      expect(await hostFailure(options)).toEqual(expected);
+    }
+  });
+
+  it("closes like the SDK: stdin ends and the CLI may exit by itself", async () => {
+    const marker = join(scratch, "marker");
+    rmSync(marker, { force: true });
+    const query = createRustClaudeQueryFactory(bridge)({ prompt: oneTurn("x"), options: fakeOptions(fakeCli, "close") });
+    await query.initializationResult();
+    query.close();
+    const deadline = Date.now() + 3_000;
+    while (!existsSync(marker) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(readFileSync(marker, "utf8")).toBe("input ended\n");
+  });
+
+  it.skipIf(process.platform === "win32")("starts the CLI through the lock container tool", async () => {
+    const log = join(scratch, "docker.log");
+    const fakeDocker = join(scratch, "fake-docker");
+    writeFileSync(
+      fakeDocker,
+      `#!/usr/bin/env node
+const { spawn } = require("node:child_process");
+const { appendFileSync } = require("node:fs");
+const argv = process.argv.slice(2);
+let index = argv.indexOf("exec");
+const toolArgs = argv.slice(0, index);
+index += 1;
+const seen = { env: [] };
+while (argv[index].startsWith("--")) {
+  const flag = argv[index++];
+  if (flag === "--interactive") continue;
+  const value = argv[index++];
+  if (flag === "--workdir") seen.workdir = value;
+  if (flag === "--env") seen.env.push(value);
+}
+const name = argv[index++];
+const command = argv[index++];
+const args = argv.slice(index);
+appendFileSync(process.env.FAKE_DOCKER_LOG, JSON.stringify({ toolArgs, ...seen, name, command, args }) + "\\n");
+const env = Object.fromEntries(seen.env.filter((key) => process.env[key] !== undefined).map((key) => [key, process.env[key]]));
+const child = spawn(command, args, { cwd: seen.workdir, stdio: "inherit", env });
+child.on("exit", (code, signal) => (signal ? process.kill(process.pid, signal) : process.exit(code ?? 1)));
+`,
+    );
+    chmodSync(fakeDocker, 0o755);
+    const cwd = process.cwd();
+    const plan = containerPlan({
+      tool: fakeDocker,
+      toolArgs: ["--context", "test"],
+      projectId: "claude-host-e2e",
+      writableFolders: [cwd],
+      readOnlyFolders: [],
+      workdir: cwd,
+      env: {},
+      user: null,
     });
-    await expect(query.next()).rejects.toThrow();
+    const query = start("plain", {
+      hostLaunch: { container: plan },
+      env: {
+        PATH: process.env.PATH ?? "",
+        CLAUDE_PROBE_FAKE: golden("plain"),
+        CLAUDE_PROBE_SEGMENT: "0",
+        FAKE_DOCKER_LOG: log,
+      },
+    });
+    const messages = await until(query, isResult);
+    expect(messages.at(-1)?.subtype).toBe("success");
+    query.close();
+    const calls = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as Dict);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ toolArgs: ["--context", "test"], workdir: cwd, name: plan.name, command: probe });
+    expect(calls[0]?.env).toEqual(expect.arrayContaining(["PATH", "CLAUDE_PROBE_FAKE", "CLAUDE_PROBE_SEGMENT"]));
   });
 
   // Costs a few tokens (haiku). Run with CLAUDE_LIVE=1 CLAUDE_BIN=/path/to/claude.

@@ -14,9 +14,45 @@ import type { RustBridgeClient } from "./client";
 
 const TRUE_VALUES = new Set(["1", "true", "on", "yes"]);
 
+/**
+ * The named parts of `CODEBOT_RUST_RUNTIME` (opt-in, all off by default). Each one moves one more piece of the agent
+ * brain to Rust; the TypeScript code stays the fallback.
+ *
+ * - `turns`: the Rust turn engine owns turns (`src/backend/agent/rust-turn-route.ts`).
+ * - `channels`: with `turns`, also channel and messaging-lane turns (otherwise they stay on the TypeScript loop).
+ */
+export const RUNTIME_PARTS = ["turns", "channels", "data"] as const;
+export type RuntimePart = (typeof RUNTIME_PARTS)[number];
+
+/**
+ * The parts of `CODEBOT_RUST_RUNTIME`, a comma list. `1` (or true/on/yes) turns on the parts that are complete (plan
+ * chains, context budgets, text builders). Named parts (`RUNTIME_PARTS`) are opt-in on top of that; a named part alone
+ * implies the base parts.
+ */
+function runtimeParts(env: Readonly<Record<string, string | undefined>>): Set<string> {
+  return new Set(
+    (env.CODEBOT_RUST_RUNTIME ?? "")
+      .split(",")
+      .map((part) => part.trim().toLowerCase())
+      .filter((part) => part !== ""),
+  );
+}
+
+/** The named parts that `CODEBOT_RUST_RUNTIME` turns on. */
+export function rustRuntimeParts(env: Readonly<Record<string, string | undefined>> = process.env): Set<RuntimePart> {
+  const named = runtimeParts(env);
+  return new Set(RUNTIME_PARTS.filter((part) => named.has(part.toLowerCase())));
+}
+
 /** Off by default. */
 export function rustRuntimeEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
-  return TRUE_VALUES.has((env.CODEBOT_RUST_RUNTIME ?? "").trim().toLowerCase());
+  const parts = runtimeParts(env);
+  return [...parts].some((part) => TRUE_VALUES.has(part)) || rustRuntimeParts(env).size > 0;
+}
+
+/** `CODEBOT_RUST_RUNTIME` names `turns` (for example `1,turns`). Off by default. */
+export function rustRuntimeTurns(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return rustRuntimeParts(env).has("turns");
 }
 
 export type RuntimeRpc = Pick<RustBridgeClient, "request">;
@@ -122,13 +158,304 @@ export interface ToolGate {
 
 export type ConnectionEvent = "lost" | "restarted";
 
+/** One call of a Rust engine to an app port (event `runtime:host.call`), answered with `runtime:host.reply`. */
+export interface HostCall {
+  id: number;
+  /** Which object family answers: `turns`, `boot`, `threads`, `drain`. */
+  scope: string;
+  /** The engine request the call belongs to (the `ctx` the app sent with it), or null. */
+  ctx: string | null;
+  /** `dep.method` exactly as the TypeScript class calls its dependency. */
+  name: string;
+  args: unknown[];
+}
+
+export type HostScopeHandler = (call: HostCall) => unknown;
+
+export interface RunningTurnView {
+  agentId: string;
+  threadId: string;
+  clientId: string;
+  startedAt: number;
+}
+
+export interface TurnTimingView {
+  queueWaitMs: number | null;
+  startMs: number | null;
+  providerStartMs: number | null;
+  firstOutputMs: number | null;
+}
+
+/** What the turn engine sends with each reply: only the sections that changed since its last reply. */
+export interface TurnProbe {
+  running?: Record<string, RunningTurnView>;
+  completing?: string[];
+  ended?: string[];
+  failed?: [string, string][];
+  lastEventAt?: Record<string, number>;
+  waiting?: Record<string, { agentId: string; clientId: string; since: number }>;
+  timings?: Record<string, TurnTimingView>;
+  /** Each running turn as the TypeScript loop would keep it (`TurnLifecycle.adoptTurn`, with `running.client` as
+   * `{$client, provider}`): what a hand-over carries. */
+  states?: Record<string, { turnId: string; running: Record<string, unknown> & { client: { $client: string } } } & Record<string, unknown>>;
+  subagents?: { agentId: string; turnId: string; running: number; since: number }[];
+  /** `AgentBackgroundProcess` values. */
+  processes?: unknown[];
+  /** Codex child thread -> the turn that started it. */
+  codexChildren?: Record<string, { agentId: string; threadId: string; turnId: string }>;
+  /** Codex child thread -> its running turn and client. */
+  codexChildTurns?: Record<string, { turnId: string; clientId: string }>;
+  /** The turns whose completion waits for a finish check. */
+  checks?: string[];
+  /** The turns for which `quietChannelTurn` is true. */
+  quietChannel?: string[];
+  /** `channelNote`: the narration messages of each turn that are its result. */
+  channelNotes?: Record<string, string[]>;
+}
+
+/** A finish check the turn loop started (`hooks.checkFinish(agentId, input)`): the app runs it and reports its end with
+ * `turns.finishCheckDone`. */
+export interface StartedCheck {
+  turnId: string;
+  agentId: string;
+  input: unknown;
+}
+
+/** Reply of every engine request (`runtime:turns.*`, `boot.*`, `threads.*`, `drain.*`). */
+export type EngineReply<Result = unknown> = (
+  | { status: "ok"; result: Result }
+  | { status: "unsupported"; reason: string }
+  | { status: "failed"; message: string }
+) & {
+  probe?: TurnProbe | null;
+  /** Turns only: the number of the probe. A section of an older probe than the one the app has is out of date (a reply
+   * can arrive after a newer `runtime:turns.changed` event). */
+  probeSeq?: number;
+  /** Turns only: the finish checks this request started. */
+  checks?: StartedCheck[];
+  /** Host calls whose failure the ported code could not see (written-back snapshots, flushed UI events). */
+  quietFailures?: string[];
+  /** Drain only: forks of the scheduler that the app runs. */
+  actions?: DrainAction[];
+};
+
+export type DrainAction =
+  | { kind: "settleStaleTurn"; agentId: string; threadId: string; turnId: string; channelLane: string | null }
+  | { kind: "recoverOrphans"; agentId: string };
+
+/** The `AgentClient` that sent a provider event, as the turn engine needs it. */
+export interface EngineSource {
+  id: string;
+  provider: string;
+  contextCompaction?: string | null;
+  compactsOnDemand?: boolean;
+  compactsItself?: boolean;
+  modelAddressVariable?: string | null;
+  hasContextWindow?: boolean;
+  wakesAfterBackgroundWork?: boolean;
+  wakesAfterLostWork?: boolean;
+}
+
+export interface RuntimeEvents {
+  onEvent(listener: (event: string, payload: unknown) => void): () => void;
+}
+
+/** The `runtime:attention.*` methods (crates/runtime/src/attention_prompts.rs). */
+export type AttentionMethod =
+  "planApprovalQuestion" |
+  "promptQuestions" |
+  "promptQuestionsProblem" |
+  "validPromptQuestions" |
+  "questionPromptText" |
+  "promptResolution" |
+  "commandText" |
+  "elicitationFieldQuestions" |
+  "mcpElicitationQuestions" |
+  "declinedMcpElicitationText" |
+  "codexAppNeedsAutoReview" |
+  "mcpToolCallConsent" |
+  "mcpElicitationResult" |
+  "elicitationValue" |
+  "secretElicitationField" |
+  "dynamicPromptResult" |
+  "detachedPromptResult" |
+  "lateAnswerText" |
+  "vaultLateAnswerText" |
+  "expiredPromptResult" |
+  "userMessagePromptResult" |
+  "uiBlockPromptResult" |
+  "apiKeyPromptResult" |
+  "vaultPromptResult" |
+  "browserTakeoverLateNotes" |
+  "browserTakeoverResult" |
+  "browserTakeoverWaitingResult" |
+  "browserTakeoverReleasedResult" |
+  "browserTakeoverExpiredResult" |
+  "browserUserControlResult" |
+  "browserTakeoverError" |
+  "approvalPermissions" |
+  "decodeSharedLocationAnswer" |
+  "locationPromptResult" |
+  "compactRuntimeQuestion" |
+  "compactRuntimeApproval";
+
+/** Why the turn engine sent `runtime:turns.changed`: a loop timer fired, a finish-check poll or deadline changed a turn,
+ * or the state after an operation goes ahead of the effects that announce it. */
+export interface TurnsChanged {
+  cause: "timer" | "check" | "probe";
+  reply?: EngineReply;
+  error?: string;
+}
+
+/** A drain timer fired on the sidecar (`runtime:drain.changed`): the reply of its `fireTimer` (run the `actions`), or the
+ * error. */
+export interface DrainChanged {
+  cause: "timer";
+  reply?: EngineReply;
+  error?: string;
+}
+
+function isDrainChanged(payload: unknown): payload is DrainChanged {
+  return typeof payload === "object" && payload !== null && "cause" in payload && payload.cause === "timer";
+}
+
+/** The requests of the drain engine (`runtime:drain.<method>`, `crates/runtime/src/host_ports/engines.rs`). Each takes
+ * `now` (ms, the app's clock; else the sidecar's), runs the lanes it scheduled before it answers, and answers with the
+ * scheduler's `actions`. `init {nativePlan?}` starts a new scheduler. */
+export type DrainMethod =
+  | "init"
+  | "mayDrain"
+  | "ownChatHold"
+  | "taskHold"
+  | "channelTurnLimit"
+  | "channelTurnFull"
+  | "messagingTurnActive"
+  | "awaitsEndpointReload"
+  | "scheduleDrain"
+  | "scheduleDrains"
+  | "retrySlotWaiters"
+  | "holdSessionSettings"
+  | "holdsSessionSettings"
+  | "releaseSessionSettings"
+  | "forgetAgent"
+  | "drainAgent"
+  | "runScheduled"
+  | "finishSettlingTurn"
+  | "finishRecovery"
+  | "markRequeuedAtLimit"
+  | "drainCalls"
+  | "startDelivery"
+  | "endPlanContinuation"
+  | "fireTimer"
+  | "settleUnconfirmedStart"
+  | "providerResumed"
+  | "modelForTurn"
+  | "hasStartingDeliveries"
+  | "stats";
+
+/** `runtime:data.init`: the app's data folder (the database is `codebot.db` in it) and version. */
+export interface DataInit {
+  userData: string;
+  appVersion: string;
+}
+
+export interface DataInitResult {
+  enabled: boolean;
+  path?: string | null;
+  reason?: string;
+}
+
+/** `runtime:data.status`: reads answered by the database, passed to the app (area off), and failed (then the app
+ * answered). */
+export interface DataStatus {
+  database: boolean;
+  enabled: boolean;
+  answered: number;
+  passed: number;
+  failed: number;
+  lastError: string | null;
+}
+
 export class RustRuntime {
   readonly #rpc: RuntimeRpc;
   readonly #connectionListeners = new Set<(event: ConnectionEvent) => void>();
+  readonly #hostScopes = new Map<string, HostScopeHandler>();
+  readonly #turnsChanged = new Set<(payload: unknown) => void>();
+  readonly #drainChanged = new Set<(payload: DrainChanged) => void>();
+  #serving = 0;
   #planLimit: number | null = null;
+  #dataInit: DataInit | null = null;
+  /** `CODEBOT_RUST_RUNTIME` names `turns`: the Rust turn engine owns turns (AgentService builds `RustTurnRoute`). */
+  readonly ownsTurns: boolean;
+  readonly #parts: ReadonlySet<RuntimePart>;
 
-  constructor(rpc: RuntimeRpc) {
+  constructor(
+    rpc: RuntimeRpc,
+    events?: RuntimeEvents,
+    options: { turns?: boolean; parts?: Iterable<RuntimePart> } = {},
+  ) {
     this.#rpc = rpc;
+    const parts = new Set<RuntimePart>(options.parts ?? []);
+    if (options.turns === true) parts.add("turns");
+    // The engines call back into the app (`runtime:host.call` events): without events no part can run.
+    this.#parts = events === undefined ? new Set() : parts;
+    this.ownsTurns = this.#parts.has("turns");
+    events?.onEvent((event, payload) => {
+      if (event === "runtime:host.call") void this.#serveHostCall(payload as HostCall);
+      else if (event === "runtime:turns.changed") for (const listener of [...this.#turnsChanged]) listener(payload);
+      else if (event === "runtime:drain.changed" && isDrainChanged(payload))
+        for (const listener of [...this.#drainChanged]) listener(payload);
+    });
+  }
+
+  /** A named part of `CODEBOT_RUST_RUNTIME` is on (and the sidecar can call back into the app). */
+  uses(part: RuntimePart): boolean {
+    return this.#parts.has(part);
+  }
+
+  /** Port calls of the engines that are being answered now. A caller that would wait for an engine skips the wait while
+   * this is above zero (the engine that asked may hold the lock it needs). */
+  get servingHostCalls(): number {
+    return this.#serving;
+  }
+
+  async #serveHostCall(call: HostCall): Promise<void> {
+    const handler = this.#hostScopes.get(call.scope);
+    this.#serving += 1;
+    let reply: Record<string, unknown>;
+    try {
+      if (!handler) throw new Error(`The app has no ports for scope ${call.scope}.`);
+      const result = await handler(call);
+      reply = { id: call.id, result: result === undefined ? null : result };
+    } catch (error) {
+      reply = { id: call.id, error: { message: error instanceof Error ? error.message : String(error) } };
+    } finally {
+      this.#serving -= 1;
+    }
+    await this.#rpc.request("runtime:host.reply", reply).catch(() => undefined);
+  }
+
+  /** Answer the port calls of one engine scope. Returns the function that stops answering. */
+  serveHost(scope: string, handler: HostScopeHandler): () => void {
+    this.#hostScopes.set(scope, handler);
+    return () => {
+      if (this.#hostScopes.get(scope) === handler) this.#hostScopes.delete(scope);
+    };
+  }
+
+  /** Engine replies nobody asked for (see `TurnsChanged`): `{cause, reply}` or `{cause, error}`. Listeners run at once,
+   * in the order of the sidecar's messages (before the port calls that follow the event). */
+  onTurnsChanged(listener: (payload: TurnsChanged) => void): () => void {
+    const wrapped = listener as (payload: unknown) => void;
+    this.#turnsChanged.add(wrapped);
+    return () => this.#turnsChanged.delete(wrapped);
+  }
+
+  /** A drain timer fired on the sidecar (see `DrainChanged`). Listeners run at once, in the order of the sidecar's
+   * messages. */
+  onDrainChanged(listener: (payload: DrainChanged) => void): () => void {
+    this.#drainChanged.add(listener);
+    return () => this.#drainChanged.delete(listener);
   }
 
   /**
@@ -148,11 +475,156 @@ export class RustRuntime {
   async restarted(): Promise<void> {
     for (const listener of [...this.#connectionListeners]) listener("restarted");
     if (this.#planLimit !== null) await this.plan.init(this.#planLimit);
+    if (this.#dataInit !== null) await this.data.init(this.#dataInit);
   }
 
   async #call<Result>(method: string, params: Record<string, unknown> = {}): Promise<Result> {
     return await this.#rpc.request<Result>(`runtime:${method}`, params);
   }
+
+  /**
+   * The Rust turn loop (`crates/runtime/src/host_ports/engines.rs`). Its ports are answered by the handler of scope
+   * `turns` (`serveHost`). `ctx` names the engine request in the port calls it makes (the app keeps the sending client
+   * under it).
+   */
+  readonly turns = {
+    init: (options: {
+      home: string;
+      hasCheckFinish: boolean;
+      hasStepDetail: boolean;
+      nativePlan?: boolean;
+      /** The abort poll of a waiting finish check (default 250 ms); 0 leaves the poll and the deadline to the app. */
+      checkPollMs?: number;
+      /** How long a finish check may take (default 30 s). */
+      checkDeadlineMs?: number;
+    }): Promise<EngineReply<null>> =>
+      this.#call("turns.init", { ...options }),
+    handleNotification: (input: {
+      ctx: string;
+      notification: { method: string; params: unknown };
+      source: EngineSource;
+      now: number;
+    }): Promise<EngineReply<null>> => this.#call("turns.handleNotification", { ...input }),
+    handleStreamingDelta: (input: {
+      ctx: string;
+      notification: { method: string; params: unknown };
+      now: number;
+    }): Promise<EngineReply<null>> => this.#call("turns.handleStreamingDelta", { ...input }),
+    deliveriesStarting: (deliveryIds: readonly string[], pickedAt: number, providerStartMs: number | null) =>
+      this.#call<EngineReply<null>>("turns.deliveriesStarting", { deliveryIds, pickedAt, providerStartMs }),
+    takeTurnTiming: (turnId: string) => this.#call<EngineReply<TurnTimingView | null>>("turns.takeTurnTiming", { turnId }),
+    startedTask: (turnId: string) => this.#call<EngineReply<null>>("turns.startedTask", { turnId }),
+    trackItem: (itemId: string, turnId: string) => this.#call<EngineReply<null>>("turns.trackItem", { itemId, turnId }),
+    forgetEnded: (turnId: string) => this.#call<EngineReply<null>>("turns.forgetEnded", { turnId }),
+    markFailedTurn: (ctx: string, agentId: string, turnId: string) =>
+      this.#call<EngineReply<null>>("turns.markFailedTurn", { ctx, agentId, turnId }),
+    acknowledgeFailedTurn: (ctx: string, agentId: string, turnId: string) =>
+      this.#call<EngineReply<null>>("turns.acknowledgeFailedTurn", { ctx, agentId, turnId }),
+    interruptTurnsOf: (ctx: string, clientId: string, keepRecoverable: boolean, now: number) =>
+      this.#call<EngineReply<null>>("turns.interruptTurnsOf", { ctx, clientId, keepRecoverable, now }),
+    settleOrphanedTurn: (input: {
+      ctx: string;
+      agentId: string;
+      threadId: string | null;
+      turnId: string;
+      terminal: "failed" | "interrupted";
+      now: number;
+    }) => this.#call<EngineReply<null>>("turns.settleOrphanedTurn", { ...input }),
+    forgetAgent: (ctx: string, agentId: string) => this.#call<EngineReply<null>>("turns.forgetAgent", { ctx, agentId }),
+    /** Forget a turn without completing it; `markEnded` for a settled turn, false for a hand-over to TypeScript. */
+    dropTurn: (turnId: string, markEnded: boolean) =>
+      this.#call<EngineReply<null>>("turns.dropTurn", { turnId, markEnded }),
+    dispose: (ctx: string) => this.#call<EngineReply<null>>("turns.dispose", { ctx }),
+    /** `requestNoUpdate` of the loop: `quiet`, `shown`, `unanswered` or null. */
+    requestNoUpdate: (input: {
+      ctx: string;
+      agentId: string;
+      threadId: string;
+      turnId: string;
+      channelRun: boolean;
+      now: number;
+    }) => this.#call<EngineReply<"quiet" | "shown" | "unanswered" | null>>("turns.requestNoUpdate", { ...input }),
+    reportRoutineFailure: (input: { ctx: string; agentId: string; turnId: string; reason: string; channelRun: boolean }) =>
+      this.#call<EngineReply<boolean>>("turns.reportRoutineFailure", { ...input }),
+    keepChannelTurnAnswers: (turnId: string) =>
+      this.#call<EngineReply<null>>("turns.keepChannelTurnAnswers", { turnId }),
+    /** A finish check ended: its result, or null (it failed, gave nothing, or the app gave up on it). */
+    finishCheckDone: (ctx: string, turnId: string, result: unknown, now: number) =>
+      this.#call<EngineReply<{ pending: boolean }>>("turns.finishCheckDone", { ctx, turnId, result, now }),
+    /** One abort poll of a waiting finish check (only when `init` had `checkPollMs: 0`). */
+    pollFinishCheck: (ctx: string, turnId: string, now: number) =>
+      this.#call<EngineReply<{ pending: boolean }>>("turns.pollFinishCheck", { ctx, turnId, now }),
+    /** Fire a loop timer now (`{$timer: n}`); it does not fire again later. */
+    fireTimer: (ctx: string, handle: unknown, now: number) =>
+      this.#call<EngineReply<null>>("turns.fireTimer", { ctx, handle, now }),
+    probe: () => this.#call<EngineReply<null>>("turns.probe"),
+    stats: () =>
+      this.#call<
+        EngineReply<{
+          requests: number;
+          hostCalls: number;
+          failed: number;
+          handedOver: Record<string, number>;
+          started: boolean;
+          timers: number;
+          checks: number;
+          checksStarted: number;
+          checksSkipped: number;
+        }>
+      >("turns.stats"),
+  };
+
+  /** Boot recovery (`crates/runtime/src/boot_recovery.rs`); ports in scope `boot`. */
+  readonly boot = {
+    call: <Result = unknown>(
+      method:
+        | "setProviderName"
+        | "setProjectWorkspace"
+        | "recoverPersistedTurns"
+        | "orphanDeliveriesOf"
+        | "orphanDeliveriesOfAgent"
+        | "hasOrphanedOwnChatDelivery"
+        | "reconcileUnresolvedDeliveries",
+      params: Record<string, unknown>,
+    ): Promise<EngineReply<Result>> => this.#call(`boot.${method}`, params),
+  };
+
+  /** Thread rotation and handoff (`crates/runtime/src/thread_lifecycle.rs`); ports in scope `threads`. */
+  readonly threads = {
+    call: <Result = unknown>(
+      method:
+        | "consumePendingHandoff"
+        | "setPendingHandoff"
+        | "deletePendingHandoff"
+        | "rotatesSession"
+        | "retireProviderSession"
+        | "rotateProviderSession"
+        | "dropRefusedProviderSession"
+        | "buildProviderHandoff",
+      params: Record<string, unknown>,
+    ): Promise<EngineReply<Result>> => this.#call(`threads.${method}`, params),
+  };
+
+  /**
+   * The data ports of the engines (part `data`, `crates/runtime/src/host_ports/data.rs`): reads of the conversation,
+   * session and usage tables run on the sidecar's own app database instead of coming back to the app as port calls.
+   * `init` opens the database in the app's data folder; a table whose `CODEBOT_RUST_DB_<AREA>` switch is off stays on the
+   * app's ports. Writes always stay on the app's ports.
+   */
+  readonly data = {
+    init: (input: DataInit): Promise<DataInitResult> => {
+      this.#dataInit = input;
+      return this.#call("data.init", { ...input });
+    },
+    status: (): Promise<DataStatus> => this.#call("data.status"),
+  };
+
+  /** Drain holds, scheduling and delivery starts (`crates/runtime/src/drain_scheduler.rs`); ports in scope `drain`. Its
+   * timers run on the sidecar and report with `onDrainChanged`. */
+  readonly drain = {
+    call: <Result = unknown>(method: DrainMethod, params: Record<string, unknown>): Promise<EngineReply<Result>> =>
+      this.#call(`drain.${method}`, params),
+  };
 
   readonly plan = {
     /** Resets the chains. `limit` is the automatic continuation limit (agent-service uses 5). */
@@ -477,6 +949,42 @@ export class RustRuntime {
       this.#call("stepLabels.stepLabel", { item, home }),
   };
 
+  /**
+   * `displayMessageReferences` and `chatTagReferences` (packages/contracts, crates/runtime/src/display_references.rs):
+   * the text of a chat message as the model sees it, with the tags and attachment references expanded. The service
+   * redacts secrets. `tags` is `{ tabs, threads }` from the app (what the TS gets as `TagReferenceSource`).
+   */
+  readonly displayReferences = {
+    displayMessageReferences: (input: {
+      text: string;
+      attachments?: readonly { id: string; name: string }[];
+      agentNames?: Readonly<Record<string, string>>;
+      fileHeadings?: boolean;
+      tags?: { tabs?: readonly unknown[]; threads?: readonly unknown[] } | null;
+      home?: string;
+      windows?: boolean;
+    }): Promise<string> => this.#call("displayReferences.displayMessageReferences", { ...input }),
+    chatTagReferences: <R = unknown>(text: string): Promise<R[]> =>
+      this.#call("displayReferences.chatTagReferences", { text }),
+  };
+
+  /**
+   * The question, approval and takeover texts and results of agent/prompts.ts, plan-approval.ts and the runtime
+   * snapshot compaction (crates/runtime/src/attention_prompts.rs). Every method is a pure function of its params:
+   * the shapes are the TypeScript ones (see the replay test tests/attention_prompts.rs for what each takes).
+   */
+  readonly attention = {
+    call: <R = unknown>(method: AttentionMethod, params: Record<string, unknown> = {}): Promise<R> =>
+      this.#call(`attention.${method}`, params),
+    planApprovalQuestion: <R = unknown>(planText: unknown): Promise<R> =>
+      this.#call("attention.planApprovalQuestion", { planText }),
+    commandText: (params: unknown): Promise<string | null> => this.#call("attention.commandText", { params }),
+    compactRuntimeApproval: <R = unknown>(approval: unknown): Promise<R> =>
+      this.#call("attention.compactRuntimeApproval", { approval }),
+    compactRuntimeQuestion: <R = unknown>(question: unknown): Promise<R> =>
+      this.#call("attention.compactRuntimeQuestion", { question }),
+  };
+
   readonly usage = {
     estimateCost: (args: {
       provider: string;
@@ -587,13 +1095,36 @@ export class RustRuntime {
  */
 export function createRustRuntime(
   client:
-    | (RuntimeRpc & { readonly status: string; onStatus?: (listener: (status: string) => void) => unknown })
+    | (RuntimeRpc & {
+        readonly status: string;
+        onStatus?: (listener: (status: string) => void) => unknown;
+        onEvent?: RuntimeEvents["onEvent"];
+      })
     | null
     | undefined,
   env: Readonly<Record<string, string | undefined>> = process.env,
+  app?: DataInit & { logger?: { info(message: string): void; warn(message: string): void } },
 ): RustRuntime | null {
   if (!rustRuntimeEnabled(env) || !client || client.status !== "ready") return null;
-  const runtime = new RustRuntime(client);
+  const events = client.onEvent ? { onEvent: client.onEvent.bind(client) } : undefined;
+  const runtime = new RustRuntime(client, events, { parts: rustRuntimeParts(env) });
+  // Part `data`: the engines read their data from the sidecar's app database. Until the answer arrives (or when it
+  // fails) the reads stay port calls, which give the same answers.
+  if (runtime.uses("data") && app) {
+    const { logger, userData, appVersion } = app;
+    void runtime.data.init({ userData, appVersion }).then(
+      (result) =>
+        result.enabled
+          ? logger?.info(`The Rust runtime reads its data from ${result.path ?? "the app database"}.`)
+          : logger?.warn(
+              `The Rust runtime keeps its data reads on the app. ${result.reason ?? "The sidecar did not open the app database."}`,
+            ),
+      (error: unknown) =>
+        logger?.warn(
+          `The Rust runtime keeps its data reads on the app. ${error instanceof Error ? error.message : String(error)}`,
+        ),
+    );
+  }
   // After the first `ready`: any other status is a lost sidecar, the next `ready` is a restart (state is empty again).
   let lost = false;
   client.onStatus?.((status) => {

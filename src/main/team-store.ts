@@ -197,6 +197,7 @@ export class TeamStore {
     { member: TeamMemberSummary; sessionId: string; createdAt: string; sessionExpiresAt: string }
   >();
   #writeChain: Deferred.Deferred<void> | null = null;
+  #revision = 0;
   #unreadableFile = false;
   #readOnly = false;
 
@@ -378,6 +379,62 @@ export class TeamStore {
   get configured(): boolean {
     return this.#state !== null;
   }
+
+  /** Counts saves. The Rust host hands back a changed file only while this is still the number it started from. */
+  get revision(): number {
+    return this.#revision;
+  }
+
+  /** The whole store file as text: the data the Rust Team host (`team:host.handle`) reads. */
+  exportFileText(): string {
+    return JSON.stringify(this.#file);
+  }
+
+  /** True for a token of a WebRTC peer (kept in memory only): the Rust host does not know those. */
+  isRemoteSessionToken(token: string): boolean {
+    return this.#remoteSessions.has(hashToken(token));
+  }
+
+  /**
+   * Take the file the Rust host changed and save it. Returns false, and changes nothing, when another change was saved
+   * after `revision` (the caller runs the request again on the new data). A failed save puts the old data back.
+   */
+  readonly adoptFileText = Effect.fn("TeamStore.adoptFileText")(
+    function* (
+      this: TeamStore,
+      text: string,
+      revision: number,
+    ): Effect.fn.Return<boolean, RemoteWorkflowError, TeamStoreFiles> {
+      if (revision !== this.#revision) return false;
+      const parsed = yield* remoteDecode(() =>
+        parseStoredJson(this.#path, text, (value) => (isStoredTeamFile(value) ? value : null)),
+      );
+      if (!parsed)
+        return yield* new RemoteWorkflowError({
+          cause: new TeamStoreError(sourceText("error.team.serverFileUnreadable")),
+        });
+      const previousFile = this.#file;
+      const previousState = this.#state;
+      this.#file = parsed;
+      const activeAccountId = parsed.activeAccountId;
+      this.#state =
+        (activeAccountId === null
+          ? parsed.hosts.find((host) => ownerAccountId(host) === null)
+          : parsed.hosts.find((host) => ownerAccountId(host) === activeAccountId)) ?? null;
+      return yield* this.#persistFileEffect().pipe(
+        Effect.as(true),
+        Effect.catch(({ cause }) =>
+          Effect.gen({ self: this }, function* () {
+            this.#file = previousFile;
+            this.#state = previousState;
+            return yield* new RemoteWorkflowError({ cause });
+          }),
+        ),
+      );
+    },
+    Effect.provide(TeamStoreFiles.layer),
+    Effect.uninterruptible,
+  ).bind(this);
 
   getIdentity(): TeamIdentity | null {
     return this.#state ? identityOf(this.#state) : null;
@@ -1527,6 +1584,7 @@ export class TeamStore {
         cause: new TeamStoreError(sourceText("error.team.serverFileUnreadable")),
       });
     }
+    this.#revision += 1;
     const snapshot = structuredClone(this.#file);
     const previous = this.#writeChain;
     const pending = Deferred.makeUnsafe<void>();

@@ -1,0 +1,55 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: replies are JSON lines from the Rust probe; callers name the shape.
+import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import { RustBridgeRpcError } from "../client";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
+const probeName = process.platform === "win32" ? "services-probe.exe" : "services-probe";
+
+/**
+ * The `services-probe` binary of crate codebot-services (`cargo build -p codebot-services --bin services-probe`):
+ * CODEBOT_SERVICES_PROBE_BIN, else the debug build in CARGO_TARGET_DIR or in `target/`. Undefined when not built.
+ */
+export const servicesProbeBinary = [
+  process.env.CODEBOT_SERVICES_PROBE_BIN,
+  process.env.CARGO_TARGET_DIR ? join(process.env.CARGO_TARGET_DIR, "debug", probeName) : undefined,
+  join(root, "target", "debug", probeName),
+].find((candidate): candidate is string => Boolean(candidate && existsSync(candidate)));
+
+/**
+ * Runs `services:*` methods in the probe, one JSON line per request and reply, like the core connection does. A
+ * failed call rejects with `RustBridgeRpcError`, as from the core connection.
+ */
+export class ServicesProbe {
+  readonly #child: ChildProcessWithoutNullStreams;
+  readonly #pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+  #nextId = 1;
+
+  constructor(binary: string) {
+    this.#child = spawn(binary, [], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    this.#child.stderr.resume();
+    createInterface({ input: this.#child.stdout }).on("line", (line) => {
+      const reply = JSON.parse(line);
+      const pending = this.#pending.get(reply.id);
+      if (!pending) return;
+      this.#pending.delete(reply.id);
+      if (reply.error) pending.reject(new RustBridgeRpcError(reply.error.code, reply.error.message));
+      else pending.resolve(reply.result);
+    });
+  }
+
+  request<T = unknown>(method: string, params?: unknown): Promise<T> {
+    const id = this.#nextId++;
+    return new Promise<T>((resolve, reject) => {
+      this.#pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
+      this.#child.stdin.write(`${JSON.stringify({ id, method, params: params ?? null })}\n`);
+    });
+  }
+
+  stop(): void {
+    this.#child.kill();
+  }
+}

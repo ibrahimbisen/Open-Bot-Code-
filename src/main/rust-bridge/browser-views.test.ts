@@ -127,6 +127,8 @@ function setup(options: { hosted?: boolean; screencast?: boolean } = {}) {
     },
     selectionText: record("selectionText", { text: "chosen" }),
     setViewport: record("setViewport", OK),
+    viewportGet: record("viewportGet", { width: null, height: null, scale: null }),
+    viewportClear: record("viewportClear", OK),
     tabsClosedNote: record("tabsClosedNote", { message: null, ownerThreadId: null, ownerAgentId: null }),
     // biome-ignore lint/nursery/noUnsafeTypeAssertion: a stub, only the members this test reads exist.
   } as unknown as RustPageHostPort;
@@ -189,6 +191,8 @@ describe("viewers of a hosted tab through the engine", () => {
         (error) => ended.push(error),
       ),
     );
+    // The size the page had is read first (the viewer's end restores it), then the viewer's size is set.
+    expect(hostCalls).toContainEqual(["viewportGet", "h1"]);
     expect(hostCalls).toContainEqual(["setViewport", "h1", 800, 600, 1]);
     hub.handleHostEvent({ kind: "tab.crashed", tabId: "h1" });
     expect(ended).toHaveLength(1);

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { ATTENTION_DATA_PATH, buildAttentionData } from "../../../crates/runtime/tools/gen-attention-data";
 import { buildProviderErrorData, PROVIDER_ERRORS_PATH } from "../../../crates/runtime/tools/gen-provider-errors";
 import { buildRoutineToolsData, ROUTINE_TOOLS_DATA_PATH } from "../../../crates/runtime/tools/gen-routine-tools-data";
 import { buildSchedulerData, SCHEDULER_DATA_PATH } from "../../../crates/runtime/tools/gen-scheduler-data";
@@ -28,5 +29,11 @@ describe("Rust runtime tool catalog data", () => {
     const text = `${JSON.stringify(buildRoutineToolsData())}\n`;
     // On a mismatch, run: bun crates/runtime/tools/gen-routine-tools-data.ts
     expect(readFileSync(ROUTINE_TOOLS_DATA_PATH, "utf8") === text).toBe(true);
+  });
+
+  it("attention texts and limits are current: crates/runtime/src/data/attention.json", () => {
+    const text = `${JSON.stringify(buildAttentionData())}\n`;
+    // On a mismatch, run: bun crates/runtime/tools/gen-attention-data.ts
+    expect(readFileSync(ATTENTION_DATA_PATH, "utf8") === text).toBe(true);
   });
 });

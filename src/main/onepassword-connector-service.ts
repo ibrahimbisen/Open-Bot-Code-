@@ -25,6 +25,7 @@ import { installedManagedCli, installOnePasswordCli } from "./onepassword-cli-in
 import type { OnePasswordConnectorRecord, OnePasswordConnectorStore } from "./onepassword-connector-store";
 import { OnePasswordOperationError, onePasswordCall, onePasswordDecode } from "./onepassword-effects";
 import type { RuntimeTarget } from "./provider-runtime-descriptors";
+import { type RustOpRunResult, rustCatalogRoute, rustCatalogSync, rustOpRun } from "./rust-bridge/catalog";
 
 const logger = createCodeBotLogger("onepassword-connector");
 
@@ -106,12 +107,16 @@ function savedFor(websites: ReadonlyArray<{ url: string; autofillBehavior: strin
   return vaultWebsites(websites).some((site) => websiteMatchesOrigin(site, origin));
 }
 
-function cliVersionSupported(output: string): boolean {
+export function cliVersionSupported(output: string): boolean {
+  const routed = rustCatalogSync<boolean>("catalog:password.opVersionSupported", { output });
+  if (routed) return routed.value;
   const [major = 0, minor = 0] = output.trim().split(".").map(Number);
   return major > MIN_CLI_VERSION[0] || (major === MIN_CLI_VERSION[0] && minor >= MIN_CLI_VERSION[1]);
 }
 
-function accountLabel(account: z.infer<typeof accountListSchema>[number]): string {
+export function accountLabel(account: z.infer<typeof accountListSchema>[number]): string {
+  const routed = rustCatalogSync<string>("catalog:password.opAccountLabel", { account });
+  if (routed) return routed.value;
   if (account.email && account.url) return `${account.email} (${account.url})`;
   return account.email ?? account.url ?? account.account_uuid;
 }
@@ -149,9 +154,14 @@ function cliJson<T>(schema: z.ZodType<T>) {
 const findCliExecutables = Effect.fn("OnePasswordConnector.findCli")(function* (
   install: OnePasswordConnectorServiceOptions["cliInstall"],
 ) {
+  const routed = yield* rustCatalogRoute<string[]>("catalog:password.opFind", () => ({
+    pathEnv: process.env.PATH ?? "",
+  }));
   const name = process.platform === "win32" ? "op.exe" : "op";
-  const directories = [...(process.env.PATH ?? "").split(delimiter), "/opt/homebrew/bin", "/usr/local/bin"];
-  const found: string[] = [];
+  const directories = routed
+    ? []
+    : [...(process.env.PATH ?? "").split(delimiter), "/opt/homebrew/bin", "/usr/local/bin"];
+  const found: string[] = routed ? [...routed.value] : [];
   for (const directory of new Set(directories.filter(Boolean))) {
     const candidate = join(directory, name);
     const executable = yield* onePasswordCall(() => access(candidate, constants.X_OK)).pipe(
@@ -166,7 +176,24 @@ const findCliExecutables = Effect.fn("OnePasswordConnector.findCli")(function* (
 
 const CLI_IDENTITY_VARIABLES = new Set(["OP_SERVICE_ACCOUNT_TOKEN", "OP_CONNECT_TOKEN", "OP_CONNECT_HOST"]);
 
+function rustOpOutcome(outcome: RustOpRunResult): string {
+  if ("stdout" in outcome) return outcome.stdout;
+  const { failure } = outcome;
+  if (failure.kind === "appUnreachable") {
+    logger.warn("The 1Password CLI could not reach the 1Password app", { detail: redactText(failure.stderr.trim()) });
+    throw new OnePasswordAppUnreachableError(sourceText("error.connector.onePasswordAppUnreachable"));
+  }
+  const detail = redactText(failure.detail);
+  throw new OnePasswordCliError(sourceText("error.connector.onePasswordCliFailed", { detail }), failure.forbidden);
+}
+
 const runOnePasswordCli: OnePasswordCliRunner = async (executable, args, signal) => {
+  const routed = await rustOpRun(executable, args, signal).catch((error: unknown) => {
+    if (error instanceof Error && error.name === "AbortError") throw error;
+    const detail = redactText(error instanceof Error ? error.message : String(error));
+    throw new OnePasswordCliError(sourceText("error.connector.onePasswordCliFailed", { detail }), false);
+  });
+  if (routed) return rustOpOutcome(routed);
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !CLI_IDENTITY_VARIABLES.has(name)));
   return new Promise((resolve, reject) => {
     execFile(

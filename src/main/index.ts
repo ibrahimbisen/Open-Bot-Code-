@@ -129,6 +129,7 @@ import { storageIpcHandlers } from "./ipc/storage-handlers";
 import { teamIpcHandlers } from "./ipc/team-handlers";
 import { updateIpcHandlers } from "./ipc/update-handlers";
 import { vaultIpcHandlers } from "./ipc/vault-handlers";
+import { velmIpcHandlers } from "./ipc/velm-handlers";
 import { voiceIpcHandlers } from "./ipc/voice-handlers";
 import { workflowIpcHandlers } from "./ipc/workflow-handlers";
 import { KeepAwake } from "./keep-awake";
@@ -858,6 +859,7 @@ function registerIpcHandlers({
   crm,
   projects,
   routineResults,
+  velm,
 }: ApplicationServices): void {
   const getDialogParent = () => windows.getChatWindows().find((window) => window.isFocused()) ?? windowHolder.current;
 
@@ -1046,6 +1048,7 @@ function registerIpcHandlers({
       }),
       ...memoryIpcHandlers({ service, remoteServers }),
       ...replyIpcHandlers({ replyRule, workingStyle, service, remoteServers }),
+      ...velmIpcHandlers({ velm, getMainWindow: () => windowHolder.current }),
       ...hostBorrowIpcHandlers({
         hostBorrow,
         ownerId: () => (teamStore.configured ? teamStore.getOwnerMemberId() : null) ?? "owner",

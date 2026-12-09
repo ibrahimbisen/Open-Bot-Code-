@@ -373,6 +373,7 @@ import { listenLoopback } from "./listen-loopback";
 import { mcpAccessLevel } from "./mcp-access-store";
 import { RemoteScreenError } from "./remote-screen-gateway";
 import { RemoteWorkflowError, remoteCall, toRemoteWorkflowError } from "./remote-service-effects";
+import { type RustHostSession, rustTeamEnabled, teamHostApi } from "./rust-bridge/team";
 import { isClientUse } from "./team-api/client-use";
 import type { TeamApiMcpServerOwners, TeamApiOptions, TeamApiSidebarLayout } from "./team-api/dependencies";
 import { HttpError } from "./team-api/http-error";
@@ -561,6 +562,13 @@ import { routeWorkflowFolders } from "./team-api/route-workflow-folders";
 import { routeWorkflows } from "./team-api/route-workflows";
 import { routeWorkingStyle } from "./team-api/route-working-style";
 import { routeWorkspaceDirectory } from "./team-api/route-workspace-directory";
+import {
+  applyRustEffects,
+  type RustFront,
+  type RustFrontOutcome,
+  RustFrontUnavailable,
+  runRustFront,
+} from "./team-api/rust-front";
 import { UNSERVED_TEAM_CAPABILITIES } from "./team-api/unserved-capabilities";
 import { visibleWorkflowIds } from "./team-api/workflow-visibility";
 import { TeamStoreError } from "./team-store";
@@ -1131,7 +1139,9 @@ export class TeamApiServer {
         capabilities: requestCapabilities(request),
       });
 
-      if (method === "GET" && url.pathname === TEAM_API_ROUTES.compatibility) {
+      // With the Rust front on, it answers the compatibility route too (after the remote screen check below).
+      const front = await this.#rustFrontFor();
+      if (!front && method === "GET" && url.pathname === TEAM_API_ROUTES.compatibility) {
         return this.#json(response, 200, this.#protocolSupport(requestProtocol(request)));
       }
 
@@ -1140,10 +1150,26 @@ export class TeamApiServer {
         return;
       }
 
-      const protocolIssue = this.#protocolIssue(request);
+      // Rust runs the protocol check and the public routes (identity, invitation preview, join, sign in). It answers
+      // "unmatched" for the rest, and TypeScript goes on. If the Rust host cannot be reached, TypeScript does it all.
+      let rustPublic = false;
+      if (front) {
+        try {
+          const outcome = await runRustFront(front, request);
+          if (outcome.kind !== "unmatched") return await this.#sendRustOutcome(response, outcome);
+          rustPublic = true;
+        } catch (error) {
+          if (!(error instanceof RustFrontUnavailable)) throw error;
+          (this.#options.logger ?? logger).warn(
+            "The Rust Team host is unavailable; using TypeScript.",
+            toLogValue(error.reason),
+          );
+        }
+      }
+      const protocolIssue = rustPublic ? null : this.#protocolIssue(request);
       if (protocolIssue) return this.#json(response, protocolIssue.status, protocolIssue.body);
 
-      if (method === "GET" && url.pathname === TEAM_API_ROUTES.identity) {
+      if (!rustPublic && method === "GET" && url.pathname === TEAM_API_ROUTES.identity) {
         const challenge = url.searchParams.get("challenge");
         return this.#json(
           response,
@@ -1151,7 +1177,7 @@ export class TeamApiServer {
           challenge ? this.#options.store.getIdentityProof(challenge) : this.#options.store.getIdentity(),
         );
       }
-      if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.invitationPreview) {
+      if (!rustPublic && method === "POST" && url.pathname === TEAM_API_ROUTES.join.invitationPreview) {
         const body = await readJson(request);
         return this.#json(
           response,
@@ -1159,7 +1185,7 @@ export class TeamApiServer {
           this.#options.store.previewInvite(stringField(body, "inviteToken", false, INPUT_LIMITS.identifier)),
         );
       }
-      if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.server) {
+      if (!rustPublic && method === "POST" && url.pathname === TEAM_API_ROUTES.join.server) {
         const body = await readJson(request);
         this.#checkRate(request, stringField(body, "username", false, 64));
         const result = await runCauseEffect(
@@ -1194,7 +1220,7 @@ export class TeamApiServer {
         );
         return this.#json(response, 201, result);
       }
-      if (method === "POST" && url.pathname === TEAM_API_ROUTES.auth.login) {
+      if (!rustPublic && method === "POST" && url.pathname === TEAM_API_ROUTES.auth.login) {
         const body = await readJson(request);
         this.#checkRate(request, stringField(body, "username", false, 64));
         const result = await runCauseEffect(
@@ -1248,7 +1274,7 @@ export class TeamApiServer {
         return provider !== null && isPeerHiddenProvider(provider, context.protocol);
       };
 
-      if ((await this.#routeTeam(context)) === "handled") return;
+      if ((await this.#routeTeamFront(front, context, authenticated, token)) === "handled") return;
       if ((await this.#routeRemoteScreen(context)) === "handled") return;
       if ((await this.#routeDirect(context)) === "handled") return;
       if ((await this.#routeBrowser(context)) === "handled") return;
@@ -1570,6 +1596,88 @@ export class TeamApiServer {
       }
       return this.#json(response, status, { error: message, ...(code ? { code } : {}) });
     }
+  }
+
+  /** The Rust front when `CODEBOT_RUST_TEAM` is on and the core connection is up; else undefined (TypeScript). */
+  #rustFrontCache: { client: object; front: RustFront } | undefined;
+  async #rustFrontFor(): Promise<RustFront | undefined> {
+    if (this.#options.rustFront) return this.#options.rustFront;
+    if (!rustTeamEnabled()) return undefined;
+    const { getRustBridge } = await import("./rust-bridge");
+    const client = getRustBridge();
+    if (!client) return undefined;
+    if (this.#rustFrontCache?.client === client) return this.#rustFrontCache.front;
+    const host = teamHostApi(client);
+    const { createInvite, updateMember, removeMember, appVersion } = this.#options;
+    try {
+      await host.config({
+        appVersion,
+        servedCapabilities: this.#servedCapabilities(TEAM_PROTOCOL_V10),
+        externalCreateInvite: createInvite !== undefined,
+        externalUpdateMember: updateMember !== undefined,
+        externalRemoveMember: removeMember !== undefined,
+      });
+    } catch (error) {
+      (this.#options.logger ?? logger).warn(
+        "The Rust Team host could not be set up; using TypeScript.",
+        toLogValue(error),
+      );
+      return undefined;
+    }
+    const front: RustFront = { host, store: this.#options.store };
+    this.#rustFrontCache = { client, front };
+    return front;
+  }
+
+  async #sendRustOutcome(response: ServerResponse, outcome: RustFrontOutcome): Promise<RouteOutcome> {
+    if (outcome.kind === "unmatched") return "unmatched";
+    await applyRustEffects(outcome.effects, this.#rustEffectTargets());
+    return outcome.kind === "json"
+      ? this.#json(response, outcome.status, outcome.value)
+      : this.#empty(response, outcome.status);
+  }
+
+  #rustEffectTargets() {
+    const { remoteScreen, browser, browserView, onSessionRevoked } = this.#options;
+    return {
+      ...(remoteScreen === undefined ? {} : { remoteScreen }),
+      ...(browser === undefined ? {} : { browser }),
+      ...(browserView === undefined ? {} : { browserView }),
+      ...(onSessionRevoked === undefined ? {} : { onSessionRevoked }),
+      refreshPresence: () => this.refreshPresence(),
+    };
+  }
+
+  /** The member routes of `route-team.ts`: Rust first (stored sessions only), TypeScript for what Rust leaves. */
+  async #routeTeamFront(
+    front: RustFront | undefined,
+    context: TeamApiRequestContext,
+    authenticated: { member: TeamMemberSummary; sessionId: string; sessionExpiresAt: string },
+    token: string,
+  ): Promise<RouteOutcome> {
+    if (front && !this.#options.store.isRemoteSessionToken(token)) {
+      try {
+        const outcome = await runRustFront(front, context.request, {
+          session: authenticated satisfies RustHostSession,
+          presence: () => this.getPresence(),
+        });
+        if (outcome.kind === "json") {
+          await applyRustEffects(outcome.effects, this.#rustEffectTargets());
+          return context.json(outcome.status, outcome.value);
+        }
+        if (outcome.kind === "empty") {
+          await applyRustEffects(outcome.effects, this.#rustEffectTargets());
+          return context.empty(outcome.status);
+        }
+      } catch (error) {
+        if (!(error instanceof RustFrontUnavailable)) throw error;
+        (this.#options.logger ?? logger).warn(
+          "The Rust Team host is unavailable; using TypeScript.",
+          toLogValue(error.reason),
+        );
+      }
+    }
+    return this.#routeTeam(context);
   }
 
   #routeTeam(context: TeamApiRequestContext): Promise<RouteOutcome> {

@@ -119,6 +119,7 @@ import type { TeamApiHostBorrow } from "./route-host-borrow";
 import type { TeamApiReplies } from "./route-replies";
 import type { TeamApiSlashCommands } from "./route-slash-commands";
 import type { TeamApiWorkingStyle } from "./route-working-style";
+import type { RustFront } from "./rust-front";
 
 type TeamApiAgentMethods = Pick<
   AgentService,
@@ -650,6 +651,8 @@ export interface TeamApiLeftover {
 }
 
 export interface TeamApiOptions {
+  /** Rust front of the host (flag CODEBOT_RUST_TEAM). Left out, the flag and the shared core connection decide. */
+  rustFront?: RustFront | undefined;
   events?: HostEventsApi | undefined;
   channels?: ChannelService | undefined;
   mcpServers?: TeamApiMcpServers | undefined;

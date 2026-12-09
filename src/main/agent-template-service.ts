@@ -22,7 +22,6 @@ import {
   type InstallAgentTemplateResult,
   isAgentTemplateCardPng,
   isAgentTemplateSnapshot,
-  isReleasedRoutineSchedule,
   type PublishAgentTemplateInput,
   type RoutineSchedule,
   toAgentTemplateSnapshot,
@@ -33,10 +32,17 @@ import { containsSecret } from "@codebot/logging";
 import { Effect, Result, Schema } from "effect";
 import type { AgentLifecycleFailed } from "../backend/agent-service";
 import { causeHelpers } from "../backend/effect-boundary";
-import { imageMimeType, localSchedule, toArrayBuffer, validTimezone } from "./agent-marketplace-service";
+import {
+  imageMimeType,
+  localSchedule,
+  releasedRoutineSchedule,
+  toArrayBuffer,
+  validTimezone,
+} from "./agent-marketplace-service";
 import type { CentralAuthOperationError } from "./central-auth-effects";
 import type { LocalSkillLibrary } from "./local-skill-library";
 import { MANAGED_SKILL_SLUGS } from "./managed-skill-service";
+import { rustCatalogSync } from "./rust-bridge/catalog";
 import type { SkillMarketplaceFailure } from "./skill-marketplace-service";
 import { inspectSkillMarkdown, normalizedFiles } from "./skill-package";
 
@@ -181,9 +187,13 @@ export class AgentTemplateService {
         return yield* new AgentTemplateFailure({ cause: new Error(sourceText("error.marketplace.shareCardInvalid")) });
       const agent = yield* templateSync(() => this.requireAgent(agentId));
       const snapshot = yield* this.snapshot(agent);
-      const problem = agentTemplateSnapshotProblem(snapshot);
+      const routedProblem = rustCatalogSync<AgentTemplateSnapshotProblem | null>("catalog:agents.snapshotProblem", {
+        snapshot,
+      });
+      const problem = routedProblem ? routedProblem.value : agentTemplateSnapshotProblem(snapshot);
       if (problem) return yield* new AgentTemplateFailure({ cause: new Error(snapshotProblemText(problem)) });
-      if (!isAgentTemplateSnapshot(snapshot))
+      const routedSnapshot = rustCatalogSync<boolean>("catalog:agents.isSnapshot", { snapshot });
+      if (!(routedSnapshot ? routedSnapshot.value : isAgentTemplateSnapshot(snapshot)))
         return yield* new AgentTemplateFailure({ cause: new Error(sourceText("error.marketplace.cannotPublish")) });
       yield* templateSync(() => assertNoSecrets(snapshot));
       const form = new FormData();
@@ -358,9 +368,7 @@ export class AgentTemplateService {
       routines: this.agents
         .listRoutines(agent.id)
         .flatMap(({ name, instruction, active, trigger }) =>
-          isReleasedRoutineSchedule(trigger.schedule)
-            ? [{ name, instruction, active, schedule: trigger.schedule }]
-            : [],
+          releasedRoutineSchedule(trigger.schedule) ? [{ name, instruction, active, schedule: trigger.schedule }] : [],
         ),
     });
   }
@@ -398,8 +406,10 @@ export class AgentTemplateService {
   }
 }
 
-function assertNoSecrets(snapshot: AgentTemplateSnapshot): void {
-  const fields: Array<[string, string]> = [
+export function agentTemplateSecretFields(snapshot: AgentTemplateSnapshot): Array<[string, string]> {
+  const routed = rustCatalogSync<Array<[string, string]>>("catalog:agents.secretFields", { snapshot });
+  if (routed) return routed.value;
+  return [
     [sourceText("error.marketplace.secretInName"), snapshot.name],
     [sourceText("error.marketplace.secretInTitle"), snapshot.title],
     [sourceText("error.marketplace.secretInInstructions"), snapshot.description],
@@ -417,7 +427,10 @@ function assertNoSecrets(snapshot: AgentTemplateSnapshot): void {
           : [],
     ),
   ];
-  for (const [message, text] of fields) if (containsSecret(text)) throw new Error(message);
+}
+
+function assertNoSecrets(snapshot: AgentTemplateSnapshot): void {
+  for (const [message, text] of agentTemplateSecretFields(snapshot)) if (containsSecret(text)) throw new Error(message);
 }
 
 function isOwnedTemplate(value: unknown): value is OwnedTemplate {

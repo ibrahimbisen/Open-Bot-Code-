@@ -4,6 +4,7 @@ import type { McpServerConfig } from "@codebot/contracts/ipc";
 import { isDynamicRecord, isString } from "@codebot/contracts/runtime-values";
 import { Effect } from "effect";
 import { analyticsIO, analyticsSync } from "./analytics-effects";
+import { rustCatalogRoute, rustCatalogSync } from "./rust-bridge/catalog";
 
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 
@@ -19,6 +20,8 @@ export interface CatalogPluginServer {
 
 export const loadCatalogPluginServers = Effect.fn("Analytics.loadPluginCatalog")(
   function* (root: string) {
+    const routed = yield* rustCatalogRoute<CatalogPluginServer[]>("catalog:plugins.servers", () => ({ root }));
+    if (routed) return routed.value;
     const contents = yield* analyticsIO(() => readFile(join(root, "catalog.json"), "utf8"));
     const catalog = yield* analyticsSync(() => JSON.parse(contents));
     if (!isDynamicRecord(catalog) || !Array.isArray(catalog.plugins)) return [];
@@ -68,6 +71,8 @@ export function catalogPluginSlug(
   servers: readonly CatalogPluginServer[],
   homeDirectory: string,
 ): string | null {
+  const routed = rustCatalogSync<string | null>("catalog:plugins.slugFor", { config, servers, home: homeDirectory });
+  if (routed) return routed.value;
   for (const server of servers) {
     if (config.name !== server.name || config.transport !== server.transport) continue;
     if (

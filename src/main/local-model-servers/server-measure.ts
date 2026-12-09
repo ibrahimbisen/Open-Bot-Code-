@@ -8,8 +8,10 @@ import {
 } from "@codebot/contracts/ipc";
 import { isDynamicRecord, isNumber, isString } from "@codebot/contracts/runtime-values";
 import { sourceText } from "@codebot/i18n/source";
+import { createCodeBotLogger, toLogValue } from "@codebot/logging";
 import { Effect, Result } from "effect";
 import { parseModelList } from "../model-server-probe";
+import { measureServerInRust, rustServicesClient, type ServicesSource } from "../rust-bridge/services";
 import { parseGpuStatus } from "./gpu-status";
 import { hasPrometheusSeries, parsePrometheusText } from "./prometheus-text";
 import { parseJsonRecord, readServer, type ServerCredentials, type ServerReadFailure } from "./server-read";
@@ -359,7 +361,8 @@ const measureModels = Effect.fn("LocalModelServers.measureModels")(function* (
   return measured;
 });
 
-export const measureServer = Effect.fn("LocalModelServers.measure")(function* (
+/** `measureServer` with the reads of this file. */
+export const measureServerInTypeScript = Effect.fn("LocalModelServers.measure")(function* (
   target: MeasureTarget,
   options: MeasureOptions,
 ) {
@@ -369,6 +372,27 @@ export const measureServer = Effect.fn("LocalModelServers.measure")(function* (
   const measurement: Measurement = { ...server, ...gpu };
   return measurement;
 });
+
+const logger = createCodeBotLogger("local-model-servers");
+
+/**
+ * Reads a model server and its GPU status. With CODEBOT_RUST_SERVICES the reads run in Rust (crate codebot-services);
+ * when the flag is off, Rust is not ready, or the Rust call fails, the TypeScript reads run.
+ */
+export function measureServer(
+  target: MeasureTarget,
+  options: MeasureOptions,
+  rust: ServicesSource = rustServicesClient,
+): Effect.Effect<Measurement> {
+  return Effect.flatMap(
+    Effect.promise(() =>
+      measureServerInRust(rust, target, options, (cause) =>
+        logger.warn("Rust could not read the local model server. TypeScript reads it.", { cause: toLogValue(cause) }),
+      ),
+    ),
+    (reading) => (reading ? Effect.succeed(reading) : measureServerInTypeScript(target, options)),
+  );
+}
 
 export function recognizeServerKind(baseUrl: string, timeoutMs: number): Effect.Effect<LocalModelServerKind | null> {
   return measureModels(

@@ -8,20 +8,39 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { agentTemplateSnapshotProblem } from "@codebot/contracts/ipc";
+import { AGENT_PROVIDER_DESCRIPTORS } from "@codebot/contracts/agent-providers";
+import {
+  type AgentTemplateSnapshot,
+  agentTemplateSnapshotProblem,
+  isAgentTemplateSnapshot,
+} from "@codebot/contracts/ipc";
 import { Effect } from "effect";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { homeSkillTagSlug } from "../../backend/home-skills";
+import { homeSkillTagSlug, listHomeSkills, skillFolderNames, userSkillFolderNames } from "../../backend/home-skills";
 import { memoryPromptLine, memorySitesForHost, normalizeMemorySite } from "../../backend/memory-store";
 import { websiteMatchesOrigin } from "../../backend/password-vault";
 import { readSkillFrontmatter } from "../../backend/skill-frontmatter";
 // biome-ignore lint/style/noRestrictedImports: the fixtures pin the renderer helper that builds the plugin MCP config.
 import { createPluginAppConfig } from "../../renderer/src/features/settings/marketplace-plugin-catalog";
-import { imageMimeType } from "../agent-marketplace-service";
+import { imageMimeType, releasedRoutineSchedule, validTimezone } from "../agent-marketplace-service";
+import { agentTemplateSecretFields } from "../agent-template-service";
 import { catalogPluginSlug, loadCatalogPluginServers } from "../analytics-plugin-catalog";
+import { accountLabel, cliVersionSupported } from "../onepassword-connector-service";
 import { allowedSignInPage } from "../password-managers/password-managers-service";
-import { inspectArchive, inspectSkillMarkdown, isUnsafeArchivePath } from "../skill-package";
+import {
+  cliFailure,
+  createdAccessKey,
+  isActive,
+  loginDetails,
+  loginPassword,
+  protonPassAccessKey,
+  vaultNames,
+  vaultShareIds,
+} from "../password-managers/proton-pass-driver";
+import { listFolderSkills, listHomeFolderSkills } from "../skill-folder-discovery";
+import { inspectArchive, inspectSkillMarkdown, isUnsafeArchivePath, readSkillArchive } from "../skill-package";
+import { onCatalogFallback, resolveCatalogProbeBinary, rustCatalogSync, stopRustCatalog } from "./catalog";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const fixtureDir = join(root, "tests", "conformance", "fixtures");
@@ -47,9 +66,90 @@ const tooManyFiles = zip(Object.fromEntries(Array.from({ length: 201 }, (_, i) =
 
 type P = Record<string, unknown>;
 
+async function withHome<T>(home: string, run: () => Promise<T>): Promise<T> {
+  const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  process.env.HOME = home;
+  process.env.USERPROFILE = home;
+  try {
+    return await run();
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+function archiveWire(bytes: Uint8Array) {
+  const archive = readSkillArchive(bytes);
+  return {
+    files: Object.entries(archive.files).map(([name, data]) => [name, b64(data)]),
+    executable: [...archive.executable],
+  };
+}
+
+function protonFailure(stdout: string, stderr: string) {
+  const failure = cliFailure({ code: 1, stdout, stderr }).cause as { message: string; code: string | null };
+  return { code: failure.code, message: failure.message };
+}
+
 async function runTs(method: string, params: unknown): Promise<unknown> {
   const p = params as P;
   switch (method) {
+    case "catalog:skills.readArchive":
+      return archiveWire(new Uint8Array(Buffer.from(p.base64 as string, "base64")));
+    case "catalog:skills.listHome":
+      return withHome(p.home as string, () => Effect.runPromise(listHomeSkills()));
+    case "catalog:skills.folderNames":
+      return [...(await Effect.runPromise(skillFolderNames(p.directory as string)))];
+    case "catalog:skills.userFolderNames":
+      return Effect.runPromise(userSkillFolderNames(p.directory as string));
+    case "catalog:skills.listFolder":
+      return Effect.runPromise(
+        listFolderSkills(
+          { provider: p.provider as never, workspacePath: p.workspace as string },
+          new Set(p.exclude as string[]),
+        ),
+      );
+    case "catalog:skills.listHomeFolder":
+      return withHome(p.home as string, () => Effect.runPromise(listHomeFolderSkills(new Set(p.exclude as string[]))));
+    case "catalog:skills.providers":
+      return {
+        providers: AGENT_PROVIDER_DESCRIPTORS.map((descriptor) => ({
+          id: descriptor.id,
+          cliName: descriptor.cliName,
+          skillFolders: [...descriptor.skillFolders],
+        })),
+        workspaceFolders: [...new Set(AGENT_PROVIDER_DESCRIPTORS.flatMap((descriptor) => descriptor.skillFolders))],
+      };
+    case "catalog:agents.isSnapshot":
+      return isAgentTemplateSnapshot(p.snapshot);
+    case "catalog:agents.secretFields":
+      return agentTemplateSecretFields(p.snapshot as AgentTemplateSnapshot);
+    case "catalog:agents.validTimezone":
+      return validTimezone(p.timezone as string);
+    case "catalog:agents.releasedSchedule":
+      return releasedRoutineSchedule(p.schedule);
+    case "catalog:password.opVersionSupported":
+      return cliVersionSupported(p.output as string);
+    case "catalog:password.opAccountLabel":
+      return accountLabel(p.account as never);
+    case "catalog:password.protonFailure":
+      return protonFailure(p.stdout as string, p.stderr as string);
+    case "catalog:password.protonAccessKey":
+      return protonPassAccessKey(p.value as string);
+    case "catalog:password.protonVaultNames":
+      return vaultNames(p.output as string);
+    case "catalog:password.protonShareIds":
+      return vaultShareIds(p.output as string);
+    case "catalog:password.protonCreatedKey":
+      return createdAccessKey(p.output as string);
+    case "catalog:password.protonItemActive":
+      return isActive(p.state);
+    case "catalog:password.protonLoginDetails":
+      return loginDetails(JSON.parse(p.output as string));
+    case "catalog:password.protonLoginPassword":
+      return loginPassword(JSON.parse(p.output as string));
     case "catalog:skills.frontmatter":
       return readSkillFrontmatter(p.text as string, p.slug as string);
     case "catalog:skills.inspectMarkdown":
@@ -601,6 +701,466 @@ const samples = [
   ]),
 ];
 
+interface RawEntry {
+  name: Uint8Array;
+  data: Uint8Array;
+  flags?: number;
+  os?: number;
+  attrs?: number;
+}
+
+function rawZip(entries: RawEntry[], cut = 0): string {
+  const local: number[] = [];
+  const central: number[] = [];
+  const u16 = (out: number[], value: number) => out.push(value & 0xff, (value >>> 8) & 0xff);
+  const u32 = (out: number[], value: number) => {
+    u16(out, value & 0xffff);
+    u16(out, Math.floor(value / 65536) & 0xffff);
+  };
+  for (const entry of entries) {
+    const offset = local.length;
+    u32(local, 0x04034b50);
+    u16(local, 20);
+    u16(local, entry.flags ?? 0);
+    u16(local, 0);
+    u32(local, 0);
+    u32(local, 0);
+    u32(local, entry.data.length);
+    u32(local, entry.data.length);
+    u16(local, entry.name.length);
+    u16(local, 0);
+    local.push(...entry.name, ...entry.data);
+    u32(central, 0x02014b50);
+    central.push(20, entry.os ?? 0);
+    u16(central, 20);
+    u16(central, entry.flags ?? 0);
+    u16(central, 0);
+    u32(central, 0);
+    u32(central, 0);
+    u32(central, entry.data.length);
+    u32(central, entry.data.length);
+    u16(central, entry.name.length);
+    u16(central, 0);
+    u16(central, 0);
+    u16(central, 0);
+    u16(central, 0);
+    u32(central, entry.attrs ?? 0);
+    u32(central, offset);
+    central.push(...entry.name);
+  }
+  const out = [...local, ...central];
+  u32(out, 0x06054b50);
+  u16(out, 0);
+  u16(out, 0);
+  u16(out, entries.length);
+  u16(out, entries.length);
+  u32(out, central.length);
+  u32(out, local.length);
+  u16(out, 0);
+  return b64(Uint8Array.from(out.slice(0, out.length - cut)));
+}
+
+const utf8 = (value: string) => text.encode(value);
+const latin1 = (value: string) => Uint8Array.from(Buffer.from(value, "latin1"));
+const skillEntry = (name = "SKILL.md", markdown = skillMarkdown("pack", "A pack.")): RawEntry => ({
+  name: utf8(name),
+  data: utf8(markdown),
+});
+const executableAttrs = 0o100755 * 65536;
+const defaultLocale = new Intl.Collator().resolvedOptions().locale;
+const homeRoot = "tests/conformance/catalog-data/home";
+const workspaceRoot = "tests/conformance/catalog-data/workspace";
+const homeSkills = `${homeRoot}/.agents/skills`;
+const routine = (over: P = {}) => ({
+  name: "Daily",
+  instruction: "Check mail.",
+  active: true,
+  schedule: { kind: "daily", time: "09:30" },
+  ...over,
+});
+const loginView = JSON.stringify({
+  item: {
+    id: "i1",
+    content: {
+      title: "Example",
+      content: {
+        Login: {
+          email: "me@example.com",
+          username: "",
+          password: "hunter2",
+          urls: ["https://example.com", 5, "https://login.example.com"],
+          totp_uri: "otpauth://totp/x",
+        },
+      },
+      extra_fields: [{ name: "username", content: { username: "nested-user" } }],
+    },
+  },
+});
+
+const later: Array<{ name: string; method: string; params: unknown }> = [
+  {
+    name: "skill-read-archive-flat",
+    method: "catalog:skills.readArchive",
+    params: { base64: zip({ "SKILL.md": skillMarkdown("pack", "A pack."), "notes/a.txt": "a", "b.txt": "b" }) },
+  },
+  {
+    name: "skill-read-archive-wrapper",
+    method: "catalog:skills.readArchive",
+    params: { base64: zip({ "pack/SKILL.md": skillMarkdown("pack", "A pack."), "pack/run.sh": "echo" }) },
+  },
+  {
+    name: "skill-read-archive-executable-unix",
+    method: "catalog:skills.readArchive",
+    params: {
+      base64: rawZip([
+        skillEntry(),
+        { name: utf8("run.sh"), data: utf8("echo"), os: 3, attrs: executableAttrs },
+        { name: utf8("osx.sh"), data: utf8("echo"), os: 19, attrs: executableAttrs },
+        { name: utf8("dos.sh"), data: utf8("echo"), os: 0, attrs: executableAttrs },
+        { name: utf8("plain.sh"), data: utf8("echo"), os: 3, attrs: 0o100644 * 65536 },
+      ]),
+    },
+  },
+  {
+    name: "skill-read-archive-latin1-name",
+    method: "catalog:skills.readArchive",
+    params: { base64: rawZip([skillEntry(), { name: latin1("café.txt"), data: utf8("x") }]) },
+  },
+  {
+    name: "skill-read-archive-utf8-flag",
+    method: "catalog:skills.readArchive",
+    params: { base64: rawZip([skillEntry(), { name: utf8("café.txt"), data: utf8("x"), flags: 0x800 }]) },
+  },
+  {
+    name: "skill-read-archive-utf8-without-flag",
+    method: "catalog:skills.readArchive",
+    params: { base64: rawZip([skillEntry(), { name: utf8("café.txt"), data: utf8("x") }]) },
+  },
+  {
+    name: "skill-read-archive-key-order",
+    method: "catalog:skills.readArchive",
+    params: {
+      base64: rawZip(
+        ["10", "2", "b", "a", "1", "007", "SKILL.md"].map((name) =>
+          name === "SKILL.md" ? skillEntry() : { name: utf8(name), data: utf8(name) },
+        ),
+      ),
+    },
+  },
+  {
+    name: "skill-read-archive-proto-entry",
+    method: "catalog:skills.readArchive",
+    params: { base64: rawZip([skillEntry(), { name: utf8("__proto__"), data: utf8("x") }]) },
+  },
+  {
+    name: "skill-read-archive-wrapped-proto",
+    method: "catalog:skills.readArchive",
+    params: {
+      base64: rawZip([
+        skillEntry("w/SKILL.md"),
+        { name: utf8("w/__proto__"), data: utf8("x"), os: 3, attrs: executableAttrs },
+      ]),
+    },
+  },
+  {
+    name: "skill-read-archive-duplicate-names",
+    method: "catalog:skills.readArchive",
+    params: {
+      base64: rawZip([
+        { name: utf8("a.txt"), data: utf8("first") },
+        skillEntry(),
+        { name: utf8("a.txt"), data: utf8("second") },
+      ]),
+    },
+  },
+  {
+    name: "skill-read-archive-backslash-names",
+    method: "catalog:skills.readArchive",
+    params: {
+      base64: rawZip([
+        skillEntry(),
+        { name: utf8("dir\\file.txt"), data: utf8("x") },
+        { name: utf8("dir/"), data: utf8("") },
+      ]),
+    },
+  },
+  {
+    name: "skill-read-archive-only-folders",
+    method: "catalog:skills.readArchive",
+    params: { base64: rawZip([{ name: utf8("dir/"), data: utf8("") }]) },
+  },
+  {
+    name: "skill-read-archive-truncated",
+    method: "catalog:skills.readArchive",
+    params: { base64: rawZip([skillEntry(), { name: utf8("a.txt"), data: utf8("x") }], 10) },
+  },
+  {
+    name: "skill-read-archive-empty",
+    method: "catalog:skills.readArchive",
+    params: { base64: "" },
+  },
+  {
+    name: "skill-inspect-archive-bom",
+    method: "catalog:skills.inspectArchive",
+    params: { base64: rawZip([skillEntry("SKILL.md", `\uFEFF${skillMarkdown("bom", "Has a BOM.")}`)]) },
+  },
+  {
+    name: "skill-inspect-archive-not-utf8",
+    method: "catalog:skills.inspectArchive",
+    params: { base64: rawZip([{ name: utf8("SKILL.md"), data: Uint8Array.of(0x2d, 0x2d, 0x2d, 0xff, 0x0a) }]) },
+  },
+  {
+    name: "skill-inspect-archive-latin1-files",
+    method: "catalog:skills.inspectArchive",
+    params: { base64: rawZip([skillEntry(), { name: latin1("über.txt"), data: utf8("x") }]) },
+  },
+  { name: "skill-list-home", method: "catalog:skills.listHome", params: { home: homeRoot } },
+  { name: "skill-list-home-missing", method: "catalog:skills.listHome", params: { home: `${homeRoot}/nope` } },
+  { name: "skill-folder-names", method: "catalog:skills.folderNames", params: { directory: homeSkills } },
+  { name: "skill-folder-names-missing", method: "catalog:skills.folderNames", params: { directory: `${homeRoot}/x` } },
+  { name: "skill-user-folder-names", method: "catalog:skills.userFolderNames", params: { directory: homeSkills } },
+  ...["claude", "codex", "cursor", "copilot", "pi"].map((provider) => ({
+    name: `skill-list-folder-${provider}`,
+    method: "catalog:skills.listFolder",
+    params: { workspace: workspaceRoot, provider, exclude: ["excluded-one"], locale: defaultLocale },
+  })),
+  {
+    name: "skill-list-folder-missing-workspace",
+    method: "catalog:skills.listFolder",
+    params: { workspace: `${workspaceRoot}/nope`, provider: "claude", exclude: [], locale: defaultLocale },
+  },
+  {
+    name: "skill-list-home-folder",
+    method: "catalog:skills.listHomeFolder",
+    params: { home: homeRoot, exclude: ["managed"] },
+  },
+  { name: "skill-providers", method: "catalog:skills.providers", params: {} },
+  { name: "agent-is-snapshot-ok", method: "catalog:agents.isSnapshot", params: { snapshot: snapshot() } },
+  {
+    name: "agent-is-snapshot-routine",
+    method: "catalog:agents.isSnapshot",
+    params: { snapshot: snapshot({ routines: [routine()] }) },
+  },
+  {
+    name: "agent-is-snapshot-once-routine",
+    method: "catalog:agents.isSnapshot",
+    params: { snapshot: snapshot({ routines: [routine({ schedule: { kind: "once", at: "2026-01-01T09:00:00Z" } })] }) },
+  },
+  {
+    name: "agent-is-snapshot-no-hue",
+    method: "catalog:agents.isSnapshot",
+    params: { snapshot: { ...snapshot(), avatarHue: undefined } },
+  },
+  { name: "agent-is-snapshot-not-object", method: "catalog:agents.isSnapshot", params: { snapshot: ["x"] } },
+  {
+    name: "agent-secret-fields",
+    method: "catalog:agents.secretFields",
+    params: {
+      snapshot: snapshot({
+        routines: [routine({ name: 'Mail "check"' })],
+        skills: [
+          { kind: "embedded", slug: "s1", name: "Helper Skill", markdown: "body" },
+          { kind: "marketplace", skillId: "a", versionId: "b", slug: "s2", name: "M", version: 1 },
+        ],
+      }),
+    },
+  },
+  ...[
+    "America/New_York",
+    "america/new_york",
+    "UTC",
+    "utc",
+    "Etc/GMT+5",
+    "Etc/GMT+13",
+    "US/Pacific",
+    "Asia/Calcutta",
+    "Europe/Kyiv",
+    "SystemV/AST4",
+    "sYSTEMv/ast4",
+    "PST",
+    "US/Pacific-New",
+    "Canada/East-Saskatchewan",
+    "Etc/Unknown",
+    "Factory",
+    "+05:30",
+    "-08:00",
+    "+0530",
+    "+05",
+    "+5",
+    "+24:00",
+    "+23:59",
+    "+05:30:00",
+    "\u221205:00",
+    "Z",
+    "",
+    " UTC",
+    "Asia/Riyadh87",
+    "Local",
+  ].map((timezone, i) => ({
+    name: `agent-timezone-${String(i).padStart(2, "0")}`,
+    method: "catalog:agents.validTimezone",
+    params: { timezone },
+  })),
+  ...[
+    { kind: "hourly", minute: 5 },
+    { kind: "hourly", minute: 60 },
+    { kind: "daily", time: "09:30" },
+    { kind: "weekdays", time: "9:30" },
+    { kind: "weekly", weekday: 6, time: "23:59" },
+    { kind: "monthly", day: 31, time: "00:00" },
+    { kind: "interval", amount: 15, unit: "minutes", anchorAt: "2026-01-01T09:00:00.000Z" },
+    { kind: "interval", amount: 0, unit: "minutes", anchorAt: "2026-01-01T09:00:00.000Z" },
+    { kind: "once", at: "2026-01-01T09:00:00.000Z" },
+    { kind: "custom", expression: "0 9 * * 1" },
+    { kind: "custom", expression: "" },
+    { kind: "unknown" },
+    "daily",
+  ].map((schedule, i) => ({
+    name: `agent-released-schedule-${String(i).padStart(2, "0")}`,
+    method: "catalog:agents.releasedSchedule",
+    params: { schedule },
+  })),
+  ...[
+    "2.30.1\n",
+    " 2.18 ",
+    "2. 18",
+    "0x2.0x12",
+    "Infinity",
+    "+3",
+    "",
+    "2",
+    "2.18beta",
+    "1.99.0",
+    "\u00852.18",
+    "2.1e1",
+  ].map((output, i) => ({
+    name: `password-op-version-recorded-${String(i).padStart(2, "0")}`,
+    method: "catalog:password.opVersionSupported",
+    params: { output },
+  })),
+  ...[
+    { account_uuid: "U1", email: "a@b.c", url: "my.1password.com" },
+    { account_uuid: "U1", email: "", url: "my.1password.com" },
+    { account_uuid: "U1", email: "a@b.c", url: "" },
+    { account_uuid: "U1", url: "" },
+    { account_uuid: "U1" },
+  ].map((account, i) => ({
+    name: `password-op-label-recorded-${i}`,
+    method: "catalog:password.opAccountLabel",
+    params: { account },
+  })),
+  ...[
+    { stdout: "", stderr: "Error: Your account is not yet allowed to use our CLI" },
+    { stdout: "INVALID OR EXPIRED PERSONAL ACCESS TOKEN", stderr: "" },
+    { stdout: "", stderr: "Token is invalid, expired or has been deleted" },
+    { stdout: "", stderr: "Incorrect extra password" },
+    { stdout: "", stderr: "something else" },
+  ].map((output, i) => ({
+    name: `password-proton-failure-recorded-${i}`,
+    method: "catalog:password.protonFailure",
+    params: output,
+  })),
+  ...[
+    "  pst_abc123::secretpart ",
+    "PROTON_PASS_PERSONAL_ACCESS_TOKEN= pst_abc::xyz",
+    "abc::xyz",
+    "pst_a\uFEFFb::x",
+    "pst_ab::x y",
+    "\u0085pst_ab::xy",
+  ].map((value, i) => ({
+    name: `password-proton-key-recorded-${i}`,
+    method: "catalog:password.protonAccessKey",
+    params: { value },
+  })),
+  ...[
+    JSON.stringify([
+      { name: "Personal" },
+      { title: "Work" },
+      { name: null, title: "Fallback" },
+      { name: 5, title: "T" },
+      "x",
+    ]),
+    JSON.stringify({ count: 2, vaults: [{ name: "Shared with CodeBot" }, { name: "Other" }] }),
+    JSON.stringify({ "10": [{ name: "First by index" }], vaults: [{ name: "Second" }] }),
+    JSON.stringify({ vaults: "none" }),
+    "not json",
+  ].map((output, i) => ({
+    name: `password-proton-vault-names-${i}`,
+    method: "catalog:password.protonVaultNames",
+    params: { output },
+  })),
+  ...[
+    JSON.stringify([
+      { share_id: "abc_DEF-123=" },
+      { share_id: "bad id" },
+      { share_id: 5 },
+      { share_id: "x".repeat(257) },
+    ]),
+    JSON.stringify({ vaults: [{ share_id: "ok" }] }),
+    "[",
+  ].map((output, i) => ({
+    name: `password-proton-share-ids-${i}`,
+    method: "catalog:password.protonShareIds",
+    params: { output },
+  })),
+  ...[
+    JSON.stringify({ token: "pst_json::key" }),
+    JSON.stringify({ token: "bad" }),
+    'Created agent. Token: "pst_text::found"',
+    "no key here",
+    JSON.stringify({ token: "pst_json::key", note: "pst_other::key" }),
+  ].map((output, i) => ({
+    name: `password-proton-created-key-${i}`,
+    method: "catalog:password.protonCreatedKey",
+    params: { output },
+  })),
+  ...[{}, { state: null }, { state: 1 }, { state: 2 }, { state: "ACTIVE" }, { state: "trashed" }, { state: true }].map(
+    (params, i) => ({ name: `password-proton-item-active-${i}`, method: "catalog:password.protonItemActive", params }),
+  ),
+  {
+    name: "password-proton-login-details",
+    method: "catalog:password.protonLoginDetails",
+    params: { output: loginView },
+  },
+  {
+    name: "password-proton-login-details-deep",
+    method: "catalog:password.protonLoginDetails",
+    params: {
+      output: JSON.stringify({ a: { b: { c: { d: { e: { f: { g: { h: { i: { username: "too-deep" } } } } } } } } } }),
+    },
+  },
+  {
+    name: "password-proton-login-details-bad-json",
+    method: "catalog:password.protonLoginDetails",
+    params: { output: "{" },
+  },
+  {
+    name: "password-proton-login-password",
+    method: "catalog:password.protonLoginPassword",
+    params: { output: loginView },
+  },
+  {
+    name: "password-proton-login-password-empty",
+    method: "catalog:password.protonLoginPassword",
+    params: { output: JSON.stringify({ a: { password: "" }, b: { password: "later" } }) },
+  },
+  {
+    name: "password-proton-login-password-order",
+    method: "catalog:password.protonLoginPassword",
+    params: { output: JSON.stringify({ z: { password: "z" }, "1": { password: "index-first" } }) },
+  },
+];
+
+const laterSamples = [
+  sample("password-op-find-nothing", "catalog:password.opFind", { pathEnv: "", extraDirs: [] }, []),
+  sample(
+    "password-op-find-managed-only",
+    "catalog:password.opFind",
+    { pathEnv: "", extraDirs: [], managed: "/managed/op" },
+    ["/managed/op"],
+  ),
+];
+
 function load(): CatalogFixture[] {
   if (!existsSync(fixtureDir)) return [];
   return readdirSync(fixtureDir)
@@ -622,28 +1182,67 @@ describe("catalog conformance fixtures", () => {
       for (const entry of recorded)
         write({ ...entry, source: "recorded", outcome: await outcomeOf(entry.method, entry.params) });
       for (const entry of samples) write(entry);
+      index = 200;
+      for (const entry of later)
+        write({ ...entry, source: "recorded", outcome: await outcomeOf(entry.method, entry.params) });
+      for (const entry of laterSamples) write(entry);
     });
     return;
   }
 
   it("has fixtures", () => {
-    expect(load().length).toBeGreaterThanOrEqual(100);
+    expect(load().length).toBeGreaterThanOrEqual(100 + later.length);
   });
 
   it("recorded fixtures match what the TypeScript code returns now", async () => {
-    const problems: string[] = [];
-    for (const fixture of load().filter((f) => f.source === "recorded")) {
-      const now = await outcomeOf(fixture.method, fixture.params);
-      const same =
-        "error" in fixture.outcome
-          ? "error" in now && now.error.code === fixture.outcome.error.code
-          : "result" in now &&
-            JSON.stringify(sortKeys(now.result)) === JSON.stringify(sortKeys(fixture.outcome.result));
-      if (!same) problems.push(`${fixture.name}: got ${JSON.stringify(now)}`);
-    }
-    expect(problems).toEqual([]);
+    expect(await replayProblems()).toEqual([]);
   });
+
+  const probe = resolveCatalogProbeBinary();
+  it.skipIf(!existsSync(probe))(
+    "the switched callers return the recorded results through the Rust catalog",
+    async () => {
+      const saved = { flag: process.env.CODEBOT_RUST_CATALOG, probe: process.env.CODEBOT_CATALOG_PROBE_BIN };
+      const fallbacks: string[] = [];
+      process.env.CODEBOT_RUST_CATALOG = "1";
+      process.env.CODEBOT_CATALOG_PROBE_BIN = probe;
+      onCatalogFallback((method, error) => fallbacks.push(`${method}: ${String(error)}`));
+      try {
+        expect(rustCatalogSync("catalog:skills.slugify", { name: "Routed" })).toEqual({ value: "routed" });
+        expect(await replayProblems()).toEqual([]);
+        expect(fallbacks).toEqual([]);
+      } finally {
+        onCatalogFallback(null);
+        await stopRustCatalog();
+        for (const [key, value] of [
+          ["CODEBOT_RUST_CATALOG", saved.flag],
+          ["CODEBOT_CATALOG_PROBE_BIN", saved.probe],
+        ] as const) {
+          if (value === undefined) delete process.env[key];
+          else process.env[key] = value;
+        }
+      }
+    },
+  );
 });
+
+async function replayProblems(): Promise<string[]> {
+  const problems: string[] = [];
+  for (const fixture of load().filter((f) => f.source === "recorded")) {
+    const now = await outcomeOf(fixture.method, fixture.params);
+    const same =
+      "error" in fixture.outcome
+        ? "error" in now && now.error.code === fixture.outcome.error.code
+        : "result" in now && comparable(now.result) === comparable(fixture.outcome.result);
+    if (!same) problems.push(`${fixture.name}: got ${JSON.stringify(now)}`);
+  }
+  return problems;
+}
+
+function comparable(value: unknown): string {
+  const text = JSON.stringify(sortKeys(value));
+  return process.platform === "win32" ? text.replaceAll("\\\\", "/") : text;
+}
 
 function sortKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortKeys);

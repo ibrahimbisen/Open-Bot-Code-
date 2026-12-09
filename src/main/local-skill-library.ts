@@ -12,6 +12,13 @@ import type { LocalSkillListing, UnreadableLocalSkill } from "../backend/agent/s
 import { causeHelpers } from "../backend/effect-boundary";
 import { MANAGED_SKILL_SLUGS } from "./managed-skill-service";
 import {
+  rustServicesClient,
+  type ServicesSource,
+  type SkillServicesApi,
+  tryRustServices,
+  viaRustServices,
+} from "./rust-bridge/services";
+import {
   archiveDirectory,
   inspectArchive,
   normalizedFiles,
@@ -27,7 +34,31 @@ export class LocalSkillLibrary {
   constructor(
     readonly root: string,
     private readonly agents: () => AgentSummary[],
+    private readonly rust: ServicesSource = rustServicesClient,
   ) {}
+
+  /**
+   * With CODEBOT_RUST_SERVICES the library folder work runs in Rust (crate codebot-services, same files): `{ value }`
+   * is its result. Undefined when the flag is off or Rust did not run the call; the TypeScript code runs then.
+   */
+  #viaRust<A>(
+    run: (library: SkillServicesApi["library"]) => Promise<A>,
+  ): Effect.Effect<{ readonly value: A } | undefined, LocalSkillFailure> {
+    return tryRustServices(this.rust, (rust) => localIO(() => run(rust.library)));
+  }
+
+  /** `run` in Rust when the flag is on, else (or when Rust did not run it) `typescript`. */
+  #rustOr<A>(
+    run: (library: SkillServicesApi["library"]) => Promise<A>,
+    typescript: () => Effect.Effect<A, LocalSkillFailure>,
+  ): Effect.Effect<A, LocalSkillFailure> {
+    return viaRustServices(this.rust, (rust) => localIO(() => run(rust.library)), typescript);
+  }
+
+  /** The workspace of the agent, or null when there is no such agent (the source checks then fail in order). */
+  #workspaceOf(agentId: string): string | null {
+    return this.agents().find((item) => item.id === agentId)?.workspacePath ?? null;
+  }
 
   list(): Effect.Effect<MarketplaceSkillDetail[], LocalSkillFailure> {
     return this.listWithUnreadable().pipe(Effect.map(({ skills }) => skills));
@@ -35,6 +66,12 @@ export class LocalSkillLibrary {
 
   listWithUnreadable(): Effect.Effect<LocalSkillListing, LocalSkillFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<LocalSkillListing, LocalSkillFailure> {
+      const rust = yield* this.#viaRust((library) => library.list(this.root));
+      if (rust) {
+        for (const { skillId } of rust.value.unreadable)
+          logger.warn(`CodeBot skipped local skill ${skillId}: its latest revision could not be read.`);
+        return rust.value;
+      }
       yield* localIO(() => mkdir(this.root, { recursive: true, mode: 0o700 }));
       const entries = yield* localIO(() => readdir(this.root, { withFileTypes: true }));
       const published = [];
@@ -93,6 +130,8 @@ export class LocalSkillLibrary {
 
   revisions(id: string): Effect.Effect<number[], LocalSkillFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<number[], LocalSkillFailure> {
+      const rust = yield* this.#viaRust((library) => library.revisions(this.root, id));
+      if (rust) return rust.value;
       const listed = yield* Effect.result(localIO(() => readdir(this.directory(id), { withFileTypes: true })));
       if (Result.isFailure(listed)) {
         const error = listed.failure.cause;
@@ -108,6 +147,8 @@ export class LocalSkillLibrary {
 
   bundle(id: string, revision: number): Effect.Effect<Uint8Array, LocalSkillFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<Uint8Array, LocalSkillFailure> {
+      const rust = yield* this.#viaRust((library) => library.bundle(this.root, id, revision));
+      if (rust) return rust.value;
       const directory = yield* localSync(() => this.directory(id));
       const path = join(directory, String(yield* this.revision(id, revision)), "bundle.zip");
       yield* rejectLinks(this.root, path);
@@ -117,6 +158,8 @@ export class LocalSkillLibrary {
 
   get(id: string, requested?: number): Effect.Effect<MarketplaceSkillDetail, LocalSkillFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<MarketplaceSkillDetail, LocalSkillFailure> {
+      const rust = yield* this.#viaRust((library) => library.get(this.root, id, requested));
+      if (rust) return rust.value;
       const revision = yield* this.revision(id, requested);
       const bytes = yield* this.bundle(id, revision);
       const info = yield* localSync(() => inspectArchive(bytes));
@@ -151,14 +194,23 @@ export class LocalSkillLibrary {
 
   create(agentId: string, sourcePath: string): Effect.Effect<MarketplaceSkillDetail, LocalSkillFailure> {
     return this.serialize(
-      Effect.gen({ self: this }, function* () {
-        return yield* this.publishNew(yield* this.sourceEffect(agentId, sourcePath));
-      }),
+      this.#rustOr(
+        (library) => library.createFromSource(this.root, this.#workspaceOf(agentId), sourcePath),
+        () =>
+          Effect.gen({ self: this }, function* () {
+            return yield* this.publishNew(yield* this.sourceEffect(agentId, sourcePath));
+          }),
+      ),
     );
   }
 
   createFromBundle(bytes: Uint8Array): Effect.Effect<MarketplaceSkillDetail, LocalSkillFailure> {
-    return this.serialize(Effect.suspend(() => this.publishNew(bytes)));
+    return this.serialize(
+      this.#rustOr(
+        (library) => library.createFromBundle(this.root, bytes),
+        () => Effect.suspend(() => this.publishNew(bytes)),
+      ),
+    );
   }
 
   revise(
@@ -168,10 +220,14 @@ export class LocalSkillLibrary {
     sourcePath: string,
   ): Effect.Effect<MarketplaceSkillDetail, LocalSkillFailure> {
     return this.serialize(
-      Effect.gen({ self: this }, function* () {
-        const current = yield* this.currentAt(id, expectedRevision);
-        return yield* this.publishNext(current, yield* this.sourceEffect(agentId, sourcePath));
-      }),
+      this.#rustOr(
+        (library) => library.reviseFromSource(this.root, this.#workspaceOf(agentId), id, expectedRevision, sourcePath),
+        () =>
+          Effect.gen({ self: this }, function* () {
+            const current = yield* this.currentAt(id, expectedRevision);
+            return yield* this.publishNext(current, yield* this.sourceEffect(agentId, sourcePath));
+          }),
+      ),
     );
   }
 
@@ -181,9 +237,13 @@ export class LocalSkillLibrary {
     bytes: Uint8Array,
   ): Effect.Effect<MarketplaceSkillDetail, LocalSkillFailure> {
     return this.serialize(
-      Effect.gen({ self: this }, function* () {
-        return yield* this.publishNext(yield* this.currentAt(id, expectedRevision), bytes);
-      }),
+      this.#rustOr(
+        (library) => library.reviseFromBundle(this.root, id, expectedRevision, bytes),
+        () =>
+          Effect.gen({ self: this }, function* () {
+            return yield* this.publishNext(yield* this.currentAt(id, expectedRevision), bytes);
+          }),
+      ),
     );
   }
 
@@ -235,6 +295,8 @@ export class LocalSkillLibrary {
   withdraw(id: string, revision: number): Effect.Effect<void, LocalSkillFailure> {
     return this.serialize(
       Effect.gen({ self: this }, function* () {
+        const rust = yield* this.#viaRust((library) => library.withdraw(this.root, id, revision));
+        if (rust) return;
         const directory = yield* localSync(() => this.directory(id));
         const path = join(directory, String(yield* this.revision(id, revision)));
         yield* rejectLinks(this.root, path);

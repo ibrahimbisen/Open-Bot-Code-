@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildContentSecurityPolicy, readSelfHostedSignalOrigin } from "./content-security-policy";
+import {
+  buildContentSecurityPolicy,
+  buildVelmContentSecurityPolicy,
+  isVelmPageUrl,
+  policyFor,
+  readSelfHostedSignalOrigin,
+} from "./content-security-policy";
 
 describe("buildContentSecurityPolicy", () => {
   it("allows no analytics endpoint in a packaged app", () => {
@@ -75,5 +81,46 @@ describe("buildContentSecurityPolicy", () => {
     ["https://api.example.com", "wss://user:pass@signal.example.com/v1/signal", "must be a wss: URL"],
   ])("refuses a self-hosted Signal URL with auth API %s and Signal %s", (authApiUrl, signalUrl, message) => {
     expect(() => readSelfHostedSignalOrigin(authApiUrl, signalUrl)).toThrow(message);
+  });
+});
+
+describe("the Velm page policy", () => {
+  const directive = (policy: string, name: string) => policy.split("; ").find((entry) => entry.startsWith(`${name} `));
+  const trusted = (url: string) => url.startsWith("codebot-app://app/");
+
+  it.each([true, false])("keeps plain HTTP to this computer closed in the app itself when packaged=%s", (packaged) => {
+    const connect = directive(buildContentSecurityPolicy(packaged), "connect-src") ?? "";
+    expect(connect).not.toContain("http://127.0.0.1");
+    expect(directive(buildContentSecurityPolicy(packaged), "frame-src")).toContain("'self'");
+  });
+
+  it("lets only the Velm pages reach velmd on this computer, with WebAssembly and nothing remote", () => {
+    const policy = buildVelmContentSecurityPolicy();
+    expect(directive(policy, "connect-src")).toBe(
+      "connect-src 'self' blob: data: http://127.0.0.1:* http://localhost:*",
+    );
+    expect(directive(policy, "script-src")).toBe("script-src 'self' 'wasm-unsafe-eval'");
+    expect(directive(policy, "frame-ancestors")).toBe("frame-ancestors 'self'");
+    expect(directive(policy, "object-src")).toBe("object-src 'none'");
+    expect(directive(policy, "form-action")).toBe("form-action 'none'");
+    expect(policy).not.toContain("'unsafe-eval'");
+    expect(policy).not.toMatch(/connect-src[^;]*https?:(?!\/\/(127\.0\.0\.1|localhost):)/u);
+  });
+
+  it("chooses the policy by frame and path", () => {
+    const app = buildContentSecurityPolicy(true);
+    const velm = buildVelmContentSecurityPolicy();
+    const page = "codebot-app://app/velm/boards.html?board=plan&embed=1";
+    expect(policyFor({ url: "codebot-app://app/index.html", resourceType: "mainFrame" }, app, trusted)).toBe(app);
+    expect(policyFor({ url: page, resourceType: "subFrame" }, app, trusted)).toBe(velm);
+    // A Velm page as the window itself gets the app's policy (loopback HTTP stays closed).
+    expect(policyFor({ url: page, resourceType: "mainFrame" }, app, trusted)).toBe(app);
+    expect(policyFor({ url: "codebot-app://app/velm/embed.js", resourceType: "script" }, app, trusted)).toBeNull();
+    expect(policyFor({ url: "codebot-app://app/other/x.html", resourceType: "subFrame" }, app, trusted)).toBeNull();
+    expect(policyFor({ url: "https://example.com/velm/x.html", resourceType: "subFrame" }, app, trusted)).toBeNull();
+    expect(isVelmPageUrl("http://localhost:5173/velm/index.html")).toBe(true);
+    expect(isVelmPageUrl("codebot-app://app/velmish/index.html")).toBe(false);
+    expect(isVelmPageUrl("not a url")).toBe(false);
+    expect(isVelmPageUrl(undefined)).toBe(false);
   });
 });

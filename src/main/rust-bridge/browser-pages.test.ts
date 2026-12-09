@@ -16,6 +16,7 @@ import {
   rustBrowserPagesEnabled,
 } from "../../backend/browser-rust-pages";
 import { RustTabSignals, turnRunningChange } from "../../backend/browser-rust-signals";
+import { BROWSER_VALUE_TOO_LARGE } from "../../backend/model-text-limit";
 
 const OK = { ok: true } as const;
 
@@ -91,6 +92,8 @@ function fakePageHost() {
     secretGuardStart: record("secretGuardStart", OK),
     secretGuardEnd: record("secretGuardEnd", { leaked: false }),
     historyClear: record("historyClear", OK),
+    httpSignInAnswer: record("httpSignInAnswer", OK),
+    signInCookies: record("signInCookies", { set: 1 }),
     cancelDownload: record("cancelDownload", OK),
     handleDialog: record("handleDialog", OK),
     cursorWatch: record("cursorWatch", OK),
@@ -340,6 +343,19 @@ describe("page routing to the Rust browser host", () => {
   it("evaluates, takes screenshots, waits on text and navigates (document counter moves)", async () => {
     const { engine, calls, documents } = setup();
     expect(await run(engine.evaluate("1", true, 1000, false, 100))).toEqual({ n: 1 });
+    // The host gets the options of `BrowserCdpEngine.evaluate` (and the model-facing text for a too large result).
+    expect(calls[0]).toEqual([
+      "evaluate",
+      "h1",
+      "1",
+      {
+        awaitPromise: true,
+        timeoutMs: 1000,
+        undefinedAsNull: false,
+        maxBytes: 100,
+        overflowNote: BROWSER_VALUE_TOO_LARGE,
+      },
+    ]);
     expect(await run(engine.screenshot())).toEqual({ png: Buffer.from("png") });
     await run(
       engine.waitFor({ text: "x", url: "a.test", state: "load", target: { kind: "css", selector: "b" } }, 1000),

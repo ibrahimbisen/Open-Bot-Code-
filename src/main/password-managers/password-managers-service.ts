@@ -9,6 +9,7 @@ import { sourceText } from "@codebot/i18n/source";
 import { Effect } from "effect";
 import { PASSWORD_MANAGER_BRANDS } from "../../backend/password-vault";
 import type { PasswordVaultSource } from "../../backend/password-vault-router";
+import { rustCatalogSync } from "../rust-bridge/catalog";
 import { type PasswordManagerDriver, type PasswordManagerError, passwordManagerFailure } from "./driver";
 
 export class PasswordManagersService {
@@ -99,6 +100,8 @@ export class PasswordManagersService {
 }
 
 export function allowedSignInPage(url: string | null, hosts: readonly string[]): string | null {
+  const routed = rustCatalogSync<string | null>("catalog:password.signInPage", { url, hosts });
+  if (routed) return routed.value;
   if (!url) return null;
   try {
     const page = new URL(url);

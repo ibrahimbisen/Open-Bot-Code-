@@ -1,10 +1,12 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  resolveWorkflowsProbeBinary,
   RustWorkflowsClient,
   RustWorkflowsError,
+  resolveWorkflowsProbeBinary,
   rustWorkflowsEnabled,
+  sharedWorkflowsRpc,
+  useRustWorkflows,
   workflowsApi,
 } from "./workflows";
 
@@ -25,13 +27,64 @@ describe("rustWorkflowsEnabled", () => {
   it("is off by default and accepts 1, true, on", () => {
     expect(rustWorkflowsEnabled({})).toBe(false);
     expect(rustWorkflowsEnabled({ CODEBOT_RUST_WORKFLOWS: "0" })).toBe(false);
-    for (const value of ["1", "true", " ON "]) expect(rustWorkflowsEnabled({ CODEBOT_RUST_WORKFLOWS: value })).toBe(true);
+    for (const value of ["1", "true", " ON "])
+      expect(rustWorkflowsEnabled({ CODEBOT_RUST_WORKFLOWS: value })).toBe(true);
   });
 });
 
 describe("resolveWorkflowsProbeBinary", () => {
   it("prefers the explicit env path", () => {
     expect(resolveWorkflowsProbeBinary({ CODEBOT_WORKFLOWS_PROBE_BIN: "/x/probe" })).toBe("/x/probe");
+  });
+});
+
+describe("workflowsApi on the shared core connection", () => {
+  it("takes the request of the shared core connection (RustBridgeClient.request)", async () => {
+    const calls: Array<[string, unknown]> = [];
+    // Same shape as `RustBridgeClient.request`: any method name, optional params.
+    const bridge = {
+      request: (method: string, params?: unknown) => {
+        calls.push([method, params]);
+        return Promise.resolve(true);
+      },
+    };
+    expect(await workflowsApi(bridge).folderInside("/a", "/a/b")).toBe(true);
+    expect(calls).toEqual([["workflows:project.folderInside", { root: "/a", path: "/a/b" }]]);
+  });
+});
+
+describe("workflowsApi.projectService", () => {
+  it("sends the disk folders with every plan request", async () => {
+    const { client, calls } = fakeClient({ change: null });
+    const disk = { userData: "/data", sharedRoot: "/codebot/shared" };
+    await workflowsApi(client).projectService.planArchive(disk, { id: "p1" }, true, "2027-01-01T00:00:00.000Z");
+    await workflowsApi(client).projectService.checkFolder(disk, "/work");
+    expect(calls).toEqual([
+      {
+        method: "workflows:projectService.planArchive",
+        params: { ...disk, project: { id: "p1" }, archive: true, nowIso: "2027-01-01T00:00:00.000Z" },
+      },
+      { method: "workflows:projectService.checkFolder", params: { ...disk, path: "/work" } },
+    ]);
+  });
+});
+
+describe("workflowsApi.planRun", () => {
+  it("sends the run, its steps and the clock", async () => {
+    const { client, calls } = fakeClient({ declined: null });
+    await workflowsApi(client).planRun({
+      run: { id: "r1" },
+      steps: [{ id: "s1" }],
+      workflowTitle: "Post",
+      timezone: "UTC",
+      now: new Date(5),
+    });
+    expect(calls).toEqual([
+      {
+        method: "workflows:engine.plan",
+        params: { run: { id: "r1" }, steps: [{ id: "s1" }], workflowTitle: "Post", timezone: "UTC", nowMs: 5 },
+      },
+    ]);
   });
 });
 
@@ -88,5 +141,22 @@ describe.skipIf(!existsSync(probe))("RustWorkflowsClient with the real probe", (
     } finally {
       client.stop();
     }
+  });
+});
+
+describe("useRustWorkflows", () => {
+  it("gives the connection only while CODEBOT_RUST_WORKFLOWS is on, and reads a getter each time", () => {
+    const client = { request: () => Promise.resolve(null) };
+    let current: typeof client | undefined;
+    useRustWorkflows(() => current);
+    const on = { CODEBOT_RUST_WORKFLOWS: "1" };
+    expect(sharedWorkflowsRpc(on)).toBeNull();
+    current = client;
+    expect(sharedWorkflowsRpc(on)).toBe(client);
+    expect(sharedWorkflowsRpc({})).toBeNull();
+    useRustWorkflows(client);
+    expect(sharedWorkflowsRpc(on)).toBe(client);
+    useRustWorkflows(null);
+    expect(sharedWorkflowsRpc(on)).toBeNull();
   });
 });

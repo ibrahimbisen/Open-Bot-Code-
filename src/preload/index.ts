@@ -348,6 +348,9 @@ import {
 import { decodeMacAutomationResults } from "./mac-automation-decoding";
 import {
   decodeAddOrchestratorReply,
+  decodeDirectConnectReply,
+  decodeDirectModeReply,
+  decodeDirectProbeReply,
   decodeDiscordAccessReply,
   decodeDiscordRolesReply,
   decodeMessagingOverviewReply,
@@ -435,6 +438,16 @@ import {
   decodeTeamSessions,
 } from "./team-decoding";
 import { decodeVaultCodes, decodeVaultImportResult, decodeVaultSecret, decodeVaultState } from "./vault-decoding";
+import {
+  decodeVelmBoardSummaries,
+  decodeVelmConnectInfo,
+  decodeVelmFlushAccepted,
+  decodeVelmFlushRequest,
+  decodeVelmOpenedBoard,
+  decodeVelmPendingOpen,
+  decodeVelmPendingOpenOrNull,
+  decodeVelmStatus,
+} from "./velm-decoding";
 import {
   decodeWorkflowDetail,
   decodeWorkflowFileSaveResult,
@@ -1358,6 +1371,9 @@ const codebotApi: CodeBotDesktopApi = {
     reconnectTelegramChat: decodeVoid,
     setTelegramEnabled: decodeVoid,
     addTelegramOrchestrator: decodeAddOrchestratorReply,
+    getDirectMode: decodeDirectModeReply,
+    probeDirect: decodeDirectProbeReply,
+    connectDirect: decodeDirectConnectReply,
     getWhatsAppOverview: decodeWhatsAppOverviewReply,
     startWhatsAppLink: decodeWhatsAppLinkStateReply,
     getWhatsAppLinkState: decodeWhatsAppLinkStateReply,
@@ -1699,13 +1715,12 @@ const codebotApi: CodeBotDesktopApi = {
     }),
     sendLiveViewInput: (input) =>
       ipcRenderer.invoke(IPC_ENDPOINTS.browserInput.sendLiveViewInput.channel, input).then(decodeVoid),
-    dropLiveViewFiles: (files, at) =>
-      ipcRenderer
-        .invoke(IPC_ENDPOINTS.browserInput.dropLiveViewFiles.channel, {
-          paths: files.map((file) => webUtils.getPathForFile(file)).filter((path) => path !== ""),
-          ...at,
-        })
-        .then(decodeVoid),
+    dropLiveViewFiles: async (files, at) => {
+      const paths = files.map((file) => webUtils.getPathForFile(file)).filter((path) => path !== "");
+      return decodeVoid(
+        await ipcRenderer.invoke(IPC_ENDPOINTS.browserInput.dropLiveViewFiles.channel, { paths, ...at }),
+      );
+    },
   },
   update: bridgeGroup(IPC_ENDPOINTS.update, {
     getStatus: decodeUpdateStatus,
@@ -1854,6 +1869,19 @@ const codebotApi: CodeBotDesktopApi = {
     getWorkingStyle: decodeWorkingStyleFromMain,
     setWorkingStyle: decodeWorkingStyleFromMain,
     readTurnSteps: decodeTurnStepDetailsFromMain,
+  }),
+  velm: bridgeGroup(IPC_ENDPOINTS.velm, {
+    status: decodeVelmStatus,
+    connectInfo: decodeVelmConnectInfo,
+    restart: decodeVelmStatus,
+    listBoards: decodeVelmBoardSummaries,
+    openBoard: decodeVelmOpenedBoard,
+    newBoard: decodeVelmOpenedBoard,
+    takePendingOpen: decodeVelmPendingOpenOrNull,
+    flushDone: decodeVelmFlushAccepted,
+    changed: decodeVelmStatus,
+    openRequested: decodeVelmPendingOpen,
+    flushRequested: decodeVelmFlushRequest,
   }),
   hostBorrow: bridgeGroup(IPC_ENDPOINTS.hostBorrow, {
     getStatus: decodeHostBorrowStatusFromMain,

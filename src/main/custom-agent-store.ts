@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { CustomAgentEnvInput, CustomAgentSummary, SaveCustomAgentInput } from "@codebot/contracts/ipc";
 import { CUSTOM_AGENT_LIMITS, isCustomAgentUsagePrompt } from "@codebot/contracts/ipc";
 import { sourceText } from "@codebot/i18n/source";
-import { registerSecretValue } from "@codebot/logging";
+import { registerSecretValue, registerSecretValues } from "@codebot/logging";
 import { Effect, Schema, Semaphore } from "effect";
 import { z } from "zod";
 import { resolveAgentCommand } from "../backend/acp-agent-command";
@@ -10,6 +10,16 @@ import { writeFileAtomically } from "../backend/atomic-json-file";
 import type { CustomAgentConfig } from "../backend/custom-acp-agents-client";
 import { causeHelpers } from "../backend/effect-boundary";
 import type { CustomProviderCipher } from "./custom-provider-store";
+import {
+  type CustomAgentSnapshot,
+  type MaybeRustCipher,
+  RustServicesNotRun,
+  rustServicesClient,
+  type SecretStoresApi,
+  type ServicesSource,
+  viaRustSecretStores,
+  wellFormed,
+} from "./rust-bridge/services";
 
 export class CustomAgentFailure extends Schema.TaggedError<CustomAgentFailure>()("CustomAgentFailure", {
   cause: Schema.Defect(),
@@ -47,23 +57,40 @@ const NO_SECURE_STORAGE_MESSAGE = sourceText("error.provider.customAgentNoSecure
 
 export class CustomAgentStore {
   readonly #path: string;
-  readonly #cipher: CustomProviderCipher;
+  readonly #cipher: CustomProviderCipher & MaybeRustCipher;
   readonly #resolve: (command: string) => Effect.Effect<string | null, CustomAgentFailure>;
+  readonly #rust: ServicesSource;
   #entries: Entry[] = [];
   #readOnly = false;
   #writes = Semaphore.makeUnsafe(1);
 
   constructor(options: {
     path: string;
-    cipher: CustomProviderCipher;
+    cipher: CustomProviderCipher & MaybeRustCipher;
     resolve?: (command: string) => Effect.Effect<string | null, CustomAgentFailure>;
+    /**
+     * CODEBOT_RUST_SERVICES: the file and its secrets are read and written in Rust (`services:agents.*`, with the
+     * cipher's Rust link). The TypeScript code runs when this gives no connection or Rust did not run a call.
+     */
+    rust?: ServicesSource;
   }) {
     this.#path = options.path;
     this.#cipher = options.cipher;
     this.#resolve = options.resolve ?? ((command) => resolveAgentCommand(command).pipe(toCustomAgentFailure));
+    this.#rust = options.rust ?? rustServicesClient;
   }
 
   load(): Effect.Effect<void, CustomAgentFailure> {
+    return viaRustSecretStores(
+      this.#rust,
+      this.#cipher,
+      async (api) => this.#take(await api.agents.load(this.#path)),
+      () => this.#loadInTypeScript(),
+      (cause) => new CustomAgentFailure({ cause }),
+    );
+  }
+
+  #loadInTypeScript(): Effect.Effect<void, CustomAgentFailure> {
     return Effect.gen({ self: this }, function* () {
       const contents = yield* agentIO(() => readFile(this.#path, "utf8")).pipe(
         Effect.catch(({ cause }) =>
@@ -128,72 +155,117 @@ export class CustomAgentStore {
   }
 
   save(input: SaveCustomAgentInput): Effect.Effect<void, CustomAgentFailure> {
-    return this.#mutate(() => {
-      const index = this.#entries.findIndex((entry) => entry.stored.id === input.id);
-      const current = this.#entries[index];
-      if (!current && this.#entries.length >= CUSTOM_AGENT_LIMITS.agents) {
-        throw new Error(sourceText("error.provider.customAgentTooMany", { count: String(CUSTOM_AGENT_LIMITS.agents) }));
-      }
-      const envNames = input.env.map((entry) => entry.name);
-      const keepsSecret =
-        current !== undefined &&
-        input.env.every((entry) => entry.value === null) &&
-        sameNames(envNames, current.stored.envNames);
-      let sealed = keepsSecret ? (current.stored.secret ?? null) : null;
-      let values = keepsSecret ? current.values : null;
-      if (!keepsSecret) {
-        const merged = mergeEnv(input.env, current?.values ?? null);
-        values = merged.length > 0 ? Object.fromEntries(merged) : null;
-        if (values && !this.#cipher.canPersist()) throw new Error(NO_SECURE_STORAGE_MESSAGE);
-        sealed = values ? this.#cipher.encrypt(JSON.stringify({ values })).toString("base64") : null;
-      }
-      for (const value of Object.values(values ?? {})) registerSecretValue(value);
-      const next: Entry = {
-        stored: {
-          id: input.id,
-          name: input.name,
-          command: input.command,
-          args: [...input.args],
-          envNames,
-          usagePrompt: input.usagePrompt,
-          secret: sealed,
-        },
-        values,
-      };
-      return current
-        ? this.#entries.map((entry, position) => (position === index ? next : entry))
-        : [...this.#entries, next];
-    });
+    return this.#change(
+      async (api) => {
+        const state = this.#state();
+        if (!wellFormed(input) || !wellFormed(state)) throw new RustServicesNotRun("The text is not well formed.");
+        // Like the TypeScript code, the values are known secrets before the write.
+        registerSecretValues(input.env.flatMap((entry) => (entry.value === null ? [] : [entry.value])));
+        this.#take(await api.agents.save(this.#path, state, input));
+      },
+      () => this.#buildSave(input),
+    );
+  }
+
+  #buildSave(input: SaveCustomAgentInput): Entry[] {
+    const index = this.#entries.findIndex((entry) => entry.stored.id === input.id);
+    const current = this.#entries[index];
+    if (!current && this.#entries.length >= CUSTOM_AGENT_LIMITS.agents) {
+      throw new Error(sourceText("error.provider.customAgentTooMany", { count: String(CUSTOM_AGENT_LIMITS.agents) }));
+    }
+    const envNames = input.env.map((entry) => entry.name);
+    const keepsSecret =
+      current !== undefined &&
+      input.env.every((entry) => entry.value === null) &&
+      sameNames(envNames, current.stored.envNames);
+    let sealed = keepsSecret ? (current.stored.secret ?? null) : null;
+    let values = keepsSecret ? current.values : null;
+    if (!keepsSecret) {
+      const merged = mergeEnv(input.env, current?.values ?? null);
+      values = merged.length > 0 ? Object.fromEntries(merged) : null;
+      if (values && !this.#cipher.canPersist()) throw new Error(NO_SECURE_STORAGE_MESSAGE);
+      sealed = values ? this.#cipher.encrypt(JSON.stringify({ values })).toString("base64") : null;
+    }
+    for (const value of Object.values(values ?? {})) registerSecretValue(value);
+    const next: Entry = {
+      stored: {
+        id: input.id,
+        name: input.name,
+        command: input.command,
+        args: [...input.args],
+        envNames,
+        usagePrompt: input.usagePrompt,
+        secret: sealed,
+      },
+      values,
+    };
+    return current
+      ? this.#entries.map((entry, position) => (position === index ? next : entry))
+      : [...this.#entries, next];
   }
 
   remove(id: string): Effect.Effect<void, CustomAgentFailure> {
-    return this.#mutate(() => {
-      const remaining = this.#entries.filter((entry) => entry.stored.id !== id);
-      return remaining.length === this.#entries.length ? null : remaining;
-    });
+    return this.#change(
+      async (api) => {
+        const state = this.#state();
+        if (!wellFormed(id) || !wellFormed(state)) throw new RustServicesNotRun("The text is not well formed.");
+        this.#take(await api.agents.remove(this.#path, state, id));
+      },
+      () => {
+        const remaining = this.#entries.filter((entry) => entry.stored.id !== id);
+        return remaining.length === this.#entries.length ? null : remaining;
+      },
+    );
   }
 
   assertWritable(): void {
     if (this.#readOnly) throw new Error(READ_ONLY_MESSAGE);
   }
 
-  #mutate(build: () => Entry[] | null): Effect.Effect<void, CustomAgentFailure> {
+  /** One change at a time: in Rust (with the state this store holds), else `build` and the write in TypeScript. */
+  #change(
+    rust: (api: SecretStoresApi) => Promise<void>,
+    build: () => Entry[] | null,
+  ): Effect.Effect<void, CustomAgentFailure> {
     return this.#writes.withPermit(
-      Effect.gen({ self: this }, function* () {
-        const entries = yield* agentSync(() => {
-          this.assertWritable();
-          return build();
-        });
-        if (!entries) return;
-        const content = yield* agentSync(
-          () => `${JSON.stringify({ version: 1, agents: entries.map((entry) => entry.stored) })}\n`,
-        );
-        yield* writeFileAtomically(this.#path, content, { createDirectory: true }).pipe(
-          Effect.mapError(({ cause }) => new CustomAgentFailure({ cause })),
-        );
-        this.#entries = entries;
-      }).pipe(Effect.uninterruptible),
+      viaRustSecretStores(
+        this.#rust,
+        this.#cipher,
+        rust,
+        () => this.#mutate(build),
+        (cause) => new CustomAgentFailure({ cause }),
+      ).pipe(Effect.uninterruptible),
     );
+  }
+
+  #mutate(build: () => Entry[] | null): Effect.Effect<void, CustomAgentFailure> {
+    return Effect.gen({ self: this }, function* () {
+      const entries = yield* agentSync(() => {
+        this.assertWritable();
+        return build();
+      });
+      if (!entries) return;
+      const content = yield* agentSync(
+        () => `${JSON.stringify({ version: 1, agents: entries.map((entry) => entry.stored) })}\n`,
+      );
+      yield* writeFileAtomically(this.#path, content, { createDirectory: true }).pipe(
+        Effect.mapError(({ cause }) => new CustomAgentFailure({ cause })),
+      );
+      this.#entries = entries;
+    });
+  }
+
+  /** What Rust needs to change the store like this one would: the entries and values it holds now. */
+  #state(): { readOnly: boolean; entries: Entry[] } {
+    return { readOnly: this.#readOnly, entries: this.#entries };
+  }
+
+  /** Takes the state Rust returns (`missing`: `load` found no file, so the store stays as it is). */
+  #take(snapshot: CustomAgentSnapshot): void {
+    if (snapshot.missing) return;
+    for (const { values } of snapshot.entries) if (values) registerSecretValues(Object.values(values));
+    this.#readOnly = snapshot.readOnly;
+    this.#entries = snapshot.entries.map(({ stored, values }) => ({ stored, values }));
   }
 
   #openSecret = Effect.fn("CustomAgentStore.openSecret")(function* (

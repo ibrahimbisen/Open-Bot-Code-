@@ -1,0 +1,380 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: the fake bridge gives canned JSON and the fake threads implement only what the loop's ports use.
+// biome-ignore-all lint/plugin: the fake bridge takes and gives generic JSON, like RustBridgeClient.request.
+import { Effect } from "effect";
+import { describe, expect, it, vi } from "vitest";
+import type { MessagingLoopHost } from "../../backend/messaging/messaging-loop";
+import type { MessagingConnectionRecord, MessagingLink } from "../../backend/messaging/messaging-store";
+import type { MessagingThreads } from "../../backend/messaging/messaging-threads";
+import { SlackApiError } from "../../backend/messaging/slack/slack-web-api";
+import { RustBridgeRpcError, type RustBridgeStatus } from "./client";
+import { ADAPTER_FAILED, type DirectBridge } from "./messaging-proxy";
+import { rustMessagingLoop, SERVICE_EVENT } from "./messaging-service";
+
+type Handler = (params: Record<string, unknown>) => unknown;
+
+const FILES = { downloadsRoot: "/downloads", statusPath: "/data/loop.json", importPath: "/data/ts.json" };
+
+function fakeBridge(handlers: Record<string, Handler> = {}) {
+  const events = new Set<(name: string, payload: unknown) => void>();
+  const statuses = new Set<(status: RustBridgeStatus) => void>();
+  const calls: Array<[string, Record<string, unknown>]> = [];
+  const replies: Array<Record<string, unknown>> = [];
+  const defaults: Record<string, Handler> = {
+    "messaging:service.open": () => ({ platforms: [], directPlatforms: ["slack", "discord", "telegram"] }),
+  };
+  const bridge: DirectBridge = {
+    request: (async (method: string, params?: unknown) => {
+      const input = (params ?? {}) as Record<string, unknown>;
+      calls.push([method, input]);
+      if (method === "messaging:service.reply") {
+        replies.push(input);
+        return true;
+      }
+      const handler = handlers[method] ?? defaults[method];
+      return handler ? handler(input) : null;
+    }) as DirectBridge["request"],
+    onEvent: (listener) => {
+      events.add(listener);
+      return () => events.delete(listener);
+    },
+    onStatus: (listener) => {
+      statuses.add(listener);
+      return () => statuses.delete(listener);
+    },
+  };
+  return {
+    bridge,
+    calls,
+    replies,
+    listeners: () => events.size + statuses.size,
+    emit: (payload: unknown) => {
+      for (const listener of [...events]) listener(SERVICE_EVENT, payload);
+    },
+    status: (status: RustBridgeStatus) => {
+      for (const listener of [...statuses]) listener(status);
+    },
+    methods: () => calls.map(([method]) => method),
+  };
+}
+
+const link: MessagingLink = {
+  linkId: "l1",
+  connectionId: "c1",
+  agentId: "a1",
+  platformChannelId: "C1",
+  threadKey: "T1",
+  isDirect: false,
+  threadId: "thread-1",
+  title: "#general",
+  historyCursor: null,
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
+
+const record: MessagingConnectionRecord = {
+  connectionId: "c1",
+  platform: "slack",
+  workspaceId: "T1",
+  workspaceName: "Home",
+  enabled: true,
+  botUserId: null,
+  appId: null,
+  orchestratorAgentId: null,
+  lastErrorCode: null,
+};
+
+const origin = { linkId: "l1", authorId: "U1", authorName: "Ann", platformMessageId: "m1" };
+
+function fakeHost() {
+  const store = {
+    connection: vi.fn(() => record),
+    updateConnection: vi.fn(),
+    allowedRoles: vi.fn(() => [{ connectionId: "c1", roleId: "r1", roleName: "dev" }]),
+    linkByKey: vi.fn(() => link),
+    linkForThread: vi.fn(() => null),
+    pings: vi.fn(() => []),
+    savePings: vi.fn(),
+  };
+  const threads = {
+    store,
+    receive: vi.fn(() => Effect.succeed({ linkId: "l1", queued: false })),
+    stop: vi.fn(() => Effect.succeed(true)),
+    workflowMention: vi.fn(() => Effect.succeed("started")),
+    workflowTelegramMention: vi.fn(() => Effect.succeed("skipped")),
+    slackWorkflowMention: vi.fn(() => Effect.succeed("none")),
+    received: vi.fn(() => true),
+    isPending: vi.fn(() => false),
+    runningOrigin: vi.fn(() => ({ turnId: "t1", origin })),
+    teammateRequest: vi.fn(() => null),
+    awaitsTeammate: vi.fn(() => true),
+    noteUndelivered: vi.fn(),
+  };
+  const host: MessagingLoopHost = {
+    threads: threads as unknown as MessagingThreads,
+    agents: () => [{ id: "a1", name: "Orchestrator", provider: "codex" } as { id: string; name: string }],
+    respondToApproval: vi.fn(() => Effect.void),
+    credentials: vi.fn(() => ({ mode: "direct", connectionId: "c1" })),
+    setCredentials: vi.fn(() => Effect.void),
+    unlink: vi.fn(() => Effect.fail(new Error("The relay is down."))),
+    redactPostText: (text) => text.replace("secret", "[hidden]"),
+    redactText: (text) => text.replace("secret", "[redacted]"),
+  };
+  return { host, threads, store };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+async function opened(handlers: Record<string, Handler> = {}) {
+  const fake = fakeBridge(handlers);
+  const { host, threads, store } = fakeHost();
+  const loop = rustMessagingLoop(fake.bridge);
+  expect(await loop.open(host, FILES)).toBe(true);
+  return { fake, loop, host, threads, store };
+}
+
+describe("rustMessagingLoop", () => {
+  it("opens the loop with the files and runs the platforms the core has drivers for", async () => {
+    const { fake, loop } = await opened();
+    expect(fake.calls[0]).toEqual(["messaging:service.open", FILES]);
+    expect(loop.runs("slack", true)).toBe(true);
+    expect(loop.runs("slack", false)).toBe(false);
+    expect(loop.runs("whatsapp", true)).toBe(false);
+    await loop.stop();
+    expect(loop.runs("slack", true)).toBe(false);
+    expect(fake.listeners()).toBe(0);
+  });
+
+  it("leaves every connection to TypeScript when the loop does not open", async () => {
+    const fake = fakeBridge({
+      "messaging:service.open": () => {
+        throw new Error("The Rust core is not running.");
+      },
+    });
+    const loop = rustMessagingLoop(fake.bridge);
+    expect(await loop.open(fakeHost().host, FILES)).toBe(false);
+    expect(loop.runs("slack", true)).toBe(false);
+    // A call that still comes is refused, not answered from a service that does not run the loop.
+    fake.emit({ type: "call", callId: 1, port: "agents", args: {} });
+    await settle();
+    expect(fake.replies).toEqual([{ callId: 1, error: "The messaging service is not open." }]);
+  });
+
+  it("answers the loop's port calls from the threads, agents, credentials and store", async () => {
+    const { fake, threads, store, host, loop } = await opened();
+    const calls: Array<[string, Record<string, unknown>]> = [
+      ["receive", { input: { connectionId: "c1", text: "hi" } }],
+      ["stopLink", { linkId: "l1", authorId: "U1" }],
+      ["mention", { mention: { platform: "discord", connectionId: "c1", text: "go" } }],
+      ["mention", { mention: { platform: "telegram", connectionId: "c1" } }],
+      ["mention", { mention: { platform: "slack", connectionId: "c1" } }],
+      ["received", { key: "messaging:c1:m1" }],
+      ["isPending", { linkId: "l1", platformMessageId: "m1" }],
+      ["runningOrigin", { linkId: "l1" }],
+      ["teammateRequest", { agentId: "a1", turnId: "t1" }],
+      ["awaitsTeammate", { linkId: "l1" }],
+      ["agents", {}],
+      ["respondToApproval", { requestId: 7, decision: "accept" }],
+      ["credentials", { connectionId: "c1" }],
+      ["setCredentials", { connectionId: "c1", values: { mode: "direct", connectionId: "c1", appId: "A1" } }],
+      ["unlink", { platform: "slack", workspaceId: "T1" }],
+      ["noteUndelivered", { linkId: "l1", text: "lost" }],
+      ["redactPostTexts", { texts: ["a secret", "plain"] }],
+      ["redactText", { text: "the secret" }],
+      ["connection", { connectionId: "c1" }],
+      ["updateConnection", { connectionId: "c1", patch: { botUserId: "B1", lastErrorCode: null } }],
+      ["allowedRoles", { connectionId: "c1" }],
+      ["linkByKey", { connectionId: "c1", platformChannelId: "C1", threadKey: "T1" }],
+      ["linkForThread", { threadId: "thread-1" }],
+      ["pings", { connectionId: "c1", platformChannelId: "C1", threadKey: "T1" }],
+      ["savePings", { input: { connectionId: "c1", userIds: ["U2"] } }],
+      ["nothing", {}],
+    ];
+    calls.forEach(([port, args], index) => {
+      fake.emit({ type: "call", callId: index + 1, port, args });
+    });
+    await vi.waitFor(() => expect(fake.replies).toHaveLength(calls.length));
+    const byId = new Map(fake.replies.map((reply) => [reply.callId, reply]));
+    const answer = (port: string, nth = 0) => {
+      const index = calls.findIndex(
+        ([name], at) => name === port && calls.slice(0, at).filter(([n]) => n === port).length === nth,
+      );
+      return byId.get(index + 1);
+    };
+    expect(answer("receive")).toEqual({ callId: 1, value: { linkId: "l1", queued: false } });
+    expect(threads.receive).toHaveBeenCalledWith({ connectionId: "c1", text: "hi" });
+    expect(answer("stopLink")?.value).toBe(true);
+    expect(threads.stop).toHaveBeenCalledWith("l1", "U1");
+    expect(answer("mention", 0)?.value).toBe("started");
+    expect(threads.workflowMention).toHaveBeenCalledWith({ connectionId: "c1", text: "go" });
+    expect(answer("mention", 1)?.value).toBe("skipped");
+    expect(answer("mention", 2)?.value).toBe("none");
+    expect(answer("received")?.value).toBe(true);
+    expect(answer("isPending")?.value).toBe(false);
+    // The loop reads the origin of the running turn.
+    expect(answer("runningOrigin")?.value).toEqual(origin);
+    expect(answer("teammateRequest")?.value).toBeNull();
+    expect(answer("awaitsTeammate")?.value).toBe(true);
+    expect(answer("agents")?.value).toEqual([{ id: "a1", name: "Orchestrator" }]);
+    expect(answer("respondToApproval")?.value).toBeNull();
+    expect(host.respondToApproval).toHaveBeenCalledWith({ requestId: 7, decision: "accept" });
+    expect(answer("credentials")?.value).toEqual({ mode: "direct", connectionId: "c1" });
+    expect(host.setCredentials).toHaveBeenCalledWith("c1", { mode: "direct", connectionId: "c1", appId: "A1" });
+    expect(answer("unlink")).toEqual({ callId: 15, error: "The relay is down." });
+    expect(threads.noteUndelivered).toHaveBeenCalledWith("l1", "lost");
+    expect(answer("redactPostTexts")?.value).toEqual(["a [hidden]", "plain"]);
+    expect(answer("redactText")?.value).toBe("the [redacted]");
+    expect(answer("connection")?.value).toEqual(record);
+    expect(store.updateConnection).toHaveBeenCalledWith("c1", { botUserId: "B1", lastErrorCode: null });
+    expect(answer("allowedRoles")?.value).toEqual([{ connectionId: "c1", roleId: "r1", roleName: "dev" }]);
+    expect(answer("linkByKey")?.value).toEqual(link);
+    expect(store.linkByKey).toHaveBeenCalledWith("c1", "C1", "T1");
+    expect(answer("linkForThread")?.value).toBeNull();
+    expect(answer("pings")?.value).toEqual([]);
+    expect(store.savePings).toHaveBeenCalledWith({ connectionId: "c1", userIds: ["U2"] });
+    expect(answer("nothing")?.error).toBe("The messaging loop asked for an unknown port: nothing");
+    await loop.stop();
+  });
+
+  it("keeps the newest state of each connection, from events and answers alike", async () => {
+    const live = (state: string) => ({ state, retryAt: null, identity: null });
+    const { fake, loop } = await opened({
+      "messaging:service.startConnection": () => ({ connectionId: "c1", version: 5, live: live("connecting") }),
+      "messaging:service.stopConnection": () => ({ connectionId: "c1", version: 9, live: null }),
+    });
+    // The identify's event comes before the start's answer: the answer is older and stays out.
+    fake.emit({ type: "live", connectionId: "c1", version: 6, live: live("connected") });
+    await loop.startConnection(record);
+    expect(loop.live("c1")?.state).toBe("connected");
+    fake.emit({ type: "live", connectionId: "c1", version: 4, live: live("reconnecting") });
+    expect(loop.live("c1")?.state).toBe("connected");
+    fake.emit({ type: "live", connectionId: "c1", version: 7, live: live("rate_limited") });
+    expect(loop.live("c1")?.state).toBe("rate_limited");
+    await loop.stopConnection("c1");
+    expect(loop.live("c1")).toBeNull();
+    fake.emit({ type: "live", connectionId: "c1", version: 8, live: live("connected") });
+    expect(loop.live("c1")).toBeNull();
+    expect(loop.live("c2")).toBeNull();
+    await loop.stop();
+  });
+
+  it("sends the agents' work to the loop one call after another", async () => {
+    let release: () => void = () => undefined;
+    const first = new Promise<null>((resolve) => {
+      release = () => resolve(null);
+    });
+    const { fake, loop } = await opened({
+      "messaging:service.activity": () => first,
+      "messaging:service.approvalResolved": () => {
+        throw new Error("The messaging service is not open.");
+      },
+    });
+    loop.activity({ type: "cancelled", link, origin });
+    loop.approval({ requestId: 7 }, "thread-1");
+    loop.approvalResolved(7);
+    loop.reconnectAll();
+    await settle();
+    expect(fake.methods().slice(1)).toEqual(["messaging:service.activity"]);
+    release();
+    await vi.waitFor(() =>
+      expect(fake.methods().slice(1)).toEqual([
+        "messaging:service.activity",
+        "messaging:service.approval",
+        "messaging:service.approvalResolved",
+        "messaging:service.reconnectAll",
+      ]),
+    );
+    expect(fake.calls[2]?.[1]).toEqual({ approval: { requestId: 7 }, executionThreadId: "thread-1" });
+    await loop.stop();
+  });
+
+  it("calls the loop's adapter and gives back the platform's errors", async () => {
+    const { fake, loop } = await opened({
+      "messaging:service.adapter": (params) => {
+        if (params.op === "places") return { places: [{ id: "C1", name: "general", kind: "channel" }] };
+        throw new RustBridgeRpcError(ADAPTER_FAILED, "not_in_channel", {
+          kind: "slack",
+          method: "chat.postMessage",
+          code: "not_in_channel",
+        });
+      },
+    });
+    const adapter = loop.adapter("c1", "slack");
+    expect(adapter.platform).toBe("slack");
+    expect(await Effect.runPromise(adapter.places())).toEqual({
+      places: [{ id: "C1", name: "general", kind: "channel" }],
+    });
+    expect(fake.calls.at(-1)).toEqual(["messaging:service.adapter", { connectionId: "c1", op: "places", args: {} }]);
+    const failed = await Effect.runPromise(
+      Effect.flip(adapter.post({ platformChannelId: "C1", replyThreadId: null }, { text: "hi" })),
+    );
+    expect(failed.cause).toBeInstanceOf(SlackApiError);
+    expect((failed.cause as SlackApiError).code).toBe("not_in_channel");
+    // The identity is the loop's, once it has one.
+    const unknown = await Effect.runPromise(Effect.flip(adapter.identify()));
+    expect(String(unknown.cause)).toContain("not connected");
+    const identity = { workspaceId: "T1", workspaceName: "Home", botUserId: "B1", appId: "A1", missingScopes: [] };
+    fake.emit({ type: "live", connectionId: "c1", version: 3, live: { state: "connected", retryAt: null, identity } });
+    expect(await Effect.runPromise(adapter.identify())).toEqual(identity);
+    expect(() => loop.adapter("c1", "whatsapp")).toThrow();
+    await loop.stop();
+  });
+
+  it("shows its connections as reconnecting while the core restarts, then opens the loop again", async () => {
+    const { fake, loop } = await opened();
+    const restarted = vi.fn();
+    loop.onRestart(restarted);
+    fake.emit({
+      type: "live",
+      connectionId: "c1",
+      version: 40,
+      live: { state: "rate_limited", retryAt: "2026-01-01T00:01:00.000Z", identity: null },
+    });
+    fake.status("restarting");
+    expect(loop.live("c1")).toEqual({ state: "reconnecting", retryAt: null, identity: null });
+    fake.status("ready");
+    await vi.waitFor(() => expect(restarted).toHaveBeenCalledTimes(1));
+    expect(fake.methods().filter((method) => method === "messaging:service.open")).toHaveLength(2);
+    // The new core numbers its changes from the start again.
+    expect(loop.live("c1")).toBeNull();
+    fake.emit({
+      type: "live",
+      connectionId: "c1",
+      version: 1,
+      live: { state: "connecting", retryAt: null, identity: null },
+    });
+    expect(loop.live("c1")?.state).toBe("connecting");
+    // A ready after a ready is no restart.
+    fake.status("ready");
+    await settle();
+    expect(restarted).toHaveBeenCalledTimes(1);
+    await loop.stop();
+  });
+
+  it("passes the outbound and context calls through", async () => {
+    const { fake, loop } = await opened({
+      "messaging:service.post": () => ({ posted: true, messageId: "m9" }),
+      "messaging:service.recentMessages": () => null,
+    });
+    expect(await loop.post("c1", { platformChannelId: "C1", replyThreadId: null }, "Hi", [], [])).toEqual({
+      posted: true,
+      messageId: "m9",
+    });
+    expect(fake.calls.at(-1)).toEqual([
+      "messaging:service.post",
+      {
+        connectionId: "c1",
+        target: { platformChannelId: "C1", replyThreadId: null },
+        markdown: "Hi",
+        files: [],
+        embeds: [],
+      },
+    ]);
+    expect(await loop.recentMessages(link, "conversation", 5, {})).toBeNull();
+    expect(fake.calls.at(-1)).toEqual([
+      "messaging:service.recentMessages",
+      { link, scope: "conversation", limit: 5, filter: {} },
+    ]);
+    await loop.send("telegram", "c1", { action: "post", chatId: "1", text: "x" } as never);
+    expect(fake.calls.at(-1)?.[0]).toBe("messaging:service.send");
+    await loop.stop();
+  });
+});

@@ -246,6 +246,7 @@ export interface RustCodexOptions {
   launchArguments?: readonly string[];
   /** The app's per-thread context (memories, teammates, ...). Blocks are put in front of each turn. */
   turnContext?: TurnContext;
+  modelAddressVariable?: string;
 }
 
 function hostFailure(error: HostError, method: string, provider: string): ProviderClientOperationError {
@@ -273,6 +274,7 @@ export class RustCodexClient extends EventEmitter<RustClientEvents> implements P
   readonly contextCompaction = "events" as const;
   readonly turnContext = true;
   readonly imageInput = (): boolean => true;
+  readonly modelAddressVariable?: string;
   readonly #host: RustProviderHost;
   readonly #context: TurnContext | undefined;
   readonly #openTurns = new Set<string>();
@@ -288,6 +290,7 @@ export class RustCodexClient extends EventEmitter<RustClientEvents> implements P
     this.#host = host;
     this.#options = options;
     this.#context = options.turnContext;
+    if (options.modelAddressVariable) this.modelAddressVariable = options.modelAddressVariable;
   }
 
   get running(): boolean {

@@ -11,9 +11,11 @@ import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk"
 import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { cliSpawnTarget } from "../../backend/cli";
 import { ClaudeAgentClient } from "../../backend/claude-client";
 import { claudeWorkspaceSandbox } from "../../backend/claude-workspace-sandbox";
 import { claudeLockSandbox } from "../../backend/lock/claude-lock";
+import { type ContainerPlan, containerExecTarget, containerPlan } from "../../backend/lock/container";
 import { resolveClaudeHostBinary, serializeClaudeOptions } from "./claude";
 import { RustBridgeClient } from "./client";
 
@@ -309,7 +311,11 @@ describe.skipIf(!existsSync(hostBinary))("Rust spawn plan equals the Node SDK", 
   });
   // The options come from the real ClaudeAgentClient (its constructor takes the query factory, so no source change is
   // needed): `thread/start` builds them and hands them to the factory, which here only records them.
-  async function clientOptions(params: Dict, stateDirectory: string): Promise<Dict> {
+  async function clientOptions(
+    params: Dict,
+    stateDirectory: string,
+    agentEnvironment?: () => Readonly<Record<string, string>>,
+  ): Promise<Dict> {
     let captured: Dict | undefined;
     const emptyQuery = {
       [Symbol.asyncIterator]() {
@@ -331,6 +337,7 @@ describe.skipIf(!existsSync(hostBinary))("Rust spawn plan equals the Node SDK", 
       undefined,
       undefined,
       stateDirectory,
+      agentEnvironment,
     );
     client.start();
     try {
@@ -363,9 +370,152 @@ describe.skipIf(!existsSync(hostBinary))("Rust spawn plan equals the Node SDK", 
         const options = await clientOptions(params, state);
         await expectSame(options);
       }
+      const account = {
+        CLAUDE_CONFIG_DIR: join(root, "claude-config"),
+        ANTHROPIC_BASE_URL: "https://gateway.example.test",
+        ANTHROPIC_AUTH_TOKEN: "account-token",
+        NODE_OPTIONS: "--max-old-space-size=640",
+        CLAUDE_CODE_SUBAGENT_MODEL: "claude-haiku-4-5",
+      };
+      for (const params of [
+        { cwd, developerInstructions: "Account." },
+        { cwd, workspaceOnly: true, developerInstructions: "Account, scoped." },
+      ]) {
+        const options = await clientOptions(params, state, () => account);
+        expect(options.env).toMatchObject({ ANTHROPIC_BASE_URL: "https://gateway.example.test" });
+        await expectSame(options);
+      }
     } finally {
       if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
       else process.env.CLAUDE_CONFIG_DIR = previous;
+    }
+  });
+
+  interface HostProcess {
+    command: string;
+    args: string[];
+    cwd: string | null;
+    env: Record<string, string>;
+    windowsVerbatimArguments: boolean;
+    processGroup: boolean;
+    treeKill: boolean;
+  }
+
+  async function hostProcess(
+    options: Dict,
+    platform: NodeJS.Platform,
+    comspec: string | null,
+    container?: ContainerPlan,
+  ): Promise<HostProcess> {
+    const serialized = await serializeClaudeOptions(options);
+    return await bridge.request<HostProcess>("claude:launch", {
+      optionsJson: JSON.stringify(serialized.options),
+      processEnv: process.env,
+      platform,
+      comspec,
+      launch: container ? { container } : {},
+    });
+  }
+
+  async function withComSpec<T>(value: string | undefined, run: () => Promise<T>): Promise<T> {
+    const previous = process.env.ComSpec;
+    if (value === undefined) delete process.env.ComSpec;
+    else process.env.ComSpec = value;
+    try {
+      return await run();
+    } finally {
+      if (previous === undefined) delete process.env.ComSpec;
+      else process.env.ComSpec = previous;
+    }
+  }
+
+  const launchOptions = (executable: string, extra: Dict = {}): Dict => ({
+    cwd: join(root, "work"),
+    pathToClaudeCodeExecutable: executable,
+    sessionId: "11111111-2222-4333-8444-555555555555",
+    systemPrompt: { type: "preset", preset: "claude_code", append: 'Say "hi" at 50% & | < > ^ !x! \\server\\share\\ é' },
+    extraArgs: { "no-chrome": null, "mcp-config": "C:\\Users\\Me Too\\%APPDATA%\\mcp.json", empty: "" },
+    permissionMode: "default",
+    env: { ...baseEnv(), CODEBOT_WEIRD: 'a "quoted" value', "BAD-NAME": "x", _UNDER: "1" },
+    ...extra,
+  });
+
+  it("7: the host process equals cliSpawnTarget for every platform and ComSpec", async () => {
+    const cases: Array<{ executable: string; platform: NodeJS.Platform; comspec: string | undefined }> = [
+      { executable: "/opt/claude/bin/claude", platform: "darwin", comspec: undefined },
+      { executable: "/opt/claude/bin/claude.cmd", platform: "linux", comspec: undefined },
+      { executable: "C:\\Program Files\\Claude\\claude.exe", platform: "win32", comspec: undefined },
+      { executable: "C:\\Users\\Me Too\\AppData\\Roaming\\npm\\claude.cmd", platform: "win32", comspec: undefined },
+      { executable: "C:\\Users\\me\\100%\\claude.CMD", platform: "win32", comspec: "  C:\\Windows\\System32\\cmd.exe  " },
+      { executable: "D:\\tools\\claude.bat", platform: "win32", comspec: "   " },
+      { executable: "C:\\npm\\claude.js", platform: "win32", comspec: undefined },
+    ];
+    for (const { executable, platform, comspec } of cases) {
+      const options = launchOptions(executable);
+      const sdk = await sdkPlan(options);
+      const expected = await withComSpec(comspec, async () => cliSpawnTarget(sdk.command, sdk.args, platform));
+      const rust = await hostProcess(options, platform, comspec ?? null);
+      expect({ command: rust.command, args: rust.args, verbatim: rust.windowsVerbatimArguments }).toEqual({
+        command: expected.command,
+        args: expected.args,
+        verbatim: expected.windowsVerbatimArguments,
+      });
+      expect(rust.cwd).toBe(sdk.cwd);
+      expect(cleanEnv(rust.env)).toEqual(cleanEnv(sdk.env));
+      expect({ group: rust.processGroup, tree: rust.treeKill }).toEqual({
+        group: platform !== "win32",
+        tree: platform === "win32",
+      });
+    }
+  });
+
+  it("8: the host process equals containerExecTarget for lock containers", async () => {
+    const cwd = join(root, "work");
+    const plans: ContainerPlan[] = [
+      containerPlan({
+        tool: "/usr/local/bin/docker",
+        projectId: "project-1",
+        writableFolders: [cwd],
+        readOnlyFolders: [],
+        workdir: cwd,
+        platform: "linux",
+        env: {},
+        user: "501:20",
+      }),
+      containerPlan({
+        tool: "podman",
+        toolArgs: ["--remote", "--connection", "dev"],
+        projectId: "Project Two",
+        writableFolders: ["C:\\Users\\me\\work"],
+        readOnlyFolders: ["D:\\shared"],
+        workdir: "C:\\Users\\me\\work",
+        platform: "win32",
+        env: {},
+        user: null,
+      }),
+    ];
+    const cwds = [cwd, "C:\\Users\\me\\work\\..\\other\\", "\\\\server\\share\\repo", ""];
+    for (const plan of plans) {
+      for (const folder of cwds) {
+        const options = launchOptions("/usr/local/bin/claude", { cwd: folder === "" ? undefined : folder });
+        const sdk = await sdkPlan(options);
+        const names = Object.keys(sdk.env).filter((name) => !SDK_ONLY_ENV.has(name) && sdk.env[name] !== undefined);
+        const expected = containerExecTarget(
+          plan,
+          { command: sdk.command, args: sdk.args, windowsVerbatimArguments: false },
+          sdk.cwd,
+          names,
+        );
+        const rust = await hostProcess(options, plan.platform, null, plan);
+        expect({ command: rust.command, args: rust.args, verbatim: rust.windowsVerbatimArguments }).toEqual({
+          command: expected.command,
+          args: expected.args,
+          verbatim: expected.windowsVerbatimArguments,
+        });
+        expect(rust.cwd).toBeNull();
+        expect(cleanEnv(rust.env)).toEqual(cleanEnv(sdk.env));
+        expect({ group: rust.processGroup, tree: rust.treeKill }).toEqual({ group: false, tree: false });
+      }
     }
   });
 });

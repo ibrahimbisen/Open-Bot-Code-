@@ -71,4 +71,45 @@ describe("renderer permissions", () => {
       ),
     ).toBe(false);
   });
+
+  it("gives loopback access only to the trusted Velm page, never the local network", () => {
+    const velm = `${developmentUrl}/velm/boards.html`;
+    for (const permission of ["local-network-access", "loopback-network"]) {
+      expect(
+        canRequestRendererPermission(permission, { requestingUrl: velm, isMainFrame: false }, developmentUrl),
+      ).toBe(true);
+      expect(canCheckRendererPermission(permission, developmentUrl, { requestingUrl: velm }, developmentUrl)).toBe(
+        true,
+      );
+      expect(
+        canRequestRendererPermission(
+          permission,
+          { requestingUrl: `${developmentUrl}/settings`, isMainFrame: false },
+          developmentUrl,
+        ),
+      ).toBe(false);
+      expect(
+        canRequestRendererPermission(
+          permission,
+          { requestingUrl: "https://example.com/velm/boards.html", isMainFrame: false },
+          developmentUrl,
+        ),
+      ).toBe(false);
+      expect(canCheckRendererPermission(permission, developmentUrl, {}, developmentUrl)).toBe(false);
+      expect(
+        canCheckRendererPermission(
+          permission,
+          "https://example.com",
+          { requestingUrl: "https://example.com/velm/" },
+          developmentUrl,
+        ),
+      ).toBe(false);
+    }
+    expect(
+      canRequestRendererPermission("local-network", { requestingUrl: velm, isMainFrame: false }, developmentUrl),
+    ).toBe(false);
+    expect(
+      canRequestRendererPermission("geolocation", { requestingUrl: velm, isMainFrame: false }, developmentUrl),
+    ).toBe(false);
+  });
 });

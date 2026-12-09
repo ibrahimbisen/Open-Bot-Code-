@@ -5,6 +5,14 @@ import { writeJsonFileAtomically } from "../backend/atomic-json-file";
 import { causeHelpers } from "../backend/effect-boundary";
 import { PasswordVaultError } from "../backend/password-vault";
 import type { SecretCipher } from "./provider-credential-store";
+import {
+  loadConnectorInRust,
+  type MaybeRustCipher,
+  ranInRust,
+  rustServicesClient,
+  type ServicesSource,
+  writeConnectorRecord,
+} from "./rust-bridge/services";
 
 const { io: vaultCall, sync: vaultDecode } = causeHelpers(PasswordVaultError);
 
@@ -24,18 +32,26 @@ const MAX_ENVELOPE_BYTES = 64 * 1024;
 
 export class BitwardenConnectorStore {
   readonly #path: string;
-  readonly #cipher: SecretCipher;
+  readonly #cipher: SecretCipher & MaybeRustCipher;
+  readonly #rust: ServicesSource;
   #record: BitwardenConnectorRecord | null = null;
   readonly #queue = Semaphore.makeUnsafe(1);
 
-  constructor(path: string, cipher: SecretCipher) {
+  /** `rust`: CODEBOT_RUST_SERVICES reads and writes the file in Rust (`services:connectors.*`), else TypeScript. */
+  constructor(path: string, cipher: SecretCipher & MaybeRustCipher, rust: ServicesSource = rustServicesClient) {
     this.#path = path;
     this.#cipher = cipher;
+    this.#rust = rust;
   }
 
   load(): Effect.Effect<Error | null> {
     return Effect.gen({ self: this }, function* () {
       this.#record = null;
+      const loaded = yield* loadConnectorInRust<BitwardenConnectorRecord>(this.#rust, this.#cipher, "bitwarden", this.#path);
+      if (loaded) {
+        this.#record = loaded.record;
+        return loaded.error;
+      }
       const result = yield* Effect.result(this.#read());
       if (Result.isFailure(result)) {
         const error = result.failure.cause;
@@ -54,12 +70,20 @@ export class BitwardenConnectorStore {
     return this.#serialize(
       Effect.gen({ self: this }, function* () {
         if (!current()) return false;
-        const encrypted = yield* vaultDecode(() => this.#cipher.encrypt(JSON.stringify(record)).toString("base64"));
-        yield* writeJsonFileAtomically(this.#path, { version: 1, record: encrypted }, { createDirectory: true }).pipe(
-          Effect.mapError(({ cause }) => new PasswordVaultError({ cause })),
+        const inRust = yield* ranInRust(
+          this.#rust,
+          this.#cipher,
+          (api) => writeConnectorRecord(api, "bitwarden", this.#path, record),
+          (cause) => new PasswordVaultError({ cause }),
         );
+        if (!inRust) {
+          const encrypted = yield* vaultDecode(() => this.#cipher.encrypt(JSON.stringify(record)).toString("base64"));
+          yield* writeJsonFileAtomically(this.#path, { version: 1, record: encrypted }, { createDirectory: true }).pipe(
+            Effect.mapError(({ cause }) => new PasswordVaultError({ cause })),
+          );
+        }
         if (!current()) {
-          yield* vaultCall(() => rm(this.#path, { force: true }));
+          yield* this.#removeFile();
           this.#record = null;
           return false;
         }
@@ -74,10 +98,22 @@ export class BitwardenConnectorStore {
       this.#record = null;
       return this.#serialize(
         Effect.gen({ self: this }, function* () {
-          yield* vaultCall(() => rm(this.#path, { force: true }));
+          yield* this.#removeFile();
           this.#record = null;
         }),
       );
+    });
+  }
+
+  #removeFile(): Effect.Effect<void, PasswordVaultError> {
+    return Effect.gen({ self: this }, function* () {
+      const inRust = yield* ranInRust(
+        this.#rust,
+        this.#cipher,
+        (api) => api.connectors.clear("bitwarden", this.#path),
+        (cause) => new PasswordVaultError({ cause }),
+      );
+      if (!inRust) yield* vaultCall(() => rm(this.#path, { force: true }));
     });
   }
 

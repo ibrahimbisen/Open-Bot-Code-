@@ -5,6 +5,14 @@ import { z } from "zod";
 import { writeJsonFileAtomically } from "../backend/atomic-json-file";
 import { GitHubOperationError, githubCall, githubDecode, toGitHubOperationError } from "./github-effects";
 import type { SecretCipher } from "./provider-credential-store";
+import {
+  loadConnectorInRust,
+  type MaybeRustCipher,
+  ranInRust,
+  rustServicesClient,
+  type ServicesSource,
+  writeConnectorRecord,
+} from "./rust-bridge/services";
 
 const githubConnectorRecordSchema = z.object({
   accessToken: z.string().min(1),
@@ -25,17 +33,25 @@ const MAX_ENVELOPE_BYTES = 64 * 1024;
 
 export class GitHubConnectorStore {
   readonly #path: string;
-  readonly #cipher: SecretCipher;
+  readonly #cipher: SecretCipher & MaybeRustCipher;
+  readonly #rust: ServicesSource;
   #record: GitHubConnectorRecord | null = null;
   readonly #queue = Semaphore.makeUnsafe(1);
 
-  constructor(path: string, cipher: SecretCipher) {
+  /** `rust`: CODEBOT_RUST_SERVICES reads and writes the file in Rust (`services:connectors.*`), else TypeScript. */
+  constructor(path: string, cipher: SecretCipher & MaybeRustCipher, rust: ServicesSource = rustServicesClient) {
     this.#path = path;
     this.#cipher = cipher;
+    this.#rust = rust;
   }
 
   readonly load = Effect.fn("GitHubConnectorStore.load")(function* (this: GitHubConnectorStore) {
     this.#record = null;
+    const loaded = yield* loadConnectorInRust<GitHubConnectorRecord>(this.#rust, this.#cipher, "github", this.#path);
+    if (loaded) {
+      this.#record = loaded.record;
+      return loaded.error;
+    }
     const result = yield* this.#readEffect().pipe(Effect.result);
     if (Result.isFailure(result)) {
       const error = result.failure.cause;
@@ -51,10 +67,18 @@ export class GitHubConnectorStore {
 
   readonly write = Effect.fn("GitHubConnectorStore.write")(
     function* (this: GitHubConnectorStore, record: GitHubConnectorRecord) {
-      const encrypted = yield* githubDecode(() => this.#cipher.encrypt(JSON.stringify(record)).toString("base64"));
-      yield* writeJsonFileAtomically(this.#path, { version: 1, record: encrypted }, { createDirectory: true }).pipe(
-        toGitHubOperationError,
+      const inRust = yield* ranInRust(
+        this.#rust,
+        this.#cipher,
+        (api) => writeConnectorRecord(api, "github", this.#path, record),
+        (cause) => new GitHubOperationError({ cause }),
       );
+      if (!inRust) {
+        const encrypted = yield* githubDecode(() => this.#cipher.encrypt(JSON.stringify(record)).toString("base64"));
+        yield* writeJsonFileAtomically(this.#path, { version: 1, record: encrypted }, { createDirectory: true }).pipe(
+          toGitHubOperationError,
+        );
+      }
       this.#record = record;
     },
     (operation) => this.#queue.withPermit(operation).pipe(Effect.uninterruptible),
@@ -62,7 +86,13 @@ export class GitHubConnectorStore {
 
   readonly clear = Effect.fn("GitHubConnectorStore.clear")(
     function* (this: GitHubConnectorStore) {
-      yield* githubCall(() => rm(this.#path, { force: true }));
+      const inRust = yield* ranInRust(
+        this.#rust,
+        this.#cipher,
+        (api) => api.connectors.clear("github", this.#path),
+        (cause) => new GitHubOperationError({ cause }),
+      );
+      if (!inRust) yield* githubCall(() => rm(this.#path, { force: true }));
       this.#record = null;
     },
     (operation) => this.#queue.withPermit(operation).pipe(Effect.uninterruptible),

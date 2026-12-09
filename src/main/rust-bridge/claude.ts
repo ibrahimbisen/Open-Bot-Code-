@@ -2,8 +2,10 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
-import { RustBridgeClient } from "./client";
+import { redactText } from "@codebot/logging";
+import { RustBridgeClient, RustBridgeRpcError } from "./client";
 
 /** Off by default. Set CODEBOT_RUST_CLAUDE=1 to use the Rust Claude client (crate codebot-claude). */
 export function rustClaudeEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -200,7 +202,7 @@ export async function serializeClaudeOptions(options: Dict): Promise<SerializedO
     if (value === undefined || typeof value === "function") continue;
     if (
       key === "spawnClaudeCodeProcess" ||
-      key === "hostSpawnable" ||
+      key === "hostLaunch" ||
       key === "abortController" ||
       key === "stderr" ||
       key === "onElicitation"
@@ -257,8 +259,52 @@ export async function serializeClaudeOptions(options: Dict): Promise<SerializedO
 export type ClaudeHostBridge = Pick<RustBridgeClient, "request" | "onEvent"> &
   Partial<Pick<RustBridgeClient, "onStatus" | "start">>;
 
+export interface ClaudeHostListings {
+  readonly customListing: (input: {
+    readonly cwd: string;
+    readonly configDirectory: string;
+    readonly workspaceOnly: boolean;
+    readonly userSetup: boolean;
+    readonly plugins: boolean;
+  }) => Promise<unknown>;
+  readonly listSessions: (input: {
+    readonly cwd: string;
+    readonly configDirectory: string;
+    readonly limit: number;
+  }) => Promise<unknown>;
+}
+
+const hostListings = new WeakMap<object, ClaudeHostListings>();
+
+export function claudeHostListings(createQuery: object): ClaudeHostListings | undefined {
+  return hostListings.get(createQuery);
+}
+
+export function withClaudeHostListings<Factory extends object>(createQuery: Factory, bridge: ClaudeHostBridge): Factory {
+  hostListings.set(createQuery, {
+    async customListing(input) {
+      await bridge.start?.();
+      return await bridge.request("claude:customListing", {
+        ...input,
+        locale: new Intl.Collator().resolvedOptions().locale,
+      });
+    },
+    async listSessions(input) {
+      await bridge.start?.();
+      return await bridge.request("claude:sessions.list", {
+        ...input,
+        sdk: {
+          configDir: process.env.CLAUDE_CONFIG_DIR ?? null,
+          home: homedir(),
+          projectDirName: process.env.CLAUDE_CODE_PROJECT_DIR_NAME ?? null,
+        },
+      });
+    },
+  });
+  return createQuery;
+}
+
 export interface RustClaudeFactoryOptions {
-  /** Used when `shouldFallback` says so (for example a launcher or a container the host cannot start). */
   readonly fallback?: (params: RustClaudeQueryParams) => RustClaudeQuery;
   readonly shouldFallback?: (params: RustClaudeQueryParams) => boolean;
   readonly onDiagnostic?: (message: string, queryId: string) => void;
@@ -302,6 +348,117 @@ class AsyncQueue<T> {
       };
     });
   }
+}
+
+const CLAUDE_STDERR_TAIL_CHARS = 2_048;
+const SPAWN_PATH_ERRORS = new Set(["ENOENT", "EACCES", "EPERM", "ENOTDIR", "ELOOP", "ENAMETOOLONG", "EROFS"]);
+
+type ClaudeProcessError = Error & {
+  telemetryMessage?: string;
+  errorClass?: string;
+  exitCode?: number;
+  signal?: string;
+  code?: string;
+};
+
+function withFields(error: Error, fields: Omit<ClaudeProcessError, keyof Error>): ClaudeProcessError {
+  return Object.assign(error, fields);
+}
+
+function withStderrTail(error: Error, stderr: string): Error {
+  const text = redactText(stderr).slice(-CLAUDE_STDERR_TAIL_CHARS).trim();
+  return text ? new Error(`${error.message}. stderr: ${text}`, { cause: error }) : error;
+}
+
+export function claudeProcessExitError(code: number | null, signal: string | null, stderr: string): Error | undefined {
+  if (code !== 0 && code !== null) {
+    const exitCode = Number.isInteger(code) ? code : undefined;
+    const error = withFields(new Error(`Claude Code process exited with code ${code}`), {
+      telemetryMessage: `Claude Code process exited with code ${exitCode ?? "unknown"}`,
+      errorClass: "process_exited_nonzero",
+      exitCode,
+    });
+    return withStderrTail(error, stderr);
+  }
+  if (signal) {
+    const name = /^SIG[A-Z0-9]{1,8}$/.test(signal) ? signal : "unknown";
+    const error = withFields(new Error(`Claude Code process terminated by signal ${signal}`), {
+      telemetryMessage: `Claude Code process terminated by signal ${name}`,
+      errorClass: "process_killed_by_signal",
+      signal: name,
+    });
+    return withStderrTail(error, stderr);
+  }
+  return undefined;
+}
+
+interface SpawnErrorData {
+  readonly code: string;
+  readonly syscall: string;
+  readonly path: string;
+  readonly executable: string;
+  readonly native: boolean;
+}
+
+interface EarlyExitData {
+  readonly code: number | null;
+  readonly signal: string | null;
+  readonly stderr: string;
+}
+
+function rpcErrorData(error: unknown): { spawnError?: SpawnErrorData; exit?: EarlyExitData } | undefined {
+  return error instanceof RustBridgeRpcError && typeof error.data === "object" && error.data !== null
+    ? (error.data as { spawnError?: SpawnErrorData; exit?: EarlyExitData })
+    : undefined;
+}
+
+export function claudeStartError(error: unknown): unknown {
+  const data = rpcErrorData(error);
+  const spawn = data?.spawnError;
+  if (spawn && typeof spawn.code === "string" && typeof spawn.executable === "string" && error instanceof Error)
+    return claudeSpawnError(spawn, error.message);
+  const exit = data?.exit;
+  if (exit) return claudeProcessExitError(exit.code ?? null, exit.signal ?? null, exit.stderr ?? "") ?? error;
+  return error;
+}
+
+export function claudeSpawnError(data: SpawnErrorData, message: string): Error {
+  const code = /^[A-Z][A-Z0-9_]{0,63}$/.test(data.code) ? data.code : undefined;
+  const suffix = code === undefined ? "" : ` (${code})`;
+  if (SPAWN_PATH_ERRORS.has(data.code)) {
+    const kind = data.native ? "native binary" : "executable";
+    const path = redactText(data.executable);
+    if (existsSync(data.executable))
+      return withFields(
+        new ReferenceError(
+          data.native
+            ? `Claude Code native binary at ${path} exists but failed to launch. This usually means the binary does not match this system's libc — e.g. spawning a musl-linked binary on a glibc Linux host fails because the musl dynamic loader (/lib/ld-musl-*) is missing. Specify a matching binary with options.pathToClaudeCodeExecutable.`
+            : `Claude Code executable at ${path} exists but failed to launch.`,
+        ),
+        {
+          telemetryMessage: `Claude Code ${kind} exists at the configured path but failed to launch${suffix}`,
+          errorClass: "executable_launch_failed",
+          code,
+        },
+      );
+    return withFields(
+      new ReferenceError(
+        data.native
+          ? `Claude Code native binary not found at ${path}. Please ensure Claude Code is installed via native installer or specify a valid path with options.pathToClaudeCodeExecutable.`
+          : `Claude Code executable not found at ${path}. Is options.pathToClaudeCodeExecutable set?`,
+      ),
+      {
+        telemetryMessage: `Claude Code ${kind} not found at the configured path${suffix}`,
+        errorClass: "executable_not_found",
+        code,
+      },
+    );
+  }
+  return withFields(new Error(`Failed to spawn Claude Code process: ${redactText(message)}`), {
+    telemetryMessage: `Failed to spawn Claude Code process${suffix}`,
+    errorClass: "spawn_failed",
+    code,
+  });
 }
 
 interface CallbackEvent {
@@ -433,21 +590,17 @@ export function createRustClaudeQueryFactory(
       const event = payload as { queryId: string; message: string };
       factoryOptions.onDiagnostic?.(event.message, event.queryId);
     } else if (name === "claude:exit") {
-      const event = payload as { queryId: string; code: number | null; stderr: string };
+      const event = payload as { queryId: string; code: number | null; signal?: string | null; stderr: string };
       const entry = live.get(event.queryId);
       if (!entry) return;
       live.delete(event.queryId);
-      if (entry.closed || event.code === 0 || event.code === null) entry.messages.finish();
-      else {
-        const tail = event.stderr.trim();
-        entry.messages.finish(
-          new Error(`Claude Code process exited with code ${event.code}${tail ? `\n${tail}` : ""}`),
-        );
-      }
+      entry.messages.finish(
+        entry.closed ? undefined : claudeProcessExitError(event.code, event.signal ?? null, event.stderr ?? ""),
+      );
     }
   });
 
-  return (params) => {
+  const factory = (params: RustClaudeQueryParams): RustClaudeQuery => {
     if (factoryOptions.fallback && (factoryOptions.shouldFallback?.(params) ?? false))
       return factoryOptions.fallback(params);
     const queryId = randomUUID();
@@ -463,13 +616,19 @@ export function createRustClaudeQueryFactory(
       try {
         const reply = (await bridge.request(
           "claude:query.start",
-          { queryId, optionsJson: JSON.stringify(serialized.options), processEnv: process.env, mcpForward: forward },
+          {
+            queryId,
+            optionsJson: JSON.stringify(serialized.options),
+            processEnv: process.env,
+            mcpForward: forward,
+            launch: (params.options?.hostLaunch ?? {}) as Json,
+          },
           { timeoutMs: 120_000 },
         )) as { initialize: Dict };
         initResult = reply.initialize;
       } catch (error) {
         live.delete(queryId);
-        throw error;
+        throw claudeStartError(error);
       }
       // User messages: forward as the SDK would write them.
       void (async () => {
@@ -560,21 +719,9 @@ export function createRustClaudeQueryFactory(
     };
     return query;
   };
+  return withClaudeHostListings(factory, bridge);
 }
 
-/**
- * True for queries the host cannot start: Windows (`.cmd` wrappers and tree kill are not ported yet) and queries
- * that the app starts through a container or a launcher. The app marks those with `hostSpawnable: false`.
- */
-export function hostCannotRun(params: RustClaudeQueryParams): boolean {
-  return process.platform === "win32" || params.options?.hostSpawnable === false;
-}
-
-/**
- * The factory the app passes as `createQuery` when `CODEBOT_RUST_CLAUDE` is on, else `undefined` (the app keeps the
- * SDK `query`). The host starts on the first query and restarts on a crash (see `RustBridgeClient`).
- * `fallback` is used for queries the host cannot run (see `shouldFallback`).
- */
 export function rustClaudeQueryFactory(
   env: NodeJS.ProcessEnv = process.env,
   factoryOptions: RustClaudeFactoryOptions = {},
@@ -585,8 +732,5 @@ export function rustClaudeQueryFactory(
   }),
 ): ((params: RustClaudeQueryParams) => RustClaudeQuery) | undefined {
   if (!rustClaudeEnabled(env)) return undefined;
-  return createRustClaudeQueryFactory(bridge, {
-    shouldFallback: hostCannotRun,
-    ...factoryOptions,
-  });
+  return createRustClaudeQueryFactory(bridge, factoryOptions);
 }
