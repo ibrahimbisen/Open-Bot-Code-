@@ -1,0 +1,37 @@
+[package]
+name = "codebot-velm-host"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Runs Velm's board server (velmd) as a local sidecar of Open Bot Code and serves the velm:* methods"
+
+[lints]
+workspace = true
+
+[lib]
+name = "codebot_velm_host"
+path = "src/lib.rs"
+
+# A stand-in for velmd that the supervisor tests drive (crash, hang, slow start, locked data). Never staged or shipped.
+[[bin]]
+name = "fake-velmd"
+path = "src/bin/fake-velmd.rs"
+test = false
+bench = false
+
+[dependencies]
+codebot-bridge = { path = "../bridge" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "net", "sync", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+getrandom = "0.3"
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.30", features = ["signal"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio-util = { version = "0.7", features = ["rt"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "net", "sync", "time", "test-util"] }

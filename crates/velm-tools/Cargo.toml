@@ -1,0 +1,72 @@
+[package]
+name = "codebot-velm-tools"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Agent tools that read and draw Velm boards live, through the local velmd sidecar's /snapshot and /sync routes"
+
+[lints]
+workspace = true
+
+[lib]
+name = "codebot_velm_tools"
+path = "src/lib.rs"
+
+[dependencies]
+# Velm's document model and the models inside its widgets, all from one pinned commit of the Velm repository
+# (github.com/ibrahimbisen/Velm, main @ 06ee281). Only these crates: none of them links SQLite, wgpu or egui.
+vellum-doc = { git = "https://github.com/ibrahimbisen/Velm", rev = "06ee281551c77adbf2ee63eeea9ecb39f86ef249" }
+vellum-shapes = { git = "https://github.com/ibrahimbisen/Velm", rev = "06ee281551c77adbf2ee63eeea9ecb39f86ef249" }
+vellum-table = { git = "https://github.com/ibrahimbisen/Velm", rev = "06ee281551c77adbf2ee63eeea9ecb39f86ef249" }
+vellum-chart = { git = "https://github.com/ibrahimbisen/Velm", rev = "06ee281551c77adbf2ee63eeea9ecb39f86ef249" }
+vellum-flow = { git = "https://github.com/ibrahimbisen/Velm", rev = "06ee281551c77adbf2ee63eeea9ecb39f86ef249" }
+vellum-mindmap = { git = "https://github.com/ibrahimbisen/Velm", rev = "06ee281551c77adbf2ee63eeea9ecb39f86ef249" }
+# Only `provider_for`, so a link card an agent makes names its site exactly as a pasted one does. Without `net`: no
+# fetching, and no second HTTP client.
+vellum-link = { git = "https://github.com/ibrahimbisen/Velm", rev = "06ee281551c77adbf2ee63eeea9ecb39f86ef249", default-features = false }
+# The exact Loro that vellum-doc pins (Velm's workspace: `loro = "=1.13.7"`), so the graph holds one Loro. Used only
+# for version vectors (what the server has, what this client has) during sync.
+loro = "=1.13.7"
+# ⚠ Loro's own crates are caret-required by `loro`, so a fresh resolution here picked loro-internal 1.20 under loro
+# 1.13.7. Velm's lock holds the family below; these exact pins make this graph resolve to the same Loro code that
+# writes and reads every board (a newer loro-internal is a different encoder). Bump only together with Velm.
+loro-internal = "=1.13.7"
+loro-common = "=1.13.1"
+loro-delta = "=1.13.0"
+loro-kv-store = "=1.13.7"
+loro_fractional_index = "=1.13.0"
+loro-rle = "=1.6.0"
+loro-thunderdome = "=0.6.2"
+# Velm names a picture by the BLAKE3 of its bytes (velmd checks it on upload).
+blake3 = "1.8"
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+ureq = "3.6"
+percent-encoding = "2"
+# To read a picture's size from its header, and to shrink a large PNG export before the model sees it.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+# Feature `host` only (see below).
+codebot-velm-host = { path = "../velm-host", optional = true }
+codebot-bridge = { path = "../bridge", optional = true }
+tokio = { version = "1", features = ["rt"], optional = true }
+
+[features]
+# The core's registration, `rpc::register`: the `velm:tools.*` methods, and the locator that finds velmd through
+# velm-host (and starts it). Off for code that only calls `tools::run`, such as the runtime's tool router: the core
+# installs the locator for the whole process.
+host = ["dep:codebot-velm-host", "dep:codebot-bridge", "dep:tokio"]
+
+[dev-dependencies]
+tempfile = "3"
+# To pin the switch reading to the host's (src/flag.rs), and for the core wire test.
+codebot-velm-host = { path = "../velm-host" }
+codebot-bridge = { path = "../bridge" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "time"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+
+[[test]]
+name = "core_wire"
+harness = false
+required-features = ["host"]
