@@ -91,20 +91,20 @@ res("POST", `${A}/duplicate`, { error: "no" }, 404);
 res("GET", `${A}/analytics`, { error: "no" }, 404);
 
 // ---- v7 and v8 features (the v4..v6 adapters ignore them)
-const confirmBlock = {
+export const confirmBlock = {
   version: 1, blockId: "b1",
   spec: { type: "confirm", title: "Sure?", danger: true, confirmHold: 1000, fields: [{ label: "Env", select: "env", options: ["dev", "prod"] }, { label: "Note", value: "x" }], preview: "p", actions: [{ id: "yes", label: "Yes", style: "primary", confirm: true }, { id: "no", label: "No" }] },
   state: { status: "answered", response: { actionId: "yes", values: { env: "dev" } }, respondedBy: { id: "m1", name: "Ann" }, respondedAt: T, outcome: "done", autoAnswer: { actionId: "yes", at: T, done: true } },
 };
-const formBlock = {
+export const formBlock = {
   version: 1, blockId: "b2",
   spec: { type: "form", title: "Login", fields: [{ id: "user", kind: "text", label: "User", required: true, placeholder: "u" }, { id: "pw", kind: "text", label: "Password", secret: true }, { id: "mode", kind: "select", options: ["a", "b"], value: "a" }, { id: "d", kind: "date", label: "Date", value: "2026-02-28" }, { id: "s", kind: "segmented", options: ["x", "y"], label: "S" }], submit: "Go" },
   state: { status: "answered", response: { actionId: "submit", values: { user: "ann", mode: "b", d: "2026-03-01" } } },
   vault: { kind: "login", saved: { id: "v1", name: "Site", brand: "visa", last4: "4242" } }, apiKey: true, location: true,
 };
-const quickBlock = { version: 1, blockId: "b3", spec: { type: "quick_replies", title: "T", options: [{ id: "a", label: "A" }, { id: "b", label: "B" }], allowText: true }, state: { status: "answered", response: { actionId: "_text", text: "hello" } } };
-const choiceBlock = { version: 1, blockId: "b4", spec: { type: "choice", title: "Pick", multiple: true, options: [{ id: "a", label: "A", meta: "m", selected: true }, { id: "b", label: "B" }], submit: "OK" }, state: { status: "pending" } };
-const subagent = { id: "sa1", title: "  Research   topic ", agentType: "explorer", prompt: "  find\n things ", status: "completed", startedAt: T, endedAt: T, steps: [{ id: "st1", kind: "search", text: "a   b" }, { id: "st2", kind: "tool", text: "  " }], error: null, background: true, taskId: "task1" };
+export const quickBlock = { version: 1, blockId: "b3", spec: { type: "quick_replies", title: "T", options: [{ id: "a", label: "A" }, { id: "b", label: "B" }], allowText: true }, state: { status: "answered", response: { actionId: "_text", text: "hello" } } };
+export const choiceBlock = { version: 1, blockId: "b4", spec: { type: "choice", title: "Pick", multiple: true, options: [{ id: "a", label: "A", meta: "m", selected: true }, { id: "b", label: "B" }], submit: "OK" }, state: { status: "pending" } };
+export const subagent = { id: "sa1", title: "  Research   topic ", agentType: "explorer", prompt: "  find\n things ", status: "completed", startedAt: T, endedAt: T, steps: [{ id: "st1", kind: "search", text: "a   b" }, { id: "st2", kind: "tool", text: "  " }], error: null, background: true, taskId: "task1" };
 const prompt = { ...message.questionPrompt, questions: message.questionPrompt.questions.map((q: any, i: number) => ({ ...q, multiSelect: i === 0 })) };
 const conversation = (messages: unknown[], extra: Record<string, unknown> = {}) => ({ agentId: "agent-1", threadId: "th1", activeTurnId: null, revision: 5, readState, messages, ...extra });
 const m = (id: string, extra: Record<string, unknown>) => ({ ...message, id, ...extra });

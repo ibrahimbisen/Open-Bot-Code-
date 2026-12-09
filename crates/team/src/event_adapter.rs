@@ -201,7 +201,7 @@ fn map_browser_takeover_requests(projected: &Value, source: &Value, restore: &dy
     Ok(projected.clone())
 }
 
-fn is_browser_secret_request(value: &Value) -> bool {
+pub(crate) fn is_browser_secret_request(value: &Value) -> bool {
     let Some(map) = rec(value) else { return false };
     if map.get("requiresReload").is_some_and(|v| v != &Value::Bool(true)) {
         return false;

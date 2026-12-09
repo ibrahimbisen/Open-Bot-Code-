@@ -696,7 +696,7 @@ fn is_subagent_step(value: &Value) -> bool {
     })
 }
 
-fn is_subagent(value: &Value) -> bool {
+pub(crate) fn is_subagent(value: &Value) -> bool {
     rec(Some(value)).is_some_and(|s| {
         ident(s.get("id"))
             && bounded(s.get("title"), 300)

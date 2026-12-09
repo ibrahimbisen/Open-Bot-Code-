@@ -80,7 +80,7 @@ pub(crate) fn is_provider_account_id(value: Option<&Value>) -> bool {
 }
 
 /// `isAgentModel`.
-fn is_agent_model(value: Option<&Value>) -> bool {
+pub(crate) fn is_agent_model(value: Option<&Value>) -> bool {
     string(value).is_some_and(|s| {
         let b = s.as_bytes();
         !b.is_empty()
@@ -108,7 +108,7 @@ pub(crate) fn is_avatar_hue(value: Option<&Value>) -> bool {
 }
 
 /// `isAvatarColor`: `/^#[0-9a-f]{6}$/`.
-fn is_avatar_color(value: Option<&Value>) -> bool {
+pub(crate) fn is_avatar_color(value: Option<&Value>) -> bool {
     string(value).is_some_and(|s| s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)))
 }
 
@@ -136,7 +136,7 @@ fn is_folders(value: Option<&Value>) -> bool {
     list(value).is_some_and(|items| items.len() <= 32 && items.iter().all(|i| bounded(Some(i), 4096) && string(Some(i)).is_some_and(|s| !s.is_empty())))
 }
 
-fn is_model_choice(value: Option<&Value>) -> bool {
+pub(crate) fn is_model_choice(value: Option<&Value>) -> bool {
     let Some(map) = rec(value) else { return false };
     is_agent_provider(map.get("provider")) && is_agent_model(map.get("model")) && (map.get("providerAccountId").is_none() || is_provider_account_id(map.get("providerAccountId")))
 }
@@ -168,7 +168,7 @@ fn is_marketplace_source(value: Option<&Value>) -> bool {
         && list(map.get("routineIds")).is_some_and(|items| items.len() <= 64 && items.iter().all(|i| ident(Some(i))))
 }
 
-fn is_hidden_at(value: Option<&Value>) -> bool {
+pub(crate) fn is_hidden_at(value: Option<&Value>) -> bool {
     bounded(value, 64) && string(value).is_some_and(|s| !s.is_empty() && jsdate::parse(s).is_some())
 }
 
@@ -179,10 +179,28 @@ fn is_browser_profile_id(value: Option<&Value>) -> bool {
 /// `isAgentSummary`.
 pub fn is_agent_summary(value: Option<&Value>) -> bool {
     let Some(map) = rec(value) else { return false };
+    is_agent_provider(map.get("provider")) && has_agent_summary_fields(map)
+}
+
+/// `isClientAgentSummary`: the provider may be a foreign provider id.
+pub(crate) fn is_client_agent_summary(value: Option<&Value>) -> bool {
+    let Some(map) = rec(value) else { return false };
+    is_agent_provider_ref(map.get("provider")) && has_agent_summary_fields(map)
+}
+
+/// `isAgentProviderRef`: a known provider or a foreign id (`/^[a-z][a-z0-9-]{0,63}$/u`).
+pub(crate) fn is_agent_provider_ref(value: Option<&Value>) -> bool {
+    is_agent_provider(value)
+        || string(value).is_some_and(|s| {
+            let b = s.as_bytes();
+            !b.is_empty() && b.len() <= 64 && b[0].is_ascii_lowercase() && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
+        })
+}
+
+fn has_agent_summary_fields(map: &Obj) -> bool {
     let absent = |key: &str| map.get(key).is_none();
     let get = |key: &str| map.get(key);
-    is_agent_provider(get("provider"))
-        && ident(get("id"))
+    ident(get("id"))
         && bounded(get("name"), 80)
         && bounded(get("title"), 120)
         && bounded(get("description"), 2_000)

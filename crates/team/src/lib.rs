@@ -26,3 +26,4 @@ pub mod webrtc_adapter;
 pub mod side;
 pub mod events;
 pub mod event_adapter;
+pub mod agent_events;

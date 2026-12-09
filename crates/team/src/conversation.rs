@@ -83,7 +83,7 @@ fn set_mark(marks: &mut Vec<(String, Value)>, id: &str, mark: Value) {
 }
 
 /// `isConversationPlan` of `ipc-conversation-plan.ts`.
-fn is_conversation_plan(value: &Value) -> bool {
+pub(crate) fn is_conversation_plan(value: &Value) -> bool {
     let Value::Object(plan) = value else { return false };
     let explanation_ok = match plan.get("explanation") {
         Some(Value::Null) => true,
