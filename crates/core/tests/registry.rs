@@ -6,7 +6,7 @@ use codebot_core::{Services, ServicesConfig};
 async fn registry_has_every_group() {
     let services = Services::register_with(ServicesConfig::with_shared_folders(vec![]));
     let methods = services.registry.methods();
-    for prefix in ["explorer:", "catalog:", "os:", "runtime:", "workflows:"] {
+    for prefix in ["explorer:", "catalog:", "os:", "runtime:", "workflows:", "services:"] {
         assert!(methods.iter().any(|m| m.starts_with(prefix)), "no {prefix} methods");
     }
     // `db:*` stays unregistered while every CODEBOT_RUST_DB_<AREA> switch is off.
@@ -18,5 +18,7 @@ async fn registry_has_every_group() {
     assert!(visible.iter().all(|m| !["db:", "runtime:", "os:"].iter().any(|p| m.starts_with(p))));
     assert!(methods.iter().filter(|m| m.starts_with("os:")).all(|m| !renderer_may_call(m)));
     assert!(!renderer_may_call("db:memory.list"));
-    assert!(visible.iter().any(|m| m.starts_with("workflows:")));
+    // Only the app IPC groups stay visible (explorer, workspace); every internal helper group is hidden.
+    assert!(visible.iter().any(|m| m.starts_with("explorer:")));
+    assert!(visible.iter().all(|m| !["catalog:", "workflows:", "services:", "team:"].iter().any(|p| m.starts_with(p))));
 }

@@ -163,9 +163,10 @@ mod tests {
             .unwrap();
         let names: Vec<&str> = listing["entries"].as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
         assert_eq!(names, ["src", "readme.md"]);
-        assert!(core.has_method("catalog:skills.slugify"));
-        let slug = handle.block_on(core.request("catalog:skills.slugify", json!({ "name": "My Skill" }))).unwrap();
-        assert!(slug.is_string() || slug.is_object(), "{slug}");
+        // Main-process helper groups are not callable from the renderer.
+        for internal in ["catalog:skills.slugify", "os:idle.seconds", "services:agents.parseSave", "workflows:cron.next"] {
+            assert!(!core.has_method(internal), "{internal} must be hidden");
+        }
         let missing = handle.block_on(core.request("explorer:nope", json!({}))).unwrap_err();
         assert_eq!(missing.code, codebot_bridge::protocol::code::METHOD_NOT_FOUND);
         std::fs::remove_dir_all(&dir).ok();

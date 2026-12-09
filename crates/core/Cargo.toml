@@ -17,6 +17,7 @@ codebot-os = { path = "../os" }
 codebot-db = { path = "../db" }
 codebot-runtime = { path = "../runtime", features = ["rpc"] }
 codebot-workflows = { path = "../workflows" }
+codebot-services = { path = "../services" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
 serde_json = "1"
 rusqlite = { version = "0.43", features = ["bundled"] }

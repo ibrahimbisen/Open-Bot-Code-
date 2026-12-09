@@ -62,6 +62,7 @@ impl Services {
         db_endpoints::register_db(&mut registry);
         domain_endpoints::register_runtime(&mut registry);
         domain_endpoints::register_workflows(&mut registry);
+        domain_endpoints::register_services(&mut registry);
         Self { registry, workspace }
     }
 }

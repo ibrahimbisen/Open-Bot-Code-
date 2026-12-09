@@ -9,7 +9,7 @@ use std::sync::Arc;
 /// Name prefixes the renderer must not reach through the Tauri shell: they belong to the main process.
 /// `os:` is whole (secrets, notifications, idle, launcher, resource): no renderer code calls an `os:` name (checked
 /// 2026-12-08: nothing in src/renderer, src/preload or the shell's web shim names one).
-pub const MAIN_ONLY_PREFIXES: &[&str] = &["db:", "runtime:", "os:"];
+pub const MAIN_ONLY_PREFIXES: &[&str] = &["db:", "runtime:", "os:", "catalog:", "workflows:", "services:", "team:"];
 
 pub fn register_runtime(registry: &mut Registry) {
     codebot_runtime::rpc::register(registry, Arc::new(RuntimeService::new()));
@@ -20,6 +20,20 @@ pub fn register_workflows(registry: &mut Registry) {
         registry.register(method, |call| async move {
             // Cron and webhook work is short and CPU only, so it runs inline.
             codebot_workflows::dispatch::call(&call.method, &call.params)
+                .map_err(|e| RpcError::new(e.code, e.message))
+        });
+    }
+}
+
+/// `services:*` (skill state, custom agents, Bitwarden CLI arguments, local model servers, connector stores). Pure
+/// functions of JSON plus the files named in the params; used by the main process when `CODEBOT_RUST_SERVICES` is on.
+pub fn register_services(registry: &mut Registry) {
+    for method in codebot_services::dispatch::METHODS {
+        registry.register(method, |call| async move {
+            // These read and write small files, so they run off the async workers.
+            tokio::task::spawn_blocking(move || codebot_services::dispatch::call(&call.method, &call.params))
+                .await
+                .map_err(|e| RpcError::internal(format!("The services task failed: {e}")))?
                 .map_err(|e| RpcError::new(e.code, e.message))
         });
     }
@@ -44,6 +58,8 @@ mod tests {
         assert!(!renderer_may_call("os:notify.show"));
         assert!(!renderer_may_call("os:idle.seconds"));
         assert!(!renderer_may_call("os:launcher.request"));
-        assert!(renderer_may_call("catalog:skills.slugify"));
+        for internal in ["catalog:skills.slugify", "workflows:cron.next", "services:agents.parseSave", "team:support.decode"] {
+            assert!(!renderer_may_call(internal), "{internal}");
+        }
     }
 }
