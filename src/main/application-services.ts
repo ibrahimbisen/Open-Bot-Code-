@@ -81,7 +81,6 @@ import { AgentApiKeys } from "../backend/agent-api-keys";
 import { AgentDatabaseSupervisor } from "../backend/agent-data/agent-database-supervisor";
 import { AgentTables } from "../backend/agent-data/agent-tables";
 import { createAgentMemoryBackend } from "../backend/agent-memory-backend";
-import { startRustMainDb } from "./rust-bridge/db-startup";
 import { AgentRoutineStore } from "../backend/agent-routine-store";
 import { AgentLifecycleFailed, AgentService } from "../backend/agent-service";
 import { AgentStore } from "../backend/agent-store";
@@ -145,7 +144,6 @@ import {
   signInPageOpener,
 } from "./account-service-access";
 import { type AcpRegistry, createAcpRegistry } from "./acp-registry";
-import { rustClaudeQuery, rustRuntimeForApp } from "./rust-bridge";
 import {
   ADVANCED_FEATURES_PREFERENCE_FILE,
   type AdvancedFeaturesControl,
@@ -481,6 +479,9 @@ import { ResourceMonitor } from "./resource-monitor";
 import { StatementTimings } from "./resource-summary";
 import { RoutineFeedServer } from "./routine-feed-server";
 import { clearRoutineHold, ROUTINE_HOLD_FILE, takeRoutineHold, writeRoutineHold } from "./routine-hold-file";
+import { rustClaudeQuery, rustRuntimeForApp } from "./rust-bridge";
+import { startRustBrowserSignals } from "./rust-bridge/browser-signals";
+import { startRustMainDb } from "./rust-bridge/db-startup";
 import { ScreenCapturer } from "./screen-capture";
 import type { SecretStorageCipher } from "./secret-storage-cipher";
 import { SERVER_AUDIT_FILE, ServerAuditStore, serverAuditNames } from "./server-audit-store";
@@ -1458,7 +1459,18 @@ export async function createApplicationServices({
     join(app.getPath("userData"), BROWSER_TAB_LIMIT_PREFERENCE_FILE),
   );
   await runCauseEffect(browserTabLimitStore.load());
+  // CODEBOT_RUST_BROWSER (off by default): mirror tab state to the Rust browser host; null keeps today's behavior.
+  const rustBrowserSignals = await startRustBrowserSignals({
+    profile: join(app.getPath("userData"), "codebot-rust-browser"),
+    languages: app.getPreferredSystemLanguages(),
+    systemVersion: process.getSystemVersion(),
+    downloadDir: store.downloadsRoot,
+    onError: (what, error) => logger.warn("Rust browser host call failed", { what, error: toLogValue(error) }),
+  });
   const browser = new BrowserHost(mainWindow, store.downloadsRoot, join(app.getPath("userData"), BROWSER_STATE_FILE), {
+    ...(rustBrowserSignals
+      ? { rustSignals: rustBrowserSignals, runningThreadIds: () => store.database.readRunningTurnIds().keys() }
+      : {}),
     enabled: () => browserSwitchStore.get().enabled,
     agentTabLimit: () => browserTabLimitStore.get().limit,
     idleCloseMs: AGENT_TAB_IDLE_CLOSE_MS,

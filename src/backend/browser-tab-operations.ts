@@ -89,6 +89,7 @@ export const enqueueTabOperation = Effect.fn("BrowserTab.enqueue")(function* <A>
   let active: Fiber.Fiber<A, BrowserOperationError> | undefined;
   tab.queue = drained;
   tab.pendingOperations += 1;
+  tab.holdChanged?.();
   yield* Effect.forkIn(
     Effect.gen(function* () {
       const result = yield* Effect.exit(
@@ -117,6 +118,7 @@ export const enqueueTabOperation = Effect.fn("BrowserTab.enqueue")(function* <A>
       Effect.ensuring(
         Effect.gen(function* () {
           tab.pendingOperations -= 1;
+          tab.holdChanged?.();
           yield* Deferred.succeed(drained, undefined);
         }),
       ),

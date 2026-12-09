@@ -42,6 +42,8 @@ export interface BrowserHostTab {
   queue: Deferred.Deferred<void>;
   scope: Scope.Closeable;
   pendingOperations: number;
+  /** Called when `pendingOperations` changed: BrowserHost pushes the in-use signal to the Rust browser host. */
+  holdChanged?: () => void;
   opening?: boolean;
   crashes?: number;
   endingSilentPage?: boolean;

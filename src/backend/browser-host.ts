@@ -121,6 +121,7 @@ import {
 } from "./browser-profiles/browser-proxy-relay";
 import type { BrowserProxyConnection } from "./browser-profiles/browser-proxy-store";
 import { BrowserRecorder, recordingFrameSize } from "./browser-recorder";
+import { NotifyMap, NotifySet, type RustTabSignals, rustTabHeld } from "./browser-rust-signals";
 import {
   BROWSER_PAGE_CRASH_KEPT,
   BROWSER_PAGE_CRASH_RELOADED,
@@ -600,10 +601,13 @@ export class BrowserHost {
   #backgroundWindow: BaseWindow | null = null;
   #mainViewsInBackground = false;
   #attachedViewShown = false;
-  readonly #takeoverTabIds = new Set<string>();
-  readonly #takeoverSignInTabIds = new Set<string>();
-  readonly #userControlTabIds = new Map<string, BrowserUserControlHolder>();
-  readonly #teachRecordings = new Map<string, BrowserTeachRecording>();
+  readonly #takeoverTabIds = new NotifySet<string>(() => this.#tabStateChanged());
+  readonly #takeoverSignInTabIds = new NotifySet<string>(() => this.#tabStateChanged());
+  readonly #userControlTabIds = new NotifyMap<string, BrowserUserControlHolder>(() => this.#tabStateChanged());
+  readonly #teachRecordings = new NotifyMap<string, BrowserTeachRecording>(() => this.#tabStateChanged());
+  /** Set with `CODEBOT_RUST_BROWSER`: pushes the in-use signal to the Rust browser host. Null (the default) means no host call. */
+  readonly #rustSignals: RustTabSignals | null;
+  readonly #runningThreadIds: () => Iterable<string>;
   readonly #userControlWaiters = new Map<string, Set<Deferred.Deferred<void>>>();
   readonly #cacheTaintedOrigins = new WeakMap<Session, Set<string>>();
   readonly #originPurges = new WeakMap<Session, Map<string, Promise<boolean>>>();
@@ -648,6 +652,8 @@ export class BrowserHost {
       idleCloseMs?: number | null;
       otherAgentTabEvictMs?: number;
       threadRunning?: (threadId: string) => boolean;
+      rustSignals?: RustTabSignals;
+      runningThreadIds?: () => Iterable<string>;
       browserProfile?: (agentId: string) => AgentBrowserProfile;
       profileExists?: (profileId: string) => boolean;
       agentChat?: (threadId: string) => BrowserAgentChat | null;
@@ -681,6 +687,8 @@ export class BrowserHost {
     this.#idleCloseMs = options.idleCloseMs ?? null;
     this.#otherAgentTabEvictMs = options.otherAgentTabEvictMs ?? OTHER_AGENT_TAB_EVICT_MS;
     this.#threadRunning = options.threadRunning ?? (() => true);
+    this.#rustSignals = options.rustSignals ?? null;
+    this.#runningThreadIds = options.runningThreadIds ?? (() => []);
     this.#awakeTabGraceMs = options.tabSleep?.awakeGraceMs ?? AWAKE_TAB_GRACE_MS;
     this.#idleTabFreezeMs = options.tabSleep?.freezeMs ?? IDLE_TAB_FREEZE_MS;
     this.#browserProfile = options.browserProfile ?? (() => ({ kind: "shared" }));
@@ -718,8 +726,13 @@ export class BrowserHost {
     );
     app.userAgentFallback = sessionBrowserUserAgent(app.userAgentFallback);
     this.#configureSession(this.#session);
-    this.#controls.onChanged((state) => this.#syncAgentPinchZoom(state));
+    this.#controls.onChanged((state) => {
+      this.#syncAgentPinchZoom(state);
+      this.#pushControl(state);
+    });
     this.#idleTabSweep = setInterval(() => {
+      this.syncRunningThreads();
+      this.#pushAllHolds();
       void runCauseEffect(this.#closeIdleAgentTabs().pipe(Effect.andThen(this.#sleepIdleTabs()))).catch((error) =>
         logger.warn("Unable to sleep browser tabs", { error: toLogValue(error) }),
       );
@@ -855,14 +868,60 @@ export class BrowserHost {
   }
 
   #tabHeld(tab: BrowserHostTab, control: BrowserControlState): boolean {
-    return (
-      this.#viewShown(tab.view) ||
-      this.#tabBusy(tab) ||
-      tab.httpSignIn !== undefined ||
-      drivenByAgent(control, tab) ||
-      this.#takeoverSignInTabIds.has(tab.id) ||
-      this.#teachRecordings.has(tab.id)
-    );
+    return this.#tabHeldWithoutControl(tab) || drivenByAgent(control, tab);
+  }
+
+  /** `#tabHeld` without the control sessions part: the in-use signal pushed to the Rust browser host (they are pushed on their own). */
+  #tabHeldWithoutControl(tab: BrowserHostTab): boolean {
+    return rustTabHeld({
+      viewShown: this.#viewShown(tab.view),
+      busy: this.#tabBusy(tab),
+      httpSignIn: tab.httpSignIn !== undefined,
+      takeoverSignIn: this.#takeoverSignInTabIds.has(tab.id),
+      teachRecording: this.#teachRecordings.has(tab.id),
+    });
+  }
+
+  /** Push the in-use signal and the flags of one tab to the Rust browser host; calls it only when a value changed. */
+  #pushHold(tab: BrowserHostTab): void {
+    const signals = this.#rustSignals;
+    if (!signals || !signals.attached(tab.id)) return;
+    signals.hold(tab.id, this.#tabHeldWithoutControl(tab));
+    signals.flags(tab.id, {
+      sharedContext: tab.hasSharedBrowsingContext === true,
+      uploads: tab.engine.hasUploadDocuments(),
+      secret: tab.secret !== undefined,
+      takeover: this.#takeoverTabIds.has(tab.id),
+      userControl: this.#userControlTabIds.has(tab.id),
+    });
+  }
+
+  #pushAllHolds(): void {
+    if (!this.#rustSignals) return;
+    for (const tab of this.#tabs.values()) this.#pushHold(tab);
+  }
+
+  /** A shared set of tab state (take-over, user control, teach recording, sign-in) changed. */
+  #tabStateChanged(): void {
+    this.#pushAllHolds();
+  }
+
+  #pushControl(state: BrowserControlState = this.#controls.state()): void {
+    this.#rustSignals?.control(state.sessions, this.#runningThreadIds());
+  }
+
+  /** The agent threads that run changed (a turn started or ended): the host's limit rules need the list. */
+  syncRunningThreads(): void {
+    this.#pushControl();
+    this.#rustSignals?.memory(this.#memoryLow());
+  }
+
+  /** The host opened a tab for this tab: from now on its in-use signal goes there. */
+  attachRustTab(tabId: string, hostTabId: string): void {
+    const tab = this.#tabs.get(tabId);
+    if (!this.#rustSignals || !tab) return;
+    this.#rustSignals.attach(tabId, hostTabId);
+    this.#pushHold(tab);
   }
 
   #mayFreeTab(tab: BrowserHostTab, control: BrowserControlState): boolean {
@@ -946,6 +1005,7 @@ export class BrowserHost {
     this: BrowserHost,
     runningThreadIds: ReadonlySet<string>,
   ) {
+    this.#rustSignals?.release(runningThreadIds);
     for (const tab of [...this.#tabs.values()]) {
       if (tab.pendingRestore || tab.ownerThreadId === null || !this.#maySleep(tab) || this.#tabInUse(tab)) continue;
       if ([tab.ownerThreadId, ...(tab.sharedThreadIds ?? [])].some((threadId) => runningThreadIds.has(threadId))) {
@@ -1156,6 +1216,7 @@ export class BrowserHost {
   }
 
   readonly applyAgentTabLimit = Effect.fn("BrowserHost.applyAgentTabLimit")(function* (this: BrowserHost) {
+    this.#rustSignals?.applyLimit(this.#agentTabLimit());
     const tried = new Set<string>();
     while (this.#agentTabCount() > this.#agentTabLimit()) {
       const free = this.#leastUsedFreeTab(null, null);
@@ -1267,6 +1328,27 @@ export class BrowserHost {
     yield* this.#applyProfileProxy(tabSession);
     yield* this.#requireEnabled(privateSession);
     if (agentOwned) yield* this.#makeAgentTabRoom(ownerThreadId, ownerAgentId);
+    const rustSignals = this.#rustSignals;
+    const rustTab = rustSignals
+      ? yield* Effect.promise(() =>
+          rustSignals
+            .open({
+              ...(ownerThreadId === null ? {} : { ownerThreadId }),
+              ...(ownerAgentId === null ? {} : { ownerAgentId }),
+              userOpened,
+              privateSession: privateSession !== undefined,
+              agentTabLimit: this.#agentTabLimit(),
+              tabLimit: this.#tabLimit(),
+            })
+            .then(
+              (hostTabId) => ({ hostTabId }),
+              (error: unknown) => ({ error }),
+            ),
+        )
+      : null;
+    if (rustTab && "error" in rustTab) {
+      return yield* browserFailure(rustTab.error instanceof Error ? rustTab.error : new Error(String(rustTab.error)));
+    }
     const tab = this.#createTab(
       randomUUID(),
       normalizedUrl,
@@ -1280,6 +1362,7 @@ export class BrowserHost {
     if (userOpened) tab.userOpened = true;
 
     this.#tabs.set(tab.id, tab);
+    if (rustTab && "hostTabId" in rustTab) this.attachRustTab(tab.id, rustTab.hostTabId);
     this.#bindTabEvents(tab);
     this.#activeTabId = tab.id;
     tab.focusOnVisible = focus;
@@ -1293,13 +1376,19 @@ export class BrowserHost {
       const loadGeneration = tab.loadGeneration;
       yield* Effect.gen({ self: this }, function* () {
         tab.opening = true;
+        this.#pushHold(tab);
         yield* navigateAndWait(
           tab.contents,
           () => tab.contents.loadURL(normalizedUrl, browserLoadOptions()),
           firstLoadTimeoutMs,
         ).pipe(
           Effect.catchIf(isCommittedNavigationTimeout, () => Effect.void),
-          Effect.ensuring(Effect.sync(() => (tab.opening = false))),
+          Effect.ensuring(
+            Effect.sync(() => {
+              tab.opening = false;
+              this.#pushHold(tab);
+            }),
+          ),
         );
         if (focus) {
           this.#focusTab(tab);
@@ -1623,6 +1712,7 @@ export class BrowserHost {
   }
 
   #forgetLocation(tabId: string): void {
+    this.#rustSignals?.close(tabId);
     this.#locations.forget(tabId);
     this.#sharedLocations.delete(tabId);
   }
@@ -2314,7 +2404,10 @@ export class BrowserHost {
     if (tab) {
       tab.engine.invalidateReferences();
       tab.diagnostics.clearDiagnostics();
-      if (completed && tab.checkOrigin) tab.checkAfterTakeover = tab.checkOrigin;
+      if (completed && tab.checkOrigin) {
+        tab.checkAfterTakeover = tab.checkOrigin;
+        this.#rustSignals?.challengeTakeover(tabId);
+      }
     }
     this.#takeoverTabIds.delete(tabId);
     this.#takeoverSignInTabIds.delete(tabId);
@@ -3333,6 +3426,7 @@ export class BrowserHost {
               onFill: () => {
                 markDispatched();
                 current.filledCard = true;
+                this.#pushHold(current);
                 this.#invalidateViews(current);
               },
             },
@@ -3949,7 +4043,8 @@ export class BrowserHost {
     const diagnostics = new BrowserDiagnostics();
     const queue = Deferred.makeUnsafe<void>();
     Deferred.doneUnsafe(queue, Exit.void);
-    return {
+    let created: BrowserHostTab | undefined;
+    const tab: BrowserHostTab = {
       id,
       view,
       contents: view.webContents,
@@ -3963,6 +4058,9 @@ export class BrowserHost {
       queue,
       scope: Scope.makeUnsafe(),
       pendingOperations: 0,
+      holdChanged: () => {
+        if (created) this.#pushHold(created);
+      },
       focusOnVisible: false,
       environment,
       engine: new BrowserCdpEngine(view.webContents),
@@ -3971,10 +4069,14 @@ export class BrowserHost {
       captureGeneration: 0,
       loadGeneration: 0,
       documents: 0,
-      viewInvalidations: new Set(),
+      viewInvalidations: new NotifySet(() => {
+        if (created) this.#pushHold(created);
+      }),
       viewContextMenu: null,
       lastUsedAt: Date.now(),
     };
+    created = tab;
+    return tab;
   }
 
   #createView(popupOptions: BrowserWindowConstructorOptions | undefined, tabSession: Session): WebContentsView {
@@ -4231,6 +4333,7 @@ export class BrowserHost {
     let documentGeneration = 0;
     contents.on("did-frame-navigate", (_event, _url, _code, _status, isMainFrame) => {
       const generation = ++documentGeneration;
+      this.#pushHold(tab);
       if (!tab.engine.hasUploadDocuments()) {
         if (this.#tabs.get(tab.id) !== tab) return;
         for (const listener of this.#documentListeners) listener(tab.id, new Set());
@@ -4410,6 +4513,7 @@ export class BrowserHost {
         tab.filledCard = false;
         contents.navigationHistory.clear();
       }
+      this.#pushHold(tab);
       if (tab.secret?.submitted) {
         tab.secret.replaced = true;
         if (!tab.secret.running) {
@@ -4487,6 +4591,8 @@ export class BrowserHost {
             popup.openerTabId = tab.id;
             popup.hasSharedBrowsingContext = true;
             tab.hasSharedBrowsingContext = true;
+            this.#pushHold(popup);
+            this.#pushHold(tab);
           }
           this.#tabs.set(popup.id, popup);
           this.#bindTabEvents(popup);
@@ -4617,6 +4723,11 @@ export class BrowserHost {
   }
 
   #syncAttachedView(): void {
+    this.#applyAttachedView();
+    this.#pushAllHolds();
+  }
+
+  #applyAttachedView(): void {
     const tab = this.#activeTabId ? this.#tabs.get(this.#activeTabId) : null;
     const targetWindow = this.#target === "picture-in-picture" ? this.#pictureInPictureWindow : this.#window;
     if (
@@ -4667,10 +4778,12 @@ export class BrowserHost {
   #hideAttachedView(): void {
     this.#attachedViewShown = false;
     if (this.#attachedView) this.#hideView(this.#attachedView);
+    this.#pushAllHolds();
   }
 
   #hideView(view: WebContentsView): void {
     view.setVisible(SHOWS_VIEWS_IN_BACKGROUND && this.#inBackgroundWindow(view));
+    this.#pushAllHolds();
   }
 
   #viewShown(view: WebContentsView): boolean {
@@ -4794,6 +4907,7 @@ export class BrowserHost {
       if (SHOWS_VIEWS_IN_BACKGROUND)
         view.setVisible(background || (view === this.#attachedView && this.#attachedViewShown));
     }
+    this.#pushAllHolds();
   }
 
   #backgroundBounds(window: BrowserWindow): Rectangle {
@@ -4833,6 +4947,7 @@ export class BrowserHost {
       this.#attachedView = null;
       this.#attachedViewShown = false;
     }
+    this.#pushAllHolds();
   }
 
   #rendererGone(tabId: string): Effect.Effect<BrowserStepOutcome> {
@@ -4870,6 +4985,7 @@ export class BrowserHost {
     if (!tab) return yield* browserFailure(new Error(`Unknown browser tab: ${tabId}`));
     yield* this.#wake(tab);
     tab.lastUsedAt = Date.now();
+    this.#rustSignals?.touch(tab.id);
     this.#unthrottle(tab);
     return tab;
   });
@@ -4943,6 +5059,7 @@ export class BrowserHost {
     if (tab.ownerAgentId !== target.agentId || tab.ownerThreadId === target.threadId) return;
     if (tab.sharedThreadIds?.has(target.threadId)) return;
     tab.sharedThreadIds = (tab.sharedThreadIds ?? new Set()).add(target.threadId);
+    this.#rustSignals?.share(tabId, target.threadId);
     this.#schedulePersist();
   }
 
@@ -5178,6 +5295,7 @@ export class BrowserHost {
   }
 
   #emitChanged(): void {
+    this.#pushAllHolds();
     const tabs = this.listTabs();
     for (const listener of this.#listeners) listener(tabs, this.#activeTabId);
   }

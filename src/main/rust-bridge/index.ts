@@ -7,8 +7,8 @@
 //   await stopRustBridge()                             // in prepareForShutdown (attachRustBridgeToApp is an alternative)
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { IPC_ENDPOINTS, type IpcEndpointGroup } from "@codebot/contracts/ipc";
 import { query as claudeSdkQuery } from "@anthropic-ai/claude-agent-sdk";
+import { IPC_ENDPOINTS, type IpcEndpointGroup } from "@codebot/contracts/ipc";
 import { type IpcMainInvokeEvent, ipcMain } from "electron";
 import type { ClaudeAgentClient } from "../../backend/claude-client";
 import { agentLaunchPath } from "../../backend/cli";
@@ -17,8 +17,14 @@ import { type ExplorerAgentSource, explorerScopeFolders } from "../explorer/expl
 import type { ExplorerService } from "../explorer/explorer-service";
 import { handlerGuards } from "../ipc/define-ipc-group";
 import { isTrustedRendererUrl } from "../trusted-renderer";
+import { stopRustBrowserSignals } from "./browser-signals";
+import {
+  type RustClaudeQueryParams,
+  resolveClaudeHostBinary,
+  rustClaudeEnabled,
+  rustClaudeQueryFactory,
+} from "./claude";
 import { RustBridgeClient, type RustBridgeLogger, RustBridgeRpcError, RustBridgeUnavailableError } from "./client";
-import { resolveClaudeHostBinary, type RustClaudeQueryParams, rustClaudeEnabled, rustClaudeQueryFactory } from "./claude";
 import { type RustBridgeFlags, readRustBridgeFlags } from "./flags";
 import { shutdownSharedProviderHost } from "./providers";
 import { closeSharedRemoteHost } from "./remote";
@@ -97,14 +103,22 @@ export async function startRustBridge(options: StartOptions = {}): Promise<RustB
 export const RUST_STOP_TIMEOUT_MS = 3_000;
 
 /** Wait for `work`, but at most `ms`. Never rejects; a late failure is ignored. */
-export async function stopWithin(work: () => Promise<unknown> | undefined, ms: number = RUST_STOP_TIMEOUT_MS): Promise<void> {
+export async function stopWithin(
+  work: () => Promise<unknown> | undefined,
+  ms: number = RUST_STOP_TIMEOUT_MS,
+): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<void>((done) => {
     timer = setTimeout(done, ms);
     timer.unref?.();
   });
   try {
-    await Promise.race([Promise.resolve().then(work).catch(() => undefined), limit]);
+    await Promise.race([
+      Promise.resolve()
+        .then(work)
+        .catch(() => undefined),
+      limit,
+    ]);
   } finally {
     clearTimeout(timer);
   }
@@ -129,6 +143,7 @@ export async function stopRustBridge(): Promise<void> {
     stopWithin(() => claude?.stop()),
     stopWithin(() => shutdownSharedProviderHost()),
     stopWithin(async () => closeSharedRemoteHost()),
+    stopWithin(async () => stopRustBrowserSignals()),
   ]);
 }
 
@@ -139,9 +154,7 @@ let runtimeDecision: Promise<RustRuntime | null> | undefined;
  * per session: CODEBOT_RUST_RUNTIME on, the sidecar (CODEBOT_RUST_CORE) started and ready. The sidecar is started here
  * (not later in main) because the service needs the answer when it is built; `startRustBridge` is idempotent.
  */
-export function rustRuntimeForApp(
-  options: StartOptions = {},
-): Promise<RustRuntime | null> {
+export function rustRuntimeForApp(options: StartOptions = {}): Promise<RustRuntime | null> {
   const env = options.env ?? process.env;
   if (!rustRuntimeEnabled(env)) return Promise.resolve(null);
   runtimeDecision ??= startRustBridge(options).then((client) => createRustRuntime(client, env));
@@ -156,7 +169,9 @@ let claudeFactory: ConstructorParameters<typeof ClaudeAgentClient>[1] | undefine
  * keeps the SDK `query`). One host for the whole app. Queries the host cannot run (containers, launchers, Windows)
  * go to the SDK. Stopped by `stopRustBridge`.
  */
-export function rustClaudeQuery(env: NodeJS.ProcessEnv = process.env): ConstructorParameters<typeof ClaudeAgentClient>[1] {
+export function rustClaudeQuery(
+  env: NodeJS.ProcessEnv = process.env,
+): ConstructorParameters<typeof ClaudeAgentClient>[1] {
   if (!rustClaudeEnabled(env)) return undefined;
   if (claudeFactory) return claudeFactory;
   const host = new RustBridgeClient({ command: resolveClaudeHostBinary(env), env, requestTimeoutMs: 120_000 });
@@ -165,7 +180,10 @@ export function rustClaudeQuery(env: NodeJS.ProcessEnv = process.env): Construct
     {
       // `hostSpawnable` is only for the adapter; the SDK should not see it.
       fallback: (params: RustClaudeQueryParams) => {
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: the adapter's loose option bag goes to the SDK unchanged, minus `hostSpawnable`.
+        // biome-ignore lint/plugin: same bag; the SDK validates its own options.
         const { hostSpawnable: _ignored, ...options } = (params.options ?? {}) as Record<string, unknown>;
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: the adapter's query types are looser than the SDK's.
         return claudeSdkQuery({ ...params, options } as never) as never;
       },
     },
@@ -174,6 +192,7 @@ export function rustClaudeQuery(env: NodeJS.ProcessEnv = process.env): Construct
   if (!factory) return undefined;
   claudeHost = host;
   // The adapter's query types are looser than the SDK's; it implements the `ClaudeQuery` the runtime uses.
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: see the comment above.
   claudeFactory = factory as never;
   return claudeFactory;
 }
