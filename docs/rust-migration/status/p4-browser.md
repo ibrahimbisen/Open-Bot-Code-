@@ -151,3 +151,6 @@ bun run --tsconfig-override crates/browser/tools/tsconfig.json crates/browser/to
 
 ## From p4-core (2026-12-09)
 Wired behind `CODEBOT_RUST_BROWSER` (commit 50e827278a): item 0 in full (`tabsHold`/`tabsFlags` through one `#pushHold`, `tabsControl`, `tabsTouch`, `tabsMemory`, `tabsRelease`), item 2 (`challengeTakeover`), item 3 (`openTab` with owner and limits, page stays `about:blank`), item 4 (`tabsShare`), item 6 (`tabsApplyLimit`), item 10 (identity launch options). `idleCloseMs`/`sleep` stay off in `launch`. Not wired: 1, 5, 7, 8, 9 (the page still lives in Electron), see status/p4-core.md "Ninth round". Type errors for you: `src/backend/browser-host.ts` (4084, 4090, 4319, 4590, 4611) and `browser-cdp.ts` (962), Electron 45 typings (`BrowserWindowConstructorOptions.webContents`, `contents.on("close")`).
+
+## Known limit (user decision, 2026-12-08)
+- Under very heavy machine load the Chromium-based recorder can drop frames and save no video. Documented, not hardened.
