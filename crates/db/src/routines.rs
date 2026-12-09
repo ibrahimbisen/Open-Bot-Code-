@@ -22,6 +22,20 @@ fn err(text: impl Into<String>) -> DbError {
     DbError::Message(text.into())
 }
 
+/// Marks an error message as BAD INPUT (a caller mistake: unknown owner kind, bad time or schedule, a routine that is gone),
+/// as opposed to a storage failure. The same prefix `crates/runtime/src/routine_tools.rs` strips as `INPUT_ERROR`; it
+/// is kept in `DbError::Message` and in the `db:routines.*` endpoint error message, and the TS bridge strips it.
+pub const INPUT_ERROR: &str = "\u{1}input\u{1}";
+
+fn input_err(text: impl Into<String>) -> DbError {
+    DbError::Message(format!("{INPUT_ERROR}{}", text.into()))
+}
+
+/// A schedule that came in with the call (create/update) is bad input when it does not parse.
+fn sched_input(e: schedule::ScheduleError) -> DbError {
+    input_err(e.message())
+}
+
 fn sched(e: schedule::ScheduleError) -> DbError {
     DbError::Message(e.message())
 }
@@ -76,7 +90,7 @@ pub fn tables_for(kind: &str) -> Result<&'static Tables> {
     match kind {
         "agent" => Ok(&AGENT),
         "channel" => Ok(&CHANNEL),
-        other => Err(err(format!("Unknown routine owner kind: {other}"))),
+        other => Err(input_err(format!("Unknown routine owner kind: {other}"))),
     }
 }
 
@@ -89,7 +103,7 @@ const RUNS_PAGE: i64 = 100;
 const MESSAGE_TEXT_LIMIT: usize = 100_000;
 
 fn ms(text: &str) -> Result<i64> {
-    schedule::parse_js_date(text).ok_or_else(|| err("Invalid time value"))
+    schedule::parse_js_date(text).ok_or_else(|| input_err("Invalid time value"))
 }
 
 fn s<'a>(value: &'a Value, key: &str) -> &'a str {
@@ -651,7 +665,7 @@ impl<'a> RoutineStore<'a> {
         let next = if schedule_value.get("kind").and_then(Value::as_str) == Some("once") {
             once_instant(schedule_value, timezone)?
         } else {
-            schedule::next_occurrence(schedule_value, timezone, now_ms).map_err(sched)?
+            schedule::next_occurrence(schedule_value, timezone, now_ms).map_err(sched_input)?
         };
         self.db.connection().execute(
             &format!(
@@ -672,7 +686,7 @@ impl<'a> RoutineStore<'a> {
         let owner_id = s(input, "ownerId");
         let routine_id = s(input, "routineId");
         let now = s(input, "now");
-        let current = self.get(owner_id, routine_id)?.ok_or_else(|| err("This routine no longer exists."))?;
+        let current = self.get(owner_id, routine_id)?.ok_or_else(|| input_err("This routine no longer exists."))?;
         let timezone = current["timezone"].as_str().unwrap_or("").to_string();
         let events = [event_of(t.routine_aggregate, routine_id, format!("{}.updated", t.event_prefix), &input["payload"])];
         let command = format!("{}:update:{routine_id}:{}", t.command_prefix, s(input, "commandSuffix"));
@@ -726,11 +740,16 @@ impl<'a> RoutineStore<'a> {
     pub fn delete(&self, owner_id: &str, routine_id: &str, command_suffix: &str, now: &str) -> Result<()> {
         let t = self.t;
         if self.get_record(owner_id, routine_id)?.is_none() {
-            return Err(err("This routine no longer exists."));
+            return Err(input_err("This routine no longer exists."));
         }
         let events = [event_of(t.routine_aggregate, routine_id, format!("{}.deleted", t.event_prefix), &json!({ "ownerId": owner_id }))];
         self.db.dispatch(&format!("{}:delete:{routine_id}:{command_suffix}", t.command_prefix), &events, |db, _| {
             let conn = db.connection();
+            // Checked again inside the write transaction: a second delete of the same routine that passed the check
+            // above while the first one was running finds it gone and fails (nothing is written, the event rolls back).
+            if self.get_record(owner_id, routine_id)?.is_none() {
+                return Err(input_err("This routine no longer exists."));
+            }
             self.revoke_webhooks(&[routine_id.to_string()], true, now)?;
             conn.execute(
                 &format!("DELETE FROM {} WHERE routine_id = ? AND {} = ?", t.routine_table, t.owner_column),

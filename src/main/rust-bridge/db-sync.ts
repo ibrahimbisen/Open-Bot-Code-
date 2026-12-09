@@ -55,6 +55,8 @@ parentPort.on("message", (message) => {
 });
 `;
 
+const INPUT_ERROR = "\u0001input\u0001";
+
 export interface SyncRustDb {
   call<T = unknown>(method: string, params?: unknown): T;
   close(): void;
@@ -107,10 +109,13 @@ export function createSyncRustDb(options: SyncRustDbOptions): SyncRustDb {
         error?: { code: number; message: string; reason?: string | null };
       };
       if (reply.error) {
+        // Bad input from the Rust routine store is marked with a fixed prefix (crates/db/src/routines.rs, `INPUT_ERROR`);
+        // the text the user sees has no prefix.
+        const input = reply.error.message.startsWith(INPUT_ERROR);
         throw new RustBridgeRpcError(
           reply.error.code,
-          reply.error.message,
-          reply.error.reason ? { reason: reply.error.reason } : undefined,
+          input ? reply.error.message.slice(INPUT_ERROR.length) : reply.error.message,
+          reply.error.reason ? { reason: reply.error.reason } : input ? { reason: "input" } : undefined,
         );
       }
       return reply.ok as T;

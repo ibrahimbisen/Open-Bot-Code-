@@ -165,7 +165,7 @@ fn replay(scenario: &Value) {
                     Ok(value) => value,
                     Err(error) => {
                         let mut map = Map::new();
-                        map.insert("error".into(), json!(error.message));
+                        map.insert("error".into(), json!(error.message.trim_start_matches(codebot_db::routines::INPUT_ERROR)));
                         if let Some(reason) = error.reason {
                             map.insert("code".into(), json!(reason));
                         }
