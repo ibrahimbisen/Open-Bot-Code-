@@ -7,13 +7,15 @@ use codebot_browser::tab::{DialogPolicy, WaitUntil};
 use serde_json::{Value, json};
 use std::{path::PathBuf, time::Duration};
 
-/// Pointer path length depends on random jitter: collapse the `move:` entries.
+/// The pointer path is random: how often the page sees `move`/`over`/`hover` in a row differs from run to run
+/// (in TS too), so repeated pointer entries are collapsed. Clicks, changes and input stay exact.
 fn norm_log(v: &Value) -> Value {
     let Some(s) = v.as_str() else { return v.clone() };
     let items: Vec<String> = serde_json::from_str(s).unwrap_or_default();
     let mut out: Vec<String> = vec![];
     for i in items {
-        if i.contains("move:") && out.last() == Some(&i) {
+        let pointer = i.contains("move:") || i.contains("over:") || i.contains("hover");
+        if pointer && out.last() == Some(&i) {
             continue;
         }
         out.push(i);
@@ -44,10 +46,10 @@ fn norm(step: &Value) -> Value {
     if let Some(e) = s.get("error") {
         s["error"] = norm_error(e);
     }
-    if let Some(r) = s.get("result").and_then(|r| r.as_str()) {
-        if r.starts_with('[') {
-            s["result"] = norm_log(&json!(r));
-        }
+    if let Some(r) = s.get("result").and_then(|r| r.as_str())
+        && r.starts_with('[')
+    {
+        s["result"] = norm_log(&json!(r));
     }
     s
 }

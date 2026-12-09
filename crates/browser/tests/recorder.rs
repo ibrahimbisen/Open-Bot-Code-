@@ -146,18 +146,27 @@ async fn duration_limit_ends_the_recording() {
     })
     .await
     .unwrap();
+    // Event based: the recorder reports "stopped" through its state hook, so the test does not depend on how
+    // fast a loaded machine runs (no fixed sleep). The wait is long only to bound a recorder that never stops.
+    let (stopped_tx, mut stopped_rx) = mpsc::unbounded_channel::<bool>();
     let rec = Recorder::new(
         root.join("rec"),
         Limits {
             max_ms: 1500,
             ..Limits::default()
         },
-        |_, _| {},
+        move |_, recording| {
+            let _ = stopped_tx.send(recording);
+        },
     );
     rec.start(&b, tab.target_id(), ftx.subscribe(), None)
         .await
         .unwrap();
-    tokio::time::sleep(Duration::from_millis(2800)).await;
+    assert_eq!(stopped_rx.recv().await, Some(true), "recording state announced");
+    let ended = tokio::time::timeout(Duration::from_secs(90), stopped_rx.recv())
+        .await
+        .expect("the duration limit never ended the recording");
+    assert_eq!(ended, Some(false));
     assert!(
         !rec.is_recording(tab.target_id()),
         "the limit should have ended it"
@@ -165,8 +174,10 @@ async fn duration_limit_ends_the_recording() {
     let a = rec
         .stop(tab.target_id(), StopReason::Requested)
         .await
-        .unwrap();
+        .unwrap_or_else(|e| panic!("the limit ended the recording but it left no video: {e}"));
     assert_eq!(a.stopped_reason, StopReason::DurationLimit);
+    // It ran for the whole limit (not cut short); a slow machine may take longer, never shorter.
+    assert!(a.duration_ms >= 1500 - 100, "stopped early: {} ms", a.duration_ms);
     assert!(is_webm(a.path.to_str().unwrap()));
     cast.stop().await;
     b.close().await;

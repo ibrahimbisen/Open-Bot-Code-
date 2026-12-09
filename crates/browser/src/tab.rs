@@ -1431,16 +1431,23 @@ impl Tab {
         &self,
         refs: &[String],
     ) -> Res<Vec<Option<snapshot::TargetCandidateText>>> {
-        let mut out = Vec::with_capacity(refs.len());
-        for r in refs {
+        // One batch per session (the page, then each frame process); answers keep the order of `refs`.
+        type Group = (Option<String>, Vec<(usize, i64)>);
+        let mut groups: Vec<Group> = vec![];
+        for (i, r) in refs.iter().enumerate() {
             let (rec, s) = self.resolve(r)?;
-            let mut one = snapshot::describe_target_candidates(
-                self.cdp(),
-                s.session.as_deref(),
-                &[rec.backend_node_id],
-            )
-            .await?;
-            out.push(one.pop().flatten());
+            match groups.iter_mut().find(|g| g.0 == s.session) {
+                Some(g) => g.1.push((i, rec.backend_node_id)),
+                None => groups.push((s.session, vec![(i, rec.backend_node_id)])),
+            }
+        }
+        let mut out: Vec<Option<snapshot::TargetCandidateText>> = vec![None; refs.len()];
+        for (session, items) in groups {
+            let ids: Vec<i64> = items.iter().map(|x| x.1).collect();
+            let found = snapshot::describe_target_candidates(self.cdp(), session.as_deref(), &ids).await?;
+            for ((i, _), d) in items.iter().zip(found) {
+                out[*i] = d;
+            }
         }
         Ok(out)
     }

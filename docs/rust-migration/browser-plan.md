@@ -61,7 +61,7 @@ The TS tool layer reaches the browser through `BrowserHost` (`src/backend/browse
 | --- | --- |
 | `BrowserTab.navigate`, `reload`, `goBack`, `goForward` (browser-cdp.ts ~2986) | `navigate`, `reload`, `back`, `forward` |
 | `collectBoundedSnapshot` callers in `BrowserTab.snapshot` (browser-cdp.ts, browser-cdp-snapshot.ts) | `snapshot` |
-| `BrowserTab.click`, `hover`, pointer code (~1509-1700) | `click` |
+| `BrowserTab.click`, `hover`, `setChecked`, pointer code (~1509-1800) | `click`, `hover_ref`, `set_checked` (frame refs via child sessions, `Target.setAutoAttach`; goldens from the real TS engine) |
 | `BrowserTab.type`, `fill` (~685, 910, 1411) | `type`, `press` |
 | `dispatchShortcut` users (browser-cdp-input.ts) | `press` |
 | scroll/wheel (~1510, 2752) | `scroll` |
