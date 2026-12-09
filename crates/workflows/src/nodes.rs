@@ -220,7 +220,7 @@ pub fn fields_without_ids(kind: &str, fields: &Map<String, Value>) -> Map<String
 pub fn list_field(value: &Value) -> Vec<String> {
     let Some(text) = value.as_str() else { return Vec::new() };
     text.split('\n')
-        .map(|line| line.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}'))
+        .map(crate::graph::js_trim)
         .filter(|line| !line.is_empty())
         .map(str::to_owned)
         .collect()

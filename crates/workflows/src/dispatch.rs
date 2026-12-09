@@ -33,6 +33,8 @@ pub const METHODS: &[&str] = &[
     "workflows:walk.unsupportedNode",
     "workflows:walk.text",
     "workflows:runstore.scenario",
+    "workflows:engine.plan",
+    "workflows:answers.call",
     "workflows:routes.scenario",
     "workflows:events.validateTrigger",
     "workflows:events.mismatch",
@@ -65,6 +67,16 @@ pub const METHODS: &[&str] = &[
     "workflows:project.name",
     "workflows:project.prompt",
     "workflows:project.planCopy",
+    "workflows:projectService.checkFolder",
+    "workflows:projectService.planCreate",
+    "workflows:projectService.planCreateAgent",
+    "workflows:projectService.planUpdate",
+    "workflows:projectService.planArchive",
+    "workflows:projectService.planDelete",
+    "workflows:projectService.planFolder",
+    "workflows:projectService.planWorkspace",
+    "workflows:projectService.planRemoveAgent",
+    "workflows:projectService.planAddAgent",
 ];
 
 fn decode<T: for<'de> Deserialize<'de>>(params: &Value) -> Result<T, WorkflowError> {
@@ -251,6 +263,16 @@ pub fn call(method: &str, params: &Value) -> Result<Value, WorkflowError> {
         }
         m if m.starts_with("workflows:walk.") => walk(&m["workflows:walk.".len()..], params),
         "workflows:runstore.scenario" => Ok(crate::runstore::run_scenario(params)),
+        m if m.starts_with("workflows:projectService.") => project_service(&m["workflows:projectService.".len()..], params),
+        "workflows:answers.call" => answers(str_of(params, "fn"), &params["args"]),
+        "workflows:engine.plan" => {
+            let run = params.get("run").filter(|run| run.is_object()).ok_or_else(|| WorkflowError::invalid("run must be an object."))?;
+            let steps = params.get("steps").and_then(Value::as_array).ok_or_else(|| WorkflowError::invalid("steps must be a list."))?;
+            let title = params.get("workflowTitle").and_then(Value::as_str).unwrap_or("");
+            let timezone = params.get("timezone").and_then(Value::as_str).unwrap_or("UTC");
+            let now = params.get("nowMs").and_then(Value::as_i64).ok_or_else(|| WorkflowError::invalid("nowMs must be a whole number."))?;
+            Ok(crate::plan::plan(run, steps, title, timezone, now).to_value())
+        }
         "workflows:routes.scenario" => Ok(crate::routes::run_scenario(params)),
         m if m.starts_with("workflows:events.") => events(&m["workflows:events.".len()..], params),
         m if m.starts_with("workflows:github.") => github(&m["workflows:github.".len()..], params),
@@ -310,6 +332,56 @@ pub fn call(method: &str, params: &Value) -> Result<Value, WorkflowError> {
             Ok(json!({"copy": plan.copy, "skipExisting": plan.skip_existing, "rejected": plan.rejected}))
         }
         other => Err(WorkflowError::new(METHOD_NOT_FOUND, format!("No such method: {other}"))),
+    }
+}
+
+/// The project service rules (`project_service.rs`) on the real disk. A refusal of the rules is a result,
+/// `{"failure": {"key", "message"}}`, and not a failed request.
+fn project_service(method: &str, params: &Value) -> Result<Value, WorkflowError> {
+    use crate::project_service::{DiskFolders, ProjectFailure, ProjectRules};
+    let text = |key: &str| params.get(key).and_then(Value::as_str);
+    let rules = ProjectRules::new(
+        DiskFolders::new(text("userData").unwrap_or(""), text("sharedRoot").unwrap_or(""))
+            .with_roots(strings(&params["roots"])),
+    );
+    let object = |key: &str| -> Result<&Value, WorkflowError> {
+        params.get(key).filter(|v| v.is_object()).ok_or_else(|| WorkflowError::invalid(format!("{key} must be an object.")))
+    };
+    let planned = |result: Result<Value, ProjectFailure>| -> Result<Value, WorkflowError> {
+        Ok(result.unwrap_or_else(|failure| json!({ "failure": failure.to_value() })))
+    };
+    let path = || text("path").ok_or_else(|| WorkflowError::invalid("path must be a string."));
+    let agent_id = || text("agentId").ok_or_else(|| WorkflowError::invalid("agentId must be a string."));
+    match method {
+        "checkFolder" => Ok(rules.folder_choice(path()?)),
+        "planCreate" => {
+            let id = text("projectId").ok_or_else(|| WorkflowError::invalid("projectId must be a string."))?;
+            let now = text("nowIso").ok_or_else(|| WorkflowError::invalid("nowIso must be a string."))?;
+            let count = params.get("projectCount").and_then(Value::as_u64).unwrap_or(0) as usize;
+            planned(rules.plan_create(object("input")?, text("ownerId"), id, now, count))
+        }
+        "planCreateAgent" => planned(rules.plan_create_agent(object("project")?, object("input")?)),
+        "planUpdate" => planned(rules.plan_update(object("project")?, object("input")?)),
+        "planArchive" => {
+            let archive = params.get("archive").and_then(Value::as_bool).unwrap_or(true);
+            let now = text("nowIso").ok_or_else(|| WorkflowError::invalid("nowIso must be a string."))?;
+            Ok(rules.plan_archive(object("project")?, archive, now))
+        }
+        "planDelete" => Ok(rules.plan_delete(object("project")?, &strings(&params["createdAgentIds"]))),
+        "planFolder" => {
+            let add = params.get("add").and_then(Value::as_bool).unwrap_or(true);
+            planned(rules.plan_folder(object("project")?, add, path()?))
+        }
+        "planWorkspace" => planned(rules.plan_workspace(object("project")?, agent_id()?, text("path"))),
+        "planRemoveAgent" => {
+            let created_here = params.get("createdHere").and_then(Value::as_bool).unwrap_or(false);
+            planned(rules.plan_remove_agent(object("project")?, agent_id()?, created_here))
+        }
+        "planAddAgent" => {
+            let source = params.get("source").filter(|v| v.is_object());
+            planned(rules.plan_add_agent(object("project")?, source, agent_id()?))
+        }
+        other => Err(WorkflowError::new(METHOD_NOT_FOUND, format!("No such method: workflows:projectService.{other}"))),
     }
 }
 
@@ -376,6 +448,141 @@ fn walk(name: &str, p: &Value) -> Result<Value, WorkflowError> {
         }
         "text" => walk_text(p)?,
         other => return Err(WorkflowError::new(METHOD_NOT_FOUND, format!("No such method: workflows:walk.{other}"))),
+    })
+}
+
+fn answer_fields_param(v: &Value) -> Vec<crate::answers::AnswerField> {
+    v.as_array().into_iter().flatten().filter_map(crate::answers::AnswerField::from_value).collect()
+}
+
+fn value_problems_param(v: &Value) -> Vec<crate::answers::ValueProblem> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .map(|p| crate::answers::ValueProblem {
+            name: str_of(p, "name").to_owned(),
+            problem: match str_of(p, "problem") {
+                "missing" => "missing",
+                "label" => "label",
+                "unknown" => "unknown",
+                "json" => "json",
+                _ => "type",
+            },
+        })
+        .collect()
+}
+
+fn problems_value(problems: &[crate::answers::ValueProblem]) -> Value {
+    Value::Array(problems.iter().map(crate::answers::ValueProblem::to_value).collect())
+}
+
+fn node_param(v: &Value) -> crate::graph::Node {
+    let graph = crate::graph::Graph::from_value(&json!({ "nodes": [v], "edges": [] }));
+    graph.nodes.into_iter().next().unwrap_or(crate::graph::Node { id: String::new(), kind: String::new(), fields: Map::new(), at: None })
+}
+
+/// `workflows:answers.call { fn, args }`: the answer, template and check functions (`answers.rs`) by their TS names.
+fn answers(name: &str, a: &Value) -> Result<Value, WorkflowError> {
+    use crate::answers as w;
+    let graph = || crate::graph::Graph::from_value(&a["graph"]);
+    let fields = || answer_fields_param(&a["fields"]);
+    let read = |result: Result<String, Vec<w::ValueProblem>>| match result {
+        Ok(output) => json!({ "output": output }),
+        Err(problems) => json!({ "problems": problems_value(&problems) }),
+    };
+    Ok(match name {
+        "parseSpec" => {
+            let (fields, problems) = w::parse_spec(str_of(a, "text"));
+            json!({
+                "fields": fields.iter().map(w::AnswerField::to_value).collect::<Vec<_>>(),
+                "problems": problems.iter().map(w::SpecProblem::to_value).collect::<Vec<_>>(),
+            })
+        }
+        "fieldsOf" => json!(w::answer_fields_of(&node_param(&a["node"])).iter().map(w::AnswerField::to_value).collect::<Vec<_>>()),
+        "canGive" => json!(w::can_give_answer(&node_param(&a["node"]))),
+        "instruction" => json!(w::answer_instruction(&fields())),
+        "check" => {
+            let (answer, problems) = w::check_answer(&fields(), &a["value"], w::ExtraKeys::parse(str_of(a, "extraKeys")));
+            json!({ "answer": answer.to_value(), "problems": problems_value(&problems) })
+        }
+        "fixText" => json!(w::fix_text(&value_problems_param(&a["problems"]))),
+        "lastJsonObject" => w::last_json_object(str_of(a, "text")).unwrap_or(Value::Null),
+        "templateText" => {
+            let field = w::AnswerField::from_value(&a["field"]).ok_or_else(|| WorkflowError::invalid("field is not an answer field."))?;
+            json!(w::template_text(&field, w::AnswerValue::from_value(&a["value"]).as_ref()))
+        }
+        "valueText" => json!(w::value_text(w::AnswerValue::from_value(&a["value"]).as_ref())),
+        "lines" => json!(w::answer_lines(&w::Answer::from_value(&a["answer"]))),
+        "templateNames" => json!(w::template_names(str_of(a, "text"))),
+        "fill" => {
+            let values = w::TemplateValues(
+                a["values"].as_array().into_iter().flatten().map(|pair| (pair[0].as_str().unwrap_or("").to_owned(), pair[1].as_str().unwrap_or("").to_owned())).collect(),
+            );
+            json!(w::fill_template(str_of(a, "text"), &values))
+        }
+        "parseCheck" => w::parse_check(str_of(a, "text")).map_or(Value::Null, |check| w::check_to_value(&check)),
+        "checkPasses" => {
+            let check = w::parse_check(str_of(a, "check")).ok_or_else(|| WorkflowError::invalid("check is not valid."))?;
+            json!(w::check_passes(&check, &w::Answer::from_value(&a["answer"])))
+        }
+        "triggerFields" => json!(w::trigger_fields(&node_param(&a["node"])).iter().map(w::AnswerField::to_value).collect::<Vec<_>>()),
+        "triggerRecord" => w::trigger_record(&fields(), &a["record"]),
+        "sources" => {
+            let graph = graph();
+            json!(w::answer_sources(&graph, str_of(a, "nodeId")).iter().map(w::AnswerSource::to_value).collect::<Vec<_>>())
+        }
+        "inputFields" => {
+            let graph = graph();
+            Value::Array(
+                w::input_answer_fields(&graph, str_of(a, "nodeId"))
+                    .into_iter()
+                    .map(|(name, list)| json!([name, list.iter().map(w::AnswerField::to_value).collect::<Vec<_>>()]))
+                    .collect(),
+            )
+        }
+        "nodeProblems" => {
+            let graph = graph();
+            let node = graph.nodes.iter().find(|n| n.id == str_of(a, "nodeId")).ok_or_else(|| WorkflowError::invalid("No node."))?;
+            json!(w::node_answer_problems(&graph, node)
+                .iter()
+                .map(|p| json!({ "problem": p.to_value(&node.id), "name": p.name(), "text": p.text() }))
+                .collect::<Vec<_>>())
+        }
+        "nodeAnswerNames" => json!(w::node_answer_names(&node_param(&a["node"]))),
+        "answerFields" => json!(w::answer_fields(a["settings"].as_object()).iter().map(w::AnswerField::to_value).collect::<Vec<_>>()),
+        "stepAnswer" => w::step_answer(&graph(), str_of(a, "nodeId"), &step_map(&a["latest"])).to_value(),
+        "templateValues" => {
+            let values = w::template_values(&graph(), str_of(a, "nodeId"), &step_map(&a["latest"]), w::Reader::parse(str_of(a, "reader")));
+            Value::Array(values.0.into_iter().map(|(name, text)| json!([name, text])).collect())
+        }
+        "stepAnswerGap" => {
+            let graph = graph();
+            let node = graph.nodes.iter().find(|n| n.id == str_of(a, "nodeId")).ok_or_else(|| WorkflowError::invalid("No node."))?;
+            let ended: std::collections::HashSet<String> = strings(&a["ended"]).into_iter().collect();
+            w::step_answer_gap(&graph, node, &|id| ended.contains(id)).map_or(Value::Null, |gap| json!({ "kind": gap.kind, "names": gap.names }))
+        }
+        "readableInputs" => json!(w::readable_answer_inputs(&graph(), str_of(a, "nodeId"), &step_map(&a["latest"]), &strings(&a["inputs"]))),
+        "modelAsk" => json!(w::model_answer_ask(&fields())),
+        "agentAsk" => json!(w::agent_answer_ask(&fields())),
+        "toolFixAsk" => json!(w::tool_answer_fix_ask(&fields(), &value_problems_param(&a["problems"]))),
+        "fixAsk" => json!(w::answer_fix_ask(&fields(), &value_problems_param(&a["problems"]))),
+        "readAnswer" => read(w::read_answer(&fields(), str_of(a, "text"))),
+        "readGivenAnswer" => read(w::read_given_answer(&fields(), &a["value"])),
+        "runInputProblems" => problems_value(&w::run_input_problems(&node_param(&a["node"]), str_of(a, "input"))),
+        "withRunAnswerSpec" => {
+            let node = node_param(&a["node"]);
+            let run_node = a.get("runNode").filter(|v| v.is_object()).map(node_param);
+            let next = w::with_run_answer_spec(&node, run_node.as_ref());
+            json!({ "id": next.id, "kind": next.kind, "fields": next.fields })
+        }
+        "problemNames" => json!(w::answer_problem_names(&value_problems_param(&a["problems"]))),
+        "webhookEvent" => match w::webhook_answer_event(&node_param(&a["node"]), &a["event"]) {
+            Ok(event) => json!({ "event": event }),
+            Err(problems) => json!({ "problems": problems_value(&problems) }),
+        },
+        "jsonSchema" => w::answer_json_schema(&fields()),
+        "githubOutputInput" => json!(crate::plan::github_output_input(&strings(&a["inputs"]), a["message"].as_str().map(str::to_owned))),
+        other => return Err(WorkflowError::new(METHOD_NOT_FOUND, format!("No such answer function: {other}"))),
     })
 }
 

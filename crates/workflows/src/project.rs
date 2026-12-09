@@ -46,7 +46,7 @@ pub fn agent_workspace(main: &str, additional: &[String], chosen: Option<&str>) 
 
 /// The project name rule: trimmed, not empty, at most 80 UTF-16 units. `Err` holds the TS message.
 pub fn validate_name(value: &str) -> Result<String, String> {
-    let trimmed = value.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
+    let trimmed = crate::graph::js_trim(value);
     if trimmed.is_empty() {
         return Err("Give the project a name.".to_owned());
     }
@@ -97,7 +97,7 @@ pub fn instruction_lines(project: &AgentProjectContext<'_>) -> Vec<String> {
     if let Some(rule) = project.reply_rule.filter(|r| !r.is_empty()) {
         lines.push(format!("Reply rule of the project:\n<project_reply_rule>\n{}\n</project_reply_rule>", tag_safe(rule)));
     }
-    let instructions = project.instructions.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
+    let instructions = crate::graph::js_trim(project.instructions);
     if !instructions.is_empty() {
         lines.push(format!(
             "Instructions of the project, from the user:\n<project_instructions>\n{}\n</project_instructions>",

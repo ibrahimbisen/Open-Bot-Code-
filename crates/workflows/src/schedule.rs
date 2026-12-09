@@ -1,12 +1,14 @@
 //! Routine schedules. Port of `packages/team-client/src/routine-schedule.ts` (+ `isRoutineSchedule` in
 //! `packages/contracts/src/ipc-routines.ts`). Instants are epoch milliseconds (`i64`), like `Date.getTime()`.
 //!
-//! The TS code asks `Intl.DateTimeFormat` for the local calendar parts of an instant; here `chrono-tz` does that.
-//! The search itself (day by day, candidates for repeated and skipped local times) is a line-by-line port, so
-//! daylight saving behaves the same: a skipped local time never runs (daily 02:30 on a spring-forward day is
-//! skipped), a repeated local time returns both of its instants (TS behaviour, kept for parity).
-use chrono::{Datelike, TimeZone, Timelike};
-use chrono_tz::Tz;
+//! The TS code asks `Intl.DateTimeFormat` for the local calendar parts of an instant; here `zone::Zone` does that (the
+//! names the app's ICU accepts, the rules of the system time zone database through jiff, so they stay current; the
+//! chrono-tz rules used before were compiled in and went stale). The search itself (day by day, candidates for repeated
+//! and skipped local times) is a line-by-line port, so daylight saving behaves the same: a skipped local time never
+//! runs (daily 02:30 on a spring-forward day is skipped), a repeated local time returns both of its instants (TS
+//! behaviour, kept for parity). Interval anchors are read with `Date.parse` (`jsdate`, local time when the text names
+//! no zone), and an instant outside the JS `Date` range fails with "Invalid time value" where the TS `Intl` call throws.
+use crate::zone::{MAX_DATE_MS, Zone};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -252,7 +254,16 @@ pub fn js_number(text: &str) -> f64 {
     }
     for (prefix, radix) in [("0x", 16), ("0X", 16), ("0o", 8), ("0O", 8), ("0b", 2), ("0B", 2)] {
         if let Some(rest) = t.strip_prefix(prefix) {
-            return if rest.is_empty() { f64::NAN } else { u128::from_str_radix(rest, radix).map_or(f64::NAN, |v| v as f64) };
+            // Only the digits of the radix: `Number("0x+1")` is NaN, while `from_str_radix` takes a sign.
+            if rest.is_empty() || !rest.chars().all(|c| c.is_digit(radix)) {
+                return f64::NAN;
+            }
+            // Past 128 bits the value is summed in f64 (JS rounds the exact value once; this can differ in the last
+            // bit for such long literals).
+            return u128::from_str_radix(rest, radix).map_or_else(
+                |_| rest.chars().fold(0.0, |sum, c| sum * f64::from(radix) + f64::from(c.to_digit(radix).unwrap_or(0))),
+                |v| v as f64,
+            );
         }
     }
     match t {
@@ -266,102 +277,46 @@ pub fn js_number(text: &str) -> f64 {
     t.parse::<f64>().unwrap_or(f64::NAN)
 }
 
+/// JS `\s` and the characters `trim` removes: WhiteSpace and LineTerminator. Not U+0085, which Rust's
+/// `char::is_whitespace` counts.
 pub(crate) fn is_js_space(c: char) -> bool {
-    c.is_whitespace() || c == '\u{feff}'
+    matches!(
+        c,
+        '\t' | '\n'
+            | '\u{b}'
+            | '\u{c}'
+            | '\r'
+            | ' '
+            | '\u{a0}'
+            | '\u{1680}'
+            | '\u{2000}'..='\u{200a}'
+            | '\u{2028}'
+            | '\u{2029}'
+            | '\u{202f}'
+            | '\u{205f}'
+            | '\u{3000}'
+            | '\u{feff}'
+    )
 }
 
 fn is_integer(value: f64) -> bool {
     value.is_finite() && value.fract() == 0.0
 }
 
-/// `Date.parse` for the ISO shapes the app writes (`toISOString`) and the plain date and date-time forms.
-/// A date-time without an offset counts as UTC here (JS would use the local zone); the app always writes `Z`.
+/// `Date.parse(text)` (V8): the ISO form, then the legacy forms (`Tue, 08 Dec 2026 10:00:00 GMT`, `12/08/2026`, ...);
+/// a text that names no zone is local time of this computer, like in the app's main process. `None` is NaN.
 pub fn parse_js_date(text: &str) -> Option<i64> {
-    let s = text.trim();
-    let b = s.as_bytes();
-    let num = |from: usize, len: usize| -> Option<i64> {
-        let part = s.get(from..from + len)?;
-        part.bytes().all(|c| c.is_ascii_digit()).then(|| part.parse().ok()).flatten()
-    };
-    let year = num(0, 4)?;
-    let (mut month, mut day) = (1, 1);
-    let mut pos = 4;
-    if b.get(pos) == Some(&b'-') {
-        month = num(pos + 1, 2)?;
-        pos += 3;
-        if b.get(pos) == Some(&b'-') {
-            day = num(pos + 1, 2)?;
-            pos += 3;
-        }
-    }
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
-        return None;
-    }
-    let (ry, rm, rd) = civil_from_days(days_from_civil(year, month, day));
-    if (ry, rm, rd) != (year, month, day) {
-        return None;
-    }
-    let mut ms = days_from_civil(year, month, day) * DAY_MS;
-    if pos == b.len() {
-        return Some(ms);
-    }
-    if !matches!(b[pos], b'T' | b't' | b' ') {
-        return None;
-    }
-    let hour = num(pos + 1, 2)?;
-    if b.get(pos + 3) != Some(&b':') {
-        return None;
-    }
-    let minute = num(pos + 4, 2)?;
-    pos += 6;
-    let (mut second, mut millis) = (0, 0);
-    if b.get(pos) == Some(&b':') {
-        second = num(pos + 1, 2)?;
-        pos += 3;
-        if b.get(pos) == Some(&b'.') {
-            let start = pos + 1;
-            let mut end = start;
-            while end < b.len() && b[end].is_ascii_digit() {
-                end += 1;
-            }
-            if end == start {
-                return None;
-            }
-            let digits = &s[start..end];
-            let three: String = digits.chars().chain("00".chars()).take(3).collect();
-            millis = three.parse().ok()?;
-            pos = end;
-        }
-    }
-    if hour > 24 || minute > 59 || second > 59 || (hour == 24 && (minute, second, millis) != (0, 0, 0)) {
-        return None;
-    }
-    ms += ((hour * 60 + minute) * 60 + second) * 1000 + millis;
-    let mut offset = 0;
-    match b.get(pos) {
-        None => {}
-        Some(b'Z' | b'z') => pos += 1,
-        Some(sign @ (b'+' | b'-')) => {
-            let oh = num(pos + 1, 2)?;
-            let (om, used) = if b.get(pos + 3) == Some(&b':') { (num(pos + 4, 2)?, 6) } else { (num(pos + 3, 2)?, 5) };
-            offset = (oh * 60 + om) * 60_000 * if *sign == b'-' { -1 } else { 1 };
-            pos += used;
-        }
-        _ => return None,
-    }
-    if pos != b.len() {
-        return None;
-    }
-    Some(ms - offset)
+    crate::jsdate::parse_local(text)
 }
 
-/// `Date.prototype.toISOString`.
+/// `Date.prototype.toISOString` (years outside 0..=9999 as a sign and six digits: `+010000-01-01T...`).
 pub fn to_iso(ms: i64) -> String {
     let days = ms.div_euclid(DAY_MS);
     let rest = ms.rem_euclid(DAY_MS);
     let (y, m, d) = civil_from_days(days);
+    let year = if (0..=9999).contains(&y) { format!("{y:04}") } else { format!("{}{:06}", if y < 0 { '-' } else { '+' }, y.abs()) };
     format!(
-        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{:03}Z",
+        "{year}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{:03}Z",
         rest / 3_600_000,
         rest / 60_000 % 60,
         rest / 1000 % 60,
@@ -415,28 +370,29 @@ struct Parts {
     minute: i64,
 }
 
-pub(crate) fn parse_timezone(timezone: &str) -> Result<Tz> {
-    timezone.parse::<Tz>().map_err(|_| ScheduleError::TimezoneInvalid)
+/// `validateTimezone`: the zone `new Intl.DateTimeFormat("en-US", { timeZone })` accepts.
+pub(crate) fn parse_timezone(timezone: &str) -> Result<Zone> {
+    Zone::resolve(timezone).ok_or(ScheduleError::TimezoneInvalid)
 }
 
 pub fn validate_timezone(timezone: &str) -> Result<()> {
     parse_timezone(timezone).map(|_| ())
 }
 
-fn zoned_parts(ms: i64, tz: Tz) -> Result<Parts> {
-    let local = tz.timestamp_millis_opt(ms).single().ok_or(ScheduleError::NoOccurrence)?.naive_local();
-    Ok(Parts {
-        year: i64::from(local.year()),
-        month: i64::from(local.month()),
-        day: i64::from(local.day()),
-        weekday: i64::from(local.weekday().num_days_from_sunday()),
-        hour: i64::from(local.hour()),
-        minute: i64::from(local.minute()),
-    })
+/// `formatToParts` of an `Intl.DateTimeFormat` in the zone; an instant outside the `Date` range throws there.
+fn zoned_parts(ms: i64, tz: &Zone) -> Result<Parts> {
+    if ms.abs() > MAX_DATE_MS {
+        return Err(ScheduleError::Literal("Invalid time value".into()));
+    }
+    let local = tz.local_ms(ms);
+    let days = local.div_euclid(DAY_MS);
+    let rest = local.rem_euclid(DAY_MS);
+    let (year, month, day) = civil_from_days(days);
+    Ok(Parts { year, month, day, weekday: weekday_of_days(days), hour: rest / 3_600_000, minute: rest / 60_000 % 60 })
 }
 
 /// Every instant whose local time in `tz` has these parts, ascending (0 when skipped, 2 when repeated).
-fn zoned_candidates(parts: &Parts, tz: Tz) -> Result<Vec<i64>> {
+fn zoned_candidates(parts: &Parts, tz: &Zone) -> Result<Vec<i64>> {
     let approximate = utc_ms(parts.year, parts.month, parts.day, parts.hour, parts.minute);
     let mut offsets: Vec<i64> = Vec::new();
     for hours in [-18, 0, 18] {
@@ -654,12 +610,16 @@ fn schedule_cron_spec(schedule: &Schedule) -> Result<CronSpec> {
     })
 }
 
-fn next_cron_occurrence(spec: &CronSpec, tz: Tz, after: i64) -> Result<i64> {
+fn next_cron_occurrence(spec: &CronSpec, tz: &Zone, after: i64) -> Result<i64> {
     let start = zoned_parts(after, tz)?;
     let calendar = days_from_civil(start.year, start.month, start.day);
     let repeated_start = zoned_candidates(&start, tz)?.len() > 1;
     for offset in 0..=MAX_SEARCH_DAYS {
         let days = calendar + offset;
+        // `new Date(calendar + offset * day)` past the range is an Invalid Date: its month is NaN and matches nothing.
+        if (days * DAY_MS).abs() > MAX_DATE_MS {
+            continue;
+        }
         let (year, month, day) = civil_from_days(days);
         let weekday = weekday_of_days(days);
         if !spec.month.values.contains(&month) {
@@ -712,7 +672,7 @@ fn next_cron_occurrence(spec: &CronSpec, tz: Tz, after: i64) -> Result<i64> {
     Err(ScheduleError::NoOccurrence)
 }
 
-fn has_runs_too_close(spec: &CronSpec, tz: Tz) -> Result<bool> {
+fn has_runs_too_close(spec: &CronSpec, tz: &Zone) -> Result<bool> {
     let reference = 1_767_225_600_000; // 2026-01-01T00:00:00.000Z
     let mut previous = next_cron_occurrence(spec, tz, reference)?;
     for _ in 0..200 {
@@ -750,7 +710,7 @@ fn validate_stored(schedule: &Schedule, timezone: &str) -> Result<()> {
             Ok(())
         }
         Schedule::Custom { expression } => {
-            if has_runs_too_close(&parse_cron(expression)?, tz)? {
+            if has_runs_too_close(&parse_cron(expression)?, &tz)? {
                 return Err(ScheduleError::CronTooOften);
             }
             Ok(())
@@ -768,7 +728,7 @@ pub fn validate_schedule(schedule: &Value, timezone: &str) -> Result<()> {
     }
     if let Schedule::Advanced { time: TimeSelection::Every { .. }, .. } = &parsed {
         let tz = parse_timezone(timezone)?;
-        if has_runs_too_close(&schedule_cron_spec(&parsed)?, tz)? {
+        if has_runs_too_close(&schedule_cron_spec(&parsed)?, &tz)? {
             return Err(ScheduleError::IntervalTooShortFixed);
         }
     }
@@ -798,7 +758,7 @@ pub fn next_valid_occurrence(schedule: &Schedule, timezone: &str, after_ms: i64)
             let elapsed = after_ms - anchor;
             Ok(anchor + (elapsed.div_euclid(duration) + 1) * duration)
         }
-        _ => next_cron_occurrence(&schedule_cron_spec(schedule)?, parse_timezone(timezone)?, after_ms),
+        _ => next_cron_occurrence(&schedule_cron_spec(schedule)?, &parse_timezone(timezone)?, after_ms),
     }
 }
 
@@ -816,7 +776,7 @@ pub fn once_instant(date: &str, time: &str, timezone: &str) -> Result<i64> {
         let rest = local.rem_euclid(DAY_MS);
         let (y, m, d) = civil_from_days(days);
         let parts = Parts { year: y, month: m, day: d, weekday: weekday_of_days(days), hour: rest / 3_600_000, minute: rest / 60_000 % 60 };
-        if let Some(first) = zoned_candidates(&parts, tz)?.first() {
+        if let Some(first) = zoned_candidates(&parts, &tz)?.first() {
             return Ok(*first);
         }
     }
@@ -852,6 +812,19 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn js_number_reads_radix_literals_like_number() {
+        // Number(...) in JS.
+        assert_eq!(js_number(" 0x1F "), 31.0);
+        assert_eq!(js_number("0b101"), 5.0);
+        assert_eq!(js_number("0o17"), 15.0);
+        for nan in ["0x", "0x+1", "0x-1", "0b2", "0o8", "0x1_0", "0xg"] {
+            assert!(js_number(nan).is_nan(), "{nan}");
+        }
+        // 2^132: past u128, still the exact power of two.
+        assert_eq!(js_number(&format!("0x1{}", "0".repeat(33))), 2f64.powi(132));
+    }
+
+    #[test]
     fn calendar_round_trip() {
         for days in [-800_000, -1, 0, 1, 11_016, 20_000, 2_932_896] {
             let (y, m, d) = civil_from_days(days);
@@ -859,7 +832,11 @@ mod tests {
         }
         assert_eq!(to_iso(1_767_225_600_000), "2026-01-01T00:00:00.000Z");
         assert_eq!(parse_js_date("2026-01-01T00:00:00.000Z"), Some(1_767_225_600_000));
-        assert_eq!(parse_js_date("2026-02-30"), None);
+        // `Date.parse` rolls day 30 of February over to March 2.
+        assert_eq!(parse_js_date("2026-02-30"), Some(1_772_409_600_000));
+        assert_eq!(to_iso(253_402_300_800_000), "+010000-01-01T00:00:00.000Z");
+        assert_eq!(to_iso(-62_198_755_200_000), "-000001-01-01T00:00:00.000Z");
+        assert_eq!(to_iso(8_640_000_000_000_000), "+275760-09-13T00:00:00.000Z");
     }
 
     #[test]

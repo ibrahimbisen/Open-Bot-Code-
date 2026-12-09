@@ -2,8 +2,7 @@
 //! (`host-events-inputs.ts` with the guards of `ipc-events.ts`), and the workflow trigger texts (`workflow-triggers.ts`).
 //! Key order of JSON text matters in the TS output (`JSON.stringify`), so envelope text is passed in already serialized.
 use crate::js_len;
-use crate::schedule::{Schedule, parse_timezone};
-use chrono::{Datelike, Offset, TimeZone, Timelike};
+use crate::schedule::Schedule;
 use serde_json::{Map, Value, json};
 
 pub const WEBHOOK_EVENT_TYPE_MAX_LENGTH: usize = 256;
@@ -232,27 +231,10 @@ pub fn parse_list_event_routine_runs(v: &Value) -> Result<Value, String> {
 
 // ---------------------------------------------------------------------------- workflow trigger texts
 
-/// `routineLocalTime`: one line naming the local time of a run, or none for a bad date or zone.
+/// `routineLocalTime`: one line naming the local time of a run, or none for a bad date or zone. The zone rules come
+/// from the system time zone database (see [`crate::local_time`]).
 pub fn routine_local_time(scheduled_for: &str, time_zone: Option<&str>) -> Vec<String> {
-    let Some(zone) = time_zone.filter(|z| !z.is_empty()) else { return vec![] };
-    let Some(ms) = crate::schedule::parse_js_date(scheduled_for) else { return vec![] };
-    let Ok(tz) = parse_timezone(zone) else { return vec![] };
-    let Some(local) = tz.timestamp_millis_opt(ms).single() else { return vec![] };
-    let weekday = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-        [local.weekday().num_days_from_monday() as usize];
-    let secs = local.offset().fix().local_minus_utc();
-    // V8 and Bun both write zero as "GMT+00:00".
-    let (sign, abs) = if secs < 0 { ('-', -secs) } else { ('+', secs) };
-    let offset = format!("GMT{sign}{:02}:{:02}", abs / 3600, abs / 60 % 60);
-    let text = format!(
-        "{weekday}, {:04}-{:02}-{:02} {:02}:{:02}",
-        local.year(),
-        local.month(),
-        local.day(),
-        local.hour(),
-        local.minute()
-    );
-    vec![format!("Local time of this run: {text} in {zone} ({offset}). Read dates such as today on this clock.")]
+    crate::local_time::routine_local_time(scheduled_for, time_zone)
 }
 
 /// `workflowScheduleOutput`.

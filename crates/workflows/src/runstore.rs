@@ -114,6 +114,64 @@ impl MemoryRunStore {
     pub fn create_workflow(&mut self, id: &str) {
         self.workflows.entry(id.to_owned()).or_insert(1);
     }
+    /// Load one run and its steps as the real store returned them (`runs.run(id)`, `runs.steps(id)`), so the engine
+    /// can plan on a copy. A step without `requestId` gets the one `advance` would have written.
+    pub fn seed(&mut self, run: &Value, steps: &[Value]) {
+        let workflow_id = s(run, "workflowId");
+        self.workflows.entry(workflow_id.clone()).or_insert(1);
+        self.runs.push(Run {
+            id: s(run, "id"),
+            workflow_id,
+            number: run["number"].as_i64().unwrap_or(0),
+            trigger_node_id: os(run, "triggerNodeId"),
+            from_node_id: os(run, "fromNodeId"),
+            source: s(run, "source"),
+            scheduled_for: os(run, "scheduledFor"),
+            idempotency_key: s(run, "idempotencyKey"),
+            graph: run["graph"].clone(),
+            payload: os(run, "payload"),
+            status: s(run, "status"),
+            error: os(run, "error"),
+            started_at: s(run, "startedAt"),
+            ended_at: os(run, "endedAt"),
+        });
+        for (index, step) in steps.iter().enumerate() {
+            let attempt = step["attempt"].as_i64().unwrap_or(1);
+            let request = os(step, "requestId")
+                .unwrap_or_else(|| format!("{}:{}:{attempt}", s(run, "id"), s(step, "nodeId")));
+            let truthy = |k: &str| step.get(k).filter(|v| !v.is_null()).cloned();
+            self.steps.push(StepRow {
+                id: s(step, "id"),
+                workflow_id: s(step, "workflowId"),
+                run_id: os(step, "runId"),
+                node_id: s(step, "nodeId"),
+                attempt,
+                request_id: request,
+                kind: s(step, "kind"),
+                agent_id: os(step, "agentId"),
+                status: s(step, "status"),
+                delivery_id: os(step, "deliveryId"),
+                turn_id: os(step, "turnId"),
+                input: s(step, "input"),
+                settings: truthy("settings"),
+                sources: truthy("sources"),
+                output: os(step, "output"),
+                branch: os(step, "branch"),
+                error: os(step, "error"),
+                started_at: os(step, "startedAt"),
+                ended_at: os(step, "endedAt"),
+                created_at: s(step, "createdAt"),
+                sequence: step["sequence"].as_i64().unwrap_or(index as i64 + 1),
+            });
+        }
+        self.counter = self.counter.max(1_000_000_000);
+    }
+
+    /// The request id a step row carries (`runId:nodeId:attempt` for the ones `advance` writes).
+    pub fn request_id_of(&self, step_id: &str) -> Option<String> {
+        self.steps.iter().find(|t| t.id == step_id).map(|t| t.request_id.clone())
+    }
+
     fn create_id(&mut self) -> String {
         self.counter += 1;
         format!("id-{}", self.counter)
@@ -481,7 +539,8 @@ impl RunStore for MemoryRunStore {
             started_at: Some(at.clone()),
             ended_at: ended,
             created_at: at,
-            sequence: self.steps.len() as i64 + 1,
+            // SQLite gives a new row `max(rowid) + 1`; seeded rows keep the rowids of the real store.
+            sequence: self.steps.iter().map(|t| t.sequence).max().unwrap_or(0) + 1,
         };
         let out = Self::step_json(&row);
         self.steps.push(row);

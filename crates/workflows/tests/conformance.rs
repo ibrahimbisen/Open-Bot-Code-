@@ -79,6 +79,10 @@ fn routines_db_fixtures() {
     check("routines-db.json", 700);
 }
 #[test]
+fn answers_fixtures() {
+    check("answers.json", 5000);
+}
+#[test]
 fn project_fixtures() {
     check("project.json", 20);
 }
@@ -86,15 +90,26 @@ fn project_fixtures() {
 #[test]
 fn every_method_has_a_fixture() {
     let mut seen = std::collections::BTreeSet::new();
-    for file in ["schedule.json", "nodes.json", "webhook.json", "project.json", "routines.json", "walk.json", "runstore.json", "routes.json", "events.json", "github.json", "projects.json", "routines-db.json"] {
+    for file in ["schedule.json", "nodes.json", "webhook.json", "project.json", "routines.json", "walk.json", "runstore.json", "routes.json", "events.json", "github.json", "projects.json", "routines-db.json", "answers.json"] {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(file);
         let cases: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(path).expect("read")).expect("json");
         seen.extend(cases.iter().filter_map(|c| c["method"].as_str().map(str::to_owned)));
     }
-    // planCopy and name have no TS counterpart (new logic / inline TS check): covered by unit tests.
+    // planCopy, name and engine.plan have no TS counterpart (new logic / inline TS check): covered by unit tests
+    // (tests/plan.rs replays the plan on an in-memory run store).
     let missing: Vec<_> = dispatch::METHODS
         .iter()
-        .filter(|m| !seen.contains(**m) && !matches!(**m, "workflows:project.planCopy" | "workflows:project.name"))
+        .filter(|m| !seen.contains(**m) && !matches!(**m, "workflows:project.planCopy" | "workflows:project.name" | "workflows:engine.plan"
+                    | "workflows:projectService.checkFolder"
+                    | "workflows:projectService.planCreate"
+                    | "workflows:projectService.planCreateAgent"
+                    | "workflows:projectService.planUpdate"
+                    | "workflows:projectService.planArchive"
+                    | "workflows:projectService.planDelete"
+                    | "workflows:projectService.planFolder"
+                    | "workflows:projectService.planWorkspace"
+                    | "workflows:projectService.planRemoveAgent"
+                    | "workflows:projectService.planAddAgent"))
         .collect();
     assert!(missing.is_empty(), "no fixture for {missing:?}");
 }

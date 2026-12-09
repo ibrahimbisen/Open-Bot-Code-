@@ -701,11 +701,20 @@ pub fn input_text(inputs: &[String]) -> String {
     } else {
         parts.iter().enumerate().map(|(i, p)| format!("Input {}:\n\n{}", i + 1, p)).collect::<Vec<_>>().join("\n\n")
     };
-    if text.encode_utf16().count() <= WORKFLOW_STEP_INPUT_LIMIT {
-        return text;
+    js_slice(&text, WORKFLOW_STEP_INPUT_LIMIT)
+}
+
+/// `text.slice(0, limit)` with `limit` in UTF-16 units. A cut inside a surrogate pair cannot be written as a Rust
+/// string: the lone high half is dropped (JS would keep it).
+pub fn js_slice(text: &str, limit: usize) -> String {
+    let mut units = 0;
+    for (index, c) in text.char_indices() {
+        units += c.len_utf16();
+        if units > limit {
+            return text[..index].to_owned();
+        }
     }
-    let units: Vec<u16> = text.encode_utf16().take(WORKFLOW_STEP_INPUT_LIMIT).collect();
-    String::from_utf16_lossy(&units).trim_end_matches('\u{fffd}').to_owned()
+    text.to_owned()
 }
 
 pub fn agent_step_text(workflow_title: &str, task: &str, input: &str) -> String {

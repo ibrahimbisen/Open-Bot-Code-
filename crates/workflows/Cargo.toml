@@ -15,14 +15,26 @@ workspace = true
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-chrono = { version = "0.4", default-features = false, features = ["std"] }
-chrono-tz = { version = "0.10", features = ["case-insensitive"] }
+# preserve_order: JS objects keep insertion order (answer keys, Object.keys); float_roundtrip: JSON.parse reads
+# numbers exactly. Both are already on in every build that links the runtime crate.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+# Time zone rules (src/zone.rs: schedules, `routineLocalTime`, `Date.parse` local time): jiff reads the system time zone
+# database (macOS, Linux) and has a bundled copy for Windows, so its rules stay current; the rules chrono-tz compiled in
+# went stale (tzdata 2025b). Already in the lock file (runtime).
+jiff = "1.1"
 hmac = "0.12"
 sha2 = "0.10"
 base64 = "0.22"
 regex = "1"
+tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
+tokio-util = "0.7"
 
 [[bin]]
 name = "workflows-probe"
 path = "src/bin/workflows-probe.rs"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "sync", "time", "macros", "test-util"] }
+# Only for QA's `tests/qa_schedule.rs`, which checks the chrono-tz crate itself against V8.
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+chrono-tz = { version = "0.10", features = ["case-insensitive"] }
