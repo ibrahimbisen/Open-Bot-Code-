@@ -65,6 +65,7 @@ import {
 } from "../remote-device-decoding";
 import { acceptEmpty, decodeVoid } from "../remote-host-decoding";
 import type { RemoteServerManager } from "../remote-server-manager";
+import { decodeLiveViewDrop, type LiveViewDrop } from "../rust-bridge/browser-drop";
 import {
   parseBrowserBounds,
   parseBrowserNavigate,
@@ -124,7 +125,10 @@ export interface BrowserIpcDependencies {
     | "answerHttpSignIn"
   >;
   remoteServers: Pick<RemoteServerManager, "activeServerId" | "supportsCapability" | "request">;
-  browserView: Pick<BrowserViewClient, "start" | "stop" | "sendInput">;
+  browserView: Pick<BrowserViewClient, "start" | "stop" | "sendInput"> & {
+    /** Files dropped on the live view (only a page in the Rust browser takes them). */
+    dropFiles?: (drop: LiveViewDrop) => void;
+  };
   localSignIn: LocalSignInWindows;
 }
 
@@ -536,6 +540,7 @@ export function browserIpcHandlers({
     },
     browserInput: {
       sendLiveViewInput: payloadHandler(decodeBrowserViewInputValue, async (input) => browserView.sendInput(input)),
+      dropLiveViewFiles: payloadHandler(decodeLiveViewDrop, async (drop) => browserView.dropFiles?.(drop)),
     },
   };
 }

@@ -19,6 +19,11 @@ export type MarketplaceAgentsDesktopApi = GroupApi<IpcEndpoints["marketplaceAgen
 
 export interface BrowserDesktopApi extends GroupApi<IpcEndpoints["browser"]> {
   sendLiveViewInput: (input: BrowserLiveViewInput) => Promise<void>;
+  /**
+   * Files dropped on the live view of a page that runs in the Rust browser: the page gets them through its file input
+   * instead of a real drag and drop. `x`/`y` are fractions of the frame the person saw. Other views ignore the drop.
+   */
+  dropLiveViewFiles: (files: readonly File[], at: { x: number; y: number; sequence?: number }) => Promise<void>;
 }
 
 export type ComputerUseDesktopApi = GroupApi<IpcEndpoints["computerUse"]>;

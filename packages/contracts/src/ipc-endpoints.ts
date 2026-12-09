@@ -1964,6 +1964,7 @@ export const IPC_ENDPOINTS = {
   },
   browserInput: {
     sendLiveViewInput: untypedRequest("browser:send-live-view-input"),
+    dropLiveViewFiles: untypedRequest("browser:drop-live-view-files"),
   },
   servers: {
     list: request<undefined, ServerSummary[]>()("servers:list"),

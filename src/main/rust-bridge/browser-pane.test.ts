@@ -6,6 +6,7 @@ import type { BrowserPaneInput } from "./browser";
 import {
   BrowserViewRouter,
   clampGeometry,
+  type HostedViewOptions,
   type PaneHostPort,
   paneInputFor,
   RustHostedView,
@@ -44,13 +45,24 @@ function fakeHost(overrides: Partial<PaneHostPort> = {}): { host: PaneHostPort; 
       calls.push({ method: "handleDialog", args });
       return { ok: true };
     },
+    evaluate: async (...args: unknown[]) => {
+      calls.push({ method: "evaluate", args });
+      return { value: null };
+    },
+    uploadFiles: async (...args: unknown[]) => {
+      calls.push({ method: "uploadFiles", args });
+      return { ok: true };
+    },
     ...overrides,
   };
   return { host, calls };
 }
 
-function setup(options: { maxInFlight?: number; frameWatchMs?: number } = {}) {
-  const { host, calls } = fakeHost();
+function setup(
+  options: { maxInFlight?: number; frameWatchMs?: number; pickFiles?: HostedViewOptions["pickFiles"] } = {},
+  hostOverrides: Partial<PaneHostPort> = {},
+) {
+  const { host, calls } = fakeHost(hostOverrides);
   const events: { event: BrowserLiveViewEvent; owner: number }[] = [];
   const inputs: string[] = [];
   const view = new RustHostedView({
@@ -488,6 +500,7 @@ describe("live view router", () => {
       },
       sendInput: () => void log.push("pane.input"),
       active: () => active,
+      dropFiles: async () => void log.push("pane.drop"),
     };
     const router = new BrowserViewRouter(
       remote,
@@ -503,6 +516,15 @@ describe("live view router", () => {
     await Effect.runPromise(router.start("hosted-1", 5));
     router.sendInput({ type: "ack", sequence: 1 });
     expect(log).toEqual(["remote.stop 5", "pane.start hosted-1 5", "pane.input"]);
+  });
+
+  it("hands dropped files to the pane only while it runs", async () => {
+    const { router, log } = routed(true);
+    router.dropFiles({ paths: ["/tmp/a"], x: 0, y: 0 });
+    expect(log).toEqual([]);
+    await Effect.runPromise(router.start("hosted-1", 5));
+    router.dropFiles({ paths: ["/tmp/a"], x: 0, y: 0 });
+    expect(log.at(-1)).toBe("pane.drop");
   });
 
   it("keeps every other tab on the remote view client", async () => {
@@ -533,5 +555,96 @@ describe("flags", () => {
     expect(rustBrowserEnabled({})).toBe(false);
     // The pane exists only when the host started (needs CODEBOT_RUST_BROWSER) and the pages flag is on.
     expect(rustBrowserEnabled({ CODEBOT_RUST_BROWSER_PAGES: "1" })).toBe(false);
+  });
+});
+
+describe("files in a hosted page", () => {
+  const down = (x: number, y: number) =>
+    ({
+      type: "pointer",
+      action: "down",
+      x,
+      y,
+      button: "left",
+      clickCount: 1,
+      deltaX: 0,
+      deltaY: 0,
+      modifiers: 0,
+    }) as const;
+  const up = (x: number, y: number) => ({ ...down(x, y), action: "up" }) as const;
+
+  async function started(pickFiles?: HostedViewOptions["pickFiles"], probe: unknown = null) {
+    const made = setup(pickFiles ? { pickFiles } : {}, {
+      evaluate: async (...args: unknown[]) => {
+        made.calls.push({ method: "evaluate", args });
+        return { value: probe };
+      },
+    });
+    await made.view.start("ts-1", 7);
+    made.view.show("ts-1", geometry);
+    await vi.waitFor(() => expect(methods(made.calls)).toContain("setViewport"));
+    made.view.handleHostEvent(frameEvent("host-1"));
+    made.calls.length = 0;
+    return made;
+  }
+
+  it("answers a click on a file input with the app's picker and hands the files to the input", async () => {
+    const picked: unknown[] = [];
+    const { view, calls } = await started(
+      async (choice, owner) => {
+        picked.push([choice, owner]);
+        return ["/tmp/a.txt"];
+      },
+      { multiple: true, accept: ".txt", input: true },
+    );
+    view.sendInput(down(0.5, 0.5));
+    view.sendInput(up(0.5, 0.5));
+    await vi.waitFor(() => expect(methods(calls)).toContain("uploadFiles"));
+    expect(picked).toEqual([[{ multiple: true, accept: ".txt" }, 7]]);
+    const upload = calls.find((call) => call.method === "uploadFiles");
+    expect(upload?.args[0]).toBe("host-1");
+    expect(upload?.args[1]).toMatchObject({ kind: "css" });
+    expect(upload?.args[2]).toEqual(["/tmp/a.txt"]);
+    // The click itself is not sent to the page (the page's own chooser must not open), neither is its release.
+    await view.settled();
+    expect(methods(calls)).not.toContain("paneInput");
+  });
+
+  it("sends the click to the page when the picker is cancelled or when nothing there takes files", async () => {
+    const cancelled = await started(async () => null, { multiple: false, accept: "", input: true });
+    cancelled.view.sendInput(down(0.1, 0.1));
+    cancelled.view.sendInput(up(0.1, 0.1));
+    await vi.waitFor(() => expect(methods(cancelled.calls)).toContain("evaluate"));
+    await cancelled.view.settled();
+    expect(methods(cancelled.calls)).not.toContain("uploadFiles");
+    expect(methods(cancelled.calls)).not.toContain("paneInput");
+
+    const plain = await started(async () => ["/tmp/never"], null);
+    plain.view.sendInput(down(0.2, 0.2));
+    plain.view.sendInput(up(0.2, 0.2));
+    await vi.waitFor(() => expect(methods(plain.calls).filter((method) => method === "paneInput")).toHaveLength(2));
+    expect(methods(plain.calls)).not.toContain("uploadFiles");
+  });
+
+  it("flag off: without a picker a click goes straight to the page and no probe runs", async () => {
+    const { view, calls } = await started();
+    view.sendInput(down(0.2, 0.2));
+    view.sendInput(up(0.2, 0.2));
+    await vi.waitFor(() => expect(methods(calls).filter((method) => method === "paneInput")).toHaveLength(2));
+    expect(methods(calls)).not.toContain("evaluate");
+  });
+
+  it("uploads files dropped on the pane at the point of the frame the person saw", async () => {
+    const { view, calls, inputs } = await started(undefined, { multiple: true, accept: "", input: true });
+    await view.dropFiles({ paths: ["/tmp/a", "/tmp/b"], x: 0.25, y: 0.5 });
+    expect(String(calls.find((call) => call.method === "evaluate")?.args[1])).toContain("elementFromPoint(200, 300)");
+    expect(calls.find((call) => call.method === "uploadFiles")?.args[2]).toEqual(["/tmp/a", "/tmp/b"]);
+    expect(inputs).toEqual(["ts-1"]);
+  });
+
+  it("ignores a drop when no pane runs", async () => {
+    const { view, calls } = setup();
+    await view.dropFiles({ paths: ["/tmp/a"], x: 0.5, y: 0.5 });
+    expect(calls).toEqual([]);
   });
 });

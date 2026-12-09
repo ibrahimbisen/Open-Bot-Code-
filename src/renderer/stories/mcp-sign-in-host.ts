@@ -31,6 +31,7 @@ export function createSignInHost() {
     stopLiveView: async () => {
       watching = null;
     },
+    dropLiveViewFiles: async () => undefined,
     sendLiveViewInput: async (input) => {
       if (input.type !== "pointer" || input.action !== "down" || !watching) return;
       const x = input.x * WIDTH;

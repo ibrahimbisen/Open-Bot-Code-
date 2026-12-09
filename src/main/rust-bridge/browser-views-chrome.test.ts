@@ -1,15 +1,17 @@
 // Real host binary + test Chrome (Chrome for Testing, never the user's browser): what a remote viewer, a preview and the
 // picture-in-picture window see and send for a hosted tab goes through `routeEngine` (the engine `BrowserHost.startView`,
 // `dispatchViewInput` and `capturePreview` use). Local pages only. Skipped when the host binary or the test Chrome is missing.
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { BrowserLiveViewEvent } from "@codebot/contracts/ipc";
 import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BrowserCdpEngine, BrowserScreencastFrame } from "../../backend/browser-cdp";
 import { type RustPageRoute, routeEngine } from "../../backend/browser-rust-pages";
 import { type BrowserHostEvent, RustBrowserHost, resolveBrowserHostBinary } from "./browser";
+import { RustHostedView } from "./browser-pane";
 import { HostScreencastHub } from "./browser-screencast";
 
 const target = process.env.CARGO_TARGET_DIR ?? "";
@@ -24,6 +26,9 @@ const PAGE = `<!doctype html><meta charset=utf-8><title>views</title>
 <div style="position:absolute;left:320px;top:0;width:200px;height:200px;background:#0000e0"></div>
 <button id=b style="position:absolute;left:100px;top:250px;width:120px;height:40px" onclick="document.title='clicked'">Click me</button>
 <input id=t aria-label=Name style="position:absolute;left:100px;top:320px;width:300px;height:30px">
+<input id=f type=file style="position:absolute;left:100px;top:500px;width:200px;height:30px">
+<label id=zone for=g style="position:absolute;left:100px;top:560px;width:200px;height:60px;background:#ddd">Drop here</label>
+<input id=g type=file multiple style="display:none">
 <a id=l href="/popup" target=_blank style="position:absolute;left:100px;top:400px">Open popup</a>
 <button id=w onclick="window.open('/popup')" style="position:absolute;left:100px;top:440px">Open window</button>
 <script>window.compositions=[];addEventListener('compositionupdate',e=>compositions.push('u:'+e.data));addEventListener('compositionend',e=>compositions.push('e:'+e.data));</script>`;
@@ -242,5 +247,71 @@ describe.skipIf(!built || !hasChrome)("viewers and previews of a hosted tab agai
     expect((await current.host.tabsClosedNote(popupId)).ownerThreadId ?? "thread-1").toBe("thread-1");
     await evaluate(current.host, popupId, "document.getElementById('c').click()");
     await vi.waitFor(() => expect(events).toContainEqual({ kind: "tab.closed", tabId: popupId }), { timeout: 15_000 });
+  }, 60_000);
+  it("files: a click on a file input opens the app's picker, a drop goes to the input, the page gets the files", async () => {
+    const current = await start();
+    const { tabId } = await current.host.openTab(current.url);
+    await current.host.navigate(tabId, current.url, "load", 20_000);
+    const file = join(current.dir, "note.txt");
+    writeFileSync(file, "small test file");
+    const events: BrowserLiveViewEvent[] = [];
+    const picks: unknown[] = [];
+    const view = new RustHostedView({
+      host: {
+        ...current.hub.paneControl(),
+        setViewport: (...args) => current.host.setViewport(...args),
+        paneInput: (...args) => current.host.paneInput(...args),
+        selectionText: (...args) => current.host.selectionText(...args),
+        handleDialog: (...args) => current.host.handleDialog(...args),
+        evaluate: (...args) => current.host.evaluate(...args),
+        uploadFiles: (...args) => current.host.uploadFiles(...args),
+      },
+      hostTabId: (id) => (id === "ts" ? tabId : undefined),
+      emit: (event) => {
+        events.push(event);
+        if (event.type === "frame") setTimeout(() => view.sendInput({ type: "ack", sequence: event.sequence }), 5);
+      },
+      pickFiles: async (choice) => {
+        picks.push(choice);
+        return [file];
+      },
+      resizeDelayMs: 0,
+    });
+    current.host.onEvent((event) => view.handleHostEvent(event));
+    await view.start("ts", 1);
+    view.show("ts", { width: 800, height: 600, scale: 1 });
+    await vi.waitFor(() => expect(events.some((event) => event.type === "frame")).toBe(true), { timeout: 15_000 });
+    const frame = events.find((event) => event.type === "frame");
+    const frameWidth = frame?.type === "frame" ? frame.width : 800;
+    const frameHeight = frame?.type === "frame" ? frame.height : 600;
+    const sequence = frame?.type === "frame" ? frame.sequence : 1;
+    const pointer = (action: "down" | "up", x: number, y: number) =>
+      view.sendInput({
+        type: "pointer",
+        action,
+        x: x / frameWidth,
+        y: y / frameHeight,
+        sequence,
+        button: "left",
+        clickCount: 1,
+        deltaX: 0,
+        deltaY: 0,
+        modifiers: 0,
+      });
+    const fileText = (id: string) =>
+      evaluate(
+        current.host,
+        tabId,
+        `(async () => { const f = document.getElementById('${id}').files[0]; return f ? f.name + ':' + (await f.text()) : null; })()`,
+      );
+    // Click on the file input (center 200,515).
+    pointer("down", 200, 515);
+    pointer("up", 200, 515);
+    await vi.waitFor(async () => expect(await fileText("f")).toBe("note.txt:small test file"), { timeout: 15_000 });
+    expect(picks).toEqual([{ multiple: false, accept: "" }]);
+    // Drop on the label of the hidden input (center 200,590).
+    await view.dropFiles({ paths: [file], x: 200 / frameWidth, y: 590 / frameHeight, sequence });
+    await vi.waitFor(async () => expect(await fileText("g")).toBe("note.txt:small test file"), { timeout: 15_000 });
+    await view.stop();
   }, 60_000);
 });

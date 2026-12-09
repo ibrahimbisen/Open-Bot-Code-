@@ -10,6 +10,7 @@ function mount() {
   const runtime: BrowserViewRuntime = {
     startLiveView: vi.fn(async () => undefined),
     stopLiveView: vi.fn(async () => undefined),
+    dropLiveViewFiles: async () => undefined,
     sendLiveViewInput: async (input) => {
       sent.push(input);
     },

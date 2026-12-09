@@ -21,6 +21,7 @@ export interface BrowserPort {
     | "open"
     | "publishWindowModel"
     | "reload"
+    | "dropLiveViewFiles"
     | "sendLiveViewInput"
     | "sendWindowAction"
     | "setVisible"

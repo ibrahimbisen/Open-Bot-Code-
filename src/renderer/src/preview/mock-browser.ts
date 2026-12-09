@@ -143,6 +143,7 @@ export function createMockBrowser(
     },
     stopLiveView: async () => undefined,
     sendLiveViewInput: async () => undefined,
+    dropLiveViewFiles: async () => undefined,
     onLiveViewEvent: (listener) => {
       browserLiveViewListeners.add(listener);
       return () => browserLiveViewListeners.delete(listener);

@@ -1699,6 +1699,13 @@ const codebotApi: CodeBotDesktopApi = {
     }),
     sendLiveViewInput: (input) =>
       ipcRenderer.invoke(IPC_ENDPOINTS.browserInput.sendLiveViewInput.channel, input).then(decodeVoid),
+    dropLiveViewFiles: (files, at) =>
+      ipcRenderer
+        .invoke(IPC_ENDPOINTS.browserInput.dropLiveViewFiles.channel, {
+          paths: files.map((file) => webUtils.getPathForFile(file)).filter((path) => path !== ""),
+          ...at,
+        })
+        .then(decodeVoid),
   },
   update: bridgeGroup(IPC_ENDPOINTS.update, {
     getStatus: decodeUpdateStatus,

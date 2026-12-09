@@ -16,7 +16,7 @@ const SHIFT = 8;
 
 export type BrowserViewRuntime = Pick<
   BrowserDesktopApi,
-  "startLiveView" | "stopLiveView" | "sendLiveViewInput" | "onLiveViewEvent"
+  "startLiveView" | "stopLiveView" | "sendLiveViewInput" | "dropLiveViewFiles" | "onLiveViewEvent"
 >;
 
 interface LiveViewFrame {
@@ -341,6 +341,17 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
         }}
         onMouseUp={(event) => pointer(event, "up")}
         onContextMenu={(event) => event.preventDefault()}
+        onDragOver={(event) => {
+          if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
+        }}
+        onDrop={(event) => {
+          // Dropped files go to the page through its file input (the host takes the paths), never as a real drag and drop.
+          event.preventDefault();
+          const files = [...(event.dataTransfer?.files ?? [])];
+          const at = point(event);
+          if (files.length === 0 || !at) return;
+          void runtime.dropLiveViewFiles(files, at).catch(() => undefined);
+        }}
         onWheel={(event) => {
           const at = point(event);
           if (!at) return;
@@ -362,7 +373,7 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
         ref={setEditor}
         class="browser-live-view-ime"
         tabindex="-1"
-        aria-hidden="true"
+        aria-label={t("browser.liveView.label")}
         autocomplete="off"
         autocapitalize="off"
         spellcheck={false}

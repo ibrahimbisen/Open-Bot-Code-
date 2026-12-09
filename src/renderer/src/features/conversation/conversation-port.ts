@@ -35,6 +35,7 @@ export interface ConversationPort {
     | "onLiveViewEvent"
     | "onWindowEvent"
     | "openLocalSignIn"
+    | "dropLiveViewFiles"
     | "sendLiveViewInput"
     | "startLiveView"
     | "stopLiveView"

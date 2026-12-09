@@ -58,6 +58,7 @@ import {
   BrowserWindow,
   clipboard,
   desktopCapturer,
+  dialog,
   Menu,
   Notification,
   nativeImage,
@@ -481,6 +482,7 @@ import { StatementTimings } from "./resource-summary";
 import { RoutineFeedServer } from "./routine-feed-server";
 import { clearRoutineHold, ROUTINE_HOLD_FILE, takeRoutineHold, writeRoutineHold } from "./routine-hold-file";
 import { rustClaudeQuery, rustRuntimeForApp } from "./rust-bridge";
+import type { LiveViewDrop } from "./rust-bridge/browser-drop";
 import { BrowserViewRouter, RustHostedView } from "./rust-bridge/browser-pane";
 import { HostScreencastHub } from "./rust-bridge/browser-screencast";
 import { rustBrowserHost, startRustBrowserSignals } from "./rust-bridge/browser-signals";
@@ -1483,6 +1485,20 @@ export async function createApplicationServices({
             paneInput: (...args) => rustPagesHost.paneInput(...args),
             selectionText: (...args) => rustPagesHost.selectionText(...args),
             handleDialog: (...args) => rustPagesHost.handleDialog(...args),
+            evaluate: (...args) => rustPagesHost.evaluate(...args),
+            uploadFiles: (...args) => rustPagesHost.uploadFiles(...args),
+          },
+          // The app's own file picker answers a click on a file input of a hosted page.
+          pickFiles: async ({ multiple }, owner) => {
+            const contents = webContents.fromId(owner);
+            const parent = contents && BrowserWindow.fromWebContents(contents);
+            const options = {
+              properties: multiple ? (["openFile", "multiSelections"] as const) : (["openFile"] as const),
+            };
+            const result = await (parent && !parent.isDestroyed()
+              ? dialog.showOpenDialog(parent, { properties: [...options.properties] })
+              : dialog.showOpenDialog({ properties: [...options.properties] }));
+            return result.canceled ? null : result.filePaths;
           },
           hostTabId: (tabId) => rustBrowserSignals.hostTabId(tabId),
           emit: (event, owner) => {
@@ -4142,7 +4158,9 @@ export async function createApplicationServices({
     });
   }
   // CODEBOT_RUST_BROWSER_PAGES: a hosted tab streams from the Rust host; everything else is the remote view client.
-  const liveBrowserView: Pick<BrowserViewClient, "start" | "stop" | "sendInput"> = hostedPane
+  const liveBrowserView: Pick<BrowserViewClient, "start" | "stop" | "sendInput"> & {
+    dropFiles?: (drop: LiveViewDrop) => void;
+  } = hostedPane
     ? new BrowserViewRouter(
         browserView,
         hostedPane,

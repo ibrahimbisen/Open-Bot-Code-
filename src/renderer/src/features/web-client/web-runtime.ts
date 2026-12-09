@@ -1166,6 +1166,9 @@ export function createWebWorkspaceRuntime(
       async stopLiveView() {
         await releaseLiveView();
       },
+      async dropLiveViewFiles() {
+        // Files are not sent to a remote server: only the local app drops them into a hosted page.
+      },
       async sendLiveViewInput(input) {
         if (liveView) await runTeamEffect(liveView.input(decodeBrowserViewInputValue(input)));
       },
