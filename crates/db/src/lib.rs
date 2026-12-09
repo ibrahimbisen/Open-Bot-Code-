@@ -29,6 +29,7 @@ pub mod messaging;
 pub mod migrations;
 pub mod pricing;
 pub mod project_migrations;
+pub mod projects;
 pub mod provider_history;
 pub mod protocol;
 pub mod roster;

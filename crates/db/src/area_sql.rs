@@ -72,3 +72,28 @@ pub fn run_catalogue(conn: &Connection, catalogue: fn(&str) -> Option<(Mode, Str
 pub fn hex_id() -> String {
     uuid::Uuid::new_v4().simple().to_string()
 }
+
+/// `deleteAggregateHistory` for the ids of one aggregate type: their events and the receipts of those commands.
+pub fn delete_aggregate_history(conn: &Connection, aggregate_type: &str, ids: &[String]) -> Result<()> {
+    for id in ids {
+        conn.execute(
+            "DELETE FROM orchestration_command_receipts WHERE command_id IN (
+               SELECT DISTINCT command_id FROM orchestration_events WHERE aggregate_type = ? AND aggregate_id = ?)",
+            rusqlite::params![aggregate_type, id],
+        )?;
+        conn.execute(
+            "DELETE FROM orchestration_events WHERE aggregate_type = ? AND aggregate_id = ?",
+            rusqlite::params![aggregate_type, id],
+        )?;
+    }
+    Ok(())
+}
+
+/// `deleteThreadAttachments`.
+pub fn delete_thread_attachments(conn: &Connection, thread_id: &str) -> Result<()> {
+    conn.execute(
+        "DELETE FROM projection_attachments WHERE owner_kind = 'thread-message' AND owner_id >= ? AND owner_id < ?",
+        rusqlite::params![format!("{thread_id}:"), format!("{thread_id};")],
+    )?;
+    Ok(())
+}

@@ -284,6 +284,13 @@ pub const METHODS: &[&str] = &[
     "db:messaging.deleteForAgent",
     "db:messaging.historyRecent",
     "db:messaging.historyTrimFiles",
+    "db:projects.q",
+    "db:projects.create",
+    "db:projects.update",
+    "db:projects.delete",
+    "db:projects.setChat",
+    "db:projects.forgetChats",
+    "db:projects.chatSearch",
 ];
 
 /// The areas of `codebot.db` that can move to Rust one at a time. Each has its own switch
@@ -301,6 +308,7 @@ pub struct Areas {
     pub agentstate: bool,
     pub browser: bool,
     pub messaging: bool,
+    pub projects: bool,
 }
 
 fn flag_on(value: Option<String>) -> bool {
@@ -308,7 +316,7 @@ fn flag_on(value: Option<String>) -> bool {
 }
 
 impl Areas {
-    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true, routines: true, mcp: true, workflows: true, channels: true, agentstate: true, browser: true, messaging: true };
+    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true, routines: true, mcp: true, workflows: true, channels: true, agentstate: true, browser: true, messaging: true, projects: true };
 
     pub fn from_env() -> Self {
         let read = |name: &str| flag_on(std::env::var(name).ok());
@@ -324,11 +332,12 @@ impl Areas {
             agentstate: read("CODEBOT_RUST_DB_AGENTSTATE"),
             browser: read("CODEBOT_RUST_DB_BROWSER"),
             messaging: read("CODEBOT_RUST_DB_MESSAGING"),
+            projects: read("CODEBOT_RUST_DB_PROJECTS"),
         }
     }
 
     pub fn any(&self) -> bool {
-        self.memory || self.roster || self.usage || self.threads || self.routines || self.mcp || self.workflows || self.channels || self.agentstate || self.browser || self.messaging
+        self.memory || self.roster || self.usage || self.threads || self.routines || self.mcp || self.workflows || self.channels || self.agentstate || self.browser || self.messaging || self.projects
     }
 
     pub fn allows(&self, method: &str) -> bool {
@@ -344,6 +353,7 @@ impl Areas {
             Some("agentstate") => self.agentstate,
             Some("browser") => self.browser,
             Some("messaging") => self.messaging,
+            Some("projects") => self.projects,
             _ => method == "db:init",
         }
     }
@@ -495,6 +505,7 @@ impl MainDb {
             Some(("mcp", op)) => crate::mcp::call(db, op, input).map_err(EndpointError::from),
             Some(("browser", op)) => crate::browser::call(db, op, input).map_err(EndpointError::from),
             Some(("messaging", op)) => crate::messaging::call(db, op, input).map_err(EndpointError::from),
+            Some(("projects", op)) => crate::projects::call(db, op, input).map_err(EndpointError::from),
             _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method {method}"), reason: None }),
         }
     }

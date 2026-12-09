@@ -10,10 +10,10 @@
 //!
 //! A Rust caller (the messaging crate) can call `messaging::call(db, "q", &json!({"op": "...", "args": [...]}))`.
 
-use crate::area_sql::{Mode, flag, int, opt, query, run_catalogue, s};
+use crate::area_sql::{Mode, delete_aggregate_history, delete_thread_attachments, flag, int, opt, query, run_catalogue, s};
 use crate::schema::{DbError, Result, now_iso, with_transaction};
 use crate::store::{CodeBotDb, EventInput};
-use rusqlite::{Connection, params, types::Value as Sql};
+use rusqlite::{params, types::Value as Sql};
 use serde_json::{Value, json};
 
 pub const METHODS: &[&str] = &[
@@ -129,28 +129,6 @@ fn texts(value: &Value, key: &str) -> Vec<String> {
 
 fn now_of(input: &Value) -> String {
     opt(input, "now").map_or_else(now_iso, str::to_string)
-}
-
-/// `deleteAggregateHistory` for one aggregate type.
-fn delete_aggregate_history(conn: &Connection, aggregate_type: &str, ids: &[String]) -> Result<()> {
-    for id in ids {
-        conn.execute(
-            "DELETE FROM orchestration_command_receipts WHERE command_id IN (
-               SELECT DISTINCT command_id FROM orchestration_events WHERE aggregate_type = ? AND aggregate_id = ?)",
-            params![aggregate_type, id],
-        )?;
-        conn.execute("DELETE FROM orchestration_events WHERE aggregate_type = ? AND aggregate_id = ?", params![aggregate_type, id])?;
-    }
-    Ok(())
-}
-
-/// `deleteThreadAttachments`.
-fn delete_thread_attachments(conn: &Connection, thread_id: &str) -> Result<()> {
-    conn.execute(
-        "DELETE FROM projection_attachments WHERE owner_kind = 'thread-message' AND owner_id >= ? AND owner_id < ?",
-        params![format!("{thread_id}:"), format!("{thread_id};")],
-    )?;
-    Ok(())
 }
 
 fn replace_allowed_roles(db: &CodeBotDb, input: &Value) -> Result<Value> {
