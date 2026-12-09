@@ -28228,5 +28228,2295 @@
     }
    }
   ]
+ },
+ {
+  "name": "hosted-site",
+  "steps": [
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op1",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op2",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op3",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/?"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op4",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/#"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op5",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/?a=1"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op6",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/#x"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op7",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/a"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op8",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/a/.."
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op9",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/./"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op10",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example//"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op11",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example:443/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op12",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example:8443/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op13",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://user@shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op14",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://@shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op15",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://:@shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op16",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://user:pw@shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op17",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "HTTPS://SHOP.CODEBOT.EXAMPLE/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op18",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "  https://shop.codebot.example/  "
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op19",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https:shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op20",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https:\\\\shop.codebot.example\\"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op21",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://%73hop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op22",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example./"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op23",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://sh\top.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op24",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://ｓhop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op25",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "Shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op26",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "http://shop.codebot.localhost:3000/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op27",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "http://shop.codebot.localhost:1023/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op28",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "http://shop.codebot.localhost:65535/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op29",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "http://shop.codebot.localhost:65536/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op30",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "http://shop.codebot.localhost:80/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op31",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "http://shop.codebot.localhost/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op32",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "http://shop.codebot.example:3000/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op33",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "http://other.codebot.localhost:3000/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op34",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "ftp://shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op35",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": null,
+       "url": "https://shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op36",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "not a url"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op37",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "xn--80ak6aa92e.codebot.example",
+       "url": "https://xn--80ak6aa92e.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op38",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "xn--a.codebot.example",
+       "url": "https://xn--a.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op39",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "xn--bcher-kva.codebot.example",
+       "url": "https://xn--bcher-kva.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op40",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "xn--bcher-kva.codebot.example",
+       "url": "https://bücher.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op41",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "bücher.codebot.example",
+       "url": "https://bücher.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op42",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "xn--bcher-kva.codebot.example",
+       "url": "https://XN--BCHER-KVA.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op43",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "a..codebot.example",
+       "url": "https://a..codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op44",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "-a.codebot.example",
+       "url": "https://-a.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op45",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "a_b.codebot.example",
+       "url": "https://a_b.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op46",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "a b.codebot.example",
+       "url": "https://a b.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op47",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "a%20b.codebot.example",
+       "url": "https://a%20b.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op48",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "codebot.example",
+       "url": "https://codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op49",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": ".codebot.example",
+       "url": "https://.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op50",
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "127.0.0.1",
+       "url": "https://127.0.0.1/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.activeEvents",
+    "params": {},
+    "result": []
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "orchestration_events": []
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "replace",
+       "status": "running",
+       "operationId": "op51",
+       "siteId": "s9",
+       "title": "  ",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "replace",
+       "status": "running",
+       "operationId": "op52",
+       "siteId": "s9",
+       "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "replace",
+       "status": "running",
+       "operationId": "op53",
+       "siteId": null,
+       "title": "T",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "replace",
+       "status": "running",
+       "operationId": "op54",
+       "siteId": "",
+       "title": "T",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op55",
+       "siteId": "s",
+       "title": "T",
+       "hostname": null,
+       "url": null
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op56",
+       "siteId": null,
+       "title": "T",
+       "hostname": null,
+       "url": null
+      }
+     }
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "replace",
+       "status": "running",
+       "operationId": "op57",
+       "siteId": "s9",
+       "title": "T",
+       "hostname": null,
+       "url": "https://shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "replace",
+       "status": "running",
+       "operationId": "op58",
+       "siteId": "s9",
+       "title": "T",
+       "hostname": null,
+       "url": null
+      }
+     }
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "nope",
+       "status": "running",
+       "operationId": "op59",
+       "siteId": "s9",
+       "title": "T",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "replace",
+       "status": "failed",
+       "operationId": "op60",
+       "siteId": "s9",
+       "title": "T",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "replace",
+       "status": "running",
+       "operationId": "op61",
+       "siteId": "s9",
+       "title": "T",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/",
+       "extra": {
+        "deep": [
+         1,
+         2
+        ]
+       }
+      }
+     }
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "replace",
+       "status": "running",
+       "operationId": "op62",
+       "siteId": "s9",
+       "title": "T",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordActive",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": 5,
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "replace",
+       "status": "running",
+       "operationId": "op63",
+       "siteId": "s9",
+       "title": "T",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      }
+     }
+    },
+    "result": {
+     "error": "The active hosted site event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.activeEvents",
+    "params": {},
+    "result": [
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "publish",
+       "status": "running",
+       "operationId": "op56",
+       "siteId": null,
+       "title": "T",
+       "hostname": null,
+       "url": null
+      }
+     },
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "replace",
+       "status": "running",
+       "operationId": "op58",
+       "siteId": "s9",
+       "title": "T",
+       "hostname": null,
+       "url": null
+      }
+     },
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "createdAt": "2026-09-05T06:00:00.000Z",
+      "event": {
+       "action": "replace",
+       "status": "running",
+       "operationId": "op61",
+       "siteId": "s9",
+       "title": "T",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      }
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.deleteActive",
+    "params": {
+     "agentId": "a1",
+     "operationId": "op1"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "hosted-site-active:a1:op56",
+       "aggregate_type": "hosted-site-operation",
+       "aggregate_id": "a1",
+       "event_type": "hosted-site.active",
+       "occurred_at": null,
+       "payload_json": "{\"agentId\":\"a1\",\"threadId\":\"th1\",\"turnId\":\"t1\",\"createdAt\":\"2026-09-05T06:00:00.000Z\",\"event\":{\"action\":\"publish\",\"status\":\"running\",\"operationId\":\"op56\",\"siteId\":null,\"title\":\"T\",\"hostname\":null,\"url\":null}}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "hosted-site-active:a1:op58",
+       "aggregate_type": "hosted-site-operation",
+       "aggregate_id": "a1",
+       "event_type": "hosted-site.active",
+       "occurred_at": null,
+       "payload_json": "{\"agentId\":\"a1\",\"threadId\":\"th1\",\"turnId\":\"t1\",\"createdAt\":\"2026-09-05T06:00:00.000Z\",\"event\":{\"action\":\"replace\",\"status\":\"running\",\"operationId\":\"op58\",\"siteId\":\"s9\",\"title\":\"T\",\"hostname\":null,\"url\":null}}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "hosted-site-active:a1:op61",
+       "aggregate_type": "hosted-site-operation",
+       "aggregate_id": "a1",
+       "event_type": "hosted-site.active",
+       "occurred_at": null,
+       "payload_json": "{\"agentId\":\"a1\",\"threadId\":\"th1\",\"turnId\":\"t1\",\"createdAt\":\"2026-09-05T06:00:00.000Z\",\"event\":{\"action\":\"replace\",\"status\":\"running\",\"operationId\":\"op61\",\"siteId\":\"s9\",\"title\":\"T\",\"hostname\":\"shop.codebot.example\",\"url\":\"https://shop.codebot.example/\",\"extra\":{\"deep\":[1,2]}}}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "hosted-site-active:a1:op56",
+       "first_sequence": 1,
+       "last_sequence": 1,
+       "result_json": "null"
+      },
+      {
+       "command_id": "hosted-site-active:a1:op58",
+       "first_sequence": 2,
+       "last_sequence": 2,
+       "result_json": "null"
+      },
+      {
+       "command_id": "hosted-site-active:a1:op61",
+       "first_sequence": 3,
+       "last_sequence": 3,
+       "result_json": "null"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordPending",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p1",
+      "action": "publish",
+      "status": "succeeded",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p1:succeeded",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     }
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordPending",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p2",
+      "action": "publish",
+      "status": "failed",
+      "details": {
+       "siteId": null,
+       "title": "Shop",
+       "hostname": null,
+       "url": null
+      },
+      "markerCommandId": "hosted-site-event:a1:p2:failed",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     }
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordPending",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p3",
+      "action": "publish",
+      "status": "failed",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p3:failed",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     }
+    },
+    "result": {
+     "error": "The pending hosted site terminal event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordPending",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p4",
+      "action": "delete",
+      "status": "interrupted",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p4:interrupted",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     }
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordPending",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p5",
+      "action": "publish",
+      "status": "running",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p5:running",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     }
+    },
+    "result": {
+     "error": "The pending hosted site terminal event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordPending",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p6",
+      "action": "publish",
+      "status": "succeeded",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      },
+      "markerCommandId": "wrong",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     }
+    },
+    "result": {
+     "error": "The pending hosted site terminal event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordPending",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p7",
+      "action": "publish",
+      "status": "succeeded",
+      "details": {
+       "siteId": "s1",
+       "title": "",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p7:succeeded",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     }
+    },
+    "result": {
+     "error": "The pending hosted site terminal event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordPending",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p8",
+      "action": "publish",
+      "status": "succeeded",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://bad.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p8:succeeded",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     }
+    },
+    "result": {
+     "error": "The pending hosted site terminal event is invalid."
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordPending",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p9",
+      "action": "replace",
+      "status": "cancelled",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/",
+       "extraKey": true
+      },
+      "markerCommandId": "hosted-site-event:a1:p9:cancelled",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     }
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordPending",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p11",
+      "action": "publish",
+      "status": "succeeded",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "http://shop.codebot.localhost:4000/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p11:succeeded",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     }
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.recordPending",
+    "params": {
+     "event": {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p12",
+      "action": "publish",
+      "status": "succeeded",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "xn--80ak6aa92e.codebot.example",
+       "url": "https://xn--80ak6aa92e.codebot.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p12:succeeded",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     }
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.pendingEvents",
+    "params": {},
+    "result": [
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p1",
+      "action": "publish",
+      "status": "succeeded",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p1:succeeded",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     },
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p2",
+      "action": "publish",
+      "status": "failed",
+      "details": {
+       "siteId": null,
+       "title": "Shop",
+       "hostname": null,
+       "url": null
+      },
+      "markerCommandId": "hosted-site-event:a1:p2:failed",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     },
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p4",
+      "action": "delete",
+      "status": "interrupted",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p4:interrupted",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     },
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p9",
+      "action": "replace",
+      "status": "cancelled",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p9:cancelled",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     },
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p11",
+      "action": "publish",
+      "status": "succeeded",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "http://shop.codebot.localhost:4000/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p11:succeeded",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     },
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p12",
+      "action": "publish",
+      "status": "succeeded",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "xn--80ak6aa92e.codebot.example",
+       "url": "https://xn--80ak6aa92e.codebot.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p12:succeeded",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     }
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO orchestration_command_receipts (command_id, first_sequence, last_sequence, result_json, accepted_at) VALUES (?, 1, 1, 'null', '2026-09-05T06:00:00.000Z')",
+    "params": [
+     "hosted-site-event:a1:p1:succeeded"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.pendingEvents",
+    "params": {},
+    "result": [
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p2",
+      "action": "publish",
+      "status": "failed",
+      "details": {
+       "siteId": null,
+       "title": "Shop",
+       "hostname": null,
+       "url": null
+      },
+      "markerCommandId": "hosted-site-event:a1:p2:failed",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     },
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p4",
+      "action": "delete",
+      "status": "interrupted",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p4:interrupted",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     },
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p9",
+      "action": "replace",
+      "status": "cancelled",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p9:cancelled",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     },
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p11",
+      "action": "publish",
+      "status": "succeeded",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "http://shop.codebot.localhost:4000/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p11:succeeded",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     },
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p12",
+      "action": "publish",
+      "status": "succeeded",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "xn--80ak6aa92e.codebot.example",
+       "url": "https://xn--80ak6aa92e.codebot.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p12:succeeded",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     }
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.deletePending",
+    "params": {
+     "agentId": "a1",
+     "operationId": "p3",
+     "status": "failed"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.hosted.pendingEvents",
+    "params": {},
+    "result": [
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p2",
+      "action": "publish",
+      "status": "failed",
+      "details": {
+       "siteId": null,
+       "title": "Shop",
+       "hostname": null,
+       "url": null
+      },
+      "markerCommandId": "hosted-site-event:a1:p2:failed",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     },
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p4",
+      "action": "delete",
+      "status": "interrupted",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p4:interrupted",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     },
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p9",
+      "action": "replace",
+      "status": "cancelled",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "https://shop.codebot.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p9:cancelled",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     },
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p11",
+      "action": "publish",
+      "status": "succeeded",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "shop.codebot.example",
+       "url": "http://shop.codebot.localhost:4000/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p11:succeeded",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     },
+     {
+      "agentId": "a1",
+      "threadId": "th1",
+      "turnId": "t1",
+      "operationId": "p12",
+      "action": "publish",
+      "status": "succeeded",
+      "details": {
+       "siteId": "s1",
+       "title": "Shop",
+       "hostname": "xn--80ak6aa92e.codebot.example",
+       "url": "https://xn--80ak6aa92e.codebot.example/"
+      },
+      "markerCommandId": "hosted-site-event:a1:p12:succeeded",
+      "createdAt": "2026-09-05T06:10:00.000Z"
+     }
+    ]
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "hosted-site-active:a1:op56",
+       "aggregate_type": "hosted-site-operation",
+       "aggregate_id": "a1",
+       "event_type": "hosted-site.active",
+       "occurred_at": null,
+       "payload_json": "{\"agentId\":\"a1\",\"threadId\":\"th1\",\"turnId\":\"t1\",\"createdAt\":\"2026-09-05T06:00:00.000Z\",\"event\":{\"action\":\"publish\",\"status\":\"running\",\"operationId\":\"op56\",\"siteId\":null,\"title\":\"T\",\"hostname\":null,\"url\":null}}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "hosted-site-active:a1:op58",
+       "aggregate_type": "hosted-site-operation",
+       "aggregate_id": "a1",
+       "event_type": "hosted-site.active",
+       "occurred_at": null,
+       "payload_json": "{\"agentId\":\"a1\",\"threadId\":\"th1\",\"turnId\":\"t1\",\"createdAt\":\"2026-09-05T06:00:00.000Z\",\"event\":{\"action\":\"replace\",\"status\":\"running\",\"operationId\":\"op58\",\"siteId\":\"s9\",\"title\":\"T\",\"hostname\":null,\"url\":null}}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "hosted-site-active:a1:op61",
+       "aggregate_type": "hosted-site-operation",
+       "aggregate_id": "a1",
+       "event_type": "hosted-site.active",
+       "occurred_at": null,
+       "payload_json": "{\"agentId\":\"a1\",\"threadId\":\"th1\",\"turnId\":\"t1\",\"createdAt\":\"2026-09-05T06:00:00.000Z\",\"event\":{\"action\":\"replace\",\"status\":\"running\",\"operationId\":\"op61\",\"siteId\":\"s9\",\"title\":\"T\",\"hostname\":\"shop.codebot.example\",\"url\":\"https://shop.codebot.example/\",\"extra\":{\"deep\":[1,2]}}}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "hosted-site-terminal-pending:a1:p1:succeeded",
+       "aggregate_type": "hosted-site-terminal",
+       "aggregate_id": "a1",
+       "event_type": "hosted-site.terminal-pending",
+       "occurred_at": null,
+       "payload_json": "{\"agentId\":\"a1\",\"threadId\":\"th1\",\"turnId\":\"t1\",\"operationId\":\"p1\",\"action\":\"publish\",\"status\":\"succeeded\",\"details\":{\"siteId\":\"s1\",\"title\":\"Shop\",\"hostname\":\"shop.codebot.example\",\"url\":\"https://shop.codebot.example/\"},\"markerCommandId\":\"hosted-site-event:a1:p1:succeeded\",\"createdAt\":\"2026-09-05T06:10:00.000Z\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "hosted-site-terminal-pending:a1:p2:failed",
+       "aggregate_type": "hosted-site-terminal",
+       "aggregate_id": "a1",
+       "event_type": "hosted-site.terminal-pending",
+       "occurred_at": null,
+       "payload_json": "{\"agentId\":\"a1\",\"threadId\":\"th1\",\"turnId\":\"t1\",\"operationId\":\"p2\",\"action\":\"publish\",\"status\":\"failed\",\"details\":{\"siteId\":null,\"title\":\"Shop\",\"hostname\":null,\"url\":null},\"markerCommandId\":\"hosted-site-event:a1:p2:failed\",\"createdAt\":\"2026-09-05T06:10:00.000Z\"}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "hosted-site-terminal-pending:a1:p4:interrupted",
+       "aggregate_type": "hosted-site-terminal",
+       "aggregate_id": "a1",
+       "event_type": "hosted-site.terminal-pending",
+       "occurred_at": null,
+       "payload_json": "{\"agentId\":\"a1\",\"threadId\":\"th1\",\"turnId\":\"t1\",\"operationId\":\"p4\",\"action\":\"delete\",\"status\":\"interrupted\",\"details\":{\"siteId\":\"s1\",\"title\":\"Shop\",\"hostname\":\"shop.codebot.example\",\"url\":\"https://shop.codebot.example/\"},\"markerCommandId\":\"hosted-site-event:a1:p4:interrupted\",\"createdAt\":\"2026-09-05T06:10:00.000Z\"}"
+      },
+      {
+       "sequence": 7,
+       "command_id": "hosted-site-terminal-pending:a1:p9:cancelled",
+       "aggregate_type": "hosted-site-terminal",
+       "aggregate_id": "a1",
+       "event_type": "hosted-site.terminal-pending",
+       "occurred_at": null,
+       "payload_json": "{\"agentId\":\"a1\",\"threadId\":\"th1\",\"turnId\":\"t1\",\"operationId\":\"p9\",\"action\":\"replace\",\"status\":\"cancelled\",\"details\":{\"siteId\":\"s1\",\"title\":\"Shop\",\"hostname\":\"shop.codebot.example\",\"url\":\"https://shop.codebot.example/\",\"extraKey\":true},\"markerCommandId\":\"hosted-site-event:a1:p9:cancelled\",\"createdAt\":\"2026-09-05T06:10:00.000Z\"}"
+      },
+      {
+       "sequence": 8,
+       "command_id": "hosted-site-terminal-pending:a1:p11:succeeded",
+       "aggregate_type": "hosted-site-terminal",
+       "aggregate_id": "a1",
+       "event_type": "hosted-site.terminal-pending",
+       "occurred_at": null,
+       "payload_json": "{\"agentId\":\"a1\",\"threadId\":\"th1\",\"turnId\":\"t1\",\"operationId\":\"p11\",\"action\":\"publish\",\"status\":\"succeeded\",\"details\":{\"siteId\":\"s1\",\"title\":\"Shop\",\"hostname\":\"shop.codebot.example\",\"url\":\"http://shop.codebot.localhost:4000/\"},\"markerCommandId\":\"hosted-site-event:a1:p11:succeeded\",\"createdAt\":\"2026-09-05T06:10:00.000Z\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "hosted-site-terminal-pending:a1:p12:succeeded",
+       "aggregate_type": "hosted-site-terminal",
+       "aggregate_id": "a1",
+       "event_type": "hosted-site.terminal-pending",
+       "occurred_at": null,
+       "payload_json": "{\"agentId\":\"a1\",\"threadId\":\"th1\",\"turnId\":\"t1\",\"operationId\":\"p12\",\"action\":\"publish\",\"status\":\"succeeded\",\"details\":{\"siteId\":\"s1\",\"title\":\"Shop\",\"hostname\":\"xn--80ak6aa92e.codebot.example\",\"url\":\"https://xn--80ak6aa92e.codebot.example/\"},\"markerCommandId\":\"hosted-site-event:a1:p12:succeeded\",\"createdAt\":\"2026-09-05T06:10:00.000Z\"}"
+      }
+     ]
+    }
+   }
+  ]
  }
 ]

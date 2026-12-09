@@ -209,6 +209,11 @@ fn provider_history_matches_typescript() {
 }
 
 #[test]
+fn hosted_site_events_match_typescript() {
+    run("hosted-site");
+}
+
+#[test]
 fn memory_search_and_paging_match_typescript() {
     run("memory");
 }

@@ -11,6 +11,7 @@ pub mod backup;
 pub mod conversation_queries;
 pub mod conversation_writer;
 pub mod endpoints;
+pub mod hosted_site;
 pub mod host;
 pub mod mailbox_projection;
 pub mod memory;

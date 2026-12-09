@@ -2453,6 +2453,179 @@ async function providerHistoryScenario(): Promise<Scenario> {
   }
 }
 
+async function hostedSiteScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const recorder = new Recorder(database);
+    const at = (time: string) => `2026-09-05T${time}.000Z`;
+    vi.setSystemTime(new Date(at("06:00:00")));
+    const host = "shop.codebot.example";
+    const urls: [string, string | null][] = [
+      [`https://${host}/`, host],
+      [`https://${host}`, host],
+      [`https://${host}/?`, host],
+      [`https://${host}/#`, host],
+      [`https://${host}/?a=1`, host],
+      [`https://${host}/#x`, host],
+      [`https://${host}/a`, host],
+      [`https://${host}/a/..`, host],
+      [`https://${host}/./`, host],
+      [`https://${host}//`, host],
+      [`https://${host}:443/`, host],
+      [`https://${host}:8443/`, host],
+      [`https://user@${host}/`, host],
+      [`https://@${host}/`, host],
+      [`https://:@${host}/`, host],
+      [`https://user:pw@${host}/`, host],
+      [`HTTPS://SHOP.CODEBOT.EXAMPLE/`, host],
+      [`  https://${host}/  `, host],
+      [`https:${host}/`, host],
+      [`https:\\\\${host}\\`, host],
+      [`https://%73hop.codebot.example/`, host],
+      [`https://shop.codebot.example./`, host],
+      [`https://sh\top.codebot.example/`, host],
+      [`https://\uff53hop.codebot.example/`, host],
+      [`https://shop.codebot.example/`, "Shop.codebot.example"],
+      [`http://shop.codebot.localhost:3000/`, host],
+      [`http://shop.codebot.localhost:1023/`, host],
+      [`http://shop.codebot.localhost:65535/`, host],
+      [`http://shop.codebot.localhost:65536/`, host],
+      [`http://shop.codebot.localhost:80/`, host],
+      [`http://shop.codebot.localhost/`, host],
+      [`http://shop.codebot.example:3000/`, host],
+      [`http://other.codebot.localhost:3000/`, host],
+      [`ftp://${host}/`, host],
+      [`https://${host}/`, null],
+      [`not a url`, host],
+      [`https://xn--80ak6aa92e.codebot.example/`, "xn--80ak6aa92e.codebot.example"],
+      [`https://xn--a.codebot.example/`, "xn--a.codebot.example"],
+      [`https://xn--bcher-kva.codebot.example/`, "xn--bcher-kva.codebot.example"],
+      [`https://b\u00fccher.codebot.example/`, "xn--bcher-kva.codebot.example"],
+      [`https://b\u00fccher.codebot.example/`, "b\u00fccher.codebot.example"],
+      [`https://XN--BCHER-KVA.codebot.example/`, "xn--bcher-kva.codebot.example"],
+      [`https://a..codebot.example/`, "a..codebot.example"],
+      [`https://-a.codebot.example/`, "-a.codebot.example"],
+      [`https://a_b.codebot.example/`, "a_b.codebot.example"],
+      [`https://a b.codebot.example/`, "a b.codebot.example"],
+      [`https://a%20b.codebot.example/`, "a%20b.codebot.example"],
+      [`https://codebot.example/`, "codebot.example"],
+      [`https://.codebot.example/`, ".codebot.example"],
+      [`https://127.0.0.1/`, "127.0.0.1"],
+    ];
+    const key = (n: number) => `op${n}`;
+    const base = { agentId: "a1", threadId: "th1", turnId: "t1", createdAt: at("06:00:00") };
+    let n = 0;
+    for (const [url, hostname] of urls) {
+      n += 1;
+      const event = {
+        ...base,
+        event: { action: "publish", status: "running", operationId: key(n), siteId: "s1", title: "Shop", hostname, url },
+      };
+      const params = { event };
+      recorder.call("db:threads.hosted.recordActive", params, () => {
+        database.recordActiveHostedSiteConversationEvent(event as never);
+        return null;
+      });
+    }
+    recorder.call("db:threads.hosted.activeEvents", {}, () => database.activeHostedSiteConversationEvents());
+    recorder.dump({
+      orchestration_events:
+        "SELECT sequence, command_id, aggregate_type, aggregate_id, event_type, CASE WHEN aggregate_type = 'thread' THEN occurred_at END AS occurred_at, payload_json FROM orchestration_events ORDER BY sequence",
+    });
+    const active = (extra: Record<string, unknown>, top: Record<string, unknown> = {}) => ({
+      ...base,
+      ...top,
+      event: { action: "replace", status: "running", operationId: "x1", siteId: "s9", title: "T", hostname: host, url: `https://${host}/`, ...extra },
+    });
+    for (const event of [
+      active({ title: "  " }),
+      active({ title: "x".repeat(121) }),
+      active({ siteId: null }),
+      active({ siteId: "" }),
+      active({ action: "publish", siteId: "s", hostname: null, url: null }),
+      active({ action: "publish", siteId: null, hostname: null, url: null }),
+      active({ hostname: null, url: `https://${host}/` }),
+      active({ hostname: null, url: null }),
+      active({ action: "nope" }),
+      active({ status: "failed" }),
+      active({ extra: { deep: [1, 2] } }),
+      active({}, { threadId: "" }),
+      active({}, { turnId: 5 }),
+    ]) {
+      n += 1;
+      const wired = { ...event, event: { ...event.event, operationId: key(n) } };
+      recorder.call("db:threads.hosted.recordActive", { event: wired }, () => {
+        database.recordActiveHostedSiteConversationEvent(wired as never);
+        return null;
+      });
+    }
+    recorder.call("db:threads.hosted.activeEvents", {}, () => database.activeHostedSiteConversationEvents());
+    recorder.callEffect("db:threads.hosted.deleteActive", { agentId: "a1", operationId: key(1) }, () =>
+      database.deleteActiveHostedSiteConversationEvent("a1", key(1)),
+    );
+    recorder.dump({
+      orchestration_events:
+        "SELECT sequence, command_id, aggregate_type, aggregate_id, event_type, CASE WHEN aggregate_type = 'thread' THEN occurred_at END AS occurred_at, payload_json FROM orchestration_events ORDER BY sequence",
+      orchestration_command_receipts:
+        "SELECT command_id, first_sequence, last_sequence, result_json FROM orchestration_command_receipts ORDER BY command_id",
+    });
+
+    const pending = (extra: Record<string, unknown> = {}, details: Record<string, unknown> = {}) => {
+      const status = (extra.status as string | undefined) ?? "succeeded";
+      const operationId = (extra.operationId as string | undefined) ?? "p1";
+      return {
+        agentId: "a1",
+        threadId: "th1",
+        turnId: "t1",
+        operationId,
+        action: "publish",
+        status,
+        details: { siteId: "s1", title: "Shop", hostname: host, url: `https://${host}/`, ...details },
+        markerCommandId: `hosted-site-event:a1:${operationId}:${status}`,
+        createdAt: at("06:10:00"),
+        ...extra,
+      };
+    };
+    for (const event of [
+      pending(),
+      pending({ operationId: "p2", status: "failed", action: "publish" }, { siteId: null, hostname: null, url: null }),
+      pending({ operationId: "p3", status: "failed" }),
+      pending({ operationId: "p4", status: "interrupted", action: "delete" }),
+      pending({ operationId: "p5", status: "running" }),
+      pending({ operationId: "p6", markerCommandId: "wrong" }),
+      pending({ operationId: "p7" }, { title: "" }),
+      pending({ operationId: "p8" }, { url: "https://bad.example/" }),
+      pending({ operationId: "p9", status: "cancelled", action: "replace" }, { extraKey: true }),
+      pending({ operationId: "p11" }, { url: `http://shop.codebot.localhost:4000/` }),
+      pending({ operationId: "p12" }, { hostname: "xn--80ak6aa92e.codebot.example", url: "https://xn--80ak6aa92e.codebot.example/" }),
+    ]) {
+      recorder.call("db:threads.hosted.recordPending", { event }, () => {
+        database.recordPendingHostedSiteTerminalEvent(event as never);
+        return null;
+      });
+    }
+    recorder.call("db:threads.hosted.pendingEvents", {}, () => database.pendingHostedSiteTerminalEvents());
+    recorder.sql(
+      "INSERT INTO orchestration_command_receipts (command_id, first_sequence, last_sequence, result_json, accepted_at) VALUES (?, 1, 1, 'null', '2026-09-05T06:00:00.000Z')",
+      "hosted-site-event:a1:p1:succeeded",
+    );
+    recorder.call("db:threads.hosted.pendingEvents", {}, () => database.pendingHostedSiteTerminalEvents());
+    recorder.callEffect("db:threads.hosted.deletePending", { agentId: "a1", operationId: "p3", status: "failed" }, () =>
+      database.deletePendingHostedSiteTerminalEvent("a1", "p3", "failed"),
+    );
+    recorder.call("db:threads.hosted.pendingEvents", {}, () => database.pendingHostedSiteTerminalEvents());
+    recorder.dump({
+      orchestration_events:
+        "SELECT sequence, command_id, aggregate_type, aggregate_id, event_type, CASE WHEN aggregate_type = 'thread' THEN occurred_at END AS occurred_at, payload_json FROM orchestration_events ORDER BY sequence",
+    });
+    return { name: "hosted-site", steps: recorder.steps };
+  } finally {
+    vi.useRealTimers();
+    close();
+  }
+}
+
 async function build(): Promise<Scenario[]> {
   return [
     await memoryScenario(),
@@ -2466,6 +2639,7 @@ async function build(): Promise<Scenario[]> {
     await queriesScenario(),
     await mailboxScenario(),
     await providerHistoryScenario(),
+    await hostedSiteScenario(),
   ];
 }
 

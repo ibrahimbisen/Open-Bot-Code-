@@ -28,6 +28,8 @@ uuid = { version = "1", features = ["v4"] }
 # preserve_order: stored JSON keeps the key order JSON.stringify gave; float_roundtrip: JSON.parse rounds numbers exactly.
 serde_json = { version = "1", features = ["raw_value", "preserve_order", "float_roundtrip"] }
 regex = "1"
+# WHATWG URL parsing for the hosted site event check (same version as Cargo.lock: 2.5.x).
+url = "2.5"
 
 [dev-dependencies]
 tempfile = "3"

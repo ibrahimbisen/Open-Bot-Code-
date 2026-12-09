@@ -89,6 +89,12 @@ pub const METHODS: &[&str] = &[
     "db:threads.providerHistory.compactImportedItems",
     "db:threads.providerHistory.dropCompactedItems",
     "db:threads.providerHistory.importMessages",
+    "db:threads.hosted.recordPending",
+    "db:threads.hosted.pendingEvents",
+    "db:threads.hosted.deletePending",
+    "db:threads.hosted.recordActive",
+    "db:threads.hosted.deleteActive",
+    "db:threads.hosted.activeEvents",
     "db:threads.replay.rebuild",
     "db:threads.mailbox.replace",
     "db:threads.mailbox.apply",
@@ -778,6 +784,26 @@ fn threads_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             to_json(&summaries.latest(&p.thread_id)?)
         }
         other if other.starts_with("providerHistory.") => provider_history_call(db, other, input),
+        "hosted.recordPending" => {
+            crate::hosted_site::record_pending(db, input.get("event").unwrap_or(&Value::Null))?;
+            Ok(Value::Null)
+        }
+        "hosted.recordActive" => {
+            crate::hosted_site::record_active(db, input.get("event").unwrap_or(&Value::Null))?;
+            Ok(Value::Null)
+        }
+        "hosted.pendingEvents" => Ok(crate::hosted_site::pending_events(db.connection())?),
+        "hosted.activeEvents" => Ok(crate::hosted_site::active_events(db.connection())?),
+        "hosted.deletePending" => {
+            let t = |k: &str| input.get(k).and_then(Value::as_str).unwrap_or("");
+            db.delete_events_and_receipt(&format!("hosted-site-terminal-pending:{}:{}:{}", t("agentId"), t("operationId"), t("status")))?;
+            Ok(Value::Null)
+        }
+        "hosted.deleteActive" => {
+            let t = |k: &str| input.get(k).and_then(Value::as_str).unwrap_or("");
+            db.delete_events_and_receipt(&format!("hosted-site-active:{}:{}", t("agentId"), t("operationId")))?;
+            Ok(Value::Null)
+        }
         "mailbox.replace" => to_json(&crate::mailbox_projection::replace_mailbox_state(db, input)?),
         "mailbox.apply" => to_json(&crate::mailbox_projection::apply_mailbox_changes(db, input)?),
         "mailbox.pendingFileDeletions" => Ok(crate::mailbox_projection::pending_file_deletions(db.connection())?),
