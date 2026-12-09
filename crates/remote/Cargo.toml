@@ -29,8 +29,12 @@ rand = "0.9"
 base64 = "0.22"
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 
-# PNG to JPEG for Computer Use screenshots (replaces Electron nativeImage). Only the two codecs, no rayon/exr/etc.
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+# PNG to JPEG for Computer Use screenshots (replaces Electron nativeImage). `image` decodes the PNG (and the tests decode the JPEG);
+# `jpeg-encoder` writes the JPEG with 4:2:0 chroma like Chromium (the `image` JPEG encoder is 4:4:4 only).
+image = { version = "0.25", default-features = false, features = ["png"] }
+jpeg-encoder = { version = "0.7", default-features = false, features = ["std"] }
 
 [dev-dependencies]
+# tests decode the JPEG output
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 tempfile = "3"

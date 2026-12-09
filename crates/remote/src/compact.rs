@@ -1,12 +1,13 @@
 //! Port of `compactScreenshot` in `src/main/agent-image-fit.ts` (used by the action tap): a PNG screenshot becomes a JPEG
 //! at quality 85, same size in pixels (no resize), and only when the JPEG is non-empty and smaller than the PNG.
-//! TS used Electron `nativeImage` (`createFromBuffer`, `toJPEG(85)`); here the `image` crate does PNG decode and JPEG encode.
-//! JPEG bytes are NOT equal to libjpeg's (different encoder); the rules and the structure (size in pixels, decodes) are.
+//! TS used Electron `nativeImage` (`createFromBuffer`, `toJPEG(85)`); here the `image` crate does PNG decode and `jpeg-encoder`
+//! does the JPEG encode: quality 85, 4:2:0 chroma (2x2 luma sampling, as Chromium's libjpeg-turbo / Skia), baseline, standard Huffman tables.
+//! JPEG bytes are NOT equal to libjpeg's (different encoder); the rules and the structure (size in pixels, decodes, size within about 10%) are.
 //! The 262,144 base64 character threshold lives in the tap (`tap.rs`), as in TS.
 
 use crate::tap::Compactor;
-use image::codecs::jpeg::JpegEncoder;
 use image::{DynamicImage, ImageDecoder, ImageReader, Limits};
+use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
 use std::io::Cursor;
 
 pub const SCREENSHOT_JPEG_QUALITY: u8 = 85;
@@ -62,8 +63,8 @@ fn encode_jpeg(png: &[u8]) -> Option<Vec<u8>> {
     }
     let rgb = DynamicImage::ImageRgba8(rgba).to_rgb8();
     let mut out = Vec::new();
-    // Known difference: libjpeg in Chromium downsamples chroma 4:2:0; the `image` encoder is 4:4:4 only (no setting), so the
-    // JPEG is up to about 2.2 times bigger on noisy images (measured on the recorded noise case), same pixels and quality.
-    JpegEncoder::new_with_quality(&mut out, SCREENSHOT_JPEG_QUALITY).encode_image(&DynamicImage::ImageRgb8(rgb)).ok()?;
+    let mut encoder = Encoder::new(&mut out, SCREENSHOT_JPEG_QUALITY);
+    encoder.set_sampling_factor(SamplingFactor::F_2_2); // 4:2:0, explicit (the crate default switches to 4:4:4 from quality 90)
+    encoder.encode(rgb.as_raw(), u16::try_from(width).ok()?, u16::try_from(height).ok()?, ColorType::Rgb).ok()?;
     Some(out)
 }

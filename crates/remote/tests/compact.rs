@@ -1,7 +1,7 @@
 //! `ImageCompactor` against what the real TS `compactScreenshot` (Electron `nativeImage`, JPEG quality 85) did on the same PNGs
 //! (tests/golden/record-compact.mjs, recorded in Electron 45; the PNGs are synthetic, see tests/fixtures/png).
-//! JPEG bytes are NOT equal (libjpeg vs the `image` crate): compared are null / not null, width and height, that the JPEG
-//! decodes, the mean colour (alpha handling), and the size ratio (0.5 to 2.5: the `image` encoder is 4:4:4 only, libjpeg 4:2:0). The rest of the tap answer is compared byte for byte.
+//! JPEG bytes are NOT equal (libjpeg vs the `jpeg-encoder` crate): compared are null / not null, width and height, that the JPEG
+//! decodes, the mean colour (alpha handling), and the size ratio (0.7 to 1.4; measured 0.89 to 1.16, both 4:2:0 at quality 85, the TS side may use other Huffman tables). The rest of the tap answer is compared byte for byte.
 
 use codebot_remote::compact::compact_screenshot;
 use codebot_remote::tap::{Compactor, Connection, TapShared};
@@ -61,7 +61,7 @@ fn same_decisions_and_structure_as_the_recorded_electron_results() {
             assert!(diff < 3.0, "{name}: channel {c} mean {} vs TS {} (alpha / colour handling)", got_mean[c], want_mean[c]);
         }
         let ratio = jpeg.len() as f64 / want["bytes"].as_u64().unwrap() as f64;
-        assert!((0.5..=2.5).contains(&ratio), "{name}: size {} vs TS {} (ratio {ratio:.2})", jpeg.len(), want["bytes"]);
+        assert!((0.7..=1.4).contains(&ratio), "{name}: size {} vs TS {} (ratio {ratio:.2})", jpeg.len(), want["bytes"]);
     }
     assert!(some >= 6 && none >= 6, "recorded set shrank: {some} jpeg / {none} none");
 }
@@ -109,7 +109,7 @@ fn tap_answer_matches_the_ts_tap_with_the_real_compactor() {
                 assert_eq!(u64::from(decoded.width()), jpeg["decodedSize"]["width"].as_u64().unwrap());
                 assert_eq!(u64::from(decoded.height()), jpeg["decodedSize"]["height"].as_u64().unwrap());
                 let ratio = bytes.len() as f64 / jpeg["bytes"].as_u64().unwrap() as f64;
-                assert!((0.5..=2.5).contains(&ratio), "{name}: ratio {ratio}");
+                assert!((0.7..=1.4).contains(&ratio), "{name}: ratio {ratio}");
                 item["data"] = Value::String("<jpeg>".into());
             }
             None => {
