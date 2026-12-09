@@ -370,8 +370,16 @@ export class RustRuntime {
       skillInput?: unknown;
       browsing?: readonly unknown[];
     }): Promise<string> =>
-      this.#call("memory.memoryReviewPrompt", { ...input, skillInput: input.skillInput ?? null, browsing: input.browsing ?? [] }),
-    acceptedSuggestion: <R = unknown>(suggestion: unknown, skills: readonly unknown[], canCreate: boolean): Promise<R | null> =>
+      this.#call("memory.memoryReviewPrompt", {
+        ...input,
+        skillInput: input.skillInput ?? null,
+        browsing: input.browsing ?? [],
+      }),
+    acceptedSuggestion: <R = unknown>(
+      suggestion: unknown,
+      skills: readonly unknown[],
+      canCreate: boolean,
+    ): Promise<R | null> =>
       this.#call("memory.acceptedSuggestion", { suggestion: suggestion ?? null, skills, canCreate }),
     chatTranscript: <R = unknown>(agentName: string, messages: readonly unknown[], budget?: number): Promise<R> =>
       this.#call("memory.chatTranscript", { agentName, messages, budget: budget ?? null }),
