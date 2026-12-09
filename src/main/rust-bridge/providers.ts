@@ -5,8 +5,10 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { Effect } from "effect";
-import type { AgentSessionSettingsSnapshot, AgentSessionSettingValue } from "@codebot/contracts/ipc";
-import { type AcpProviderOptions, AcpAgentClient, isDynamicToolNamespace } from "../../backend/acp-client";
+import { sourceText } from "@codebot/i18n/source";
+import { redactText } from "@codebot/logging";
+import type { AgentSessionSettingsSnapshot, AgentSessionSettingValue, McpServerConfig } from "@codebot/contracts/ipc";
+import { type AcpHistoryPersistence, type AcpProviderOptions, AcpAgentClient, isDynamicToolNamespace } from "../../backend/acp-client";
 import { withCatalogTools, withChannelTools } from "../../backend/agent/tool-catalog";
 import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "../../backend/local-mcp-bridge";
 import { PendingServerRequests } from "../../backend/pending-server-requests";
@@ -16,10 +18,11 @@ import type { InProcessAgent, InProcessHooks } from "../../backend/acp-connectio
 import type { TurnContext } from "../../backend/agent/turn-context";
 import type { AgentClient, AgentProvider, DiagnosticOrigin } from "../../backend/agent-client";
 import { runCauseEffect } from "../../backend/effect-boundary";
-import { acpMcpServers, agentMcpServers, computerUseParam, mcpAgentParam, usableMcpServers } from "../../backend/mcp-provider-shapes";
+import { acpMcpServerName, acpMcpServers, agentMcpServers, computerUseParam, mcpAgentParam, usableMcpServers } from "../../backend/mcp-provider-shapes";
 import { type AgentCliInfo, cliPathEnvironment, cliSpawnTarget } from "../../backend/cli";
 import { createProviderTemp } from "../../backend/provider-temp";
 import type { ProviderHistoryConsumer, ProviderHistoryFragment, ProviderHistoryRequest } from "../../backend/provider-history";
+import type { AcpFlavor } from "../../backend/acp-flavor";
 import type { ThreadItem } from "../../backend/protocol";
 import {
   AgentProcessExitError,
@@ -720,6 +723,21 @@ export interface RustAcpFacadeOptions {
   fitImage?: ImageFitter | null | undefined;
   /** One bridge folder key per working directory (flavor `mcpServersPerDirectory`). */
   mcpServersPerDirectory?: boolean;
+  /** The agent's flavor object (flags the app reads from the client: compaction, provisional answers, MCP naming). */
+  flavorFlags?: Pick<
+    AcpFlavor,
+    "contextCompaction" | "compactsItself" | "streamAnswerBeforePromptReturns" | "promptOpenForBackgroundTasks" | "mcpToolsFixedAtStart" | "mcpServerName"
+  >;
+  /** The final launch (launcher rewrite and confinement already applied); sent to the host as `prepared`. */
+  prepared?: boolean | undefined;
+  /** Private temp folder of the agent process (created at start, removed at stop or exit). */
+  privateTemp?: AcpProviderOptions["privateTemp"];
+  /** `servesModel`: false for a model whose saved endpoint was removed (the turn is refused). */
+  servesModel?: ((model: string) => boolean) | undefined;
+  /** The app's stored history (`AcpHistoryPersistence`): finished turns are appended, reads merge stored and replayed turns. */
+  history?: AcpHistoryPersistence | undefined;
+  /** Replaces secrets in diagnostics that the provider options name. */
+  redactValues?: (() => readonly string[]) | undefined;
 }
 
 const IMAGE_FIT_BYTES = 1024 * 1024;
@@ -731,12 +749,15 @@ const IMAGE_FIT_BYTES = 1024 * 1024;
  * (text, attached files, images, session settings), the session settings read/write, slash commands.
  * Done here, in TS: the app's own MCP bridge (the `LocalMcpBridge` HTTP server and its tool calls go to the
  * app as `item/tool/call` requests), per-thread MCP servers, and the image fitter.
- * Not served (the options make `createRustAcpFacadeClient` pick another client): provider specific account
- * readers, saved key checks, endpoint rewrites, confinement. Still missing, see `docs/rust-migration/status/p3-providers.md`:
- * developer instructions and turn context blocks, background wake turns, restart after lost sign-in.
+ * Also served: developer instructions and turn context blocks (`turnContext = true`), release of a thread, the app's
+ * history store (`history.append`/`read`), `servesModel`, confinement and the private temp folder.
+ * Not served (the options or the flavor make `createRustAcpFacadeClient` pick the TS client): provider specific account
+ * readers, saved key checks, endpoint rewrites, background wake turns and task watching, subagent folding, stdio relays.
+ * See `docs/rust-migration/status/p3-providers.md`.
  */
 export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implements Partial<AgentClient> {
-  readonly contextCompaction = "unsupported" as const;
+  /** The app puts memories, teammates, instruction files and saved logins in front of each turn, not in the instructions. */
+  readonly turnContext = true;
   readonly provider: AgentProvider;
   readonly #host: RustProviderHost;
   readonly #options: RustAcpFacadeOptions;
@@ -750,7 +771,19 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     this.emit("request", request);
   });
   readonly #activeTurns = new Map<string, string>();
+  /** Threads whose `turn/start` is on its way (`runsTurn` is true then). */
+  readonly #openingTurns = new Map<string, number>();
+  readonly #openThreads = new Set<string>();
+  /** `computerUse` each bridge session was made for. */
+  readonly #computerUse = new Map<string, boolean>();
+  /** Threads that keep their history in the app's store (`persistSession !== false`). */
+  readonly #keepsHistory = new Map<string, boolean>();
+  /** Turns whose history could not be saved: their `turn/completed` says failed. */
+  readonly #unsaved = new Set<string>();
+  #deliveries: Promise<void> = Promise.resolve();
+  #temp: ReturnType<typeof createProviderTemp> | null = null;
   #imageInput = false;
+  #reopens = false;
   #running = false;
   #opened: Promise<unknown> | null = null;
 
@@ -768,17 +801,86 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
   /** `AcpAgentClient.imageInput`: the agent takes images in a prompt (known after `initialize`). */
   readonly imageInput = (): boolean => this.#imageInput;
 
+  get contextCompaction(): "handoff" | "unsupported" {
+    return this.#options.flavorFlags?.contextCompaction ?? "unsupported";
+  }
+  get compactsItself(): boolean {
+    return this.#options.flavorFlags?.compactsItself === true;
+  }
+  get provisionalAnswers(): boolean {
+    const flavor = this.#options.flavorFlags;
+    return flavor?.streamAnswerBeforePromptReturns === true && !flavor.promptOpenForBackgroundTasks;
+  }
+  readonly mcpToolsFixedAtStart = (): boolean => this.#options.flavorFlags?.mcpToolsFixedAtStart === true;
+  readonly catalogAsMcpTools = (): boolean => this.#options.catalogAsMcpTools === true;
+  readonly sessionMcpServerName = (config: McpServerConfig, _cwd: string): string => {
+    const own = [...this.#bridgeSessions.values()].flatMap((session) => session.servers.map((server) => String((server as { name?: unknown }).name)));
+    return acpMcpServerName(config, own, this.#options.flavorFlags?.mcpServerName);
+  };
+  /** `canReleaseProcess`: no thread is open, or the agent can open the sessions again. */
+  canReleaseProcess(): boolean {
+    return this.#openThreads.size === 0 || this.#reopens;
+  }
+  /** Background work and wake turns are not modeled: the Rust facade never holds a quiet thread. */
+  runsBackgroundWork(): boolean {
+    return false;
+  }
+  wakesAfterBackgroundWork(): Effect.Effect<boolean, ProviderClientOperationError> {
+    return Effect.succeed(false);
+  }
+  releaseIdleThreads(): Effect.Effect<void, ProviderClientOperationError> {
+    return Effect.void;
+  }
+  releaseQuietBackgroundThreads(): Effect.Effect<void, ProviderClientOperationError> {
+    return Effect.void;
+  }
+  runsTurn(threadId: string, turnId: string): boolean {
+    return this.#openingTurns.has(threadId) || this.#activeTurns.get(threadId) === turnId;
+  }
+  markTurnsStoppedForShutdown(): void {
+    if (this.#running) void this.#host.call("request", { client: this.#name, method: "codebot/markStopped", params: {} }).catch(() => undefined);
+  }
+
+  /** `releaseThread`: the app is done with the thread; its turn context, bridge session and ACP session end. */
+  readonly releaseThread = (threadId: string): Effect.Effect<void, ProviderClientOperationError> =>
+    Effect.tryPromise({
+      try: async () => {
+        this.#closeThreadBridge(threadId);
+        this.#openThreads.delete(threadId);
+        this.#keepsHistory.delete(threadId);
+        if (!this.#running) return;
+        await this.#opened;
+        await this.#host.call("request", { client: this.#name, method: "codebot/releaseThread", params: { threadId } });
+      },
+      catch: (cause) => new ProviderClientOperationError({ cause }),
+    });
+
+  #closeThreadBridge(threadId: string): void {
+    this.#bridgeSessions.get(threadId)?.close();
+    this.#bridgeSessions.delete(threadId);
+    this.#computerUse.delete(threadId);
+  }
+
   start(): void {
     if (this.#running) return;
     this.#running = true;
-    this.#host.subscribe(this.#name, (event) => this.#onEvent(event));
+    try {
+      this.#temp = this.#options.privateTemp ? createProviderTemp({ ...this.#options.privateTemp, provider: this.#options.provider }) : null;
+    } catch (error) {
+      this.#running = false;
+      queueMicrotask(() => this.emit("exit", new AgentProcessExitError(error instanceof Error ? error.message : String(error))));
+      return;
+    }
+    this.#host.subscribe(this.#name, (event) => this.#deliver(event));
     this.#opened = this.#host
       .call("open", {
         client: this.#name,
         kind: "acp-facade",
         executable: this.#options.executable,
         args: this.#options.args,
-        env: this.#options.env,
+        ...(this.#options.prepared === undefined ? {} : { prepared: this.#options.prepared }),
+        recordHistory: this.#options.history?.append !== undefined,
+        env: { ...this.#options.env, ...this.#temp?.env },
         label: this.#options.label,
         provider: this.#options.provider,
         flavor: this.#options.flavor,
@@ -791,8 +893,14 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
       })
       .catch((error: HostError) => {
         this.#running = false;
+        this.#disposeTemp();
         this.emit("exit", new AgentProcessExitError(error.message));
       });
+  }
+
+  #disposeTemp(): void {
+    this.#temp?.dispose();
+    this.#temp = null;
   }
 
   readonly stop = (): Effect.Effect<void, ProviderClientOperationError> =>
@@ -801,9 +909,11 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
         if (!this.#running) return;
         this.#running = false;
         this.#closeBridge();
+        this.#openThreads.clear();
         await this.#opened;
         await this.#host.call("close", { client: this.#name });
         this.#host.unsubscribe(this.#name);
+        this.#disposeTemp();
       },
       catch: (cause) => new ProviderClientOperationError({ cause }),
     });
@@ -812,6 +922,7 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     this.#toolRequests.rejectAll("ACP session stopped.");
     for (const session of this.#bridgeSessions.values()) session.close();
     this.#bridgeSessions.clear();
+    this.#computerUse.clear();
     void runCauseEffect(this.#bridge.close()).catch(() => undefined);
   }
 
@@ -824,22 +935,33 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     Effect.tryPromise({
       try: async () => {
         await this.#opened;
-        const prepared = await this.#prepare(method, params);
-        let result: unknown;
+        const turnThread = method === "turn/start" && isRecord(params) && typeof params.threadId === "string" ? params.threadId : null;
+        if (turnThread !== null) this.#openingTurns.set(turnThread, (this.#openingTurns.get(turnThread) ?? 0) + 1);
         try {
-          result = await this.#host.call("request", {
-            client: this.#name,
-            method,
-            params: prepared.params,
-            ...(timeoutMs === undefined ? {} : { timeoutMs }),
-          });
-        } catch (error) {
-          prepared.failed();
-          throw error;
+          if (turnThread !== null) await this.#requireServedModel(turnThread);
+          const prepared = await this.#prepare(method, params);
+          let result: unknown;
+          try {
+            result = await this.#host.call("request", {
+              client: this.#name,
+              method,
+              params: prepared.params,
+              ...(timeoutMs === undefined ? {} : { timeoutMs }),
+            });
+          } catch (error) {
+            prepared.failed();
+            throw error;
+          }
+          await prepared.done(result);
+          if (method === "initialize" || method === "model/list") await this.#readCapabilities();
+          return decoder(result);
+        } finally {
+          if (turnThread !== null) {
+            const left = (this.#openingTurns.get(turnThread) ?? 1) - 1;
+            if (left > 0) this.#openingTurns.set(turnThread, left);
+            else this.#openingTurns.delete(turnThread);
+          }
         }
-        await prepared.done(result);
-        if (method === "initialize" || method === "model/list") await this.#readCapabilities();
-        return decoder(result);
       },
       catch: (cause) =>
         isHostError(cause)
@@ -851,9 +973,19 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     try {
       const caps = await this.#host.call("request", { client: this.#name, method: "codebot/capabilities", params: {} });
       this.#imageInput = isRecord(caps) && caps.imageInput === true;
+      this.#reopens = isRecord(caps) && caps.reopensSessions === true;
     } catch {
       // The next initialize asks again.
     }
+  }
+
+  /** `#requireServedModel`: a model whose saved endpoint is gone is refused before the prompt goes out. */
+  async #requireServedModel(threadId: string): Promise<void> {
+    const serves = this.#options.servesModel;
+    if (!serves) return;
+    const answer = await this.#host.call("request", { client: this.#name, method: "codebot/currentModel", params: { threadId } }).catch(() => null);
+    const model = isRecord(answer) && typeof answer.model === "string" ? answer.model : null;
+    if (model && !serves(model)) throw new Error(sourceText("error.agent.endpointRemoved"));
   }
 
   /** `readSessionSettings`. */
@@ -886,6 +1018,11 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
       ? withCatalogTools(given, this.provider as never)
       : given;
     const requestedId = typeof params.threadId === "string" ? params.threadId : null;
+    const computerUse = computerUseParam(params);
+    if (requestedId !== null && this.#bridgeSessions.has(requestedId) && this.#computerUse.get(requestedId) !== computerUse && !this.#activeTurns.has(requestedId)) {
+      // The host closes an idle thread whose computer use changed; its bridge session goes with it.
+      this.#closeThreadBridge(requestedId);
+    }
     const kept = requestedId === null ? undefined : this.#bridgeSessions.get(requestedId);
     let created: LocalMcpSession | null = null;
     let threadId = requestedId;
@@ -910,9 +1047,15 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
           bridgeCount: bridgeServers.length,
         })
       : undefined;
+    const file = params.instructionsFile;
+    // The app's `redactText` runs here; the host only escapes the tags (`acp_context`).
+    const instructionsFile =
+      isRecord(file) && typeof file.text === "string" ? { instructionsFile: { ...file, text: redactText(file.text) } } : {};
+    const keeps = params.persistSession !== false;
     return {
       params: {
         ...params,
+        ...instructionsFile,
         dynamicTools: tools,
         codebotBridgeServers: bridgeServers,
         ...(codebotMcpServers === undefined ? {} : { codebotMcpServers }),
@@ -921,6 +1064,9 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
         const id = isRecord(result) && isRecord(result.thread) && typeof result.thread.id === "string" ? result.thread.id : null;
         if (id === null) return;
         threadId = id;
+        this.#openThreads.add(id);
+        this.#keepsHistory.set(id, keeps);
+        this.#computerUse.set(id, computerUse);
         if (created) {
           created.setThreadId(id);
           this.#bridgeSessions.set(id, created);
@@ -989,10 +1135,53 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     void this.#host.call("respond", { client: this.#name, requestId: id, result: {} }).catch(() => undefined);
   }
 
-  #onEvent(event: HostEvent): void {
+  /** Events reach the app in order; with a history store a turn is saved before its `turn/completed` goes out. */
+  #deliver(event: HostEvent): void {
+    if (this.#options.history?.append === undefined) {
+      void this.#onEvent(event);
+      return;
+    }
+    this.#deliveries = this.#deliveries.then(() => this.#onEvent(event)).catch(() => undefined);
+  }
+
+  /** `history.append` of the finished turn (the host sends `codebot/historyTurn` before `turn/completed`). */
+  async #saveTurn(params: unknown): Promise<void> {
+    const append = this.#options.history?.append;
+    if (!append || !isRecord(params) || typeof params.threadId !== "string" || typeof params.turnId !== "string") return;
+    if (this.#keepsHistory.get(params.threadId) === false) return;
+    const fragment = {
+      turnId: params.turnId,
+      status: typeof params.status === "string" ? params.status : undefined,
+      startedAt: typeof params.startedAt === "number" ? params.startedAt : undefined,
+      items: Array.isArray(params.items) ? params.items : [],
+      complete: true,
+    } as ProviderHistoryFragment;
+    try {
+      await runCauseEffect(append(params.threadId, fragment));
+    } catch (cause) {
+      let text = redactText(`ACP history persistence failed: ${String(cause)}`);
+      for (const value of this.#options.redactValues?.() ?? []) if (value.length >= 4) text = text.split(value).join("[redacted]");
+      this.emit("diagnostic", text, { duringStop: false });
+      this.#unsaved.add(`${params.threadId}:${params.turnId}`);
+    }
+  }
+
+  async #onEvent(event: HostEvent): Promise<void> {
     switch (event.event) {
       case "notification": {
         const params = event.params;
+        if (event.method === "codebot/historyTurn") {
+          await this.#saveTurn(params);
+          return;
+        }
+        if (event.method === "turn/completed" && isRecord(params) && isRecord(params.turn) && typeof params.threadId === "string") {
+          const key = `${params.threadId}:${String(params.turn.id)}`;
+          if (this.#unsaved.delete(key)) {
+            this.#activeTurns.delete(params.threadId);
+            this.emit("notification", { method: "turn/completed", params: { ...params, turn: { ...params.turn, status: "failed" } } });
+            return;
+          }
+        }
         if (isRecord(params)) {
           if (event.method === "turn/started" && isRecord(params.turn) && typeof params.threadId === "string")
             this.#activeTurns.set(params.threadId, String(params.turn.id));
@@ -1015,6 +1204,8 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
       case "exit":
         this.#running = false;
         this.#closeBridge();
+        this.#openThreads.clear();
+        this.#disposeTemp();
         this.emit(
           "exit",
           new AgentProcessExitError(String(event.message), typeof event.detail === "string" ? event.detail : null),
@@ -1023,6 +1214,71 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
       default:
     }
   }
+
+  /** `readHistory`: the app's stored turns and the agent's replay (`session/load`), merged like the TS client does. */
+  readonly readHistory = (
+    request: ProviderHistoryRequest,
+    consume: ProviderHistoryConsumer,
+  ): Effect.Effect<void, ProviderClientOperationError> => {
+    const self = this;
+    return Effect.gen(function* () {
+      const history = self.#options.history;
+      const reader = history?.read;
+      const append = history?.append;
+      const complete = history?.complete;
+      const stored = request.providerOnly ? undefined : reader;
+      if (request.providerOnly && complete && (yield* complete(request))) return;
+      const durableReplay = append && reader;
+      let storedStopped = false;
+      const readStored = (storedRequest: ProviderHistoryRequest) =>
+        reader
+          ? reader(storedRequest, (fragment) =>
+              consume(fragment).pipe(
+                Effect.tap((continueReading) =>
+                  Effect.sync(() => {
+                    storedStopped = !continueReading;
+                  }),
+                ),
+              ),
+            )
+          : Effect.void;
+      if (stored && !durableReplay) {
+        yield* readStored(request);
+        if (storedStopped) return;
+        if (complete && (yield* complete(request))) return;
+      } else if (stored && durableReplay) {
+        if (complete && (yield* complete(request))) {
+          yield* readStored(request);
+          return;
+        }
+      }
+      if (!request.cwd) {
+        if (stored && durableReplay) yield* readStored(request);
+        return;
+      }
+      const cwd = request.cwd;
+      yield* self.request("initialize", { clientInfo: { name: "codebot", title: "CodeBot", version: "0.1.0" } }, (value) => value);
+      const replay = yield* self
+        .request("codebot/historyFragments", { threadId: request.threadId, cwd, items: request.items }, (value) => value)
+        .pipe(
+          Effect.catchIf(
+            (error) => /ACP session not found/u.test(String(error.cause instanceof Error ? error.cause.message : error.cause)),
+            () => Effect.succeed({ fragments: null }),
+          ),
+        );
+      const fragments = isRecord(replay) && Array.isArray(replay.fragments) ? (replay.fragments as ProviderHistoryFragment[]) : null;
+      if (fragments === null) {
+        if (stored && durableReplay) yield* readStored(request);
+        return;
+      }
+      const sink = durableReplay && append ? (fragment: ProviderHistoryFragment) => append(request.threadId, fragment).pipe(Effect.as(true)) : consume;
+      for (const fragment of fragments) if (!(yield* sink(fragment))) break;
+      const hasUpdates = isRecord(replay) && replay.hasUpdates === true;
+      if (durableReplay && (!request.providerOnly || hasUpdates)) {
+        yield* readStored({ threadId: request.threadId, items: request.items, cwd });
+      }
+    });
+  };
 }
 
 /**
@@ -1035,14 +1291,30 @@ export function createRustAcpFacadeClient(
   requestTimeoutMs: number,
   options: AcpProviderOptions,
 ): RustAcpFacadeClient | null {
-  if (options.inProcessAgent || options.confine || options.privateTemp || options.profileGeneration) return null;
+  if (options.inProcessAgent || options.profileGeneration) return null;
+  // A stdio relay of the app's MCP servers (OpenCode, Antigravity) lives in the TS client.
+  if (options.flavor.relayStdioMcpServers) return null;
+  // Flavors that watch or wake the session in the background (Kimi task turns, Antigravity wakes), fold subagents or
+  // need the harness log readers are not ported: they stay on the TS client.
+  const flavor = options.flavor;
+  if (flavor.unsentBackgroundTurns || flavor.unsentTaskTurns || flavor.wakesAfterPromptEnds || flavor.selfWakeTools) return null;
+  if (flavor.sdkHarness || flavor.approvedEditSweep || flavor.childSessionUpdates || flavor.subagentTools || flavor.restartNoticeOnReload) return null;
   // Provider specific sign-in and account code runs in the TS client against its own connection.
   if (options.authenticate || options.readAccount || options.readRateLimits || options.savedSignInCheck) return null;
   if (options.savedKeyRefusedMessage || options.authBlockedMessage || options.additionalModels || options.modelName) return null;
-  if (options.encodesModelIds || options.servesModel || options.customEndpoint || options.history) return null;
+  if (options.encodesModelIds || options.customEndpoint) return null;
+  // Same launch steps as the TS connection: launcher rewrite, then confinement (the private temp folder is made at start).
+  const direct = cliSpawnTarget(cli.executable, options.argv);
+  const target = options.confine ? options.confine(direct) : direct;
   return new RustAcpFacadeClient(host, {
-    executable: cli.executable,
-    args: options.argv,
+    executable: target.command,
+    args: target.args,
+    prepared: target.windowsVerbatimArguments,
+    privateTemp: options.privateTemp,
+    servesModel: options.servesModel,
+    history: options.history,
+    redactValues: options.redactValues,
+    flavorFlags: options.flavor,
     env: { ...cliPathEnvironment(cli), ...options.env, ...options.extraEnv?.() },
     label: options.label ?? options.provider,
     provider: options.provider,

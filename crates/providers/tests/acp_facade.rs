@@ -44,6 +44,7 @@ async fn run(case: &Value) -> Vec<Value> {
         extra_env: Vec::new(),
         label: label.into(),
         request_timeout: Duration::from_secs(10),
+        prepared: None,
     });
     client.attach(client_read, client_write);
     let (facade, mut out) = AcpFacade::new(client, events, custom_agent_flavor(case["command"].as_str().unwrap()), label);

@@ -37,6 +37,8 @@ pub struct AcpConfig {
     pub extra_env: Vec<(String, String)>,
     pub label: String,
     pub request_timeout: Duration,
+    /// The executable and arguments are final (already confined or rewritten); `Some(windows verbatim arguments)`.
+    pub prepared: Option<bool>,
 }
 
 #[derive(Debug, Clone)]
@@ -108,7 +110,7 @@ impl AcpClient {
             args: config.args.clone(),
             env: codex_environment(std::env::vars(), &config.extra_env),
             cwd: None,
-            prepared: None,
+            prepared: config.prepared,
             label: config.label.clone(),
         };
         let spawned = spawn_provider(&spec)

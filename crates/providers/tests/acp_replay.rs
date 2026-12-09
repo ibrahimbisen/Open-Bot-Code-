@@ -16,6 +16,7 @@ fn cfg() -> AcpConfig {
         extra_env: vec![],
         label: "acp".into(),
         request_timeout: Duration::from_secs(5),
+        prepared: None,
     }
 }
 

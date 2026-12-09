@@ -202,7 +202,7 @@ impl AcpFacade {
                 if category == "model"
                     && require_model
                     && !values.iter().any(|candidate| {
-                        value.strip_prefix(&format!("{candidate}-")).is_some_and(|rest| crate::acp_config::is_reasoning_effort_pub(rest))
+                        value.strip_prefix(&format!("{candidate}-")).is_some_and(crate::acp_config::is_reasoning_effort_pub)
                     })
                 {
                     let name = models.iter().find(|m| m.id == value).map(|m| m.name.clone()).unwrap_or_else(|| value.to_string());

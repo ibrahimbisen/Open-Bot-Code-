@@ -176,6 +176,7 @@ fn acp(env: &[(&str, &str)]) -> (AcpClient, UnboundedReceiver<AcpEvent>) {
         extra_env: env.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
         label: "Fake ACP agent".into(),
         request_timeout: WAIT,
+        prepared: None,
     })
 }
 

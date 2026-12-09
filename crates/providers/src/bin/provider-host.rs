@@ -141,7 +141,7 @@ fn open(params: &Value, clients: &Clients, out: &Out) -> Result<Value, Value> {
                 .and_then(Value::as_array)
                 .map(|list| list.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
                 .unwrap_or_default();
-            let config = AcpConfig { executable, args, extra_env: env, label: text(params, "label").to_owned(), request_timeout: timeout };
+            let config = AcpConfig { executable, args, extra_env: env, label: text(params, "label").to_owned(), request_timeout: timeout, prepared: None };
             let (client, mut events) = AcpClient::new(config);
             let (out, name) = (out.clone(), name.clone());
             tokio::spawn(async move {
@@ -175,7 +175,7 @@ fn open(params: &Value, clients: &Clients, out: &Out) -> Result<Value, Value> {
                 .map(|list| list.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
                 .unwrap_or_default();
             let label = text(params, "label").to_owned();
-            let config = AcpConfig { executable, args, extra_env: env, label: label.clone(), request_timeout: timeout };
+            let config = AcpConfig { executable, args, extra_env: env, label: label.clone(), request_timeout: timeout, prepared: params.get("prepared").and_then(Value::as_bool) };
             let (client, events) = AcpClient::new(config);
             let options = FacadeOptions {
                 discovery_cwd: text(params, "discoveryCwd").to_owned(),
@@ -192,6 +192,7 @@ fn open(params: &Value, clients: &Clients, out: &Out) -> Result<Value, Value> {
                 sign_in_message: text(params, "signInMessage").to_owned(),
                 account: params.get("account").filter(|v| v.is_object()).cloned(),
                 authenticate: Some(text(params, "authenticate")).filter(|m| !m.is_empty()).map(str::to_owned),
+                record_history: params.get("recordHistory").and_then(Value::as_bool).unwrap_or(false),
                 label,
                 ..FacadeOptions::default()
             };

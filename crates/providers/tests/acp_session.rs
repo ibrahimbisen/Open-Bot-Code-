@@ -193,6 +193,7 @@ async fn scenario(name: &str, flavor: Flavor, options: FacadeOptions, hide_mcp: 
         extra_env: Vec::new(),
         label: "fake".into(),
         request_timeout: Duration::from_secs(10),
+        prepared: None,
     });
     client.attach(client_read, client_write);
     let (facade, out) = AcpFacade::with_options(client, events, flavor, FacadeOptions { label: "fake".into(), ..options });
@@ -654,4 +655,40 @@ async fn a_changed_computer_use_closes_the_held_thread_and_opens_it_again() {
     run.done(2).await;
     run.call("codebot/releaseThread", json!({"threadId": thread})).await;
     finish("computer-use-change", run, agent).await;
+}
+
+#[tokio::test]
+async fn finished_turns_are_recorded_before_turn_completed_when_asked() {
+    let (mut run, agent) = open_scenario("instructions-refresh", custom_agent_flavor("fake"), FacadeOptions { record_history: true, ..options() }).await;
+    let thread = start(&mut run, json!({"developerInstructions": "stay"})).await;
+    for i in 1..=3 {
+        turn(&mut run, &thread, json!({}), &format!("p{i}")).await;
+        run.done(i).await;
+    }
+    run.drain();
+    let order: Vec<&str> = run.seen.iter().filter_map(|e| e["method"].as_str()).filter(|m| matches!(*m, "codebot/historyTurn" | "turn/completed")).collect();
+    assert_eq!(order, ["codebot/historyTurn", "turn/completed", "codebot/historyTurn", "turn/completed", "codebot/historyTurn", "turn/completed"]);
+    let records: Vec<&Value> = run.seen.iter().filter(|e| e["method"] == "codebot/historyTurn").map(|e| &e["params"]).collect();
+    assert_eq!(records[0]["status"], "completed");
+    assert_eq!(records[0]["items"][0]["text"], "ok");
+    assert!(records[1]["startedAt"].as_f64().unwrap() > records[0]["startedAt"].as_f64().unwrap());
+    drop(agent);
+}
+
+#[tokio::test]
+async fn history_fragments_are_served_for_the_app_store() {
+    let (mut run, agent) = scenario("history", custom_agent_flavor("fake"), options(), true).await;
+    run.call("initialize", serde_json::from_str(INIT).unwrap()).await;
+    let answer = run.call("codebot/historyFragments", json!({"threadId": "old-1", "cwd": "/w", "items": "full"})).await;
+    let fragments = answer["result"]["fragments"].as_array().unwrap();
+    assert!(!fragments.is_empty());
+    assert_eq!(answer["result"]["hasUpdates"], true);
+    assert!(fragments.iter().all(|f| f["turnId"].as_str().unwrap().starts_with("old-1:history:")));
+    finish_without_results(run, agent).await;
+}
+
+async fn finish_without_results(mut run: Run, agent: tokio::task::JoinHandle<()>) {
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    run.drain();
+    agent.await.expect("the recorded exchange did not complete");
 }

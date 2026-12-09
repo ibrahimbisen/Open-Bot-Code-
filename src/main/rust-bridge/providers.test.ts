@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,6 +16,7 @@ import {
   RustProviderHost,
   rustProvidersEnabled,
 } from "./providers";
+import { ProviderClientOperationError } from "../../backend/provider-client-effects";
 
 describe("rust providers adapter", () => {
   it("is off unless the flag is set", () => {
@@ -305,5 +307,156 @@ describe("rust providers adapter", () => {
         rmSync(dir, { recursive: true, force: true });
       }
     },
+  );
+  /** A host that records its calls and lets the test push events (no process). */
+  function fakeHost(answer: (op: string, params: Record<string, any>) => unknown) {
+    const calls: Array<{ op: string; params: Record<string, any> }> = [];
+    let push: (event: Record<string, unknown>) => void = () => undefined;
+    const host = {
+      subscribe: (_name: string, listener: (event: Record<string, unknown>) => void) => {
+        push = listener;
+      },
+      unsubscribe: () => undefined,
+      call: async (op: string, params: Record<string, any>) => {
+        calls.push({ op, params });
+        return answer(op, params);
+      },
+    } as unknown as RustProviderHost;
+    return { host, calls, push: (event: Record<string, unknown>) => push(event) };
+  }
+  const facadeOptions = { executable: "x", args: [], env: {}, label: "Fake", provider: "acp", flavor: "custom", discoveryCwd: ".", requestTimeoutMs: 1000 };
+  const anything = (value: unknown) => value as Record<string, any>;
+
+  it("serves the app's turn context: flag, redacted instruction file, release of the thread", async () => {
+    const { host, calls } = fakeHost((op, params) => (op === "request" && params.method === "thread/start" ? { thread: { id: "th1" } } : {}));
+    const client = new RustAcpFacadeClient(host, facadeOptions);
+    expect(client.turnContext).toBe(true);
+    client.start();
+    const secret = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789";
+    await Effect.runPromise(
+      client.request("thread/start", { cwd: ".", developerInstructions: "x", instructionsFile: { fileName: "AGENTS.md", text: `use ${secret}`, truncated: false } }, anything),
+    );
+    const sent = calls.find((call) => call.params.method === "thread/start")!.params.params;
+    expect(sent.developerInstructions).toBe("x");
+    expect(sent.instructionsFile.text).not.toContain(secret);
+    expect(sent.instructionsFile.text).toContain("[redacted]");
+    expect(client.canReleaseProcess()).toBe(false);
+    await Effect.runPromise(client.releaseThread("th1"));
+    expect(calls.some((call) => call.params.method === "codebot/releaseThread" && call.params.params.threadId === "th1")).toBe(true);
+    expect(client.canReleaseProcess()).toBe(true);
+    expect(client.runsBackgroundWork()).toBe(false);
+  });
+
+  it("refuses a turn of a model whose endpoint was removed, before the prompt", async () => {
+    const { host, calls } = fakeHost((_op, params) => (params.method === "codebot/currentModel" ? { model: "gone/m" } : {}));
+    const client = new RustAcpFacadeClient(host, { ...facadeOptions, servesModel: (model) => model !== "gone/m" });
+    client.start();
+    await expect(
+      Effect.runPromise(client.request("turn/start", { threadId: "th1", input: [{ type: "text", text: "hi" }] }, anything)),
+    ).rejects.toBeTruthy();
+    expect(calls.some((call) => call.params.method === "turn/start")).toBe(false);
+  });
+
+  it("saves a finished turn in the history store before turn/completed, and fails the turn when saving fails", async () => {
+    const { host, calls, push } = fakeHost(() => ({}));
+    const saved: Array<{ threadId: string; turnId: string; items: unknown[] }> = [];
+    let failNext = false;
+    const client = new RustAcpFacadeClient(host, {
+      ...facadeOptions,
+      history: {
+        append: (threadId, fragment) =>
+          failNext
+            ? Effect.fail(new ProviderClientOperationError({ cause: new Error("disk full") }))
+            : Effect.sync(() => void saved.push({ threadId, turnId: fragment.turnId, items: fragment.items })),
+      },
+    });
+    const events: string[] = [];
+    const statuses: string[] = [];
+    const diagnostics: string[] = [];
+    client.on("notification", (n) => {
+      events.push(n.method);
+      if (n.method === "turn/completed") statuses.push((n.params as any).turn.status);
+    });
+    client.on("diagnostic", (message) => diagnostics.push(message));
+    client.start();
+    expect(calls.find((call) => call.op === "open")!.params.recordHistory).toBe(true);
+    const turn = (id: string) => {
+      push({ event: "notification", method: "codebot/historyTurn", params: { threadId: "th1", turnId: id, status: "completed", startedAt: 1, items: [{ id: `${id}:a`, type: "agentMessage", text: "ok" }] } });
+      push({ event: "notification", method: "turn/completed", params: { threadId: "th1", turn: { id, status: "completed" } } });
+    };
+    turn("t1");
+    for (let i = 0; i < 50 && statuses.length < 1; i += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+    failNext = true;
+    turn("t2");
+    for (let i = 0; i < 50 && statuses.length < 2; i += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(saved).toEqual([{ threadId: "th1", turnId: "t1", items: [{ id: "t1:a", type: "agentMessage", text: "ok" }] }]);
+    expect(events).toEqual(["turn/completed", "turn/completed"]);
+    expect(statuses).toEqual(["completed", "failed"]);
+    expect(diagnostics[0]).toContain("ACP history persistence failed");
+  });
+
+  it("reads history from the app's store first, then from the agent's replay", async () => {
+    const { host, calls } = fakeHost((_op, params) =>
+      params.method === "codebot/historyFragments"
+        ? { hasUpdates: true, fragments: [{ turnId: "r1", items: [], complete: true }, { turnId: "r2", items: [], complete: true }] }
+        : {},
+    );
+    const client = new RustAcpFacadeClient(host, {
+      ...facadeOptions,
+      history: { read: (_request, consume) => consume({ turnId: "stored", items: [], complete: true } as never).pipe(Effect.asVoid) },
+    });
+    client.start();
+    const seen: string[] = [];
+    await Effect.runPromise(
+      client.readHistory({ threadId: "old", cwd: "/w", items: "full" }, (fragment) => Effect.sync(() => (seen.push(fragment.turnId), seen.length < 3))),
+    );
+    expect(seen).toEqual(["stored", "r1", "r2"]);
+    expect(calls.some((call) => call.params.method === "codebot/historyFragments" && call.params.params.items === "full")).toBe(true);
+  });
+
+  // End to end: the app's real instructions-once script (fake ACP agent behind the custom agent driver), run with
+  // both Rust flags off and on. Every prompt the agent got and every turn status must be the same.
+  const bun = spawnSync("which", ["bun"], { encoding: "utf8" }).stdout.trim();
+  const e2e = join(process.cwd(), "scripts", "acp-instructions-once-e2e.ts");
+  it.skipIf(!existsSync(binary) || !bun || !existsSync(e2e) || process.platform === "win32")(
+    "sends the same prompts to a custom ACP agent with both Rust flags on as with the TS client",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "rust-acp-e2e-"));
+      // The shared host keeps the script alive: a wrapper ends it like the app does at exit.
+      const wrapper = join(dir, "wrapper.ts");
+      writeFileSync(
+        wrapper,
+        [
+          `await import(${JSON.stringify(e2e)});`,
+          `const { shutdownSharedProviderHost } = await import(${JSON.stringify(join(process.cwd(), "src", "main", "rust-bridge", "providers.ts"))});`,
+          "await shutdownSharedProviderHost();",
+          'await new Promise<void>((done) => process.stdout.write("", () => done()));',
+          "process.exit(0);",
+        ].join("\n"),
+      );
+      const run = (flags: boolean) => {
+        const env: NodeJS.ProcessEnv = { ...process.env };
+        delete env.CODEBOT_RUST_PROVIDERS;
+        delete env.CODEBOT_RUST_ACP_FACADE;
+        if (flags) Object.assign(env, { CODEBOT_RUST_PROVIDERS: "1", CODEBOT_RUST_ACP_FACADE: "1", CODEBOT_PROVIDER_HOST_BIN: binary });
+        const result = spawnSync(bun, [wrapper], { env, encoding: "utf8", timeout: 120_000, maxBuffer: 32 * 1024 * 1024 });
+        expect(result.status, result.stderr.slice(-2000)).toBe(0);
+        // Only the TS client logs its own connection: with the flags on the Rust facade must have served the agent.
+        expect((result.stdout + result.stderr).includes("[acp-connection]")).toBe(!flags);
+        const report = JSON.parse(result.stdout.slice(result.stdout.indexOf('{\n  "passed"'))) as {
+          passed: boolean;
+          agents: Record<string, { steps: unknown[]; prompts: Array<Record<string, unknown>> }>;
+        };
+        expect(report.passed).toBe(true);
+        // Session ids differ per run.
+        return JSON.parse(JSON.stringify(report.agents).replace(/"sessionId":"[^"]*"/gu, '"sessionId":"s"'));
+      };
+      try {
+        expect(run(true)).toEqual(run(false));
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+    600_000,
   );
 });

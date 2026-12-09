@@ -66,6 +66,7 @@ async fn acp(executable: &str, args: Vec<String>) -> Result<(), String> {
     let config = AcpConfig {
         executable: executable.into(), args, extra_env: vec![], label: "ACP agent".into(),
         request_timeout: Duration::from_secs(30),
+        prepared: None,
     };
     let (client, mut events) = AcpClient::new(config);
     client.start().map_err(|e| e.to_string())?;

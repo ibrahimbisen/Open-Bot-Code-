@@ -95,6 +95,9 @@ pub struct FacadeOptions {
     pub authenticate: Option<String>,
     /// Flavor values that differ from the flavor's own (tests with a changed TS flavor object).
     pub flavor_overrides: Vec<(String, Value)>,
+    /// Emit `codebot/historyTurn` (the finished turn's items) before each `turn/completed`, so the app can
+    /// persist the turn (`history.append` of the TS client).
+    pub record_history: bool,
 }
 
 impl Default for FacadeOptions {
@@ -114,6 +117,7 @@ impl Default for FacadeOptions {
             account: None,
             authenticate: None,
             flavor_overrides: Vec::new(),
+            record_history: false,
         }
     }
 }
@@ -187,6 +191,8 @@ struct Thread {
     /// Developer instructions and how far they were sent (`developerInstructions`, `instructionsSent`).
     instructions: crate::acp_context::Instructions,
     computer_use_off: bool,
+    /// `startedAt` (seconds) of the running turn.
+    started_at: f64,
 }
 
 enum Pending {
@@ -220,6 +226,8 @@ struct Inner {
     out: mpsc::UnboundedSender<FacadeEvent>,
     barrier: mpsc::UnboundedSender<oneshot::Sender<()>>,
     next_request: AtomicU64,
+    /// `#lastTurnStartedAt`: turn start times rise by at least a millisecond.
+    last_turn_started: Mutex<f64>,
     prompt_timeout: Duration,
 }
 
@@ -290,6 +298,7 @@ impl AcpFacade {
             out,
             barrier,
             next_request: AtomicU64::new(1),
+            last_turn_started: Mutex::new(0.0),
             prompt_timeout: Duration::from_secs(60 * 60),
         });
         let facade = AcpFacade { inner };
@@ -338,6 +347,27 @@ impl AcpFacade {
             }
         }
         self.emit_all(notes);
+    }
+
+    /// With `record_history`, the finished turn goes out as `codebot/historyTurn` just before `turn/completed`.
+    fn with_history(&self, started_at: f64, mapper: &TurnMapper, mut notes: Vec<Notification>) -> Vec<Notification> {
+        if !self.inner.options.record_history {
+            return notes;
+        }
+        let Some(at) = notes.iter().position(|n| n.method == "turn/completed") else { return notes };
+        let status = notes[at].params.pointer("/turn/status").cloned().unwrap_or(Value::Null);
+        let record = Notification {
+            method: "codebot/historyTurn".into(),
+            params: json!({
+                "threadId": notes[at].params.get("threadId"),
+                "turnId": mapper.turn_id(),
+                "status": status,
+                "startedAt": started_at,
+                "items": mapper.items(),
+            }),
+        };
+        notes.insert(at, record);
+        notes
     }
 
     fn emit_all(&self, notes: Vec<Notification>) {
@@ -963,6 +993,7 @@ impl AcpFacade {
             bridge_calls: 0,
             instructions: crate::acp_context::Instructions { text: open.developer_instructions.clone().unwrap_or_default(), ..Default::default() },
             computer_use_off: open.computer_use_off,
+            started_at: 0.0,
         }))
     }
 
@@ -1096,27 +1127,38 @@ impl AcpFacade {
     pub async fn thread_read(&self, thread_id: &str, open: Option<&OpenParams>) -> Result<Value, ClientError> {
         let empty = || json!({"thread": {"id": thread_id, "turns": []}});
         let Some(open) = open.filter(|o| !o.cwd.is_empty()) else { return Ok(empty()) };
+        match self.history_replay(thread_id, open, true).await? {
+            Some((fragments, _)) => Ok(assemble_turns(thread_id, &fragments)),
+            None => Ok(empty()),
+        }
+    }
+
+    /// The stored conversation of a session as history fragments (`readHistory`'s replay): the session is
+    /// loaded and its updates are folded. `None` when there is nothing to replay (agent resumes instead of
+    /// loading, a turn runs, the session is missing). The flag is `hasUpdates`.
+    pub async fn history_replay(&self, thread_id: &str, open: &OpenParams, full: bool) -> Result<Option<(Vec<Fragment>, bool)>, ClientError> {
         self.initialize().await?;
         if self.supports_session_resume() || !self.loads_sessions() {
-            return Ok(empty());
+            return Ok(None);
         }
         if self.thread(thread_id).is_some_and(|t| t.lock().unwrap().mapper.is_some()) {
-            return Ok(empty());
+            return Ok(None);
         }
-        self.inner.replays.lock().unwrap().insert(thread_id.to_string(), Replay { state: HistoryReplay::new(true), fragments: Vec::new() });
+        self.inner.replays.lock().unwrap().insert(thread_id.to_string(), Replay { state: HistoryReplay::new(full), fragments: Vec::new() });
         let loaded = self.restore(thread_id, open).await;
         self.settle().await;
         let replay = self.inner.replays.lock().unwrap().remove(thread_id);
         let response = match loaded {
             Ok(response) => response,
-            Err(error) if error.to_string().starts_with("ACP session not found") => return Ok(empty()),
+            Err(error) if error.to_string().starts_with("ACP session not found") => return Ok(None),
             Err(error) => return Err(error),
         };
-        let Some(mut replay) = replay else { return Ok(empty()) };
+        let Some(mut replay) = replay else { return Ok(None) };
         let last = replay.state.finish_turn();
         replay.fragments.extend(last);
         self.register_thread(thread_id, &open.cwd, &response);
-        Ok(assemble_turns(thread_id, &replay.fragments))
+        let updates = replay.state.has_updates();
+        Ok(Some((replay.fragments, updates)))
     }
 
     // ----- turns -----
@@ -1160,6 +1202,12 @@ impl AcpFacade {
                 answer_optional: params.answer_optional,
             });
             let start = mapper.start();
+            guard.started_at = {
+                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
+                let mut last = self.inner.last_turn_started.lock().unwrap();
+                *last = now.max(*last + 0.001);
+                *last
+            };
             let blocks = self.with_turn_context(thread_id, &mut guard, &params.blocks);
             let prompt = json!({"sessionId": thread_id, "prompt": blocks});
             let reply = self.inner.client.send_request("session/prompt", prompt)?;
@@ -1255,6 +1303,7 @@ impl AcpFacade {
             };
             guard.config_options = mapper.config_options().to_vec();
             guard.context_used = mapper.context_used();
+            let notes = self.with_history(guard.started_at, &mapper, notes);
             (notes, mapper.sign_in_lost())
         };
         self.emit_thread(&session, notes.0);
@@ -1364,7 +1413,10 @@ impl AcpFacade {
                 Ok(json!({"rateLimits": null, "rateLimitsByLimitId": null}))
             }
             "plugin/list" => Ok(json!({"marketplaces": []})),
-            "codebot/capabilities" => Ok(json!({"imageInput": self.capability(&["agentCapabilities", "promptCapabilities", "image"]) == Some(json!(true))})),
+            "codebot/capabilities" => Ok(json!({
+                "imageInput": self.capability(&["agentCapabilities", "promptCapabilities", "image"]) == Some(json!(true)),
+                "reopensSessions": self.supports_session_resume() || self.loads_sessions(),
+            })),
             "codebot/toolCall" => {
                 let start = params.get("phase").and_then(Value::as_str) == Some("start");
                 self.bridge_call(&required("threadId")?, &required("turnId")?, start);
@@ -1428,6 +1480,35 @@ impl AcpFacade {
             "codebot/sessionSettings/set" => {
                 let value = params.get("value").cloned().unwrap_or(Value::Null);
                 self.session_setting_set(&required("threadId")?, &required("configId")?, &value).await
+            }
+            "codebot/currentModel" => {
+                let model = self.thread(&required("threadId")?).and_then(|t| t.lock().unwrap().current_model.clone());
+                Ok(json!({"model": model}))
+            }
+            "codebot/markStopped" => {
+                // `markTurnsStoppedForShutdown`: running turns end as stopped, not failed.
+                for thread in self.inner.threads.lock().unwrap().values() {
+                    if let Some(mapper) = thread.lock().unwrap().mapper.as_mut() {
+                        mapper.mark_stopped();
+                    }
+                }
+                Ok(json!({}))
+            }
+            "codebot/historyFragments" => {
+                let cwd = required("cwd")?;
+                let full = params.get("items").and_then(Value::as_str) == Some("full");
+                let replay = self.history_replay(&required("threadId")?, &OpenParams { cwd, ..OpenParams::default() }, full).await?;
+                Ok(match replay {
+                    None => json!({"fragments": null}),
+                    Some((fragments, updates)) => json!({
+                        "hasUpdates": updates,
+                        "fragments": fragments.iter().map(|f| {
+                            let mut value = json!({"turnId": f.turn_id, "items": f.items, "complete": f.complete});
+                            if let Some(at) = f.started_at { value["startedAt"] = json!(at); }
+                            value
+                        }).collect::<Vec<_>>(),
+                    }),
+                })
             }
             "codebot/releaseThread" => {
                 self.release_thread(&required("threadId")?).await;
@@ -1501,7 +1582,7 @@ impl AcpFacade {
                             guard.config_options = mapper.config_options().to_vec();
                             guard.context_used = mapper.context_used();
                             guard.steer_replies.clear();
-                            notes
+                            facade.with_history(guard.started_at, &mapper, notes)
                         };
                         facade.emit_thread(&session, notes);
                         return;
