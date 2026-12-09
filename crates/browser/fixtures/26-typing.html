@@ -1,0 +1,21 @@
+<!doctype html><meta charset=utf-8><title>26-typing</title>
+<body style="margin:8px;font:14px sans-serif">
+<h1>Typing</h1>
+<label>Plain <input id=plain oninput="window.__log.push('plain:' + this.value)" onkeydown="window.__log.push('key:' + this.id + ':' + event.key)"></label>
+<label>Other <input id=other onfocus="window.__log.push('other-focus')" oninput="window.__log.push('other:' + this.value)"></label>
+<label>Steal on focus <input id=steal onfocus="document.getElementById('other').focus()" oninput="window.__log.push('steal:' + this.value)"></label>
+<label>Steal while typing <input id=steal2 onkeydown="if (this.value.length >= 2) document.getElementById('other').focus()" oninput="window.__log.push('steal2:' + this.value)"></label>
+<label>Steal at end <input id=steal3 oninput="window.__log.push('steal3:' + this.value); if (this.value.length >= 3) document.getElementById('other').focus()" onkeydown="window.__log.push('key:' + this.id + ':' + event.key)"></label>
+<label>Mail <input id=mail type=email value="a@b" onkeydown="window.__log.push('key:' + this.id + ':' + event.key)" oninput="window.__log.push('mail:' + this.value)"></label>
+<div id=ce role=textbox aria-label="Editor" contenteditable onpaste="window.__log.push('paste:' + event.clipboardData.getData('text/plain').length)" oninput="window.__log.push('ce:' + this.textContent.length)">start</div>
+<div id=ce2 role=textbox aria-label="Second box" contenteditable oninput="window.__log.push('ce2:' + this.textContent)">x</div>
+<div id=nonfield>Not a field</div>
+<form onsubmit="window.__log.push('submit'); return false"><label>Form <input id=form aria-label="Form field"></label></form>
+<div id=host></div>
+<iframe id=same src="26-typing-inner.html" width=300 height=120 title="Same origin"></iframe>
+<script>
+window.__log = [];
+const root = document.getElementById('host').attachShadow({ mode: 'open' });
+root.innerHTML = '<input id=sh aria-label="Shadow field" oninput="window.__log.push(\'sh:\' + this.value)"><input id=shsteal aria-label="Shadow steal" onfocus="document.getElementById(\'other\').focus()">';
+root.getElementById('sh').addEventListener('input', (e) => window.__log.push('sh-input:' + e.target.value));
+</script>

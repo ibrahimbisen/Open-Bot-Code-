@@ -1,0 +1,744 @@
+{
+  "scenario": "recheck",
+  "steps": [
+    {
+      "op": "snapshot",
+      "result": {
+        "text": "Ref re-check Hide me Rename me Remove me Wrapped Fade me Aria me Steady Mover Late text Typer Check me Scroll me Inner hide Inner rename",
+        "truncated": false,
+        "elements": [
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Hide me",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Rename me",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Remove me",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Wrapped",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Fade me",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Aria me",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Steady",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Mover",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Fixed name",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "textbox",
+            "name": "Typer",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "readonly:false",
+              "required:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "checkbox",
+            "name": "Check me",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "checked:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "combobox",
+            "name": "Pick",
+            "description": "",
+            "tag": "select",
+            "value": "Alpha",
+            "disabled": false,
+            "states": [
+              "expanded:false"
+            ],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Inner hide",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Inner rename",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Steady"
+      },
+      "deadlineMs": 5000,
+      "ok": true,
+      "log": "[\"same\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "document.getElementById('hide').hidden=true; 'ok'",
+      "result": "ok",
+      "ok": true
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Hide me"
+      },
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible.",
+      "log": "[\"same\"]"
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Hide me"
+      },
+      "ok": false,
+      "error": "Node does not have a layout object",
+      "log": "[\"same\"]"
+    },
+    {
+      "op": "hover",
+      "find": {
+        "role": "button",
+        "name": "Hide me"
+      },
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible.",
+      "log": "[\"same\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "document.getElementById('rename').textContent='Renamed'; 'ok'",
+      "result": "ok",
+      "ok": true
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Rename me"
+      },
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Stale browser reference. The target changed after the snapshot.",
+      "log": "[\"same\"]"
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Rename me"
+      },
+      "ok": true,
+      "log": "[\"same\",\"rename\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "document.getElementById('remove').remove(); 'ok'",
+      "result": "ok",
+      "ok": true
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Remove me"
+      },
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible.",
+      "log": "[\"same\",\"rename\"]"
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Remove me"
+      },
+      "ok": false,
+      "error": "Node is detached from document",
+      "log": "[\"same\",\"rename\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "document.getElementById('wrap').style.display='none'; 'ok'",
+      "result": "ok",
+      "ok": true
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Wrapped"
+      },
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible.",
+      "log": "[\"same\",\"rename\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "document.getElementById('fade').style.opacity='0'; 'ok'",
+      "result": "ok",
+      "ok": true
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Fade me"
+      },
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible.",
+      "log": "[\"same\",\"rename\"]"
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Fade me"
+      },
+      "ok": true,
+      "log": "[\"same\",\"rename\",\"fade\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "document.getElementById('aria').setAttribute('aria-hidden','true'); 'ok'",
+      "result": "ok",
+      "ok": true
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Aria me"
+      },
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible.",
+      "log": "[\"same\",\"rename\",\"fade\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "document.getElementById('late').textContent='Other words'; 'ok'",
+      "result": "ok",
+      "ok": true
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Fixed name"
+      },
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Stale browser reference. The target changed after the snapshot.",
+      "log": "[\"same\",\"rename\",\"fade\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "document.getElementById('move').style.marginLeft='300px'; 'ok'",
+      "result": "ok",
+      "ok": true
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Mover"
+      },
+      "deadlineMs": 5000,
+      "ok": true,
+      "log": "[\"same\",\"rename\",\"fade\",\"move\"]"
+    },
+    {
+      "op": "type",
+      "find": {
+        "role": "textbox",
+        "name": "Typer"
+      },
+      "text": "abc",
+      "deadlineMs": 5000,
+      "ok": true,
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\"]"
+    },
+    {
+      "op": "setChecked",
+      "find": {
+        "role": "checkbox",
+        "name": "Check me"
+      },
+      "checked": true,
+      "deadlineMs": 5000,
+      "ok": true,
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\"]"
+    },
+    {
+      "op": "select",
+      "find": {
+        "role": "combobox",
+        "name": "Pick"
+      },
+      "values": [
+        "b"
+      ],
+      "deadlineMs": 5000,
+      "ok": true,
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "scroll",
+      "find": {
+        "role": "combobox",
+        "name": "Pick"
+      },
+      "dx": 0,
+      "dy": 10,
+      "deadlineMs": 5000,
+      "ok": true,
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "press",
+      "key": "Tab",
+      "find": {
+        "role": "textbox",
+        "name": "Typer"
+      },
+      "deadlineMs": 5000,
+      "ok": true,
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "document.getElementById('typer').hidden=true; document.getElementById('chk').parentElement.hidden=true; document.getElementById('pick').hidden=true; 'ok'",
+      "result": "ok",
+      "ok": true
+    },
+    {
+      "op": "type",
+      "find": {
+        "role": "textbox",
+        "name": "Typer"
+      },
+      "text": "zzz",
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "press",
+      "key": "Tab",
+      "find": {
+        "role": "textbox",
+        "name": "Typer"
+      },
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "setChecked",
+      "find": {
+        "role": "checkbox",
+        "name": "Check me"
+      },
+      "checked": false,
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "select",
+      "find": {
+        "role": "combobox",
+        "name": "Pick"
+      },
+      "values": [
+        "a"
+      ],
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "scroll",
+      "find": {
+        "role": "combobox",
+        "name": "Pick"
+      },
+      "dx": 0,
+      "dy": 10,
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "hover",
+      "find": {
+        "role": "combobox",
+        "name": "Pick"
+      },
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "drag",
+      "from": {
+        "role": "button",
+        "name": "Steady"
+      },
+      "to": {
+        "role": "button",
+        "name": "Hide me"
+      },
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "drag",
+      "from": {
+        "role": "button",
+        "name": "Hide me"
+      },
+      "to": {
+        "role": "button",
+        "name": "Steady"
+      },
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "screenshot",
+      "find": {
+        "role": "button",
+        "name": "Hide me"
+      },
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible."
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Steady"
+      },
+      "deadlineMs": -1,
+      "ok": false,
+      "error": "Browser wait condition timed out.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "css",
+        "selector": "#same"
+      },
+      "deadlineMs": -1,
+      "ok": false,
+      "error": "Browser wait condition timed out.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "point",
+        "x": 5,
+        "y": 5
+      },
+      "deadlineMs": -1,
+      "ok": false,
+      "error": "Browser wait condition timed out.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "hover",
+      "find": {
+        "role": "button",
+        "name": "Steady"
+      },
+      "deadlineMs": -1,
+      "ok": false,
+      "error": "Browser wait condition timed out.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "hover",
+      "target": {
+        "kind": "point",
+        "x": 5,
+        "y": 5
+      },
+      "deadlineMs": -1,
+      "ok": false,
+      "error": "Browser wait condition timed out.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "type",
+      "find": {
+        "role": "button",
+        "name": "Steady"
+      },
+      "text": "x",
+      "deadlineMs": -1,
+      "ok": false,
+      "error": "Browser wait condition timed out.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "press",
+      "key": "Tab",
+      "find": {
+        "role": "button",
+        "name": "Steady"
+      },
+      "deadlineMs": -1,
+      "ok": false,
+      "error": "Browser wait condition timed out.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "press",
+      "key": "Tab",
+      "deadlineMs": -1,
+      "ok": false,
+      "error": "Browser wait condition timed out.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "scroll",
+      "find": {
+        "role": "button",
+        "name": "Steady"
+      },
+      "dx": 0,
+      "dy": 10,
+      "deadlineMs": -1,
+      "ok": false,
+      "error": "Browser wait condition timed out.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "scroll",
+      "dx": 0,
+      "dy": 10,
+      "deadlineMs": -1,
+      "ok": false,
+      "error": "Browser wait condition timed out.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "drag",
+      "from": {
+        "role": "button",
+        "name": "Steady"
+      },
+      "to": {
+        "role": "button",
+        "name": "Mover"
+      },
+      "deadlineMs": -1,
+      "ok": false,
+      "error": "Browser wait condition timed out.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\"]"
+    },
+    {
+      "op": "screenshot",
+      "find": {
+        "role": "button",
+        "name": "Steady"
+      },
+      "deadlineMs": -1,
+      "ok": false,
+      "error": "Browser wait condition timed out."
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Steady"
+      },
+      "ok": true,
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\",\"same\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "document.getElementById('f').contentDocument.getElementById('ih').hidden=true; 'ok'",
+      "result": "ok",
+      "ok": true
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Inner hide"
+      },
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\",\"same\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "document.getElementById('f').contentDocument.getElementById('ir').textContent='Changed'; 'ok'",
+      "result": "ok",
+      "ok": true
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Inner rename"
+      },
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Stale browser reference. The target changed after the snapshot.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\",\"same\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "document.getElementById('f').style.display='none'; 'ok'",
+      "result": "ok",
+      "ok": true
+    },
+    {
+      "op": "click",
+      "find": {
+        "role": "button",
+        "name": "Inner rename"
+      },
+      "deadlineMs": 5000,
+      "ok": false,
+      "error": "Element reference is no longer visible.",
+      "log": "[\"same\",\"rename\",\"fade\",\"move\",\"typer:a\",\"typer:ab\",\"typer:abc\",\"chk:true\",\"pick:b\",\"same\"]"
+    }
+  ]
+}

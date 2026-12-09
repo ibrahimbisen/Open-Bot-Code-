@@ -1,0 +1,236 @@
+{
+  "scenario": "hover-oopif",
+  "steps": [
+    {
+      "op": "snapshot",
+      "result": {
+        "text": "Top button Child button Child link",
+        "truncated": false,
+        "elements": [
+          {
+            "ref": "main",
+            "role": "button",
+            "name": "Top button",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": null
+          },
+          {
+            "ref": "frame",
+            "role": "button",
+            "name": "Child button",
+            "description": "",
+            "tag": "button",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": {
+              "url": "http://localhost:PORT/28-hover-child.html"
+            }
+          },
+          {
+            "ref": "frame",
+            "role": "link",
+            "name": "Child link",
+            "description": "",
+            "tag": "a",
+            "value": null,
+            "disabled": false,
+            "states": [],
+            "frame": {
+              "url": "http://localhost:PORT/28-hover-child.html"
+            }
+          },
+          {
+            "ref": "frame",
+            "role": "textbox",
+            "name": "Child secret",
+            "description": "",
+            "tag": "input",
+            "value": null,
+            "disabled": false,
+            "states": [
+              "readonly:false",
+              "required:false"
+            ],
+            "frame": {
+              "url": "http://localhost:PORT/28-hover-child.html"
+            }
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "op": "clickTargetAt",
+      "x": 180,
+      "y": 150,
+      "inPage": true,
+      "result": {
+        "role": "button",
+        "name": "Child button"
+      },
+      "ok": true
+    },
+    {
+      "op": "clickTargetAt",
+      "x": 20,
+      "y": 20,
+      "inPage": true,
+      "result": {
+        "role": "button",
+        "name": "Top button"
+      },
+      "ok": true
+    },
+    {
+      "op": "clickTargetAt",
+      "x": 260,
+      "y": 210,
+      "inPage": true,
+      "result": null,
+      "ok": true
+    },
+    {
+      "op": "clickTargetAt",
+      "x": 125,
+      "y": 205,
+      "inPage": true,
+      "result": {
+        "role": "link",
+        "name": "Child link"
+      },
+      "ok": true
+    },
+    {
+      "op": "clickTargetAt",
+      "x": 180,
+      "y": 150,
+      "inPage": false,
+      "result": null,
+      "ok": true
+    },
+    {
+      "op": "clickTargetAt",
+      "x": 80,
+      "y": 50,
+      "inPage": false,
+      "result": null,
+      "ok": true
+    },
+    {
+      "op": "hover",
+      "find": {
+        "role": "button",
+        "name": "Child button",
+        "frame": "localhost"
+      },
+      "ok": true,
+      "log": "[]"
+    },
+    {
+      "op": "clickTargetAt",
+      "x": 80,
+      "y": 50,
+      "inPage": false,
+      "result": null,
+      "ok": true
+    },
+    {
+      "op": "clickTargetAt",
+      "x": 180,
+      "y": 150,
+      "inPage": false,
+      "result": null,
+      "ok": true
+    },
+    {
+      "op": "clickTargetAt",
+      "x": 0,
+      "y": 0,
+      "inPage": false,
+      "result": null,
+      "ok": true
+    },
+    {
+      "op": "clickTargetAt",
+      "x": 300,
+      "y": 300,
+      "inPage": false,
+      "result": null,
+      "ok": true
+    },
+    {
+      "op": "hover",
+      "find": {
+        "role": "button",
+        "name": "Top button"
+      },
+      "ok": true,
+      "log": "[\"over:top\"]"
+    },
+    {
+      "op": "clickTargetAt",
+      "x": 20,
+      "y": 20,
+      "inPage": false,
+      "result": null,
+      "ok": true
+    },
+    {
+      "op": "clickTargetAt",
+      "x": 180,
+      "y": 150,
+      "inPage": false,
+      "result": null,
+      "ok": true
+    },
+    {
+      "op": "hover",
+      "find": {
+        "role": "link",
+        "name": "Child link",
+        "frame": "localhost"
+      },
+      "ok": true,
+      "log": "[\"over:top\"]"
+    },
+    {
+      "op": "clickTargetAt",
+      "x": 25,
+      "y": 105,
+      "inPage": false,
+      "result": null,
+      "ok": true
+    },
+    {
+      "op": "clickTargetAt",
+      "x": 80,
+      "y": 50,
+      "inPage": false,
+      "result": null,
+      "ok": true
+    },
+    {
+      "op": "hover",
+      "find": {
+        "role": "button",
+        "name": "Child button",
+        "frame": "localhost"
+      },
+      "ok": true,
+      "log": "[\"over:top\"]"
+    },
+    {
+      "op": "clickTargetAt",
+      "x": 80.4,
+      "y": 50.6,
+      "inPage": false,
+      "result": null,
+      "ok": true
+    }
+  ]
+}

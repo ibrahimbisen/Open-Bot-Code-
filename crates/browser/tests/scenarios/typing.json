@@ -1,0 +1,247 @@
+{
+ "name": "typing",
+ "fixture": "26-typing.html",
+ "steps": [
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#plain"
+   },
+   "text": "hello"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#plain"
+   },
+   "text": " world",
+   "mode": "append"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#plain"
+   },
+   "text": "x"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#steal"
+   },
+   "text": "abc"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#steal2"
+   },
+   "text": "abcd"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#steal3"
+   },
+   "text": "abc",
+   "submit": true
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#steal3"
+   },
+   "text": "zz",
+   "mode": "append"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#mail"
+   },
+   "text": "xyz",
+   "mode": "append"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#mail"
+   },
+   "text": "q"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "role",
+    "role": "textbox",
+    "name": "Editor"
+   },
+   "text": "line1\nline2"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "role",
+    "role": "textbox",
+    "name": "Editor"
+   },
+   "text": "short",
+   "mode": "append"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "role",
+    "role": "textbox",
+    "name": "Second box"
+   },
+   "text": "a\rb\r\nc"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#nonfield"
+   },
+   "text": "x"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "point",
+    "x": 5,
+    "y": 5
+   },
+   "text": "x"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#form"
+   },
+   "text": "abc",
+   "submit": true
+  },
+  {
+   "op": "click",
+   "target": {
+    "kind": "css",
+    "selector": "#plain"
+   }
+  },
+  {
+   "op": "type",
+   "text": "hi\tthere\nx"
+  },
+  {
+   "op": "type",
+   "text": "end",
+   "submit": true
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "role",
+    "role": "textbox",
+    "name": "Shadow field"
+   },
+   "text": "shadow"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "role",
+    "role": "textbox",
+    "name": "Shadow steal"
+   },
+   "text": "zzz"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "role",
+    "role": "textbox",
+    "name": "Inner field"
+   },
+   "text": "frame"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "role",
+    "role": "textbox",
+    "name": "Inner steal"
+   },
+   "text": "zzz"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#plain"
+   },
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#plain"
+   },
+   "text": "fn(a) {b}"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#plain"
+   },
+   "text": "héllo wörld ✓ ok"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#plain"
+   },
+   "text": "a<b"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#plain"
+   },
+   "text": "deadline",
+   "deadlineMs": 5000
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#plain"
+   },
+   "text": "late",
+   "deadlineMs": -1
+  },
+  {
+   "op": "type",
+   "text": "late",
+   "deadlineMs": -1
+  },
+  {
+   "op": "eval",
+   "expression": "JSON.stringify([document.getElementById('plain').value, document.getElementById('other').value])"
+  }
+ ]
+}

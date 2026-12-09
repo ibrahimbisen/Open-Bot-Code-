@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf-8><title>28-hover-oopif</title><body style="margin:0">
+<button id=topb style="position:absolute;left:10px;top:10px;width:100px;height:30px" onmouseover="window.__log.push('over:top')">Top button</button>
+<iframe id=f title="Other origin" style="position:absolute;left:100px;top:100px;width:300px;height:200px;border:0;padding:0"></iframe>
+<script>
+window.__log = [];
+document.getElementById('f').src = 'http://localhost:' + location.port + '/28-hover-child.html';
+</script>

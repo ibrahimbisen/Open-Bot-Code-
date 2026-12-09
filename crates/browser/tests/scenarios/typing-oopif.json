@@ -1,0 +1,69 @@
+{
+ "name": "typing-oopif",
+ "fixture": "26-typing-oopif.html",
+ "steps": [
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#top"
+   },
+   "text": "x"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#c1"
+   },
+   "text": "child text"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#c1"
+   },
+   "text": "more",
+   "mode": "append"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#c3"
+   },
+   "text": "abc"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#c4"
+   },
+   "text": "abcd"
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "css",
+    "selector": "#c4"
+   },
+   "text": "abc",
+   "submit": true
+  },
+  {
+   "op": "type",
+   "target": {
+    "kind": "role",
+    "role": "textbox",
+    "name": "Child field"
+   },
+   "text": "role"
+  },
+  {
+   "op": "eval",
+   "expression": "JSON.stringify(window.__log)"
+  }
+ ]
+}

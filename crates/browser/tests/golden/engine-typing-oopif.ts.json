@@ -1,0 +1,87 @@
+{
+  "scenario": "typing-oopif",
+  "steps": [
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#top"
+      },
+      "text": "x",
+      "ok": true,
+      "log": "[\"top:x\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#c1"
+      },
+      "text": "child text",
+      "ok": true,
+      "log": "[\"top:x\",\"child:input:c\",\"child:input:ch\",\"child:input:chi\",\"child:input:chil\",\"child:input:child\",\"child:input:child \",\"child:input:child t\",\"child:input:child te\",\"child:input:child tex\",\"child:input:child text\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#c1"
+      },
+      "text": "more",
+      "mode": "append",
+      "ok": true,
+      "log": "[\"top:x\",\"child:input:c\",\"child:input:ch\",\"child:input:chi\",\"child:input:chil\",\"child:input:child\",\"child:input:child \",\"child:input:child t\",\"child:input:child te\",\"child:input:child tex\",\"child:input:child text\",\"child:input:child textm\",\"child:input:child textmo\",\"child:input:child textmor\",\"child:input:child textmore\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#c3"
+      },
+      "text": "abc",
+      "ok": false,
+      "error": "The page moved focus away from the target before typing. Nothing was typed. Take a fresh snapshot.",
+      "log": "[\"top:x\",\"child:input:c\",\"child:input:ch\",\"child:input:chi\",\"child:input:chil\",\"child:input:child\",\"child:input:child \",\"child:input:child t\",\"child:input:child te\",\"child:input:child tex\",\"child:input:child text\",\"child:input:child textm\",\"child:input:child textmo\",\"child:input:child textmor\",\"child:input:child textmore\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#c4"
+      },
+      "text": "abcd",
+      "ok": false,
+      "error": "The page moved focus away before all the text was typed. Only the first part of the text is in the field. Take a fresh snapshot and check the field before you type again.",
+      "log": "[\"top:x\",\"child:input:c\",\"child:input:ch\",\"child:input:chi\",\"child:input:chil\",\"child:input:child\",\"child:input:child \",\"child:input:child t\",\"child:input:child te\",\"child:input:child tex\",\"child:input:child text\",\"child:input:child textm\",\"child:input:child textmo\",\"child:input:child textmor\",\"child:input:child textmore\",\"child:input4:a\",\"child:input4:ab\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#c4"
+      },
+      "text": "abc",
+      "submit": true,
+      "ok": false,
+      "error": "The page moved focus away before all the text was typed. Only the first part of the text is in the field. Take a fresh snapshot and check the field before you type again.",
+      "log": "[\"top:x\",\"child:input:c\",\"child:input:ch\",\"child:input:chi\",\"child:input:chil\",\"child:input:child\",\"child:input:child \",\"child:input:child t\",\"child:input:child te\",\"child:input:child tex\",\"child:input:child text\",\"child:input:child textm\",\"child:input:child textmo\",\"child:input:child textmor\",\"child:input:child textmore\",\"child:input4:a\",\"child:input4:ab\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Child field"
+      },
+      "text": "role",
+      "ok": true,
+      "log": "[\"top:x\",\"child:input:c\",\"child:input:ch\",\"child:input:chi\",\"child:input:chil\",\"child:input:child\",\"child:input:child \",\"child:input:child t\",\"child:input:child te\",\"child:input:child tex\",\"child:input:child text\",\"child:input:child textm\",\"child:input:child textmo\",\"child:input:child textmor\",\"child:input:child textmore\",\"child:input4:a\",\"child:input4:ab\",\"child:input:r\",\"child:input:ro\",\"child:input:rol\",\"child:input:role\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "JSON.stringify(window.__log)",
+      "result": "[\"top:x\",\"child:input:c\",\"child:input:ch\",\"child:input:chi\",\"child:input:chil\",\"child:input:child\",\"child:input:child \",\"child:input:child t\",\"child:input:child te\",\"child:input:child tex\",\"child:input:child text\",\"child:input:child textm\",\"child:input:child textmo\",\"child:input:child textmor\",\"child:input:child textmore\",\"child:input4:a\",\"child:input4:ab\",\"child:input:r\",\"child:input:ro\",\"child:input:rol\",\"child:input:role\"]",
+      "ok": true
+    }
+  ]
+}

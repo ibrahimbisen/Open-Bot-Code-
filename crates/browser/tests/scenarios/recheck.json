@@ -1,0 +1,433 @@
+{
+ "name": "recheck",
+ "fixture": "25-recheck.html",
+ "steps": [
+  {
+   "op": "snapshot"
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Steady"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "eval",
+   "expression": "document.getElementById('hide').hidden=true; 'ok'"
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Hide me"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Hide me"
+   }
+  },
+  {
+   "op": "hover",
+   "find": {
+    "role": "button",
+    "name": "Hide me"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "eval",
+   "expression": "document.getElementById('rename').textContent='Renamed'; 'ok'"
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Rename me"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Rename me"
+   }
+  },
+  {
+   "op": "eval",
+   "expression": "document.getElementById('remove').remove(); 'ok'"
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Remove me"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Remove me"
+   }
+  },
+  {
+   "op": "eval",
+   "expression": "document.getElementById('wrap').style.display='none'; 'ok'"
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Wrapped"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "eval",
+   "expression": "document.getElementById('fade').style.opacity='0'; 'ok'"
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Fade me"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Fade me"
+   }
+  },
+  {
+   "op": "eval",
+   "expression": "document.getElementById('aria').setAttribute('aria-hidden','true'); 'ok'"
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Aria me"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "eval",
+   "expression": "document.getElementById('late').textContent='Other words'; 'ok'"
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Fixed name"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "eval",
+   "expression": "document.getElementById('move').style.marginLeft='300px'; 'ok'"
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Mover"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "type",
+   "find": {
+    "role": "textbox",
+    "name": "Typer"
+   },
+   "text": "abc",
+   "deadlineMs": 5000
+  },
+  {
+   "op": "setChecked",
+   "find": {
+    "role": "checkbox",
+    "name": "Check me"
+   },
+   "checked": true,
+   "deadlineMs": 5000
+  },
+  {
+   "op": "select",
+   "find": {
+    "role": "combobox",
+    "name": "Pick"
+   },
+   "values": [
+    "b"
+   ],
+   "deadlineMs": 5000
+  },
+  {
+   "op": "scroll",
+   "find": {
+    "role": "combobox",
+    "name": "Pick"
+   },
+   "dx": 0,
+   "dy": 10,
+   "deadlineMs": 5000
+  },
+  {
+   "op": "press",
+   "key": "Tab",
+   "find": {
+    "role": "textbox",
+    "name": "Typer"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "eval",
+   "expression": "document.getElementById('typer').hidden=true; document.getElementById('chk').parentElement.hidden=true; document.getElementById('pick').hidden=true; 'ok'"
+  },
+  {
+   "op": "type",
+   "find": {
+    "role": "textbox",
+    "name": "Typer"
+   },
+   "text": "zzz",
+   "deadlineMs": 5000
+  },
+  {
+   "op": "press",
+   "key": "Tab",
+   "find": {
+    "role": "textbox",
+    "name": "Typer"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "setChecked",
+   "find": {
+    "role": "checkbox",
+    "name": "Check me"
+   },
+   "checked": false,
+   "deadlineMs": 5000
+  },
+  {
+   "op": "select",
+   "find": {
+    "role": "combobox",
+    "name": "Pick"
+   },
+   "values": [
+    "a"
+   ],
+   "deadlineMs": 5000
+  },
+  {
+   "op": "scroll",
+   "find": {
+    "role": "combobox",
+    "name": "Pick"
+   },
+   "dx": 0,
+   "dy": 10,
+   "deadlineMs": 5000
+  },
+  {
+   "op": "hover",
+   "find": {
+    "role": "combobox",
+    "name": "Pick"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "drag",
+   "from": {
+    "role": "button",
+    "name": "Steady"
+   },
+   "to": {
+    "role": "button",
+    "name": "Hide me"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "drag",
+   "from": {
+    "role": "button",
+    "name": "Hide me"
+   },
+   "to": {
+    "role": "button",
+    "name": "Steady"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "screenshot",
+   "find": {
+    "role": "button",
+    "name": "Hide me"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Steady"
+   },
+   "deadlineMs": -1
+  },
+  {
+   "op": "click",
+   "target": {
+    "kind": "css",
+    "selector": "#same"
+   },
+   "deadlineMs": -1
+  },
+  {
+   "op": "click",
+   "target": {
+    "kind": "point",
+    "x": 5,
+    "y": 5
+   },
+   "deadlineMs": -1
+  },
+  {
+   "op": "hover",
+   "find": {
+    "role": "button",
+    "name": "Steady"
+   },
+   "deadlineMs": -1
+  },
+  {
+   "op": "hover",
+   "target": {
+    "kind": "point",
+    "x": 5,
+    "y": 5
+   },
+   "deadlineMs": -1
+  },
+  {
+   "op": "type",
+   "find": {
+    "role": "button",
+    "name": "Steady"
+   },
+   "text": "x",
+   "deadlineMs": -1
+  },
+  {
+   "op": "press",
+   "key": "Tab",
+   "find": {
+    "role": "button",
+    "name": "Steady"
+   },
+   "deadlineMs": -1
+  },
+  {
+   "op": "press",
+   "key": "Tab",
+   "deadlineMs": -1
+  },
+  {
+   "op": "scroll",
+   "find": {
+    "role": "button",
+    "name": "Steady"
+   },
+   "dx": 0,
+   "dy": 10,
+   "deadlineMs": -1
+  },
+  {
+   "op": "scroll",
+   "dx": 0,
+   "dy": 10,
+   "deadlineMs": -1
+  },
+  {
+   "op": "drag",
+   "from": {
+    "role": "button",
+    "name": "Steady"
+   },
+   "to": {
+    "role": "button",
+    "name": "Mover"
+   },
+   "deadlineMs": -1
+  },
+  {
+   "op": "screenshot",
+   "find": {
+    "role": "button",
+    "name": "Steady"
+   },
+   "deadlineMs": -1
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Steady"
+   }
+  },
+  {
+   "op": "eval",
+   "expression": "document.getElementById('f').contentDocument.getElementById('ih').hidden=true; 'ok'"
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Inner hide"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "eval",
+   "expression": "document.getElementById('f').contentDocument.getElementById('ir').textContent='Changed'; 'ok'"
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Inner rename"
+   },
+   "deadlineMs": 5000
+  },
+  {
+   "op": "eval",
+   "expression": "document.getElementById('f').style.display='none'; 'ok'"
+  },
+  {
+   "op": "click",
+   "find": {
+    "role": "button",
+    "name": "Inner rename"
+   },
+   "deadlineMs": 5000
+  }
+ ]
+}

@@ -11,7 +11,8 @@ use crate::{
     launch::{self, LaunchOpts, Launched},
     settle,
     snapshot::{self, Capture, Snapshot, TargetRecord},
-    target::{ResolveOpts, Resolved, Target},
+    typing,
+    target::{ResolveOpts, Resolved, Target, assert_before, current_deadline},
 };
 use base64::Engine;
 use serde_json::{Value, json};
@@ -1183,7 +1184,9 @@ impl Tab {
         let s = self.sess();
         let from = self.pointer_in(s.session.as_deref());
         *self.st.pointer.lock().unwrap() = Some((Point { x, y }, s.session.clone()));
+        let dl = current_deadline();
         self.run_input(async move {
+            assert_before(dl)?;
             input::mouse_click(
                 &s,
                 Point { x, y },
@@ -1220,10 +1223,13 @@ impl Tab {
         modifiers: u32,
     ) -> Res<ActionOutcome> {
         let st = self.st.clone();
+        let dl = current_deadline();
         self.run_input(async move {
             let ctx = actions::node_frame_context(&s, backend_node_id).await;
             for attempt in 1.. {
+                assert_before(dl)?;
                 let at = actions::element_point(&s, backend_node_id, true, true).await?;
+                assert_before(dl)?;
                 let from = {
                     let mut p = st.pointer.lock().unwrap();
                     let from = p.as_ref().filter(|(_, ps)| *ps == s.session).map(|(pt, _)| *pt);
@@ -1298,11 +1304,14 @@ impl Tab {
         let r = self.resolve_target(t, &ResolveOpts::default()).await?;
         let (s, node, point) = (self.sess_of(&r), r.node, Point { x: r.x, y: r.y });
         let st = self.st.clone();
+        let dl = current_deadline();
+        assert_before(dl)?;
         self.run_input(async move {
             let at = match node {
                 Some(n) => actions::element_point(&s, n, true, true).await?,
                 None => point,
             };
+            assert_before(dl)?;
             let from = {
                 let mut p = st.pointer.lock().unwrap();
                 let from = p.as_ref().filter(|(_, ps)| *ps == s.session).map(|(pt, _)| *pt);
@@ -1321,6 +1330,7 @@ impl Tab {
 
     pub async fn set_checked_target(&self, t: &Target, checked: bool) -> Res<ActionOutcome> {
         let (id, s) = self.resolve_element(t).await?;
+        let dl = current_deadline();
         self.run_input(async move {
             let state = actions::call_on_node(
                 &s,
@@ -1337,6 +1347,7 @@ impl Tab {
                 return err("A selected radio button cannot be cleared directly. Select another radio option instead.");
             }
             if now != checked {
+                assert_before(dl)?;
                 let at = actions::element_point(&s, id, true, true).await?;
                 for t in ["mousePressed", "mouseReleased"] {
                     s.call(
@@ -1359,20 +1370,29 @@ impl Tab {
         self.type_target(r.map(|r| Target::Ref(r.to_string())).as_ref(), text, clear).await
     }
 
-    /// Focus the element (when given) and type. Text goes through key events when short and plain.
+    /// Focus the element (when given) and type (`clear` = TS mode "replace", no Enter).
     pub async fn type_target(&self, t: Option<&Target>, text: &str, clear: bool) -> Res<ActionOutcome> {
-        let mut s = self.sess();
-        if let Some(t) = t {
-            let r = self.resolve_target(t, &ResolveOpts::default()).await?;
-            let Some(node) = r.node else {
-                return err("Typing requires an element target.");
-            };
-            let rs = self.sess_of(&r);
-            input::prepare_text_target(&rs, node, clear).await?;
-            s = rs;
-        }
+        self.type_with(t, text, clear, false).await
+    }
+
+    /// TS `type`: with a target the focus chain of the element is checked before every step (`typing.rs`);
+    /// without one every character is a key event. `submit` sends Enter at the end.
+    pub async fn type_with(&self, t: Option<&Target>, text: &str, replace: bool, submit: bool) -> Res<ActionOutcome> {
+        let deadline = current_deadline();
         let text = text.to_string();
-        self.run_input(async move { input::type_text(&s, &text).await })
+        let Some(t) = t else {
+            let s = self.sess();
+            return self.run_input(async move { typing::type_focused(&s, &text, submit, deadline).await }).await;
+        };
+        let r = self.resolve_target(t, &ResolveOpts::default()).await?;
+        let Some(node) = r.node else {
+            return err("Typing requires an element target.");
+        };
+        let s = self.sess_of(&r);
+        let mut sessions = vec![self.st.session.clone()];
+        sessions.extend(self.st.children.lock().unwrap().iter().map(|c| c.session.clone()));
+        let chain = typing::focus_chain(self.cdp(), node, s.session.as_deref().unwrap_or_default(), &sessions).await?;
+        self.run_input(async move { typing::type_element(&s, node, chain, &text, replace, submit, deadline).await })
             .await
     }
 
@@ -1390,23 +1410,30 @@ impl Tab {
             let r = self.resolve_target(t, &ResolveOpts::default()).await?;
             s = self.sess_of(&r);
             if let Some(n) = r.node {
+                assert_before(current_deadline())?;
                 input::focus_node(&s, n).await?;
             }
         }
         let spec = spec.to_string();
-        self.run_input(async move { input::press(&s, &spec).await })
+        let dl = current_deadline();
+        self.run_input(async move {
+            assert_before(dl)?;
+            input::press(&s, &spec).await
+        })
             .await
     }
 
     /// TS `scroll` without a target (or with a point): wheel at (1, 1) of the page, deltas clamped to +-100000.
     pub async fn scroll_by(&self, dx: f64, dy: f64, at: Option<Point>) -> Res<()> {
         let p = at.unwrap_or(Point { x: 1.0, y: 1.0 });
+        assert_before(current_deadline())?;
         input::wheel(&self.sess(), p, dx.clamp(-100_000.0, 100_000.0), dy.clamp(-100_000.0, 100_000.0), 0).await
     }
 
     /// TS `scroll` with a target: an element scrolls itself (`scrollBy`), a point gets a wheel event there.
     pub async fn scroll_target(&self, t: &Target, dx: f64, dy: f64) -> Res<()> {
         let r = self.resolve_target(t, &ResolveOpts::default()).await?;
+        assert_before(current_deadline())?;
         match r.node {
             None => input::wheel(&self.sess_of(&r), Point { x: r.x, y: r.y }, dx, dy, 0).await,
             Some(n) => {
@@ -1439,6 +1466,7 @@ impl Tab {
 
     pub async fn select_target(&self, t: &Target, values: &[String]) -> Res<Vec<String>> {
         let (n, s) = self.resolve_element(t).await?;
+        assert_before(current_deadline())?;
         input::select_options(&s, n, values).await
     }
 
@@ -1467,8 +1495,10 @@ impl Tab {
         Ok(base64::engine::general_purpose::STANDARD.decode(r["data"].as_str().unwrap_or(""))?)
     }
 
-    /// TS `screenshot` of an element (`#elementClipEffect`): the element's border box plus 8 px, clipped to the viewport.
-    pub async fn screenshot_target(&self, format: ImageFormat, t: &Target) -> Res<Vec<u8>> {
+    /// TS `#elementClipEffect`: the element's border box plus 8 px, clipped to the viewport, in viewport (view)
+    /// coordinates `(x, y, width, height)` after the element was scrolled into view. This is the rectangle TS gives
+    /// Electron's `capturePage`.
+    pub async fn element_clip(&self, t: &Target) -> Res<(f64, f64, f64, f64)> {
         let r = self.resolve_target(t, &ResolveOpts::default()).await?;
         if r.frame.is_some() {
             return err("This element is in a frame that the image cannot clip. Call screenshot without a target.");
@@ -1492,13 +1522,20 @@ impl Tab {
         if corners.len() < 8 || right - left < 1.0 || bottom - top < 1.0 {
             return err("Element has no visible bounds.");
         }
-        // The clip of `Page.captureScreenshot` is in page coordinates; the box is relative to the viewport.
-        let (px, py) = (m["cssVisualViewport"]["pageX"].as_f64().unwrap_or(0.0), m["cssVisualViewport"]["pageY"].as_f64().unwrap_or(0.0));
+        Ok((left.floor(), top.floor(), (right - left).ceil(), (bottom - top).ceil()))
+    }
+
+    /// TS `screenshot` of an element: the image of `element_clip`. `Page.captureScreenshot` clips in page
+    /// coordinates, Electron's `capturePage` in view coordinates, so the scroll offset is added here.
+    pub async fn screenshot_target(&self, format: ImageFormat, t: &Target) -> Res<Vec<u8>> {
+        let (x, y, w, h) = self.element_clip(t).await?;
+        let m = self.call("Page.getLayoutMetrics", json!({})).await?;
+        let (px, py) = (m["cssLayoutViewport"]["pageX"].as_f64().unwrap_or(0.0), m["cssLayoutViewport"]["pageY"].as_f64().unwrap_or(0.0));
         let mut p = match format {
             ImageFormat::Png => json!({"format": "png"}),
             ImageFormat::Jpeg(q) => json!({"format": "jpeg", "quality": q}),
         };
-        p["clip"] = json!({"x": left.floor() + px, "y": top.floor() + py, "width": (right - left).ceil(), "height": (bottom - top).ceil(), "scale": 1});
+        p["clip"] = json!({"x": x + px, "y": y + py, "width": w, "height": h, "scale": 1});
         let r = self.call("Page.captureScreenshot", p).await?;
         Ok(base64::engine::general_purpose::STANDARD.decode(r["data"].as_str().unwrap_or(""))?)
     }
@@ -1784,9 +1821,19 @@ impl Tab {
     pub async fn drag_targets(&self, from: &Target, to: &Target) -> Res<ActionOutcome> {
         let opts = ResolveOpts::default();
         let a = self.resolve_target(from, &opts).await?;
+        assert_before(opts.deadline)?;
         let b = self.resolve_target(to, &opts).await?;
+        assert_before(opts.deadline)?;
         if a.frame != b.frame {
             return err("Cross-frame drag is not supported.");
+        }
+        if opts.deadline.is_some() {
+            // TS reads both ends twice (the second time without scrolling): refs are re-checked each time.
+            let a2 = self.resolve_target(from, &opts).await?;
+            assert_before(opts.deadline)?;
+            let b2 = self.resolve_target(to, &opts).await?;
+            assert_before(opts.deadline)?;
+            let _ = (a2, b2);
         }
         let s = self.sess_of(&a);
         self.run_input(async move {

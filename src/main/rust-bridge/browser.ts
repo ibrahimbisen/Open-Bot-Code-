@@ -278,6 +278,13 @@ export interface TargetCandidateText {
   item: string;
 }
 
+/**
+ * The TS operation deadline of an action (`runTabAction`, 10 s when not given): refs are re-checked against the page
+ * ("Element reference is no longer visible." / "Stale browser reference. The target changed after the snapshot.")
+ * and an action that starts after the deadline fails with "Browser wait condition timed out.".
+ */
+export type ActionTimeout = { timeoutMs?: number };
+
 export class BrowserHostError extends Error {
   constructor(
     readonly code: string,
@@ -405,8 +412,13 @@ export class RustBrowserHost {
   scrubText(tabId: string, text: string): Promise<{ text: string }> {
     return this.call("scrubText", { tabId, text });
   }
-  drag(tabId: string, from: RustBrowserTarget, to: RustBrowserTarget): Promise<ActionResult> {
-    return this.call("drag", { tabId, from: targetValue(from), to: targetValue(to) });
+  drag(
+    tabId: string,
+    from: RustBrowserTarget,
+    to: RustBrowserTarget,
+    options: ActionTimeout = {},
+  ): Promise<ActionResult> {
+    return this.call("drag", { tabId, from: targetValue(from), to: targetValue(to), ...options });
   }
   uploadFiles(tabId: string, target: RustBrowserTarget, paths: string[]): Promise<{ ok: true }> {
     return this.call("uploadFiles", { tabId, ...targetParams(target), paths });
@@ -562,24 +574,40 @@ export class RustBrowserHost {
       | { ref: string }
       | { target: RustBrowserTarget }
       | { x: number; y: number; button?: "left" | "middle" | "right"; clickCount?: number; modifiers?: number },
-    options: { button?: "left" | "middle" | "right"; clickCount?: number; modifiers?: number } = {},
+    options: { button?: "left" | "middle" | "right"; clickCount?: number; modifiers?: number; timeoutMs?: number } = {},
   ): Promise<ActionResult> {
     const resolved = "target" in target ? { target: targetValue(target.target) } : target;
     return this.call("click", { tabId, ...resolved, ...options });
   }
   /** TS `hover`: moves the pointer onto an element (page or frame in another process) or a point. */
-  hover(tabId: string, target: RustBrowserTarget): Promise<ActionResult> {
-    return this.call("hover", { tabId, ...targetParams(target) });
+  hover(tabId: string, target: RustBrowserTarget, options: ActionTimeout = {}): Promise<ActionResult> {
+    return this.call("hover", { tabId, ...targetParams(target), ...options });
   }
   /** TS `setChecked`: checkbox or radio input; errors carry the TS texts. */
-  setChecked(tabId: string, target: RustBrowserTarget, checked: boolean): Promise<ActionResult> {
-    return this.call("setChecked", { tabId, ...targetParams(target), checked });
+  setChecked(
+    tabId: string,
+    target: RustBrowserTarget,
+    checked: boolean,
+    options: ActionTimeout = {},
+  ): Promise<ActionResult> {
+    return this.call("setChecked", { tabId, ...targetParams(target), checked, ...options });
   }
-  /** `ref` stays for old callers; `target` takes any target kind. Without a target the focused element gets the text. */
+  /**
+   * `ref` stays for old callers; `target` takes any target kind. Without a target the focused element gets the text
+   * (every character a key event). `mode` ("replace" is the TS default) wins over the older `clear` flag; `submit`
+   * sends Enter at the end. With a target the focus chain is checked before typing (TS texts when the page moves focus).
+   */
   type(
     tabId: string,
     text: string,
-    options: { ref?: string; target?: RustBrowserTarget; clear?: boolean } = {},
+    options: {
+      ref?: string;
+      target?: RustBrowserTarget;
+      clear?: boolean;
+      mode?: "replace" | "append";
+      submit?: boolean;
+      timeoutMs?: number;
+    } = {},
   ): Promise<ActionResult> {
     const { target, ...rest } = options;
     return this.call("type", {
@@ -590,8 +618,13 @@ export class RustBrowserHost {
     });
   }
   /** With a target the element is focused first and the key goes to its frame (TS `press`). */
-  press(tabId: string, key: string, target?: RustBrowserTarget): Promise<ActionResult> {
-    return this.call("press", { tabId, key, ...(target === undefined ? {} : { target: targetValue(target) }) });
+  press(tabId: string, key: string, target?: RustBrowserTarget, options: ActionTimeout = {}): Promise<ActionResult> {
+    return this.call("press", {
+      tabId,
+      key,
+      ...(target === undefined ? {} : { target: targetValue(target) }),
+      ...options,
+    });
   }
   /**
    * TS `scroll`: no target = the page; an element target scrolls that element by `dx/dy`; a point gets a wheel event there.
@@ -603,12 +636,18 @@ export class RustBrowserHost {
       | { ref: string; dx?: number; dy?: number }
       | { target: RustBrowserTarget; dx?: number; dy?: number }
       | { dx?: number; dy?: number; x?: number; y?: number },
+    options: ActionTimeout = {},
   ): Promise<{ ok: true }> {
     const resolved = "target" in target ? { ...target, target: targetValue(target.target) } : target;
-    return this.call("scroll", { tabId, ...resolved });
+    return this.call("scroll", { tabId, ...resolved, ...options });
   }
-  select(tabId: string, target: RustBrowserTarget, values: string[]): Promise<{ selected: string[] }> {
-    return this.call("select", { tabId, ...targetParams(target), values });
+  select(
+    tabId: string,
+    target: RustBrowserTarget,
+    values: string[],
+    options: ActionTimeout = {},
+  ): Promise<{ selected: string[] }> {
+    return this.call("select", { tabId, ...targetParams(target), values, ...options });
   }
   /**
    * Look a target up without acting (TS `#resolveTargetEffect`): `ref` is the snapshot ref when the element is in the
@@ -669,7 +708,13 @@ export class RustBrowserHost {
   }
   screenshot(
     tabId: string,
-    options: { format?: "png" | "jpeg"; quality?: number; fullPage?: boolean; target?: RustBrowserTarget } = {},
+    options: {
+      format?: "png" | "jpeg";
+      quality?: number;
+      fullPage?: boolean;
+      target?: RustBrowserTarget;
+      timeoutMs?: number;
+    } = {},
   ): Promise<{ data: string }> {
     const { target, ...rest } = options;
     return this.call("screenshot", {

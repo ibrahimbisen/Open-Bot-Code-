@@ -284,7 +284,18 @@ impl Host {
         }
     }
 
+    /// Every host call. Actions that take a target run with the TS operation deadline (`timeoutMs`, 10 s like
+    /// `runTabAction`): refs are re-checked against the page and pre-dispatch checks time out with the TS texts.
     pub async fn handle(self: &Arc<Self>, method: &str, p: Value) -> Res<Value> {
+        const ACTIONS: [&str; 10] = ["click", "hover", "setChecked", "type", "press", "scroll", "select", "drag", "uploadFiles", "screenshot"];
+        if ACTIONS.contains(&method) {
+            let deadline = std::time::Instant::now() + Duration::from_millis(p["timeoutMs"].as_u64().unwrap_or(10_000));
+            return crate::target::with_deadline(Some(deadline), self.handle_inner(method, p)).await;
+        }
+        self.handle_inner(method, p).await
+    }
+
+    async fn handle_inner(self: &Arc<Self>, method: &str, p: Value) -> Res<Value> {
         let wait = |p: &Value| {
             WaitUntil::parse(p["waitUntil"].as_str().unwrap_or("load")).unwrap_or(WaitUntil::Load)
         };
@@ -710,7 +721,15 @@ impl Host {
             }
             "hover" => Ok(outcome(self.tab(&p).await?.hover_target(&target(&p)?).await?)),
             "setChecked" => Ok(outcome(self.tab(&p).await?.set_checked_target(&target(&p)?, p["checked"] != json!(false)).await?)),
-            "type" => Ok(outcome(self.tab(&p).await?.type_target(Target::from_params(&p, "target")?.as_ref(), need(&p, "text")?, p["clear"] == json!(true)).await?)),
+            "type" => {
+                // `mode` ("replace" is the TS default) wins over the older `clear` flag.
+                let replace = match p["mode"].as_str() {
+                    Some(m) => m == "replace",
+                    None => p["clear"] == json!(true),
+                };
+                let target = Target::from_params(&p, "target")?;
+                Ok(outcome(self.tab(&p).await?.type_with(target.as_ref(), need(&p, "text")?, replace, p["submit"] == json!(true)).await?))
+            }
             "press" => Ok(outcome(self.tab(&p).await?.press_target(need(&p, "key")?, Target::from_params(&p, "target")?.as_ref()).await?)),
             "scroll" => {
                 let t = self.tab(&p).await?;

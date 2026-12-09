@@ -1,0 +1,316 @@
+{
+  "scenario": "typing",
+  "steps": [
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#plain"
+      },
+      "text": "hello",
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#plain"
+      },
+      "text": " world",
+      "mode": "append",
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#plain"
+      },
+      "text": "x",
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#steal"
+      },
+      "text": "abc",
+      "ok": false,
+      "error": "The page moved focus away from the target before typing. Nothing was typed. Take a fresh snapshot.",
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#steal2"
+      },
+      "text": "abcd",
+      "ok": false,
+      "error": "The page moved focus away before all the text was typed. Only the first part of the text is in the field. Take a fresh snapshot and check the field before you type again.",
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#steal3"
+      },
+      "text": "abc",
+      "submit": true,
+      "ok": false,
+      "error": "The text is in the field, but the page moved focus away, so Enter was not sent. Do not type the text again. Take a fresh snapshot.",
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#steal3"
+      },
+      "text": "zz",
+      "mode": "append",
+      "ok": false,
+      "error": "The page moved focus away before all the text was typed. Only the first part of the text is in the field. Take a fresh snapshot and check the field before you type again.",
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#mail"
+      },
+      "text": "xyz",
+      "mode": "append",
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#mail"
+      },
+      "text": "q",
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Editor"
+      },
+      "text": "line1\nline2",
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Editor"
+      },
+      "text": "short",
+      "mode": "append",
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Second box"
+      },
+      "text": "a\rb\r\nc",
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#nonfield"
+      },
+      "text": "x",
+      "ok": false,
+      "error": "Element is not focusable",
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "point",
+        "x": 5,
+        "y": 5
+      },
+      "text": "x",
+      "ok": false,
+      "error": "Typing requires an element target.",
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#form"
+      },
+      "text": "abc",
+      "submit": true,
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"submit\"]"
+    },
+    {
+      "op": "click",
+      "target": {
+        "kind": "css",
+        "selector": "#plain"
+      },
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"submit\"]"
+    },
+    {
+      "op": "type",
+      "text": "hi\tthere\nx",
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"submit\",\"key:plain:h\",\"plain:xh\",\"key:plain:i\",\"plain:xhi\",\"key:plain:Tab\",\"other-focus\",\"other:t\",\"other:th\",\"other:the\",\"other:ther\",\"other:there\",\"other:therex\"]"
+    },
+    {
+      "op": "type",
+      "text": "end",
+      "submit": true,
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"submit\",\"key:plain:h\",\"plain:xh\",\"key:plain:i\",\"plain:xhi\",\"key:plain:Tab\",\"other-focus\",\"other:t\",\"other:th\",\"other:the\",\"other:ther\",\"other:there\",\"other:therex\",\"other:therexe\",\"other:therexen\",\"other:therexend\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Shadow field"
+      },
+      "text": "shadow",
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"submit\",\"key:plain:h\",\"plain:xh\",\"key:plain:i\",\"plain:xhi\",\"key:plain:Tab\",\"other-focus\",\"other:t\",\"other:th\",\"other:the\",\"other:ther\",\"other:there\",\"other:therex\",\"other:therexe\",\"other:therexen\",\"other:therexend\",\"sh:s\",\"sh-input:s\",\"sh:sh\",\"sh-input:sh\",\"sh:sha\",\"sh-input:sha\",\"sh:shad\",\"sh-input:shad\",\"sh:shado\",\"sh-input:shado\",\"sh:shadow\",\"sh-input:shadow\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Shadow steal"
+      },
+      "text": "zzz",
+      "ok": false,
+      "error": "The page moved focus away from the target before typing. Nothing was typed. Take a fresh snapshot.",
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"submit\",\"key:plain:h\",\"plain:xh\",\"key:plain:i\",\"plain:xhi\",\"key:plain:Tab\",\"other-focus\",\"other:t\",\"other:th\",\"other:the\",\"other:ther\",\"other:there\",\"other:therex\",\"other:therexe\",\"other:therexen\",\"other:therexend\",\"sh:s\",\"sh-input:s\",\"sh:sh\",\"sh-input:sh\",\"sh:sha\",\"sh-input:sha\",\"sh:shad\",\"sh-input:shad\",\"sh:shado\",\"sh-input:shado\",\"sh:shadow\",\"sh-input:shadow\",\"other-focus\",\"other-focus\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Inner field"
+      },
+      "text": "frame",
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"submit\",\"key:plain:h\",\"plain:xh\",\"key:plain:i\",\"plain:xhi\",\"key:plain:Tab\",\"other-focus\",\"other:t\",\"other:th\",\"other:the\",\"other:ther\",\"other:there\",\"other:therex\",\"other:therexe\",\"other:therexen\",\"other:therexend\",\"sh:s\",\"sh-input:s\",\"sh:sh\",\"sh-input:sh\",\"sh:sha\",\"sh-input:sha\",\"sh:shad\",\"sh-input:shad\",\"sh:shado\",\"sh-input:shado\",\"sh:shadow\",\"sh-input:shadow\",\"other-focus\",\"other-focus\",\"inner:f\",\"inner:fr\",\"inner:fra\",\"inner:fram\",\"inner:frame\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Inner steal"
+      },
+      "text": "zzz",
+      "ok": false,
+      "error": "The page moved focus away from the target before typing. Nothing was typed. Take a fresh snapshot.",
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"submit\",\"key:plain:h\",\"plain:xh\",\"key:plain:i\",\"plain:xhi\",\"key:plain:Tab\",\"other-focus\",\"other:t\",\"other:th\",\"other:the\",\"other:ther\",\"other:there\",\"other:therex\",\"other:therexe\",\"other:therexen\",\"other:therexend\",\"sh:s\",\"sh-input:s\",\"sh:sh\",\"sh-input:sh\",\"sh:sha\",\"sh-input:sha\",\"sh:shad\",\"sh-input:shad\",\"sh:shado\",\"sh-input:shado\",\"sh:shadow\",\"sh-input:shadow\",\"other-focus\",\"other-focus\",\"inner:f\",\"inner:fr\",\"inner:fra\",\"inner:fram\",\"inner:frame\",\"other-focus\",\"other-focus\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#plain"
+      },
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"submit\",\"key:plain:h\",\"plain:xh\",\"key:plain:i\",\"plain:xhi\",\"key:plain:Tab\",\"other-focus\",\"other:t\",\"other:th\",\"other:the\",\"other:ther\",\"other:there\",\"other:therex\",\"other:therexe\",\"other:therexen\",\"other:therexend\",\"sh:s\",\"sh-input:s\",\"sh:sh\",\"sh-input:sh\",\"sh:sha\",\"sh-input:sha\",\"sh:shad\",\"sh-input:shad\",\"sh:shado\",\"sh-input:shado\",\"sh:shadow\",\"sh-input:shadow\",\"other-focus\",\"other-focus\",\"inner:f\",\"inner:fr\",\"inner:fra\",\"inner:fram\",\"inner:frame\",\"other-focus\",\"other-focus\",\"plain:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#plain"
+      },
+      "text": "fn(a) {b}",
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"submit\",\"key:plain:h\",\"plain:xh\",\"key:plain:i\",\"plain:xhi\",\"key:plain:Tab\",\"other-focus\",\"other:t\",\"other:th\",\"other:the\",\"other:ther\",\"other:there\",\"other:therex\",\"other:therexe\",\"other:therexen\",\"other:therexend\",\"sh:s\",\"sh-input:s\",\"sh:sh\",\"sh-input:sh\",\"sh:sha\",\"sh-input:sha\",\"sh:shad\",\"sh-input:shad\",\"sh:shado\",\"sh-input:shado\",\"sh:shadow\",\"sh-input:shadow\",\"other-focus\",\"other-focus\",\"inner:f\",\"inner:fr\",\"inner:fra\",\"inner:fram\",\"inner:frame\",\"other-focus\",\"other-focus\",\"plain:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"plain:fn(a) {b}\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#plain"
+      },
+      "text": "héllo wörld ✓ ok",
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"submit\",\"key:plain:h\",\"plain:xh\",\"key:plain:i\",\"plain:xhi\",\"key:plain:Tab\",\"other-focus\",\"other:t\",\"other:th\",\"other:the\",\"other:ther\",\"other:there\",\"other:therex\",\"other:therexe\",\"other:therexen\",\"other:therexend\",\"sh:s\",\"sh-input:s\",\"sh:sh\",\"sh-input:sh\",\"sh:sha\",\"sh-input:sha\",\"sh:shad\",\"sh-input:shad\",\"sh:shado\",\"sh-input:shado\",\"sh:shadow\",\"sh-input:shadow\",\"other-focus\",\"other-focus\",\"inner:f\",\"inner:fr\",\"inner:fra\",\"inner:fram\",\"inner:frame\",\"other-focus\",\"other-focus\",\"plain:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"plain:fn(a) {b}\",\"key:plain:h\",\"plain:h\",\"plain:hé\",\"key:plain:l\",\"plain:hél\",\"key:plain:l\",\"plain:héll\",\"key:plain:o\",\"plain:héllo\",\"key:plain: \",\"plain:héllo \",\"key:plain:w\",\"plain:héllo w\",\"plain:héllo wö\",\"key:plain:r\",\"plain:héllo wör\",\"key:plain:l\",\"plain:héllo wörl\",\"key:plain:d\",\"plain:héllo wörld\",\"key:plain: \",\"plain:héllo wörld \",\"plain:héllo wörld ✓\",\"key:plain: \",\"plain:héllo wörld ✓ \",\"key:plain:o\",\"plain:héllo wörld ✓ o\",\"key:plain:k\",\"plain:héllo wörld ✓ ok\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#plain"
+      },
+      "text": "a<b",
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"submit\",\"key:plain:h\",\"plain:xh\",\"key:plain:i\",\"plain:xhi\",\"key:plain:Tab\",\"other-focus\",\"other:t\",\"other:th\",\"other:the\",\"other:ther\",\"other:there\",\"other:therex\",\"other:therexe\",\"other:therexen\",\"other:therexend\",\"sh:s\",\"sh-input:s\",\"sh:sh\",\"sh-input:sh\",\"sh:sha\",\"sh-input:sha\",\"sh:shad\",\"sh-input:shad\",\"sh:shado\",\"sh-input:shado\",\"sh:shadow\",\"sh-input:shadow\",\"other-focus\",\"other-focus\",\"inner:f\",\"inner:fr\",\"inner:fra\",\"inner:fram\",\"inner:frame\",\"other-focus\",\"other-focus\",\"plain:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"plain:fn(a) {b}\",\"key:plain:h\",\"plain:h\",\"plain:hé\",\"key:plain:l\",\"plain:hél\",\"key:plain:l\",\"plain:héll\",\"key:plain:o\",\"plain:héllo\",\"key:plain: \",\"plain:héllo \",\"key:plain:w\",\"plain:héllo w\",\"plain:héllo wö\",\"key:plain:r\",\"plain:héllo wör\",\"key:plain:l\",\"plain:héllo wörl\",\"key:plain:d\",\"plain:héllo wörld\",\"key:plain: \",\"plain:héllo wörld \",\"plain:héllo wörld ✓\",\"key:plain: \",\"plain:héllo wörld ✓ \",\"key:plain:o\",\"plain:héllo wörld ✓ o\",\"key:plain:k\",\"plain:héllo wörld ✓ ok\",\"plain:a<b\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#plain"
+      },
+      "text": "deadline",
+      "deadlineMs": 5000,
+      "ok": true,
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"submit\",\"key:plain:h\",\"plain:xh\",\"key:plain:i\",\"plain:xhi\",\"key:plain:Tab\",\"other-focus\",\"other:t\",\"other:th\",\"other:the\",\"other:ther\",\"other:there\",\"other:therex\",\"other:therexe\",\"other:therexen\",\"other:therexend\",\"sh:s\",\"sh-input:s\",\"sh:sh\",\"sh-input:sh\",\"sh:sha\",\"sh-input:sha\",\"sh:shad\",\"sh-input:shad\",\"sh:shado\",\"sh-input:shado\",\"sh:shadow\",\"sh-input:shadow\",\"other-focus\",\"other-focus\",\"inner:f\",\"inner:fr\",\"inner:fra\",\"inner:fram\",\"inner:frame\",\"other-focus\",\"other-focus\",\"plain:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"plain:fn(a) {b}\",\"key:plain:h\",\"plain:h\",\"plain:hé\",\"key:plain:l\",\"plain:hél\",\"key:plain:l\",\"plain:héll\",\"key:plain:o\",\"plain:héllo\",\"key:plain: \",\"plain:héllo \",\"key:plain:w\",\"plain:héllo w\",\"plain:héllo wö\",\"key:plain:r\",\"plain:héllo wör\",\"key:plain:l\",\"plain:héllo wörl\",\"key:plain:d\",\"plain:héllo wörld\",\"key:plain: \",\"plain:héllo wörld \",\"plain:héllo wörld ✓\",\"key:plain: \",\"plain:héllo wörld ✓ \",\"key:plain:o\",\"plain:héllo wörld ✓ o\",\"key:plain:k\",\"plain:héllo wörld ✓ ok\",\"plain:a<b\",\"key:plain:d\",\"plain:d\",\"key:plain:e\",\"plain:de\",\"key:plain:a\",\"plain:dea\",\"key:plain:d\",\"plain:dead\",\"key:plain:l\",\"plain:deadl\",\"key:plain:i\",\"plain:deadli\",\"key:plain:n\",\"plain:deadlin\",\"key:plain:e\",\"plain:deadline\"]"
+    },
+    {
+      "op": "type",
+      "target": {
+        "kind": "css",
+        "selector": "#plain"
+      },
+      "text": "late",
+      "deadlineMs": -1,
+      "ok": false,
+      "error": "Browser wait condition timed out.",
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"submit\",\"key:plain:h\",\"plain:xh\",\"key:plain:i\",\"plain:xhi\",\"key:plain:Tab\",\"other-focus\",\"other:t\",\"other:th\",\"other:the\",\"other:ther\",\"other:there\",\"other:therex\",\"other:therexe\",\"other:therexen\",\"other:therexend\",\"sh:s\",\"sh-input:s\",\"sh:sh\",\"sh-input:sh\",\"sh:sha\",\"sh-input:sha\",\"sh:shad\",\"sh-input:shad\",\"sh:shado\",\"sh-input:shado\",\"sh:shadow\",\"sh-input:shadow\",\"other-focus\",\"other-focus\",\"inner:f\",\"inner:fr\",\"inner:fra\",\"inner:fram\",\"inner:frame\",\"other-focus\",\"other-focus\",\"plain:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"plain:fn(a) {b}\",\"key:plain:h\",\"plain:h\",\"plain:hé\",\"key:plain:l\",\"plain:hél\",\"key:plain:l\",\"plain:héll\",\"key:plain:o\",\"plain:héllo\",\"key:plain: \",\"plain:héllo \",\"key:plain:w\",\"plain:héllo w\",\"plain:héllo wö\",\"key:plain:r\",\"plain:héllo wör\",\"key:plain:l\",\"plain:héllo wörl\",\"key:plain:d\",\"plain:héllo wörld\",\"key:plain: \",\"plain:héllo wörld \",\"plain:héllo wörld ✓\",\"key:plain: \",\"plain:héllo wörld ✓ \",\"key:plain:o\",\"plain:héllo wörld ✓ o\",\"key:plain:k\",\"plain:héllo wörld ✓ ok\",\"plain:a<b\",\"key:plain:d\",\"plain:d\",\"key:plain:e\",\"plain:de\",\"key:plain:a\",\"plain:dea\",\"key:plain:d\",\"plain:dead\",\"key:plain:l\",\"plain:deadl\",\"key:plain:i\",\"plain:deadli\",\"key:plain:n\",\"plain:deadlin\",\"key:plain:e\",\"plain:deadline\"]"
+    },
+    {
+      "op": "type",
+      "text": "late",
+      "deadlineMs": -1,
+      "ok": false,
+      "error": "Browser wait condition timed out.",
+      "log": "[\"key:plain:h\",\"plain:h\",\"key:plain:e\",\"plain:he\",\"key:plain:l\",\"plain:hel\",\"key:plain:l\",\"plain:hell\",\"key:plain:o\",\"plain:hello\",\"key:plain: \",\"plain:hello \",\"key:plain:w\",\"plain:hello w\",\"key:plain:o\",\"plain:hello wo\",\"key:plain:r\",\"plain:hello wor\",\"key:plain:l\",\"plain:hello worl\",\"key:plain:d\",\"plain:hello world\",\"key:plain:x\",\"plain:x\",\"other-focus\",\"other-focus\",\"steal2:a\",\"steal2:ab\",\"other-focus\",\"other:c\",\"key:steal3:a\",\"steal3:a\",\"key:steal3:b\",\"steal3:ab\",\"key:steal3:c\",\"steal3:abc\",\"other-focus\",\"key:steal3:z\",\"steal3:abcz\",\"other-focus\",\"key:mail:End\",\"key:mail:x\",\"mail:a@bx\",\"key:mail:y\",\"mail:a@bxy\",\"key:mail:z\",\"mail:a@bxyz\",\"key:mail:q\",\"mail:q\",\"paste:11\",\"ce:10\",\"ce:10\",\"ce:10\",\"ce:11\",\"ce:12\",\"ce:13\",\"ce:14\",\"ce:15\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"ce2:abc\",\"submit\",\"key:plain:h\",\"plain:xh\",\"key:plain:i\",\"plain:xhi\",\"key:plain:Tab\",\"other-focus\",\"other:t\",\"other:th\",\"other:the\",\"other:ther\",\"other:there\",\"other:therex\",\"other:therexe\",\"other:therexen\",\"other:therexend\",\"sh:s\",\"sh-input:s\",\"sh:sh\",\"sh-input:sh\",\"sh:sha\",\"sh-input:sha\",\"sh:shad\",\"sh-input:shad\",\"sh:shado\",\"sh-input:shado\",\"sh:shadow\",\"sh-input:shadow\",\"other-focus\",\"other-focus\",\"inner:f\",\"inner:fr\",\"inner:fra\",\"inner:fram\",\"inner:frame\",\"other-focus\",\"other-focus\",\"plain:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"plain:fn(a) {b}\",\"key:plain:h\",\"plain:h\",\"plain:hé\",\"key:plain:l\",\"plain:hél\",\"key:plain:l\",\"plain:héll\",\"key:plain:o\",\"plain:héllo\",\"key:plain: \",\"plain:héllo \",\"key:plain:w\",\"plain:héllo w\",\"plain:héllo wö\",\"key:plain:r\",\"plain:héllo wör\",\"key:plain:l\",\"plain:héllo wörl\",\"key:plain:d\",\"plain:héllo wörld\",\"key:plain: \",\"plain:héllo wörld \",\"plain:héllo wörld ✓\",\"key:plain: \",\"plain:héllo wörld ✓ \",\"key:plain:o\",\"plain:héllo wörld ✓ o\",\"key:plain:k\",\"plain:héllo wörld ✓ ok\",\"plain:a<b\",\"key:plain:d\",\"plain:d\",\"key:plain:e\",\"plain:de\",\"key:plain:a\",\"plain:dea\",\"key:plain:d\",\"plain:dead\",\"key:plain:l\",\"plain:deadl\",\"key:plain:i\",\"plain:deadli\",\"key:plain:n\",\"plain:deadlin\",\"key:plain:e\",\"plain:deadline\"]"
+    },
+    {
+      "op": "eval",
+      "expression": "JSON.stringify([document.getElementById('plain').value, document.getElementById('other').value])",
+      "result": "[\"deadline\",\"therexend\"]",
+      "ok": true
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+ "name": "hover-oopif",
+ "fixture": "28-hover-oopif.html",
+ "steps": [
+  {
+   "op": "snapshot"
+  },
+  {
+   "op": "clickTargetAt",
+   "x": 180,
+   "y": 150,
+   "inPage": true
+  },
+  {
+   "op": "clickTargetAt",
+   "x": 20,
+   "y": 20,
+   "inPage": true
+  },
+  {
+   "op": "clickTargetAt",
+   "x": 260,
+   "y": 210,
+   "inPage": true
+  },
+  {
+   "op": "clickTargetAt",
+   "x": 125,
+   "y": 205,
+   "inPage": true
+  },
+  {
+   "op": "clickTargetAt",
+   "x": 180,
+   "y": 150,
+   "inPage": false
+  },
+  {
+   "op": "clickTargetAt",
+   "x": 80,
+   "y": 50,
+   "inPage": false
+  },
+  {
+   "op": "hover",
+   "find": {
+    "role": "button",
+    "name": "Child button",
+    "frame": "localhost"
+   }
+  },
+  {
+   "op": "clickTargetAt",
+   "x": 80,
+   "y": 50,
+   "inPage": false
+  },
+  {
+   "op": "clickTargetAt",
+   "x": 180,
+   "y": 150,
+   "inPage": false
+  },
+  {
+   "op": "clickTargetAt",
+   "x": 0,
+   "y": 0,
+   "inPage": false
+  },
+  {
+   "op": "clickTargetAt",
+   "x": 300,
+   "y": 300,
+   "inPage": false
+  },
+  {
+   "op": "hover",
+   "find": {
+    "role": "button",
+    "name": "Top button"
+   }
+  },
+  {
+   "op": "clickTargetAt",
+   "x": 20,
+   "y": 20,
+   "inPage": false
+  },
+  {
+   "op": "clickTargetAt",
+   "x": 180,
+   "y": 150,
+   "inPage": false
+  },
+  {
+   "op": "hover",
+   "find": {
+    "role": "link",
+    "name": "Child link",
+    "frame": "localhost"
+   }
+  },
+  {
+   "op": "clickTargetAt",
+   "x": 25,
+   "y": 105,
+   "inPage": false
+  },
+  {
+   "op": "clickTargetAt",
+   "x": 80,
+   "y": 50,
+   "inPage": false
+  },
+  {
+   "op": "hover",
+   "find": {
+    "role": "button",
+    "name": "Child button",
+    "frame": "localhost"
+   }
+  },
+  {
+   "op": "clickTargetAt",
+   "x": 80.4,
+   "y": 50.6,
+   "inPage": false
+  }
+ ]
+}

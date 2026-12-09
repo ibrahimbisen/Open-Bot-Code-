@@ -1,0 +1,5 @@
+<!doctype html><meta charset=utf-8><title>26-typing-child</title><body style="margin:4px">
+<label>Child field <input id=c1 oninput="parent.postMessage('input:' + this.value, '*')"></label>
+<label>Child other <input id=c2></label>
+<label>Child steal <input id=c3 onfocus="document.getElementById('c2').focus()"></label>
+<label>Child steal late <input id=c4 onkeydown="if (this.value.length >= 2) document.getElementById('c2').focus()" oninput="parent.postMessage('input4:' + this.value, '*')"></label>

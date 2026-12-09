@@ -42,6 +42,7 @@ The TS browser runs inside Electron (`WebContentsView` + `webContents.debugger`)
 
 9. DONE (fourth pass, see `status/p4-browser.md`): cookie banners, idle sleep/freeze, identity, location, computer proxy exit. NEXT: p4-core wiring (the in-use tab signal first), team side of the computer exit.
 10. DONE (sixth pass, see `status/p4-browser.md`): action targets css/role/text/point with TS goldens, frame lookups (pageContains, findText, waitFor, pane paste/cut/selection, click target, challenge frame ids), element screenshot. NEXT: p4-core routes the new params.
+11. DONE (seventh and last browser round, see `status/p4-browser.md`): ref deadline re-check, typing focus chain (`typing.rs`), element clip position, hover-mode click read (TS returns null too), all with goldens from the real TS engine. NEXT: p4-core wiring of `timeoutMs`/`mode`/`submit`; the final not-ported list is in the status file.
 
 ## Snapshot parity (the iframe duplicate)
 

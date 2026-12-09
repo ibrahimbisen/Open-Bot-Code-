@@ -32,6 +32,7 @@ pub mod tab;
 pub mod tablimits;
 pub mod target;
 pub mod text;
+pub mod typing;
 
 pub type Res<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 

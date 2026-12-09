@@ -370,6 +370,10 @@ pub struct TargetRecord {
     pub visible_text: String,
     pub drawn_only: bool,
     pub own_frame: bool,
+    /// Role, name and tag the snapshot showed (TS `record.element`): the ref deadline re-check compares them.
+    pub role: String,
+    pub name: String,
+    pub tag: String,
 }
 
 #[derive(Clone, Debug)]
@@ -757,6 +761,9 @@ async fn collect_pass(
                     visible_text: cand.visible_text,
                     drawn_only,
                     own_frame: ctx.is_some(),
+                    role: cand.role.clone(),
+                    name: cand.name.clone(),
+                    tag: tag.clone(),
                 },
             );
             if elements.len() >= MAX_ELEMENTS {

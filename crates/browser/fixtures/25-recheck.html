@@ -1,0 +1,18 @@
+<!doctype html><meta charset=utf-8><title>25-recheck</title>
+<body style="margin:8px;font:14px sans-serif">
+<h1>Ref re-check</h1>
+<button id=hide onclick="window.__log.push('hide')">Hide me</button>
+<button id=rename onclick="window.__log.push('rename')">Rename me</button>
+<button id=remove onclick="window.__log.push('remove')">Remove me</button>
+<div id=wrap><button id=wrapped onclick="window.__log.push('wrapped')">Wrapped</button></div>
+<button id=fade onclick="window.__log.push('fade')">Fade me</button>
+<button id=aria onclick="window.__log.push('aria')">Aria me</button>
+<button id=same onclick="window.__log.push('same')">Steady</button>
+<button id=move onclick="window.__log.push('move')">Mover</button>
+<button id=late aria-label="Fixed name" onclick="window.__log.push('late')">Late text</button>
+<label>Typer <input id=typer oninput="window.__log.push('typer:' + this.value)"></label>
+<label><input id=chk type=checkbox onchange="window.__log.push('chk:' + this.checked)"> Check me</label>
+<select id=pick aria-label="Pick" onchange="window.__log.push('pick:' + this.value)"><option value=a>Alpha<option value=b>Beta</select>
+<div id=box style="width:200px;height:60px;overflow:auto;border:1px solid #888"><div style="height:600px">Scroll me</div></div>
+<iframe id=f src="25-recheck-inner.html" width=300 height=80 title="Inner"></iframe>
+<script>window.__log = [];</script>

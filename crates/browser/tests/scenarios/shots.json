@@ -1,0 +1,98 @@
+{
+ "name": "shots",
+ "fixture": "27-shots.html",
+ "steps": [
+  {
+   "op": "screenshot",
+   "target": {
+    "kind": "css",
+    "selector": "#a"
+   }
+  },
+  {
+   "op": "screenshot",
+   "target": {
+    "kind": "css",
+    "selector": "#edge"
+   }
+  },
+  {
+   "op": "screenshot",
+   "target": {
+    "kind": "css",
+    "selector": "#wide"
+   }
+  },
+  {
+   "op": "screenshot",
+   "target": {
+    "kind": "css",
+    "selector": "#rot"
+   }
+  },
+  {
+   "op": "screenshot",
+   "target": {
+    "kind": "css",
+    "selector": "#far"
+   }
+  },
+  {
+   "op": "screenshot",
+   "target": {
+    "kind": "css",
+    "selector": "#deep"
+   }
+  },
+  {
+   "op": "screenshot",
+   "target": {
+    "kind": "css",
+    "selector": "#inner"
+   }
+  },
+  {
+   "op": "screenshot",
+   "target": {
+    "kind": "css",
+    "selector": "#zero"
+   }
+  },
+  {
+   "op": "screenshot",
+   "target": {
+    "kind": "css",
+    "selector": "#nothing"
+   }
+  },
+  {
+   "op": "screenshot",
+   "target": {
+    "kind": "css",
+    "selector": "#a"
+   }
+  },
+  {
+   "op": "screenshot",
+   "target": {
+    "kind": "css",
+    "selector": "#scrollbox"
+   }
+  },
+  {
+   "op": "screenshot",
+   "target": {
+    "kind": "point",
+    "x": 5,
+    "y": 5
+   }
+  },
+  {
+   "op": "screenshot",
+   "target": {
+    "kind": "text",
+    "text": "Far"
+   }
+  }
+ ]
+}

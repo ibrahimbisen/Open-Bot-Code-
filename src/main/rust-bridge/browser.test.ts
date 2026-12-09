@@ -116,6 +116,39 @@ describe("rust browser host adapter", () => {
     }
   });
 
+  it.skipIf(!built || !hasChrome)("re-checks refs against the deadline and guards the typing focus", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "cb-browser-ts-"));
+    const host = new RustBrowserHost(binary);
+    try {
+      await host.launch({ profile: join(dir, "profile"), chromeRoot });
+      const page =
+        "data:text/html,<button id=b>Go</button><button id=r>Name</button><input id=a aria-label=A><input id=o aria-label=Other><input id=s aria-label=Steal onfocus=\"document.getElementById('o').focus()\">";
+      const { tabId } = await host.openTab(page);
+      const snapshot = await host.snapshot(tabId);
+      const ref = (name: string) => snapshot.elements.find((element) => element.name === name)?.ref ?? "";
+      await host.evaluate(tabId, "document.getElementById('b').hidden = true");
+      await expect(host.click(tabId, { ref: ref("Go") })).rejects.toMatchObject({
+        message: "Element reference is no longer visible.",
+      });
+      await host.evaluate(tabId, "document.getElementById('r').textContent = 'Other name'");
+      await expect(host.click(tabId, { ref: ref("Name") })).rejects.toMatchObject({
+        message: "Stale browser reference. The target changed after the snapshot.",
+      });
+      await expect(host.click(tabId, { ref: ref("Name") }, { timeoutMs: 0 })).rejects.toMatchObject({
+        message: "Browser wait condition timed out.",
+      });
+      await expect(host.type(tabId, "x", { ref: ref("Steal") })).rejects.toMatchObject({
+        message: "The page moved focus away from the target before typing. Nothing was typed. Take a fresh snapshot.",
+      });
+      await host.type(tabId, "abc", { ref: ref("A"), mode: "replace", submit: true });
+      expect(await host.evaluate(tabId, "document.getElementById('a').value")).toEqual({ value: "abc" });
+      await host.closeBrowser();
+    } finally {
+      host.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it.skipIf(!built || !hasChrome)("limits agent tabs, closes the least used and explains why", async () => {
     const dir = mkdtempSync(join(tmpdir(), "cb-browser-ts-"));
     const host = new RustBrowserHost(binary);

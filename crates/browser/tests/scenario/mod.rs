@@ -1,7 +1,7 @@
 //! Scenario runner shared by `tests/engine.rs` and `examples/golden_engine.rs`: plays a scenario file
 //! (see `tools/ts-engine.ts`) with the Rust tab and returns the same step records as the TS tool.
 #![allow(dead_code)]
-use codebot_browser::{input::Button, tab::{Tab, WaitCondition}, target::Target};
+use codebot_browser::{input::Button, tab::{ImageFormat, Tab, WaitCondition}, target::{Target, with_deadline}};
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -67,7 +67,11 @@ pub async fn run(tab: &Tab, steps: &[Value]) -> Vec<Value> {
                 Target::Ref(hits[v["nth"].as_u64().unwrap_or(0) as usize]["ref"].as_str().unwrap().to_string())
             }
         };
-        let res: Result<(), String> = match op {
+        let deadline = step["deadlineMs"].as_i64().map(|ms| {
+            let now = std::time::Instant::now();
+            if ms < 0 { now.checked_sub(Duration::from_millis(ms.unsigned_abs())).unwrap_or(now) } else { now + Duration::from_millis(ms as u64) }
+        });
+        let res: Result<(), String> = with_deadline(deadline, async { match op {
             "snapshot" => {
                 let s = tab.snapshot(true).await.map_err(|e| e.to_string());
                 match s {
@@ -86,11 +90,29 @@ pub async fn run(tab: &Tab, steps: &[Value]) -> Vec<Value> {
                 .await
                 .map(|_| ())
                 .map_err(|e| e.to_string()),
-            "type" => tab
-                .type_target(Some(&tgt(&elements)), step["text"].as_str().unwrap_or(""), true)
-                .await
-                .map(|_| ())
-                .map_err(|e| e.to_string()),
+            "type" => {
+                let replace = step["mode"].as_str().is_none_or(|m| m == "replace");
+                let target = (step["target"].is_object() || step["find"].is_object()).then(|| tgt(&elements));
+                tab.type_with(target.as_ref(), step["text"].as_str().unwrap_or(""), replace, step["submit"] == json!(true))
+                    .await
+                    .map(|_| ())
+                    .map_err(|e| e.to_string())
+            }
+            "screenshot" => {
+                let t = tgt(&elements);
+                match tab.element_clip(&t).await {
+                    Ok(c) => {
+                        rec["clip"] = json!({"x": c.0 as i64, "y": c.1 as i64, "width": c.2 as i64, "height": c.3 as i64});
+                        tab.screenshot_target(ImageFormat::Png, &t).await.map(|_| ()).map_err(|e| e.to_string())
+                    }
+                    Err(e) => Err(e.to_string()),
+                }
+            }
+            "clickTargetAt" => {
+                let found = tab.click_target_at(step["x"].as_f64().unwrap_or(0.0), step["y"].as_f64().unwrap_or(0.0), step["inPage"] != json!(false)).await;
+                rec["result"] = found.map(|(role, name)| if name.is_empty() { json!({"role": role}) } else { json!({"role": role, "name": name}) }).unwrap_or(Value::Null);
+                Ok(())
+            }
             "select" => {
                 let values: Vec<String> = step["values"].as_array().unwrap().iter().filter_map(|v| v.as_str().map(String::from)).collect();
                 tab.select_target(&tgt(&elements), &values).await.map(|_| ()).map_err(|e| e.to_string())
@@ -139,7 +161,7 @@ pub async fn run(tab: &Tab, steps: &[Value]) -> Vec<Value> {
                 Ok(())
             }
             other => Err(format!("unknown op {other}")),
-        };
+        } }).await;
         match res {
             Ok(()) => rec["ok"] = json!(true),
             Err(e) => {
@@ -147,7 +169,7 @@ pub async fn run(tab: &Tab, steps: &[Value]) -> Vec<Value> {
                 rec["error"] = json!(e);
             }
         }
-        if !["snapshot", "eval", "wait", "waitFor", "focus"].contains(&op) {
+        if !["snapshot", "eval", "wait", "waitFor", "focus", "screenshot", "clickTargetAt"].contains(&op) {
             tokio::time::sleep(Duration::from_millis(150)).await;
             rec["log"] = tab.eval("JSON.stringify(window.__log || [])").await.unwrap_or(Value::Null);
         }

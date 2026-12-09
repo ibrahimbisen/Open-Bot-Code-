@@ -1,0 +1,173 @@
+{
+  "scenario": "shots",
+  "steps": [
+    {
+      "op": "screenshot",
+      "target": {
+        "kind": "css",
+        "selector": "#a"
+      },
+      "clip": {
+        "x": 42,
+        "y": 32,
+        "width": 142,
+        "height": 82
+      },
+      "ok": true
+    },
+    {
+      "op": "screenshot",
+      "target": {
+        "kind": "css",
+        "selector": "#edge"
+      },
+      "clip": {
+        "x": 0,
+        "y": 0,
+        "width": 38,
+        "height": 38
+      },
+      "ok": true
+    },
+    {
+      "op": "screenshot",
+      "target": {
+        "kind": "css",
+        "selector": "#wide"
+      },
+      "clip": {
+        "x": 1057,
+        "y": 292,
+        "width": 208,
+        "height": 66
+      },
+      "ok": true
+    },
+    {
+      "op": "screenshot",
+      "target": {
+        "kind": "css",
+        "selector": "#rot"
+      },
+      "clip": {
+        "x": 153,
+        "y": 126,
+        "width": 124,
+        "height": 88
+      },
+      "ok": true
+    },
+    {
+      "op": "screenshot",
+      "target": {
+        "kind": "css",
+        "selector": "#far"
+      },
+      "clip": {
+        "x": 257,
+        "y": 273,
+        "width": 166,
+        "height": 96
+      },
+      "ok": true
+    },
+    {
+      "op": "screenshot",
+      "target": {
+        "kind": "css",
+        "selector": "#deep"
+      },
+      "clip": {
+        "x": 0,
+        "y": 434,
+        "width": 98,
+        "height": 106
+      },
+      "ok": true
+    },
+    {
+      "op": "screenshot",
+      "target": {
+        "kind": "css",
+        "selector": "#inner"
+      },
+      "clip": {
+        "x": 514,
+        "y": 89,
+        "width": 116,
+        "height": 46
+      },
+      "ok": true
+    },
+    {
+      "op": "screenshot",
+      "target": {
+        "kind": "css",
+        "selector": "#zero"
+      },
+      "clip": {
+        "x": 2,
+        "y": 492,
+        "width": 16,
+        "height": 16
+      },
+      "ok": true
+    },
+    {
+      "op": "screenshot",
+      "target": {
+        "kind": "css",
+        "selector": "#nothing"
+      },
+      "ok": false,
+      "error": "No element matches CSS selector: #nothing"
+    },
+    {
+      "op": "screenshot",
+      "target": {
+        "kind": "css",
+        "selector": "#a"
+      },
+      "clip": {
+        "x": 42,
+        "y": 32,
+        "width": 142,
+        "height": 82
+      },
+      "ok": true
+    },
+    {
+      "op": "screenshot",
+      "target": {
+        "kind": "css",
+        "selector": "#scrollbox"
+      },
+      "clip": {
+        "x": 592,
+        "y": 52,
+        "width": 180,
+        "height": 120
+      },
+      "ok": true
+    },
+    {
+      "op": "screenshot",
+      "target": {
+        "kind": "point",
+        "x": 5,
+        "y": 5
+      },
+      "ok": false,
+      "error": "This operation requires an element target, not coordinates."
+    },
+    {
+      "op": "screenshot",
+      "target": {
+        "kind": "text",
+        "text": "Far"
+      },
+      "ok": false,
+      "error": "No element matches text “Far”."
+    }
+  ]
+}

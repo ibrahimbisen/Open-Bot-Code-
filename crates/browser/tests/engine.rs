@@ -90,7 +90,7 @@ async fn engine_scenarios_match_ts() {
     let (port, server) = common::serve().await;
     let (b, root) = common::launch("engine", DialogPolicy::Dismiss).await;
     let mut problems = vec![];
-    for name in ["hover", "checks", "oopif", "targets", "targets-oopif"] {
+    for name in ["hover", "checks", "oopif", "targets", "targets-oopif", "recheck", "typing", "typing-oopif", "shots", "hover-oopif"] {
         let sc: Value = serde_json::from_slice(&std::fs::read(dir.join(format!("tests/scenarios/{name}.json"))).unwrap()).unwrap();
         let golden: Value = serde_json::from_slice(&std::fs::read(dir.join(format!("tests/golden/engine-{name}.ts.json"))).unwrap()).unwrap();
         let tab = b.open_tab("about:blank").await.unwrap();

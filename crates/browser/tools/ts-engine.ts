@@ -54,6 +54,7 @@ const fakeDebugger = Object.assign(debuggerEvents, {
     return raw(method, params, sessionId || pageSession);
   },
 });
+let lastClip: any;
 const contentsEvents = new EventEmitter();
 const state = { url: "", title: "" };
 const contents: any = Object.assign(contentsEvents, {
@@ -64,8 +65,11 @@ const contents: any = Object.assign(contentsEvents, {
   getURL: () => state.url,
   getTitle: () => state.title,
   getZoomFactor: () => 1,
-  capturePage: async () => {
-    throw new Error("no capture");
+  // The element clip the engine asks for (view coordinates, like Electron's `capturePage(rect)`).
+  capturePage: async (clip?: any) => {
+    if (!clip) throw new Error("no capture");
+    lastClip = clip;
+    return { getSize: () => ({ width: clip.width, height: clip.height }) };
   },
 });
 ({ sessionId: pageSession } = await raw("Target.attachToTarget", { targetId, flatten: true }));
@@ -129,39 +133,58 @@ const targetOf = (step: any) => (step.target ? step.target : step.find ? find(st
 const out: any[] = [];
 for (const step of scenario.steps) {
   const rec: any = { ...step };
+  // `deadlineMs`: the operation deadline relative to now (negative = already over), like `runTabAction`'s 10 s.
+  const deadline = step.deadlineMs === undefined ? undefined : Date.now() + step.deadlineMs;
   try {
     switch (step.op) {
       case "snapshot":
         rec.result = await snapshot();
         break;
       case "hover":
-        await run(engine.hover(targetOf(step)));
+        await run(engine.hover(targetOf(step), deadline));
         break;
       case "click":
-        await run(engine.click(targetOf(step)));
+        await run(engine.click(targetOf(step), {}, deadline));
         break;
       case "setChecked":
-        await run(engine.setChecked(targetOf(step), step.checked));
+        await run(engine.setChecked(targetOf(step), step.checked, deadline));
         break;
       case "type":
-        await run(engine.type(targetOf(step), step.text, { mode: "replace" }));
+        await run(
+          engine.type(
+            targetOf(step),
+            step.text,
+            { mode: step.mode ?? "replace", ...(step.submit ? { submit: true } : {}) },
+            deadline,
+          ),
+        );
         break;
       case "select":
-        await run(engine.selectOption(targetOf(step), step.values));
+        await run(engine.selectOption(targetOf(step), step.values, deadline));
         break;
       case "scroll":
-        await run(engine.scroll(targetOf(step), step.dx ?? 0, step.dy ?? 0));
+        await run(engine.scroll(targetOf(step), step.dx ?? 0, step.dy ?? 0, deadline));
         break;
       case "press":
-        await run(engine.press(step.key, targetOf(step)));
+        await run(engine.press(step.key, targetOf(step), deadline));
         break;
       case "drag":
-        await run(engine.drag(step.from.kind ? step.from : find(step.from), step.to.kind ? step.to : find(step.to)));
+        await run(
+          engine.drag(step.from.kind ? step.from : find(step.from), step.to.kind ? step.to : find(step.to), deadline),
+        );
         break;
       case "waitFor":
         await run(
           engine.waitFor({ target: step.target, text: step.text, url: step.url, state: step.state }, step.timeoutMs),
         );
+        break;
+      case "screenshot":
+        lastClip = undefined;
+        await run(engine.screenshot(targetOf(step), deadline));
+        rec.clip = lastClip ?? null;
+        break;
+      case "clickTargetAt":
+        rec.result = await run(engine.clickTargetAt(step.x, step.y, step.inPage !== false));
         break;
       case "focus":
         rec.result = (await run<any>(engine.pageStatus())).focus;
@@ -180,7 +203,7 @@ for (const step of scenario.steps) {
     rec.ok = false;
     rec.error = String(e?.message ?? e);
   }
-  if (!["snapshot", "eval", "wait", "waitFor", "focus"].includes(step.op)) {
+  if (!["snapshot", "eval", "wait", "waitFor", "focus", "screenshot", "clickTargetAt"].includes(step.op)) {
     await new Promise((r) => setTimeout(r, 150));
     rec.log = await evaluate("JSON.stringify(window.__log || [])");
   }

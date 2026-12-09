@@ -5,7 +5,7 @@
 //! ambiguity / no-match / nth texts and the frame handling (the page, then every attached frame
 //! process, in attach order) are the TS ones, byte for byte.
 use crate::{
-    Res, err,
+    Res, actions, err, input::Sess,
     snapshot::{self, Capture, MAX_TARGET_CANDIDATES, SemanticTarget, TargetCandidateText},
     tab::Tab,
     text::slice16,
@@ -106,11 +106,58 @@ pub struct ResolveOpts {
     pub describe_ambiguity: bool,
 }
 
+tokio::task_local! {
+    /// The deadline of the action being run (TS passes `deadline` down to `#resolveTargetEffect`).
+    static ACTION_DEADLINE: Option<Instant>;
+}
+
+/// Run an action with the TS operation deadline (`Date.now() + timeoutMs`, 10 s by default). Every target lookup,
+/// ref re-check and pre-dispatch check inside reads it; without it (`None`) nothing is checked, as in TS.
+pub async fn with_deadline<F: std::future::Future>(deadline: Option<Instant>, f: F) -> F::Output {
+    ACTION_DEADLINE.scope(deadline, f).await
+}
+
+/// The deadline of the running action, if any.
+pub fn current_deadline() -> Option<Instant> {
+    ACTION_DEADLINE.try_with(|d| *d).ok().flatten()
+}
+
+/// TS `assertBeforeDeadline`.
+pub fn assert_before(deadline: Option<Instant>) -> Res<()> {
+    before(deadline)
+}
+
 impl Default for ResolveOpts {
     fn default() -> Self {
-        ResolveOpts { deadline: None, allow_non_actionable_role: false, describe_ambiguity: true }
+        ResolveOpts { deadline: current_deadline(), allow_non_actionable_role: false, describe_ambiguity: true }
     }
 }
+
+struct Fingerprint {
+    role: String,
+    name: String,
+    tag: String,
+    visible_text: String,
+    visible: bool,
+}
+
+/// Page part of TS `#targetFingerprint` (byte for byte): null when hidden, detached or without boxes.
+const FINGERPRINT_STATE_SCRIPT: &str = r#"function(drawnOnly) {
+          if (this.nodeType !== 1 || !this.isConnected || this.getClientRects().length === 0) return null;
+          let element = this;
+          while (element) {
+            if (Element.prototype.hasAttribute.call(element, 'hidden') || Element.prototype.hasAttribute.call(element, 'inert') || (!drawnOnly && String(element.getAttribute('aria-hidden')).toLowerCase() === 'true')) return null;
+            const style = getComputedStyle(element);
+            if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || style.contentVisibility === 'hidden' || (!drawnOnly && style.opacity === '0')) return null;
+            const parent = element.parentElement;
+            if (parent) element = parent;
+            else {
+              const root = element.getRootNode();
+              element = root?.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? root.host : null;
+            }
+          }
+          return { visibleText: String(this.innerText ?? this.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 500) };
+        }"#;
 
 /// One element a lookup found, with the frame process it lives in.
 #[derive(Clone, Debug)]
@@ -193,6 +240,9 @@ impl Tab {
             }
             Target::Ref(r) => {
                 let (rec, s) = self.resolve(r)?;
+                if let Some(deadline) = o.deadline {
+                    self.recheck_ref(&rec, &s, deadline).await?;
+                }
                 Ok(Resolved {
                     node: Some(rec.backend_node_id),
                     frame: rec.target_id.as_ref().and(s.session),
@@ -204,6 +254,52 @@ impl Tab {
             Target::Css { selector, nth } => self.resolve_css(target, selector, *nth, o).await,
             Target::Role { .. } | Target::Text { .. } => self.resolve_semantic(target, o).await,
         }
+    }
+
+    /// TS `#resolveTargetEffect` with a deadline: the element must still be drawn and still look like it did in the snapshot.
+    async fn recheck_ref(&self, rec: &snapshot::TargetRecord, s: &Sess, deadline: Instant) -> Res<()> {
+        before(Some(deadline))?;
+        let ctx = if rec.own_frame { actions::node_frame_context(s, rec.backend_node_id).await } else { None };
+        let current = if rec.own_frame && ctx.is_none() {
+            None
+        } else {
+            self.target_fingerprint(s, rec.backend_node_id, rec.drawn_only, ctx).await.ok()
+        };
+        before(Some(deadline))?;
+        let Some(current) = current.filter(|c| c.visible) else {
+            return err("Element reference is no longer visible.");
+        };
+        if current.role != rec.role || current.name != rec.name || current.tag != rec.tag || current.visible_text != rec.visible_text {
+            return err("Stale browser reference. The target changed after the snapshot.");
+        }
+        Ok(())
+    }
+
+    /// TS `#targetFingerprint`: role, name, tag and visible text of a node now (`visible` false = hidden or detached).
+    async fn target_fingerprint(&self, s: &Sess, node: i64, drawn_only: bool, ctx: Option<i64>) -> Res<Fingerprint> {
+        let (description, partial, state) = tokio::join!(
+            s.call("DOM.describeNode", json!({"backendNodeId": node, "depth": 0})),
+            s.call("Accessibility.getPartialAXTree", json!({"backendNodeId": node, "fetchRelatives": false})),
+            actions::call_on_node(s, node, FINGERPRINT_STATE_SCRIPT, vec![json!(drawn_only)], ctx),
+        );
+        let (description, partial, state) = (description?, partial?, state?);
+        let dnode = &description["node"];
+        let ax_nodes: Vec<&Value> = partial["nodes"].as_array().map(|a| a.iter().filter(|n| n.is_object()).collect()).unwrap_or_default();
+        let ax = ax_nodes.iter().find(|n| n["backendDOMNodeId"].as_i64() == Some(node)).or(ax_nodes.first()).copied();
+        let visible_text = state["visibleText"].as_str().unwrap_or("").to_string();
+        let (role, name) = if drawn_only {
+            snapshot::control_identity(dnode, ax, &visible_text)
+        } else {
+            match ax {
+                Some(ax) => {
+                    let r = snapshot::ax_value(&ax["role"]).to_lowercase();
+                    (if r.is_empty() { snapshot::fallback_role(dnode) } else { r }, slice16(&snapshot::ax_value(&ax["name"]), 500))
+                }
+                None => (snapshot::fallback_role(dnode), String::new()),
+            }
+        };
+        let tag = ["localName", "nodeName"].iter().map(|k| dnode[*k].as_str().unwrap_or("")).find(|v| !v.is_empty()).unwrap_or("").to_lowercase();
+        Ok(Fingerprint { role, name, tag, visible_text, visible: state.is_object() })
     }
 
     async fn release_objects(&self, items: &[(String, Capture)]) {
