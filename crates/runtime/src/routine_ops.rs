@@ -171,7 +171,7 @@ pub struct MutationOptions {
 }
 
 /// `#mutateWithConversation` for create and update: the routine write and the chat event share one transaction.
-fn mutate_with_conversation<P: RoutinePorts>(
+pub(crate) fn mutate_with_conversation<P: RoutinePorts>(
     ports: &mut P,
     agent_id: &str,
     action: &str,

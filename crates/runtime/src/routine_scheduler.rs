@@ -93,6 +93,33 @@ pub trait RoutinePorts {
     /// `mailbox.enqueue(payload)`: the id of the first delivery.
     fn enqueue(&mut self, payload: &Value) -> Res<Option<String>>;
     fn cancel_now(&mut self, agent_id: &str, delivery_id: &str);
+    // ---- the routine tools (routine_tools.rs) ----
+    /// `AgentRoutineStore.list(agentId)`.
+    fn list_routines(&mut self, agent_id: &str) -> Res<Vec<Value>>;
+    /// `AgentRoutineStore.listRecords(agentId)`.
+    fn list_records(&mut self, agent_id: &str) -> Res<Vec<Value>>;
+    /// `AgentRoutineStore.listRuns(agentId, routineId, 1, true)`: the newest run (skipped ones included) or none.
+    fn latest_run(&mut self, agent_id: &str, routine_id: &str) -> Res<Vec<Value>>;
+    /// `hooks.queueHold(agentId, mailbox.taskIdForDelivery(deliveryId))`.
+    fn queue_hold(&mut self, agent_id: &str, delivery_id: &str) -> Option<String>;
+    /// `redactText(text)`.
+    fn redact_text(&mut self, text: &str) -> String;
+    /// `turnSenderTimezone(agentId, turnId)`.
+    fn turn_sender_timezone(&mut self, agent_id: &str, turn_id: &str) -> Option<String>;
+    /// The scheduler's default time zone.
+    fn default_timezone(&mut self) -> String;
+    /// Whether a webhook routine writer is set up (`#webhookRoutines`).
+    fn has_webhook_writer(&mut self) -> bool;
+    /// `webhooks.save(input)`: the saved event routine.
+    fn webhook_save(&mut self, input: &Value) -> Res<Value>;
+    /// `webhooks.delete({agentId, routineId})`.
+    fn webhook_delete(&mut self, agent_id: &str, routine_id: &str) -> Res<()>;
+    /// `routineToolSchedule(value)`: the checked schedule, or the user-facing problem (marked as an input error).
+    fn tool_schedule(&mut self, value: Option<&Value>) -> Res<Value>;
+    /// `conversation.publicThreadId(agentId, threadId)`.
+    fn public_thread_id(&mut self, agent_id: &str, thread_id: &str) -> String;
+    /// `conversation.isTaskThread(threadId)`.
+    fn is_task_thread(&mut self, thread_id: &str) -> bool;
     // ---- the small extras (routine_extras.rs) ----
     /// `routineScheduler.#deletionAgents.has(agentId)`: a routine delete is running for the agent.
     fn deletion_in_progress(&mut self, agent_id: &str) -> bool;

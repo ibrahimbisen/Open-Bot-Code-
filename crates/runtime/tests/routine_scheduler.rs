@@ -3,6 +3,8 @@
 //! return the recorded results in order and log every call in the recorded shape; the whole log must equal the TS one.
 use codebot_runtime::routine_extras::{DeleteOptions, delete_routine, duplicate, enqueue_handoff, mark_needs_attention, mark_running_for_turn, pause_for_agents_hidden_before_work, run_with_payload, runs_turn, test_routine};
 use codebot_runtime::routine_ops::{MutationOptions, create, import_runs, receive_webhook, reconcile_delivery, resume_pending_runs, save_record, skip_missed, stop_run, update};
+use codebot_runtime::redaction::Redactor;
+use codebot_runtime::routine_tools::{INPUT_ERROR, handle_tool};
 use codebot_runtime::routine_scheduler::{AgentRef, ConversationTx, DeliveryInfo, DueRoutine, Res, RoutinePorts, process_due};
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -20,6 +22,8 @@ struct Fake {
     ids: VecDeque<String>,
     times: VecDeque<String>,
     deleting: Vec<String>,
+    schedule: Value,
+    webhook_writer: bool,
 }
 
 /// Kinds that are only logged (the TS fakes return nothing and cannot fail).
@@ -35,7 +39,10 @@ impl Fake {
         let mut logged = json!({ "k": kind, "args": args });
         let result = if let Some(threw) = entry.get("threw") {
             logged["threw"] = threw.clone();
-            Err(threw.as_str().unwrap().to_string())
+            if entry["input"] == true {
+                logged["input"] = json!(true);
+            }
+            Err(format!("{}{}", if entry["input"] == true { INPUT_ERROR } else { "" }, threw.as_str().unwrap()))
         } else {
             logged["ret"] = entry["ret"].clone();
             Ok(entry["ret"].clone())
@@ -50,7 +57,10 @@ impl Fake {
         logged["k"] = json!(kind);
         let result = if let Some(threw) = entry.get("threw") {
             logged["threw"] = threw.clone();
-            Err(threw.as_str().unwrap().to_string())
+            if entry["input"] == true {
+                logged["input"] = json!(true);
+            }
+            Err(format!("{}{}", if entry["input"] == true { INPUT_ERROR } else { "" }, threw.as_str().unwrap()))
         } else {
             if let Some(ret) = entry.get("ret") {
                 logged["ret"] = ret.clone();
@@ -126,7 +136,7 @@ impl RoutinePorts for Fake {
         (!ret.is_null()).then(|| DeliveryInfo { status: s(&ret["status"]).into(), turn_id: opt(ret["turnId"].clone()), sender_kind: opt(ret["sender"]["kind"].clone()), sender_routine_id: opt(ret["sender"]["routineId"].clone()) })
     }
     fn emit_error(&mut self, code: &str, error: &str, agent_id: Option<&str>) {
-        self.push(json!({ "k": "error", "code": code, "message": error, "agentId": agent_id }));
+        self.push(json!({ "k": "error", "code": code, "message": error.strip_prefix(INPUT_ERROR).unwrap_or(error), "agentId": agent_id }));
     }
     fn state_changed(&mut self, agent_id: &str) {
         self.push(json!({ "k": "changed", "agentId": agent_id }));
@@ -200,6 +210,48 @@ impl RoutinePorts for Fake {
         Ok(())
     }
     fn end_db_tx(&mut self, _ok: bool) {}
+    fn list_routines(&mut self, agent_id: &str) -> Res<Vec<Value>> {
+        Ok(self.store("list", json!([agent_id]))?.as_array().unwrap().clone())
+    }
+    fn list_records(&mut self, agent_id: &str) -> Res<Vec<Value>> {
+        Ok(self.store("listRecords", json!([agent_id]))?.as_array().unwrap().clone())
+    }
+    fn latest_run(&mut self, agent_id: &str, routine_id: &str) -> Res<Vec<Value>> {
+        Ok(self.store("listRuns", json!([agent_id, routine_id, 1, true]))?.as_array().unwrap().clone())
+    }
+    fn queue_hold(&mut self, agent_id: &str, _delivery_id: &str) -> Option<String> {
+        opt(self.fields("queueHold", json!({ "agentId": agent_id })).unwrap())
+    }
+    fn redact_text(&mut self, text: &str) -> String {
+        Redactor::new().redact_text(text)
+    }
+    fn turn_sender_timezone(&mut self, agent_id: &str, turn_id: &str) -> Option<String> {
+        opt(self.fields("turnTimezone", json!({ "agentId": agent_id, "turnId": turn_id })).unwrap())
+    }
+    fn default_timezone(&mut self) -> String {
+        "UTC".into()
+    }
+    fn has_webhook_writer(&mut self) -> bool {
+        self.webhook_writer
+    }
+    fn webhook_save(&mut self, input: &Value) -> Res<Value> {
+        self.fields("webhookSave", json!({ "input": input }))
+    }
+    fn webhook_delete(&mut self, agent_id: &str, routine_id: &str) -> Res<()> {
+        self.fields("webhookDelete", json!({ "agentId": agent_id, "routineId": routine_id })).map(|_| ())
+    }
+    fn tool_schedule(&mut self, _value: Option<&Value>) -> Res<Value> {
+        match self.schedule.get("err") {
+            Some(e) => Err(format!("{INPUT_ERROR}{}", s(e))),
+            None => Ok(self.schedule["ok"].clone()),
+        }
+    }
+    fn public_thread_id(&mut self, agent_id: &str, thread_id: &str) -> String {
+        s(&self.fields("publicThread", json!({ "agentId": agent_id, "threadId": thread_id })).unwrap()).to_string()
+    }
+    fn is_task_thread(&mut self, thread_id: &str) -> bool {
+        self.fields("isTaskThread", json!({ "threadId": thread_id })).unwrap().as_bool().unwrap()
+    }
     fn delivery_for_turn(&mut self, turn_id: &str) -> Option<(String, String)> {
         let ret = self.fields("deliveryByTurn", json!({ "turnId": turn_id })).unwrap();
         (!ret.is_null()).then(|| (s(&ret["id"]).to_string(), s(&ret["kind"]).to_string()))
@@ -313,8 +365,11 @@ impl RoutinePorts for Fake {
 
 #[test]
 fn scheduler_matches_ts() {
-    let path = format!("{}/tests/fixtures/routine-scheduler.json", env!("CARGO_MANIFEST_DIR"));
-    let scenarios: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut scenarios: Vec<Value> = vec![];
+    for file in ["routine-scheduler.json", "routine-tools.json"] {
+        let path = format!("{}/tests/fixtures/{file}", env!("CARGO_MANIFEST_DIR"));
+        scenarios.extend(serde_json::from_str::<Vec<Value>>(&std::fs::read_to_string(path).unwrap()).unwrap());
+    }
     let mut totals = HashMap::<String, usize>::new();
     for (n, sc) in scenarios.iter().enumerate() {
         let op = s(&sc["op"]);
@@ -354,6 +409,8 @@ fn scheduler_matches_ts() {
             ids,
             times,
             deleting: vec![],
+            schedule: sc.get("schedule").cloned().unwrap_or(Value::Null),
+            webhook_writer: cfg["webhook"] != false,
         };
         let result: Option<Res<Value>> = match op {
             "processDue" => {
@@ -398,6 +455,7 @@ fn scheduler_matches_ts() {
                 let options = DeleteOptions { no_conversation_event: o["recordConversationEvent"] == false, turn_id: opt(o["turnId"].clone()), webhook: o["webhook"] == true };
                 Some(delete_routine(&mut fake, s(&sc["agentId"]), s(&sc["routineId"]), &options).map(|_| Value::Null))
             }
+            "handleTool" => Some(handle_tool(&mut fake, &sc["params"], s(&sc["sender"]), sc["byPerson"] == true).map(|v| v.unwrap_or(Value::Null))),
             "handoff" => {
                 let i = &sc["input"];
                 let paths: Vec<String> = i["sourcePaths"].as_array().map(|a| a.iter().map(|v| s(v).to_string()).collect()).unwrap_or_default();
@@ -408,7 +466,7 @@ fn scheduler_matches_ts() {
         if let Some(result) = result {
             let entry = match result {
                 Ok(v) => json!({ "k": "result", "ret": v }),
-                Err(e) => json!({ "k": "result", "threw": e }),
+                Err(e) => json!({ "k": "result", "threw": e.strip_prefix(INPUT_ERROR).unwrap_or(&e) }),
             };
             log.borrow_mut().push(entry);
         }
@@ -421,7 +479,7 @@ fn scheduler_matches_ts() {
             assert_eq!(fake.restarts as u64, sc["restarts"].as_u64().unwrap(), "scenario {n} restart activity");
         }
     }
-    for kind in ["createRun", "skipOccurrences", "completeTrigger", "updateRunStatus", "attachDelivery", "cancelNow", "listRuns", "error", "wakeForRun", "markWoken", "beginTx", "appendMessage", "persist", "interrupt", "emitConversation", "runForDelivery", "pendingRuns", "create", "update", "saveRecord", "receiveWebhook", "importRuns", "skipMissed", "deliveryByTurn", "duplicate", "pauseForAgentsHiddenBeforeWork", "listAgents", "agentsChanged", "delete", "queuedIds", "restoreMailbox", "routineDeleted"] {
+    for kind in ["createRun", "skipOccurrences", "completeTrigger", "updateRunStatus", "attachDelivery", "cancelNow", "listRuns", "error", "wakeForRun", "markWoken", "beginTx", "appendMessage", "persist", "interrupt", "emitConversation", "runForDelivery", "pendingRuns", "create", "update", "saveRecord", "receiveWebhook", "importRuns", "skipMissed", "deliveryByTurn", "duplicate", "pauseForAgentsHiddenBeforeWork", "listAgents", "agentsChanged", "delete", "queuedIds", "restoreMailbox", "routineDeleted", "list", "listRecords", "webhookSave", "queueHold", "turnTimezone", "publicThread"] {
         assert!(totals.get(kind).copied().unwrap_or(0) > 0, "no {kind} case");
     }
 }

@@ -23,6 +23,7 @@ pub mod routine_extras;
 pub mod routine_ops;
 pub mod routine_scheduler;
 pub mod routine_timer;
+pub mod routine_tools;
 pub mod schemas;
 pub mod service;
 pub mod snapshot_cache;

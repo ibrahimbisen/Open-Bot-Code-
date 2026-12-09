@@ -8,7 +8,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { collapseMissedOccurrences } from "@codebot/team-client/routine-schedule";
+import { collapseMissedOccurrences, RoutineInputError } from "@codebot/team-client/routine-schedule";
+import { routineToolSchedule } from "../../../src/backend/agent/routine-tools";
 import { Effect } from "effect";
 import { sourceText } from "@codebot/i18n/source";
 import { AgentRoutineStore } from "../../../src/backend/agent-routine-store";
@@ -44,7 +45,7 @@ let failAt: { method: string; index: number } | null = null;
 const counts = new Map<string, number>();
 let quiet = 0;
 const proto: any = AgentRoutineStore.prototype;
-const LOGGED = ["due", "get", "getRecord", "createRun", "completeTrigger", "advanceTrigger", "skipOccurrences", "activeRuns", "updateRunStatus", "attachDelivery", "listRuns", "runForDelivery", "pendingRuns", "create", "update", "saveRecord", "receiveWebhook", "importRuns", "skipMissed", "duplicate", "pauseForAgentsHiddenBeforeWork", "delete"];
+const LOGGED = ["due", "get", "getRecord", "createRun", "completeTrigger", "advanceTrigger", "skipOccurrences", "activeRuns", "updateRunStatus", "attachDelivery", "listRuns", "runForDelivery", "pendingRuns", "create", "update", "saveRecord", "receiveWebhook", "importRuns", "skipMissed", "duplicate", "pauseForAgentsHiddenBeforeWork", "delete", "list", "listRecords"];
 for (const name of LOGGED) {
   const original = proto[name] ?? Object.getPrototypeOf(proto)[name];
   proto[name] = function (...args: any[]) {
@@ -58,7 +59,7 @@ for (const name of LOGGED) {
       throw new Error("injected");
     }
     // calls the store makes on itself while it runs are not part of the port
-    const nested = ["saveRecord", "receiveWebhook", "importRuns", "skipMissed", "duplicate", "delete"].includes(name);
+    const nested = ["saveRecord", "receiveWebhook", "importRuns", "skipMissed", "duplicate", "delete", "pauseForAgentsHiddenBeforeWork"].includes(name);
     if (nested) quiet += 1;
     try {
       const ret = original.apply(this, args);
@@ -66,6 +67,7 @@ for (const name of LOGGED) {
       return ret;
     } catch (e) {
       entry.threw = (e as Error).message;
+      if (e instanceof RoutineInputError) entry.input = true;
       throw e;
     } finally {
       if (nested) quiet -= 1;
@@ -94,7 +96,7 @@ function snapshotOf(r: () => number, agentId: string, threadId: string) {
   };
 }
 
-type Cfg = { queuedIds?: Record<string, string[]>; agents?: any[]; failWriteOnce?: boolean; turns?: Record<string, { id: string; kind: string }>; mode: string; excluded: string[]; limited: string[]; activeAfter: number | null; knownAgents: string[]; waitScenario: string; failWrite: string | null };
+type Cfg = { hold?: string | null; userTz?: string | null; publicThread?: string | null; taskThread?: string | null; webhook?: boolean; webhookFail?: boolean; hookUrl?: string | null; queuedIds?: Record<string, string[]>; agents?: any[]; failWriteOnce?: boolean; turns?: Record<string, { id: string; kind: string }>; mode: string; excluded: string[]; limited: string[]; activeAfter: number | null; knownAgents: string[]; waitScenario: string; failWrite: string | null };
 
 // One scheduler on the shared database with fakes that log every call the Rust ports see.
 function build(seed: number, r: () => number, cfg: Cfg) {
@@ -168,7 +170,11 @@ function build(seed: number, r: () => number, cfg: Cfg) {
       log.push({ k: "awaitDrain", agentId, ret: exists });
       return exists ? Effect.void : undefined;
     },
-    queueHold: () => null,
+    queueHold: (agentId: string) => {
+      const ret = cfg.hold ?? null;
+      log.push({ k: "queueHold", agentId, ret });
+      return ret;
+    },
     routineDeleted: (agentId: string, routineId: string) => {
       log.push({ k: "routineDeleted", agentId, routineId });
       return Effect.void;
@@ -214,6 +220,7 @@ function build(seed: number, r: () => number, cfg: Cfg) {
       return ret;
     },
     restorePersistedState: () => log.push({ k: "restoreMailbox" }),
+    findDeliveriesByTurn: () => (cfg.userTz ? [{ delivery: { id: "user-d", sender: { kind: "user" } } }] : []),
     findDeliveryByTurn: (turnId: string) => {
       const found = cfg.turns?.[turnId];
       log.push({ k: "deliveryByTurn", turnId, ret: found ?? null });
@@ -255,6 +262,16 @@ function build(seed: number, r: () => number, cfg: Cfg) {
     },
     emitConversation: (snapshot: any, eventType?: string, detail?: any) => {
       log.push({ k: "emitConversation", snapshot: JSON.parse(JSON.stringify(snapshot)), event: eventType ? [eventType, detail] : null });
+    },
+    publicThreadId: (agentId: string, threadId: string) => {
+      const ret = cfg.publicThread ?? threadId;
+      log.push({ k: "publicThread", agentId, threadId, ret });
+      return ret;
+    },
+    isTaskThread: (threadId: string) => {
+      const ret = cfg.taskThread === threadId;
+      log.push({ k: "isTaskThread", threadId, ret });
+      return ret;
     },
     withConversationTransaction: (agentId: string, fn: any, onRollback?: () => void) => transaction(agentId, null, fn, onRollback),
     withThreadTransaction: (agentId: string, threadId: string, fn: any) => transaction(agentId, threadId, fn),
@@ -316,7 +333,30 @@ function build(seed: number, r: () => number, cfg: Cfg) {
     timer: { arm() { log.push({ k: "arm" }); } } as never,
     waits,
     timezone: () => "UTC",
+    webhookRoutines: cfg.webhook === false ? undefined : () => ({
+      save: (input: any) => {
+        const entry = add({ k: "webhookSave", input: JSON.parse(JSON.stringify(input)) });
+        if (cfg.webhookFail) {
+          entry.threw = "webhook save failed";
+          return Effect.fail({ cause: new Error("webhook save failed") });
+        }
+        const routine = { id: input.routineId ?? `wh-${seed}`, name: input.name, active: input.active, trigger: { kind: "webhook", eventType: input.eventType, filters: input.filters, url: cfg.hookUrl ?? null } };
+        entry.ret = routine;
+        return Effect.succeed(routine);
+      },
+      delete: (input: any) => {
+        log.push({ k: "webhookDelete", agentId: input.agentId, routineId: input.routineId });
+        return Effect.void;
+      },
+    }) as never,
   });
+  if (cfg.userTz) scheduler.noteDeliveryTimezone("user-d", cfg.userTz);
+  const timezoneOf = scheduler.turnSenderTimezone.bind(scheduler);
+  (scheduler as any).turnSenderTimezone = (agentId: string, turnId: string) => {
+    const ret = timezoneOf(agentId, turnId);
+    log.push({ k: "turnTimezone", agentId, turnId, ret: ret ?? null });
+    return ret;
+  };
   return { scheduler, deliveryInfo, known };
 }
 
@@ -705,16 +745,116 @@ for (let seed = 1; seed <= 34; seed++) {
   failAt = null;
 }
 
+// ---- handleTool ----
+const LONG = `${"long instruction text ".repeat(48)}\u{1F600}${" tail".repeat(10)}`;
+for (let seed = 1; seed <= 130; seed++) {
+  const r = rng(seed * 113);
+  const agentId = `ag-ht${seed}`;
+  const sender = r() < 0.93 ? agentId : "agentOther";
+  const made: any[] = [];
+  const nRoutines = Math.floor(r() * 4);
+  for (let i = 0; i < nRoutines; i++) {
+    const long = r() < 0.2;
+    const created: any = store.create({ agentId, name: `Tool${seed}-${i}`, instruction: long ? LONG : `do thing ${i}`, active: r() < 0.8, timezone: "UTC", schedule: (pick(r, SCHEDULES) as any)(r), limitPolicy: pick(r, ["wait", "skip"]) } as never, new Date(T0));
+    made.push(created);
+    const k = r();
+    if (k < 0.5) {
+      const run = store.createRun(created, created.trigger.id, "scheduled", created.trigger.nextRunAt);
+      const delivery = `del-ht-${seed}-${i}`;
+      if (r() < 0.6) store.attachDelivery(run.id, delivery);
+      const status = pick(r, ["queued", "running", "failed", "succeeded", "cancelled"]);
+      if (status !== "queued") store.updateRunStatus(run.id, status as never, status === "failed" ? pick(r, ["boom", "token ghp_abcdefghijklmnopqrstuvwxyz0123456789ab leaked", null]) : null);
+    }
+  }
+  let webhookRoutine: any = null;
+  if (r() < 0.55) webhookRoutine = store.saveRecord(agentId, undefined, webhookInput(r, `Hook${seed}`) as never, new Date(T0));
+  if (made.length && r() < 0.25) store.importRuns(agentId, made[0].id, [{ kind: "scheduled", scheduledFor: new Date(T0).toISOString(), routineName: made[0].name, instruction: "x", status: "failed", error: null, missed: { count: 2, until: new Date(T0 + 86_400_000).toISOString() }, createdAt: new Date(T0).toISOString(), updatedAt: new Date(T0 + 1000).toISOString() }] as never);
+  const tool = pick(r, ["list_routines", "list_routines", "create_routine", "create_routine", "update_routine", "update_routine", "delete_routine", "test_routine", "create_webhook_routine", "create_webhook_routine", "update_webhook_routine", "update_webhook_routine", "delete_routine", "other_tool"]);
+  const refId = () => {
+    const all = [...made, ...(webhookRoutine ? [webhookRoutine] : [])];
+    const c = r();
+    if (!all.length || c < 0.05) return "missing-routine";
+    const target = pick(r, all);
+    return c < 0.1 ? target.trigger.id : target.id;
+  };
+  const mix = <T>(good: readonly T[], bad: readonly T[], badRate = 0.1): T => (r() < badRate ? pick(r, bad) : pick(r, good));
+  const args: any = {};
+  const agentArg = mix([undefined, undefined, agentId], ["agentUnknown", "agentOther"], 0.08);
+  if (agentArg !== undefined) args.agentId = agentArg;
+  const sched = () => mix([{ kind: "daily", time: "09:30" }, { kind: "hourly", minute: 5 }, { kind: "weekdays", time: "08:00" }], [{ kind: "interval", amount: 1, unit: "minutes", anchorAt: new Date(T0).toISOString() }, { kind: "nope" }, { kind: "daily", time: "25:99" }, "daily"]);
+  const freshName = (base: string) => mix([base, base], ["", "n".repeat(100), made[0]?.name.toUpperCase() ?? "dup"], 0.1);
+  if (tool === "list_routines") {
+    if (r() < 0.4) args.routineId = refId();
+  } else if (tool === "create_routine" || tool === "create_webhook_routine") {
+    args.name = freshName(`New${seed}`);
+    args.instruction = mix(["run it", "run it two"], ["", "i".repeat(100_001)], 0.06);
+    if (tool === "create_routine") {
+      args.schedule = sched();
+      if (r() < 0.2) args.timezone = mix(["Asia/Tokyo", "Europe/Paris"], ["", 5], 0.2);
+      if (r() < 0.2) args.missedPolicy = mix(["skip", "run-once"], ["bad"], 0.2);
+    } else {
+      if (r() < 0.6) args.eventType = mix(["push", null, " padded "], ["", 5], 0.15);
+      if (r() < 0.6) args.filters = mix([[], [{ pointer: "/a", value: 1 }], [{ pointer: "", value: null }]], [[{ pointer: "a", value: 1 }], [{ pointer: "/b~2", value: "x" }], "x"], 0.15);
+    }
+    if (r() < 0.3) args.active = mix([false, true], ["yes"], 0.15);
+    if (r() < 0.3) args.limitPolicy = mix(["skip", "wait"], ["bad"], 0.15);
+    if (r() < 0.3) args.runIn = mix(["thread", "chat"], ["bad"], 0.15);
+  } else if (tool === "update_routine" || tool === "update_webhook_routine") {
+    args.routineId = refId();
+    if (r() < 0.5) args.name = mix([`Renamed${seed}`, made[0]?.name ?? "same"], ["", "n".repeat(100)], 0.15);
+    if (r() < 0.5) args.instruction = mix(["new text", "other text"], ["", "i".repeat(100_001)], 0.1);
+    if (r() < 0.3) args.active = mix([false, true], ["yes"], 0.1);
+    if (tool === "update_routine") {
+      if (r() < 0.4) args.schedule = sched();
+      if (r() < 0.3) args.missedPolicy = mix(["skip", "run-once"], ["bad"], 0.15);
+    } else {
+      if (r() < 0.5) args.eventType = mix(["push", null], [""], 0.1);
+      if (r() < 0.5) args.filters = mix([[], [{ pointer: "/a", value: 1 }]], ["x"], 0.1);
+    }
+    if (r() < 0.3) args.limitPolicy = mix(["skip", "wait"], ["bad"], 0.15);
+    if (r() < 0.2) args.runIn = mix(["thread", "chat"], ["bad"], 0.1);
+  } else if (tool === "delete_routine" || tool === "test_routine") {
+    args.routineId = refId();
+  }
+  if (r() < 0.03) args.surprise = 1;
+  const argument = r() < 0.03 ? pick(r, [null, "text", [1]]) : args;
+  const params = { threadId: "th-main", turnId: `turn-${seed}`, callId: "call-1", namespace: null, tool, arguments: argument };
+  const byPerson = r() < 0.85;
+  const cfg = base(r, { waitScenario: "none", webhook: r() < 0.95, webhookFail: r() < 0.06, hookUrl: pick(r, [null, "https://hooks.example/x"]), hold: pick(r, [null, "active-turn", "usage-limit", "custom"]), userTz: r() < 0.3 ? "Asia/Tokyo" : null, publicThread: r() < 0.4 ? "th-task" : null, taskThread: r() < 0.5 ? "th-task" : null, mode: pick(r, ["ok", "ok", "deliver-fail"]), failWrite: r() < 0.08 ? "persistConversationChanges" : null });
+  let schedule: any = null;
+  try {
+    schedule = { ok: routineToolSchedule((argument as any)?.schedule) };
+  } catch (e) {
+    schedule = { err: (e as Error).message };
+  }
+  counts.clear();
+  log = [];
+  const h = build(seed, r, cfg);
+  await run(null, () => effectRun(h.scheduler.handleTool(params as never, sender, () => byPerson)));
+  scenarios.push({ op: "handleTool", cfg, params, sender, byPerson, schedule, log });
+  log = [];
+}
+
 db.close();
 rmSync(root, { recursive: true, force: true });
-// Stable ids: UUIDs become u1, u2, ... in order of appearance across the whole file.
-let text = JSON.stringify(scenarios);
-const ids = new Map<string, string>();
-text = text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, (m) => {
-  if (!ids.has(m)) ids.set(m, `u${ids.size + 1}`);
-  return ids.get(m)!;
-});
-writeFileSync(join(out, "routine-scheduler.json"), `${text}\n`);
+// Stable ids: UUIDs become u1, u2, ... in order of appearance in each file. The tool scenarios have their own file.
+const writeScenarios = (name: string, list: any[]) => {
+  let text = JSON.stringify(list);
+  const ids = new Map<string, string>();
+  text = text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, (m) => {
+    if (!ids.has(m)) ids.set(m, `u${ids.size + 1}`);
+    return ids.get(m)!;
+  });
+  // the webhook secret key name holds the routine id in upper case without dashes
+  text = text.replace(/WEBHOOK_SECRET_([0-9A-F]{32})/g, (whole, hex: string) => {
+    const lower = hex.toLowerCase();
+    const dashed = `${lower.slice(0, 8)}-${lower.slice(8, 12)}-${lower.slice(12, 16)}-${lower.slice(16, 20)}-${lower.slice(20)}`;
+    return ids.has(dashed) ? `WEBHOOK_SECRET_${ids.get(dashed)!.toUpperCase()}` : whole;
+  });
+  writeFileSync(join(out, name), `${text}\n`);
+};
+writeScenarios("routine-scheduler.json", scenarios.filter((s) => s.op !== "handleTool"));
+writeScenarios("routine-tools.json", scenarios.filter((s) => s.op === "handleTool"));
 const flat = scenarios.flatMap((s) => s.log);
 const count = (k: string) => flat.filter((e) => e.k === k).length;
-console.log(JSON.stringify({ scenarios: scenarios.length, byOp: Object.fromEntries(["processDue", "reconcile", "resume", "stop", "create", "update", "save", "webhook", "import", "skipMissed", "markNeedsAttention", "markRunningForTurn", "runsTurn", "test", "runWithPayload", "duplicate", "pauseHidden", "handoff", "delete"].map((o) => [o, scenarios.filter((s) => s.op === o).length])), kinds: Object.fromEntries(["createRun", "skipOccurrences", "enqueue", "wakeForRun", "markWoken", "beginTx", "appendMessage", "persist", "interrupt", "awaitDrain", "emitConversation", "error", "result"].map((k) => [k, count(k)])) }));
+console.log(JSON.stringify({ scenarios: scenarios.length, byOp: Object.fromEntries(["processDue", "reconcile", "resume", "stop", "create", "update", "save", "webhook", "import", "skipMissed", "markNeedsAttention", "markRunningForTurn", "runsTurn", "test", "runWithPayload", "duplicate", "pauseHidden", "handoff", "delete", "handleTool"].map((o) => [o, scenarios.filter((s) => s.op === o).length])), kinds: Object.fromEntries(["createRun", "skipOccurrences", "enqueue", "wakeForRun", "markWoken", "beginTx", "appendMessage", "persist", "interrupt", "awaitDrain", "emitConversation", "error", "result"].map((k) => [k, count(k)])) }));
