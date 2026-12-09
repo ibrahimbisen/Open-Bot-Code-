@@ -12,6 +12,7 @@ pub mod github;
 pub mod graph;
 pub mod nodes;
 pub mod project;
+pub mod projects;
 pub mod receipts;
 pub mod routes;
 pub mod routines;
