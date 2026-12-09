@@ -227,7 +227,7 @@ pub fn expand_chat_tag_references(value: &str) -> String {
     out
 }
 
-fn downconvert_current_tags(value: &Value, key: &str) -> Value {
+pub(crate) fn downconvert_current_tags(value: &Value, key: &str) -> Value {
     match value {
         Value::String(text) => {
             if key == "text" || key == "preview" {
@@ -348,7 +348,7 @@ const PROVIDER_NAMES: &[(&str, &str)] = &[
 ];
 
 /// `withProviderDisplayNames` of `v8-base-adapter.ts`.
-fn with_provider_display_names(status: &Value) -> Value {
+pub(crate) fn with_provider_display_names(status: &Value) -> Value {
     let Value::Object(map) = status else { return status.clone() };
     let Some(Value::Array(rows)) = map.get("providers") else { return status.clone() };
     let rows = rows

@@ -880,7 +880,7 @@ pub fn with_conversation_video_generation(projected: &Value, source: &Value) -> 
 
 // ---- prompt-multi-select-v1.ts ---------------------------------------------------------------------------------------------
 
-fn with_questions_multi_select(projected: &[Value], source: Option<&Value>) -> Res<Vec<Value>> {
+pub(crate) fn with_questions_multi_select(projected: &[Value], source: Option<&Value>) -> Res<Vec<Value>> {
     let Some(Value::Array(source)) = source else { return Ok(projected.to_vec()) };
     let mut out = Vec::new();
     for (index, question) in projected.iter().enumerate() {

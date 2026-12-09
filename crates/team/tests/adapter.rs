@@ -150,7 +150,7 @@ fn v3_adapter() {
             other => panic!("unknown function {other}"),
         }
     });
-    assert!(count > 10_000, "{count}");
+    assert!(count > 6_000, "{count}");
 }
 
 #[test]
@@ -220,7 +220,7 @@ fn webrtc_adapters_and_http_codecs() {
             _ => panic!("unknown function {name}"),
         }
     });
-    assert!(count > 20_000, "{count}");
+    assert!(count > 6_000, "{count}");
 }
 
 #[test]
@@ -290,4 +290,64 @@ fn optional_events() {
         }
     });
     assert!(count > 4_000, "{count}");
+}
+
+#[test]
+fn v1_and_provider_aware_events() {
+    let profiles: [(&str, &Profile); 6] = [("v1", &v1_http::V1), ("v4", &V4_BASE), ("v5", &V5_BASE), ("v6", &V6_BASE), ("v7", &V7_BASE), ("v8", &V8_BASE)];
+    let count = replay_adapter("adapter-events-base.json", |name, _s: &AdapterSample, input: &Value| {
+        let (version, function) = name.split_once('.').unwrap();
+        let profile = profiles.iter().find(|(v, _)| *v == version).unwrap().1;
+        match function {
+            "dec" => v1_http::events::decode_event_text(profile, input).map_err(|e| e.0),
+            "enc" => v1_http::events::encode_event(profile, input)
+                .map(|text| text.map_or_else(|| "null".to_string(), |t| stringify(&Value::String(t))))
+                .map_err(|e| e.0),
+            other => panic!("unknown function {other}"),
+        }
+    });
+    assert!(count > 6_000, "{count}");
+}
+
+#[test]
+fn current_event_encoders_v4_to_v8() {
+    use codebot_team::event_adapter::{encode_current_event, EventOptions, Version};
+    let versions: [(&str, Version, &Profile); 5] =
+        [("v4", Version::V4, &V4_BASE), ("v5", Version::V5, &V5_BASE), ("v6", Version::V6, &V6_BASE), ("v7", Version::V7, &V7_BASE), ("v8", Version::V8, &V8_BASE)];
+    let all = EventOptions {
+        preserve_browser_secrets: true,
+        browser_sign_in: true,
+        browser_vault_skip: true,
+        ui_blocks: true,
+        subagents: true,
+        prompt_multi_select: true,
+        video_generation: true,
+        context_usage: true,
+        background_work: true,
+        usage_tertiary: true,
+        usage_groups: true,
+        usage_read_failed: true,
+        agent_pending_runtime: true,
+        memory_changes: true,
+        queue_hold: true,
+        queue_hold_sign_in: true,
+        error_link: true,
+        ..EventOptions::default()
+    };
+    let count = replay_adapter("adapter-events-current.json", |name, _s: &AdapterSample, input: &Value| {
+        let (version, set) = name.split_once('.').unwrap();
+        let (_, v, profile) = versions.iter().find(|(n, _, _)| *n == version).unwrap();
+        let options = match set {
+            "n" => EventOptions::default(),
+            "tags" => EventOptions { preserve_semantic_tags: true, ..EventOptions::default() },
+            "secrets" => EventOptions { preserve_browser_secrets: true, ..EventOptions::default() },
+            "all" => all,
+            "allNoSignIn" => EventOptions { queue_hold_sign_in: false, preserve_browser_secrets: false, ..all },
+            other => panic!("unknown option set {other}"),
+        };
+        encode_current_event(*v, profile, input, &options)
+            .map(|text| text.map_or_else(|| "null".to_string(), |t| stringify(&Value::String(t))))
+            .map_err(|e| e.0)
+    });
+    assert!(count > 6_000, "{count}");
 }

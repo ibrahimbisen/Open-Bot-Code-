@@ -123,7 +123,7 @@ fn notification_levels(value: &Value) -> EventResult {
     )))
 }
 
-fn https_origin(text: &str) -> bool {
+pub(crate) fn https_origin(text: &str) -> bool {
     Url::parse(text).is_ok_and(|url| url.scheme() == "https" && url.origin().ascii_serialization() == text)
 }
 

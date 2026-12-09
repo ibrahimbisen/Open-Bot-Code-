@@ -81,6 +81,9 @@ pub(crate) fn names_match(names: Names, value: Option<&Value>) -> bool {
     }
 }
 
+#[path = "v1_events.rs"]
+pub mod events;
+
 const MEMBER: &[&str] = &["id", "username", "email", "name", "avatarUrl", "role", "createdAt", "disabled"];
 const BOT: &[&str] = &[
     "id", "provider", "name", "title", "description", "notifications", "model", "reasoningEffort", "threadId",

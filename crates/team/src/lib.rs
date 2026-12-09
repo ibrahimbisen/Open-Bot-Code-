@@ -25,3 +25,4 @@ pub mod marks;
 pub mod webrtc_adapter;
 pub mod side;
 pub mod events;
+pub mod event_adapter;
