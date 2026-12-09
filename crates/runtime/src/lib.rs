@@ -38,6 +38,7 @@ pub mod thread_registry;
 pub mod tool_catalog;
 pub mod tasks;
 pub mod turn_core;
+pub mod turn_traces;
 pub mod usage_collection;
 pub mod usage_limit_gate;
 pub mod usage_pricing;

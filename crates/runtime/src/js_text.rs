@@ -111,3 +111,9 @@ pub fn js_regex(pattern: &str, unicode: bool, fold: bool) -> Regex {
 pub fn is_match(re: &Regex, text: &str) -> bool {
     re.is_match(text).unwrap_or(false)
 }
+
+/// First `n` UTF-16 units, like `s.slice(0, n)`. A cut surrogate pair becomes U+FFFD.
+pub fn utf16_head(s: &str, n: usize) -> String {
+    let units: Vec<u16> = s.encode_utf16().collect();
+    String::from_utf16_lossy(&units[..n.min(units.len())])
+}
