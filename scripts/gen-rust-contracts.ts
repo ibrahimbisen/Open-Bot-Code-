@@ -21,6 +21,16 @@ function loadCompilerApi(): typeof ts {
   throw new Error("No TypeScript compiler API found (need typescript 6.x, for example @typescript/typescript6).");
 }
 const tsApi = loadCompilerApi();
+// `TypeFlags.Primitive` is internal (not in the declarations); this is its definition (equal to it in TypeScript 6.0).
+const PRIMITIVE_FLAGS: number =
+  tsApi.TypeFlags.StringLike |
+  tsApi.TypeFlags.NumberLike |
+  tsApi.TypeFlags.BigIntLike |
+  tsApi.TypeFlags.BooleanLike |
+  tsApi.TypeFlags.EnumLike |
+  tsApi.TypeFlags.ESSymbolLike |
+  tsApi.TypeFlags.VoidLike |
+  tsApi.TypeFlags.Null;
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUTPUT = join(root, "crates/contracts/src/generated.rs");
@@ -293,7 +303,7 @@ function unionToRust(type: ts.Type & ts.UnionType, hint: string, path: string): 
   }
 
   // Tagged union of objects with a shared literal discriminant.
-  const objects = members.filter((m) => !(m.flags & tsApi.TypeFlags.Primitive));
+  const objects = members.filter((m) => !(m.flags & PRIMITIVE_FLAGS));
   if (objects.length === members.length) {
     const tag = findTag(members);
     if (tag) {
