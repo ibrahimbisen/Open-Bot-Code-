@@ -58,6 +58,8 @@ pub const METHODS: &[&str] = &[
     "db:routines.create",
     "db:routines.update",
     "db:routines.save",
+    "db:routines.importRuns",
+    "db:routines.skipMissed",
     "db:routines.receiveWebhook",
     "db:routines.delete",
     "db:routines.advanceTrigger",

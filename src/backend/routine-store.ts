@@ -876,6 +876,18 @@ export class RoutineStore {
   }
 
   skipMissed(now = new Date(), held?: RoutineHoldWindow): void {
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      rust.call(
+        "db:routines.skipMissed",
+        this.#on({
+          now: now.toISOString(),
+          ...(held ? { held: { since: held.since.toISOString(), until: held.until.toISOString() } } : {}),
+          runIds: this.#allActive().map(() => randomUUID()),
+        }),
+      );
+      return;
+    }
     for (const routine of this.#allActive()) {
       const { missedPolicy, trigger } = routine;
       const due = Date.parse(trigger.nextRunAt);
@@ -1158,6 +1170,14 @@ export class RoutineStore {
 
   protected importRunRows(routineId: string, ownerId: string, runs: readonly ImportedRoutineRun[]): string[] {
     if (runs.length === 0) return [];
+    const rust = routinesGoToRust(this.database);
+    if (rust) {
+      const runIds = runs.map(() => randomUUID());
+      return rust.call(
+        "db:routines.importRuns",
+        this.#on({ ownerId, routineId, runs, runIds, commandSuffix: randomUUID(), now: new Date().toISOString() }),
+      );
+    }
     const { commandPrefix, eventPrefix, runAggregate, runTable, ownerColumn } = this.tables;
     const runIds = runs.map(() => randomUUID());
     return this.database.dispatch(

@@ -3610,6 +3610,234 @@ async function routineWebhooksScenario(): Promise<Scenario> {
   }
 }
 
+async function routineStartupScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const recorder = new Recorder(database);
+    const at = (time: string, day = "01") => `2026-10-${day}T${time}.000Z`;
+    const tick = (time: string, day = "01") => {
+      vi.setSystemTime(new Date(at(time, day)));
+      return at(time, day);
+    };
+    const store = new AgentRoutineStore(database);
+    const a1 = agent("a1", "Alpha", { threadId: "th1" });
+    recorder.callEffect(
+      "db:roster.replace",
+      {
+        commandId: "roster:1",
+        agentsJson: [JSON.stringify(a1)],
+        eventType: "agents.synced",
+        payloadJson: JSON.stringify({ agents: [a1] }),
+      },
+      () => database.replaceAgents("roster:1", [a1] as never, "agents.synced"),
+    );
+    const dump = () => recorder.dump(ROUTINE_TABLES_DUMP);
+    const lastSuffix = () => {
+      const row = database.connection
+        .prepare("SELECT command_id FROM orchestration_events ORDER BY sequence DESC LIMIT 1")
+        .get() as { command_id: string };
+      return row.command_id.slice(row.command_id.lastIndexOf(":") + 1);
+    };
+    let now = tick("08:00:00");
+    const make = (name: string, schedule: Record<string, unknown>, extra: Record<string, unknown> = {}) => {
+      const routine = store.create(
+        { agentId: "a1", name, instruction: `Do ${name}`, active: true, timezone: "UTC", schedule, ...extra } as never,
+        new Date(now),
+      );
+      recorder.steps.push({
+        kind: "call",
+        method: "db:routines.create",
+        params: {
+          kind: "agent",
+          ownerId: "a1",
+          routineId: routine.id,
+          triggerId: routine.trigger.id,
+          now,
+          name,
+          instruction: `Do ${name}`,
+          active: true,
+          timezone: "UTC",
+          schedule: routine.trigger.schedule,
+          limitPolicy: routine.limitPolicy,
+          missedPolicy: routine.missedPolicy,
+          runIn: routine.runIn,
+          payload: {
+            name,
+            instruction: `Do ${name}`,
+            active: true,
+            timezone: "UTC",
+            schedule,
+            ...extra,
+            ownerId: "a1",
+          },
+        },
+        result: json(ownedShape(routine)),
+      });
+      return routine;
+    };
+    const daily = make("daily", { kind: "daily", time: "09:00" });
+    const hourly = make("hourly", { kind: "hourly", minute: 30 }, { missedPolicy: "run-once" });
+    const once = make("once", { kind: "once", date: "2026-10-20", time: "10:00" });
+    const onceKeep = make("once-keep", { kind: "once", date: "2026-10-21", time: "10:00" });
+    const onceRan = make("once-ran", { kind: "once", date: "2026-10-22", time: "10:00" });
+    const future = make("future", { kind: "weekdays", time: "10:00" });
+    const held = make("held", { kind: "daily", time: "11:00" });
+    const advanced = make("advanced", { kind: "daily", time: "12:00" });
+    const setNext = (routine: { trigger: { id: string } }, next: string) =>
+      recorder.sql(
+        "UPDATE projection_routine_triggers SET next_run_at = ? WHERE trigger_id = ?",
+        next,
+        routine.trigger.id,
+      );
+    setNext(daily, at("09:00:00", "01"));
+    setNext(hourly, at("08:30:00", "01"));
+    setNext(once, at("10:00:00", "20"));
+    setNext(onceKeep, at("10:00:00", "21"));
+    setNext(onceRan, at("10:00:00", "22"));
+    setNext(future, at("10:00:00", "30"));
+    setNext(held, at("11:00:00", "01"));
+    setNext(advanced, at("12:00:00", "02"));
+    recorder.sql("UPDATE projection_agent_routines SET missed_policy = 'run-once' WHERE routine_id = ?", onceKeep.id);
+    // A scheduled run already exists for `onceRan` and for `advanced` (its next occurrence is after "now").
+    recorder.sql(
+      "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, status, created_at, updated_at, last_event_sequence) VALUES ('seed-ran', ?, 'a1', ?, 'scheduled', ?, 'once-ran', 'x', 'succeeded', ?, ?, 0)",
+      onceRan.id,
+      onceRan.trigger.id,
+      at("10:00:00", "22"),
+      at("10:00:00", "22"),
+      at("10:00:00", "22"),
+    );
+    recorder.sql(
+      "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, status, created_at, updated_at, last_event_sequence) VALUES ('seed-adv', ?, 'a1', ?, 'scheduled', ?, 'advanced', 'x', 'succeeded', ?, ?, 0)",
+      advanced.id,
+      advanced.trigger.id,
+      at("12:00:00", "02"),
+      at("12:00:00", "02"),
+      at("12:00:00", "02"),
+    );
+    dump();
+    now = tick("15:00:00", "24");
+    const before = (
+      database.connection.prepare("SELECT COUNT(*) AS n FROM projection_routine_runs").get() as { n: number }
+    ).n;
+    const heldWindow = { since: new Date(at("10:00:00", "01")), until: new Date(at("12:00:00", "01")) };
+    store.skipMissed(new Date(now), heldWindow);
+    const created = (
+      database.connection
+        .prepare("SELECT run_id FROM projection_routine_runs ORDER BY rowid DESC LIMIT ?")
+        .all(
+          (database.connection.prepare("SELECT COUNT(*) AS n FROM projection_routine_runs").get() as { n: number }).n -
+            before,
+        ) as { run_id: string }[]
+    )
+      .map((row) => row.run_id)
+      .reverse();
+    recorder.steps.push({
+      kind: "call",
+      method: "db:routines.skipMissed",
+      params: {
+        kind: "agent",
+        now,
+        held: { since: heldWindow.since.toISOString(), until: heldWindow.until.toISOString() },
+        runIds: [...created, "unused", "unused"],
+      },
+      result: "<ignore>",
+    });
+    dump();
+    // Run again with nothing left to do, then with no held window.
+    now = tick("15:05:00", "24");
+    const countRuns = () =>
+      (database.connection.prepare("SELECT COUNT(*) AS n FROM projection_routine_runs").get() as { n: number }).n;
+    const countBefore = countRuns();
+    store.skipMissed(new Date(now));
+    const second = (
+      database.connection
+        .prepare("SELECT run_id FROM projection_routine_runs ORDER BY rowid DESC LIMIT ?")
+        .all(countRuns() - countBefore) as { run_id: string }[]
+    )
+      .map((row) => row.run_id)
+      .reverse();
+    recorder.steps.push({
+      kind: "call",
+      method: "db:routines.skipMissed",
+      params: { kind: "agent", now, runIds: [...second, "unused"] },
+      result: "<ignore>",
+    });
+    dump();
+
+    // Imported runs.
+    now = tick("16:00:00", "24");
+    const runs = [
+      {
+        kind: "scheduled",
+        scheduledFor: at("09:00:00", "20"),
+        routineName: "daily",
+        instruction: "Do daily",
+        status: "succeeded",
+        error: null,
+        createdAt: at("09:00:00", "20"),
+        updatedAt: at("09:01:00", "20"),
+      },
+      {
+        kind: "manual",
+        source: "test",
+        scheduledFor: at("09:30:00", "20"),
+        routineName: "daily",
+        instruction: "Do daily",
+        status: "failed",
+        error: "boom",
+        createdAt: at("09:30:00", "20"),
+        updatedAt: at("09:31:00", "20"),
+      },
+      {
+        kind: "scheduled",
+        scheduledFor: at("10:00:00", "20"),
+        routineName: "daily",
+        instruction: "Do daily",
+        status: "cancelled",
+        error: null,
+        missed: { count: 3, until: at("12:00:00", "20") },
+        createdAt: at("12:00:00", "20"),
+        updatedAt: at("12:00:00", "20"),
+      },
+    ];
+    const ids = store.importRuns("a1", daily.id, runs as never);
+    recorder.steps.push({
+      kind: "call",
+      method: "db:routines.importRuns",
+      params: {
+        kind: "agent",
+        ownerId: "a1",
+        routineId: daily.id,
+        runs,
+        runIds: ids,
+        commandSuffix: lastSuffix(),
+        now,
+      },
+      result: json(ids),
+    });
+    const none = store.importRuns("a1", daily.id, []);
+    recorder.steps.push({
+      kind: "call",
+      method: "db:routines.importRuns",
+      params: { kind: "agent", ownerId: "a1", routineId: daily.id, runs: [], runIds: [], commandSuffix: "x", now },
+      result: json(none),
+    });
+    recorder.steps.push({
+      kind: "call",
+      method: "db:routines.listRuns",
+      params: { kind: "agent", ownerId: "a1", routineId: daily.id, limit: 50, withSkipped: true },
+      result: json(ownedShape(store.listRuns("a1", daily.id, 50, true))),
+    });
+    dump();
+    return { name: "routine-startup", steps: recorder.steps };
+  } finally {
+    vi.useRealTimers();
+    close();
+  }
+}
+
 async function validatorsScenario(): Promise<Scenario> {
   const { database, close } = await open();
   try {
@@ -4755,6 +4983,7 @@ async function build(): Promise<Scenario[]> {
     await validatorsScenario(),
     await routinesScenario(),
     await routineWebhooksScenario(),
+    await routineStartupScenario(),
   ];
 }
 

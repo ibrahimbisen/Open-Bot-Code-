@@ -228,6 +228,11 @@ fn routine_webhooks_match_typescript() {
 }
 
 #[test]
+fn routine_startup_and_import_match_typescript() {
+    run("routine-startup");
+}
+
+#[test]
 fn read_side_validators_match_typescript() {
     run("validators");
 }

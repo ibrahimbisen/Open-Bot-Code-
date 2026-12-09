@@ -91830,5 +91830,2602 @@
     }
    }
   ]
+ },
+ {
+  "name": "routine-startup",
+  "steps": [
+   {
+    "kind": "call",
+    "method": "db:roster.replace",
+    "params": {
+     "commandId": "roster:1",
+     "agentsJson": [
+      "{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}"
+     ],
+     "eventType": "agents.synced",
+     "payloadJson": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.create",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000295",
+     "triggerId": "uuid-000297",
+     "now": "2026-10-01T08:00:00.000Z",
+     "name": "daily",
+     "instruction": "Do daily",
+     "active": true,
+     "timezone": "UTC",
+     "schedule": {
+      "kind": "daily",
+      "time": "09:00"
+     },
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "chat",
+     "payload": {
+      "name": "daily",
+      "instruction": "Do daily",
+      "active": true,
+      "timezone": "UTC",
+      "schedule": {
+       "kind": "daily",
+       "time": "09:00"
+      },
+      "ownerId": "a1"
+     }
+    },
+    "result": {
+     "id": "uuid-000295",
+     "name": "daily",
+     "instruction": "Do daily",
+     "active": true,
+     "timezone": "UTC",
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:00:00.000Z",
+     "trigger": {
+      "id": "uuid-000297",
+      "routineId": "uuid-000295",
+      "schedule": {
+       "kind": "daily",
+       "time": "09:00"
+      },
+      "nextRunAt": "2026-10-01T09:00:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.create",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000298",
+     "triggerId": "uuid-000300",
+     "now": "2026-10-01T08:00:00.000Z",
+     "name": "hourly",
+     "instruction": "Do hourly",
+     "active": true,
+     "timezone": "UTC",
+     "schedule": {
+      "kind": "hourly",
+      "minute": 30
+     },
+     "limitPolicy": "wait",
+     "missedPolicy": "run-once",
+     "runIn": "chat",
+     "payload": {
+      "name": "hourly",
+      "instruction": "Do hourly",
+      "active": true,
+      "timezone": "UTC",
+      "schedule": {
+       "kind": "hourly",
+       "minute": 30
+      },
+      "missedPolicy": "run-once",
+      "ownerId": "a1"
+     }
+    },
+    "result": {
+     "id": "uuid-000298",
+     "name": "hourly",
+     "instruction": "Do hourly",
+     "active": true,
+     "timezone": "UTC",
+     "limitPolicy": "wait",
+     "missedPolicy": "run-once",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:00:00.000Z",
+     "trigger": {
+      "id": "uuid-000300",
+      "routineId": "uuid-000298",
+      "schedule": {
+       "kind": "hourly",
+       "minute": 30
+      },
+      "nextRunAt": "2026-10-01T08:30:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.create",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000301",
+     "triggerId": "uuid-000303",
+     "now": "2026-10-01T08:00:00.000Z",
+     "name": "once",
+     "instruction": "Do once",
+     "active": true,
+     "timezone": "UTC",
+     "schedule": {
+      "kind": "once",
+      "date": "2026-10-20",
+      "time": "10:00"
+     },
+     "limitPolicy": "wait",
+     "missedPolicy": "run-once",
+     "runIn": "chat",
+     "payload": {
+      "name": "once",
+      "instruction": "Do once",
+      "active": true,
+      "timezone": "UTC",
+      "schedule": {
+       "kind": "once",
+       "date": "2026-10-20",
+       "time": "10:00"
+      },
+      "ownerId": "a1"
+     }
+    },
+    "result": {
+     "id": "uuid-000301",
+     "name": "once",
+     "instruction": "Do once",
+     "active": true,
+     "timezone": "UTC",
+     "limitPolicy": "wait",
+     "missedPolicy": "run-once",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:00:00.000Z",
+     "trigger": {
+      "id": "uuid-000303",
+      "routineId": "uuid-000301",
+      "schedule": {
+       "kind": "once",
+       "date": "2026-10-20",
+       "time": "10:00"
+      },
+      "nextRunAt": "2026-10-20T10:00:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.create",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000304",
+     "triggerId": "uuid-000306",
+     "now": "2026-10-01T08:00:00.000Z",
+     "name": "once-keep",
+     "instruction": "Do once-keep",
+     "active": true,
+     "timezone": "UTC",
+     "schedule": {
+      "kind": "once",
+      "date": "2026-10-21",
+      "time": "10:00"
+     },
+     "limitPolicy": "wait",
+     "missedPolicy": "run-once",
+     "runIn": "chat",
+     "payload": {
+      "name": "once-keep",
+      "instruction": "Do once-keep",
+      "active": true,
+      "timezone": "UTC",
+      "schedule": {
+       "kind": "once",
+       "date": "2026-10-21",
+       "time": "10:00"
+      },
+      "ownerId": "a1"
+     }
+    },
+    "result": {
+     "id": "uuid-000304",
+     "name": "once-keep",
+     "instruction": "Do once-keep",
+     "active": true,
+     "timezone": "UTC",
+     "limitPolicy": "wait",
+     "missedPolicy": "run-once",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:00:00.000Z",
+     "trigger": {
+      "id": "uuid-000306",
+      "routineId": "uuid-000304",
+      "schedule": {
+       "kind": "once",
+       "date": "2026-10-21",
+       "time": "10:00"
+      },
+      "nextRunAt": "2026-10-21T10:00:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.create",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000307",
+     "triggerId": "uuid-000309",
+     "now": "2026-10-01T08:00:00.000Z",
+     "name": "once-ran",
+     "instruction": "Do once-ran",
+     "active": true,
+     "timezone": "UTC",
+     "schedule": {
+      "kind": "once",
+      "date": "2026-10-22",
+      "time": "10:00"
+     },
+     "limitPolicy": "wait",
+     "missedPolicy": "run-once",
+     "runIn": "chat",
+     "payload": {
+      "name": "once-ran",
+      "instruction": "Do once-ran",
+      "active": true,
+      "timezone": "UTC",
+      "schedule": {
+       "kind": "once",
+       "date": "2026-10-22",
+       "time": "10:00"
+      },
+      "ownerId": "a1"
+     }
+    },
+    "result": {
+     "id": "uuid-000307",
+     "name": "once-ran",
+     "instruction": "Do once-ran",
+     "active": true,
+     "timezone": "UTC",
+     "limitPolicy": "wait",
+     "missedPolicy": "run-once",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:00:00.000Z",
+     "trigger": {
+      "id": "uuid-000309",
+      "routineId": "uuid-000307",
+      "schedule": {
+       "kind": "once",
+       "date": "2026-10-22",
+       "time": "10:00"
+      },
+      "nextRunAt": "2026-10-22T10:00:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.create",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000310",
+     "triggerId": "uuid-000312",
+     "now": "2026-10-01T08:00:00.000Z",
+     "name": "future",
+     "instruction": "Do future",
+     "active": true,
+     "timezone": "UTC",
+     "schedule": {
+      "kind": "weekdays",
+      "time": "10:00"
+     },
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "chat",
+     "payload": {
+      "name": "future",
+      "instruction": "Do future",
+      "active": true,
+      "timezone": "UTC",
+      "schedule": {
+       "kind": "weekdays",
+       "time": "10:00"
+      },
+      "ownerId": "a1"
+     }
+    },
+    "result": {
+     "id": "uuid-000310",
+     "name": "future",
+     "instruction": "Do future",
+     "active": true,
+     "timezone": "UTC",
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:00:00.000Z",
+     "trigger": {
+      "id": "uuid-000312",
+      "routineId": "uuid-000310",
+      "schedule": {
+       "kind": "weekdays",
+       "time": "10:00"
+      },
+      "nextRunAt": "2026-10-01T10:00:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.create",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000313",
+     "triggerId": "uuid-000315",
+     "now": "2026-10-01T08:00:00.000Z",
+     "name": "held",
+     "instruction": "Do held",
+     "active": true,
+     "timezone": "UTC",
+     "schedule": {
+      "kind": "daily",
+      "time": "11:00"
+     },
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "chat",
+     "payload": {
+      "name": "held",
+      "instruction": "Do held",
+      "active": true,
+      "timezone": "UTC",
+      "schedule": {
+       "kind": "daily",
+       "time": "11:00"
+      },
+      "ownerId": "a1"
+     }
+    },
+    "result": {
+     "id": "uuid-000313",
+     "name": "held",
+     "instruction": "Do held",
+     "active": true,
+     "timezone": "UTC",
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:00:00.000Z",
+     "trigger": {
+      "id": "uuid-000315",
+      "routineId": "uuid-000313",
+      "schedule": {
+       "kind": "daily",
+       "time": "11:00"
+      },
+      "nextRunAt": "2026-10-01T11:00:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a1"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.create",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000316",
+     "triggerId": "uuid-000318",
+     "now": "2026-10-01T08:00:00.000Z",
+     "name": "advanced",
+     "instruction": "Do advanced",
+     "active": true,
+     "timezone": "UTC",
+     "schedule": {
+      "kind": "daily",
+      "time": "12:00"
+     },
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "chat",
+     "payload": {
+      "name": "advanced",
+      "instruction": "Do advanced",
+      "active": true,
+      "timezone": "UTC",
+      "schedule": {
+       "kind": "daily",
+       "time": "12:00"
+      },
+      "ownerId": "a1"
+     }
+    },
+    "result": {
+     "id": "uuid-000316",
+     "name": "advanced",
+     "instruction": "Do advanced",
+     "active": true,
+     "timezone": "UTC",
+     "limitPolicy": "wait",
+     "missedPolicy": "skip",
+     "runIn": "chat",
+     "createdAt": "2026-10-01T08:00:00.000Z",
+     "updatedAt": "2026-10-01T08:00:00.000Z",
+     "trigger": {
+      "id": "uuid-000318",
+      "routineId": "uuid-000316",
+      "schedule": {
+       "kind": "daily",
+       "time": "12:00"
+      },
+      "nextRunAt": "2026-10-01T12:00:00.000Z",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+     },
+     "ownerId": "a1"
+    }
+   },
+   {
+    "kind": "sql",
+    "sql": "UPDATE projection_routine_triggers SET next_run_at = ? WHERE trigger_id = ?",
+    "params": [
+     "2026-10-01T09:00:00.000Z",
+     "uuid-000297"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "UPDATE projection_routine_triggers SET next_run_at = ? WHERE trigger_id = ?",
+    "params": [
+     "2026-10-01T08:30:00.000Z",
+     "uuid-000300"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "UPDATE projection_routine_triggers SET next_run_at = ? WHERE trigger_id = ?",
+    "params": [
+     "2026-10-20T10:00:00.000Z",
+     "uuid-000303"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "UPDATE projection_routine_triggers SET next_run_at = ? WHERE trigger_id = ?",
+    "params": [
+     "2026-10-21T10:00:00.000Z",
+     "uuid-000306"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "UPDATE projection_routine_triggers SET next_run_at = ? WHERE trigger_id = ?",
+    "params": [
+     "2026-10-22T10:00:00.000Z",
+     "uuid-000309"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "UPDATE projection_routine_triggers SET next_run_at = ? WHERE trigger_id = ?",
+    "params": [
+     "2026-10-30T10:00:00.000Z",
+     "uuid-000312"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "UPDATE projection_routine_triggers SET next_run_at = ? WHERE trigger_id = ?",
+    "params": [
+     "2026-10-01T11:00:00.000Z",
+     "uuid-000315"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "UPDATE projection_routine_triggers SET next_run_at = ? WHERE trigger_id = ?",
+    "params": [
+     "2026-10-02T12:00:00.000Z",
+     "uuid-000318"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "UPDATE projection_agent_routines SET missed_policy = 'run-once' WHERE routine_id = ?",
+    "params": [
+     "uuid-000304"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, status, created_at, updated_at, last_event_sequence) VALUES ('seed-ran', ?, 'a1', ?, 'scheduled', ?, 'once-ran', 'x', 'succeeded', ?, ?, 0)",
+    "params": [
+     "uuid-000307",
+     "uuid-000309",
+     "2026-10-22T10:00:00.000Z",
+     "2026-10-22T10:00:00.000Z",
+     "2026-10-22T10:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_routine_runs (run_id, routine_id, agent_id, trigger_id, run_kind, scheduled_for, routine_name, instruction, status, created_at, updated_at, last_event_sequence) VALUES ('seed-adv', ?, 'a1', ?, 'scheduled', ?, 'advanced', 'x', 'succeeded', ?, ?, 0)",
+    "params": [
+     "uuid-000316",
+     "uuid-000318",
+     "2026-10-02T12:00:00.000Z",
+     "2026-10-02T12:00:00.000Z",
+     "2026-10-02T12:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agent_routines": [
+      {
+       "routine_id": "uuid-000295",
+       "agent_id": "a1",
+       "name": "daily",
+       "instruction": "Do daily",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 2
+      },
+      {
+       "routine_id": "uuid-000298",
+       "agent_id": "a1",
+       "name": "hourly",
+       "instruction": "Do hourly",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "routine_id": "uuid-000301",
+       "agent_id": "a1",
+       "name": "once",
+       "instruction": "Do once",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "routine_id": "uuid-000304",
+       "agent_id": "a1",
+       "name": "once-keep",
+       "instruction": "Do once-keep",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "routine_id": "uuid-000307",
+       "agent_id": "a1",
+       "name": "once-ran",
+       "instruction": "Do once-ran",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 6
+      },
+      {
+       "routine_id": "uuid-000310",
+       "agent_id": "a1",
+       "name": "future",
+       "instruction": "Do future",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 7
+      },
+      {
+       "routine_id": "uuid-000313",
+       "agent_id": "a1",
+       "name": "held",
+       "instruction": "Do held",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 8
+      },
+      {
+       "routine_id": "uuid-000316",
+       "agent_id": "a1",
+       "name": "advanced",
+       "instruction": "Do advanced",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 9
+      }
+     ],
+     "projection_routine_triggers": [
+      {
+       "trigger_id": "uuid-000297",
+       "routine_id": "uuid-000295",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-01T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 2
+      },
+      {
+       "trigger_id": "uuid-000300",
+       "routine_id": "uuid-000298",
+       "schedule_json": "{\"kind\":\"hourly\",\"minute\":30}",
+       "next_run_at": "2026-10-01T08:30:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "trigger_id": "uuid-000303",
+       "routine_id": "uuid-000301",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-20T10:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "trigger_id": "uuid-000306",
+       "routine_id": "uuid-000304",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-21\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-21T10:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "trigger_id": "uuid-000309",
+       "routine_id": "uuid-000307",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-22\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-22T10:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 6
+      },
+      {
+       "trigger_id": "uuid-000312",
+       "routine_id": "uuid-000310",
+       "schedule_json": "{\"kind\":\"weekdays\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-30T10:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 7
+      },
+      {
+       "trigger_id": "uuid-000315",
+       "routine_id": "uuid-000313",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"11:00\"}",
+       "next_run_at": "2026-10-01T11:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 8
+      },
+      {
+       "trigger_id": "uuid-000318",
+       "routine_id": "uuid-000316",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"12:00\"}",
+       "next_run_at": "2026-10-02T12:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 9
+      }
+     ],
+     "projection_routine_webhooks": [],
+     "projection_routine_runs": [
+      {
+       "run_id": "seed-adv",
+       "routine_id": "uuid-000316",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000318",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-02T12:00:00.000Z",
+       "routine_name": "advanced",
+       "instruction": "x",
+       "delivery_id": null,
+       "status": "succeeded",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T12:00:00.000Z",
+       "updated_at": "2026-10-02T12:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "seed-ran",
+       "routine_id": "uuid-000307",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000309",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-22T10:00:00.000Z",
+       "routine_name": "once-ran",
+       "instruction": "x",
+       "delivery_id": null,
+       "status": "succeeded",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-22T10:00:00.000Z",
+       "updated_at": "2026-10-22T10:00:00.000Z",
+       "last_event_sequence": 0
+      }
+     ],
+     "projection_channel_routines": [],
+     "projection_channel_routine_triggers": [],
+     "projection_channel_routine_runs": [],
+     "projection_webhook_route_revocations": [],
+     "projection_webhook_receipts": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "routine:create:uuid-000295",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000295",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"daily\",\"instruction\":\"Do daily\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"09:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "routine:create:uuid-000298",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000298",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"hourly\",\"instruction\":\"Do hourly\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"hourly\",\"minute\":30},\"missedPolicy\":\"run-once\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "routine:create:uuid-000301",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000301",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"once\",\"instruction\":\"Do once\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "routine:create:uuid-000304",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000304",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"once-keep\",\"instruction\":\"Do once-keep\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-21\",\"time\":\"10:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "routine:create:uuid-000307",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000307",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"once-ran\",\"instruction\":\"Do once-ran\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-22\",\"time\":\"10:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 7,
+       "command_id": "routine:create:uuid-000310",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000310",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"future\",\"instruction\":\"Do future\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"weekdays\",\"time\":\"10:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 8,
+       "command_id": "routine:create:uuid-000313",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000313",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"held\",\"instruction\":\"Do held\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"11:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "routine:create:uuid-000316",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000316",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"advanced\",\"instruction\":\"Do advanced\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"12:00\"},\"ownerId\":\"a1\"}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.skipMissed",
+    "params": {
+     "kind": "agent",
+     "now": "2026-10-24T15:00:00.000Z",
+     "held": {
+      "since": "2026-10-01T10:00:00.000Z",
+      "until": "2026-10-01T12:00:00.000Z"
+     },
+     "runIds": [
+      "uuid-000319",
+      "uuid-000322",
+      "uuid-000327",
+      "unused",
+      "unused"
+     ]
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agent_routines": [
+      {
+       "routine_id": "uuid-000295",
+       "agent_id": "a1",
+       "name": "daily",
+       "instruction": "Do daily",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 2
+      },
+      {
+       "routine_id": "uuid-000298",
+       "agent_id": "a1",
+       "name": "hourly",
+       "instruction": "Do hourly",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "routine_id": "uuid-000301",
+       "agent_id": "a1",
+       "name": "once",
+       "instruction": "Do once",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "routine_id": "uuid-000304",
+       "agent_id": "a1",
+       "name": "once-keep",
+       "instruction": "Do once-keep",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "routine_id": "uuid-000307",
+       "agent_id": "a1",
+       "name": "once-ran",
+       "instruction": "Do once-ran",
+       "active": 0,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 14
+      },
+      {
+       "routine_id": "uuid-000310",
+       "agent_id": "a1",
+       "name": "future",
+       "instruction": "Do future",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 7
+      },
+      {
+       "routine_id": "uuid-000313",
+       "agent_id": "a1",
+       "name": "held",
+       "instruction": "Do held",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 8
+      },
+      {
+       "routine_id": "uuid-000316",
+       "agent_id": "a1",
+       "name": "advanced",
+       "instruction": "Do advanced",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 9
+      }
+     ],
+     "projection_routine_triggers": [
+      {
+       "trigger_id": "uuid-000297",
+       "routine_id": "uuid-000295",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-25T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 11
+      },
+      {
+       "trigger_id": "uuid-000300",
+       "routine_id": "uuid-000298",
+       "schedule_json": "{\"kind\":\"hourly\",\"minute\":30}",
+       "next_run_at": "2026-10-24T14:30:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 13
+      },
+      {
+       "trigger_id": "uuid-000303",
+       "routine_id": "uuid-000301",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-20T10:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "trigger_id": "uuid-000306",
+       "routine_id": "uuid-000304",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-21\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-21T10:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "trigger_id": "uuid-000309",
+       "routine_id": "uuid-000307",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-22\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-22T10:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 6
+      },
+      {
+       "trigger_id": "uuid-000312",
+       "routine_id": "uuid-000310",
+       "schedule_json": "{\"kind\":\"weekdays\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-26T10:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 15
+      },
+      {
+       "trigger_id": "uuid-000315",
+       "routine_id": "uuid-000313",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"11:00\"}",
+       "next_run_at": "2026-10-01T11:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 8
+      },
+      {
+       "trigger_id": "uuid-000318",
+       "routine_id": "uuid-000316",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"12:00\"}",
+       "next_run_at": "2026-10-25T12:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 17
+      }
+     ],
+     "projection_routine_webhooks": [],
+     "projection_routine_runs": [
+      {
+       "run_id": "seed-adv",
+       "routine_id": "uuid-000316",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000318",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-02T12:00:00.000Z",
+       "routine_name": "advanced",
+       "instruction": "x",
+       "delivery_id": null,
+       "status": "succeeded",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T12:00:00.000Z",
+       "updated_at": "2026-10-02T12:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "seed-ran",
+       "routine_id": "uuid-000307",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000309",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-22T10:00:00.000Z",
+       "routine_name": "once-ran",
+       "instruction": "x",
+       "delivery_id": null,
+       "status": "succeeded",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-22T10:00:00.000Z",
+       "updated_at": "2026-10-22T10:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "uuid-000319",
+       "routine_id": "uuid-000295",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000297",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T09:00:00.000Z",
+       "routine_name": "daily",
+       "instruction": "Do daily",
+       "delivery_id": null,
+       "status": "cancelled",
+       "error": null,
+       "missed_count": 24,
+       "missed_until": "2026-10-24T09:00:00.000Z",
+       "created_at": "2026-10-24T15:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 10
+      },
+      {
+       "run_id": "uuid-000322",
+       "routine_id": "uuid-000298",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000300",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T08:30:00.000Z",
+       "routine_name": "hourly",
+       "instruction": "Do hourly",
+       "delivery_id": null,
+       "status": "cancelled",
+       "error": null,
+       "missed_count": 558,
+       "missed_until": "2026-10-24T13:30:00.000Z",
+       "created_at": "2026-10-24T15:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 12
+      },
+      {
+       "run_id": "uuid-000327",
+       "routine_id": "uuid-000316",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000318",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-03T12:00:00.000Z",
+       "routine_name": "advanced",
+       "instruction": "Do advanced",
+       "delivery_id": null,
+       "status": "cancelled",
+       "error": null,
+       "missed_count": 22,
+       "missed_until": "2026-10-24T12:00:00.000Z",
+       "created_at": "2026-10-24T15:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 16
+      }
+     ],
+     "projection_channel_routines": [],
+     "projection_channel_routine_triggers": [],
+     "projection_channel_routine_runs": [],
+     "projection_webhook_route_revocations": [],
+     "projection_webhook_receipts": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "routine:create:uuid-000295",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000295",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"daily\",\"instruction\":\"Do daily\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"09:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "routine:create:uuid-000298",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000298",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"hourly\",\"instruction\":\"Do hourly\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"hourly\",\"minute\":30},\"missedPolicy\":\"run-once\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "routine:create:uuid-000301",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000301",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"once\",\"instruction\":\"Do once\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "routine:create:uuid-000304",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000304",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"once-keep\",\"instruction\":\"Do once-keep\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-21\",\"time\":\"10:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "routine:create:uuid-000307",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000307",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"once-ran\",\"instruction\":\"Do once-ran\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-22\",\"time\":\"10:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 7,
+       "command_id": "routine:create:uuid-000310",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000310",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"future\",\"instruction\":\"Do future\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"weekdays\",\"time\":\"10:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 8,
+       "command_id": "routine:create:uuid-000313",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000313",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"held\",\"instruction\":\"Do held\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"11:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "routine:create:uuid-000316",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000316",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"advanced\",\"instruction\":\"Do advanced\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"12:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "routine-trigger:missed:uuid-000297:2026-10-01T09:00:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000295",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000319\",\"triggerId\":\"uuid-000297\",\"scheduledFor\":\"2026-10-01T09:00:00.000Z\",\"until\":\"2026-10-24T09:00:00.000Z\",\"count\":24}"
+      },
+      {
+       "sequence": 11,
+       "command_id": "routine-trigger:missed:uuid-000297:2026-10-01T09:00:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000295",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000297\",\"nextRunAt\":\"2026-10-25T09:00:00.000Z\"}"
+      },
+      {
+       "sequence": 12,
+       "command_id": "routine-trigger:missed:uuid-000300:2026-10-01T08:30:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000298",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000322\",\"triggerId\":\"uuid-000300\",\"scheduledFor\":\"2026-10-01T08:30:00.000Z\",\"until\":\"2026-10-24T13:30:00.000Z\",\"count\":558}"
+      },
+      {
+       "sequence": 13,
+       "command_id": "routine-trigger:missed:uuid-000300:2026-10-01T08:30:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000298",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000300\",\"nextRunAt\":\"2026-10-24T14:30:00.000Z\"}"
+      },
+      {
+       "sequence": 14,
+       "command_id": "routine-trigger:complete:uuid-000309",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000307",
+       "event_type": "routine.trigger-completed",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000309\"}"
+      },
+      {
+       "sequence": 15,
+       "command_id": "routine-trigger:advance:uuid-000312:7:2026-10-26T10:00:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000310",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000312\",\"nextRunAt\":\"2026-10-26T10:00:00.000Z\"}"
+      },
+      {
+       "sequence": 16,
+       "command_id": "routine-trigger:missed:uuid-000318:2026-10-03T12:00:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000316",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000327\",\"triggerId\":\"uuid-000318\",\"scheduledFor\":\"2026-10-03T12:00:00.000Z\",\"until\":\"2026-10-24T12:00:00.000Z\",\"count\":22}"
+      },
+      {
+       "sequence": 17,
+       "command_id": "routine-trigger:missed:uuid-000318:2026-10-03T12:00:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000316",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000318\",\"nextRunAt\":\"2026-10-25T12:00:00.000Z\"}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.skipMissed",
+    "params": {
+     "kind": "agent",
+     "now": "2026-10-24T15:05:00.000Z",
+     "runIds": [
+      "uuid-000330",
+      "unused"
+     ]
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agent_routines": [
+      {
+       "routine_id": "uuid-000295",
+       "agent_id": "a1",
+       "name": "daily",
+       "instruction": "Do daily",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 2
+      },
+      {
+       "routine_id": "uuid-000298",
+       "agent_id": "a1",
+       "name": "hourly",
+       "instruction": "Do hourly",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "routine_id": "uuid-000301",
+       "agent_id": "a1",
+       "name": "once",
+       "instruction": "Do once",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "routine_id": "uuid-000304",
+       "agent_id": "a1",
+       "name": "once-keep",
+       "instruction": "Do once-keep",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "routine_id": "uuid-000307",
+       "agent_id": "a1",
+       "name": "once-ran",
+       "instruction": "Do once-ran",
+       "active": 0,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 14
+      },
+      {
+       "routine_id": "uuid-000310",
+       "agent_id": "a1",
+       "name": "future",
+       "instruction": "Do future",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 7
+      },
+      {
+       "routine_id": "uuid-000313",
+       "agent_id": "a1",
+       "name": "held",
+       "instruction": "Do held",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 8
+      },
+      {
+       "routine_id": "uuid-000316",
+       "agent_id": "a1",
+       "name": "advanced",
+       "instruction": "Do advanced",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 9
+      }
+     ],
+     "projection_routine_triggers": [
+      {
+       "trigger_id": "uuid-000297",
+       "routine_id": "uuid-000295",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-25T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 11
+      },
+      {
+       "trigger_id": "uuid-000300",
+       "routine_id": "uuid-000298",
+       "schedule_json": "{\"kind\":\"hourly\",\"minute\":30}",
+       "next_run_at": "2026-10-24T14:30:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 13
+      },
+      {
+       "trigger_id": "uuid-000303",
+       "routine_id": "uuid-000301",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-20T10:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "trigger_id": "uuid-000306",
+       "routine_id": "uuid-000304",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-21\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-21T10:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "trigger_id": "uuid-000309",
+       "routine_id": "uuid-000307",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-22\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-22T10:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 6
+      },
+      {
+       "trigger_id": "uuid-000312",
+       "routine_id": "uuid-000310",
+       "schedule_json": "{\"kind\":\"weekdays\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-26T10:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 15
+      },
+      {
+       "trigger_id": "uuid-000315",
+       "routine_id": "uuid-000313",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"11:00\"}",
+       "next_run_at": "2026-10-25T11:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:05:00.000Z",
+       "last_event_sequence": 19
+      },
+      {
+       "trigger_id": "uuid-000318",
+       "routine_id": "uuid-000316",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"12:00\"}",
+       "next_run_at": "2026-10-25T12:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 17
+      }
+     ],
+     "projection_routine_webhooks": [],
+     "projection_routine_runs": [
+      {
+       "run_id": "seed-adv",
+       "routine_id": "uuid-000316",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000318",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-02T12:00:00.000Z",
+       "routine_name": "advanced",
+       "instruction": "x",
+       "delivery_id": null,
+       "status": "succeeded",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T12:00:00.000Z",
+       "updated_at": "2026-10-02T12:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "seed-ran",
+       "routine_id": "uuid-000307",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000309",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-22T10:00:00.000Z",
+       "routine_name": "once-ran",
+       "instruction": "x",
+       "delivery_id": null,
+       "status": "succeeded",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-22T10:00:00.000Z",
+       "updated_at": "2026-10-22T10:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "uuid-000319",
+       "routine_id": "uuid-000295",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000297",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T09:00:00.000Z",
+       "routine_name": "daily",
+       "instruction": "Do daily",
+       "delivery_id": null,
+       "status": "cancelled",
+       "error": null,
+       "missed_count": 24,
+       "missed_until": "2026-10-24T09:00:00.000Z",
+       "created_at": "2026-10-24T15:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 10
+      },
+      {
+       "run_id": "uuid-000322",
+       "routine_id": "uuid-000298",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000300",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T08:30:00.000Z",
+       "routine_name": "hourly",
+       "instruction": "Do hourly",
+       "delivery_id": null,
+       "status": "cancelled",
+       "error": null,
+       "missed_count": 558,
+       "missed_until": "2026-10-24T13:30:00.000Z",
+       "created_at": "2026-10-24T15:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 12
+      },
+      {
+       "run_id": "uuid-000327",
+       "routine_id": "uuid-000316",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000318",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-03T12:00:00.000Z",
+       "routine_name": "advanced",
+       "instruction": "Do advanced",
+       "delivery_id": null,
+       "status": "cancelled",
+       "error": null,
+       "missed_count": 22,
+       "missed_until": "2026-10-24T12:00:00.000Z",
+       "created_at": "2026-10-24T15:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 16
+      },
+      {
+       "run_id": "uuid-000330",
+       "routine_id": "uuid-000313",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000315",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T11:00:00.000Z",
+       "routine_name": "held",
+       "instruction": "Do held",
+       "delivery_id": null,
+       "status": "cancelled",
+       "error": null,
+       "missed_count": 24,
+       "missed_until": "2026-10-24T11:00:00.000Z",
+       "created_at": "2026-10-24T15:05:00.000Z",
+       "updated_at": "2026-10-24T15:05:00.000Z",
+       "last_event_sequence": 18
+      }
+     ],
+     "projection_channel_routines": [],
+     "projection_channel_routine_triggers": [],
+     "projection_channel_routine_runs": [],
+     "projection_webhook_route_revocations": [],
+     "projection_webhook_receipts": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "routine:create:uuid-000295",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000295",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"daily\",\"instruction\":\"Do daily\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"09:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "routine:create:uuid-000298",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000298",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"hourly\",\"instruction\":\"Do hourly\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"hourly\",\"minute\":30},\"missedPolicy\":\"run-once\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "routine:create:uuid-000301",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000301",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"once\",\"instruction\":\"Do once\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "routine:create:uuid-000304",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000304",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"once-keep\",\"instruction\":\"Do once-keep\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-21\",\"time\":\"10:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "routine:create:uuid-000307",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000307",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"once-ran\",\"instruction\":\"Do once-ran\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-22\",\"time\":\"10:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 7,
+       "command_id": "routine:create:uuid-000310",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000310",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"future\",\"instruction\":\"Do future\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"weekdays\",\"time\":\"10:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 8,
+       "command_id": "routine:create:uuid-000313",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000313",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"held\",\"instruction\":\"Do held\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"11:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "routine:create:uuid-000316",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000316",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"advanced\",\"instruction\":\"Do advanced\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"12:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "routine-trigger:missed:uuid-000297:2026-10-01T09:00:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000295",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000319\",\"triggerId\":\"uuid-000297\",\"scheduledFor\":\"2026-10-01T09:00:00.000Z\",\"until\":\"2026-10-24T09:00:00.000Z\",\"count\":24}"
+      },
+      {
+       "sequence": 11,
+       "command_id": "routine-trigger:missed:uuid-000297:2026-10-01T09:00:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000295",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000297\",\"nextRunAt\":\"2026-10-25T09:00:00.000Z\"}"
+      },
+      {
+       "sequence": 12,
+       "command_id": "routine-trigger:missed:uuid-000300:2026-10-01T08:30:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000298",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000322\",\"triggerId\":\"uuid-000300\",\"scheduledFor\":\"2026-10-01T08:30:00.000Z\",\"until\":\"2026-10-24T13:30:00.000Z\",\"count\":558}"
+      },
+      {
+       "sequence": 13,
+       "command_id": "routine-trigger:missed:uuid-000300:2026-10-01T08:30:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000298",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000300\",\"nextRunAt\":\"2026-10-24T14:30:00.000Z\"}"
+      },
+      {
+       "sequence": 14,
+       "command_id": "routine-trigger:complete:uuid-000309",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000307",
+       "event_type": "routine.trigger-completed",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000309\"}"
+      },
+      {
+       "sequence": 15,
+       "command_id": "routine-trigger:advance:uuid-000312:7:2026-10-26T10:00:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000310",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000312\",\"nextRunAt\":\"2026-10-26T10:00:00.000Z\"}"
+      },
+      {
+       "sequence": 16,
+       "command_id": "routine-trigger:missed:uuid-000318:2026-10-03T12:00:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000316",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000327\",\"triggerId\":\"uuid-000318\",\"scheduledFor\":\"2026-10-03T12:00:00.000Z\",\"until\":\"2026-10-24T12:00:00.000Z\",\"count\":22}"
+      },
+      {
+       "sequence": 17,
+       "command_id": "routine-trigger:missed:uuid-000318:2026-10-03T12:00:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000316",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000318\",\"nextRunAt\":\"2026-10-25T12:00:00.000Z\"}"
+      },
+      {
+       "sequence": 18,
+       "command_id": "routine-trigger:missed:uuid-000315:2026-10-01T11:00:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000313",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000330\",\"triggerId\":\"uuid-000315\",\"scheduledFor\":\"2026-10-01T11:00:00.000Z\",\"until\":\"2026-10-24T11:00:00.000Z\",\"count\":24}"
+      },
+      {
+       "sequence": 19,
+       "command_id": "routine-trigger:missed:uuid-000315:2026-10-01T11:00:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000313",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000315\",\"nextRunAt\":\"2026-10-25T11:00:00.000Z\"}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.importRuns",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000295",
+     "runs": [
+      {
+       "kind": "scheduled",
+       "scheduledFor": "2026-10-20T09:00:00.000Z",
+       "routineName": "daily",
+       "instruction": "Do daily",
+       "status": "succeeded",
+       "error": null,
+       "createdAt": "2026-10-20T09:00:00.000Z",
+       "updatedAt": "2026-10-20T09:01:00.000Z"
+      },
+      {
+       "kind": "manual",
+       "source": "test",
+       "scheduledFor": "2026-10-20T09:30:00.000Z",
+       "routineName": "daily",
+       "instruction": "Do daily",
+       "status": "failed",
+       "error": "boom",
+       "createdAt": "2026-10-20T09:30:00.000Z",
+       "updatedAt": "2026-10-20T09:31:00.000Z"
+      },
+      {
+       "kind": "scheduled",
+       "scheduledFor": "2026-10-20T10:00:00.000Z",
+       "routineName": "daily",
+       "instruction": "Do daily",
+       "status": "cancelled",
+       "error": null,
+       "missed": {
+        "count": 3,
+        "until": "2026-10-20T12:00:00.000Z"
+       },
+       "createdAt": "2026-10-20T12:00:00.000Z",
+       "updatedAt": "2026-10-20T12:00:00.000Z"
+      }
+     ],
+     "runIds": [
+      "uuid-000333",
+      "uuid-000334",
+      "uuid-000335"
+     ],
+     "commandSuffix": "uuid-000336",
+     "now": "2026-10-24T16:00:00.000Z"
+    },
+    "result": [
+     "uuid-000333",
+     "uuid-000334",
+     "uuid-000335"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.importRuns",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000295",
+     "runs": [],
+     "runIds": [],
+     "commandSuffix": "x",
+     "now": "2026-10-24T16:00:00.000Z"
+    },
+    "result": []
+   },
+   {
+    "kind": "call",
+    "method": "db:routines.listRuns",
+    "params": {
+     "kind": "agent",
+     "ownerId": "a1",
+     "routineId": "uuid-000295",
+     "limit": 50,
+     "withSkipped": true
+    },
+    "result": [
+     {
+      "id": "uuid-000319",
+      "routineId": "uuid-000295",
+      "triggerId": "uuid-000297",
+      "kind": "scheduled",
+      "scheduledFor": "2026-10-01T09:00:00.000Z",
+      "routineName": "daily",
+      "instruction": "Do daily",
+      "status": "cancelled",
+      "error": null,
+      "missed": {
+       "count": 24,
+       "until": "2026-10-24T09:00:00.000Z"
+      },
+      "createdAt": "2026-10-24T15:00:00.000Z",
+      "updatedAt": "2026-10-24T15:00:00.000Z",
+      "ownerId": "a1",
+      "handleId": null
+     },
+     {
+      "id": "uuid-000335",
+      "routineId": "uuid-000295",
+      "triggerId": null,
+      "kind": "scheduled",
+      "scheduledFor": "2026-10-20T10:00:00.000Z",
+      "routineName": "daily",
+      "instruction": "Do daily",
+      "status": "cancelled",
+      "error": null,
+      "missed": {
+       "count": 3,
+       "until": "2026-10-20T12:00:00.000Z"
+      },
+      "createdAt": "2026-10-20T12:00:00.000Z",
+      "updatedAt": "2026-10-20T12:00:00.000Z",
+      "ownerId": "a1",
+      "handleId": null
+     },
+     {
+      "id": "uuid-000334",
+      "routineId": "uuid-000295",
+      "triggerId": null,
+      "kind": "manual",
+      "source": "test",
+      "scheduledFor": "2026-10-20T09:30:00.000Z",
+      "routineName": "daily",
+      "instruction": "Do daily",
+      "status": "failed",
+      "error": "boom",
+      "createdAt": "2026-10-20T09:30:00.000Z",
+      "updatedAt": "2026-10-20T09:31:00.000Z",
+      "ownerId": "a1",
+      "handleId": null
+     },
+     {
+      "id": "uuid-000333",
+      "routineId": "uuid-000295",
+      "triggerId": null,
+      "kind": "scheduled",
+      "scheduledFor": "2026-10-20T09:00:00.000Z",
+      "routineName": "daily",
+      "instruction": "Do daily",
+      "status": "succeeded",
+      "error": null,
+      "createdAt": "2026-10-20T09:00:00.000Z",
+      "updatedAt": "2026-10-20T09:01:00.000Z",
+      "ownerId": "a1",
+      "handleId": null
+     }
+    ]
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_agent_routines": [
+      {
+       "routine_id": "uuid-000295",
+       "agent_id": "a1",
+       "name": "daily",
+       "instruction": "Do daily",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 2
+      },
+      {
+       "routine_id": "uuid-000298",
+       "agent_id": "a1",
+       "name": "hourly",
+       "instruction": "Do hourly",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 3
+      },
+      {
+       "routine_id": "uuid-000301",
+       "agent_id": "a1",
+       "name": "once",
+       "instruction": "Do once",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "routine_id": "uuid-000304",
+       "agent_id": "a1",
+       "name": "once-keep",
+       "instruction": "Do once-keep",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "routine_id": "uuid-000307",
+       "agent_id": "a1",
+       "name": "once-ran",
+       "instruction": "Do once-ran",
+       "active": 0,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "run-once",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 14
+      },
+      {
+       "routine_id": "uuid-000310",
+       "agent_id": "a1",
+       "name": "future",
+       "instruction": "Do future",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 7
+      },
+      {
+       "routine_id": "uuid-000313",
+       "agent_id": "a1",
+       "name": "held",
+       "instruction": "Do held",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 8
+      },
+      {
+       "routine_id": "uuid-000316",
+       "agent_id": "a1",
+       "name": "advanced",
+       "instruction": "Do advanced",
+       "active": 1,
+       "timezone": "UTC",
+       "limit_policy": "wait",
+       "missed_policy": "skip",
+       "run_in": "chat",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 9
+      }
+     ],
+     "projection_routine_triggers": [
+      {
+       "trigger_id": "uuid-000297",
+       "routine_id": "uuid-000295",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"09:00\"}",
+       "next_run_at": "2026-10-25T09:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 11
+      },
+      {
+       "trigger_id": "uuid-000300",
+       "routine_id": "uuid-000298",
+       "schedule_json": "{\"kind\":\"hourly\",\"minute\":30}",
+       "next_run_at": "2026-10-24T14:30:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 13
+      },
+      {
+       "trigger_id": "uuid-000303",
+       "routine_id": "uuid-000301",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-20T10:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 4
+      },
+      {
+       "trigger_id": "uuid-000306",
+       "routine_id": "uuid-000304",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-21\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-21T10:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 5
+      },
+      {
+       "trigger_id": "uuid-000309",
+       "routine_id": "uuid-000307",
+       "schedule_json": "{\"kind\":\"once\",\"date\":\"2026-10-22\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-22T10:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-01T08:00:00.000Z",
+       "last_event_sequence": 6
+      },
+      {
+       "trigger_id": "uuid-000312",
+       "routine_id": "uuid-000310",
+       "schedule_json": "{\"kind\":\"weekdays\",\"time\":\"10:00\"}",
+       "next_run_at": "2026-10-26T10:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 15
+      },
+      {
+       "trigger_id": "uuid-000315",
+       "routine_id": "uuid-000313",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"11:00\"}",
+       "next_run_at": "2026-10-25T11:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:05:00.000Z",
+       "last_event_sequence": 19
+      },
+      {
+       "trigger_id": "uuid-000318",
+       "routine_id": "uuid-000316",
+       "schedule_json": "{\"kind\":\"daily\",\"time\":\"12:00\"}",
+       "next_run_at": "2026-10-25T12:00:00.000Z",
+       "created_at": "2026-10-01T08:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 17
+      }
+     ],
+     "projection_routine_webhooks": [],
+     "projection_routine_runs": [
+      {
+       "run_id": "seed-adv",
+       "routine_id": "uuid-000316",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000318",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-02T12:00:00.000Z",
+       "routine_name": "advanced",
+       "instruction": "x",
+       "delivery_id": null,
+       "status": "succeeded",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-02T12:00:00.000Z",
+       "updated_at": "2026-10-02T12:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "seed-ran",
+       "routine_id": "uuid-000307",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000309",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-22T10:00:00.000Z",
+       "routine_name": "once-ran",
+       "instruction": "x",
+       "delivery_id": null,
+       "status": "succeeded",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-22T10:00:00.000Z",
+       "updated_at": "2026-10-22T10:00:00.000Z",
+       "last_event_sequence": 0
+      },
+      {
+       "run_id": "uuid-000319",
+       "routine_id": "uuid-000295",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000297",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T09:00:00.000Z",
+       "routine_name": "daily",
+       "instruction": "Do daily",
+       "delivery_id": null,
+       "status": "cancelled",
+       "error": null,
+       "missed_count": 24,
+       "missed_until": "2026-10-24T09:00:00.000Z",
+       "created_at": "2026-10-24T15:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 10
+      },
+      {
+       "run_id": "uuid-000322",
+       "routine_id": "uuid-000298",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000300",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T08:30:00.000Z",
+       "routine_name": "hourly",
+       "instruction": "Do hourly",
+       "delivery_id": null,
+       "status": "cancelled",
+       "error": null,
+       "missed_count": 558,
+       "missed_until": "2026-10-24T13:30:00.000Z",
+       "created_at": "2026-10-24T15:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 12
+      },
+      {
+       "run_id": "uuid-000327",
+       "routine_id": "uuid-000316",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000318",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-03T12:00:00.000Z",
+       "routine_name": "advanced",
+       "instruction": "Do advanced",
+       "delivery_id": null,
+       "status": "cancelled",
+       "error": null,
+       "missed_count": 22,
+       "missed_until": "2026-10-24T12:00:00.000Z",
+       "created_at": "2026-10-24T15:00:00.000Z",
+       "updated_at": "2026-10-24T15:00:00.000Z",
+       "last_event_sequence": 16
+      },
+      {
+       "run_id": "uuid-000330",
+       "routine_id": "uuid-000313",
+       "agent_id": "a1",
+       "trigger_id": "uuid-000315",
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-01T11:00:00.000Z",
+       "routine_name": "held",
+       "instruction": "Do held",
+       "delivery_id": null,
+       "status": "cancelled",
+       "error": null,
+       "missed_count": 24,
+       "missed_until": "2026-10-24T11:00:00.000Z",
+       "created_at": "2026-10-24T15:05:00.000Z",
+       "updated_at": "2026-10-24T15:05:00.000Z",
+       "last_event_sequence": 18
+      },
+      {
+       "run_id": "uuid-000333",
+       "routine_id": "uuid-000295",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-20T09:00:00.000Z",
+       "routine_name": "daily",
+       "instruction": "Do daily",
+       "delivery_id": null,
+       "status": "succeeded",
+       "error": null,
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-20T09:00:00.000Z",
+       "updated_at": "2026-10-20T09:01:00.000Z",
+       "last_event_sequence": 20
+      },
+      {
+       "run_id": "uuid-000334",
+       "routine_id": "uuid-000295",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "manual",
+       "run_source": "test",
+       "scheduled_for": "2026-10-20T09:30:00.000Z",
+       "routine_name": "daily",
+       "instruction": "Do daily",
+       "delivery_id": null,
+       "status": "failed",
+       "error": "boom",
+       "missed_count": null,
+       "missed_until": null,
+       "created_at": "2026-10-20T09:30:00.000Z",
+       "updated_at": "2026-10-20T09:31:00.000Z",
+       "last_event_sequence": 21
+      },
+      {
+       "run_id": "uuid-000335",
+       "routine_id": "uuid-000295",
+       "agent_id": "a1",
+       "trigger_id": null,
+       "run_kind": "scheduled",
+       "run_source": null,
+       "scheduled_for": "2026-10-20T10:00:00.000Z",
+       "routine_name": "daily",
+       "instruction": "Do daily",
+       "delivery_id": null,
+       "status": "cancelled",
+       "error": null,
+       "missed_count": 3,
+       "missed_until": "2026-10-20T12:00:00.000Z",
+       "created_at": "2026-10-20T12:00:00.000Z",
+       "updated_at": "2026-10-20T12:00:00.000Z",
+       "last_event_sequence": 22
+      }
+     ],
+     "projection_channel_routines": [],
+     "projection_channel_routine_triggers": [],
+     "projection_channel_routine_runs": [],
+     "projection_webhook_route_revocations": [],
+     "projection_webhook_receipts": [],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "roster:1",
+       "aggregate_type": "agents",
+       "aggregate_id": "agents",
+       "event_type": "agents.synced",
+       "occurred_at": null,
+       "payload_json": "{\"agents\":[{\"id\":\"a1\",\"name\":\"Alpha\",\"model\":\"gpt-5\",\"threadId\":\"th1\",\"updatedAt\":\"2026-04-01T08:00:00.000Z\",\"provider\":\"codex\"}]}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "routine:create:uuid-000295",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000295",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"daily\",\"instruction\":\"Do daily\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"09:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "routine:create:uuid-000298",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000298",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"hourly\",\"instruction\":\"Do hourly\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"hourly\",\"minute\":30},\"missedPolicy\":\"run-once\",\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 4,
+       "command_id": "routine:create:uuid-000301",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000301",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"once\",\"instruction\":\"Do once\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-20\",\"time\":\"10:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 5,
+       "command_id": "routine:create:uuid-000304",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000304",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"once-keep\",\"instruction\":\"Do once-keep\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-21\",\"time\":\"10:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 6,
+       "command_id": "routine:create:uuid-000307",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000307",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"once-ran\",\"instruction\":\"Do once-ran\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"once\",\"date\":\"2026-10-22\",\"time\":\"10:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 7,
+       "command_id": "routine:create:uuid-000310",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000310",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"future\",\"instruction\":\"Do future\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"weekdays\",\"time\":\"10:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 8,
+       "command_id": "routine:create:uuid-000313",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000313",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"held\",\"instruction\":\"Do held\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"11:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 9,
+       "command_id": "routine:create:uuid-000316",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000316",
+       "event_type": "routine.created",
+       "occurred_at": null,
+       "payload_json": "{\"name\":\"advanced\",\"instruction\":\"Do advanced\",\"active\":true,\"timezone\":\"UTC\",\"schedule\":{\"kind\":\"daily\",\"time\":\"12:00\"},\"ownerId\":\"a1\"}"
+      },
+      {
+       "sequence": 10,
+       "command_id": "routine-trigger:missed:uuid-000297:2026-10-01T09:00:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000295",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000319\",\"triggerId\":\"uuid-000297\",\"scheduledFor\":\"2026-10-01T09:00:00.000Z\",\"until\":\"2026-10-24T09:00:00.000Z\",\"count\":24}"
+      },
+      {
+       "sequence": 11,
+       "command_id": "routine-trigger:missed:uuid-000297:2026-10-01T09:00:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000295",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000297\",\"nextRunAt\":\"2026-10-25T09:00:00.000Z\"}"
+      },
+      {
+       "sequence": 12,
+       "command_id": "routine-trigger:missed:uuid-000300:2026-10-01T08:30:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000298",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000322\",\"triggerId\":\"uuid-000300\",\"scheduledFor\":\"2026-10-01T08:30:00.000Z\",\"until\":\"2026-10-24T13:30:00.000Z\",\"count\":558}"
+      },
+      {
+       "sequence": 13,
+       "command_id": "routine-trigger:missed:uuid-000300:2026-10-01T08:30:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000298",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000300\",\"nextRunAt\":\"2026-10-24T14:30:00.000Z\"}"
+      },
+      {
+       "sequence": 14,
+       "command_id": "routine-trigger:complete:uuid-000309",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000307",
+       "event_type": "routine.trigger-completed",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000309\"}"
+      },
+      {
+       "sequence": 15,
+       "command_id": "routine-trigger:advance:uuid-000312:7:2026-10-26T10:00:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000310",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000312\",\"nextRunAt\":\"2026-10-26T10:00:00.000Z\"}"
+      },
+      {
+       "sequence": 16,
+       "command_id": "routine-trigger:missed:uuid-000318:2026-10-03T12:00:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000316",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000327\",\"triggerId\":\"uuid-000318\",\"scheduledFor\":\"2026-10-03T12:00:00.000Z\",\"until\":\"2026-10-24T12:00:00.000Z\",\"count\":22}"
+      },
+      {
+       "sequence": 17,
+       "command_id": "routine-trigger:missed:uuid-000318:2026-10-03T12:00:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000316",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000318\",\"nextRunAt\":\"2026-10-25T12:00:00.000Z\"}"
+      },
+      {
+       "sequence": 18,
+       "command_id": "routine-trigger:missed:uuid-000315:2026-10-01T11:00:00.000Z",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000313",
+       "event_type": "routine.run-missed",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000330\",\"triggerId\":\"uuid-000315\",\"scheduledFor\":\"2026-10-01T11:00:00.000Z\",\"until\":\"2026-10-24T11:00:00.000Z\",\"count\":24}"
+      },
+      {
+       "sequence": 19,
+       "command_id": "routine-trigger:missed:uuid-000315:2026-10-01T11:00:00.000Z",
+       "aggregate_type": "agent-routine",
+       "aggregate_id": "uuid-000313",
+       "event_type": "routine.trigger-advanced",
+       "occurred_at": null,
+       "payload_json": "{\"triggerId\":\"uuid-000315\",\"nextRunAt\":\"2026-10-25T11:00:00.000Z\"}"
+      },
+      {
+       "sequence": 20,
+       "command_id": "routine-run:import:uuid-000295:uuid-000336",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000295",
+       "event_type": "routine.run-imported",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000333\",\"status\":\"succeeded\",\"scheduledFor\":\"2026-10-20T09:00:00.000Z\"}"
+      },
+      {
+       "sequence": 21,
+       "command_id": "routine-run:import:uuid-000295:uuid-000336",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000295",
+       "event_type": "routine.run-imported",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000334\",\"status\":\"failed\",\"scheduledFor\":\"2026-10-20T09:30:00.000Z\"}"
+      },
+      {
+       "sequence": 22,
+       "command_id": "routine-run:import:uuid-000295:uuid-000336",
+       "aggregate_type": "routine-run",
+       "aggregate_id": "uuid-000295",
+       "event_type": "routine.run-imported",
+       "occurred_at": null,
+       "payload_json": "{\"runId\":\"uuid-000335\",\"status\":\"cancelled\",\"scheduledFor\":\"2026-10-20T10:00:00.000Z\"}"
+      }
+     ]
+    }
+   }
+  ]
  }
 ]

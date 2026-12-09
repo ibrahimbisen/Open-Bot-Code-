@@ -234,6 +234,51 @@ describe.skipIf(!existsSync(binary))("routine store routing rule (CODEBOT_RUST_D
     }
   });
 
+  function startupWork(database: CodeBotDatabase): unknown[] {
+    const store = new AgentRoutineStore(database);
+    const routine = store.create(input as never, new Date(AT));
+    database.connection
+      .prepare("UPDATE projection_routine_triggers SET next_run_at = ?")
+      .run("2026-10-01T09:00:00.000Z");
+    vi.setSystemTime(new Date("2026-10-05T10:00:00.000Z"));
+    store.skipMissed(new Date());
+    const ids = store.importRuns("a1", routine.id, [
+      {
+        kind: "manual",
+        source: "test",
+        scheduledFor: AT,
+        routineName: "Morning",
+        instruction: "Say hi",
+        status: "failed",
+        error: "x",
+        createdAt: AT,
+        updatedAt: AT,
+      },
+    ]);
+    vi.setSystemTime(new Date(AT));
+    return [ids.length, store.listRuns("a1", routine.id, 50, true), store.get("a1", routine.id)];
+  }
+
+  it("(a) skipMissed and importRuns go to Rust and match a TS-only copy", async () => {
+    const tsDatabase = await openDatabase(newDir(), null);
+    const rsDir = newDir();
+    startHelper(rsDir);
+    const rsDatabase = await openDatabase(rsDir, helper);
+    try {
+      setRoutinesRust(null);
+      const expected = startupWork(tsDatabase);
+      setRoutinesRust(rust);
+      const actual = startupWork(rsDatabase);
+      expect(calls).toContain("db:routines.skipMissed");
+      expect(calls).toContain("db:routines.importRuns");
+      expect(normalize(actual)).toEqual(normalize(expected));
+      expect(tables(rsDatabase)).toEqual(tables(tsDatabase));
+    } finally {
+      tsDatabase.close();
+      rsDatabase.close();
+    }
+  });
+
   it("(b) switch on, inside a TS transaction: falls back to TS, no hang, rollback undoes the write", async () => {
     const dir = newDir();
     startHelper(dir);
