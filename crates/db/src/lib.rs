@@ -12,11 +12,13 @@ pub mod endpoints;
 pub mod host;
 pub mod memory;
 pub mod migrations;
+pub mod pricing;
 pub mod project_migrations;
 pub mod protocol;
 pub mod roster;
 pub mod schema;
 pub mod store;
+pub mod threads;
 pub mod usage;
 
 pub use host::Host;

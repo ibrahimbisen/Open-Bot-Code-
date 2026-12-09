@@ -43,12 +43,17 @@ pub const METHODS: &[&str] = &[
     "db:roster.latest",
     "db:roster.replace",
     "db:roster.hardDelete",
+    "db:threads.saveSummary",
+    "db:threads.latestSummary",
     "db:usage.collectionStartedAt",
     "db:usage.reroute",
     "db:usage.turnModel",
     "db:usage.startTurn",
     "db:usage.recordSkillLoad",
     "db:usage.readTurn",
+    "db:usage.record",
+    "db:usage.readTurnTotals",
+    "db:usage.recordUsageMessage",
 ];
 
 /// The areas of `codebot.db` that can move to Rust one at a time. Each has its own switch
@@ -231,6 +236,7 @@ impl MainDb {
             Some(("memory", op)) => memory_call(db, op, input),
             Some(("roster", op)) => roster_call(db, op, input),
             Some(("usage", op)) => usage_call(db, op, input),
+            Some(("threads", op)) => threads_call(db, op, input),
             _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method {method}"), reason: None }),
         }
     }
@@ -566,6 +572,88 @@ fn usage_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             })?;
             Ok(Value::Null)
         }
+        "record" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct P {
+                agent_id: String,
+                session_id: String,
+                turn_id: String,
+                provider: String,
+                model: String,
+                counter_id: String,
+                tokens: crate::usage::UsageTokens,
+                #[serde(default)]
+                baseline: bool,
+                #[serde(default)]
+                reported_cost: Option<f64>,
+                #[serde(default)]
+                occurred_at: Option<String>,
+                #[serde(default)]
+                last_request_input_tokens: Option<f64>,
+                #[serde(default)]
+                smallest_request_input_tokens: Option<f64>,
+                #[serde(default)]
+                previous_tokens: Option<crate::usage::UsageTokens>,
+                #[serde(default)]
+                cost_counter_id: Option<String>,
+                #[serde(default)]
+                zero_cost_unpriced: bool,
+                digest: String,
+                reported_basis: String,
+            }
+            let p: P = params(input)?;
+            usage.record(&crate::usage::UsageSampleInput {
+                agent_id: p.agent_id,
+                session_id: p.session_id,
+                turn_id: p.turn_id,
+                provider: p.provider,
+                model: p.model,
+                counter_id: p.counter_id,
+                tokens: p.tokens,
+                baseline: p.baseline,
+                reported_cost: p.reported_cost,
+                occurred_at: p.occurred_at,
+                last_request_input_tokens: p.last_request_input_tokens,
+                smallest_request_input_tokens: p.smallest_request_input_tokens,
+                previous_tokens: p.previous_tokens,
+                cost_counter_id: p.cost_counter_id,
+                zero_cost_unpriced: p.zero_cost_unpriced,
+                digest: p.digest,
+                reported_basis: p.reported_basis,
+            })?;
+            Ok(Value::Null)
+        }
+        "readTurnTotals" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct P {
+                agent_id: String,
+                turn_id: String,
+                since: String,
+            }
+            let p: P = params(input)?;
+            Ok(match usage.read_turn_totals(&p.agent_id, &p.turn_id, &p.since)? {
+                Some((tokens, cached_input, cost_usd)) => json!({ "tokens": tokens, "cachedInput": cached_input, "costUsd": cost_usd }),
+                None => Value::Null,
+            })
+        }
+        "recordUsageMessage" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct P {
+                agent_id: String,
+                message_id: String,
+                turn_id: String,
+                provider: String,
+                model: String,
+                kind: String,
+                created_at: String,
+            }
+            let p: P = params(input)?;
+            usage.record_usage_message(&p.agent_id, &p.message_id, &p.turn_id, &p.provider, &p.model, &p.kind, &p.created_at)?;
+            Ok(Value::Null)
+        }
         "readTurn" => {
             #[derive(Deserialize)]
             #[serde(rename_all = "camelCase")]
@@ -578,5 +666,46 @@ fn usage_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
             to_json(&usage.read_turn(&p.agent_id, &p.turn_id, &p.since)?)
         }
         _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:usage.{op}"), reason: None }),
+    }
+}
+
+fn threads_call(db: &CodeBotDb, op: &str, input: &Value) -> Reply {
+    let summaries = crate::threads::ThreadSummaries::new(db);
+    match op {
+        "saveSummary" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct P {
+                id: String,
+                thread_id: String,
+                #[serde(default)]
+                through_message_id: Option<String>,
+                text: String,
+                estimated_tokens: i64,
+                created_at: String,
+                payload_json: String,
+            }
+            let p: P = params(input)?;
+            let summary = crate::threads::StoredThreadSummary {
+                id: p.id,
+                thread_id: p.thread_id,
+                through_message_id: p.through_message_id,
+                text: p.text,
+                estimated_tokens: p.estimated_tokens,
+                created_at: p.created_at,
+            };
+            summaries.save(&summary, &p.payload_json)?;
+            to_json(&summary)
+        }
+        "latestSummary" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct P {
+                thread_id: String,
+            }
+            let p: P = params(input)?;
+            to_json(&summaries.latest(&p.thread_id)?)
+        }
+        _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method db:threads.{op}"), reason: None }),
     }
 }

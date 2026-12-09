@@ -15,6 +15,19 @@ export interface ThreadSummariesOptions {
   core: DatabaseCore;
 }
 
+/** CODEBOT_RUST_DB_THREADS: the summaries on the Rust `db:threads.*` endpoints (src/main/rust-bridge/db-threads.ts). */
+export interface ThreadSummariesBackend {
+  save(summary: StoredThreadSummary): StoredThreadSummary;
+  latest(threadId: string): StoredThreadSummary | null;
+}
+
+let backend: ThreadSummariesBackend | null = null;
+
+/** `null` restores the TypeScript implementation. */
+export function setThreadSummariesBackend(next: ThreadSummariesBackend | null): void {
+  backend = next;
+}
+
 export class ThreadSummaries {
   readonly #core: DatabaseCore;
 
@@ -36,6 +49,7 @@ export class ThreadSummaries {
       estimatedTokens,
       createdAt: new Date().toISOString(),
     };
+    if (backend) return backend.save(summary);
     return this.#core.dispatch(
       `thread-summary:${summary.id}`,
       [
@@ -58,6 +72,7 @@ export class ThreadSummaries {
   }
 
   latestThreadSummary(threadId: string): StoredThreadSummary | null {
+    if (backend) return backend.latest(threadId);
     const row = decodeSummaryRow(
       this.#core.connection
         .prepare(

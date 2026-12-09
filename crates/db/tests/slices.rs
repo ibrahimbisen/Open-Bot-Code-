@@ -9,7 +9,11 @@ use serde_json::{Map, Value, json};
 
 fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
-        (Value::Number(x), Value::Number(y)) => x.as_f64() == y.as_f64(),
+        (Value::Number(x), Value::Number(y)) => {
+            // serde_json parses decimals without exact round-tripping, so allow one unit of the last place.
+            let (x, y) = (x.as_f64().unwrap(), y.as_f64().unwrap());
+            x == y || (x - y).abs() <= x.abs().max(y.abs()) * 1e-15
+        }
         (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q)),
         (Value::Object(x), Value::Object(y)) => x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| same(v, w))),
         _ => a == b,
@@ -53,6 +57,7 @@ fn dump(db: &codebot_db::store::CodeBotDb, tables: &Map<String, Value>) -> Value
             "orchestration_command_receipts" => "command_id".into(),
             "agent_usage_activity" => "agent_id, activity_id".into(),
             "agent_usage_skill_loads" => "agent_id, load_id".into(),
+            "projection_thread_summaries" => "summary_id".into(),
             "projection_agent_memories" | "agent_memory_selections" => "memory_id".into(),
             "projection_agent_routines" | "projection_routine_webhooks" => "routine_id".into(),
             "projection_webhook_route_revocations" => "route_id".into(),
@@ -155,6 +160,11 @@ fn roster_matches_typescript() {
 #[test]
 fn memory_selection_and_remember_commits_match_typescript() {
     run("memory-writes");
+}
+
+#[test]
+fn thread_summaries_match_typescript() {
+    run("threads");
 }
 
 #[test]

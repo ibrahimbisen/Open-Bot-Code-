@@ -6,6 +6,8 @@ import { anyRustDbArea, type RustDbArea, rustDbAreaEnabled, rustDbAreaEnv } from
 import { useRustMemoryBackend } from "./db-memory";
 import { useRustRosterBackend } from "./db-roster";
 import { createSyncRustDb, resolveMainDbBinary, type SyncRustDb } from "./db-sync";
+import { useRustThreadsBackend } from "./db-threads";
+import { useRustUsageBackend } from "./db-usage";
 
 export interface RustMainDbHandle {
   db: SyncRustDb;
@@ -44,6 +46,8 @@ export function startRustMainDb(options: {
   const areas = (["memory", "roster", "usage", "threads"] as const).filter((area) => rustDbAreaEnabled(area, env));
   if (areas.includes("memory")) useRustMemoryBackend(started);
   if (areas.includes("roster")) useRustRosterBackend(started);
+  if (areas.includes("usage")) useRustUsageBackend(started);
+  if (areas.includes("threads")) useRustThreadsBackend(started);
   options.logger?.info(`Rust database areas on: ${areas.join(", ")}.`);
   return { db: started, areas, close: () => started.close() };
 }

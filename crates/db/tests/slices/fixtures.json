@@ -3601,6 +3601,300 @@
     "result": null
    },
    {
+    "kind": "sql",
+    "sql": "INSERT INTO agent_usage_activity VALUES (?, ?, ?, ?, ?, ?, 'turn', ?)",
+    "params": [
+     "u1",
+     "turn:us1:ut2",
+     "us1",
+     "ut2",
+     "claude",
+     "claude-sonnet-5-5",
+     "2026-05-02T10:05:00.000Z"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.record",
+    "params": {
+     "agentId": "u1",
+     "sessionId": "us1",
+     "turnId": "baseline",
+     "provider": "claude",
+     "model": "claude-sonnet-5-5",
+     "counterId": "c1",
+     "tokens": {
+      "uncachedInput": 100,
+      "cachedInput": 50,
+      "cacheCreation": 0,
+      "output": 20
+     },
+     "baseline": true,
+     "zeroCostUnpriced": false,
+     "digest": "34eeb7e350632decb3f7bd2253d834433573800dfa7644fa02e43c5cb29e58a8",
+     "reportedBasis": "Claude SDK list-price estimate; https://platform.claude.com/docs/en/about-claude/pricing; verified 2026-09-07"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.record",
+    "params": {
+     "agentId": "u1",
+     "sessionId": "us1",
+     "turnId": "ut1",
+     "provider": "claude",
+     "model": "claude-sonnet-5-5",
+     "counterId": "c1",
+     "tokens": {
+      "uncachedInput": 150,
+      "cachedInput": 60,
+      "cacheCreation": 0,
+      "output": 40
+     },
+     "baseline": false,
+     "zeroCostUnpriced": false,
+     "digest": "663fb37a0c498ca40aa0f5b34a215e891a52cc30ede637404d5846f7632e54c7",
+     "reportedBasis": "Claude SDK list-price estimate; https://platform.claude.com/docs/en/about-claude/pricing; verified 2026-09-07",
+     "occurredAt": "2026-05-02T10:01:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.record",
+    "params": {
+     "agentId": "u1",
+     "sessionId": "us1",
+     "turnId": "ut1",
+     "provider": "claude",
+     "model": "claude-sonnet-5-5",
+     "counterId": "c1",
+     "tokens": {
+      "uncachedInput": 150,
+      "cachedInput": 60,
+      "cacheCreation": 0,
+      "output": 40
+     },
+     "baseline": false,
+     "zeroCostUnpriced": false,
+     "digest": "663fb37a0c498ca40aa0f5b34a215e891a52cc30ede637404d5846f7632e54c7",
+     "reportedBasis": "Claude SDK list-price estimate; https://platform.claude.com/docs/en/about-claude/pricing; verified 2026-09-07",
+     "occurredAt": "2026-05-02T10:01:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.record",
+    "params": {
+     "agentId": "u1",
+     "sessionId": "us1",
+     "turnId": "ut2",
+     "provider": "claude",
+     "model": "claude-sonnet-5-5",
+     "counterId": "c1",
+     "tokens": {
+      "uncachedInput": 200,
+      "cachedInput": null,
+      "cacheCreation": 0,
+      "output": 50
+     },
+     "baseline": false,
+     "zeroCostUnpriced": false,
+     "digest": "92ef05ac311feba24b0dcebcd9b83527f78f530ac0c01740554331c3bd9530a7",
+     "reportedBasis": "Claude SDK list-price estimate; https://platform.claude.com/docs/en/about-claude/pricing; verified 2026-09-07"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.record",
+    "params": {
+     "agentId": "u1",
+     "sessionId": "us1",
+     "turnId": "ut3",
+     "provider": "claude",
+     "model": "claude-sonnet-5-5",
+     "counterId": "c1",
+     "tokens": {
+      "uncachedInput": 190,
+      "cachedInput": 70,
+      "cacheCreation": 5,
+      "output": 60
+     },
+     "baseline": false,
+     "zeroCostUnpriced": false,
+     "digest": "9bfc0b48230d9b4711a63ca5676ef52b837a76971a7c87541c5f1dcf2a384e2d",
+     "reportedBasis": "Claude SDK list-price estimate; https://platform.claude.com/docs/en/about-claude/pricing; verified 2026-09-07",
+     "occurredAt": "2026-05-02T10:03:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.record",
+    "params": {
+     "agentId": "u1",
+     "sessionId": "us1",
+     "turnId": "baseline",
+     "provider": "opencode",
+     "model": "x",
+     "counterId": "c2",
+     "tokens": {
+      "uncachedInput": 10,
+      "cachedInput": 0,
+      "cacheCreation": 0,
+      "output": 5
+     },
+     "baseline": true,
+     "zeroCostUnpriced": false,
+     "digest": "0c4c93d27b3d8c4f1c881ddebe19ee6d0bbae39c128c90d63510ed363d1d285c",
+     "reportedBasis": "OpenCode session cost report; API-equivalent rates, not subscription charges",
+     "reportedCost": 0.5
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.record",
+    "params": {
+     "agentId": "u1",
+     "sessionId": "us1",
+     "turnId": "ut4",
+     "provider": "opencode",
+     "model": "x",
+     "counterId": "c2",
+     "tokens": {
+      "uncachedInput": 30,
+      "cachedInput": 0,
+      "cacheCreation": 0,
+      "output": 9
+     },
+     "baseline": false,
+     "zeroCostUnpriced": false,
+     "digest": "d0f6b94dd543747a760d67a10f053bd0318472828fe53a4d3f6208b4b2e340a7",
+     "reportedBasis": "OpenCode session cost report; API-equivalent rates, not subscription charges",
+     "reportedCost": 0.75,
+     "occurredAt": "2026-05-02T10:04:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.record",
+    "params": {
+     "agentId": "u1",
+     "sessionId": "us1",
+     "turnId": "ut5",
+     "provider": "opencode",
+     "model": "x",
+     "counterId": "c2",
+     "tokens": {
+      "uncachedInput": 30,
+      "cachedInput": 0,
+      "cacheCreation": 0,
+      "output": 9
+     },
+     "baseline": false,
+     "zeroCostUnpriced": true,
+     "digest": "421f120473bbe4d896f25f7db524dd01185a2837818bb814d31a53df36e92e68",
+     "reportedBasis": "OpenCode session cost report; API-equivalent rates, not subscription charges",
+     "reportedCost": 0.75,
+     "occurredAt": "2026-05-02T10:04:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.record",
+    "params": {
+     "agentId": "u1",
+     "sessionId": "us2",
+     "turnId": "ut6",
+     "provider": "grok",
+     "model": "grok-4",
+     "counterId": "c3",
+     "tokens": {
+      "uncachedInput": 5,
+      "cachedInput": 0,
+      "cacheCreation": 0,
+      "output": 5
+     },
+     "baseline": false,
+     "zeroCostUnpriced": false,
+     "digest": "63320a3a5f62b41cc7eca7501f49139e245b9175aeb2d2274523cdcee4ee29be",
+     "reportedBasis": "Grok CLI prompt cost report",
+     "reportedCost": 1,
+     "occurredAt": "2026-05-02T10:06:00.000Z",
+     "previousTokens": {
+      "uncachedInput": 0,
+      "cachedInput": 0,
+      "cacheCreation": 0,
+      "output": 0
+     },
+     "costCounterId": "c3:cost"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.record",
+    "params": {
+     "agentId": "u1",
+     "sessionId": "us2",
+     "turnId": "ut7",
+     "provider": "grok",
+     "model": "grok-4",
+     "counterId": "c3",
+     "tokens": {
+      "uncachedInput": 9,
+      "cachedInput": 0,
+      "cacheCreation": 0,
+      "output": 11
+     },
+     "baseline": false,
+     "zeroCostUnpriced": false,
+     "digest": "0aed01362b2b646160be4eaa6f88df9ce8367409beeba37954bab6e08df04f3e",
+     "reportedBasis": "Grok CLI prompt cost report",
+     "reportedCost": 1.5,
+     "occurredAt": "2026-05-02T10:07:00.000Z",
+     "costCounterId": "c3:cost"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.record",
+    "params": {
+     "agentId": "u2",
+     "sessionId": "us1",
+     "turnId": "ut8",
+     "provider": "claude",
+     "model": "claude-sonnet-5-5",
+     "counterId": "c9",
+     "tokens": {
+      "uncachedInput": 7,
+      "cachedInput": 7,
+      "cacheCreation": 7,
+      "output": 7
+     },
+     "baseline": false,
+     "zeroCostUnpriced": false,
+     "digest": "aa83d5dc2b5867249c5c1388a296c704619aaabdfa9cbe71661a4e06af6f0110",
+     "reportedBasis": "Claude SDK list-price estimate; https://platform.claude.com/docs/en/about-claude/pricing; verified 2026-09-07",
+     "occurredAt": "2026-05-02T10:08:00.000Z",
+     "lastRequestInputTokens": 21,
+     "previousTokens": {
+      "uncachedInput": 1,
+      "cachedInput": 1,
+      "cacheCreation": 1,
+      "output": 1
+     }
+    },
+    "result": "<ignore>"
+   },
+   {
     "kind": "dump",
     "tables": {
      "agent_usage_activity": [
@@ -3620,6 +3914,15 @@
        "turn_id": "t3",
        "provider": "grok",
        "model": "grok-4",
+       "kind": "turn"
+      },
+      {
+       "agent_id": "u1",
+       "activity_id": "turn:us1:ut2",
+       "session_id": "us1",
+       "turn_id": "ut2",
+       "provider": "claude",
+       "model": "claude-sonnet-5-5",
        "kind": "turn"
       }
      ],
@@ -3659,6 +3962,595 @@
        "tokens": 50,
        "estimated_cost_usd": null,
        "occurred_at": "2026-05-01T12:30:00.000Z"
+      }
+     ],
+     "agent_usage_checkpoints": [
+      {
+       "agent_id": "u1",
+       "counter_id": "c1",
+       "tokens_json": "{\"uncachedInput\":200,\"cachedInput\":70,\"cacheCreation\":5,\"output\":60,\"reportedCost\":null}"
+      },
+      {
+       "agent_id": "u1",
+       "counter_id": "c2",
+       "tokens_json": "{\"uncachedInput\":30,\"cachedInput\":0,\"cacheCreation\":0,\"output\":9,\"reportedCost\":0.75}"
+      },
+      {
+       "agent_id": "u1",
+       "counter_id": "c3",
+       "tokens_json": "{\"uncachedInput\":9,\"cachedInput\":0,\"cacheCreation\":0,\"output\":11}"
+      },
+      {
+       "agent_id": "u1",
+       "counter_id": "c3:cost",
+       "tokens_json": "{\"reportedCost\":1.5}"
+      },
+      {
+       "agent_id": "u2",
+       "counter_id": "c9",
+       "tokens_json": "{\"uncachedInput\":7,\"cachedInput\":7,\"cacheCreation\":7,\"output\":7,\"reportedCost\":null}"
+      }
+     ],
+     "agent_usage_records": [
+      {
+       "agent_id": "a1",
+       "record_id": "old",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "claude",
+       "model": "sonnet",
+       "occurred_at": "2026-04-01T12:00:00.000Z",
+       "tokens_json": "{\"uncachedInput\":1000,\"cachedInput\":0,\"cacheCreation\":0,\"output\":0}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "a1",
+       "record_id": "r1",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "claude",
+       "model": "sonnet",
+       "occurred_at": "2026-05-01T12:00:00.000Z",
+       "tokens_json": "{\"uncachedInput\":10,\"cachedInput\":5,\"cacheCreation\":0,\"output\":7}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "a1",
+       "record_id": "r2",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "claude",
+       "model": "sonnet",
+       "occurred_at": "2026-05-01T12:00:00.000Z",
+       "tokens_json": "{\"uncachedInput\":1,\"cachedInput\":0,\"cacheCreation\":2,\"output\":3}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "a1",
+       "record_id": "r3",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "claude",
+       "model": "opus",
+       "occurred_at": "2026-05-01T12:00:00.000Z",
+       "tokens_json": "{\"uncachedInput\":4,\"cachedInput\":4,\"cacheCreation\":4,\"output\":null}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "a1",
+       "record_id": "r4",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "claude",
+       "model": "opus",
+       "occurred_at": "2026-05-01T12:00:00.000Z",
+       "tokens_json": "{\"uncachedInput\":4,\"cachedInput\":4,\"cacheCreation\":4,\"output\":9}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "a1",
+       "record_id": "r5",
+       "session_id": "s1",
+       "turn_id": "t2",
+       "provider": "codex",
+       "model": "gpt-5",
+       "occurred_at": "2026-05-01T12:00:00.000Z",
+       "tokens_json": "{\"uncachedInput\":99,\"cachedInput\":0,\"cacheCreation\":0,\"output\":1}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "a2",
+       "record_id": "r6",
+       "session_id": "s9",
+       "turn_id": "t1",
+       "provider": "codex",
+       "model": "gpt-5",
+       "occurred_at": "2026-05-01T12:00:00.000Z",
+       "tokens_json": "{\"uncachedInput\":50,\"cachedInput\":0,\"cacheCreation\":0,\"output\":1}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "u1",
+       "record_id": "0aed01362b2b646160be4eaa6f88df9ce8367409beeba37954bab6e08df04f3e",
+       "session_id": "us2",
+       "turn_id": "ut7",
+       "provider": "grok",
+       "model": "grok-4",
+       "occurred_at": "2026-05-02T10:07:00.000Z",
+       "tokens_json": "{\"uncachedInput\":4,\"cachedInput\":0,\"cacheCreation\":0,\"output\":6}",
+       "estimated_cost_usd": 0.5,
+       "rate_basis": "Grok CLI prompt cost report"
+      },
+      {
+       "agent_id": "u1",
+       "record_id": "421f120473bbe4d896f25f7db524dd01185a2837818bb814d31a53df36e92e68",
+       "session_id": "us1",
+       "turn_id": "ut5",
+       "provider": "opencode",
+       "model": "x",
+       "occurred_at": "2026-05-02T10:04:00.000Z",
+       "tokens_json": "{\"uncachedInput\":0,\"cachedInput\":0,\"cacheCreation\":0,\"output\":0}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "u1",
+       "record_id": "63320a3a5f62b41cc7eca7501f49139e245b9175aeb2d2274523cdcee4ee29be",
+       "session_id": "us2",
+       "turn_id": "ut6",
+       "provider": "grok",
+       "model": "grok-4",
+       "occurred_at": "2026-05-02T10:06:00.000Z",
+       "tokens_json": "{\"uncachedInput\":5,\"cachedInput\":0,\"cacheCreation\":0,\"output\":5}",
+       "estimated_cost_usd": 1,
+       "rate_basis": "Grok CLI prompt cost report"
+      },
+      {
+       "agent_id": "u1",
+       "record_id": "663fb37a0c498ca40aa0f5b34a215e891a52cc30ede637404d5846f7632e54c7",
+       "session_id": "us1",
+       "turn_id": "ut1",
+       "provider": "claude",
+       "model": "claude-sonnet-5-5",
+       "occurred_at": "2026-05-02T10:01:00.000Z",
+       "tokens_json": "{\"uncachedInput\":50,\"cachedInput\":10,\"cacheCreation\":0,\"output\":20}",
+       "estimated_cost_usd": 0.000301,
+       "rate_basis": "{\"effectiveDate\":\"2026-10-21\",\"model\":\"claude-sonnet-5-5\",\"context\":\"short\",\"input\":2,\"cached\":0.1,\"cacheWrite\":4,\"output\":10,\"source\":\"https://platform.claude.com/docs/en/about-claude/pricing\"}"
+      },
+      {
+       "agent_id": "u1",
+       "record_id": "92ef05ac311feba24b0dcebcd9b83527f78f530ac0c01740554331c3bd9530a7",
+       "session_id": "us1",
+       "turn_id": "ut2",
+       "provider": "claude",
+       "model": "claude-sonnet-5-5",
+       "occurred_at": "2026-05-02T10:05:00.000Z",
+       "tokens_json": "{\"uncachedInput\":50,\"cachedInput\":null,\"cacheCreation\":0,\"output\":10}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "u1",
+       "record_id": "9bfc0b48230d9b4711a63ca5676ef52b837a76971a7c87541c5f1dcf2a384e2d",
+       "session_id": "us1",
+       "turn_id": "ut3",
+       "provider": "claude",
+       "model": "claude-sonnet-5-5",
+       "occurred_at": "2026-05-02T10:03:00.000Z",
+       "tokens_json": "{\"uncachedInput\":0,\"cachedInput\":10,\"cacheCreation\":5,\"output\":10}",
+       "estimated_cost_usd": 0.000121,
+       "rate_basis": "{\"effectiveDate\":\"2026-10-21\",\"model\":\"claude-sonnet-5-5\",\"context\":\"short\",\"input\":2,\"cached\":0.1,\"cacheWrite\":4,\"output\":10,\"source\":\"https://platform.claude.com/docs/en/about-claude/pricing\"}"
+      },
+      {
+       "agent_id": "u1",
+       "record_id": "d0f6b94dd543747a760d67a10f053bd0318472828fe53a4d3f6208b4b2e340a7",
+       "session_id": "us1",
+       "turn_id": "ut4",
+       "provider": "opencode",
+       "model": "x",
+       "occurred_at": "2026-05-02T10:04:00.000Z",
+       "tokens_json": "{\"uncachedInput\":20,\"cachedInput\":0,\"cacheCreation\":0,\"output\":4}",
+       "estimated_cost_usd": 0.25,
+       "rate_basis": "OpenCode session cost report; API-equivalent rates, not subscription charges"
+      },
+      {
+       "agent_id": "u2",
+       "record_id": "aa83d5dc2b5867249c5c1388a296c704619aaabdfa9cbe71661a4e06af6f0110",
+       "session_id": "us1",
+       "turn_id": "ut8",
+       "provider": "claude",
+       "model": "claude-sonnet-5-5",
+       "occurred_at": "2026-05-02T10:08:00.000Z",
+       "tokens_json": "{\"uncachedInput\":6,\"cachedInput\":6,\"cacheCreation\":6,\"output\":6}",
+       "estimated_cost_usd": 0.00009659999999999999,
+       "rate_basis": "{\"effectiveDate\":\"2026-10-21\",\"model\":\"claude-sonnet-5-5\",\"context\":\"short\",\"input\":2,\"cached\":0.1,\"cacheWrite\":4,\"output\":10,\"source\":\"https://platform.claude.com/docs/en/about-claude/pricing\"}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.readTurnTotals",
+    "params": {
+     "agentId": "u1",
+     "turnId": "ut1",
+     "since": "2026-05-02T00:00:00.000Z"
+    },
+    "result": {
+     "tokens": 80,
+     "cachedInput": 10,
+     "costUsd": 0.000301
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.readTurnTotals",
+    "params": {
+     "agentId": "u1",
+     "turnId": "ut2",
+     "since": "2026-05-02T00:00:00.000Z"
+    },
+    "result": {
+     "tokens": 60,
+     "cachedInput": 0,
+     "costUsd": null
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.readTurnTotals",
+    "params": {
+     "agentId": "u1",
+     "turnId": "ut4",
+     "since": "2026-05-02T00:00:00.000Z"
+    },
+    "result": {
+     "tokens": 24,
+     "cachedInput": 0,
+     "costUsd": 0.25
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.readTurnTotals",
+    "params": {
+     "agentId": "u1",
+     "turnId": "ut3",
+     "since": "2026-06-01T00:00:00.000Z"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.readTurnTotals",
+    "params": {
+     "agentId": "u2",
+     "turnId": "ut8",
+     "since": "2026-05-02T00:00:00.000Z"
+    },
+    "result": {
+     "tokens": 24,
+     "cachedInput": 6,
+     "costUsd": 0.00009659999999999999
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.readTurnTotals",
+    "params": {
+     "agentId": "u1",
+     "turnId": "nope",
+     "since": "2026-05-02T00:00:00.000Z"
+    },
+    "result": null
+   },
+   {
+    "kind": "call",
+    "method": "db:usage.recordUsageMessage",
+    "params": {
+     "agentId": "u1",
+     "messageId": "msg-1",
+     "turnId": "ut1",
+     "provider": "claude",
+     "model": "claude-sonnet-5-5",
+     "kind": "assistant",
+     "createdAt": "2099-01-01T00:00:00.000Z"
+    },
+    "result": "<ignore>"
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "agent_usage_activity": [
+      {
+       "agent_id": "a1",
+       "activity_id": "turn:s1:t1",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "claude",
+       "model": "haiku",
+       "kind": "turn"
+      },
+      {
+       "agent_id": "a1",
+       "activity_id": "turn:s1:t3",
+       "session_id": "s1",
+       "turn_id": "t3",
+       "provider": "grok",
+       "model": "grok-4",
+       "kind": "turn"
+      },
+      {
+       "agent_id": "u1",
+       "activity_id": "message:msg-1",
+       "session_id": "",
+       "turn_id": "ut1",
+       "provider": "claude",
+       "model": "claude-sonnet-5-5",
+       "kind": "assistant"
+      },
+      {
+       "agent_id": "u1",
+       "activity_id": "turn:us1:ut2",
+       "session_id": "us1",
+       "turn_id": "ut2",
+       "provider": "claude",
+       "model": "claude-sonnet-5-5",
+       "kind": "turn"
+      }
+     ],
+     "agent_usage_skill_loads": [
+      {
+       "agent_id": "a1",
+       "load_id": "[\"s1\",\"item-1\",\"pdf\"]",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "claude",
+       "model": "claude-sonnet-5-5",
+       "skill": "pdf",
+       "tokens": 1200,
+       "estimated_cost_usd": 0.0024,
+       "occurred_at": "2026-05-01T12:30:00.000Z"
+      },
+      {
+       "agent_id": "a1",
+       "load_id": "[\"s1\",\"item-2\",\"pdf\"]",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "claude",
+       "model": "claude-sonnet-5-5",
+       "skill": "pdf",
+       "tokens": null,
+       "estimated_cost_usd": null,
+       "occurred_at": "2026-05-01T12:30:00.000Z"
+      },
+      {
+       "agent_id": "a1",
+       "load_id": "[\"s1\",\"item-3\",\"pdf\"]",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "nobody",
+       "model": "nothing",
+       "skill": "pdf",
+       "tokens": 50,
+       "estimated_cost_usd": null,
+       "occurred_at": "2026-05-01T12:30:00.000Z"
+      }
+     ],
+     "agent_usage_checkpoints": [
+      {
+       "agent_id": "u1",
+       "counter_id": "c1",
+       "tokens_json": "{\"uncachedInput\":200,\"cachedInput\":70,\"cacheCreation\":5,\"output\":60,\"reportedCost\":null}"
+      },
+      {
+       "agent_id": "u1",
+       "counter_id": "c2",
+       "tokens_json": "{\"uncachedInput\":30,\"cachedInput\":0,\"cacheCreation\":0,\"output\":9,\"reportedCost\":0.75}"
+      },
+      {
+       "agent_id": "u1",
+       "counter_id": "c3",
+       "tokens_json": "{\"uncachedInput\":9,\"cachedInput\":0,\"cacheCreation\":0,\"output\":11}"
+      },
+      {
+       "agent_id": "u1",
+       "counter_id": "c3:cost",
+       "tokens_json": "{\"reportedCost\":1.5}"
+      },
+      {
+       "agent_id": "u2",
+       "counter_id": "c9",
+       "tokens_json": "{\"uncachedInput\":7,\"cachedInput\":7,\"cacheCreation\":7,\"output\":7,\"reportedCost\":null}"
+      }
+     ],
+     "agent_usage_records": [
+      {
+       "agent_id": "a1",
+       "record_id": "old",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "claude",
+       "model": "sonnet",
+       "occurred_at": "2026-04-01T12:00:00.000Z",
+       "tokens_json": "{\"uncachedInput\":1000,\"cachedInput\":0,\"cacheCreation\":0,\"output\":0}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "a1",
+       "record_id": "r1",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "claude",
+       "model": "sonnet",
+       "occurred_at": "2026-05-01T12:00:00.000Z",
+       "tokens_json": "{\"uncachedInput\":10,\"cachedInput\":5,\"cacheCreation\":0,\"output\":7}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "a1",
+       "record_id": "r2",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "claude",
+       "model": "sonnet",
+       "occurred_at": "2026-05-01T12:00:00.000Z",
+       "tokens_json": "{\"uncachedInput\":1,\"cachedInput\":0,\"cacheCreation\":2,\"output\":3}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "a1",
+       "record_id": "r3",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "claude",
+       "model": "opus",
+       "occurred_at": "2026-05-01T12:00:00.000Z",
+       "tokens_json": "{\"uncachedInput\":4,\"cachedInput\":4,\"cacheCreation\":4,\"output\":null}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "a1",
+       "record_id": "r4",
+       "session_id": "s1",
+       "turn_id": "t1",
+       "provider": "claude",
+       "model": "opus",
+       "occurred_at": "2026-05-01T12:00:00.000Z",
+       "tokens_json": "{\"uncachedInput\":4,\"cachedInput\":4,\"cacheCreation\":4,\"output\":9}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "a1",
+       "record_id": "r5",
+       "session_id": "s1",
+       "turn_id": "t2",
+       "provider": "codex",
+       "model": "gpt-5",
+       "occurred_at": "2026-05-01T12:00:00.000Z",
+       "tokens_json": "{\"uncachedInput\":99,\"cachedInput\":0,\"cacheCreation\":0,\"output\":1}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "a2",
+       "record_id": "r6",
+       "session_id": "s9",
+       "turn_id": "t1",
+       "provider": "codex",
+       "model": "gpt-5",
+       "occurred_at": "2026-05-01T12:00:00.000Z",
+       "tokens_json": "{\"uncachedInput\":50,\"cachedInput\":0,\"cacheCreation\":0,\"output\":1}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "u1",
+       "record_id": "0aed01362b2b646160be4eaa6f88df9ce8367409beeba37954bab6e08df04f3e",
+       "session_id": "us2",
+       "turn_id": "ut7",
+       "provider": "grok",
+       "model": "grok-4",
+       "occurred_at": "2026-05-02T10:07:00.000Z",
+       "tokens_json": "{\"uncachedInput\":4,\"cachedInput\":0,\"cacheCreation\":0,\"output\":6}",
+       "estimated_cost_usd": 0.5,
+       "rate_basis": "Grok CLI prompt cost report"
+      },
+      {
+       "agent_id": "u1",
+       "record_id": "421f120473bbe4d896f25f7db524dd01185a2837818bb814d31a53df36e92e68",
+       "session_id": "us1",
+       "turn_id": "ut5",
+       "provider": "opencode",
+       "model": "x",
+       "occurred_at": "2026-05-02T10:04:00.000Z",
+       "tokens_json": "{\"uncachedInput\":0,\"cachedInput\":0,\"cacheCreation\":0,\"output\":0}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "u1",
+       "record_id": "63320a3a5f62b41cc7eca7501f49139e245b9175aeb2d2274523cdcee4ee29be",
+       "session_id": "us2",
+       "turn_id": "ut6",
+       "provider": "grok",
+       "model": "grok-4",
+       "occurred_at": "2026-05-02T10:06:00.000Z",
+       "tokens_json": "{\"uncachedInput\":5,\"cachedInput\":0,\"cacheCreation\":0,\"output\":5}",
+       "estimated_cost_usd": 1,
+       "rate_basis": "Grok CLI prompt cost report"
+      },
+      {
+       "agent_id": "u1",
+       "record_id": "663fb37a0c498ca40aa0f5b34a215e891a52cc30ede637404d5846f7632e54c7",
+       "session_id": "us1",
+       "turn_id": "ut1",
+       "provider": "claude",
+       "model": "claude-sonnet-5-5",
+       "occurred_at": "2026-05-02T10:01:00.000Z",
+       "tokens_json": "{\"uncachedInput\":50,\"cachedInput\":10,\"cacheCreation\":0,\"output\":20}",
+       "estimated_cost_usd": 0.000301,
+       "rate_basis": "{\"effectiveDate\":\"2026-10-21\",\"model\":\"claude-sonnet-5-5\",\"context\":\"short\",\"input\":2,\"cached\":0.1,\"cacheWrite\":4,\"output\":10,\"source\":\"https://platform.claude.com/docs/en/about-claude/pricing\"}"
+      },
+      {
+       "agent_id": "u1",
+       "record_id": "92ef05ac311feba24b0dcebcd9b83527f78f530ac0c01740554331c3bd9530a7",
+       "session_id": "us1",
+       "turn_id": "ut2",
+       "provider": "claude",
+       "model": "claude-sonnet-5-5",
+       "occurred_at": "2026-05-02T10:05:00.000Z",
+       "tokens_json": "{\"uncachedInput\":50,\"cachedInput\":null,\"cacheCreation\":0,\"output\":10}",
+       "estimated_cost_usd": null,
+       "rate_basis": null
+      },
+      {
+       "agent_id": "u1",
+       "record_id": "9bfc0b48230d9b4711a63ca5676ef52b837a76971a7c87541c5f1dcf2a384e2d",
+       "session_id": "us1",
+       "turn_id": "ut3",
+       "provider": "claude",
+       "model": "claude-sonnet-5-5",
+       "occurred_at": "2026-05-02T10:03:00.000Z",
+       "tokens_json": "{\"uncachedInput\":0,\"cachedInput\":10,\"cacheCreation\":5,\"output\":10}",
+       "estimated_cost_usd": 0.000121,
+       "rate_basis": "{\"effectiveDate\":\"2026-10-21\",\"model\":\"claude-sonnet-5-5\",\"context\":\"short\",\"input\":2,\"cached\":0.1,\"cacheWrite\":4,\"output\":10,\"source\":\"https://platform.claude.com/docs/en/about-claude/pricing\"}"
+      },
+      {
+       "agent_id": "u1",
+       "record_id": "d0f6b94dd543747a760d67a10f053bd0318472828fe53a4d3f6208b4b2e340a7",
+       "session_id": "us1",
+       "turn_id": "ut4",
+       "provider": "opencode",
+       "model": "x",
+       "occurred_at": "2026-05-02T10:04:00.000Z",
+       "tokens_json": "{\"uncachedInput\":20,\"cachedInput\":0,\"cacheCreation\":0,\"output\":4}",
+       "estimated_cost_usd": 0.25,
+       "rate_basis": "OpenCode session cost report; API-equivalent rates, not subscription charges"
+      },
+      {
+       "agent_id": "u2",
+       "record_id": "aa83d5dc2b5867249c5c1388a296c704619aaabdfa9cbe71661a4e06af6f0110",
+       "session_id": "us1",
+       "turn_id": "ut8",
+       "provider": "claude",
+       "model": "claude-sonnet-5-5",
+       "occurred_at": "2026-05-02T10:08:00.000Z",
+       "tokens_json": "{\"uncachedInput\":6,\"cachedInput\":6,\"cacheCreation\":6,\"output\":6}",
+       "estimated_cost_usd": 0.00009659999999999999,
+       "rate_basis": "{\"effectiveDate\":\"2026-10-21\",\"model\":\"claude-sonnet-5-5\",\"context\":\"short\",\"input\":2,\"cached\":0.1,\"cacheWrite\":4,\"output\":10,\"source\":\"https://platform.claude.com/docs/en/about-claude/pricing\"}"
       }
      ]
     }
@@ -4709,6 +5601,210 @@
       }
      ]
     }
+   }
+  ]
+ },
+ {
+  "name": "threads",
+  "steps": [
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, 'ag', 'T', NULL, ?, ?, 0)",
+    "params": [
+     "th1",
+     "2026-07-01T00:00:00.000Z",
+     "2026-07-01T00:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "sql",
+    "sql": "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, 'ag', 'T', NULL, ?, ?, 0)",
+    "params": [
+     "th2",
+     "2026-07-01T00:00:00.000Z",
+     "2026-07-01T00:00:00.000Z"
+    ]
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.saveSummary",
+    "params": {
+     "id": "uuid-000048",
+     "threadId": "th1",
+     "throughMessageId": "m1",
+     "text": "First summary",
+     "estimatedTokens": 120,
+     "createdAt": "2026-07-01T10:00:00.000Z",
+     "payloadJson": "{\"id\":\"uuid-000048\",\"threadId\":\"th1\",\"throughMessageId\":\"m1\",\"text\":\"First summary\",\"estimatedTokens\":120,\"createdAt\":\"2026-07-01T10:00:00.000Z\"}"
+    },
+    "result": {
+     "id": "uuid-000048",
+     "threadId": "th1",
+     "throughMessageId": "m1",
+     "text": "First summary",
+     "estimatedTokens": 120,
+     "createdAt": "2026-07-01T10:00:00.000Z"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.saveSummary",
+    "params": {
+     "id": "uuid-000050",
+     "threadId": "th1",
+     "throughMessageId": null,
+     "text": "Second summary, newer",
+     "estimatedTokens": 340,
+     "createdAt": "2026-07-01T10:01:00.000Z",
+     "payloadJson": "{\"id\":\"uuid-000050\",\"threadId\":\"th1\",\"throughMessageId\":null,\"text\":\"Second summary, newer\",\"estimatedTokens\":340,\"createdAt\":\"2026-07-01T10:01:00.000Z\"}"
+    },
+    "result": {
+     "id": "uuid-000050",
+     "threadId": "th1",
+     "throughMessageId": null,
+     "text": "Second summary, newer",
+     "estimatedTokens": 340,
+     "createdAt": "2026-07-01T10:01:00.000Z"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.saveSummary",
+    "params": {
+     "id": "uuid-000052",
+     "threadId": "th2",
+     "throughMessageId": "m9",
+     "text": "Other thread — ünïcode 日本語",
+     "estimatedTokens": 7,
+     "createdAt": "2026-07-01T10:02:00.000Z",
+     "payloadJson": "{\"id\":\"uuid-000052\",\"threadId\":\"th2\",\"throughMessageId\":\"m9\",\"text\":\"Other thread — ünïcode 日本語\",\"estimatedTokens\":7,\"createdAt\":\"2026-07-01T10:02:00.000Z\"}"
+    },
+    "result": {
+     "id": "uuid-000052",
+     "threadId": "th2",
+     "throughMessageId": "m9",
+     "text": "Other thread — ünïcode 日本語",
+     "estimatedTokens": 7,
+     "createdAt": "2026-07-01T10:02:00.000Z"
+    }
+   },
+   {
+    "kind": "dump",
+    "tables": {
+     "projection_thread_summaries": [
+      {
+       "summary_id": "uuid-000048",
+       "thread_id": "th1",
+       "through_message_id": "m1",
+       "summary_text": "First summary",
+       "estimated_tokens": 120,
+       "created_at": "2026-07-01T10:00:00.000Z",
+       "last_event_sequence": 1
+      },
+      {
+       "summary_id": "uuid-000050",
+       "thread_id": "th1",
+       "through_message_id": null,
+       "summary_text": "Second summary, newer",
+       "estimated_tokens": 340,
+       "created_at": "2026-07-01T10:01:00.000Z",
+       "last_event_sequence": 2
+      },
+      {
+       "summary_id": "uuid-000052",
+       "thread_id": "th2",
+       "through_message_id": "m9",
+       "summary_text": "Other thread — ünïcode 日本語",
+       "estimated_tokens": 7,
+       "created_at": "2026-07-01T10:02:00.000Z",
+       "last_event_sequence": 3
+      }
+     ],
+     "orchestration_events": [
+      {
+       "sequence": 1,
+       "command_id": "thread-summary:uuid-000048",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "thread.summary-created",
+       "payload_json": "{\"id\":\"uuid-000048\",\"threadId\":\"th1\",\"throughMessageId\":\"m1\",\"text\":\"First summary\",\"estimatedTokens\":120,\"createdAt\":\"2026-07-01T10:00:00.000Z\"}"
+      },
+      {
+       "sequence": 2,
+       "command_id": "thread-summary:uuid-000050",
+       "aggregate_type": "thread",
+       "aggregate_id": "th1",
+       "event_type": "thread.summary-created",
+       "payload_json": "{\"id\":\"uuid-000050\",\"threadId\":\"th1\",\"throughMessageId\":null,\"text\":\"Second summary, newer\",\"estimatedTokens\":340,\"createdAt\":\"2026-07-01T10:01:00.000Z\"}"
+      },
+      {
+       "sequence": 3,
+       "command_id": "thread-summary:uuid-000052",
+       "aggregate_type": "thread",
+       "aggregate_id": "th2",
+       "event_type": "thread.summary-created",
+       "payload_json": "{\"id\":\"uuid-000052\",\"threadId\":\"th2\",\"throughMessageId\":\"m9\",\"text\":\"Other thread — ünïcode 日本語\",\"estimatedTokens\":7,\"createdAt\":\"2026-07-01T10:02:00.000Z\"}"
+      }
+     ],
+     "orchestration_command_receipts": [
+      {
+       "command_id": "thread-summary:uuid-000048",
+       "first_sequence": 1,
+       "last_sequence": 1,
+       "result_json": "{\"id\":\"uuid-000048\",\"threadId\":\"th1\",\"throughMessageId\":\"m1\",\"text\":\"First summary\",\"estimatedTokens\":120,\"createdAt\":\"2026-07-01T10:00:00.000Z\"}"
+      },
+      {
+       "command_id": "thread-summary:uuid-000050",
+       "first_sequence": 2,
+       "last_sequence": 2,
+       "result_json": "{\"id\":\"uuid-000050\",\"threadId\":\"th1\",\"throughMessageId\":null,\"text\":\"Second summary, newer\",\"estimatedTokens\":340,\"createdAt\":\"2026-07-01T10:01:00.000Z\"}"
+      },
+      {
+       "command_id": "thread-summary:uuid-000052",
+       "first_sequence": 3,
+       "last_sequence": 3,
+       "result_json": "{\"id\":\"uuid-000052\",\"threadId\":\"th2\",\"throughMessageId\":\"m9\",\"text\":\"Other thread — ünïcode 日本語\",\"estimatedTokens\":7,\"createdAt\":\"2026-07-01T10:02:00.000Z\"}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.latestSummary",
+    "params": {
+     "threadId": "th1"
+    },
+    "result": {
+     "id": "uuid-000050",
+     "threadId": "th1",
+     "throughMessageId": null,
+     "text": "Second summary, newer",
+     "estimatedTokens": 340,
+     "createdAt": "2026-07-01T10:01:00.000Z"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.latestSummary",
+    "params": {
+     "threadId": "th2"
+    },
+    "result": {
+     "id": "uuid-000052",
+     "threadId": "th2",
+     "throughMessageId": "m9",
+     "text": "Other thread — ünïcode 日本語",
+     "estimatedTokens": 7,
+     "createdAt": "2026-07-01T10:02:00.000Z"
+    }
+   },
+   {
+    "kind": "call",
+    "method": "db:threads.latestSummary",
+    "params": {
+     "threadId": "none"
+    },
+    "result": null
    }
   ]
  }

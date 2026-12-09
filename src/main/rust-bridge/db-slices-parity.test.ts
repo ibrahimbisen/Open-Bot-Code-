@@ -10,10 +10,19 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { commitRemember } from "../../backend/agent-memory-backend";
 import { AgentMemoryStore } from "../../backend/agent-memory-store";
 import { CodeBotDatabase } from "../../backend/codebot-database";
+import { recordUsageMessage, type UsageSample } from "../../backend/database/agent-usage";
+import { usageRecordParams } from "./db-usage";
+
+// Ids made with `randomUUID` are counters, so scenarios that store them are reproducible.
+vi.mock("node:crypto", async (importOriginal) => {
+  const original = await importOriginal<typeof import("node:crypto")>();
+  let counter = 0;
+  return { ...original, randomUUID: () => `uuid-${String(++counter).padStart(6, "0")}` };
+});
 
 const FIXTURES = join(import.meta.dirname, "..", "..", "..", "crates", "db", "tests", "slices", "fixtures.json");
 
@@ -501,6 +510,10 @@ const USAGE_TABLES = {
   agent_usage_activity:
     "SELECT agent_id, activity_id, session_id, turn_id, provider, model, kind FROM agent_usage_activity ORDER BY agent_id, activity_id",
   agent_usage_skill_loads: "SELECT * FROM agent_usage_skill_loads ORDER BY agent_id, load_id",
+  agent_usage_checkpoints:
+    "SELECT agent_id, counter_id, tokens_json FROM agent_usage_checkpoints ORDER BY agent_id, counter_id",
+  agent_usage_records:
+    "SELECT agent_id, record_id, session_id, turn_id, provider, model, occurred_at, tokens_json, estimated_cost_usd, rate_basis FROM agent_usage_records ORDER BY agent_id, record_id",
 };
 
 async function usageScenario(): Promise<Scenario> {
@@ -610,6 +623,147 @@ async function usageScenario(): Promise<Scenario> {
         result: null,
       });
     }
+    // record: baselines, deltas, replays, null counters, reported costs and the cost counter.
+    const base = { agentId: "u1", sessionId: "us1", provider: "claude", model: "claude-sonnet-5-5" };
+    const tk = (a: number | null, b: number | null, c: number | null, d: number | null) => ({
+      uncachedInput: a,
+      cachedInput: b,
+      cacheCreation: c,
+      output: d,
+    });
+    const at = (n: number) => `2026-05-02T10:0${n}:00.000Z`;
+    recorder.sql(
+      "INSERT INTO agent_usage_activity VALUES (?, ?, ?, ?, ?, ?, 'turn', ?)",
+      "u1",
+      "turn:us1:ut2",
+      "us1",
+      "ut2",
+      "claude",
+      "claude-sonnet-5-5",
+      at(5),
+    );
+    const samples: UsageSample[] = [
+      { ...base, turnId: "baseline", counterId: "c1", tokens: tk(100, 50, 0, 20), baseline: true },
+      { ...base, turnId: "ut1", counterId: "c1", tokens: tk(150, 60, 0, 40), baseline: false, occurredAt: at(1) },
+      { ...base, turnId: "ut1", counterId: "c1", tokens: tk(150, 60, 0, 40), baseline: false, occurredAt: at(1) },
+      { ...base, turnId: "ut2", counterId: "c1", tokens: tk(200, null, 0, 50), baseline: false },
+      { ...base, turnId: "ut3", counterId: "c1", tokens: tk(190, 70, 5, 60), baseline: false, occurredAt: at(3) },
+      {
+        ...base,
+        provider: "opencode",
+        model: "x",
+        turnId: "baseline",
+        counterId: "c2",
+        tokens: tk(10, 0, 0, 5),
+        baseline: true,
+        reportedCost: 0.5,
+      },
+      {
+        ...base,
+        provider: "opencode",
+        model: "x",
+        turnId: "ut4",
+        counterId: "c2",
+        tokens: tk(30, 0, 0, 9),
+        baseline: false,
+        reportedCost: 0.75,
+        occurredAt: at(4),
+      },
+      {
+        ...base,
+        provider: "opencode",
+        model: "x",
+        turnId: "ut5",
+        counterId: "c2",
+        tokens: tk(30, 0, 0, 9),
+        baseline: false,
+        reportedCost: 0.75,
+        zeroCostUnpriced: true,
+        occurredAt: at(4),
+      },
+      {
+        ...base,
+        provider: "grok",
+        model: "grok-4",
+        sessionId: "us2",
+        turnId: "ut6",
+        counterId: "c3",
+        costCounterId: "c3:cost",
+        tokens: tk(5, 0, 0, 5),
+        baseline: false,
+        previousTokens: tk(0, 0, 0, 0),
+        reportedCost: 1,
+        occurredAt: at(6),
+      },
+      {
+        ...base,
+        provider: "grok",
+        model: "grok-4",
+        sessionId: "us2",
+        turnId: "ut7",
+        counterId: "c3",
+        costCounterId: "c3:cost",
+        tokens: tk(9, 0, 0, 11),
+        baseline: false,
+        reportedCost: 1.5,
+        occurredAt: at(7),
+      },
+      {
+        ...base,
+        agentId: "u2",
+        turnId: "ut8",
+        counterId: "c9",
+        tokens: tk(7, 7, 7, 7),
+        baseline: false,
+        previousTokens: tk(1, 1, 1, 1),
+        lastRequestInputTokens: 21,
+        occurredAt: at(8),
+      },
+    ];
+    for (const sample of samples) {
+      database.usage.record(sample);
+      recorder.steps.push({
+        kind: "call",
+        method: "db:usage.record",
+        params: usageRecordParams(sample),
+        result: "<ignore>",
+      });
+    }
+    recorder.dump(USAGE_TABLES);
+    for (const [agentId, turnId, since] of [
+      ["u1", "ut1", "2026-05-02T00:00:00.000Z"],
+      ["u1", "ut2", "2026-05-02T00:00:00.000Z"],
+      ["u1", "ut4", "2026-05-02T00:00:00.000Z"],
+      ["u1", "ut3", "2026-06-01T00:00:00.000Z"],
+      ["u2", "ut8", "2026-05-02T00:00:00.000Z"],
+      ["u1", "nope", "2026-05-02T00:00:00.000Z"],
+    ] as const)
+      recorder.call("db:usage.readTurnTotals", { agentId, turnId, since }, () =>
+        database.usage.readTurnTotals(agentId, turnId, since),
+      );
+    // recordUsageMessage: the statement itself (its caller stays in the TS conversation transaction).
+    const message = {
+      id: "msg-1",
+      author: "assistant",
+      status: "completed",
+      turnId: "ut1",
+      createdAt: "2099-01-01T00:00:00.000Z",
+    };
+    recordUsageMessage(database.connection, "u1", message as never, "claude", "claude-sonnet-5-5");
+    recorder.steps.push({
+      kind: "call",
+      method: "db:usage.recordUsageMessage",
+      params: {
+        agentId: "u1",
+        messageId: "msg-1",
+        turnId: "ut1",
+        provider: "claude",
+        model: "claude-sonnet-5-5",
+        kind: "assistant",
+        createdAt: message.createdAt,
+      },
+      result: "<ignore>",
+    });
     recorder.dump(USAGE_TABLES);
     return { name: "usage", steps: recorder.steps };
   } finally {
@@ -617,8 +771,59 @@ async function usageScenario(): Promise<Scenario> {
   }
 }
 
+const THREAD_TABLES = {
+  projection_thread_summaries:
+    "SELECT summary_id, thread_id, through_message_id, summary_text, estimated_tokens, created_at, last_event_sequence FROM projection_thread_summaries ORDER BY summary_id",
+  orchestration_events:
+    "SELECT sequence, command_id, aggregate_type, aggregate_id, event_type, payload_json FROM orchestration_events ORDER BY sequence",
+  orchestration_command_receipts:
+    "SELECT command_id, first_sequence, last_sequence, result_json FROM orchestration_command_receipts ORDER BY command_id",
+};
+
+async function threadsScenario(): Promise<Scenario> {
+  const { database, close } = await open();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const recorder = new Recorder(database);
+    for (const threadId of ["th1", "th2"])
+      recorder.sql(
+        "INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence) VALUES (?, 'ag', 'T', NULL, ?, ?, 0)",
+        threadId,
+        "2026-07-01T00:00:00.000Z",
+        "2026-07-01T00:00:00.000Z",
+      );
+    for (const [index, [threadId, through, text, tokens]] of [
+      ["th1", "m1", "First summary", 120],
+      ["th1", null, "Second summary, newer", 340],
+      ["th2", "m9", "Other thread — ünïcode 日本語", 7],
+    ].entries() as IterableIterator<[number, [string, string | null, string, number]]>) {
+      vi.setSystemTime(new Date(`2026-07-01T10:0${index}:00.000Z`));
+      const saved = database.saveThreadSummary(threadId, through, text, tokens);
+      recorder.steps.push({
+        kind: "call",
+        method: "db:threads.saveSummary",
+        params: { ...saved, payloadJson: JSON.stringify(saved) },
+        result: json(saved),
+      });
+    }
+    recorder.dump(THREAD_TABLES);
+    for (const threadId of ["th1", "th2", "none"])
+      recorder.call("db:threads.latestSummary", { threadId }, () => database.latestThreadSummary(threadId));
+    return { name: "threads", steps: recorder.steps };
+  } finally {
+    vi.useRealTimers();
+    close();
+  }
+}
+
 async function build(): Promise<Scenario[]> {
-  return [await memoryScenario(), await rosterScenario(), await usageScenario(), await memoryWritesScenario()];
+  return [
+    await memoryScenario(),
+    await rosterScenario(),
+    await usageScenario(),
+    await memoryWritesScenario(),
+    await threadsScenario(),
+  ];
 }
 
 describe("slice fixtures for the Rust database layer", () => {

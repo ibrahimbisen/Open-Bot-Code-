@@ -52,6 +52,33 @@ export interface TurnModelUsage {
   tokens: UsageTokens;
 }
 
+/**
+ * The usage operations that write or read the `agent_usage_*` tables. With CODEBOT_RUST_DB_USAGE on, the main
+ * process registers an implementation on the Rust `db:usage.*` endpoints (src/main/rust-bridge/db-usage.ts). The
+ * usage report (`read`, `readHost`) always stays on the TS connection: it is read-only and needs `Intl` time zones.
+ */
+export interface AgentUsageBackend {
+  collectionStartedAt(): string;
+  reroute(agentId: string, sessionId: string, turnId: string, model: string): void;
+  turnModel(agentId: string, sessionId: string, turnId: string): string | null;
+  record(sample: UsageSample): void;
+  recordSkillLoad(sample: SkillLoadSample): void;
+  startTurn(agentId: string, sessionId: string, turnId: string, provider: string, model: string): void;
+  readTurn(agentId: string, turnId: string, since: string): TurnModelUsage[];
+  readTurnTotals(
+    agentId: string,
+    turnId: string,
+    since: string,
+  ): { tokens: number; cachedInput: number; costUsd: number | null } | null;
+}
+
+let usageBackend: AgentUsageBackend | null = null;
+
+/** `null` restores the TypeScript implementation. */
+export function setAgentUsageBackend(next: AgentUsageBackend | null): void {
+  usageBackend = next;
+}
+
 export class AgentUsage {
   readonly #core: DatabaseCore;
   constructor(core: DatabaseCore) {
@@ -59,16 +86,19 @@ export class AgentUsage {
   }
 
   collectionStartedAt(): string {
+    if (usageBackend) return usageBackend.collectionStartedAt();
     return usageCollectionStartedAt(this.#core.connection);
   }
 
   reroute(agentId: string, sessionId: string, turnId: string, model: string): void {
+    if (usageBackend) return usageBackend.reroute(agentId, sessionId, turnId, model);
     this.#core.connection
       .prepare("UPDATE agent_usage_activity SET model = ? WHERE agent_id = ? AND activity_id = ?")
       .run(model, agentId, `turn:${sessionId}:${turnId}`);
   }
 
   turnModel(agentId: string, sessionId: string, turnId: string): string | null {
+    if (usageBackend) return usageBackend.turnModel(agentId, sessionId, turnId);
     const row = databaseRow(
       this.#core.connection
         .prepare("SELECT model FROM agent_usage_activity WHERE agent_id = ? AND activity_id = ?")
@@ -78,6 +108,7 @@ export class AgentUsage {
   }
 
   record(sample: UsageSample): void {
+    if (usageBackend) return usageBackend.record(sample);
     const tokens = decodeUsageTokens(sample.tokens);
     const digest = createHash("sha256")
       .update(JSON.stringify([sample.counterId, sample.turnId, tokens, sample.reportedCost]))
@@ -192,6 +223,7 @@ export class AgentUsage {
   }
 
   recordSkillLoad(sample: SkillLoadSample): void {
+    if (usageBackend) return usageBackend.recordSkillLoad(sample);
     const cost =
       sample.tokens === null
         ? null
@@ -220,12 +252,14 @@ export class AgentUsage {
   }
 
   startTurn(agentId: string, sessionId: string, turnId: string, provider: string, model: string): void {
+    if (usageBackend) return usageBackend.startTurn(agentId, sessionId, turnId, provider, model);
     this.#core.connection
       .prepare("INSERT OR IGNORE INTO agent_usage_activity VALUES (?, ?, ?, ?, ?, ?, 'turn', ?)")
       .run(agentId, `turn:${sessionId}:${turnId}`, sessionId, turnId, provider, model, new Date().toISOString());
   }
 
   readTurn(agentId: string, turnId: string, since: string): TurnModelUsage[] {
+    if (usageBackend) return usageBackend.readTurn(agentId, turnId, since);
     const rows = databaseRows(
       this.#core.connection
         .prepare(
@@ -258,6 +292,7 @@ export class AgentUsage {
     turnId: string,
     since: string,
   ): { tokens: number; cachedInput: number; costUsd: number | null } | null {
+    if (usageBackend) return usageBackend.readTurnTotals(agentId, turnId, since);
     const rows = databaseRows(
       this.#core.connection
         .prepare(
@@ -321,7 +356,7 @@ export function recordUsageMessage(
   );
 }
 
-function reportedCostBasis(provider: string) {
+export function reportedCostBasis(provider: string) {
   if (provider === "opencode") return "OpenCode session cost report; API-equivalent rates, not subscription charges";
   if (provider === "grok") return "Grok CLI prompt cost report";
   if (provider === "pi" || KEY_ONLY_PROVIDERS.some((id) => id === provider))
