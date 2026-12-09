@@ -32,8 +32,8 @@ The TS browser runs inside Electron (`WebContentsView` + `webContents.debugger`)
 4. DONE: click (pointer path, hold, multi click, button), type (keys for short plain text, insertText otherwise), press/shortcut, scroll, select, screenshot (png/jpeg/full page), screencast with 33 ms pacer, dialogs (manual/accept/dismiss, action returns early when a dialog opens), downloads (events, wait).
 5. DONE: press guard + hit-tested click retries, settle, `describeTargetCandidates`/`visibleTextObjectMatches` (TS golden), card scrub, drag, file chooser upload. Not done: geolocation, user-agent/identity (Electron specific), upload assignment ids.
 6. DONE: pane input (pointer/key/paste/cut/IME/selection) and resize (`viewport`). The pane UI itself is UI work.
-7. DONE (rules, relay, sign-in): URL policy, profile/proxy rules, session profile folders, SOCKS5 relay, proxy sign-in. NEXT: SQL stores (db crate), team "computer" exit, challenge detection, consent, per-agent tab limits, idle close.
-8. DONE: recorder from screencast frames (hidden helper tab + MediaRecorder VP8 WebM). NEXT: Windows/Linux hashes (`fetch --record`), Job Object kill tree.
+7. DONE (rules, relay, sign-in): URL policy, profile/proxy rules, session profile folders, SOCKS5 relay, proxy sign-in; challenge detection (`challenge.rs`, TS script + goldens), per-agent tab limits and idle close (`tablimits.rs`), profile/proxy store traits + db adapter (`stores.rs`). NEXT: db `browser` area (p4-db), team "computer" exit, consent banner.
+8. DONE (user decision: keep, no ffmpeg; the recorded tab must stay visible and the first frame sets the video size): recorder from screencast frames (hidden helper tab + MediaRecorder VP8 WebM). NEXT: Windows/Linux hashes (`fetch --record`), Job Object kill tree.
 
 ## Snapshot parity (the iframe duplicate)
 

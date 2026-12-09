@@ -16,7 +16,7 @@ pub const CHALLENGE_CLICK_WAIT_MS: u64 = 6_000;
 pub const TURNSTILE_SELF_PASS_MS: u64 = 3_000;
 const CHECK_TIMEOUT_MS: u64 = 1_000;
 const MAX_WIDGET_FRAMES: usize = 12;
-/// `SNAPSHOT_READ_RESERVE_MS` in browser-tab-operations.ts is not needed here: callers pass the remaining time.
+// `SNAPSHOT_READ_RESERVE_MS` in browser-tab-operations.ts is not a constant here: callers pass `reserve`.
 
 pub const CHALLENGE_SCRIPT: &str = include_str!("challenge_script.js");
 
@@ -110,10 +110,11 @@ async fn turnstile_frame_box(sess: &Sess, child_frames: &[String]) -> Option<[f6
         }
     }
     for frame_id in ids.into_iter().take(MAX_WIDGET_FRAMES) {
-        if let Some(b) = frame_box(sess, &frame_id).await {
-            if b[2] > 20.0 && b[3] > 20.0 {
-                return Some(b);
-            }
+        if let Some(b) = frame_box(sess, &frame_id).await
+            && b[2] > 20.0
+            && b[3] > 20.0
+        {
+            return Some(b);
         }
     }
     None
@@ -351,14 +352,12 @@ where
         CHALLENGE_WAIT_MS.saturating_sub(prior)
     );
     let mut offered = matches!(st.click, Some((d, _)) if d == doc);
-    if let Some((_, waited)) = st.click.as_mut().filter(|(d, _)| *d == doc) {
-        if !*waited {
-            *waited = true;
-            wait_while!(
-                |c: &Detected| c.kind != Kind::Block && !c.puzzle,
-                CHALLENGE_CLICK_WAIT_MS
-            );
-        }
+    if let Some((_, waited)) = st.click.as_mut().filter(|(d, w)| *d == doc && !*w) {
+        *waited = true;
+        wait_while!(
+            |c: &Detected| c.kind != Kind::Block && !c.puzzle,
+            CHALLENGE_CLICK_WAIT_MS
+        );
     }
     if !offered
         && first

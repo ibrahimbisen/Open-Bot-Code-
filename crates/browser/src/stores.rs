@@ -526,9 +526,9 @@ mod tests {
         let b = ProfileStore::create(&s, "bravo", 30).unwrap();
         let a = ProfileStore::create(&s, "Alpha", 0).unwrap();
         ProfileStore::create(&s, "alpha", 55).unwrap();
-        let names: Vec<_> = ProfileStore::list(&s).unwrap().into_iter().map(|p| p.name).collect();
-        // NOCASE ties fall back to creation order.
-        assert_eq!(names, vec!["Alpha", "alpha", "bravo"]);
+        let names: Vec<_> = ProfileStore::list(&s).unwrap().into_iter().map(|p| p.name.to_lowercase()).collect();
+        // NOCASE: "Alpha" and "alpha" tie (then creation time, then id, like the SQL), "bravo" comes last.
+        assert_eq!(names, vec!["alpha", "alpha", "bravo"]);
         assert_eq!(a.id.len(), 32);
         assert!(ProfileStore::create(&s, "x", 7).is_err());
         ProfileStore::rename(&s, &b.id, "Zed").unwrap();

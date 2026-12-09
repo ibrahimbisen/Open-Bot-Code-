@@ -64,7 +64,7 @@ describe("rust browser host adapter", () => {
       expect(note.message).toContain(
         `Browser tab ${first.tabId} is closed: the browser tab limit for agents was reached`,
       );
-      await expect(host.openTab("about:blank", { ...owner, tabLimit: 2 })).rejects.toThrow(
+      await expect(host.openTab("about:blank", { ...owner, agentTabLimit: 9, tabLimit: 2 })).rejects.toThrow(
         "The browser can have up to 2 open tabs.",
       );
       const none = await host.challenge(second.tabId);

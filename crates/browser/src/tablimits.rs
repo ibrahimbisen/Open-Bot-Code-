@@ -295,6 +295,7 @@ impl TabLimits {
 
     /// `#makeAgentTabRoom`: closes least-used free families until a new agent tab fits. `close` is called with the
     /// tab ids to close, popups first. Returns the closed family heads or the error the TS code throws.
+    #[allow(clippy::too_many_arguments)] // mirrors the TS call: owner, limit, control state, clock, close hook
     pub fn make_room(
         &mut self,
         owner_thread: Option<&str>,
